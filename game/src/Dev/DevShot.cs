@@ -14,6 +14,8 @@ public partial class DevShot : Node3D
 {
     string _mode = "lineup", _out = "user://shots";
     int _focus = -1;
+    float _speedMul = 1.4f;
+    bool _turn;
     readonly List<Creature> _creatures = new();
     readonly List<float> _speeds = new();
     Camera3D _cam;
@@ -30,6 +32,8 @@ public partial class DevShot : Node3D
         {
             if (a.StartsWith("--mode=")) _mode = a[7..];
             if (a.StartsWith("--out=")) _out = a[6..];
+            if (a.StartsWith("--speed=")) _speedMul = a[8..].ToFloat();
+            if (a == "--turn") _turn = true;
             if (a.StartsWith("--focus=")) _focus = int.Parse(a[8..]);
         }
         var env = new Environment
@@ -74,7 +78,7 @@ public partial class DevShot : Node3D
             c.Position = new Vector3((col - (perRow - 1) / 2f) * -spacing, 0, row * -5f);
             if (bumpy) c.Walker.GroundProbe = p => Bumps(p.X, p.Z);
             _creatures.Add(c);
-            _speeds.Add(_move ? c.WalkSpeed * 1.4f : 0f);
+            _speeds.Add(_move ? c.WalkSpeed * _speedMul : 0f);
             GD.Print($"[{i}] {bps[i].Name} corps={bps[i].Def("corps")?.Id} h={c.StandHeight:0.00} tangage={Mathf.RadToDeg(c.Walker.PosturePitch):0}° pattes={c.LegLength:0.00} bouche={c.MouthHeight:0.00} course={c.RunSpeed:0.0} poids={c.Stats.Weight:0}/{c.Stats.Portance:0}");
         }
         BuildGround(bumpy);
@@ -118,7 +122,8 @@ public partial class DevShot : Node3D
         {
             var c = _creatures[i];
             if (_speeds[i] <= 0) continue;
-            var p = c.Position + new Vector3(0, 0, _speeds[i] * (float)delta);
+            if (_turn) c.RotateY(0.9f * (float)delta);
+            var p = c.Position + c.Basis.Z * _speeds[i] * (float)delta;
             p.Y = Bumps(p.X, p.Z);
             c.Position = p;
         }
