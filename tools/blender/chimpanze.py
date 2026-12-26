@@ -2,13 +2,12 @@
 Repère d'auteur : x gauche, y avant, z haut."""
 import math
 from chimlib import *
-from sculpt import Sculpt
+from sculpt import Sculpt, oeil
 
 A = "chimpanze"
 INCL = math.radians(37)                       # inclinaison du tronc
 AXE = Vector((0, math.cos(INCL), math.sin(INCL)))      # des hanches vers les épaules
 DORS = Vector((0, -math.sin(INCL), math.cos(INCL)))    # normale dorsale
-FACE = 0.6                                    # peau nue (face, mains, pieds, oreilles)
 TETE = 1.32                                   # grossissement de la tête et de la mâchoire
 
 
@@ -48,28 +47,35 @@ def cou():
 
 def tete():
     s = Sculpt()
-    s.ell((0, 0.085, 0.030), (0.093, 0.112, 0.092), k=0)                  # crâne bas, fuyant
-    s.ell((0, 0.030, -0.005), (0.078, 0.070, 0.075), k=0.04)              # nuque
-    s.ell((0.058, 0.115, -0.035), (0.040, 0.070, 0.062), k=0.025)         # masséter
-    s.chain([((0.0, 0.200, 0.047), 0.0230), ((0.045, 0.206, 0.050), 0.0260), ((0.086, 0.168, 0.038), 0.0180)], k=0.026)  # visière
-    s.ell((0, 0.165, -0.010), (0.072, 0.060, 0.062), k=0.02)              # plan de la face
-    s.chain([((0.085, 0.130, -0.004), 0.019), ((0.070, 0.190, -0.018), 0.021)], k=0.014)  # pommette
-    s.ell((0, 0.215, -0.052), (0.066, 0.068, 0.046), k=0.02)              # museau prognathe
-    s.ell((0, 0.262, -0.064), (0.050, 0.026, 0.028), k=0.014)             # longue lèvre supérieure
-    s.chain([((0, 0.205, 0.022), 0.013), ((0, 0.242, -0.012), 0.018)], k=0.014)          # arête du nez
-    s.ell((0.017, 0.252, -0.018), (0.016, 0.016, 0.013), k=0.008)         # ailes du nez
-    s.cut_ell((0.045, 0.228, 0.010), (0.025, 0.036, 0.0170), k=0.010)     # orbite
-    s.cut_ell((0.015, 0.269, -0.022), (0.0085, 0.011, 0.0075), k=0.004)   # narines
-    s.cut_ell((0, 0.150, 0.115), (0.10, 0.05, 0.016), k=0.04)             # front fuyant derrière la visière
+    s.ell((0, 0.062, 0.044), (0.097, 0.110, 0.098), k=0)                  # crâne
+    s.ell((0, 0.020, -0.010), (0.080, 0.070, 0.080), k=0.04)              # nuque
+    s.ell((0.054, 0.100, -0.035), (0.040, 0.070, 0.062), k=0.025)         # masséter
+    s.ell((0, 0.150, -0.002), (0.074, 0.060, 0.074), k=0.02)              # plan de la face
+    s.chain([((0.0, 0.196, 0.047), 0.0170), ((0.042, 0.198, 0.050), 0.0200), ((0.080, 0.164, 0.038), 0.0140)], k=0.020)  # arcade
+    s.ell((0.052, 0.172, -0.024), (0.028, 0.036, 0.028), k=0.016)         # pommette
+    s.ell((0, 0.205, -0.052), (0.066, 0.068, 0.046), k=0.022)             # museau
+    s.ell((0, 0.252, -0.066), (0.053, 0.027, 0.028), k=0.014)             # longue lèvre supérieure
+    s.chain([((0, 0.200, 0.018), 0.011), ((0, 0.232, -0.012), 0.015)], k=0.014)          # arête du nez
+    s.ell((0.015, 0.242, -0.018), (0.015, 0.015, 0.012), k=0.008)         # ailes du nez
+    s.cut_ell((0.041, 0.226, 0.012), (0.026, 0.034, 0.0190), k=0.012)     # orbite
+    s.cut_ell((0.014, 0.258, -0.021), (0.0080, 0.011, 0.0070), k=0.004)   # narines
     s.plane((0, 0.2, -0.086), (0, -0.05, -1), k=0.008)
-    g = s.mesh(580, 0.0056, ao=0.028, col=lambda p: FACE + 0.1 if p.y > 0.15 and p.z < 0.035 else 0.9)
+
+    def visage(p):
+        """Masque de peau nue : cœur ouvert au-dessus des arcades."""
+        return NUE if p.y > 0.135 and p.z < 0.062 and abs(p.x) < 0.083 else PEAU
+    g = s.mesh(620, 0.0054, ao=0.028, zone=visage)
+    # poils des joues : lames qui encadrent le visage
+    for y, z, h in ((0.112, -0.012, 0.080), (0.100, -0.045, 0.085)):
+        g.add(meche([(0.066, y + 0.012, z + 0.02), (0.094, y, z), (0.100, y - 0.022, z - h * 0.55), (0.088, y - 0.045, z - h)],
+                    0.030, 0.014, (0, 1, 0.2), mat=PEAU, l=0.85).both())
     # canines supérieures
-    g.add(cone((0.038, 0.262, -0.076), (0.041, 0.268, -0.112), 0.0095, n=4, mat=DUR, col_base=OS_SOMBRE,
+    g.add(cone((0.036, 0.250, -0.078), (0.039, 0.256, -0.108), 0.0090, n=4, mat=DUR, col_base=OS_SOMBRE,
                col_tip=OS).both())
     return single(A + "_tete", "Tete", g, [
         ("Anchor_bouche", (0, 0.11, -0.075)),
-        ("Anchor_yeux_L", (0.043, 0.196, 0.011), dict(yaw=68)),
-        ("Anchor_oreilles_L", (0.090, 0.095, 0.012)),
+        ("Anchor_yeux_L", (0.040, 0.186, 0.012), dict(yaw=68)),
+        ("Anchor_oreilles_L", (0.093, 0.070, 0.026)),
     ], noise=0.0).scaled(TETE)
 
 
@@ -83,7 +89,7 @@ def bouche():
     s.cut_ell((0, 0.045, -0.085), (0.035, 0.07, 0.030), k=0.02)
     s.plane((0, 0.1, 0.0), (0, -0.03, 1), k=0.008)
     s.ell((0.040, 0.004, 0.006), (0.034, 0.050, 0.046), k=0.03)           # branche montante noyée dans la joue
-    g = s.mesh(190, 0.006, l=FACE + 0.1, ao=0.028)
+    g = s.mesh(220, 0.006, ao=0.028, zone=lambda p: NUE if p.y > 0.035 else PEAU)
     # incisives + canines inférieures
     for x in (-0.018, -0.006, 0.006, 0.018):
         g.add(hull([(x - 0.0055, 0.140, -0.020), (x + 0.0055, 0.140, -0.020), (x - 0.0055, 0.156, -0.020),
@@ -94,18 +100,18 @@ def bouche():
 
 
 def yeux():
-    g = eye(0.016, iris=srgb("#3b230e"), hood=0.9, lid_l=FACE - 0.1, out=0.1)
+    g = oeil(0.0195, iris=srgb("#6a3c14"), out=0.12, colere=10, hood=0.9, mat=NUE)
     return single(A + "_yeux", "Oeil", g, noise=0.0)
 
 
 def oreilles():
     """Grand pavillon rond et décollé, creusé, comme sur l'image 07."""
     s = Sculpt(sym=False)
-    s.ell((0.024, -0.012, 0.012), (0.017, 0.044, 0.058), k=0, yaw=-38, roll=-6)
-    s.ell((-0.008, 0.004, 0.004), (0.026, 0.020, 0.030), k=0.012)
-    s.cut_ell((0.044, 0.000, 0.016), (0.015, 0.029, 0.040), k=0.007, yaw=-38, roll=-6)
-    s.cut_ell((0.030, 0.010, 0.000), (0.012, 0.014, 0.016), k=0.006, yaw=-38)
-    g = s.mesh(96, 0.0052, ao=0.025, col=lambda p: FACE + 0.1)
+    s.ell((0.036, -0.016, 0.014), (0.018, 0.053, 0.068), k=0, yaw=-38, roll=-6)
+    s.ell((-0.002, 0.004, 0.004), (0.034, 0.022, 0.034), k=0.012)
+    s.cut_ell((0.057, -0.003, 0.018), (0.015, 0.036, 0.049), k=0.007, yaw=-38, roll=-6)
+    s.cut_ell((0.042, 0.010, 0.000), (0.013, 0.016, 0.018), k=0.006, yaw=-38)
+    g = s.mesh(150, 0.0048, ao=0.025, mat=NUE)
     return single(A + "_oreilles", "Oreille", g, noise=0.0)
 
 
@@ -120,7 +126,7 @@ def main_poing(z_sol):
                  ((x * 0.95, 0.045 + d, z_sol + 0.016), 0.018)], k=0.009)
     s.chain([((-0.050, 0.0, -0.755), 0.026), ((-0.080, 0.032, -0.788), 0.021), ((-0.070, 0.070, -0.815), 0.016)], k=0.012)
     s.plane((0, 0, z_sol), (0, 0, -1), k=0.004)
-    return s.mesh(160, 0.0072, l=FACE + 0.12, ao=0.022)
+    return s.mesh(230, 0.0068, ao=0.022, mat=NUE)
 
 
 def avant():
@@ -152,7 +158,7 @@ def pied_singe(z_sol):
         s.chain([((x * 0.8, 0.095, z_sol + 0.034), 0.026), ((x, ln - 0.045, z_sol + 0.034), 0.0195), ((x + 0.004, ln, z_sol + 0.014), 0.015)], k=0.008)
     s.chain([((-0.030, 0.030, z_sol + 0.036), 0.034), ((-0.080, 0.085, z_sol + 0.030), 0.025), ((-0.098, 0.130, z_sol + 0.017), 0.019)], k=0.014)
     s.plane((0, 0, z_sol), (0, 0, -1), k=0.004)
-    return s.mesh(190, 0.0076, l=FACE + 0.12, ao=0.025)
+    return s.mesh(240, 0.0072, ao=0.025, mat=NUE)
 
 
 def arriere():
@@ -173,14 +179,19 @@ def arriere():
 
 
 def dos():
-    """Fourrure dorsale : cape épaisse, haute aux épaules, à pans qui se recouvrent (gabarit : y -0.5..0.5, demi-largeur 0.25)."""
+    """Fourrure dorsale : cape lisse hérissée de lames couchées, haute aux épaules (gabarit : y -0.5..0.5, demi-largeur 0.25)."""
     s = Sculpt()
     s.ell((0, 0.06, -0.05), (0.225, 0.50, 0.150), k=0)
     s.ell((0.07, 0.26, 0.0), (0.150, 0.20, 0.120), k=0.06)
-    for i, (y, x, h) in enumerate(((0.20, 0.125, 0.045), (0.20, 0.0, 0.085), (0.0, 0.080, 0.045), (-0.16, 0.0, 0.040), (-0.17, 0.130, 0.0),
-                                   (-0.33, 0.055, 0.0))):
-        s.chain([((x, y + 0.06, h - 0.035), 0.075), ((x * 1.05, y - 0.07, h - 0.005), 0.055), ((x * 1.1, y - 0.20, h - 0.005), 0.010)], k=0.02, sx=1.35)
-    return single(A + "_dos", "Dos", s.mesh(210, 0.0155, l=0.75, ao=0.06), noise=0.0)
+    g = s.mesh(130, 0.0155, l=0.85, ao=0.06)
+    for j, y in enumerate((0.40, 0.24, 0.08, -0.08, -0.24)):
+        for x in ((0.0, 0.115) if j % 2 == 0 else (0.060, 0.165)):
+            c = s.surface((x * 0.6, y, -0.04), (x * 1.2, 0, 1)) if x else s.surface((0, y, -0.04), (0, 0, 1))
+            h = 0.018
+            q = meche([c + Vector((0, 0.05, -0.030)), c + Vector((x * 0.10, -0.03, h * 0.6)), c + Vector((x * 0.25, -0.12, h * 0.6 - 0.008 * j)),
+                       c + Vector((x * 0.30, -0.225, -0.010 - 0.014 * j))], 0.062, 0.026, (1, 0, -x * 2.2), mat=PEAU, l=0.9)
+            g.add(q.both() if x else q)
+    return single(A + "_dos", "Dos", g, noise=0.0)
 
 
 def pieces():

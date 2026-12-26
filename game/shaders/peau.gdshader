@@ -3,6 +3,9 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform vec3 tint : source_color = vec3(0.3, 0.27, 0.22);
+uniform vec3 tint_nue : source_color = vec3(0.4, 0.34, 0.28);   // ventre, museau, visage, mains
+uniform vec3 tint_crins : source_color = vec3(0.14, 0.12, 0.10); // crinière, toupet
+uniform float lisere = 0.10; // contre-jour du ciel sur la silhouette
 uniform int pattern = 0; // 0 cuir, 1 crocodile, 2 chimpanzé, 3 cheval, 4 dromadaire
 uniform float pattern_scale = 9.0;
 uniform float rough = 0.9;
@@ -60,31 +63,34 @@ void fragment() {
 	float r = rough;
 	float spec = 0.25;
 	// Réglages du pelage : fréquence des brins, étirement, relief, contraste racine/pointe, duvet en contre-jour.
+	bool nue = COLOR.a < 0.25; bool crins = !nue && COLOR.a < 0.75;
 	float f_freq = 0.0; float f_stretch = 0.06; float f_bump = 0.0; float f_dark = 1.0; float f_rim = 0.0;
 	if (pattern == 1) {
 		// Crocodile : écailles en plaques, joints sombres.
 		vec2 v = voronoi(p * 1.6);
-		m = mix(0.55, 1.0, smoothstep(0.0, 0.12, v.x)) * mix(0.82, 1.1, v.y);
+		m = mix(0.72, 1.0, smoothstep(0.0, 0.10, v.x)) * mix(0.90, 1.06, v.y);
 		r = mix(0.55, 0.8, v.y);
 	} else if (pattern == 2) {
 		// Chimpanzé : poil long et sombre, en mèches épaisses.
-		m = mix(0.8, 1.05, vnoise(p * 1.2));
-		f_freq = 60.0; f_stretch = 0.045; f_bump = 1.5; f_dark = 0.42; f_rim = 0.55;
+		m = mix(0.9, 1.05, vnoise(p * 1.2));
+		f_freq = 85.0; f_stretch = 0.04; f_bump = 0.42; f_dark = 0.66; f_rim = 0.45;
 		r = 1.0; spec = 0.12;
 	} else if (pattern == 3) {
 		// Cheval : poil ras et serré, léger lustre.
 		m = mix(0.94, 1.04, vnoise(p * 0.5));
-		f_freq = 130.0; f_stretch = 0.05; f_bump = 0.7; f_dark = 0.74; f_rim = 0.25;
+		f_freq = 130.0; f_stretch = 0.05; f_bump = 0.16; f_dark = 0.86; f_rim = 0.2;
 		r = 0.6; spec = 0.38;
 	} else if (pattern == 4) {
 		// Dromadaire : laine courte, frisée, en touffes mates.
-		m = mix(0.8, 1.1, smoothstep(0.2, 0.8, vnoise(p * 1.5)));
-		f_freq = 46.0; f_stretch = 0.3; f_bump = 1.5; f_dark = 0.6; f_rim = 0.6;
+		m = mix(0.92, 1.05, smoothstep(0.2, 0.8, vnoise(p * 1.2)));
+		f_freq = 90.0; f_stretch = 0.16; f_bump = 0.32; f_dark = 0.80; f_rim = 0.4;
 		r = 1.0; spec = 0.08;
 	} else {
 		// Cuir nu.
 		m = mix(0.92, 1.06, vnoise(p * 0.8));
 	}
+	if (nue) { f_freq = 0.0; f_rim = 0.0; if (pattern != 1) { m = mix(0.94, 1.04, vnoise(p * 0.8)); r = 0.78; spec = 0.25; } }
+	if (crins) { f_freq = 70.0; f_stretch = 0.03; f_bump = 0.45; f_dark = 0.62; m = 1.0; r = 0.75; }
 	if (f_freq > 0.0) {
 		// Les poils tombent vers le bas et l'arrière, couchés sur la facette.
 		vec3 n = normalize(lnrm);
@@ -120,12 +126,15 @@ void fragment() {
 		vcol = mix(vcol, vec3(0.86), jw * joint_blend);
 		m = mix(m, 1.0, jw * 0.5);
 	}
-	vec3 col = tint * vcol * m;
+	vec3 base = nue ? tint_nue : (crins ? tint_crins : tint);
+	vec3 col = base * vcol * m;
 	// Duvet : le pelage s'éclaircit en contre-jour, sur les bords de la silhouette.
 	float rimf = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.5);
-	col += tint * rimf * f_rim;
+	col += base * rimf * f_rim;
 	ALBEDO = col;
 	ROUGHNESS = r;
 	SPECULAR = spec;
-	EMISSION = vec3(0.25, 0.85, 0.8) * highlight * 0.35;
+	vec3 nw = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	float bord = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0) * smoothstep(-0.2, 0.7, nw.y);
+	EMISSION = vec3(0.62, 0.70, 0.78) * bord * lisere + vec3(0.25, 0.85, 0.8) * highlight * 0.35;
 }

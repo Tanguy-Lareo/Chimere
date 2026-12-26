@@ -115,3 +115,27 @@ frotte de 3 à 10 cm sur les bosses, un pied dans une marche, une montée à 9 %
 La colonne ne bouge pas pendant la marche. Rien n'a été vu sur un vrai GPU.
 
 ![](captures/12-colonne-anneaux-marche.png)
+
+## 8. Têtes et corps plus lisses, plus finis
+
+Retour : sur les illustrations, les têtes et les corps paraissent plus finis et plus lisses.
+
+- **Facettes** : la décimation laissait des éclats longs et des arêtes hachées. Les formes sont maintenant
+  remaillées (`tools/blender/remesh.py`) en triangles réguliers, plus fins là où la forme est serrée.
+  Environ 1,7 fois plus de triangles, et des muscles fondus sans marche.
+- **Têtes** : poney et chimpanzé resculptés ; toupet du poney sur la tête, joues poilues du chimpanzé.
+- **Yeux** : globe lisse, iris, pupille (fendue pour le crocodile), éclat, paupières en amande.
+- **Tons** : ventre du crocodile, museau et bas de jambes du poney, visage, mains et oreilles du
+  chimpanzé ont une seconde teinte ; les crins sont sombres. Tout découle de la peau et de la teinte
+  choisies dans le builder.
+- **Pelage** : toujours là, mais bien plus fin ; il ne casse plus la forme.
+- **Raccords** : les deux pièces montent presque autant l'une vers l'autre, la lèvre a presque disparu.
+- **Pièces à part** : l'essai de bout en bout retire chaque pièce une par une sur les 4 animaux et
+  vérifie que rien d'autre ne part avec (sauf ce qu'elle porte : pied d'une jambe, bouche d'une tête).
+  Font partie d'une autre pièce : dents (tête et bouche), crinière d'encolure (cou), toupet (tête).
+
+Vérifié : validateur, banc de marche (23 créatures, 0 défaut), essais dans le monde (8 créatures), E2E,
+gestes du builder : 0 échec. Assemblage d'une créature : 120 à 240 ms (100 ms avant). Rien n'a été vu
+sur un vrai GPU.
+
+![](captures/13-modeles-lisses-avant-apres.png)

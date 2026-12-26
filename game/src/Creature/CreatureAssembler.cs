@@ -415,8 +415,25 @@ public static class CreatureAssembler
 
     public static void ApplySkin(ShaderMaterial mat, CreatureBlueprint bp)
     {
-        mat.SetShaderParameter("tint", bp.Tint);
-        mat.SetShaderParameter("pattern", System.Math.Max(0, System.Array.IndexOf(Patterns, NormalizeSkin(bp.Skin))));
+        ApplyTint(mat, bp.Tint, bp.Skin);
+    }
+
+    /// <summary>Peau, zones nues (ventre, museau, visage, mains) et crins : trois tons tirés d'une seule teinte.</summary>
+    public static void ApplyTint(ShaderMaterial mat, Color tint, string skin)
+    {
+        skin = NormalizeSkin(skin);
+        var (nue, part) = skin switch
+        {
+            "crocodile" => (new Color(0.50f, 0.45f, 0.30f), 0.55f),
+            "chimpanze" => (new Color(0.36f, 0.28f, 0.235f), 0.78f),
+            "cheval" => (new Color(0.50f, 0.45f, 0.38f), 0.62f),
+            "dromadaire" => (new Color(0.56f, 0.48f, 0.37f), 0.40f),
+            _ => (new Color(0.40f, 0.31f, 0.24f), 0.30f),
+        };
+        mat.SetShaderParameter("tint", tint);
+        mat.SetShaderParameter("tint_nue", tint.Lerp(nue, part));
+        mat.SetShaderParameter("tint_crins", tint.Darkened(skin == "chimpanze" ? 0.2f : skin == "cheval" ? 0.55f : 0.42f));
+        mat.SetShaderParameter("pattern", System.Math.Max(0, System.Array.IndexOf(Patterns, skin)));
     }
 
     static StandardMaterial3D HardMaterial() => _hardMaterial ??= new StandardMaterial3D

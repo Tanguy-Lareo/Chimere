@@ -1,10 +1,9 @@
 """Poney : cheval trapu, massif, ombrageux. Repère d'auteur : x gauche, y avant, z haut."""
 import math
 from chimlib import *
-from sculpt import Sculpt
+from sculpt import Sculpt, oeil
 
 A = "poney"
-CRIN = 0.45   # les crins sont un peu plus sombres que la robe
 TETE = 1.22   # grossissement de la tête et de la mâchoire
 
 
@@ -37,37 +36,43 @@ def cou():
     s.chain([((0.085, 0.0, -0.08), 0.085), ((0.085, 0.13, 0.10), 0.06), ((0.07, 0.27, 0.30), 0.055)], k=0.03)  # sterno
     s.ell((0.12, -0.08, 0.02), (0.09, 0.15, 0.16), k=0.04)
     g = s.mesh(210, 0.014, ao=0.07)
-    # crinière : mèches pleines qui se chevauchent et retombent à gauche de l'encolure
-    m = Sculpt(sym=False)
-    P = [(-0.17, 0.13), (-0.075, 0.235), (0.01, 0.33), (0.085, 0.425), (0.15, 0.51)]
-    for i, (y, z) in enumerate(P):
-        e = 0.95 + 0.12 * ((i * 5) % 3 - 1)
-        m.chain([((-0.01, y, z), 0.052), ((0.065, y - 0.015, z - 0.02), 0.052), ((0.125, y + 0.02, z - 0.12 * e), 0.038),
-                 ((0.14, y + 0.045, z - 0.225 * e), 0.008)], k=0.012 if i else 0)
-    m.chain([((0, -0.18, 0.12), 0.045), ((0, 0.01, 0.345), 0.052), ((0, 0.17, 0.55), 0.045)], k=0.03)
-    m.chain([((0.0, 0.17, 0.545), 0.045), ((0.0, 0.26, 0.60), 0.04), ((0.015, 0.36, 0.565), 0.008)], k=0.02)  # toupet
-    g.add(m.mesh(170, 0.011, l=CRIN, ao=0.04))
+    # crinière : lames qui se chevauchent, surtout à gauche de l'encolure
+    n = 8
+    for i in range(n):
+        t = i / (n - 1)
+        y, z = lerp(-0.19, 0.155, t), lerp(0.165, 0.520, t)
+        e = (1.0, 0.86, 1.10, 0.92)[i % 4] * lerp(0.85, 1.05, t)
+        ax = (0, 0.62, 0.78)
+        g.add(meche([(-0.022, y - 0.01, z), (0.062, y + 0.005, z + 0.008), (0.118, y + 0.030, z - 0.110 * e), (0.128, y + 0.050, z - 0.250 * e)],
+                    0.056, 0.026, ax))
+        g.add(meche([(0.022, y + 0.012, z + 0.004), (-0.058, y + 0.02, z + 0.004), (-0.108, y + 0.030, z - 0.085 * e), (-0.112, y + 0.045, z - 0.165 * e)],
+                    0.052, 0.024, ax))
     return single(A + "_cou", "Cou", g, [("Anchor_tete", (0, 0.275, 0.405), dict(pitch=-38))], noise=0.0)
 
 
 def tete():
     s = Sculpt()
-    s.ell((0, 0.055, 0.0), (0.092, 0.105, 0.10), k=0)                    # nuque
-    s.ell((0, 0.155, 0.022), (0.092, 0.13, 0.088), k=0.05)               # front
-    s.chain([((0, 0.16, 0.035), 0.064), ((0, 0.32, 0.010), 0.055), ((0, 0.45, -0.014), 0.046)], k=0.03, sx=1.05)  # chanfrein
-    s.chain([((0, 0.14, -0.035), 0.058), ((0, 0.30, -0.032), 0.044), ((0, 0.44, -0.036), 0.038)], k=0.02, sx=1.15)  # mâchoire supérieure
-    s.ell((0.0, 0.482, -0.034), (0.066, 0.060, 0.052), k=0.03)           # bout du nez
-    s.ell((0.058, 0.115, -0.035), (0.052, 0.10, 0.062), k=0.02)          # haut de la ganache
-    s.chain([((0.088, 0.15, 0.0), 0.022), ((0.072, 0.24, -0.018), 0.019), ((0.05, 0.33, -0.022), 0.012)], k=0.012)  # crête zygomatique
-    s.chain([((0.050, 0.115, 0.082), 0.024), ((0.090, 0.150, 0.066), 0.024), ((0.084, 0.215, 0.046), 0.018)], k=0.014)  # arcade
-    s.ell((0.044, 0.482, -0.022), (0.026, 0.036, 0.028), k=0.012)        # aile du naseau
-    s.cut_ell((0.105, 0.178, 0.028), (0.026, 0.030, 0.019), k=0.012)     # orbite
-    s.cut_ell((0.064, 0.505, -0.022), (0.021, 0.018, 0.013), k=0.008, pitch=35)  # naseau
-    s.cut_chain([((0.085, 0.26, 0.022), 0.020), ((0.066, 0.39, 0.008), 0.012)], k=0.02)  # creux du chanfrein
-    s.plane((0, 0.3, -0.066), (0, -0.06, -1), k=0.012)
-    return single(A + "_tete", "Tete", s.mesh(520, 0.0065, ao=0.03), [
+    s.ell((0, 0.055, 0.004), (0.086, 0.105, 0.104), k=0)                 # nuque
+    s.ell((0, 0.145, 0.022), (0.088, 0.125, 0.090), k=0.04)              # front
+    s.chain([((0, 0.15, 0.040), 0.064), ((0, 0.28, 0.014), 0.055), ((0, 0.395, -0.012), 0.046)], k=0.03)  # chanfrein
+    s.chain([((0, 0.13, -0.035), 0.058), ((0, 0.27, -0.034), 0.047), ((0, 0.39, -0.036), 0.043)], k=0.02, sx=1.12)  # mâchoire supérieure
+    s.ell((0, 0.428, -0.030), (0.062, 0.056, 0.053), k=0.025)            # bout du nez
+    s.ell((0.056, 0.100, -0.030), (0.048, 0.095, 0.070), k=0.02)         # haut de la ganache
+    s.chain([((0.088, 0.140, 0.004), 0.016), ((0.071, 0.225, -0.014), 0.014), ((0.050, 0.31, -0.020), 0.009)], k=0.014)  # crête zygomatique
+    s.chain([((0.052, 0.110, 0.080), 0.018), ((0.084, 0.150, 0.068), 0.019), ((0.078, 0.215, 0.046), 0.013)], k=0.016)  # arcade
+    s.ell((0.041, 0.436, -0.014), (0.026, 0.036, 0.028), k=0.012)        # aile du naseau
+    s.cut_ell((0.108, 0.176, 0.030), (0.022, 0.034, 0.024), k=0.014)     # orbite
+    s.cut_ell((0.060, 0.458, -0.012), (0.022, 0.019, 0.013), k=0.007, pitch=38)  # naseau
+    s.cut_chain([((0.085, 0.245, 0.024), 0.018), ((0.066, 0.36, 0.010), 0.011)], k=0.02)  # creux du chanfrein
+    s.plane((0, 0.3, -0.066), (0, -0.06, -1), k=0.010)
+    g = s.mesh(560, 0.0062, ao=0.03, zone=lambda p: NUE if p.y > 0.375 - 0.35 * max(0.0, p.z) else PEAU)
+    # toupet : mèches qui tombent sur le front
+    for x, l, w in ((0.030, 0.20, 0.030), (-0.028, 0.17, 0.030), (0.002, 0.245, 0.032)):
+        g.add(meche([(x * 0.4, 0.000, 0.088), (x * 0.8, 0.065, 0.128), (x * 1.2, 0.065 + l * 0.55, 0.118 - l * 0.10),
+                     (x * 1.5, 0.050 + l, 0.112 - l * 0.24)], w, 0.018, (1, 0, 0)))
+    return single(A + "_tete", "Tete", g, [
         ("Anchor_bouche", (0, 0.07, -0.05)),
-        ("Anchor_yeux_L", (0.092, 0.175, 0.028), dict(yaw=18)),
+        ("Anchor_yeux_L", (0.086, 0.172, 0.030), dict(yaw=16, roll=4)),
         ("Anchor_oreilles_L", (0.055, 0.045, 0.080)),
     ], noise=0.0).scaled(TETE)
 
@@ -77,23 +82,23 @@ def bouche():
     s = Sculpt()
     s.ell((0, 0.030, -0.030), (0.070, 0.095, 0.095), k=0)                # ganaches rondes
     s.ell((0.058, 0.035, -0.035), (0.034, 0.080, 0.080), k=0.012)
-    s.chain([((0, 0.09, -0.045), 0.050), ((0, 0.22, -0.034), 0.034), ((0, 0.35, -0.034), 0.027)], k=0.03, sx=1.35)
-    s.ell((0, 0.385, -0.036), (0.045, 0.042, 0.028), k=0.02)             # menton
+    s.chain([((0, 0.09, -0.045), 0.050), ((0, 0.20, -0.034), 0.036), ((0, 0.31, -0.032), 0.030)], k=0.03, sx=1.35)
+    s.ell((0, 0.340, -0.034), (0.046, 0.044, 0.030), k=0.02)             # menton
     s.cut_ell((0, 0.20, -0.11), (0.035, 0.12, 0.05), k=0.02)
     s.plane((0, 0.2, 0.0), (0, -0.05, 1), k=0.01)
     s.ell((0.040, 0.012, 0.0), (0.042, 0.070, 0.070), k=0.03)            # branche montante, noyée dans la joue
-    g = s.mesh(200, 0.007, ao=0.03)
+    g = s.mesh(230, 0.0066, ao=0.03, zone=lambda p: NUE if p.y > 0.27 else PEAU)
     # incisives : barre d'os jauni, visible bouche ouverte
     for i in range(-2, 3):
         x = i * 0.013
-        g.add(hull([(x - 0.006, 0.385, -0.03), (x + 0.006, 0.385, -0.03), (x - 0.006, 0.415, -0.035),
-                    (x + 0.006, 0.415, -0.035), (x - 0.005, 0.408, -0.006), (x + 0.005, 0.408, -0.006),
-                    (x, 0.394, -0.008)], mat=DUR, col=lambda p: OS if p.z > -0.02 else OS_SOMBRE))
+        g.add(hull([(x - 0.006, 0.343, -0.03), (x + 0.006, 0.343, -0.03), (x - 0.006, 0.373, -0.035),
+                    (x + 0.006, 0.373, -0.035), (x - 0.005, 0.366, -0.006), (x + 0.005, 0.366, -0.006),
+                    (x, 0.352, -0.008)], mat=DUR, col=lambda p: OS if p.z > -0.02 else OS_SOMBRE))
     return single(A + "_bouche", "Jaw", g, noise=0.0).scaled(TETE)
 
 
 def yeux():
-    g = eye(0.022, iris=srgb("#3a2814"), hood=1.1, lid_l=0.6, out=0.25)
+    g = oeil(0.0265, iris=srgb("#5a3a18"), out=0.22, colere=14)
     return single(A + "_yeux", "Oeil", g, noise=0.0)
 
 
@@ -115,12 +120,17 @@ def sabot(y, z_top, z_bot):
     ], n=8, mat=DUR, cap0=0.0, cap1=0.0, phase=math.pi / 8)
 
 
+def balzane(p):
+    """Bas de jambe d'une autre teinte, comme sur la planche 01."""
+    return NUE if p.z < -0.615 else PEAU
+
+
 def pied_poney(y):
     """Paturon + fanon (toupet de poils en arrière du boulet) + sabot. y : axe de la cheville."""
     s = Sculpt(sym=False)
     s.chain([((0, y, -0.735), 0.058), ((0, y + 0.008, -0.775), 0.064)], k=0)
     s.chain([((0, y - 0.032, -0.725), 0.042), ((0, y - 0.070, -0.79), 0.028), ((0, y - 0.088, -0.838), 0.006)], k=0.03, sx=1.5)
-    return s.mesh(64, 0.010, l=0.75, ao=0.03).add(sabot(y + 0.004, -0.785, -0.85))
+    return s.mesh(80, 0.010, l=0.8, ao=0.03, mat=NUE).add(sabot(y + 0.004, -0.785, -0.85))
 
 
 def avant():
@@ -138,7 +148,7 @@ def avant():
     s.chain([((0, -0.045, -0.45), 0.058), ((0, -0.024, -0.60), 0.047), ((0, -0.004, -0.71), 0.051)], k=0.05, sx=0.97)  # canon
     s.chain([((0, -0.085, -0.46), 0.024), ((0, -0.055, -0.69), 0.024)], k=0.02)  # tendons
     s.ell((0, -0.004, -0.732), (0.062, 0.062, 0.058), k=0.04)             # boulet
-    lo = s.mesh(130, 0.011, l=0.86, ao=0.04)
+    lo = s.mesh(130, 0.011, l=0.86, ao=0.04, zone=balzane)
     return limb_piece(A + "_avant", up, lo, pied_poney(0.0), knee, ankle, tip, noise=0.0)
 
 
@@ -158,7 +168,7 @@ def arriere():
     s.ell((0, 0.0, -0.545), (0.057, 0.058, 0.055), k=0.02)
     s.chain([((0, -0.012, -0.57), 0.053), ((0, -0.030, -0.71), 0.050)], k=0.035)
     s.ell((0, -0.034, -0.732), (0.062, 0.062, 0.058), k=0.04)
-    lo = s.mesh(150, 0.011, l=0.86, ao=0.04)
+    lo = s.mesh(150, 0.011, l=0.86, ao=0.04, zone=balzane)
     return limb_piece(A + "_arriere", up, lo, pied_poney(-0.03), knee, ankle, tip, noise=0.0)
 
 
@@ -179,24 +189,25 @@ def queue():
     s = Sculpt()
     s.chain([((0, 0.07, 0.0), 0.095), ((0, -0.05, 0.005), 0.082), ((0, -0.125, -0.045), 0.076)], k=0)
     s.chain([((0.03, -0.09, 0.0), 0.05), ((0.045, -0.165, -0.10), 0.052)], k=0.02)
-    s1 = s.mesh(100, 0.012, l=CRIN + 0.12, ao=0.04)
+    s1 = s.mesh(100, 0.012, l=0.9, ao=0.04, mat=CRINS)
     s, t = brins(0, 4, 170)
-    s2 = s.mesh(t, 0.012, l=CRIN, ao=0.04)
+    s2 = s.mesh(t, 0.012, l=0.9, ao=0.04, mat=CRINS)
     s, t = brins(3, 7, 150)
-    s3 = s.mesh(t, 0.011, l=CRIN - 0.05, ao=0.04)
+    s3 = s.mesh(t, 0.011, l=0.85, ao=0.04, mat=CRINS)
     return tail_piece(A + "_queue", s1, s2, s3, j2, j3, noise=0.0)
 
 
 def dos():
-    """Crinière dorsale : mèches couchées vers l'arrière (gabarit : y de -0.5 à 0.5, demi-largeur 0.25)."""
-    s = Sculpt()
-    s.chain([((0, 0.48, -0.02), 0.045), ((0, 0.25, 0.0), 0.06), ((0, -0.25, 0.0), 0.055), ((0, -0.48, -0.025), 0.04)], k=0)
-    for i in range(6):
-        y = 0.46 - i * 0.165
-        h = 0.055 + 0.012 * ((i * 2) % 3)
-        s.chain([((0, y, 0.01), 0.045), ((0, y - 0.09, h), 0.040), ((0, y - 0.20, h + 0.018), 0.008)], k=0.02)
-        s.chain([((0.03, y - 0.02, 0.0), 0.04), ((0.085, y - 0.10, -0.035), 0.030), ((0.10, y - 0.18, -0.06), 0.008)], k=0.02)
-    return single(A + "_dos", "Dos", s.mesh(260, 0.013, l=CRIN, ao=0.04), noise=0.0)
+    """Crinière dorsale : lames couchées vers l'arrière (gabarit : y de -0.5 à 0.5, demi-largeur 0.25)."""
+    g = Geo()
+    n = 8
+    for i in range(n):
+        y = lerp(0.47, -0.34, i / (n - 1))
+        h = (0.050, 0.062, 0.054, 0.066)[i % 4]
+        g.add(meche([(0, y + 0.02, -0.035), (0, y - 0.02, h * 0.75), (0, y - 0.10, h), (0, y - 0.235, h * 0.35)], 0.050, 0.030, (1, 0, 0)))
+        g.add(meche([(0.012, y, -0.02), (0.052, y - 0.03, 0.028), (0.088, y - 0.10, 0.006), (0.098, y - 0.185, -0.035)],
+                    0.048, 0.022, (0.55, 0.75, -0.3)).both())
+    return single(A + "_dos", "Dos", g, noise=0.0)
 
 
 def pieces():

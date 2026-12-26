@@ -47,8 +47,7 @@ public partial class PartThumbnailer : Node
         _vp.AddChild(_holder);
 
         _skin = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/peau.gdshader") };
-        _skin.SetShaderParameter("tint", new Color(0.42f, 0.40f, 0.36f));
-        _skin.SetShaderParameter("pattern", 0);
+        Creatures.CreatureAssembler.ApplyTint(_skin, new Color(0.42f, 0.40f, 0.36f), "cuir");
         _hard = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.55f };
     }
 
@@ -106,7 +105,7 @@ public partial class PartThumbnailer : Node
         var bb = box ?? new Aabb(-Vector3.One * 0.2f, Vector3.One * 0.4f);
         // Vue de trois quarts avant gauche ; plus latérale pour les pièces qui s'étirent en Z.
         bool lateral = def.Type is PartType.MembreAvant or PartType.MembreArriere or PartType.PiedAvant or PartType.PiedArriere or PartType.Queue or PartType.Dos or PartType.Corps;
-        var dir = (lateral ? new Vector3(1f, 0.28f, 0.45f) : new Vector3(0.8f, 0.3f, 0.75f)).Normalized();
+        var dir = (def.Type is PartType.Yeux or PartType.Oreilles ? new Vector3(1f, 0.10f, 0.40f) : lateral ? new Vector3(1f, 0.28f, 0.45f) : new Vector3(0.8f, 0.3f, 0.75f)).Normalized();
         var centre = bb.GetCenter();
         _cam.Position = centre + dir * 20f;
         _cam.LookAt(centre, Vector3.Up);

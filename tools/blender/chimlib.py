@@ -18,7 +18,11 @@ from mathutils import Vector
 
 PEAU = "Peau"
 DUR = "Dur"
-NUANCE = 0.09   # écart de luminosité maximal d'une facette de peau à l'autre
+# Zones de la peau : même matériau « Peau », distinguées par l'alpha de COLOR_0 (lu par peau.gdshader).
+NUE = "Nue"       # seconde teinte : peau nue, ventre, museau
+CRINS = "Crins"   # crinière, toupet, bout de queue
+ZONES = {PEAU: 1.0, CRINS: 0.5, NUE: 0.0}
+NUANCE = 0.07   # écart de luminosité maximal d'une facette de peau à l'autre
 
 
 # --------------------------------------------------------------------------- couleurs
@@ -280,40 +284,32 @@ def lerp(a, b, t):
     return a + (b - a) * t
 
 
-def eye(r, iris, pupil=OEIL_NOIR, sclera=OEIL_SCLERE, lid_l=0.6, hood=1.0, out=0.35):
-    """Œil gauche : globe (Dur) dépassant vers +x, paupière lourde (Peau) qui le couvre en partie.
-
-    out : part du rayon dont le centre du globe dépasse du point de fixation.
-    hood : 0..1.5, importance de la paupière supérieure (œil enfoncé).
-    """
-    cx = r * out
-    rings = [
-        R((cx - r * 0.7, 0, 0), r * 0.7, r * 0.7, col=sclera),
-        R((cx, 0, 0), r, r, col=sclera),
-        R((cx + r * 0.55, 0, 0), r * 0.84, r * 0.84, col=sclera),
-        R((cx + r * 0.86, 0, 0), r * 0.52, r * 0.52, col=iris),
-    ]
-    g = tube(rings, n=6, mat=DUR, cap0=r * 0.2, cap1=r * 0.14, phase=math.pi / 6)
-    g.c[-1] = pupil
-    if hood > 0:
-        pts = []
-        for k in range(5):
-            a = math.radians(-75 + 150 * k / 4)
-            sy, cz = math.sin(a), math.cos(a)
-            ro = r * (1.25 + 0.25 * hood)
-            pts.append((cx - r * 0.9, sy * ro * 1.1, cz * ro))
-            pts.append((cx + r * 0.55, sy * ro, cz * ro))
-            pts.append((cx + r * (0.8 + 0.2 * hood), sy * r * 0.95, cz * r * 0.95 + r * 0.05))
-        g.add(hull(pts, col=lid_l))
-        # paupière inférieure : mince bourrelet
-        pts = []
-        for k in range(3):
-            a = math.radians(180 - 55 + 110 * k / 2)
-            sy, cz = math.sin(a), math.cos(a)
-            pts.append((cx - r * 0.9, sy * r * 1.45, cz * r * 1.4))
-            pts.append((cx + r * 0.5, sy * r * 1.25, cz * r * 1.25))
-            pts.append((cx + r * 0.8, sy * r * 0.9, cz * r * 0.95))
-        g.add(hull(pts, col=lid_l * 0.9))
+def meche(pts, w, t, side, mat=None, l=0.9):
+    """Mèche de poils : lame effilée à section en losange le long de pts (racine -> pointe).
+    w : demi-largeur, t : épaisseur, side : axe de la largeur."""
+    mat = CRINS if mat is None else mat
+    ps = [Vector(p) for p in pts]
+    side = Vector(side).normalized()
+    g = Geo()
+    m = len(ps) - 1
+    prof = [0.72, 1.0, 0.80, 0.55, 0.3]
+    rows = []
+    for i in range(m):
+        ax = (ps[i + 1] - ps[max(i - 1, 0)]).normalized()
+        s = (side - ax * side.dot(ax)).normalized()
+        o = ax.cross(s)
+        k = prof[i] if m > 2 else (0.8, 1.0)[i]
+        c = lum(l * (1.0 - 0.10 * i / m))
+        rows.append([g.vert(ps[i] + d, c) for d in (s * w * k, o * t * k, -s * w * k, -o * t * k * 0.7)])
+    tip = g.vert(ps[-1], lum(l * 0.85))
+    g.face(rows[0][::-1], mat)
+    for a, b in zip(rows, rows[1:]):
+        for j in range(4):
+            j2 = (j + 1) % 4
+            g.face((a[j], a[j2], b[j2]), mat)
+            g.face((a[j], b[j2], b[j]), mat)
+    for j in range(4):
+        g.face((rows[-1][j], rows[-1][(j + 1) % 4], tip), mat)
     return g
 
 
@@ -378,6 +374,7 @@ def _make_mesh(name, geo, origin, mats):
     lay = bm.loops.layers.float_color.new("Col")
     used = []
     for _, m in geo.f:
+        m = PEAU if m in ZONES else m
         if m not in used:
             used.append(m)
     used.sort(key=lambda m: 0 if m == PEAU else 1)
@@ -389,13 +386,15 @@ def _make_mesh(name, geo, origin, mats):
             f = bm.faces.new([verts[i] for i in idx])
         except ValueError:
             continue
+        alpha = ZONES.get(m, 1.0)
+        m = PEAU if m in ZONES else m
         f.material_index = used.index(m)
         f.smooth = False
         for lp, i in zip(f.loops, idx):
             c = geo.c[i]
             if m == PEAU:
                 c = tuple(_soft(x) for x in c)
-            lp[lay] = (c[0], c[1], c[2], 1.0)
+            lp[lay] = (c[0], c[1], c[2], alpha)
     lone = [v for v in bm.verts if not v.link_faces]
     if lone:
         bmesh.ops.delete(bm, geom=lone, context='VERTS')
@@ -410,7 +409,7 @@ def _make_mesh(name, geo, origin, mats):
                                               int(round(ce.z * 2000)), 21))
         for lp in f.loops:
             c = lp[lay]
-            lp[lay] = tuple(max(0.72, x * k) for x in c[:3]) + (1.0,)
+            lp[lay] = tuple(max(0.72, x * k) for x in c[:3]) + (c[3],)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()

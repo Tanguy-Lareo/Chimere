@@ -1,5 +1,5 @@
 """Sculpture par champ de distance (SDF) : des masses (ellipsoïdes, capsules) fondues les unes
-dans les autres, maillées puis décimées en grandes facettes triangulaires irrégulières.
+dans les autres, maillées puis remaillées (remesh.py) en facettes triangulaires régulières.
 
 C'est ce qui donne le modelé des images 07/08 : des muscles lisibles sur UNE surface continue,
 au lieu de prismes empilés. Repère d'auteur : x gauche, y avant, z haut.
@@ -23,7 +23,11 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
-from chimlib import PEAU, Geo, lum
+import remesh
+from chimlib import CORNE, DUR, OEIL_NOIR, OEIL_SCLERE, PEAU, Geo, lum
+
+DENSITE = 1.7    # triangles réels par triangle demandé
+LISSE = 1.5      # élargissement des fondus entre masses : silhouettes continues, muscles sans marche
 
 
 def _smin(a, b, k):
@@ -49,6 +53,8 @@ class Sculpt:
 
     # ---- primitives
     def _push(self, fn, k, cut, lo, hi):
+        if not cut and k >= 0.02:
+            k = k * LISSE
         self.ops.append((fn, k, cut, np.asarray(lo, float), np.asarray(hi, float)))
         return self
 
@@ -208,10 +214,8 @@ class Sculpt:
             v = v - self.d(v)[:, None] * self.grad(v) * 0.8
         return np.round(v, 5), quads
 
-    def mesh(self, tris=400, voxel=0.012, l=0.9, col=None, ao=0.06, mat=PEAU):
-        """Maille, décime à ~tris triangles. col(p) -> luminosité (sinon l) ; ao : distance d'occlusion."""
-        v, quads = self._nets(voxel)
-        me = bpy.data.meshes.new("sdf")
+    def _start(self, v, quads, tris):
+        """Maillage de départ du remaillage : la moitié x >= 0 (si symétrie), décimée grossièrement."""
         bm = bmesh.new()
         vs = [bm.verts.new(p) for p in v]
         for q in quads:
@@ -220,8 +224,12 @@ class Sculpt:
                     bm.faces.new([vs[i] for i in q])
                 except ValueError:
                     pass
+        if self.sym:
+            geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+            bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=(0, 0, 0), plane_no=(1, 0, 0), clear_inner=True)
         bmesh.ops.triangulate(bm, faces=bm.faces, quad_method='SHORT_EDGE')
         n = len(bm.faces)
+        me = bpy.data.meshes.new("sdf")
         bm.to_mesh(me)
         bm.free()
         ob = bpy.data.objects.new("sdf", me)
@@ -230,9 +238,6 @@ class Sculpt:
         mod.decimate_type = 'COLLAPSE'
         mod.ratio = min(1.0, tris / max(n, 1))
         mod.use_collapse_triangulate = True
-        if self.sym:
-            mod.use_symmetry = True
-            mod.symmetry_axis = 'X'
         ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
         out = ev.to_mesh()
         vv = np.array([tuple(p.co) for p in out.vertices], float).reshape(-1, 3)
@@ -240,6 +245,23 @@ class Sculpt:
         ev.to_mesh_clear()
         bpy.data.objects.remove(ob)
         bpy.data.meshes.remove(me)
+        return vv, ff
+
+    def mesh(self, tris=400, voxel=0.012, l=0.9, col=None, ao=0.06, mat=PEAU, adapt=1.0, zone=None):
+        """Maille à ~tris × DENSITE triangles réguliers. col(p) -> luminosité (sinon l) ; ao : distance
+        d'occlusion ; adapt : 0 = facettes toutes égales, 1 = plus fines là où la forme est serrée ;
+        zone(p) -> PEAU, NUE ou CRINS selon le centre de la facette."""
+        goal = tris * DENSITE / (2 if self.sym else 1)
+        v, quads = self._nets(voxel)
+        vv, ff = self._start(v, quads, goal * 2)
+        vv, ff = remesh.run(vv, ff, self, goal, half=self.sym, adapt=adapt)
+        if self.sym:
+            n = len(vv)
+            mid = np.abs(vv[:, 0]) < 1e-6
+            twin = np.where(mid, np.arange(n), -1)
+            twin[~mid] = n + np.arange((~mid).sum())
+            vv = np.concatenate([vv, vv[~mid] * np.array([-1.0, 1.0, 1.0])])
+            ff = ff + [(int(twin[a]), int(twin[c]), int(twin[b])) for a, b, c in ff]
         nor = self.grad(vv)
         occ = np.clip(self.d(vv + nor * ao) / ao, 0.0, 1.0)
         g = Geo()
@@ -251,5 +273,61 @@ class Sculpt:
                 c = base
             g.vert(p, c)
         for f in ff:
-            g.face(f, mat)
+            g.face(f, mat if zone is None else zone(Vector(vv[list(f)].mean(axis=0))))
         return g
+
+
+def oeil(r, iris, fente=1.0, lid_l=0.62, out=0.30, colere=16.0, hood=1.0, mat=PEAU):
+    """Œil gauche complet : globe lisse (blanc sombre, iris, pupille, éclat) dans des paupières en amande.
+
+    out : part du rayon dont le globe dépasse du point de fixation ; fente : largeur de la pupille
+    (1 = ronde, 0.3 = fente verticale) ; colere : inclinaison de l'amande, coin avant vers le bas ;
+    hood : poids de la paupière du haut.
+    """
+    cx = r * out
+    n = 14
+    g = Geo()
+
+    def bande(a0, a1, col, e=1.0, k=1.0):
+        """Calotte ou bande de sphère entre deux angles comptés depuis le regard (+x)."""
+        rows = []
+        for a in (a0, a1):
+            t = math.radians(a)
+            x, q = cx + r * k * math.cos(t), r * k * math.sin(t)
+            rows.append([g.vert((x, q * e * math.cos(2 * math.pi * j / n), q * math.sin(2 * math.pi * j / n)), col)
+                         for j in range(n if q > 1e-6 else 1)])
+        lo, hi = rows
+        for j in range(n):
+            j2 = (j + 1) % n
+            if len(lo) == 1:
+                g.face((lo[0], hi[j], hi[j2]), DUR)
+            else:
+                g.face((lo[j], hi[j], hi[j2]), DUR)
+                g.face((lo[j], hi[j2], lo[j2]), DUR)
+    clair = tuple(min(1.0, c * 1.25) for c in iris)
+    bande(0, 24, OEIL_NOIR, e=fente, k=1.035)
+    bande(0, 40, clair, k=1.018)
+    bande(38, 50, tuple(c * 0.55 for c in iris), k=1.006)
+    bande(48, 75, OEIL_SCLERE)
+    bande(75, 105, OEIL_SCLERE)
+    # éclat : petite facette claire, en haut à l'avant de la pupille
+    d = Vector((0.90, 0.20, 0.30)).normalized()
+    c = Vector((cx, 0, 0)) + d * r * 1.05
+    e1 = Vector((0, 1, 0)) * r * 0.10
+    e2 = d.cross(e1).normalized() * r * 0.10
+    ids = [g.vert(c + v, (0.75, 0.75, 0.70)) for v in (e1, e2, -e1, -e2)]
+    g.face(ids, DUR)
+
+    s = Sculpt(sym=False)
+    s.ell((cx - r * 0.25, 0, 0), (r * 1.22, r * 1.62, r * 1.22), k=0, pitch=-colere)
+    t = math.radians(-colere)
+
+    def rot(x, y, z):
+        return (x, y * math.cos(t) - z * math.sin(t), y * math.sin(t) + z * math.cos(t))
+    if hood > 0:                                                       # paupière du haut, lourde
+        q = 0.27 * hood
+        s.chain([(rot(cx + r * 0.10, -r * 1.25, r * 0.30), r * 0.20), (rot(cx + r * 0.70, -r * 0.35, r * 0.66), r * q),
+                 (rot(cx + r * 0.70, r * 0.45, r * 0.60), r * q), (rot(cx + r * 0.10, r * 1.30, r * 0.18), r * 0.18)], k=r * 0.25)
+    s.cut_ell(rot(cx + r * 1.25, 0, -r * 0.13), (r * 1.30, r * 1.40, r * 0.50), k=r * 0.10, pitch=-colere)
+    g.add(s.mesh(110, r * 0.13, l=lid_l, ao=r * 0.6, mat=mat))
+    return g

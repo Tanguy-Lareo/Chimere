@@ -13,7 +13,7 @@ import sys
 
 TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos"]
 ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze"]
-BUDGET = {"corps": 720, "tete": 720, "avant": 480, "arriere": 480, "queue": 480, "bouche": 420}
+BUDGET = {"corps": 1100, "tete": 1500, "cou": 900, "avant": 1000, "arriere": 1000, "queue": 900, "bouche": 800, "dos": 700}
 EMPTY_PIECES = {"chimpanze_queue"}
 REQUIRED = {
     "corps": ["Anchor_cou", "Anchor_queue", "Anchor_dos", "Anchor_avant_L", "Anchor_arriere_L"],

@@ -193,7 +193,7 @@ Les yeux sont une pièce à part entière, facultative : une créature peut avoi
 
 Un seul matériau (shader) pour toute la créature : teinte (parmi une palette désaturée), et motif
 procédural parmi `cheval` (poil ras), `dromadaire` (laine), `chimpanze` (poil long), `crocodile`
-(écailles) et `cuir` (peau nue). Les pelages ont des brins couchés avec relief et duvet en contre-jour. La couleur de sommet du modèle
+(écailles) et `cuir` (peau nue). Les pelages ont des brins couchés avec relief et duvet en contre-jour. L'alpha de la couleur de sommet distingue trois zones : 1 peau, 0,5 crins, 0 peau nue (ventre, museau, visage, mains) ; leurs tons découlent de la teinte et de la peau choisies. La couleur de sommet du modèle
 assombrit ou éclaircit localement (ventre, extrémités).
 
 ### 4.4 Stats

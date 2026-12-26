@@ -1,10 +1,9 @@
 """Dromadaire : haut, lourd du poitrail, hautain. Repère d'auteur : x gauche, y avant, z haut."""
 import math
 from chimlib import *
-from sculpt import Sculpt
+from sculpt import Sculpt, oeil
 
 A = "dromadaire"
-POIL = 0.6
 TETE = 1.36   # grossissement de la tête et de la mâchoire
 
 
@@ -43,7 +42,7 @@ def cou():
              ((0, 0.455, 0.42), 0.045)], k=0, sx=0.75)
     for y, z, h in ((0.21, -0.130, 0.095), (0.335, -0.055, 0.115), (0.430, 0.070, 0.125), (0.475, 0.225, 0.110)):
         f.chain([((0, y - 0.03, z + 0.06), 0.060), ((0, y - 0.004, z - 0.01), 0.040), ((0, y - 0.02, z - h + 0.012), 0.018)], k=0.03, sx=0.8)
-    g.add(f.mesh(120, 0.012, l=POIL, ao=0.04))
+    g.add(f.mesh(130, 0.012, l=0.7, ao=0.04))
     return single(A + "_cou", "Cou", g, [("Anchor_tete", (0, 0.445, 0.75), dict(pitch=6))], noise=0.0)
 
 
@@ -91,15 +90,15 @@ def bouche():
 
 
 def yeux():
-    g = eye(0.023, iris=srgb("#30200f"), hood=1.4, lid_l=0.65, out=0.25)
+    g = oeil(0.028, iris=srgb("#4e3214"), out=0.22, colere=10, hood=1.35)
     return single(A + "_yeux", "Oeil", g, noise=0.0)
 
 
 def oreilles():
     """Petite oreille ronde, rejetée en arrière."""
     s = Sculpt(sym=False)
-    s.chain([((0.006, 0.0, -0.025), 0.026), ((0.022, -0.012, 0.030), 0.031), ((0.036, -0.030, 0.078), 0.016)], k=0)
-    s.cut_chain([((0.030, 0.026, 0.016), 0.012), ((0.036, 0.014, 0.046), 0.020), ((0.042, -0.012, 0.080), 0.008)], k=0.007)
+    s.chain([((0.006, 0.0, -0.028), 0.030), ((0.026, -0.014, 0.036), 0.037), ((0.046, -0.036, 0.100), 0.017)], k=0)
+    s.cut_chain([((0.036, 0.032, 0.018), 0.014), ((0.044, 0.018, 0.054), 0.024), ((0.054, -0.014, 0.100), 0.009)], k=0.007)
     return single(A + "_oreilles", "Oreille", s.mesh(54, 0.005, l=0.8, ao=0.03), noise=0.0)
 
 
@@ -170,7 +169,7 @@ def queue():
     s = Sculpt()                                                            # toupet de crins
     s.chain([((0, -0.13, -0.23), 0.044), ((0, -0.145, -0.36), 0.056), ((0, -0.150, -0.47), 0.045), ((0, -0.14, -0.62), 0.006)], k=0)
     s.chain([((0.02, -0.12, -0.30), 0.036), ((0.050, -0.115, -0.42), 0.040), ((0.040, -0.12, -0.56), 0.006)], k=0.014)
-    s3 = s.mesh(110, 0.010, l=POIL, ao=0.04)
+    s3 = s.mesh(110, 0.010, l=0.8, ao=0.04, mat=CRINS)
     return tail_piece(A + "_queue", s1, s2, s3, j2, j3, noise=0.0)
 
 

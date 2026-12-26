@@ -17,8 +17,8 @@ public static class SeamFuser
     public static bool Enabled = true;
     public static bool Verbose = false;
     /// <summary>Amplitude du comblement (1 = union lissée théorique).</summary>
-    public static float ChildStrength = 1.3f;
-    public static float ParentStrength = 0.45f;
+    public static float ChildStrength = 1.05f;
+    public static float ParentStrength = 0.85f;
 
     class Soup
     {
@@ -52,8 +52,8 @@ public static class SeamFuser
             foreach (var mb in OwnMeshes(b))
             {
                 if (ma == mb) continue;
-                // La pièce fille s'évase franchement, la parente à peine : si les deux rejoignaient la
-                // même surface, elles se chevaucheraient et scintilleraient.
+                // Les deux côtés montent presque autant : la fille à peine plus, pour qu'il n'y ait ni lèvre
+                // au bord du raccord, ni surfaces exactement confondues (scintillement).
                 Add(ma, mb, k, ChildStrength); Add(mb, ma, k, ParentStrength);
             }
         }

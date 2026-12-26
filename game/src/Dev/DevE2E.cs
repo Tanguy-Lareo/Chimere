@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using Godot;
@@ -54,7 +56,38 @@ public partial class DevE2E : Node
             Check("retour au builder", builder != null);
             Check("le builder a rechargé la créature", builder != null && builder.Blueprint.ToJson() == before);
             Shot("3-retour");
+            PiecesSeparees();
             Finish();
+        }
+
+        /// <summary>Chaque pièce facultative se retire seule : elle disparaît, et rien d'autre que ce qu'elle portait.</summary>
+        void PiecesSeparees()
+        {
+            foreach (var animal in PartRegistry.Animals)
+            {
+                var all = Presentes(CreatureBlueprint.Pure(animal));
+                foreach (var slot in Slots.All)
+                {
+                    if (slot == Slots.Corps || !all.Contains(slot)) continue;
+                    var bp = CreatureBlueprint.Pure(animal);
+                    bp.Parts.Remove(slot);
+                    var attendu = new HashSet<string>(all);
+                    attendu.Remove(slot);
+                    if (Slots.IsLeg(slot)) attendu.Remove(Slots.FootOf(slot));
+                    // Sans tête, bouche et oreilles n'ont plus d'attache ; sans cou, la tête passe sur le corps.
+                    var reste = Presentes(bp);
+                    if (slot == Slots.Tete) { attendu.ExceptWith(new[] { Slots.Bouche, Slots.Yeux, Slots.Oreilles }); reste.ExceptWith(new[] { Slots.Bouche, Slots.Yeux, Slots.Oreilles }); }
+                    Check($"{animal} : « {slot} » est une pièce à part", reste.SetEquals(attendu));
+                }
+            }
+        }
+
+        static HashSet<string> Presentes(CreatureBlueprint bp)
+        {
+            var c = Creatures.CreatureAssembler.Build(bp, animated: false, fuse: false);
+            var set = new HashSet<string>(c.Parts.Where(p => p.Value != null && Creatures.SeamFuser.OwnMeshes(p.Value).Any()).Select(p => p.Key.TrimSuffix("_L").TrimSuffix("_R")));
+            c.Free();
+            return set;
         }
 
         async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }

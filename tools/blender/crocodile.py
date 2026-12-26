@@ -1,7 +1,7 @@
 """Crocodile : bas, large, cuirassé. Repère d'auteur : x gauche, y avant, z haut."""
 import math
 from chimlib import *
-from sculpt import Sculpt
+from sculpt import Sculpt, oeil
 
 A = "crocodile"
 TETE = 1.22   # grossissement de la tête et de la mâchoire
@@ -9,14 +9,14 @@ TETE = 1.22   # grossissement de la tête et de la mâchoire
 
 def corps():
     s = Sculpt()
-    s.ell((0, 0.02, -0.085), (0.365, 0.72, 0.215), k=0)                     # ventre bas et large
+    s.ell((0, 0.02, -0.085), (0.358, 0.72, 0.168), k=0)                     # ventre bas et large
     s.ell((0, 0.02, 0.0), (0.32, 0.78, 0.175), k=0.08)
     s.chain([((0, 0.66, 0.0), 0.115), ((0, 0.4, 0.01), 0.135), ((0, -0.4, 0.01), 0.135), ((0, -0.68, 0.0), 0.115)],
             k=0.08, sx=1.7)                                               # échine plate
     s.ell((0.230, 0.47, -0.02), (0.120, 0.20, 0.155), k=0.035)            # épaule
     s.ell((0.240, -0.48, -0.015), (0.125, 0.23, 0.165), k=0.035)           # hanche
     s.chain([((0.07, 0.62, 0.115), 0.030), ((0.075, 0.0, 0.150), 0.032), ((0.07, -0.62, 0.115), 0.030)], k=0.03)  # carènes
-    return single(A + "_corps", "Corps", s.mesh(460, 0.022, ao=0.09), [
+    return single(A + "_corps", "Corps", s.mesh(460, 0.022, ao=0.09, zone=lambda p: NUE if p.z < -0.105 else PEAU), [
         ("Anchor_cou", (0, 0.69, 0.0)),
         ("Anchor_queue", (0, -0.70, 0.0)),
         ("Anchor_dos", (0, 0.0, 0.145), dict(scale=(1.2, 1.3, 1.0))),
@@ -27,14 +27,14 @@ def corps():
 
 def cou():
     s = Sculpt()
-    s.ell((0, -0.05, -0.015), (0.238, 0.22, 0.158), k=0)
-    s.chain([((0, 0.0, 0.0), 0.140), ((0, 0.22, 0.008), 0.105)], k=0.06, sx=1.65)
+    s.ell((0, -0.05, -0.015), (0.212, 0.20, 0.146), k=0)
+    s.chain([((0, 0.0, 0.0), 0.130), ((0, 0.22, 0.008), 0.105)], k=0.06, sx=1.62)
     s.ell((0.135, 0.10, -0.03), (0.085, 0.13, 0.095), k=0.03)             # muscles de la mâchoire
     s.ell((0, 0.10, -0.075), (0.14, 0.16, 0.075), k=0.04)                 # gorge
     for x, y in ((0.06, 0.02), (0.06, 0.13), (0.15, 0.03)):               # plaques nucales
         z = 0.128 - 0.045 * (x > 0.1) - 0.12 * max(0, y - 0.05)
         s.chain([((x, y + 0.045, z), 0.018), ((x, y - 0.04, z + 0.022), 0.020)], k=0.02, sx=1.7)
-    return single(A + "_cou", "Cou", s.mesh(260, 0.014, ao=0.06), [("Anchor_tete", (0, 0.19, 0.012))], noise=0.0)
+    return single(A + "_cou", "Cou", s.mesh(260, 0.014, ao=0.06, zone=lambda p: NUE if p.z < -0.080 + 0.22 * max(0.0, p.y) else PEAU), [("Anchor_tete", (0, 0.19, 0.012))], noise=0.0)
 
 
 # profil du museau vu de dessus : (y, demi-largeur) — partagé par la tête et la mâchoire
@@ -79,7 +79,7 @@ def tete():
     s.cut_ell((0, 0.27, 0.082), (0.040, 0.13, 0.020), k=0.03)             # creux entre les arêtes
     s.cut_ell((0.150, 0.150, 0.045), (0.030, 0.050, 0.014), k=0.015)      # creux temporal
     s.plane((0, 0.3, -0.030), (0, 0, -1), k=0.008)
-    g = s.mesh(480, 0.0068, ao=0.03)
+    g = s.mesh(560, 0.0064, ao=0.03)
     # feston de la lèvre supérieure : la ligne de gueule ondule
     g = g.mapped(lambda p: (p.x, p.y, p.z + (levre(p.y) + 0.030) * max(0.0, min(1.0, (0.035 - p.z) / 0.06))))
     # dents irrégulières : longues au renflement et au bout, courtes entre
@@ -103,7 +103,7 @@ def bouche():
             k=0.04, sx=2.15)
     s.cut_ell((0, 0.20, -0.085), (0.07, 0.17, 0.035), k=0.03)             # entre les branches
     s.plane((0, 0.2, 0.006), (0, 0, 1), k=0.008)
-    g = s.mesh(260, 0.0075, ao=0.03)
+    g = s.mesh(280, 0.0075, ao=0.03, mat=NUE)
     g = g.mapped(lambda p: (p.x, p.y, p.z + (levre(p.y + 0.04) + 0.030) * max(0.0, min(1.0, (p.z + 0.05) / 0.05))))
     for y, h in ((0.250, 0.030), (0.300, 0.030), (0.350, 0.026), (0.398, 0.036), (0.440, 0.034), (0.490, 0.036)):
         x = snout_rx(y + 0.04) - 0.001
@@ -112,8 +112,7 @@ def bouche():
 
 
 def yeux():
-    r = 0.019
-    g = eye(r, iris=srgb("#6b5a1c"), hood=1.3, lid_l=0.6, out=0.55)
+    g = oeil(0.025, iris=srgb("#7d6414"), fente=0.28, out=0.42, colere=12, hood=1.15)
     return single(A + "_yeux", "Oeil", g, noise=0.0)
 
 
@@ -208,13 +207,20 @@ def queue():
         s = Sculpt()
         for (y0, z0, r0, k0), (y1, z1, r1, k1) in zip(axe[i0:i1], axe[i0 + 1:i1]):
             s.chain([((0, y0, z0), r0), ((0, y1, z1), r1)], k=0.03, sx=(k0 + k1) / 2)
-        return s.mesh(tris, 0.014, ao=0.06)
+        return s.mesh(tris, 0.014, ao=0.06, zone=lambda p: NUE if p.z < fond(p.y) else PEAU)
 
     def haut(y):
         for (y0, z0, r0, _), (y1, z1, r1, _) in zip(axe, axe[1:]):
             if y1 <= y <= y0:
                 t = (y - y0) / (y1 - y0)
                 return lerp(z0 + r0, z1 + r1, t)
+    def fond(y):
+        """Limite du ventre clair sous la queue."""
+        for (y0, z0, r0, _), (y1, z1, r1, _) in zip(axe, axe[1:]):
+            if y1 <= y <= y0:
+                t = (y - y0) / (y1 - y0)
+                return lerp(z0 - 0.55 * r0, z1 - 0.55 * r1, t)
+        return -9.0
     s1 = troncon(0, 4, 120)
     s2 = troncon(3, 7, 90)
     s3 = troncon(6, 10, 64)
@@ -236,8 +242,8 @@ def dos():
     for j, x in enumerate((0.052, 0.150)):
         for i in range(5):
             y = 0.36 - i * 0.18 - (0.05 if j else 0.0)
-            z = -0.075 + 0.095 * math.sqrt(max(0.05, 1 - (x / 0.235) ** 2 - (y / 0.56) ** 2)) - 0.012
-            g.add(plaque((x, y, z), 0.052 if j == 0 else 0.040, 0.082, 0.036, lean=0.02, l=0.85).both())
+            z = -0.075 + 0.095 * math.sqrt(max(0.05, 1 - (x / 0.235) ** 2 - (y / 0.56) ** 2)) + 0.004
+            g.add(plaque((x, y, z), 0.092 if j == 0 else 0.066, 0.088, 0.034, lean=0.025, l=0.85).both())
     return single(A + "_dos", "Dos", g, noise=0.0)
 
 

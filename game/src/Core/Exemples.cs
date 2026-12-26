@@ -55,6 +55,13 @@ public static class Exemples
                 Turn(Slots.Avant, 0, 20, 22); Turn(Slots.Arriere, 15, 15, 18);
                 b.Parts[Slots.Yeux] = new PartEntry { Id = "crocodile_yeux", Scale = 2f, Host = Slots.Corps, Pos = new Vector3(0.2f, 0.1f, 0.6f) };
                 break;
+            case "image07":   // la chimère de l'image de référence 07
+                b = CreatureBlueprint.Pure("dromadaire");
+                foreach (var s in new[] { Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Queue }) Put(s, "crocodile_" + s);
+                Put(Slots.Cou, "poney_cou"); Put(Slots.Oreilles, "chimpanze_oreilles");
+                foreach (var s in new[] { Slots.Avant, Slots.Arriere, Slots.PiedAvant, Slots.PiedArriere }) Put(s, "poney_" + s);
+                b.Skin = "cuir"; b.Hue = 0.11f; b.Saturation = 0.24f; b.Value = 0.42f;
+                break;
             default: b = CreatureBlueprint.Pure(nom); break;
         }
         b.Name = nom;
