@@ -407,6 +407,10 @@ public partial class ProceduralWalker
             bool front = _rng.Randf() < 0.35f;
             _lookGoalYaw = front ? 0 : _rng.RandfRange(-0.62f, 0.62f);
             _lookGoalPitch = _rng.RandfRange(-0.10f, 0.16f);
+            // Un long cou amplifie tout : le même coup d'œil lui demande moins d'angle.
+            float reach = _c.Head == null ? 0f : (_mouthBind - PartValidator.RelativeTransform(_c.Neck ?? _c.Head, _c).Origin).Length();
+            float calm = Mathf.Min(1f, 0.75f / Mathf.Max(0.1f, reach));
+            _lookGoalYaw *= calm; _lookGoalPitch *= calm;
         }
         float away = idle ? 1f : reaching || Striking ? 0f : 0.12f;
         _lookYaw.Step(_lookGoalYaw * away + Mathf.Clamp(_turn.X * 0.16f, -0.4f, 0.4f), idle ? 4.5f : 7f, dt);

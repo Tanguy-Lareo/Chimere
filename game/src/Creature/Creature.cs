@@ -23,7 +23,7 @@ public class LegRig
     public float RestDrop;
     /// <summary>Balancement d'un membre porté, avec son inertie.</summary>
     internal ProceduralWalker.Spring Swing;
-    /// <summary>Ouverture de la patte à l'image précédente (unités du modèle) ; 0 = inconnue.</summary>
+    /// <summary>Ouverture du genou à l'image précédente (radians) ; 0 = inconnue.</summary>
     internal float Opening;
     public float Length => (Knee.Length() + Ankle.Length()) * Scale;
 }

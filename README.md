@@ -30,7 +30,7 @@ Il faut **Godot 4.5.1 .NET** (la version « .NET », pas la standard) et le **SD
 2. Compiler (bouton marteau, ou `dotnet build` dans `game/`).
 3. Lancer (F5) : on arrive dans le builder ; « Explorer » envoie la créature sur l'île.
 
-Commandes dans le monde : ZQSD / WASD, souris = caméra, Maj = sprint, Espace = saut, Échap = pause.
+Commandes dans le monde : ZQSD / WASD, souris = caméra, Maj = sprint, Espace = saut, E = manger / boire, clic gauche ou F = attaquer, Échap = pause.
 
 ## Contenu et outils
 

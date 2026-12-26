@@ -13,7 +13,8 @@ Prouver qu'assembler une chimère crédible puis la jouer est amusant. Le POC es
 3. deux chimères différentes se jouent différemment sur l'île (zones accessibles, nourriture, vitesse).
 
 **Dans le POC :** builder, une île, quatre animaux (poney, crocodile, dromadaire, chimpanzé), faim / soif / endurance.
-**Hors POC :** combat, IA ennemie, évolution, multijoueur, déblocage de pièces, son (sauf ambiance minimale éventuelle).
+**Ajouté à la demande :** attaquer une proie (§7.2).
+**Hors POC :** combat contre des ennemis, IA ennemie, évolution, multijoueur, déblocage de pièces, son (sauf ambiance minimale éventuelle).
 
 ### Décisions sur les questions ouvertes
 
@@ -258,7 +259,7 @@ Aucune animation préfabriquée. `ProceduralWalker` pilote une créature assembl
 5. **Secondaire** : oscillation verticale et roulis du tronc, cou et tête légèrement stabilisés, queue qui balance (`Seg1..3`), mâchoire qui s'ouvre en mangeant.
 6. **Nage** : au-delà d'une profondeur relative à la hauteur du corps, la créature flotte, les pattes pagayent.
 
-Recette : le banc `scenes/Banc.tscn` fait courir les 4 animaux purs, 9 créatures d'exemple (bipèdes, dos voûté, pattes écartées, cornes et accessoires…) et des chimères tirées au sort sur sept épreuves : plat au pas, plat en course, bosses, montée et descente à 18°, marches de 15 cm, virage serré. Seuils par épreuve : pieds en appui à plus de 5 cm du sol au plus 8 % du temps, pied enfoncé de 8 cm au plus, glissement de 8 cm par mètre au plus, ventre enfoncé de 3 cm au plus, et au pas, jamais plus de 15 % du temps toutes pattes en l'air. Le banc sort en erreur au premier défaut.
+Recette : le banc `scenes/Banc.tscn` fait courir les 4 animaux purs, 9 créatures d'exemple (bipèdes, dos voûté, pattes écartées, cornes et accessoires…) et des chimères tirées au sort sur neuf épreuves (dont « sur place » et « manger et attaquer ») : plat au pas, plat en course, bosses, montée et descente à 18°, marches de 15 cm, virage serré. Seuils par épreuve : pieds en appui à plus de 5 cm du sol au plus 8 % du temps, pied enfoncé de 8 cm au plus, glissement de 8 cm par mètre au plus, ventre enfoncé de 3 cm au plus, et au pas, jamais plus de 15 % du temps toutes pattes en l'air. Le banc sort en erreur au premier défaut.
 
 ## 6. Builder
 
@@ -301,12 +302,13 @@ La mer entoure l'île : eau salée (non buvable), nager au large épuise.
 - **Faim**, **soif**, **endurance** de 0 à 100 (maximums modulés par les stats).
 - Faim : baisse en continu, plus vite en courant. Soif : idem, × 2 dans le désert (× 1 avec `sobre`). Endurance : baisse au sprint, à la nage, à la grimpe ; remonte au repos, plus lentement si faim ou soif < 25 %.
 - Manger (`E`) : uniquement ce que la bouche permet. Herbe et plantes : immobiles. Proies : fuient à l'approche, il faut les rattraper. Poissons : dans l'eau profonde du marais. Fruits : à hauteur ; atteignables si portée suffisante, ou en grimpant un rocher voisin.
+- Attaquer (clic gauche ou `F`) : morsure, coup de cornes ou griffes selon les pièces. La proie abattue reste au sol et se mange avec `E`. Coûte un peu d'endurance.
 - Boire (`E`) : au bord de l'eau douce.
 - Une jauge à zéro (faim ou soif), ou l'endurance à zéro en eau profonde : écran de mort sobre qui nomme la cause, puis réapparition au départ ou retour au builder.
 
 ### 7.3 Commandes
 
-Déplacement ZQSD / WASD (touches physiques), souris = caméra, `Maj` = sprint, `Espace` = saut, `E` = manger / boire, `Échap` = pause (reprendre, retour au builder, quitter).
+Déplacement ZQSD / WASD (touches physiques), souris = caméra, `Maj` = sprint, `Espace` = saut, `E` = manger / boire, clic gauche ou `F` = attaquer, `Échap` = pause (reprendre, retour au builder, quitter).
 
 ### 7.4 HUD
 

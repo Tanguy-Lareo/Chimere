@@ -446,6 +446,27 @@ public static class CreatureAssembler
         return inst;
     }
 
+    static readonly Dictionary<string, Vector3> _ankles = new();
+
+    /// <summary>Centre de la cheville dessinée, vu depuis le nœud « Foot » du membre (ou du membre dont vient le pied).</summary>
+    static Vector3 Ankle(PartDef def)
+    {
+        if (def?.Model == null) return Vector3.Zero;
+        if (_ankles.TryGetValue(def.Id, out var known)) return known;
+        var src = def.Model.Instantiate<Node3D>();
+        var center = Vector3.Zero;
+        if (src.FindChild("Lower", true, false) is MeshInstance3D { Mesh: not null } lower && src.FindChild("Foot", true, false) is Node3D foot)
+        {
+            var xf = PartValidator.RelativeTransform(foot, lower).AffineInverse();
+            var pts = lower.Mesh.GetFaces().Select(v => xf * v).ToList();
+            float low = pts.Min(p => p.Y), high = pts.Max(p => p.Y);
+            var ring = pts.Where(p => p.Y < low + 0.2f * (high - low)).ToList();
+            center = new Vector3((ring.Min(p => p.X) + ring.Max(p => p.X)) / 2f, 0, (ring.Min(p => p.Z) + ring.Max(p => p.Z)) / 2f);
+        }
+        src.Free();
+        return _ankles[def.Id] = center;
+    }
+
     /// <summary>Greffe les extrémités d'une paire de membres et déclare ceux-ci posés au sol ou portés.</summary>
     static void AttachFeet(Creature c, CreatureBlueprint bp, string legSlot, Node3D legL, Node3D legR)
     {
@@ -472,9 +493,12 @@ public static class CreatureAssembler
                 piece.Basis = new Basis(turn) * Basis.FromScale(Vector3.One * scale);
                 piece.SetMeta("part_id", def.Id);
                 ApplyMaterials(piece, c);
+                // Cheville contre cheville : la patte écartée d'un crocodile ne finit pas sur l'axe de son articulation.
+                var ankle = Ankle(bp.Def(legSlot)) - piece.Basis * Ankle(def);
+                piece.Position = ankle;
                 foot.AddChild(piece);
                 c.Parts[piece.Name] = piece;
-                tip.Position = turn * tipOffset * scale;
+                tip.Position = turn * tipOffset * scale + new Vector3(0, ankle.Y, ankle.Z);
                 // Pied tourné : le contact passe à son point le plus bas.
                 if (bp.Parts[slot].Rot != Vector3.Zero)
                     tip.Position = new Vector3(tip.Position.X, Lowest(piece), tip.Position.Z);

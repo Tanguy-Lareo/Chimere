@@ -166,7 +166,7 @@ public partial class ProceduralWalker : Node
             }
             height = Mathf.Max(height, 0.02f - low);
             // Corps bas sur pattes : on surveillera ces points sous le ventre pendant la marche.
-            if (height + low < 0.35f) foreach (var p in under.Values) _belly.Add(rot.Inverse() * p);
+            if (height + low < 0.45f) foreach (var p in under.Values) _belly.Add(rot.Inverse() * p);
         }
         PosturePitch = pitch;
         RestHeight = height;
@@ -408,7 +408,7 @@ public partial class ProceduralWalker : Node
                 float w = Mathf.Max(0.2f, _feet.Max(f => f.HomeLocal.X) - _feet.Min(f => f.HomeLocal.X));
                 roll = Mathf.Clamp(Mathf.Atan((lf - rt) / w), -0.35f, 0.35f) * 0.8f;
             }
-            _pitchS.X = _pitch; _pitch = _pitchS.Step(pitch, 10f, dt); leaned = true;
+            _pitchS.X = _pitch; _pitch = _pitchS.Step(pitch, _feet.Count > 2 ? 10f : 8f, dt); leaned = true;
             // Ventre au ras du sol : il se soulève par-dessus marches et bosses au lieu de les traverser.
             if (_belly.Count > 0)
             {
@@ -419,10 +419,10 @@ public partial class ProceduralWalker : Node
                 {
                     var p = lean * b + tilt;
                     // Un peu en avant : le corps commence à monter avant d'être sur la marche.
-                    ras = Mathf.Max(ras, Ground(xf * new Vector3(0, 0, p.Z + 0.18f * speed), oy).Y - oy + 0.025f - (targetY + p.Y));
-                    ras = Mathf.Max(ras, Ground(xf * new Vector3(0, 0, p.Z), oy).Y - oy + 0.025f - (targetY + p.Y));
+                    ras = Mathf.Max(ras, Ground(xf * new Vector3(0, 0, p.Z + 0.18f * speed), oy).Y - oy + 0.04f - (targetY + p.Y));
+                    ras = Mathf.Max(ras, Ground(xf * new Vector3(0, 0, p.Z), oy).Y - oy + 0.04f - (targetY + p.Y));
                 }
-                ras = Mathf.Min(ras, 0.25f);
+                ras = Mathf.Min(ras, 0.35f);
                 targetY += ras;
             }
             // Rebond de la foulée et respiration.
@@ -446,7 +446,7 @@ public partial class ProceduralWalker : Node
         _climbV.Step(climb / dt, 10f, dt);
         _rise.X = _bodyY - climb - (targetY - _climbV.X * dt);
         _rise.V = _bodyV - _climbV.X;
-        _rise.Step(0f, ras > 0f && _rise.X < 0f ? 45f : _feet.Count > 2 ? 12f : 10f, dt);
+        _rise.Step(0f, ras > 0f && _rise.X < 0f ? (_feet.Count > 2 ? 45f : 34f) : _feet.Count > 2 ? 12f : 9f, dt);
         _bodyY = targetY + _rise.X; _bodyV = _climbV.X + _rise.V;
         if (!leaned) { _pitchS.X = _pitch; _pitch = _pitchS.Step(pitch, 10f, dt); }
         _rollS.X = _roll; _roll = _rollS.Step(roll, 10f, dt);
@@ -470,7 +470,7 @@ public partial class ProceduralWalker : Node
             float gap = f.RestGap + 0.4f * Mathf.Max(0f, f.Leg.Length - f.RestGap);
             low = Mathf.Max(low, -f.Stretch - gap - _crouch);
         }
-        need = need > 0f ? Mathf.Min(need, 0.26f * _c.LegLength) : -Mathf.Min(low, 0.3f * _c.LegLength);
+        need = need > 0f ? Mathf.Min(need, (_belly.Count == 0 ? 0.32f : 0.26f) * _c.LegLength) : -Mathf.Min(low, 0.3f * _c.LegLength);
         // La flexion tient d'une foulée à l'autre au lieu de céder à chaque pose : le tronc file droit.
         _crouchHold = need >= _crouchHold ? need : Mathf.Lerp(_crouchHold, need, 1f - Mathf.Exp(-1.6f * dt));
         if (low > 0f) _crouchHold = Mathf.Min(_crouchHold, Mathf.Max(need, 0f));
@@ -478,7 +478,7 @@ public partial class ProceduralWalker : Node
         if (ras > 0f) need = Mathf.Min(need, 0f);   // jamais de flexion qui enfonce le ventre
         float before = _crouch;
         if (Swimming || Airborne) { need = 0f; _crouchHold = 0f; }
-        _crouch = _crouchS.Step(need, need < 0f ? 26f : 20f, dt);
+        _crouch = _crouchS.Step(need, need < 0f ? 17f : 15f, dt);
         _c.BodyPivot.Position = pos - new Vector3(0, _crouch, 0);
         foreach (var f in _feet) if (f.Stretch > 0) f.Stretch -= _crouch - before;
     }
@@ -573,10 +573,15 @@ public partial class ProceduralWalker : Node
         // Butée souple : une patte qui s'ouvre à fond ralentit avant d'être droite, sinon le genou claque au départ.
         float full = l1 + l2, near = full * 0.955f, ease = full * 0.040f, dist = d.Length();
         if (dist > near) dist = near + ease * (1f - Mathf.Exp((near - dist) / ease));
-        dist = Mathf.Max(dist, Mathf.Abs(l1 - l2) + 0.06f * full);
+        dist = Mathf.Max(dist, Mathf.Abs(l1 - l2) + 0.22f * full);
         // Un muscle a une vitesse limite : sur une marche haute, la patte se replie en quelques images, pas en une.
-        if (_dt > 0 && leg.Opening > 0) dist = Mathf.MoveToward(leg.Opening, dist, 7.5f * full * _dt * Mathf.Max(1f, Mathf.Sqrt(0.55f / Mathf.Max(0.05f, leg.Length))));
-        leg.Opening = _dt > 0 ? dist : 0f;
+        float open = Mathf.Acos(Mathf.Clamp((l1 * l1 + l2 * l2 - dist * dist) / (2f * l1 * l2), -1f, 1f));
+        if (_dt > 0 && leg.Opening > 0)
+        {
+            open = Mathf.MoveToward(leg.Opening, open, 40f * _dt * Mathf.Clamp(Mathf.Sqrt(0.6f / Mathf.Max(0.05f, leg.Length)), 1f, 1.12f));
+            dist = Mathf.Sqrt(Mathf.Max(1e-6f, l1 * l1 + l2 * l2 - 2f * l1 * l2 * Mathf.Cos(open)));
+        }
+        leg.Opening = _dt > 0 ? open : 0f;
         var dhat = d.LengthSquared() > 1e-8f ? d.Normalized() : Vector3.Down;
         // Le genou plie dans le plan de la patte, toujours du même côté, même quand le pied remonte sous le ventre.
         var perp = -leg.BendSign * Vector3.Right.Cross(dhat);

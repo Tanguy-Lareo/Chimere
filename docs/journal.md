@@ -180,3 +180,27 @@ Vérifié : validateur, banc (25 créatures, 0 défaut), essais dans le monde, E
 été vu sur un vrai GPU.
 
 ![](captures/15-low-poly-adouci.png)
+
+## 11. Peau continue, animations de vie, manger et attaquer
+
+Demande : encore plus lisse, des créatures naturelles à la marche, à la course et sur place, des commandes pour
+manger et attaquer, et des mélanges de corps qui tiennent.
+
+- **Peau** : les pièces sont soudées en une seule surface (`SkinWelder.cs`, `LivingSkin.cs`). Plus de raccord visible.
+- **Marche et course** : foulée liée à la longueur des pattes, genou à vitesse limitée, tronc et tête avec inertie.
+- **Sur place** : respiration, regards, transfert d'appui, oreilles, queue.
+- **Manger, attaquer** : `E`, et clic gauche ou `F`. Morsure, cornes ou griffes selon les pièces.
+- **Mélanges** : pattes d'espèces différentes accordées en longueur, mâchoire ajustée à la tête, pied posé cheville
+  contre cheville (un sabot sur une patte de crocodile était planté 16 cm à côté).
+- **Bogue corrigé** : une tête sans bouche faisait planter l'assemblage.
+- **Banc** : deux épreuves de plus, mesures de genou, de secousse et de vie. Tolérance du genou plus large en course
+  et pour les pattes courtes, qui battent plus vite. `--depuis=13` teste d'autres tirages.
+
+Résultat : 49 créatures, 441 épreuves, 20 défauts, 41 créatures sans aucun défaut. Les réglages ont été faits sur
+les 25 premières (1 défaut) ; les 24 autres, tirées ensuite, en gardent 19.
+Restent : `hasard 30` debout (patine), `hasard 36` et `18` (ventre bas), `hasard 17`, `20`, `25`, `33` et le poney
+dressé (un défaut chacun). Assemblage : environ 200 ms au relâchement d'une pièce, 11 ms pendant le geste.
+Validateur, 9 créatures dans le monde, E2E, gestes : 0 échec. Rien n'a été vu sur un vrai GPU.
+
+![](captures/16-corps-melanges.png)
+![](captures/17-animations.gif)

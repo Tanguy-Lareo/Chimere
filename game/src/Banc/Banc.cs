@@ -13,7 +13,7 @@ namespace Chimere.Banc;
 /// piste sous les yeux du joueur, avec un bilan. En ligne de commande :
 /// godot --headless --fixed-fps 60 --path game res://scenes/Banc.tscn -- --suite [--out=/dossier]
 /// fait courir toutes les créatures d'exemple côte à côte, écrit le bilan et sort en erreur s'il y a un défaut.
-/// S'y ajoutent des chimères tirées au sort, toujours les mêmes (--hasard=12).
+/// S'y ajoutent des chimères tirées au sort, toujours les mêmes (--hasard=12, --depuis=1).
 /// Options : --creature=nom (une seule ; avec --suite, sans affichage), --shot=/dossier (une capture par épreuve).
 /// </summary>
 public partial class Banc : Node3D
@@ -26,7 +26,7 @@ public partial class Banc : Node3D
     CanvasLayer _calque;
     bool _suite, _termine;
     string _out, _shot;
-    int _derniere = -1, _hasard = 12;
+    int _derniere = -1, _hasard = 12, _depuis = 1;
     double _pause;
     float _angle = Mathf.DegToRad(68f);
     Vector3 _vise;
@@ -42,10 +42,11 @@ public partial class Banc : Node3D
             if (a == "--suite") _suite = true;
             if (a.StartsWith("--creature=")) nom = a[11..];
             if (a.StartsWith("--hasard=")) _hasard = int.Parse(a[9..]);
+            if (a.StartsWith("--depuis=")) _depuis = int.Parse(a[9..]);
             if (a.StartsWith("--out=")) _out = a[6..];
             if (a.StartsWith("--shot=")) _shot = a[7..];
         }
-        var plans = _suite && nom == null ? Exemples.Noms.Select(Exemples.Get).Concat(Enumerable.Range(1, _hasard).Select(Exemples.Hasard)).ToList()
+        var plans = _suite && nom == null ? Exemples.Noms.Select(Exemples.Get).Concat(Enumerable.Range(_depuis, _hasard).Select(Exemples.Hasard)).ToList()
             : new List<CreatureBlueprint> { nom != null ? Exemples.Get(nom) : Session.Current ?? Exemples.Get("poney") };
         Decor();
         for (int i = 0; i < plans.Count; i++)
