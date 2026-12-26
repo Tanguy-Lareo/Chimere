@@ -166,7 +166,8 @@ Dans le jeu de base, seul le chimpanzé fournit un bras et une main.
 6 cornes (bélier, taureau, bouquetin, rhinocéros, vrillée, bois mort) et 6 accessoires (épine, plaque
 osseuse, défense, aileron, touffe de crins, bubons). Elles poussent vers +Y depuis leur origine.
 
-Direction artistique des modèles : low poly à **grandes facettes simples**, comme les illustrations.
+Direction artistique des modèles : low poly à **grandes facettes simples et douces**, comme les illustrations :
+volumes coulants, facettes lisibles mais fondues entre elles, jamais taillées comme de la pierre.
 Légèrement cartoon (formes franches, yeux un peu agrandis, matière suggérée et non détaillée), ni réaliste
 ni enfantin ; les créatures restent sombres et intimidantes (références : images 07 et 08).
 Budget en triangles, contrôlé par `verify_glb.py` : corps 500, tête 800, membre ou cou 700, queue 600, détail 400.
@@ -210,7 +211,7 @@ Les yeux sont une pièce à part entière, facultative : une créature peut avoi
 
 Un seul matériau (shader) pour toute la créature : teinte (parmi une palette désaturée), et motif
 procédural parmi `cheval` (poil ras), `dromadaire` (laine), `chimpanze` (poil long), `crocodile`
-(écailles) et `cuir` (peau nue). Les motifs restent simples et peu contrastés : larges coups de pinceau pour les pelages, grandes écailles pour le crocodile. L'alpha de la couleur de sommet distingue trois zones : 1 peau, 0,5 crins, 0 peau nue (ventre, museau, visage, mains) ; leurs tons découlent de la teinte et de la peau choisies. La couleur de sommet du modèle
+(écailles) et `cuir` (peau nue). Les motifs restent simples et peu contrastés : larges coups de pinceau pour les pelages, grandes écailles pour le crocodile. L'alpha de la couleur de sommet distingue trois zones : 0,5 peau, 0 crins, 1 peau nue (ventre, museau, visage, mains) ; leurs tons découlent de la teinte et de la peau choisies. La couleur de sommet du modèle
 assombrit ou éclaircit localement (ventre, extrémités).
 
 ### 4.4 Stats

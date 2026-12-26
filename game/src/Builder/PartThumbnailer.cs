@@ -90,6 +90,7 @@ public partial class PartThumbnailer : Node
         foreach (var n in _holder.GetChildren()) { _holder.RemoveChild(n); n.QueueFree(); }
         var inst = Chimere.Creatures.CreatureAssembler.PreviewInstance(def);
         _holder.AddChild(inst);
+        Chimere.Creatures.SoftNormals.Apply(inst.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().ToList());
         Aabb? box = null;
         foreach (var m in inst.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>())
         {

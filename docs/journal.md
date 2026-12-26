@@ -162,3 +162,21 @@ Vérifié : validateur (60 pièces), banc de marche (25 créatures, 0 défaut), 
 E2E, gestes du builder : 0 échec. Rien n'a été vu sur un vrai GPU.
 
 ![](captures/14-facettes-simples-cornes.png)
+
+## 10. Low poly adouci
+
+Retour : le low poly plaît, mais les créatures sont trop anguleuses.
+
+- **Lumière** : elle glisse d'une facette à l'autre au lieu de casser net (`SoftNormals.cs`, réglages `Skin` et
+  `Hard` : 0 = taillé net, 1 = lisse). Les vrais plis (oreille, paupière, lèvre) restent francs.
+- **Volumes** : petits creux et bosses effacés avant le maillage (`DOUX` dans `sculpt.py`) ; pointes et doigts
+  gardés. Pattes du poney et du dromadaire moins noueuses.
+- **Couleurs** : moins d'écart entre facettes voisines ; les limites entre deux teintes (museau, visage, ventre)
+  sont nettes au lieu d'être en dents de scie.
+- **Assemblage** : calcul réparti sur les cœurs du processeur, 39 ms en moyenne malgré l'adoucissement.
+- **Marche** : l'avant d'un corps bas en porte-à-faux ne touche plus les marches.
+
+Vérifié : validateur, banc (25 créatures, 0 défaut), essais dans le monde, E2E, gestes : 0 échec. Rien n'a
+été vu sur un vrai GPU.
+
+![](captures/15-low-poly-adouci.png)

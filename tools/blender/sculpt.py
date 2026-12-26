@@ -24,10 +24,12 @@ import numpy as np
 from mathutils import Vector
 
 import remesh
-from chimlib import CORNE, DUR, OEIL_NOIR, OEIL_SCLERE, PEAU, Geo, lum
+from chimlib import CORNE, DUR, NUE, OEIL_NOIR, OEIL_SCLERE, PEAU, Geo, lum
 
-DENSITE = 0.72   # triangles réels par triangle demandé : peu de facettes, grandes et franches (images 01, 05, 07)
+DENSITE = 0.88   # triangles réels par triangle demandé : peu de facettes, grandes et franches (images 01, 05, 07)
 LISSE = 2.0      # élargissement des fondus entre masses : silhouettes simples, muscles sans marche
+
+DOUX = 1.6       # adoucissement des volumes, en voxels : efface creux et bosses plus petits que ça, garde les pointes
 
 OEIL = 1.15      # yeux un peu plus présents que nature : le regard se lit de loin
 
@@ -46,6 +48,60 @@ def _rot(pitch=0.0, roll=0.0, yaw=0.0):
     ry = np.array([[math.cos(b), 0, -math.sin(b)], [0, 1, 0], [math.sin(b), 0, math.cos(b)]])
     rz = np.array([[math.cos(c), -math.sin(c), 0], [math.sin(c), math.cos(c), 0], [0, 0, 1]])
     return rz @ ry @ rx
+
+
+def _flou(a, sigma):
+    """Flou gaussien séparable (sigma en cases)."""
+    n = int(math.ceil(3 * sigma))
+    w = np.exp(-0.5 * (np.arange(-n, n + 1) / sigma) ** 2)
+    w /= w.sum()
+    for ax in range(3):
+        pad = [(0, 0)] * 3
+        pad[ax] = (n, n)
+        b = np.pad(a, pad, mode="edge")
+        out = np.zeros_like(a)
+        for i, k in enumerate(w):
+            s = [slice(None)] * 3
+            s[ax] = slice(i, i + a.shape[ax])
+            out += k * b[tuple(s)]
+        a = out
+    return a
+
+
+class Champ:
+    """Champ de distance adouci, lu dans une grille : ce que le remaillage suit à la place du champ exact."""
+
+    def __init__(self, val, org, vox, doux):
+        self.org, self.vox, self.val = np.asarray(org, float), vox, val
+        if doux <= 0:
+            return
+        lisse = _flou(val, doux)
+        # Un flou seul maigrit les formes : on rend ce que perdrait un second flou (volume conservé).
+        lisse = 2 * lisse - _flou(lisse, doux)
+        # Pointes, oreilles, doigts, bords fins : là, le flou change beaucoup la forme, donc on garde l'original.
+        e = np.clip((np.abs(lisse - val) / vox - 0.25) / 0.5, 0.0, 1.0)
+        e = _flou(e * e * (3 - 2 * e), 1.0)
+        self.val = lisse + (val - lisse) * e
+
+    def d(self, p):
+        q = (np.asarray(p, float) - self.org) / self.vox
+        top = np.array(self.val.shape) - 1.0001
+        q = np.clip(q, 0.0, top)
+        i = q.astype(int)
+        f = q - i
+        out = 0.0
+        for a in (0, 1):
+            for b in (0, 1):
+                for c in (0, 1):
+                    w = (f[..., 0] if a else 1 - f[..., 0]) * (f[..., 1] if b else 1 - f[..., 1]) * (f[..., 2] if c else 1 - f[..., 2])
+                    out = out + w * self.val[i[..., 0] + a, i[..., 1] + b, i[..., 2] + c]
+        return out
+
+    def grad(self, p):
+        h = 0.75 * self.vox
+        p = np.asarray(p, float)
+        g = np.stack([self.d(p + np.eye(3)[i] * h) - self.d(p - np.eye(3)[i] * h) for i in range(3)], axis=-1)
+        return g / np.maximum(np.linalg.norm(g, axis=-1, keepdims=True), 1e-9)
 
 
 class Sculpt:
@@ -143,10 +199,10 @@ class Sculpt:
         return Vector(p + ts[i] * u)
 
     # ---- maillage
-    def _nets(self, vox):
+    def _nets(self, vox, doux):
         adds = [o for o in self.ops if not o[2]]
-        lo = np.min([o[3] for o in adds], axis=0) - 3 * vox
-        hi = np.max([o[4] for o in adds], axis=0) + 3 * vox
+        lo = np.min([o[3] for o in adds], axis=0) - 5 * vox
+        hi = np.max([o[4] for o in adds], axis=0) + 5 * vox
         if self.sym:
             hi[0] = max(hi[0], -lo[0])
             nx = int(math.ceil(hi[0] / vox))
@@ -163,6 +219,8 @@ class Sculpt:
                 val[i] = val[len(xs) - 1 - i]
                 continue
             val[i] = self.d(np.stack([np.full_like(yy, x), yy, zz], axis=-1))
+        champ = Champ(val, (xs[0], ys[0], zs[0]), vox, doux)
+        val = champ.val.copy()
         val[np.abs(val) < 1e-7] = 1e-7
         ins = val < 0
         c = np.zeros(tuple(s - 1 for s in val.shape), int)
@@ -213,8 +271,8 @@ class Sculpt:
                     q.reverse()
                 quads.append(q)
         for _ in range(2):         # recale les sommets sur la surface exacte
-            v = v - self.d(v)[:, None] * self.grad(v) * 0.8
-        return np.round(v, 5), quads
+            v = v - champ.d(v)[:, None] * champ.grad(v) * 0.8
+        return np.round(v, 5), quads, champ
 
     def _start(self, v, quads, tris):
         """Maillage de départ du remaillage : la moitié x >= 0 (si symétrie), décimée grossièrement."""
@@ -252,16 +310,16 @@ class Sculpt:
         bpy.data.meshes.remove(me)
         return vv, ff
 
-    def mesh(self, tris=400, voxel=0.012, l=0.9, col=None, ao=0.06, mat=PEAU, adapt=1.0, zone=None):
+    def mesh(self, tris=400, voxel=0.012, l=0.9, col=None, ao=0.06, mat=PEAU, adapt=1.0, zone=None, doux=1.0):
         """Maille à ~tris × DENSITE triangles réguliers. col(p) -> luminosité (sinon l) ; ao : distance
         d'occlusion ; adapt : 0 = facettes toutes égales, 1 = plus fines là où la forme est serrée ;
-        zone(p) -> PEAU, NUE ou CRINS selon le centre de la facette."""
+        zone(p) -> PEAU ou NUE ; doux : part de DOUX, 0 pour les pièces fines et creuses (oreilles)."""
         # les petites pièces perdent proportionnellement moins de facettes : sinon la forme disparaît
         goal = tris * DENSITE * min(1.9, max(1.0, (250.0 / tris) ** 0.4)) / (2 if self.sym else 1)
-        v, quads = self._nets(voxel)
+        v, quads, champ = self._nets(voxel, DOUX * doux)
         for essai in range(4):
             vv, ff = self._start(v, quads, goal * 3)
-            vv, ff = remesh.run(vv, ff, self, goal, half=self.sym, adapt=adapt)
+            vv, ff = remesh.run(vv, ff, champ, goal, half=self.sym, adapt=adapt)
             if self.sym:
                 n = len(vv)
                 mid = np.abs(vv[:, 0]) < 1e-6
@@ -274,18 +332,26 @@ class Sculpt:
                 break
             print("[maille] %d triangles demandés, essai %d : %s" % (tris, essai + 1, ", ".join(mal)))
             goal *= 1.3                # trop grossier pour cette forme : un peu plus de facettes
-        nor = self.grad(vv)
+        nor = champ.grad(vv)
         occ = np.clip(self.d(vv + nor * ao) / ao, 0.0, 1.0)
         g = Geo()
-        for p, o in zip(vv, occ):
+        nue = None
+        if zone is not None:
+            # Part de peau nue autour de chaque sommet : la limite entre deux teintes passe au bon endroit
+            # à l'intérieur des facettes au lieu de suivre leurs bords.
+            e = np.array([np.linalg.norm(vv[a] - vv[b]) for a, b, _ in ff]).mean() * 0.8
+            gr = np.linspace(-1, 1, 7)
+            boule = np.array([(x, y, z) for x in gr for y in gr for z in gr if x * x + y * y + z * z <= 1.0]) * e
+            nue = [sum(zone(Vector(p + b)) == NUE for b in boule) / len(boule) for p in vv]
+        for i, (p, o) in enumerate(zip(vv, occ)):
             base = l if col is None else col(Vector(p))
             if isinstance(base, (int, float)):
                 c = lum(base * (0.45 + 0.55 * o))
             else:
                 c = base
-            g.vert(p, c)
+            g.vert(p, c if nue is None else tuple(c[:3]) + (0.5 + 0.5 * nue[i],))
         for f in ff:
-            g.face(f, mat if zone is None else zone(Vector(vv[list(f)].mean(axis=0))))
+            g.face(f, mat)
         return g
 
 

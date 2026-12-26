@@ -63,6 +63,7 @@ public static class CreatureAssembler
         if (fuse) SeamFuser.Fuse(c, c.SeamPairs);
         RememberRest(c);
         PlaceDetails(c, bp);
+        SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
 
         c.Walker = new ProceduralWalker { Name = "Walker", Animated = animated };
         c.AddChild(c.Walker);
@@ -280,8 +281,8 @@ public static class CreatureAssembler
             if (lower != null) c.Joints.Add((lower, Thickness(lower) * 0.8f));
             var footPiece = foot?.GetChildren().OfType<Node3D>().FirstOrDefault(n => n.HasMeta("part_id"));
             if (footPiece != null) c.Joints.Add((foot, Thickness(footPiece) * 0.7f));
-            if (upper != null && lower != null) c.SeamPairs.Add((upper, lower, Mathf.Clamp(0.6f * Thickness(lower) * ws, 0.03f, 0.16f)));
-            if (lower != null && footPiece != null) c.SeamPairs.Add((footPiece, lower, Mathf.Clamp(0.5f * Thickness(lower) * ws, 0.025f, 0.13f)));
+            if (upper != null && lower != null) c.SeamPairs.Add((upper, lower, Mathf.Clamp(0.48f * Thickness(lower) * ws, 0.03f, 0.13f)));
+            if (lower != null && footPiece != null) c.SeamPairs.Add((footPiece, lower, Mathf.Clamp(0.36f * Thickness(lower) * ws, 0.02f, 0.10f)));
         }
         if (slot == Slots.Queue)
         {

@@ -148,13 +148,13 @@ public partial class ProceduralWalker : Node
                     {
                         var p = t * v;
                         low = Mathf.Min(low, p.Y);
-                        int bin = Mathf.RoundToInt(p.Z * 4f);
+                        int bin = Mathf.RoundToInt(p.Z * 7f);
                         if (!under.TryGetValue(bin, out var q) || p.Y < q.Y) under[bin] = p;
                     }
             }
             height = Mathf.Max(height, 0.02f - low);
             // Corps bas sur pattes : on surveillera ces points sous le ventre pendant la marche.
-            if (height + low < 0.30f) foreach (var p in under.Values) _belly.Add(rot.Inverse() * p);
+            if (height + low < 0.35f) foreach (var p in under.Values) _belly.Add(rot.Inverse() * p);
         }
         PosturePitch = pitch;
         RestHeight = height;
@@ -377,12 +377,14 @@ public partial class ProceduralWalker : Node
             if (_belly.Count > 0)
             {
                 var lean = new Basis(Vector3.Right, pitch);
+                // Même bascule autour des hanches que plus bas : elle monte ou descend tout le tronc.
+                var tilt = new Basis(Vector3.Right, PosturePitch) * _hips - lean * _hips + new Vector3(0, 0, _bodyZ);
                 foreach (var b in _belly)
                 {
-                    var p = lean * b;
+                    var p = lean * b + tilt;
                     // Un peu en avant : le corps commence à monter avant d'être sur la marche.
-                    ras = Mathf.Max(ras, Ground(xf * new Vector3(0, 0, p.Z + 0.10f * speed), oy).Y - oy + 0.015f - (targetY + p.Y));
-                    ras = Mathf.Max(ras, Ground(xf * new Vector3(0, 0, p.Z), oy).Y - oy + 0.015f - (targetY + p.Y));
+                    ras = Mathf.Max(ras, Ground(xf * new Vector3(0, 0, p.Z + 0.18f * speed), oy).Y - oy + 0.025f - (targetY + p.Y));
+                    ras = Mathf.Max(ras, Ground(xf * new Vector3(0, 0, p.Z), oy).Y - oy + 0.025f - (targetY + p.Y));
                 }
                 ras = Mathf.Min(ras, 0.25f);
                 targetY += ras;

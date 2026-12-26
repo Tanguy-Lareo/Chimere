@@ -18,7 +18,8 @@ uniform float joint_blend = 0.78;
 
 varying flat vec3 fpos;   // un point par facette : le fondu des raccords reste taillé à facettes
 varying vec3 lpos;
-varying vec3 lnrm;
+varying flat vec3 lnrm;   // une direction par facette : le motif ne se tord pas quand la lumière est adoucie
+varying vec3 snrm;
 
 vec3 hash3(vec3 p) {
 	p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
@@ -49,6 +50,7 @@ void vertex() {
 	lpos = VERTEX;
 	fpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	lnrm = NORMAL;
+	snrm = NORMAL;
 }
 
 // Pelage : hauteur d'un brin au point (u en travers des poils, v le long).
@@ -63,7 +65,7 @@ void fragment() {
 	float r = rough;
 	float spec = 0.25;
 	// Réglages du pelage : fréquence des brins, étirement, relief, contraste racine/pointe, duvet en contre-jour.
-	bool nue = COLOR.a < 0.25; bool crins = !nue && COLOR.a < 0.75;
+	bool nue = COLOR.a > 0.75; bool crins = COLOR.a < 0.25;   // 0,5 = peau ; valeurs mêlées au passage d'une zone à l'autre
 	float f_freq = 0.0; float f_stretch = 0.06; float f_bump = 0.0; float f_dark = 1.0; float f_rim = 0.0;
 	// Direction artistique : la couleur se lit par grandes facettes. Le motif n'est qu'un coup de pinceau
 	// large et discret, jamais une photo de poil ou d'écaille.
@@ -103,7 +105,7 @@ void fragment() {
 		float dh = strands(u + e, v, w, f_freq, f_stretch) - strands(u - e, v, w, f_freq, f_stretch);
 		m *= mix(f_dark, 1.05, smoothstep(0.3, 0.7, h));
 		// Relief : chaque brin accroche la lumière d'un côté.
-		vec3 bumped = normalize(n - side * dh * f_bump);
+		vec3 bumped = normalize(normalize(snrm) - side * dh * f_bump);
 		NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(bumped, 0.0)).xyz);
 	}
 	// Fondu des raccords : près d'une articulation, les deux pièces partagent une normale lissée
@@ -125,7 +127,8 @@ void fragment() {
 		vcol = mix(vcol, vec3(0.86), jw * joint_blend);
 		m = mix(m, 1.0, jw * 0.5);
 	}
-	vec3 base = nue ? tint_nue : (crins ? tint_crins : tint);
+	float bz = max(fwidth(COLOR.a), 1e-4);
+	vec3 base = crins ? tint_crins : mix(tint, tint_nue, smoothstep(0.75 - bz, 0.75 + bz, COLOR.a));
 	vec3 col = base * vcol * m;
 	// Duvet : le pelage s'éclaircit en contre-jour, sur les bords de la silhouette.
 	float rimf = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.5);

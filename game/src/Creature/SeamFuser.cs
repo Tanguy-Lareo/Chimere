@@ -15,7 +15,6 @@ namespace Chimere.Creatures;
 public static class SeamFuser
 {
     public static bool Enabled = true;
-    public static bool Verbose = false;
     /// <summary>Amplitude du comblement (1 = union lissée théorique).</summary>
     public static float ChildStrength = 1.05f;
     public static float ParentStrength = 0.85f;
@@ -70,33 +69,31 @@ public static class SeamFuser
         // Les cibles sont lues sur les maillages d'origine, avant toute déformation.
         foreach (var (m, list) in jobs) { TargetOf(m); foreach (var (o, _, _) in list) TargetOf(o); }
 
+        // Lecture des maillages ici, calcul réparti sur les cœurs (chaque maillage est indépendant), écriture ici.
+        var work = new List<(MeshInstance3D mesh, Transform3D xf, Soup[] soups, List<(Target t, float k, float f)> near)>();
         foreach (var (mesh, list) in jobs)
         {
             var xf = PartValidator.RelativeTransform(mesh, c);
-            var src = mesh.Mesh;
-            int n = src.GetSurfaceCount();
-            var soups = new Soup[n];
-            bool changed = false;
-            for (int s = 0; s < n; s++)
-            {
-                if (IsHard(src, s)) continue;
-                soups[s] = ReadSoup(src, s, xf);
-                foreach (var (other, k, f) in list)
-                {
-                    var sw = System.Diagnostics.Stopwatch.StartNew();
-                    changed |= Displace(soups[s], TargetOf(other), k, f);
-                    if (Verbose) GD.Print($"[fusion] {mesh.GetParent().Name}/{mesh.Name} ← {other.Name} k={k:0.000} tris={soups[s].N.Count} cible={TargetOf(other).A.Length} {sw.ElapsedMilliseconds} ms");
-                }
-            }
-            if (!changed) continue;
+            var soups = new Soup[mesh.Mesh.GetSurfaceCount()];
+            for (int s = 0; s < soups.Length; s++) if (!IsHard(mesh.Mesh, s)) soups[s] = ReadSoup(mesh.Mesh, s, xf);
+            work.Add((mesh, xf, soups, list.Select(j => (TargetOf(j.other), j.k, j.f)).ToList()));
+        }
+        var changed = new bool[work.Count];
+        System.Threading.Tasks.Parallel.For(0, work.Count, i =>
+        {
+            foreach (var soup in work[i].soups)
+                if (soup != null) foreach (var (t, k, f) in work[i].near) changed[i] |= Displace(soup, t, k, f);
+        });
+        for (int i = 0; i < work.Count; i++)
+        {
+            if (!changed[i]) continue;
+            var (mesh, xf, soups, _) = work[i];
             var inv = xf.AffineInverse();
+            var src = mesh.Mesh;
             var result = new ArrayMesh();
-            for (int s = 0; s < n; s++)
+            for (int s = 0; s < soups.Length; s++)
             {
-                Godot.Collections.Array arrays;
-                if (soups[s] == null) arrays = src.SurfaceGetArrays(s);
-                else arrays = WriteSoup(soups[s], inv);
-                result.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+                result.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, soups[s] == null ? src.SurfaceGetArrays(s) : WriteSoup(soups[s], inv));
                 result.SurfaceSetMaterial(s, src.SurfaceGetMaterial(s));
             }
             mesh.Mesh = result;

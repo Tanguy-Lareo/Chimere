@@ -121,7 +121,7 @@ def oreilles():
     s = Sculpt(sym=False)
     s.chain([((-0.005, 0.030, -0.006), 0.014), ((0.004, -0.010, 0.000), 0.018), ((0.008, -0.058, 0.004), 0.006)], k=0, sx=1.3)
     s.cut_ell((0.030, -0.002, -0.004), (0.014, 0.030, 0.008), k=0.006)
-    return single(A + "_oreilles", "Oreille", s.mesh(40, 0.0045, l=0.8, ao=0.02), noise=0.0)
+    return single(A + "_oreilles", "Oreille", s.mesh(40, 0.0045, doux=0, l=0.8, ao=0.02), noise=0.0)
 
 
 def griffe(base, tip, r=0.014):
@@ -153,7 +153,7 @@ def patte(c, z_sol, n_doigts, spread, length, palme, devie):
             s.ell((lerp(cx, mid.x, k * 0.62), lerp(cy, mid.y, k * 0.62), z_sol + 0.014),
                   (0.052, 0.062, 0.012), k=0.014)
     s.plane((0, 0, z_sol), (0, 0, -1), k=0.004)
-    return s.mesh(150, 0.0085, l=0.75, ao=0.03).add(griffes)
+    return s.mesh(150, 0.0085, doux=0.6, l=0.75, ao=0.03).add(griffes)
 
 
 def avant():

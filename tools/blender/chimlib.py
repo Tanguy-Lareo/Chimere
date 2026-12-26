@@ -21,8 +21,9 @@ DUR = "Dur"
 # Zones de la peau : même matériau « Peau », distinguées par l'alpha de COLOR_0 (lu par peau.gdshader).
 NUE = "Nue"       # seconde teinte : peau nue, ventre, museau
 CRINS = "Crins"   # crinière, toupet, bout de queue
-ZONES = {PEAU: 1.0, CRINS: 0.5, NUE: 0.0}
-NUANCE = 0.13   # écart de luminosité maximal d'une facette de peau à l'autre
+# La peau est au milieu : entre deux zones voisines, la limite se trace en travers des facettes, sans dents de scie.
+ZONES = {PEAU: 0.5, CRINS: 0.0, NUE: 1.0}
+NUANCE = 0.06   # écart de luminosité maximal d'une facette de peau à l'autre
 
 
 # --------------------------------------------------------------------------- couleurs
@@ -108,7 +109,7 @@ class Geo:
 
     def shaded(self, k):
         g = self.copy()
-        g.c = [tuple(max(0.0, min(1.0, x * k)) for x in c) for c in g.c]
+        g.c = [tuple(max(0.0, min(1.0, x * k)) for x in c[:3]) + tuple(c[3:]) for c in g.c]
         return g
 
     def tris(self):
@@ -393,8 +394,8 @@ def _make_mesh(name, geo, origin, mats):
         for lp, i in zip(f.loops, idx):
             c = geo.c[i]
             if m == PEAU:
-                c = tuple(_soft(x) for x in c)
-            lp[lay] = (c[0], c[1], c[2], alpha)
+                c = tuple(_soft(x) for x in c[:3])
+            lp[lay] = (c[0], c[1], c[2], geo.c[i][3] if len(geo.c[i]) > 3 else alpha)
     lone = [v for v in bm.verts if not v.link_faces]
     if lone:
         bmesh.ops.delete(bm, geom=lone, context='VERTS')
