@@ -170,7 +170,7 @@ public static class CreatureAssembler
 
     static StandardMaterial3D HardMaterial() => _hardMaterial ??= new StandardMaterial3D
     {
-        VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.55f, MetallicSpecular = 0.4f,
+        VertexColorUseAsAlbedo = true, VertexColorIsSrgb = false, Roughness = 0.55f, MetallicSpecular = 0.4f,
     };
 
     /// <summary>Mesures géométriques en posture debout.</summary>

@@ -336,6 +336,14 @@ class Piece:
                                rot=(pitch, roll, yaw), scale=tuple(scale)))
         return name
 
+    def scaled(self, k):
+        """Met toute la pièce à l'échelle k (géométrie, origines, ancres) : sert à grossir une tête."""
+        for n in self.nodes:
+            n["origin"] = n["origin"] * k
+            if n["kind"] == "mesh":
+                n["geo"] = n["geo"].mapped(lambda p: p * k)
+        return self
+
     def origin_of(self, name):
         for n in self.nodes:
             if n["name"] == name:
@@ -359,6 +367,11 @@ def _material(name):
     return m
 
 
+def _soft(v):
+    """Modulation DOUCE de la peau : les luminosités d'auteur (0.3..1) sont ramenées dans 0.75..1."""
+    return 0.75 + 0.25 * max(0.0, min(1.0, (v - 0.3) / 0.7))
+
+
 def _make_mesh(name, geo, origin, mats):
     bm = bmesh.new()
     lay = bm.loops.layers.float_color.new("Col")
@@ -379,6 +392,8 @@ def _make_mesh(name, geo, origin, mats):
         f.smooth = False
         for lp, i in zip(f.loops, idx):
             c = geo.c[i]
+            if m == PEAU:
+                c = tuple(_soft(x) for x in c)
             lp[lay] = (c[0], c[1], c[2], 1.0)
     lone = [v for v in bm.verts if not v.link_faces]
     if lone:
@@ -447,6 +462,16 @@ def V(y, z, rx, rf, rb=None, l=0.9, x=0.0, sq=1.0, col=None):
 def H(y, z, rx, rt, rb=None, l=0.9, sq=1.0, col=None):
     """Anneau d'un volume horizontal centré en x = 0 : rt = dessus, rb = dessous."""
     return R((0, y, z), rx, rt, rb, l=l, sq=sq, col=col)
+
+
+def fat(rings, k, kx=None):
+    """Épaissit une liste d'anneaux (k : avant/arrière, kx : latéral)."""
+    kx = k if kx is None else kx
+    for r in rings:
+        r["rx"] *= kx
+        r["rt"] *= k
+        r["rb"] *= k
+    return rings
 
 
 def limb_piece(pid, upper, lower, foot, knee, ankle, tip, noise=0.004):

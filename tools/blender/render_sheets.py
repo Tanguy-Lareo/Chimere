@@ -45,7 +45,7 @@ CHIMERES = [
                 "dos": ("dromadaire", 0.9)}),
     ("guetteur", {"corps": ("chimpanze", 1.2), "cou": ("dromadaire", 0.8), "tete": ("poney", 1.0),
                   "bouche": ("poney", 1.0), "yeux": ("chimpanze", 1.3), "oreilles": ("poney", 1.0),
-                  "avant": ("chimpanze", 1.2), "arriere": ("crocodile", 1.4), "queue": ("poney", 1.0),
+                  "avant": ("chimpanze", 1.2), "arriere": ("chimpanze", 1.3), "queue": ("poney", 1.0),
                   "dos": ("crocodile", 1.0)}),
     ("fouisseur", {"corps": ("crocodile", 1.0), "cou": ("chimpanze", 1.3), "tete": ("dromadaire", 1.0),
                    "bouche": ("chimpanze", 1.3), "yeux": ("poney", 1.0), "oreilles": ("dromadaire", 1.0),
@@ -175,7 +175,7 @@ def setup_scene(res):
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
     sc.cycles.device = 'CPU'
-    sc.cycles.samples = 40
+    sc.cycles.samples = 24
     sc.cycles.max_bounces = 3
     try:
         sc.cycles.use_denoising = True
@@ -292,7 +292,7 @@ def head_meshes(placed):
     return out
 
 
-def sheet(name, spec, tint, out, res=(900, 680)):
+def sheet(name, spec, tint, out, res=(800, 600)):
     reset()
     cam, key, fill = setup_scene(res)
     root, meshes, placed = assemble(spec)
@@ -302,6 +302,9 @@ def sheet(name, spec, tint, out, res=(900, 680)):
     paths = []
     views = [("profil", 90, 4, None), ("trois_quarts", 38, 14, None), ("arriere", 215, 18, None),
              ("tete", 55, 8, "tete")]
+    only = os.environ.get("CHIMERE_VIEWS")
+    if only:
+        views = [v for v in views if v[0] in only.split(",")]
     for vn, az, el, focus in views:
         if focus:
             hm = head_meshes(placed)
@@ -316,11 +319,13 @@ def sheet(name, spec, tint, out, res=(900, 680)):
     print("[planche] " + out)
 
 
-def chimeres_sheet(out, res=(900, 680)):
+def chimeres_sheet(out, res=(800, 600)):
     paths = []
     for name, spec in CHIMERES:
         reset()
         cam, key, fill = setup_scene(res)
+        if os.environ.get("CHIMERE_VIEWS") and name == "fouisseur":
+            continue
         root, meshes, placed = assemble(spec)
         apply_materials(meshes, TINTS["chimere"])
         lo, hi = bbox(meshes)

@@ -14,3 +14,13 @@ Quelques jalons, avec captures dans `docs/captures/`.
 ![](captures/01-premieres-chimeres-en-marche.png)
 
 À corriger : silhouettes trop grêles et hérissées par rapport aux images de référence 07 et 08.
+
+## 2. Builder et modèles repris
+
+- Builder intégré : pastilles d'ancre, vignettes 3D des pièces, stats en direct, surcharge, teintes,
+  motifs de peau, sauvegarde et chargement.
+- Modèles repris pour se rapprocher des images 07 et 08 : volumes massifs, crêtes pleines au lieu
+  d'épines, têtes plus fortes.
+
+![](captures/builder-pose-piece.png)
+![](captures/02-animaux-volumes-massifs.png)

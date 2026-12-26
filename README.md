@@ -35,7 +35,7 @@ Commandes dans le monde : ZQSD / WASD, souris = caméra, Maj = sprint, Espace = 
 ## Contenu et outils
 
 - Pièces : `game/parts/<animal>/<id>.glb` + `<id>.tres`. Ajouter une pièce ne demande aucun code.
-- Régénérer les modèles : `blender -b --python tools/blender/generate_all.py`
+- Régénérer les modèles : `blender -b --python tools/blender/generate_all.py` (le Python de Blender doit avoir numpy : `apt install python3-numpy`)
 - Régénérer les fiches (stats) : `python3 tools/gen_fiches.py`
 - Valider les pièces : `godot --headless --path game -- --validate-parts`
 - Scène de test de la marche : `godot --path game res://scenes/Dev.tscn -- --mode=walk` (modes `lineup`, `walk`, `mix`, `legs`)
