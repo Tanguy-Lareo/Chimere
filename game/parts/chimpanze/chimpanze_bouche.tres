@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/chimpanze/chimpanze_bouche.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "chimpanze_bouche"
+DisplayName = "Bouche de chimpanzé"
+Animal = "chimpanze"
+Type = 3
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("bouche")
+MinScale = 0.7
+MaxScale = 1.4
+Weight = 1.0
+Stats = {}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray("fruit", "proie", "poisson")
+Posture = 0

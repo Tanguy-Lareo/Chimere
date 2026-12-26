@@ -13,6 +13,7 @@ namespace Chimere.Dev;
 public partial class DevShot : Node3D
 {
     string _mode = "lineup", _out = "user://shots";
+    int _focus = -1;
     readonly List<Creature> _creatures = new();
     readonly List<float> _speeds = new();
     Camera3D _cam;
@@ -29,6 +30,7 @@ public partial class DevShot : Node3D
         {
             if (a.StartsWith("--mode=")) _mode = a[7..];
             if (a.StartsWith("--out=")) _out = a[6..];
+            if (a.StartsWith("--focus=")) _focus = int.Parse(a[8..]);
         }
         var env = new Environment
         {
@@ -82,8 +84,8 @@ public partial class DevShot : Node3D
         float width = perRow * spacing;
         int rows = (bps.Count + perRow - 1) / perRow;
         var center = new Vector3(0, 0.8f, -(rows - 1) * 2.5f);
-        float dist = Mathf.Max(width * 1.25f, rows * 5f) + 3f;
-        _cam.Position = center + new Vector3(dist * 0.75f, dist * 0.32f + 0.6f, dist * 0.75f);
+        float dist = Mathf.Max(width * 0.62f, rows * 3.2f) + 2f;
+        _cam.Position = center + new Vector3(dist * 0.62f, dist * 0.22f + 0.5f, dist * 0.9f);
         _cam.LookAt(center);
         if (_move) _times = new[] { 0.6f, 1.4f, 2.2f, 3.0f };
         DirAccess.MakeDirRecursiveAbsolute(_out);
@@ -105,7 +107,7 @@ public partial class DevShot : Node3D
             st.AddVertex(P(i + 1, j)); st.AddVertex(P(i + 1, j + 1)); st.AddVertex(P(i, j + 1));
         }
         st.GenerateNormals();
-        var mat = new StandardMaterial3D { AlbedoColor = new Color(0.2f, 0.19f, 0.17f), Roughness = 1f };
+        var mat = new StandardMaterial3D { AlbedoColor = new Color(0.33f, 0.32f, 0.3f), Roughness = 1f };
         AddChild(new MeshInstance3D { Mesh = st.Commit(), MaterialOverride = mat });
     }
 
@@ -120,19 +122,24 @@ public partial class DevShot : Node3D
             p.Y = Bumps(p.X, p.Z);
             c.Position = p;
         }
-        if (_move && _creatures.Count > 0)
+        if (_focus >= 0 && _focus < _creatures.Count)
+        {
+            var f = _creatures[_focus];
+            float d = Mathf.Max(2.2f, f.BodyLength * 1.5f + f.TopHeight);
+            var look = f.Position + new Vector3(0, f.TopHeight * 0.5f, 0);
+            _cam.Position = look + new Vector3(d * 0.92f, d * 0.12f, d * 0.4f);
+            _cam.LookAt(look);
+        }
+        else if (_move && _creatures.Count > 0)
         {
             float z = _creatures.Average(c => c.Position.Z);
-            float baseZ = _creatures.Count > 4 && _mode == "legs" ? z : z;
-            var look = new Vector3(0, 0.8f, baseZ);
-            var off = _cam.Position - look; off.Z = Mathf.Abs(off.Z);
-            _cam.Position = new Vector3(_cam.Position.X, _cam.Position.Y, baseZ + (_cam.Position.Z - _lastZ));
-            _lastZ = baseZ;
+            _cam.Position = new Vector3(_cam.Position.X, _cam.Position.Y, z + (_cam.Position.Z - _lastZ));
+            _lastZ = z;
         }
         if (_shot < _times.Length && _t >= _times[_shot])
         {
             var img = GetViewport().GetTexture().GetImage();
-            string path = $"{_out}/{_mode}-{_shot}.png";
+            string path = _focus >= 0 ? $"{_out}/{_mode}-f{_focus}-{_shot}.png" : $"{_out}/{_mode}-{_shot}.png";
             img.SavePng(path);
             GD.Print("capture ", path);
             _shot++;

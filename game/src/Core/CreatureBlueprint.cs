@@ -60,7 +60,9 @@ public class CreatureBlueprint
             var def = options[(int)(rng.Randi() % (uint)options.Count)];
             bp.Parts[slot] = new PartEntry { Id = def.Id, Scale = Mathf.Snapped(rng.RandfRange(Mathf.Max(def.MinScale, 0.85f), Mathf.Min(def.MaxScale, 1.2f)), 0.05f) };
         }
-        bp.Hue = rng.Randf(); bp.Saturation = rng.RandfRange(0.1f, 0.3f); bp.Value = rng.RandfRange(0.25f, 0.45f);
+        // Teintes ternes : terres, ocres, verts de vase, ardoises.
+        bp.Hue = rng.Randf() < 0.75f ? rng.RandfRange(0.03f, 0.22f) : rng.RandfRange(0.5f, 0.62f);
+        bp.Saturation = rng.RandfRange(0.08f, 0.26f); bp.Value = rng.RandfRange(0.24f, 0.42f);
         var skins = new[] { "uni", "ecailles", "pelage", "taches" };
         bp.Skin = skins[rng.Randi() % skins.Length];
         return bp;

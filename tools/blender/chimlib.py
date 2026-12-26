@@ -436,3 +436,42 @@ def export(piece, path):
         export_materials='EXPORT', export_animations=False, export_skins=False,
         export_cameras=False, export_lights=False, export_extras=False)
     return sum(n["geo"].tris() for n in piece.nodes if n["kind"] == "mesh")
+
+
+# --------------------------------------------------------------------------- gabarits
+def V(y, z, rx, rf, rb=None, l=0.9, x=0.0, sq=1.0, col=None):
+    """Anneau d'un membre (trajet descendant) : rf = rayon vers l'avant, rb = vers l'arrière."""
+    return R((x, y, z), rx, rf, rb, l=l, sq=sq, col=col)
+
+
+def H(y, z, rx, rt, rb=None, l=0.9, sq=1.0, col=None):
+    """Anneau d'un volume horizontal centré en x = 0 : rt = dessus, rb = dessous."""
+    return R((0, y, z), rx, rt, rb, l=l, sq=sq, col=col)
+
+
+def limb_piece(pid, upper, lower, foot, knee, ankle, tip, noise=0.004):
+    """Membre gauche : Upper (épaule/hanche à l'origine) -> Lower -> Foot -> FootTip."""
+    p = Piece(pid)
+    p.mesh("Upper", upper, (0, 0, 0), noise=noise, seed=3, sym=False)
+    p.mesh("Lower", lower, knee, parent="Upper", noise=noise, seed=4, sym=False)
+    p.mesh("Foot", foot, ankle, parent="Lower", noise=noise * 0.5, seed=5, sym=False)
+    p.empty("FootTip", tip, parent="Foot")
+    return p
+
+
+def tail_piece(pid, s1, s2, s3, j2, j3, noise=0.004):
+    """Queue : Seg1 (base à l'origine) -> Seg2 -> Seg3."""
+    p = Piece(pid)
+    p.mesh("Seg1", s1, (0, 0, 0), noise=noise, seed=6)
+    p.mesh("Seg2", s2, j2, parent="Seg1", noise=noise, seed=7)
+    p.mesh("Seg3", s3, j3, parent="Seg2", noise=noise, seed=8)
+    return p
+
+
+def single(pid, name, geo, anchors=(), noise=0.004, seed=2, sym=True):
+    """Pièce à un seul mesh + ancres [(nom, pos, {options})]."""
+    p = Piece(pid)
+    p.mesh(name, geo, (0, 0, 0), noise=noise, seed=seed, sym=sym)
+    for a in anchors:
+        p.empty(a[0], a[1], **(a[2] if len(a) > 2 else {}))
+    return p

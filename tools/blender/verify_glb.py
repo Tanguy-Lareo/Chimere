@@ -1,0 +1,172 @@
+"""Vérifie les .glb contre les gabarits (Python pur, sans Blender) :
+
+    python3 tools/blender/verify_glb.py
+
+Contrôle : nœuds exigés (noms exacts, hiérarchie), aucun point dans les noms, pas de
+rotation ni d'échelle sur les nœuds mesh ni sur la racine, matériaux Peau/Dur seulement,
+COLOR_0 sur chaque primitive, budget de triangles. Affiche les dimensions clés.
+"""
+import json
+import os
+import struct
+import sys
+
+TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos"]
+ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze"]
+EMPTY_PIECES = {"chimpanze_queue"}
+REQUIRED = {
+    "corps": ["Anchor_cou", "Anchor_queue", "Anchor_dos", "Anchor_avant_L", "Anchor_arriere_L"],
+    "cou": ["Anchor_tete"],
+    "tete": ["Anchor_bouche", "Anchor_yeux_L", "Anchor_oreilles_L"],
+    "bouche": ["Jaw"],
+    "avant": ["Upper", "Lower", "Foot", "FootTip"],
+    "arriere": ["Upper", "Lower", "Foot", "FootTip"],
+    "queue": ["Seg1", "Seg2", "Seg3"],
+}
+CHAINS = {"avant": ["Upper", "Lower", "Foot", "FootTip"], "arriere": ["Upper", "Lower", "Foot", "FootTip"],
+          "queue": ["Seg1", "Seg2", "Seg3"]}
+
+
+def read_glb(path):
+    with open(path, "rb") as f:
+        data = f.read()
+    magic, version, _ = struct.unpack_from("<III", data, 0)
+    assert magic == 0x46546C67 and version == 2, "pas un glb v2"
+    ln, typ = struct.unpack_from("<II", data, 12)
+    assert typ == 0x4E4F534A
+    return json.loads(data[20:20 + ln].decode("utf-8"))
+
+
+def check(path, typ, report):
+    errs = []
+    g = read_glb(path)
+    nodes = g.get("nodes", [])
+    names = [n.get("name", "") for n in nodes]
+    parent = {}
+    for i, n in enumerate(nodes):
+        for c in n.get("children", []):
+            parent[c] = i
+    roots = g["scenes"][g.get("scene", 0)]["nodes"]
+    for i, n in enumerate(nodes):
+        nm = n.get("name", "")
+        if "." in nm:
+            errs.append("point dans le nom « %s »" % nm)
+        if names.count(nm) > 1:
+            errs.append("nom en double « %s »" % nm)
+        if "matrix" in n:
+            errs.append("matrice sur « %s »" % nm)
+        if "mesh" in n and ("rotation" in n or "scale" in n):
+            errs.append("rotation/échelle sur le mesh « %s »" % nm)
+        if "mesh" not in n and not nm.startswith("Anchor_") and nm != "FootTip":
+            errs.append("nœud vide inattendu « %s »" % nm)
+        if nm == "FootTip" and ("rotation" in n or "scale" in n):
+            errs.append("rotation/échelle sur FootTip")
+    for req in REQUIRED.get(typ, []):
+        if req not in names:
+            errs.append("nœud manquant « %s »" % req)
+        elif req.startswith("Anchor_") and names.index(req) not in roots:
+            errs.append("ancre « %s » pas au premier niveau" % req)
+    if typ in CHAINS and not errs:
+        ch = CHAINS[typ]
+        if names.index(ch[0]) not in roots:
+            errs.append("%s n'est pas racine" % ch[0])
+        if "translation" in nodes[names.index(ch[0])]:
+            errs.append("%s n'est pas à l'origine" % ch[0])
+        for a, b in zip(ch, ch[1:]):
+            if parent.get(names.index(b)) != names.index(a):
+                errs.append("« %s » n'est pas enfant de « %s »" % (b, a))
+        if typ != "queue":
+            xs = [nodes[names.index(k)].get("translation", [0, 0, 0])[0] for k in ch[1:]]
+            if any(abs(x) > 1e-5 for x in xs):
+                errs.append("articulations hors du plan YZ")
+    if typ == "bouche" and "Jaw" in names and "translation" in nodes[names.index("Jaw")]:
+        errs.append("Jaw n'est pas à l'origine")
+    mats = [m.get("name") for m in g.get("materials", [])]
+    for m in mats:
+        if m not in ("Peau", "Dur"):
+            errs.append("matériau inattendu « %s »" % m)
+    if "Peau" not in mats and "Dur" not in mats:
+        errs.append("aucun matériau Peau/Dur")
+    if g.get("skins") or g.get("animations"):
+        errs.append("skin ou animation présents")
+    tris = 0
+    lo = [1e9] * 3
+    hi = [-1e9] * 3
+
+    def world(i):
+        t = [0.0, 0.0, 0.0]
+        while i is not None:
+            tr = nodes[i].get("translation", [0, 0, 0])
+            t = [t[k] + tr[k] for k in range(3)]
+            i = parent.get(i)
+        return t
+
+    for i, n in enumerate(nodes):
+        if "mesh" not in n:
+            continue
+        off = world(i)
+        for prim in g["meshes"][n["mesh"]]["primitives"]:
+            att = prim["attributes"]
+            if "COLOR_0" not in att:
+                errs.append("COLOR_0 absent (%s)" % n.get("name"))
+            if "material" not in prim:
+                errs.append("primitive sans matériau (%s)" % n.get("name"))
+            if prim.get("mode", 4) != 4:
+                errs.append("primitive non triangulée")
+            acc = g["accessors"][prim["indices"]] if "indices" in prim else g["accessors"][att["POSITION"]]
+            tris += acc["count"] // 3
+            pa = g["accessors"][att["POSITION"]]
+            for k in range(3):
+                lo[k] = min(lo[k], pa["min"][k] + off[k])
+                hi[k] = max(hi[k], pa["max"][k] + off[k])
+    if tris < 12 or tris > 500:
+        errs.append("budget de triangles dépassé (%d)" % tris)
+    info = {"tris": tris, "bbox": (lo, hi), "nodes": {}}
+    for i, n in enumerate(nodes):
+        info["nodes"][n.get("name")] = dict(pos=world(i), rot=n.get("rotation"), scale=n.get("scale"))
+    report[os.path.basename(path)[:-4]] = info
+    return errs
+
+
+def check_all(parts_dir, animals=ANIMALS, verbose=True):
+    ok = True
+    report = {}
+    count = 0
+    for a in animals:
+        for t in TYPES:
+            pid = "%s_%s" % (a, t)
+            path = os.path.join(parts_dir, a, pid + ".glb")
+            if pid in EMPTY_PIECES:
+                if os.path.exists(path):
+                    print("[ERREUR] %s ne doit pas exister" % pid)
+                    ok = False
+                continue
+            if not os.path.exists(path):
+                print("[ERREUR] %s : fichier manquant" % pid)
+                ok = False
+                continue
+            count += 1
+            errs = check(path, t, report)
+            if errs:
+                ok = False
+                print("[ERREUR] %s : %s" % (pid, " ; ".join(errs)))
+    if verbose:
+        f3 = lambda v: "(%.3f, %.3f, %.3f)" % tuple(v)
+        for pid, info in report.items():
+            lo, hi = info["bbox"]
+            print("%-22s %3d tris  bbox %s .. %s" % (pid, info["tris"], f3(lo), f3(hi)))
+            for nm, nd in info["nodes"].items():
+                if nm.startswith("Anchor_") or nm in ("Lower", "Foot", "FootTip", "Seg2", "Seg3"):
+                    extra = ""
+                    if nd["rot"]:
+                        extra += " rot(xyzw)=(%.3f, %.3f, %.3f, %.3f)" % tuple(nd["rot"])
+                    if nd["scale"]:
+                        extra += " scale=" + f3(nd["scale"])
+                    print("      %-18s %s%s" % (nm, f3(nd["pos"]), extra))
+    print("%d fichiers vérifiés : %s (coordonnées glTF : x gauche, y haut, z avant)" % (count, "OK" if ok else "ERREURS"))
+    return ok
+
+
+if __name__ == "__main__":
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    sys.exit(0 if check_all(os.path.join(root, "game", "parts")) else 1)

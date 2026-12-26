@@ -176,7 +176,7 @@ public partial class ProceduralWalker : Node
         foreach (var f in _feet)
         {
             float len = Mathf.Max(0.15f, f.Leg.RestDrop);
-            float threshold = Mathf.Clamp(0.32f * len + speed * 0.035f, 0.07f, 0.9f);
+            float threshold = Mathf.Clamp(0.22f * len + speed * 0.03f, 0.06f, 0.7f);
             var home = xf * f.HomeLocal;
             // On vise devant la position de repos, d'autant plus loin qu'on va vite.
             var lead = speed > 0.05f ? velH / speed * Mathf.Min(threshold * 0.95f, speed * 0.22f) : Vector3.Zero;
@@ -199,12 +199,13 @@ public partial class ProceduralWalker : Node
             // À l'arrêt, on ramène doucement les pieds mal placés.
             if (speed < 0.1f && dist > 0.04f + 0.06f * len) { f.IdleTimer += dt; if (f.IdleTimer > 0.25f) want = true; }
             else f.IdleTimer = 0;
-            bool otherBusy = groupBusy[1 - f.Group];
-            if (want && (!otherBusy || dist > threshold * 2.2f))
+            bool otherBusy = false;
+            foreach (var o in _feet) if (o.Stepping && o.Group != f.Group && o.T < 0.55f) otherBusy = true;
+            if (want && (!otherBusy || dist > threshold * 1.7f))
             {
                 f.Stepping = true; f.T = 0; f.From = f.Pos; f.IdleTimer = 0;
                 float stride = threshold * 2f;
-                f.Duration = Mathf.Clamp(0.55f * stride / Mathf.Max(speed, 0.6f), 0.09f, 0.3f);
+                f.Duration = Mathf.Clamp(0.5f * stride / Mathf.Max(speed, 0.6f), 0.08f, 0.28f);
                 f.To = Ground(target, xf.Origin.Y);
                 groupBusy[f.Group] = true;
             }

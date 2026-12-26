@@ -297,3 +297,24 @@ Ciel lourd, brume volumétrique ou de profondeur, lumière rasante froide, coule
 4. Builder.
 5. Île, zones, ressources, jauges, HUD.
 6. Passe d'ambiance, équilibrage, recette.
+
+## 10. Après le POC : packs de contenu (note, hors périmètre)
+
+Le contenu a vocation à s'enrichir en continu, par **packs** de créatures :
+
+1. **Vie courante** : les animaux réels, dont les quatre du POC forment le premier jet.
+2. **Dinosaures**.
+3. **Science-fiction** : créatures extraterrestres dans l'esprit des xénomorphes. À concevoir comme
+   des créatures originales : le xénomorphe d'*Alien* est une création sous licence, on s'en inspire
+   pour le registre (biomécanique, prédateur), on ne le reproduit pas.
+
+Conséquences à garder en tête dès maintenant, sans rien coder de plus dans le POC :
+
+- La règle « ajouter une pièce ne demande aucune modification du code » est ce qui rend les packs
+  possibles. Le registre scanne déjà `game/parts/` récursivement : un pack peut être un simple
+  sous-dossier (`parts/<pack>/<animal>/`).
+- À prévoir plus tard : un champ `Pack` dans la fiche, un filtre par pack dans le builder, et le
+  chargement de packs externes (`.pck` ou dossier utilisateur).
+- Les gabarits devront rester valables pour des morphologies plus exotiques (bipèdes à queue
+  balancier, six pattes, ailes) : nouveaux types de pièces et nouvelles ancres, donc évolution du
+  gabarit et de la marche procédurale, pas seulement du contenu.
