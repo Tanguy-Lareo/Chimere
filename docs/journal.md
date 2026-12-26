@@ -52,5 +52,24 @@ Avant / après :
 
 ![](captures/08-raccords-avant-apres.png)
 
-Limite : c'est l'ombrage qui est fondu, pas la géométrie ; en silhouette, un ressaut entre deux
-pièces d'épaisseurs très différentes reste visible.
+Le fondu d'ombrage seul restait trop discret. Deuxième étape : la géométrie elle-même est fondue
+(`src/Creature/SeamFuser.cs`). À l'assemblage, autour de chaque jonction (pièce/parent, genou,
+cheville, segments de queue), les facettes proches sont subdivisées et leurs sommets poussés vers
+l'extérieur comme dans une union lissée : la pièce fille s'évase dans sa parente, le creux devient
+un congé. Coût mesuré : environ 100 ms par créature, une seule fois à l'assemblage. La capture
+ci-dessus montre l'avant (à gauche) et l'après (à droite).
+
+Limites : la bosse reste posée sur le dos par une ligne nette (la fondre créait un surplomb) ; il
+reste des arêtes aux genoux et aux jarrets ; le calcul est fait en pose de repos, donc un membre
+très plié en mouvement peut laisser voir le bord de son évasement.
+
+## 5. Peaux par animal
+
+Le builder propose une peau par animal, à choisir librement quelle que soit la chimère : Cheval
+(robe rase, léger lustre), Dromadaire (laine courte en touffes mates), Chimpanzé (poil long et
+sombre), Crocodile (écailles en plaques), plus Cuir (peau nue). Choisir une peau applique sa teinte
+naturelle ; la palette permet ensuite de la changer. Un animal pur chargé depuis « Créature
+entière » porte sa propre peau. Ce sont des motifs procéduraux simples du shader de peau, sans
+image de texture. Les anciennes sauvegardes (`ecailles`, `pelage`, `uni`, `taches`) sont relues.
+
+![](captures/09-peaux-par-animal.png)

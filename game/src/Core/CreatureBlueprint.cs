@@ -17,7 +17,7 @@ public class CreatureBlueprint
 
     public string Name = "Chimère";
     public float Hue = 0.09f, Saturation = 0.22f, Value = 0.36f;
-    public string Skin = "uni";
+    public string Skin = "cuir";
     /// <summary>Slot d'ancre → pièce.</summary>
     public Dictionary<string, PartEntry> Parts = new();
 
@@ -41,7 +41,9 @@ public class CreatureBlueprint
     /// <summary>Animal pur : les dix pièces d'un même animal.</summary>
     public static CreatureBlueprint Pure(string animal)
     {
-        var bp = new CreatureBlueprint { Name = animal };
+        // Un animal pur porte sa propre peau et sa teinte naturelle.
+        var bp = new CreatureBlueprint { Name = animal, Skin = Chimere.Creatures.CreatureAssembler.NormalizeSkin(animal) };
+        (bp.Hue, bp.Saturation, bp.Value) = Chimere.Creatures.CreatureAssembler.SkinTint(animal);
         foreach (var slot in Slots.All)
         {
             var def = PartRegistry.All.FirstOrDefault(d => d.Animal == animal && Slots.Natural(d.Type) == slot);
@@ -63,7 +65,7 @@ public class CreatureBlueprint
         // Teintes ternes : terres, ocres, verts de vase, ardoises.
         bp.Hue = rng.Randf() < 0.75f ? rng.RandfRange(0.03f, 0.22f) : rng.RandfRange(0.5f, 0.62f);
         bp.Saturation = rng.RandfRange(0.08f, 0.26f); bp.Value = rng.RandfRange(0.24f, 0.42f);
-        var skins = new[] { "uni", "ecailles", "pelage", "taches" };
+        var skins = new[] { "cuir", "cheval", "dromadaire", "chimpanze", "crocodile" };
         bp.Skin = skins[rng.Randi() % skins.Length];
         return bp;
     }
@@ -93,7 +95,7 @@ public class CreatureBlueprint
             Hue = d.TryGetValue("hue", out var h) ? h.AsSingle() : 0.09f,
             Saturation = d.TryGetValue("saturation", out var s) ? s.AsSingle() : 0.22f,
             Value = d.TryGetValue("value", out var v) ? v.AsSingle() : 0.36f,
-            Skin = d.TryGetValue("skin", out var sk) ? sk.AsString() : "uni",
+            Skin = d.TryGetValue("skin", out var sk) ? sk.AsString() : "cuir",
         };
         if (d.TryGetValue("parts", out var p))
             foreach (var item in p.AsGodotArray())

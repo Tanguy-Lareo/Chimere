@@ -34,7 +34,8 @@ public partial class DevShot : Node3D
             if (a.StartsWith("--out=")) _out = a[6..];
             if (a.StartsWith("--speed=")) _speedMul = a[8..].ToFloat();
             if (a == "--turn") _turn = true;
-            if (a == "--noblend") _noBlend = true;
+            if (a == "--verbose") SeamFuser.Verbose = true;
+            if (a == "--noblend") { _noBlend = true; SeamFuser.Enabled = false; }
             if (a.StartsWith("--focus=")) _focus = int.Parse(a[8..]);
         }
         var env = new Environment

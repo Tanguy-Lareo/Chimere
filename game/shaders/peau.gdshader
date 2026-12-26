@@ -3,7 +3,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform vec3 tint : source_color = vec3(0.3, 0.27, 0.22);
-uniform int pattern = 0; // 0 uni, 1 écailles, 2 pelage, 3 taches
+uniform int pattern = 0; // 0 cuir, 1 crocodile, 2 chimpanzé, 3 cheval, 4 dromadaire
 uniform float pattern_scale = 9.0;
 uniform float rough = 0.9;
 uniform float highlight = 0.0; // sélection dans le builder
@@ -52,18 +52,32 @@ void fragment() {
 	vec3 p = lpos * pattern_scale;
 	float m = 1.0;
 	float r = rough;
+	float spec = 0.25;
 	if (pattern == 1) {
+		// Crocodile : écailles en plaques, joints sombres.
 		vec2 v = voronoi(p * 1.6);
 		m = mix(0.55, 1.0, smoothstep(0.0, 0.12, v.x)) * mix(0.82, 1.1, v.y);
 		r = mix(0.55, 0.8, v.y);
 	} else if (pattern == 2) {
+		// Chimpanzé : poil long et sombre, en mèches.
 		float n = vnoise(vec3(p.x * 6.0, p.y * 1.2, p.z * 6.0)) * 0.6 + vnoise(p * 2.0) * 0.4;
-		m = mix(0.7, 1.12, n);
+		m = mix(0.55, 1.08, n);
 		r = 1.0;
+		spec = 0.1;
 	} else if (pattern == 3) {
-		float n = vnoise(p * 0.55) * 0.7 + vnoise(p * 1.7) * 0.3;
-		m = mix(1.05, 0.45, smoothstep(0.5, 0.58, n));
+		// Cheval : robe rase et lisse, léger lustre, grain fin.
+		float n = vnoise(vec3(p.x * 3.0, p.y * 9.0, p.z * 3.0));
+		m = mix(0.93, 1.05, n) * mix(0.96, 1.03, vnoise(p * 0.5));
+		r = 0.58;
+		spec = 0.4;
+	} else if (pattern == 4) {
+		// Dromadaire : laine courte en touffes mates.
+		float n = vnoise(p * 1.5) * 0.55 + vnoise(p * 4.5) * 0.45;
+		m = mix(0.76, 1.14, smoothstep(0.2, 0.8, n));
+		r = 1.0;
+		spec = 0.08;
 	} else {
+		// Cuir nu.
 		m = mix(0.92, 1.06, vnoise(p * 0.8));
 	}
 	// Fondu des raccords : près d'une articulation, les deux pièces partagent une normale lissée
@@ -88,6 +102,6 @@ void fragment() {
 	vec3 col = tint * vcol * m;
 	ALBEDO = col;
 	ROUGHNESS = r;
-	SPECULAR = 0.25;
+	SPECULAR = spec;
 	EMISSION = vec3(0.25, 0.85, 0.8) * highlight * 0.35;
 }

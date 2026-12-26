@@ -622,7 +622,7 @@ public partial class Builder
             bool match = Mathf.Abs(p.h - Blueprint.Hue) < 0.005f && Mathf.Abs(p.s - Blueprint.Saturation) < 0.005f && Mathf.Abs(p.v - Blueprint.Value) < 0.005f;
             _swatches[i].SetPressedNoSignal(match);
         }
-        foreach (var (name, b) in _skinButtons) b.SetPressedNoSignal(name == Blueprint.Skin);
+        foreach (var (name, b) in _skinButtons) b.SetPressedNoSignal(name == CreatureAssembler.NormalizeSkin(Blueprint.Skin));
         if (_nameEdit.Text != Blueprint.Name && !_nameEdit.HasFocus()) _nameEdit.Text = Blueprint.Name;
 
         var missing = Blueprint.Missing();

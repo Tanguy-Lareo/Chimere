@@ -124,7 +124,9 @@ public partial class Builder : Node3D
 
     public void SetSkin(string skin)
     {
-        Blueprint.Skin = skin;
+        Blueprint.Skin = CreatureAssembler.NormalizeSkin(skin);
+        // Choisir une peau applique sa teinte naturelle ; la palette permet ensuite de la changer.
+        (Blueprint.Hue, Blueprint.Saturation, Blueprint.Value) = CreatureAssembler.SkinTint(skin);
         ApplySkin();
     }
 
@@ -144,8 +146,6 @@ public partial class Builder : Node3D
     {
         var bp = CreatureBlueprint.Pure(animal);
         bp.Name = Ui.Animal(animal);
-        // On garde la peau choisie : le préréglage ne change que les pièces.
-        bp.Hue = Blueprint.Hue; bp.Saturation = Blueprint.Saturation; bp.Value = Blueprint.Value; bp.Skin = Blueprint.Skin;
         SetBlueprint(bp);
     }
 

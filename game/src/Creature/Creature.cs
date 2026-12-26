@@ -45,6 +45,8 @@ public partial class Creature : Node3D
     public Node3D Jaw, Neck, Head;
     /// <summary>Articulations dont le shader de peau fond l'éclairage (nœud, rayon en unités du nœud).</summary>
     public readonly List<(Node3D node, float radius)> Joints = new();
+    /// <summary>Paires de pièces (ou de segments) dont la jonction est comblée par SeamFuser.</summary>
+    public readonly List<(Node3D a, Node3D b, float k)> SeamPairs = new();
     Vector4[] _jointData = System.Array.Empty<Vector4>();
 
     /// <summary>Envoie au shader la position monde des articulations. À appeler après l'IK.</summary>

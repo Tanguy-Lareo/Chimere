@@ -10,12 +10,33 @@ public static class CreatureAssembler
 {
     static Shader _skinShader;
     static StandardMaterial3D _hardMaterial;
-    static readonly string[] Patterns = { "uni", "ecailles", "pelage", "taches" };
-    public static IReadOnlyList<string> SkinNames => Patterns;
+    // L'ordre suit les numéros de motif du shader de peau.
+    static readonly string[] Patterns = { "cuir", "crocodile", "chimpanze", "cheval", "dromadaire" };
+    static readonly string[] SkinOrder = { "cheval", "dromadaire", "chimpanze", "crocodile", "cuir" };
+    public static IReadOnlyList<string> SkinNames => SkinOrder;
 
-    public static string SkinLabel(string skin) => skin switch
+    public static string SkinLabel(string skin) => NormalizeSkin(skin) switch
     {
-        "uni" => "Cuir", "ecailles" => "Écailles", "pelage" => "Pelage", "taches" => "Taches", _ => skin,
+        "cuir" => "Cuir", "crocodile" => "Crocodile", "chimpanze" => "Chimpanzé", "cheval" => "Cheval",
+        "dromadaire" => "Dromadaire", _ => skin,
+    };
+
+    /// <summary>Accepte les anciens noms de motif et les noms d'animaux.</summary>
+    public static string NormalizeSkin(string skin) => skin switch
+    {
+        "ecailles" => "crocodile", "pelage" => "chimpanze", "poney" => "cheval",
+        "cheval" or "dromadaire" or "chimpanze" or "crocodile" => skin,
+        _ => "cuir",
+    };
+
+    /// <summary>Teinte naturelle d'une peau (teinte, saturation, valeur).</summary>
+    public static (float h, float s, float v) SkinTint(string skin) => NormalizeSkin(skin) switch
+    {
+        "cheval" => (0.065f, 0.42f, 0.30f),        // bai sombre
+        "dromadaire" => (0.095f, 0.30f, 0.50f),    // sable terne
+        "chimpanze" => (0.06f, 0.20f, 0.21f),      // brun-noir
+        "crocodile" => (0.21f, 0.24f, 0.25f),      // vert de vase
+        _ => (0.09f, 0.22f, 0.36f),
     };
 
     /// <param name="animated">false : créature figée en posture de repos (vignettes, tests).</param>
@@ -36,6 +57,8 @@ public static class CreatureAssembler
             AttachChildren(c, bp, body);
         }
         c.Anchors.Insert(0, new AnchorInfo { Slot = Slots.Corps, Node = c.BodyPivot, Occupied = bodyDef != null });
+
+        SeamFuser.Fuse(c, c.SeamPairs);
 
         c.Walker = new ProceduralWalker { Name = "Walker", Animated = animated };
         c.AddChild(c.Walker);
@@ -109,7 +132,14 @@ public static class CreatureAssembler
     /// <summary>Déclare le raccord d'une pièce avec son parent (et ses genoux) pour le fondu du shader.</summary>
     static void AddJoint(Creature c, Node3D inst, string slot)
     {
-        if (slot is Slots.Bouche or Slots.Yeux or Slots.Oreilles or Slots.Dos) return;
+        if (slot is Slots.Bouche or Slots.Yeux or Slots.Oreilles) return;
+        // Pièce parente : le premier ancêtre qui est une pièce.
+        Node3D parentPiece = null;
+        for (Node n = inst.GetParent(); n != null && parentPiece == null; n = n.GetParent())
+            if (n.HasMeta("part_id")) parentPiece = n as Node3D;
+        float ws = Mathf.Abs(PartValidator.RelativeTransform(inst, c).Basis.Scale.Y);
+        // La bosse se pose sur le dos par une ligne nette : la fondre crée un surplomb.
+        if (slot == Slots.Dos) return;
         float Thickness(Node3D n)
         {
             var m = n as MeshInstance3D ?? n.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().FirstOrDefault();
@@ -119,16 +149,28 @@ public static class CreatureAssembler
         }
         float t = Thickness(inst);
         c.Joints.Add((inst, t * JointScale(slot)));
+        if (parentPiece != null) c.SeamPairs.Add((inst, parentPiece, Mathf.Clamp(0.5f * t * ws, 0.04f, 0.26f)));
         if (Slots.IsLeg(slot))
         {
             var lower = inst.FindChild("Lower", true, false) as Node3D;
             var foot = lower?.FindChild("Foot", false, false) as Node3D;
+            var upper = inst.FindChild("Upper", true, false) as Node3D;
             if (lower != null) c.Joints.Add((lower, Thickness(lower) * 0.8f));
             if (foot != null) c.Joints.Add((foot, Thickness(foot) * 0.7f));
+            if (upper != null && lower != null) c.SeamPairs.Add((upper, lower, Mathf.Clamp(0.6f * Thickness(lower) * ws, 0.03f, 0.16f)));
+            if (lower != null && foot != null) c.SeamPairs.Add((lower, foot, Mathf.Clamp(0.5f * Thickness(lower) * ws, 0.025f, 0.13f)));
         }
         if (slot == Slots.Queue)
+        {
+            Node3D prev = inst.FindChild("Seg1", true, false) as Node3D;
             foreach (var seg in new[] { "Seg2", "Seg3" })
-                if (inst.FindChild(seg, true, false) is Node3D sn) c.Joints.Add((sn, Thickness(sn) * 0.9f));
+                if (inst.FindChild(seg, true, false) is Node3D sn)
+                {
+                    c.Joints.Add((sn, Thickness(sn) * 0.9f));
+                    if (prev != null) c.SeamPairs.Add((prev, sn, Mathf.Clamp(0.4f * Thickness(sn) * ws, 0.02f, 0.12f)));
+                    prev = sn;
+                }
+        }
     }
 
     static float JointScale(string slot) => slot switch
@@ -198,7 +240,7 @@ public static class CreatureAssembler
     public static void ApplySkin(ShaderMaterial mat, CreatureBlueprint bp)
     {
         mat.SetShaderParameter("tint", bp.Tint);
-        mat.SetShaderParameter("pattern", System.Math.Max(0, System.Array.IndexOf(Patterns, bp.Skin)));
+        mat.SetShaderParameter("pattern", System.Math.Max(0, System.Array.IndexOf(Patterns, NormalizeSkin(bp.Skin))));
     }
 
     static StandardMaterial3D HardMaterial() => _hardMaterial ??= new StandardMaterial3D
