@@ -10,6 +10,14 @@ Le POC doit prouver qu’assembler une chimère crédible, puis la jouer, est am
 - **Hors POC :** combat, IA ennemie, évolution, multijoueur, déblocage de pièces.
 - **Technique :** Godot 4 (.NET) en C#, rendu 3D low poly (voir les concept arts), avec raccords entre pièces à valider.
 
+## Ton et ambiance
+
+Le jeu n’est pas mignon : la nature y est hostile, inquiétante et parfois cruelle.
+
+- **Visuel :** low poly sombre, brume, ciels lourds, marais noirs, arbres morts, couleurs désaturées.
+- **Créatures :** des bêtes crédibles et intimidantes, sans grands yeux ni traits enfantins.
+- **Concept arts :** les images inquiétantes fixent la direction. Les images colorées servent surtout aux formes, aux pièces et à l’interface.
+
 ## Builder
 
 Le joueur part d’un corps et clipse des pièces sur ses points d’ancrage.
