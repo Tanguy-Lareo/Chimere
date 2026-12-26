@@ -1,0 +1,299 @@
+# Spec POC : Chimère
+
+Dérivée de [`pre-spec.md`](pre-spec.md), qui fait foi pour le périmètre. Ce document fixe
+les décisions nécessaires pour coder : architecture, formats, gabarits, formules, critères
+de recette.
+
+## 1. Objectif
+
+Prouver qu'assembler une chimère crédible puis la jouer est amusant. Le POC est réussi si :
+
+1. on peut monter n'importe quelle pièce des quatre animaux sur n'importe quel corps ;
+2. toute chimère valide marche de façon crédible (marche procédurale, pas d'animation à la main) ;
+3. deux chimères différentes se jouent différemment sur l'île (zones accessibles, nourriture, vitesse).
+
+**Dans le POC :** builder, une île, quatre animaux (poney, crocodile, dromadaire, chimpanzé), faim / soif / endurance.
+**Hors POC :** combat, IA ennemie, évolution, multijoueur, déblocage de pièces, son (sauf ambiance minimale éventuelle).
+
+### Décisions sur les questions ouvertes
+
+| Question | Décision POC | Raison |
+| --- | --- | --- |
+| Prédateur ? | Non. | Combat et IA ennemie sont hors périmètre. La tension vient des jauges, du relief et de l'ambiance. À rouvrir après recette. |
+| Plage d'échelle | 70 à 140 % par défaut, réglable par fiche. | Point de départ de la pré-spec ; chaque fiche peut resserrer. |
+| Modèles 3D | Générés par scripts Blender (`tools/blender/`), low poly facetté. | Pas d'accès Meshy/Tripo depuis l'agent ; les scripts sont reproductibles et respectent les gabarits. Un `.glb` externe peut remplacer n'importe quelle pièce sans toucher au code. |
+
+## 2. Technique
+
+- Godot **4.5.1 .NET**, C# (.NET 8), rendu Forward+.
+- Projet Godot dans `game/`. Outils hors moteur dans `tools/`.
+- Aucune pièce n'est connue du code : le registre scanne `game/parts/**/*.tres`.
+
+```
+game/
+  project.godot, Chimere.csproj
+  parts/<animal>/<id>.glb + <id>.tres      contenu (40 pièces)
+  src/Core/        données : PartDef, registre, validateur, blueprint, stats
+  src/Creature/    assemblage, peau, marche procédurale
+  src/Builder/     scène et interface du builder
+  src/World/       île, zones, ressources, jauges, joueur, HUD
+  src/Dev/         scènes de test et captures automatiques
+  shaders/         peau, eau, terrain
+  scenes/          .tscn (builder, monde, menu)
+tools/blender/     scripts de génération des .glb
+docs/              spec, concept arts, captures
+```
+
+### Conventions d'espace
+
+- Unité : le mètre. Y vers le haut.
+- La créature regarde vers **+Z** (convention glTF ; dans Blender : face vers −Y, haut +Z).
+- Le **côté gauche** de la créature est **+X**.
+- Tous les animaux sont modélisés à la même échelle réelle approximative (poney ≈ 1,3 m au garrot,
+  dromadaire ≈ 1,9 m, crocodile ≈ 0,45 m, chimpanzé ≈ 1,0 m en appui).
+
+## 3. Pièces
+
+### 3.1 Types et ancres
+
+Dix types de pièces. Une pièce se pose sur une **ancre** : un nœud vide nommé `Anchor_<slot>` (ou
+`Anchor_<slot>_L` pour une paire) dans le `.glb` de la pièce parente. L'ancre porte la transformation
+complète (position, rotation, échelle) appliquée à la pièce fille.
+
+| Type (`PartType`) | Slot d'ancre | Portée par | Paire | Ancres que la pièce expose |
+| --- | --- | --- | --- | --- |
+| `Corps` | racine | — | | `Anchor_cou`, `Anchor_queue`, `Anchor_dos`, `Anchor_avant_L`, `Anchor_arriere_L` |
+| `Cou` | `cou` | corps | | `Anchor_tete` |
+| `Tete` | `tete` (ou `cou` si pas de cou) | cou, corps | | `Anchor_bouche`, `Anchor_yeux_L`, `Anchor_oreilles_L` |
+| `Bouche` | `bouche` | tête | | — |
+| `Yeux` | `yeux` | tête | oui | — |
+| `Oreilles` | `oreilles` | tête | oui | — |
+| `MembreAvant` | `avant` | corps | oui | — |
+| `MembreArriere` | `arriere` | corps | oui | — |
+| `Queue` | `queue` | corps | | — |
+| `Dos` | `dos` | corps | | — |
+
+**Paires symétriques.** Seul le côté gauche est modélisé et seule l'ancre `_L` existe. Le code crée le
+côté droit par miroir sur le plan X = 0 de la créature. Une paire partage une seule pièce et une
+seule échelle.
+
+**Ancres acceptées.** La fiche liste les slots sur lesquels la pièce peut se poser
+(`AcceptedAnchors`). Par défaut : son slot naturel. Les membres avant acceptent `avant` et
+`arriere`, et inversement (un bras de chimpanzé peut servir de patte arrière). La tête accepte `tete` et `cou`.
+
+### 3.2 Gabarits (contrat `.glb`)
+
+Un gabarit fixe l'origine, l'orientation et les nœuds nommés d'un type de pièce. Les segments
+articulés sont des **nœuds rigides hiérarchisés** (pas de skinning) : c'est cohérent avec le low poly
+facetté et rend la cinématique inverse triviale.
+
+| Type | Origine (0,0,0) | Pose de repos | Nœuds obligatoires |
+| --- | --- | --- | --- |
+| Corps | centre du tronc | dans sa posture (horizontal, ou incliné pour un semi-dressé) | les cinq ancres ci-dessus |
+| Cou | base du cou | part vers +Z / +Y selon l'animal | `Anchor_tete` |
+| Tête | arrière du crâne | museau vers +Z | `Anchor_bouche`, `Anchor_yeux_L`, `Anchor_oreilles_L` |
+| Bouche | charnière de la mâchoire | mâchoire vers +Z | `Jaw` (mâchoire inférieure mobile, optionnel) |
+| Yeux / Oreilles | point de fixation | côté gauche, vers l'extérieur +X | — |
+| Membre | hanche / épaule | pendant vers −Y, côté gauche | `Upper` → `Lower` → `Foot` → `FootTip` (chaîne) |
+| Queue | base | part vers −Z | `Seg1` → `Seg2` → `Seg3` (optionnels, pour le balancement) |
+| Dos | milieu de l'échine, posé sur le dos | s'étend sur Z | — |
+
+Règles communes :
+
+- La racine du `.glb` n'a ni rotation ni échelle.
+- Membres : `Upper`, `Lower`, `Foot` ont leur origine à l'articulation (hanche, genou, cheville) ;
+  `FootTip` est le point de contact au sol. Les articulations sont dans le plan YZ de la pièce (x constant).
+  Le sens de pliage du genou est déduit de la pose de repos (décalage en Z du genou).
+- Deux matériaux possibles, par nom : **`Peau`** (remplacé par le shader de peau de la créature ; la
+  couleur de sommet module la teinte) et **`Dur`** (sabots, griffes, dents, yeux : couleur de sommet
+  conservée telle quelle).
+- Raccords : l'extrémité de fixation d'une pièce est un volume arrondi qui pénètre légèrement la pièce
+  parente ; la peau unique sur toute la créature masque la jonction.
+- Pièce vide (queue du chimpanzé) : fiche sans modèle (`Model` nul), autorisée pour `Queue` et `Dos`.
+
+### 3.3 Fiche `.tres` (`PartDef`)
+
+Ressource Godot de classe `PartDef` (C#, `[GlobalClass]`).
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| `Id` | string | identifiant fixe, unique, `<animal>_<type>` (ex. `crocodile_tete`). Jamais renommé : les sauvegardes en dépendent. |
+| `DisplayName` | string | nom affiché |
+| `Animal` | string | regroupement dans l'interface |
+| `Type` | `PartType` | type de pièce |
+| `Model` | PackedScene | le `.glb` importé (nul pour une pièce vide) |
+| `AcceptedAnchors` | string[] | slots acceptés |
+| `MinScale`, `MaxScale` | float | bornes de la molette (défaut 0,7 et 1,4) |
+| `Weight` | float | poids en kg à l'échelle 1 (varie en échelle³) |
+| `Stats` | Dictionary<string, float> | contributions additives aux stats (voir §4) |
+| `Capabilities` | string[] | capacités accordées (`saisie`, `grimpe`, `nage`, …) |
+| `Diet` | string[] | (bouches) aliments mangeables |
+| `Posture` | enum | (corps) `Quadrupede` ou `SemiDresse` |
+
+### 3.4 Validateur
+
+`PartValidator` contrôle chaque fiche au chargement et en ligne de commande
+(`godot --headless --path game -- --validate-parts`, code de sortie ≠ 0 si erreur). Une pièce refusée
+n'apparaît pas dans le builder ; l'erreur est journalisée.
+
+Contrôles : identifiant présent et unique ; type cohérent avec les ancres acceptées ; `0 < MinScale ≤ 1 ≤ MaxScale` ;
+poids ≥ 0 ; clés de stats connues ; modèle présent (sauf pièce vide autorisée) ; nœuds du gabarit
+présents ; racine sans rotation ni échelle ; chaîne de membre correcte et longueurs de segments > 0 ;
+boîte englobante dans les limites du type (échelle commune) ; bouche avec régime non vide ; corps avec ses cinq ancres.
+
+### 3.5 Contenu : 40 pièces
+
+Les 4 × 10 pièces du tableau de la pré-spec. Identifiants : `<animal>_<type>` avec
+`animal ∈ {poney, crocodile, dromadaire, chimpanze}` et
+`type ∈ {corps, cou, tete, bouche, yeux, oreilles, avant, arriere, queue, dos}`.
+
+Direction artistique des modèles : low poly facetté, silhouettes anguleuses, bêtes crédibles et
+intimidantes ; yeux petits et enfoncés, pas de traits enfantins (références : images 07 et 08).
+
+## 4. Créature
+
+### 4.1 Sauvegarde (`CreatureBlueprint`)
+
+JSON dans `user://creatures/<nom>.json` : une liste d'identifiants, d'ancres et d'échelles.
+
+```json
+{
+  "version": 1,
+  "name": "Rôdeur",
+  "hue": 0.08, "saturation": 0.25, "value": 0.35,
+  "skin": "ecailles",
+  "parts": [
+    { "anchor": "corps",   "id": "dromadaire_corps", "scale": 1.0 },
+    { "anchor": "cou",     "id": "poney_cou",        "scale": 1.1 },
+    { "anchor": "tete",    "id": "crocodile_tete",   "scale": 0.9 }
+  ]
+}
+```
+
+Une pièce inconnue au chargement est ignorée avec un avertissement (la créature peut alors être invalide et renvoyée au builder).
+
+### 4.2 Validité
+
+Une créature est jouable si elle a : un corps, une tête, une bouche, une paire de membres avant et une paire de membres arrière. Le builder affiche ce qui manque et bloque « Explorer » tant que ce n'est pas rempli.
+
+### 4.3 Peau
+
+Un seul matériau (shader) pour toute la créature : teinte (parmi une palette désaturée), et motif
+procédural triplanaire parmi `uni`, `ecailles`, `pelage`, `taches`. La couleur de sommet du modèle
+assombrit ou éclaircit localement (ventre, extrémités).
+
+### 4.4 Stats
+
+Chaque fiche contribue de façon additive ; les contributions sont multipliées par l'échelle de la pièce.
+
+| Stat (clé) | Effet en jeu |
+| --- | --- |
+| `vitesse` | vitesse de course au sol |
+| `nage` | vitesse dans l'eau et coût en endurance de la nage |
+| `endurance` | taille de la jauge d'endurance, récupération |
+| `portee` | hauteur atteignable par la bouche (calculée aussi géométriquement, voir ci-dessous) |
+| `reserve_eau` | taille de la jauge de soif |
+| `saut` | hauteur de saut |
+| `portance` | (membres) poids supportable, varie en échelle² |
+| `resistance` | réduit la vitesse de vidage de la faim |
+
+Dérivées :
+
+- **Poids** = Σ `Weight` × échelle³. **Portance** = Σ `portance` des membres × échelle².
+- **Surcharge** : si poids > portance, la vitesse est multipliée par `max(0,4 ; portance / poids)` et le builder l'affiche en rouge.
+- **Portée réelle** = hauteur de la bouche en posture debout (mesurée sur la créature assemblée) + bonus `portee`. Avec la capacité `saisie`, + longueur des bras.
+- **Longueur des pattes** : elle entre dans la vitesse (foulée) : `vitesse_finale = vitesse × (0,7 + 0,3 × longueur_pattes / 1 m)`, bornée.
+
+Capacités : `saisie` (cueillir en hauteur, porter à la bouche), `grimpe` (pentes raides et rochers), `nage` (ne se fatigue presque pas dans l'eau), `eau_trouble` (voit sous l'eau : poissons surlignés), `sobre` (soif ralentie dans le désert).
+
+Régimes (`Diet`) : `herbe`, `proie`, `poisson`, `plante_coriace`, `fruit`.
+
+| Bouche | Régime |
+| --- | --- |
+| poney | herbe, fruit |
+| crocodile | proie, poisson |
+| dromadaire | herbe, plante_coriace |
+| chimpanzé | fruit, proie, poisson (apport réduit) |
+
+## 5. Marche procédurale (risque principal)
+
+Aucune animation préfabriquée. `ProceduralWalker` pilote une créature assemblée quelconque.
+
+1. **Mesure** : à l'assemblage, on lit dans chaque membre les longueurs `Upper`, `Lower` et la hauteur du pied.
+2. **Posture** : hauteur et tangage du corps résolus pour que les épaules soient à ≈ 90 % de la longueur des membres avant et les hanches à ≈ 90 % de celle des membres arrière. Le tangage s'ajoute à celui déjà modélisé dans le corps (semi-dressé) et est borné ; l'excédent est absorbé par le pliage des pattes. Une chimère aux pattes avant de dromadaire et arrière de crocodile se tient donc dressée de l'avant.
+3. **Pas** : chaque pied reste planté au sol ; quand le corps s'éloigne de plus d'une longueur de foulée (proportionnelle à la longueur de la patte), le pied décrit un arc vers une cible projetée en avant, posée sur le terrain par lancer de rayon. Les pattes vont par diagonales (trot) ; la cadence augmente avec la vitesse.
+4. **IK** : deux os analytique (`Upper`, `Lower`) dans le plan de la patte, pied gardé à plat sur la pente.
+5. **Secondaire** : oscillation verticale et roulis du tronc, cou et tête légèrement stabilisés, queue qui balance (`Seg1..3`), mâchoire qui s'ouvre en mangeant.
+6. **Nage** : au-delà d'une profondeur relative à la hauteur du corps, la créature flotte, les pattes pagayent.
+
+Recette : la scène `src/Dev/WalkTest` fait marcher les 4 animaux purs et au moins 6 chimères mélangées sur terrain accidenté ; aucun pied ne flotte ni ne traverse le sol de plus de 5 cm à l'arrêt ; pas de patte retournée.
+
+## 6. Builder
+
+Scène sombre (atelier / socle dans la brume), créature au centre, caméra orbitale (clic droit + glisser, molette hors survol d'une pièce = zoom).
+
+- **Gauche** : onglets par animal + filtre par type ; vignettes des pièces compatibles avec l'ancre sélectionnée.
+- **Centre** : les ancres libres ou occupées sont des pastilles cliquables. Clic sur une ancre → la liste se filtre ; clic sur une pièce → elle se clipse. Clic sur une pièce posée → sélection ; molette → échelle entre min et max ; `Suppr` → retire.
+- **Droite** : stats en barres, mises à jour en direct, avec le delta par rapport à avant la dernière pose ; poids / portance et alerte de surcharge ; régime et capacités ; liste de ce qui manque pour être jouable.
+- **Bas** : taille de la pièce sélectionnée (curseur + %), teinte, motif de peau, nom, `Sauvegarder`, `Charger`, `Explorer`.
+- Boutons rapides : charger un animal pur (4 préréglages) et « chimère au hasard ».
+
+Changer de corps conserve les pièces posées (les slots sont les mêmes sur tous les corps).
+
+## 7. Monde
+
+Une île procédurale (graine fixe par défaut, ≈ 400 m de diamètre), vue à la troisième personne.
+
+### 7.1 Terrain et zones
+
+Carte de hauteur par bruit + masque insulaire ; quatre zones délimitées par un bruit déformé autour du point de départ central :
+
+| Zone | Relief et décor | Ressources | Stat éprouvée |
+| --- | --- | --- | --- |
+| Prairie | plat, herbes hautes brunes | herbe, petites proies qui fuient | vitesse |
+| Marais | cuvettes sous le niveau de l'eau, eau noire, roseaux, arbres morts | eau douce, poissons | nage |
+| Désert | dunes, pierres, ossements | plantes coriaces, aucune eau, soif accélérée | réserve d'eau, endurance |
+| Bosquet | rochers hauts, arbres noueux | fruits en hauteur (2 à 4 m), certains sur des rochers | portée, saisie, grimpe |
+
+La mer entoure l'île : eau salée (non buvable), nager au large épuise.
+
+### 7.2 Survie
+
+- **Faim**, **soif**, **endurance** de 0 à 100 (maximums modulés par les stats).
+- Faim : baisse en continu, plus vite en courant. Soif : idem, × 2 dans le désert (× 1 avec `sobre`). Endurance : baisse au sprint, à la nage, à la grimpe ; remonte au repos, plus lentement si faim ou soif < 25 %.
+- Manger (`E`) : uniquement ce que la bouche permet. Herbe et plantes : immobiles. Proies : fuient à l'approche, il faut les rattraper. Poissons : dans l'eau profonde du marais. Fruits : à hauteur ; atteignables si portée suffisante, ou en grimpant un rocher voisin.
+- Boire (`E`) : au bord de l'eau douce.
+- Une jauge à zéro (faim ou soif), ou l'endurance à zéro en eau profonde : écran de mort sobre qui nomme la cause, puis réapparition au départ ou retour au builder.
+
+### 7.3 Commandes
+
+Déplacement ZQSD / WASD (touches physiques), souris = caméra, `Maj` = sprint, `Espace` = saut, `E` = manger / boire, `Échap` = pause (reprendre, retour au builder, quitter).
+
+### 7.4 HUD
+
+Trois jauges discrètes, nom de la zone à l'entrée, invite contextuelle (« E : manger », ou raison du refus : « Trop haut », « Ta bouche ne peut pas manger ça »).
+
+### 7.5 Ambiance
+
+Ciel lourd, brume volumétrique ou de profondeur, lumière rasante froide, couleurs désaturées, eau noire réfléchissante, arbres morts, falaises sombres au loin. Jamais mignon.
+
+## 8. Recette du POC
+
+| # | Critère | Vérification |
+| --- | --- | --- |
+| 1 | Les 40 pièces passent le validateur | `--validate-parts` renvoie 0 |
+| 2 | Une pièce ajoutée (glb + tres) apparaît sans recompiler | test : copie d'une fiche avec un nouvel id |
+| 3 | Toute combinaison corps × membres marche sans pied flottant | scène `WalkTest` + captures |
+| 4 | Stats en direct, surcharge visible | builder |
+| 5 | Sauvegarde → rechargement identique | test aller-retour JSON |
+| 6 | Les 4 animaux purs ont chacun une zone où ils sont nettement meilleurs | parcours chronométré / jauges en test automatique |
+| 7 | Ambiance conforme aux images 07 et 08 | captures dans `docs/captures/` |
+
+## 9. Étapes
+
+1. Socle : données, registre, validateur, assemblage, stats, sauvegarde.
+2. Modèles des quatre animaux par scripts Blender, aux gabarits.
+3. Marche procédurale (quatre appuis, puis semi-dressé).
+4. Builder.
+5. Île, zones, ressources, jauges, HUD.
+6. Passe d'ambiance, équilibrage, recette.
