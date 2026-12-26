@@ -302,6 +302,13 @@ public partial class Builder : Node3D
             OwnMeshes(n, acc);
             foreach (var m in acc) selected.Add(m);
         }
+        if (Creature.Living?.Mesh is { } skin)
+        {
+            var keys = Creature.Living.Surfaces;
+            for (int i = 0; i < keys.Count; i++)
+                if (!keys[i].hard) skin.SetSurfaceOverrideMaterial(i, Selected != null && (keys[i].key == Selected || keys[i].key == Selected + "_R") ? _highlight : null);
+            return;
+        }
         foreach (var m in Creature.Meshes())
         {
             if (m.Mesh == null) continue;

@@ -11,9 +11,14 @@ public class Animal
     public Node3D Noeud;
     public Vector3 Pos;
     public float Cap, Vitesse, Peur, Souffle = 1f, Phase, Minuterie, Absent, Ech = 1f;
+    /// <summary>Temps restant avant que la carcasse disparaisse ; 0 tant que la bête vit.</summary>
+    public float Carcasse;
+    /// <summary>Temps pendant lequel la bête, surprise par l'assaut, reste figée.</summary>
+    public float Fige;
+    public Vector3 Choc;
 }
 
-/// <summary>Proies et poissons : errance, fuite à l'approche, essoufflement. Aucun combat ni prédateur (hors POC).</summary>
+/// <summary>Proies et poissons : errance, fuite à l'approche, essoufflement. Elles se laissent tuer d'un coup ; aucune ne riposte.</summary>
 public partial class Faune : Node3D
 {
     public readonly List<Animal> Betes = new();
@@ -71,12 +76,38 @@ public partial class Faune : Node3D
             a.Pos = new Vector3(x, 0, z);
             break;
         }
-        a.Cap = R(0, Mathf.Tau); a.Souffle = 1; a.Peur = 0; a.Vitesse = 0; a.Absent = 0;
+        a.Cap = R(0, Mathf.Tau); a.Souffle = 1; a.Peur = 0; a.Vitesse = 0; a.Absent = 0; a.Carcasse = 0; a.Fige = 0;
         a.Noeud.Visible = true;
     }
 
     /// <summary>L'animal est mangé ; un autre reparaîtra plus loin.</summary>
-    public void Mange(Animal a) { a.Absent = R(50, 90); a.Noeud.Visible = false; }
+    public void Mange(Animal a) { a.Absent = R(50, 90); a.Carcasse = 0; a.Noeud.Visible = false; }
+
+    /// <summary>Le coup porte : la bête tombe et reste là un moment. Les autres détalent.</summary>
+    public void Tue(Animal a, Vector3 choc)
+    {
+        a.Carcasse = 75f; a.Vitesse = 0; a.Choc = new Vector3(choc.X, 0, choc.Z) * 2.2f + Vector3.Up * (a.Aliment == "poisson" ? 0.4f : 2.1f);
+        foreach (var o in Betes) if (o != a && o.Pos.DistanceTo(a.Pos) < 16f) o.Peur = 3.5f;
+    }
+
+    /// <summary>Bête abattue : elle bascule sur le flanc, retombe et ne bouge plus.</summary>
+    void Git(Animal a, float dt)
+    {
+        a.Carcasse -= dt;
+        if (a.Carcasse <= 0) { Mange(a); return; }
+        bool poisson = a.Aliment == "poisson";
+        float sol = poisson ? -0.05f * a.Ech : _ile.HeightAt(a.Pos.X, a.Pos.Z) + 0.075f * a.Ech, age = 75f - a.Carcasse;
+        if (a.Choc != Vector3.Zero)
+        {
+            var p = a.Pos + a.Choc * dt; a.Choc.Y -= 11f * dt;
+            if (!Habitable(a, p.X, p.Z)) { p.X = a.Pos.X; p.Z = a.Pos.Z; }
+            if (a.Choc.Y < 0 && p.Y <= sol) { p.Y = sol; a.Choc = Vector3.Zero; }
+            a.Pos = p;
+        }
+        else a.Pos.Y = Mathf.Lerp(a.Pos.Y, sol, 1f - Mathf.Exp(-8f * dt));
+        float couche = Mathf.SmoothStep(0f, 0.32f, age) * (poisson ? 2.8f : 1.5f);
+        a.Noeud.Transform = new Transform3D(new Basis(Vector3.Up, a.Cap) * new Basis(Vector3.Back, couche), a.Pos).ScaledLocal(Vector3.One * a.Ech);
+    }
 
     public override void _PhysicsProcess(double delta)
     {
@@ -85,6 +116,7 @@ public partial class Faune : Node3D
         foreach (var a in Betes)
         {
             if (a.Absent > 0) { a.Absent -= dt; if (a.Absent <= 0) Renait(a); continue; }
+            if (a.Carcasse > 0) { Git(a, dt); continue; }
             bool poisson = a.Aliment == "poisson";
             var d = new Vector2(a.Pos.X - j.X, a.Pos.Z - j.Z);
             float dist = d.Length();
@@ -110,6 +142,8 @@ public partial class Faune : Node3D
                 if (a.Minuterie <= 0) { a.Minuterie = R(1.5f, 5f); a.Cap += R(-1.4f, 1.4f); a.Vitesse = 0; }
                 vmax = poisson ? 0.55f : (Mathf.Sin(a.Phase * 0.37f) > 0.25f ? 0.9f : 0f);
             }
+            a.Fige -= dt;
+            if (a.Fige > 0) { vmax = 0; a.Vitesse *= Mathf.Exp(-9f * dt); }
             a.Vitesse = Mathf.MoveToward(a.Vitesse, vmax, (poisson ? 7f : 16f) * dt);
             for (int k = 0; k < 7; k++)
             {

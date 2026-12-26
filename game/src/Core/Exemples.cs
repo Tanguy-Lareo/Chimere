@@ -88,6 +88,15 @@ public static class Exemples
                 foreach (var s in new[] { Slots.Avant, Slots.Arriere, Slots.PiedAvant, Slots.PiedArriere }) Put(s, "poney_" + s);
                 b.Skin = "cuir"; b.Hue = 0.11f; b.Saturation = 0.24f; b.Value = 0.42f;
                 break;
+            // « hasard7 », ou « mix-corps-tête-avant-arrière-queue » : mélange direct d'espèces.
+            case var h when h.StartsWith("hasard") && int.TryParse(h[6..], out int graine): return Hasard(graine);
+            case var m when m.StartsWith("mix-"):
+                var e = m.Split('-');
+                b = CreatureBlueprint.Pure(e[1]);
+                foreach (var s in new[] { Slots.Cou, Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Oreilles }) { b.Parts.Remove(s); if (PartRegistry.Get($"{e[2]}_{s}") != null) Put(s, $"{e[2]}_{s}"); }
+                foreach (var (s, k) in new[] { (Slots.Avant, 3), (Slots.PiedAvant, 3), (Slots.Arriere, 4), (Slots.PiedArriere, 4), (Slots.Queue, 5) })
+                { b.Parts.Remove(s); if (PartRegistry.Get($"{e[k]}_{s}") != null) Put(s, $"{e[k]}_{s}"); }
+                break;
             default: b = CreatureBlueprint.Pure(nom); break;
         }
         b.Name = nom;

@@ -21,6 +21,10 @@ public class LegRig
     public Vector3 RestReach => Aim * (Knee + Ankle) + new Basis(Vector3.Up, Yaw) * TipOffset;
     /// <summary>Hauteur de repos hanche → sol, en mètres.</summary>
     public float RestDrop;
+    /// <summary>Balancement d'un membre porté, avec son inertie.</summary>
+    internal ProceduralWalker.Spring Swing;
+    /// <summary>Ouverture de la patte à l'image précédente (unités du modèle) ; 0 = inconnue.</summary>
+    internal float Opening;
     public float Length => (Knee.Length() + Ankle.Length()) * Scale;
 }
 
@@ -68,6 +72,8 @@ public partial class Creature : Node3D
     public void UpdateJoints()
     {
         if (SkinMaterial == null || !IsInsideTree()) return;
+        // Pièces soudées : la lumière est déjà continue, il n'y a plus de raccord à maquiller.
+        if (Living?.Welded == true) return;
         if (_jointData.Length != 32) _jointData = new Vector4[32];
         int n = System.Math.Min(Joints.Count, 32);
         for (int i = 0; i < n; i++)
@@ -81,6 +87,8 @@ public partial class Creature : Node3D
     }
 
     public override void _Ready() => UpdateJoints();
+    /// <summary>Squelette et peau continue ; les pièces de Parts n'en sont plus que les repères.</summary>
+    public LivingSkin Living { get; internal set; }
     public ShaderMaterial SkinMaterial { get; internal set; }
     public ProceduralWalker Walker { get; internal set; }
 
@@ -107,16 +115,18 @@ public partial class Creature : Node3D
         }
     }
 
-    public float WalkSpeed => RunSpeed * 0.45f;
+    /// <summary>Allure de marche, bornée par la longueur des pattes : au-delà il faudrait trotter.</summary>
+    public float WalkSpeed => Mathf.Min(RunSpeed * 0.45f, 0.3f + 0.72f * Mathf.Sqrt(9.8f * LegLength));
     public float SwimSpeed => (0.8f + Stats[StatKeys.Nage] * 0.45f) * Stats.LoadFactor;
     public float JumpHeight => 0.35f + Stats[StatKeys.Saut] * 0.18f;
 
+    /// <summary>Maillages des pièces, sans la peau continue qui les réunit.</summary>
     public IEnumerable<MeshInstance3D> Meshes() =>
-        FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>();
+        FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Where(m => m != Living?.Mesh);
 
     /// <summary>Ouverture de la mâchoire, 0 à 1.</summary>
     public void SetJaw(float open)
     {
-        if (Jaw != null) Jaw.Rotation = new Vector3(Mathf.DegToRad(28f) * Mathf.Clamp(open, 0, 1), 0, 0);
+        if (Jaw != null) Jaw.Rotation = new Vector3(Mathf.DegToRad(28f) * Mathf.Clamp(open, 0, 1.2f), 0, 0);
     }
 }

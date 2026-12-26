@@ -57,19 +57,38 @@ public static class CreatureAssembler
             c.Parts[Slots.Corps] = body;
             BendBody(c, bp, body);
             AttachChildren(c, bp, body);
+            MatchLimbs(c, bp);
         }
         c.Anchors.Insert(0, new AnchorInfo { Slot = Slots.Corps, Node = c.BodyPivot, Occupied = bodyDef != null });
 
-        if (fuse) SeamFuser.Fuse(c, c.SeamPairs);
         RememberRest(c);
         PlaceDetails(c, bp);
-        SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
+        // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
+        if (!fuse) SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
+        c.Living = new LivingSkin(c, fuse);
 
         c.Walker = new ProceduralWalker { Name = "Walker", Animated = animated };
         c.AddChild(c.Walker);
         c.Walker.Setup(c);
         Measure(c);
         return c;
+    }
+
+    /// <summary>
+    /// Accorde des pattes d'espèces différentes : les longues raccourcissent un peu, les courtes grandissent
+    /// d'autant, pour que l'animal tienne d'aplomb au lieu de piquer du nez ou de s'asseoir. L'écart n'est
+    /// rattrapé qu'en partie : la silhouette reste celle du mélange. Le calcul part des tailles d'origine,
+    /// l'échelle choisie par le joueur garde donc tout son effet. Un animal pur n'est pas touché.
+    /// </summary>
+    static void MatchLimbs(Creature c, CreatureBlueprint bp)
+    {
+        var f = c.Legs.FirstOrDefault(l => l.Front); var h = c.Legs.FirstOrDefault(l => !l.Front);
+        if (f == null || h == null || bp.Def(Slots.Avant).Animal == bp.Def(Slots.Arriere).Animal) return;
+        float Hip(LegRig l) => (PartValidator.RelativeTransform(l.Root, c.BodyPivot) * l.Upper.Position).Y;
+        float Drop(LegRig l) => Mathf.Max(0.05f, -(l.Knee + l.Ankle + l.TipOffset).Y);
+        float need = Mathf.Max(0.05f, Drop(h) + Mathf.Clamp(Hip(f) - Hip(h), -0.15f, 0.15f));
+        float k = Mathf.Clamp(Mathf.Pow(Drop(f) / need, 0.32f), 0.7f, 1.43f);
+        foreach (var l in c.Legs) l.Root.Basis = l.Root.Basis.Scaled(Vector3.One * (l.Front ? 1f / k : k));
     }
 
     /// <summary>Plie le corps le long de sa colonne : maillage et ancres.</summary>
@@ -101,6 +120,42 @@ public static class CreatureAssembler
         {
             var xf = PartValidator.RelativeTransform(m, anchor);
             m.Mesh = c.Spine.Deform(m.Mesh, rest * xf, (anchor.Transform * xf).AffineInverse());
+        }
+    }
+
+    static readonly Dictionary<string, (float len, float width, float slope)> _jaws = new();
+    static readonly Dictionary<(string, string, int), Mesh> _fitted = new();
+
+    /// <summary>Longueur, largeur et pente d'une mâchoire, de la charnière au menton.</summary>
+    static (float len, float width, float slope) JawShape(PartDef def)
+    {
+        if (_jaws.TryGetValue(def.Id, out var j)) return j;
+        var inst = def.Model.Instantiate<Node3D>();
+        var pts = SeamFuser.OwnMeshes(inst).SelectMany(m => { var xf = PartValidator.RelativeTransform(m, inst); return m.Mesh.GetFaces().Select(v => xf * v); }).ToList();
+        inst.Free();
+        float len = pts.Max(v => v.Z);
+        return _jaws[def.Id] = (len, pts.Max(v => v.X) - pts.Min(v => v.X), pts.Where(v => v.Z > len * 0.85f).Average(v => v.Y) / len);
+    }
+
+    /// <summary>
+    /// Une mâchoire venue d'un autre animal s'ajuste au museau qui la reçoit : même portée et même largeur, à peu
+    /// près, que la mâchoire d'origine de cette tête. Elle garde ses dents, son caractère et l'échelle du joueur.
+    /// </summary>
+    static void FitJaw(Node3D inst, PartDef def, PartDef head)
+    {
+        if (head == null || head.Animal == def.Animal || PartRegistry.All.FirstOrDefault(d => d.Type == PartType.Bouche && d.Animal == head.Animal && d.Model != null) is not { } own) return;
+        var a = JawShape(def); var b = JawShape(own);
+        float z = Mathf.Pow(b.len / a.len, 0.92f), x = Mathf.Pow(b.width / a.width, 0.8f), rise = b.slope - a.slope / z;
+        int i = 0;
+        foreach (var m in SeamFuser.OwnMeshes(inst).ToList())
+        {
+            var key = (def.Id, head.Animal, i++);
+            if (!_fitted.TryGetValue(key, out var mesh))
+            {
+                var xf = PartValidator.RelativeTransform(m, inst); var back = xf.AffineInverse();
+                _fitted[key] = mesh = SpineCurve.Warp(m.Mesh, v => { var p = xf * v; float pz = p.Z * z; return back * new Vector3(p.X * x, p.Y + Mathf.Max(0f, pz) * rise, pz); });
+            }
+            m.Mesh = mesh;
         }
     }
 
@@ -236,7 +291,11 @@ public static class CreatureAssembler
             if (slot == Slots.Cou) { c.Neck = inst; c.NeckBase = Level(c, 0.45f) * bp.RotOf(slot); ApplyRotation(inst, c.NeckBase); }
             if (slot == Slots.Tete) { c.Head = inst; c.HeadBase = Level(c, 0.55f) * bp.RotOf(slot); ApplyRotation(inst, c.HeadBase); }
             if (slot == Slots.Queue) c.TailBase = bp.RotOf(slot);
-            if (slot == Slots.Bouche) c.Jaw = inst.FindChild("Jaw", true, false) as Node3D;
+            if (slot == Slots.Bouche)
+            {
+                c.Jaw = inst.FindChild("Jaw", true, false) as Node3D ?? inst;
+                FitJaw(inst, def, bp.Def(Slots.Tete));
+            }
             if (slot == Slots.Queue)
             {
                 Node3D seg = inst.FindChild("Seg1", true, false) as Node3D;
@@ -314,7 +373,13 @@ public static class CreatureAssembler
         c.Parts[key] = inst;
         // Les membres gardent leur racine droite : leur orientation passe par la cinématique inverse.
         string slot = key.EndsWith("_R") ? key[..^2] : key;
-        if (!Slots.IsLeg(slot)) ApplyRotation(inst, c.Blueprint.RotOf(slot));
+        if (slot == Slots.Bouche)
+        {
+            // La mâchoire s'incline librement vers le bas ; vers le haut elle bute contre le museau.
+            var r = c.Blueprint.Parts[key].Rot;
+            ApplyRotation(inst, new PartEntry { Rot = new Vector3(Mathf.Max(r.X, -3f), r.Y, r.Z) }.Quat);
+        }
+        else if (!Slots.IsLeg(slot)) ApplyRotation(inst, c.Blueprint.RotOf(slot));
         return inst;
     }
 

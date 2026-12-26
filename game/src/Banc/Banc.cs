@@ -203,12 +203,12 @@ public partial class Banc : Node3D
     string Tableau()
     {
         var sb = new StringBuilder();
-        sb.AppendLine("| Créature | Appuis | Course | Posture | Pire décollement | Pire glissement | En l'air au pas | Pied le plus enfoncé | Garde du ventre | Assemblage | Verdict |");
-        sb.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+        sb.AppendLine("| Créature | Appuis | Course | Posture | Pire décollement | Pire glissement | En l'air au pas | Pied le plus enfoncé | Garde du ventre | Genou (max par image) | Secousses de la tête | Vie à l'arrêt | Allonge d'attaque | Assemblage | Verdict |");
+        sb.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
         foreach (var c in _coureurs)
         {
             var d = c.Defauts();
-            sb.AppendLine($"| {c.Plan.Name} | {c.Bete.Legs.Count} pattes | {N(c.Releves[1].Vitesse, "0.0")} m/s | {c.Posture()} | {N(c.Releves.Max(r => r.TauxDecolle), "0.0")} % | {N(c.Releves.Max(r => r.GlisseParMetre), "0.0")} cm/m | {N(c.Releves.Where(r => !r.Course).Max(r => r.TauxVol), "0")} % | {N(c.Releves.Max(r => r.Enfonce) * 100, "0.0")} cm | {N(c.Releves.Min(r => r.VentreMin) * 100, "0")} cm | {N((float)c.AssemblageMs, "0")} ms | {(d.Count == 0 ? "bon" : $"{d.Count} défaut(s)")} |");
+            sb.AppendLine($"| {c.Plan.Name} | {c.Bete.Legs.Count} pattes | {N(c.Releves[1].Vitesse, "0.0")} m/s | {c.Posture()} | {N(c.Releves.Max(r => r.TauxDecolle), "0.0")} % | {N(c.Releves.Max(r => r.GlisseParMetre), "0.0")} cm/m | {N(c.Releves.Where(r => !r.Course).Max(r => r.TauxVol), "0")} % | {N(c.Releves.Max(r => r.Enfonce) * 100, "0.0")} cm | {N(c.Releves.Min(r => r.VentreMin) * 100, "0")} cm | {N(c.Releves.Max(r => r.Genou), "0")}° | {N(c.Releves.Max(r => r.Secousse), "0")} m/s² | {N(c.Releves[Piste.Place].Vie * 1000, "0")} mm | {N(c.Releves[Piste.Gestes].Allonge * 100, "0")} cm | {N((float)c.AssemblageMs, "0")} ms | {(d.Count == 0 ? "bon" : $"{d.Count} défaut(s)")} |");
         }
         foreach (var c in _coureurs) foreach (var d in c.Defauts()) sb.AppendLine($"- {c.Plan.Name}, {d}");
         return sb.ToString();

@@ -20,6 +20,19 @@ public partial class Joueur : CharacterBody3D
     public float Forme = 1f;
     public bool PeutSprinter = true;
     public bool Actif = true;
+    /// <summary>Point vers lequel la bête se tourne quand elle ne marche pas (ce qu'elle mange, ce qu'elle attaque).</summary>
+    public Vector3? Vise;
+    /// <summary>Vrai pendant qu'elle saisit quelque chose : elle ne s'en va qu'à petits pas.</summary>
+    public bool Retenu;
+    float _frappe = -1f;
+
+    /// <summary>Attaque droit devant, ou vers un point. Rend faux si un coup est déjà en cours.</summary>
+    public bool Frappe(Vector3? at)
+    {
+        if (Bete == null || !Actif || !Bete.Walker.Strike(at)) return false;
+        _frappe = 0; Vise = at;
+        return true;
+    }
 
     public bool Nage { get; private set; }
     public bool EnGrimpe { get; private set; }
@@ -119,9 +132,12 @@ public partial class Joueur : CharacterBody3D
 
         // Rotation progressive, un peu plus vive à l'arrêt.
         float aligne = 1f;
-        if (force > 0.05f)
+        if (_frappe >= 0) { _frappe += dt; if (_frappe > 0.7f) { _frappe = -1f; Vise = null; } }
+        var cote = Vise is { } vu ? new Vector3(vu.X - pos.X, 0, vu.Z - pos.Z) : Vector3.Zero;
+        bool tourne = Actif && cote.Length() > 0.25f && (force <= 0.05f || _frappe >= 0);
+        if (force > 0.05f || tourne)
         {
-            float but = Mathf.Atan2(voulu.X, voulu.Z);
+            float but = tourne ? Mathf.Atan2(cote.X, cote.Z) : Mathf.Atan2(voulu.X, voulu.Z);
             float ecart = Mathf.AngleDifference(_cap, but);
             float max = _tourMax * (Nage ? 0.65f : 1f) * (1.25f - 0.45f * Mathf.Clamp(_vitesse / Mathf.Max(Course, 1f), 0, 1));
             _cap = Mathf.Wrap(_cap + Mathf.Clamp(ecart * 9f * dt, -max * dt, max * dt), -Mathf.Pi, Mathf.Pi);
@@ -142,7 +158,10 @@ public partial class Joueur : CharacterBody3D
                 if (montee > 0.12f) cible *= Mathf.Lerp(1f, _grimpe ? 0.75f : 0.38f, Bruit.Lisse(0.12f, 0.68f, montee));
             }
         }
-        cible *= force * aligne * Forme;
+        cible *= force * aligne * Forme * (Retenu ? 0.12f : 1f);
+        // Assaut : la bête se ramasse, puis se jette en avant.
+        if (_frappe is >= 0f and < 0.18f) cible *= 0.5f;
+        else if (_frappe is >= 0.18f and < 0.36f) { cible = Mathf.Max(cible, Nage ? VitNage * 1.6f : Mathf.Clamp(Course * 0.75f, 2.6f, 5f)); _vitesse = Mathf.Max(_vitesse, cible * 0.8f); }
         _vitesse = Mathf.MoveToward(_vitesse, cible, (cible > _vitesse ? 7.5f : 12f) * (Nage ? 0.45f : 1f) * dt);
 
         vel.X = avant.X * _vitesse; vel.Z = avant.Z * _vitesse;

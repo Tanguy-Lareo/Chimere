@@ -1,0 +1,554 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Chimere.Core;
+
+namespace Chimere.Creatures;
+
+/// <summary>
+/// Squelette et peau de la créature. Les pièces assemblées ne sont plus des blocs rigides emboîtés : leurs
+/// triangles forment un seul maillage, et chaque sommet suit les os qui l'entourent. Autour d'une articulation,
+/// les deux pièces voisines suivent exactement le même mélange d'os (il ne dépend que de la position), donc le
+/// raccord reste fermé quand le membre plie. Le corps a quatre vertèbres, le cou trois : ils se courbent.
+///
+/// Les nœuds des pièces restent en place (cinématique inverse, sélection et poses du builder) ; leurs maillages
+/// ne sont simplement plus dessinés. « Repos » désigne la pose d'assemblage, dans l'espace créature.
+/// </summary>
+public class LivingSkin
+{
+    const int Spine = 4, NeckBones = 3;
+
+    /// <summary>Mélange d'os, réutilisé d'un sommet à l'autre.</summary>
+    class Mix
+    {
+        public readonly int[] I = new int[24];
+        public readonly float[] W = new float[24];
+        public int N;
+        public void Clear() => N = 0;
+        public void Add(int bone, float w)
+        {
+            if (w <= 1e-4f) return;
+            for (int i = 0; i < N; i++) if (I[i] == bone) { W[i] += w; return; }
+            if (N < I.Length) { I[N] = bone; W[N++] = w; }
+        }
+        public void Scale(float s) { for (int i = 0; i < N; i++) W[i] *= s; }
+    }
+
+    /// <summary>Ensemble de sommets qui suivent la même loi : un segment rigide, le corps ou le cou.</summary>
+    class Group
+    {
+        public Action<Vector3, float, Mix> Base;   // (position, poids, mélange)
+        public Joint Up;                            // articulation vers le parent
+        public readonly List<Joint> Down = new();
+        public bool Rigid;
+    }
+
+    /// <summary>Articulation : part de l'os fille selon la position au repos.</summary>
+    class Joint
+    {
+        public Group Parent, Child;
+        public Vector3 At, Axis;
+        public float Soft;   // rayon du congé (m)
+        public float Lo, Hi, R1 = float.MaxValue, R2 = float.MaxValue;
+        public float Share(Vector3 x, bool child)
+        {
+            var d = x - At; float t = d.Dot(Axis);
+            float ax = Mathf.SmoothStep(Lo, Hi, t);
+            if (R1 == float.MaxValue || ax <= 0 || (child && t >= Hi)) return ax;
+            return ax * (1f - Mathf.SmoothStep(R1, R2, (d - Axis * t).Length()));
+        }
+    }
+
+    class Bone { public Node3D Node; public Transform3D BindInv; public Transform3D Now = Transform3D.Identity; }
+
+    /// <summary>Nœud fixé sur une surface qui se déforme (détail posé, ancre) : il la suit sans se déformer.</summary>
+    class Rider { public Node3D Node; public Transform3D Bind, HostBind; public Node3D Host; public (int bone, float w)[] Mix; }
+
+    readonly Creature _c;
+    readonly List<Bone> _bones = new();
+    readonly Dictionary<Node3D, Group> _groups = new();       // segment → groupe
+    readonly List<Rider> _riders = new();
+    readonly List<(Node3D node, Transform3D bind, float s)> _bodyAnchors = new();
+    readonly Transform3D[] _spine = new Transform3D[Spine], _neck = new Transform3D[NeckBones];
+    readonly Vector3[] _spineJoint = new Vector3[Spine - 1], _neckJoint = new Vector3[NeckBones - 1];
+    readonly Group _body;
+    readonly Node3D _bodyNode, _neckNode, _headAnchor;
+    readonly Transform3D _bodyBindInv, _neckBind, _headAnchorBind;
+    readonly Vector3 _hind, _front, _chest;
+    Skeleton3D _skeleton;
+
+    /// <summary>Maillage unique dessiné à l'écran ; null pendant un geste du builder (aperçu rapide).</summary>
+    public MeshInstance3D Mesh { get; private set; }
+    /// <summary>Clé de pièce de chaque surface du maillage, et matière d'origine (peau ou dure).</summary>
+    public readonly List<(string key, bool hard)> Surfaces = new();
+    /// <summary>Longueur du dos, du bassin aux épaules (m).</summary>
+    public float BackLength { get; }
+    public bool HasNeck => _neckNode != null;
+
+    Transform3D Rel(Node3D n) => PartValidator.RelativeTransform(n, _c);
+
+    // ------------------------------------------------------------------ construction
+
+    /// <param name="draw">false : squelette seul, les pièces restent dessinées telles quelles.</param>
+    public LivingSkin(Creature c, bool draw)
+    {
+        _c = c;
+        for (int i = 0; i < Spine; i++) _spine[i] = Transform3D.Identity;
+        for (int i = 0; i < NeckBones; i++) _neck[i] = Transform3D.Identity;
+        if (!c.Parts.TryGetValue(Slots.Corps, out var body)) return;
+
+        // Corps : quatre os le long de la colonne.
+        _bodyNode = body; _bodyBindInv = Rel(body).AffineInverse();
+        var bodyT = Rel(body);
+        Vector3 On(float t) => bodyT * c.Spine.PointAt(t);
+        _hind = On(0); _front = On(1); _chest = On(0.7f);
+        BackLength = (_front - _hind).Length();
+        for (int i = 0; i < Spine - 1; i++) _spineJoint[i] = On((i + 0.5f) / (Spine - 1));
+        int b0 = _bones.Count;
+        for (int i = 0; i < Spine; i++) _bones.Add(new Bone());
+        _body = new Group { Base = (x, w, m) => Along(c.Spine.Fraction(_bodyBindInv * x) * (Spine - 1), Spine, b0, w, m) };
+        _groups[body] = _body;
+        foreach (var a in c.Anchors)
+            foreach (var n in new[] { a.Node, a.MirrorNode })
+                if (n != null && IsUnder(n, body)) _bodyAnchors.Add((n, Rel(n), c.Spine.Fraction(_bodyBindInv * Rel(n).Origin)));
+
+        // Cou : trois os, de la base à la tête.
+        if (c.Neck != null && c.Neck.FindChild("Anchor_tete", true, false) is Node3D ha)
+        {
+            _neckNode = c.Neck; _neckBind = Rel(c.Neck); _headAnchor = ha; _headAnchorBind = Rel(ha);
+            Vector3 from = _neckBind.Origin, to = _headAnchorBind.Origin, dir = (to - from).Normalized();
+            float len = Mathf.Max((to - from).Length(), 0.02f);
+            for (int i = 0; i < NeckBones - 1; i++) _neckJoint[i] = from.Lerp(to, (i + 1f) / NeckBones);
+            int n0 = _bones.Count;
+            for (int i = 0; i < NeckBones; i++) _bones.Add(new Bone());
+            var neck = new Group { Base = (x, w, m) => Along(Mathf.Clamp((x - from).Dot(dir) / len, 0, 1) * NeckBones - 0.5f, NeckBones, n0, w, m) };
+            _groups[c.Neck] = neck;
+            float r = Radius(c.Neck, from, dir, -0.05f, 0.35f * len);
+            Link(_body, neck, from, dir, 0.55f * r, -0.35f * r, 0.75f * r, r * 1.05f, r * 1.7f);
+        }
+        if (c.Head != null)
+        {
+            var head = Segment(c.Head);
+            var at = Rel(c.Head).Origin;
+            var up = _neckNode != null ? _groups[c.Neck] : _body;
+            var dir = _neckNode != null ? (at - _neckBind.Origin).Normalized() : (Rel(c.Head).Basis.Z).Normalized();
+            float r = Radius(c.Head, at, dir, -0.1f, 0.12f);
+            Link(up, head, at, dir, 0.45f * r, -0.55f * r, 0.35f * r, r * 1.1f, r * 1.8f);
+            if (c.Parts.TryGetValue(Slots.Bouche, out var mouth)) _groups[mouth] = head;
+            if (c.Jaw != null) Segment(c.Jaw);
+        }
+        if (c.Parts.TryGetValue(Slots.Dos, out var back)) _groups[back] = _body;
+        foreach (var leg in c.Legs.Concat(c.Arms))
+        {
+            Group u = Segment(leg.Upper), l = Segment(leg.Lower), f = Segment(leg.Foot);
+            Vector3 hip = Rel(leg.Upper).Origin, knee = Rel(leg.Lower).Origin, ankle = Rel(leg.Foot).Origin;
+            Vector3 d1 = (knee - hip).Normalized(), d2 = (ankle - knee).Normalized();
+            float l1 = (knee - hip).Length();
+            float r = Radius(leg.Upper, hip, d1, -0.1f * l1, 0.5f * l1);
+            Link(_body, u, hip, d1, 0.6f * r, -0.15f * l1, 0.5f * l1, r * 1.02f, r * 1.45f);
+            float rk = Radius(leg.Lower, knee, d2, -0.02f, 0.08f), ra = Mathf.Min(rk, Radius(leg.Lower, ankle, d2, -0.08f, 0.02f));
+            Link(u, l, knee, (d1 + d2).Normalized(), 0.75f * rk, -0.95f * rk, 0.95f * rk);
+            Link(l, f, ankle, d2, 0.7f * ra, -0.8f * ra, 0.8f * ra);
+        }
+        Group prev = _body; Vector3 at0 = Vector3.Zero;
+        for (int i = 0; i < c.TailSegments.Count; i++)
+        {
+            var seg = c.TailSegments[i];
+            var g = Segment(seg);
+            var at = Rel(seg).Origin;
+            var dir = i + 1 < c.TailSegments.Count ? (Rel(c.TailSegments[i + 1]).Origin - at).Normalized() : i > 0 ? (at - at0).Normalized() : Vector3.Forward;
+            float r = Radius(seg, at, dir, -0.05f, 0.12f);
+            if (i == 0) Link(prev, g, at, dir, 0.6f * r, -0.4f * r, 0.9f * r, r * 1.05f, r * 1.7f);
+            else Link(prev, g, at, dir, 0.7f * r, -1.1f * r, 1.1f * r);
+            prev = g; at0 = at;
+        }
+
+        // Le reste (yeux, oreilles, cornes, accessoires) : un os par pièce, porté par la surface.
+        foreach (var (key, piece) in c.Parts)
+        {
+            if (!Slots.IsDetail(key.EndsWith("_R") ? key[..^2] : key)) continue;
+            Segment(piece);
+            if (piece.GetParent() is not Node3D mount || mount.GetParent() is not Node3D host || GroupOf(host) is not { } g) continue;
+            var bind = Rel(mount);
+            var mix = new Mix();
+            Weigh(g, bind.Origin, mix);
+            if (g.Rigid && mix.N == 1) continue;
+            _riders.Add(new Rider { Node = mount, Bind = bind, Host = host, HostBind = Rel(host), Mix = Enumerable.Range(0, mix.N).Select(i => (mix.I[i], mix.W[i])).ToArray() });
+        }
+        if (draw) BuildMesh();
+    }
+
+    static bool IsUnder(Node n, Node piece)
+    {
+        for (var p = n.GetParent(); p != null; p = p.GetParent()) if (p.HasMeta("part_id")) return p == piece;
+        return false;
+    }
+
+    Group Segment(Node3D node)
+    {
+        if (_groups.TryGetValue(node, out var g)) return g;
+        int b = _bones.Count;
+        _bones.Add(new Bone { Node = node, BindInv = Rel(node).AffineInverse() });
+        return _groups[node] = new Group { Base = (_, w, m) => m.Add(b, w), Rigid = true };
+    }
+
+    static void Link(Group parent, Group child, Vector3 at, Vector3 axis, float soft, float lo, float hi, float r1 = float.MaxValue, float r2 = float.MaxValue)
+    {
+        var j = new Joint { Soft = soft, Parent = parent, Child = child, At = at, Axis = axis, Lo = lo, Hi = Mathf.Max(hi, lo + 0.01f), R1 = r1, R2 = r2 };
+        child.Up = j; parent.Down.Add(j);
+    }
+
+    /// <summary>Groupe d'un maillage : le premier segment déclaré en remontant.</summary>
+    Group GroupOf(Node n)
+    {
+        for (; n != null && n != _c; n = n.GetParent()) if (n is Node3D n3 && _groups.TryGetValue(n3, out var g)) return g;
+        return null;
+    }
+
+    /// <summary>Répartit un poids entre deux os voisins d'une chaîne ; u = position en nombre d'os.</summary>
+    static void Along(float u, int n, int first, float w, Mix m)
+    {
+        u = Mathf.Clamp(u, 0, n - 1);
+        int i = Mathf.Min((int)u, n - 2);
+        float t = u - i;
+        m.Add(first + i, w * (1 - t)); m.Add(first + i + 1, w * t);
+    }
+
+    [ThreadStatic] static Mix _tmp;
+
+    static void Weigh(Group g, Vector3 x, Mix m)
+    {
+        m.Clear();
+        float up = 1f;
+        if (g.Up != null) { up = g.Up.Share(x, true); if (up < 1f) g.Up.Parent.Base(x, 1f - up, m); }
+        if (up > 0) g.Base(x, up, m);
+        foreach (var j in g.Down)
+        {
+            float s = j.Share(x, false);
+            if (s <= 0) continue;
+            m.Scale(1f - s); j.Child.Base(x, s, m);
+        }
+    }
+
+    /// <summary>Rayon d'une pièce autour d'un axe, dans une tranche.</summary>
+    float Radius(Node3D piece, Vector3 at, Vector3 dir, float lo, float hi)
+    {
+        var r = new List<float>();
+        foreach (var m in SeamFuser.OwnMeshes(piece))
+        {
+            var xf = Rel(m);
+            foreach (var v in m.Mesh.GetFaces())
+            {
+                var d = xf * v - at; float t = d.Dot(dir);
+                if (t >= lo && t <= hi) r.Add((d - dir * t).Length());
+            }
+            if (r.Count > 0 && piece is not MeshInstance3D) break;
+        }
+        if (r.Count == 0) return 0.08f;
+        r.Sort();
+        return Mathf.Max(r[(int)(r.Count * 0.9f)], 0.02f);
+    }
+
+    class Part
+    {
+        public string Key; public bool Hard; public Material Mat; public Group G;
+        public Vector3[] P, N; public Color[] C;     // coins des triangles, espace créature
+        public float[] Mix;                          // poids des os par sommet soudé, ou null
+        public int[] Vert;
+        public int[] OB; public float[] OW, OP, OF;
+    }
+
+    /// <summary>Triangles d'un maillage, en espace créature, dans l'enroulement de Godot même en miroir.</summary>
+    static (Vector3[] p, Color[] c) Soup(Godot.Collections.Array a, Transform3D xf)
+    {
+        var v = a[(int)Godot.Mesh.ArrayType.Vertex].AsVector3Array();
+        var col = a[(int)Godot.Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? null : a[(int)Godot.Mesh.ArrayType.Color].AsColorArray();
+        var idx = a[(int)Godot.Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? null : a[(int)Godot.Mesh.ArrayType.Index].AsInt32Array();
+        int n = (idx?.Length ?? v.Length) / 3 * 3;
+        var p = new Vector3[n]; var c = new Color[n];
+        bool flip = xf.Basis.Determinant() < 0;
+        for (int t = 0; t < n; t++)
+        {
+            int j = t % 3, i = idx?[t] ?? t, o = t - j + (flip ? (3 - j) % 3 : j);
+            p[o] = xf * v[i]; c[o] = col?[i] ?? Colors.White;
+        }
+        return (p, c);
+    }
+
+    /// <summary>Sépare un volume en morceaux d'un seul tenant (une crinière est faite de mèches posées).</summary>
+    static List<int[]> Pieces(Vector3[] p)
+    {
+        var id = new Dictionary<Vector3I, int>(); var up = new List<int>();
+        int Find(int x) { while (up[x] != x) x = up[x] = up[up[x]]; return x; }
+        int Id(Vector3 v)
+        {
+            var k = new Vector3I(Mathf.RoundToInt(v.X * 20000), Mathf.RoundToInt(v.Y * 20000), Mathf.RoundToInt(v.Z * 20000));
+            if (!id.TryGetValue(k, out int i)) { id[k] = i = up.Count; up.Add(i); }
+            return i;
+        }
+        var first = new int[p.Length / 3];
+        for (int t = 0; t < first.Length; t++)
+        {
+            int a = Id(p[3 * t]), b = Id(p[3 * t + 1]), c = Id(p[3 * t + 2]);
+            up[Find(a)] = Find(b); up[Find(b)] = Find(c); first[t] = a;
+        }
+        return Enumerable.Range(0, first.Length).GroupBy(t => Find(first[t])).Select(g => g.ToArray()).ToList();
+    }
+
+    void BuildMesh()
+    {
+        var shells = new List<SkinWelder.Shell>(); var owners = new List<(string key, Group g)>();
+        var parts = new List<Part>();
+        foreach (var (key, piece) in _c.Parts)
+            foreach (var m in SeamFuser.OwnMeshes(piece).ToList())
+            {
+                if (GroupOf(m) is not { } g) continue;
+                var xf = Rel(m);
+                bool detail = Slots.IsDetail(key.EndsWith("_R") ? key[..^2] : key), mouth = key == Slots.Bouche;
+                for (int s = 0; s < m.Mesh.GetSurfaceCount(); s++)
+                {
+                    var mat = m.GetSurfaceOverrideMaterial(s);
+                    bool hard = mat != _c.SkinMaterial;
+                    var (p, c) = Soup(m.Mesh.SurfaceGetArrays(s), xf);
+                    if (p.Length == 0) continue;
+                    var rest = new Part { Key = key, G = g, Mat = mat, Hard = hard, P = p, C = c };
+                    if (!hard && !detail && !mouth)
+                    {
+                        // Les volumes de chair sont soudés ; mèches et écailles restent posées dessus.
+                        var bits = Pieces(p);
+                        float Area(int[] b) => b.Sum(t => (p[3 * t + 1] - p[3 * t]).Cross(p[3 * t + 2] - p[3 * t]).Length());
+                        float most = bits.Max(Area);
+                        var loose = new List<int>();
+                        foreach (var b in bits)
+                        {
+                            float area = Area(b);
+                            bool flesh = key == Slots.Dos ? bits.Count == 1 : area == most || (key is Slots.Cou or Slots.Tete && area > 0.03f * most && b.Average(t => c[3 * t].A) > 0.25f);
+                            if (!flesh) { loose.AddRange(b); continue; }
+                            var sp = b.SelectMany(t => new[] { p[3 * t], p[3 * t + 1], p[3 * t + 2] }).ToArray();
+                            float e = 0; for (int i = 0; i < sp.Length; i += 3) e += sp[i].DistanceTo(sp[i + 1]);
+                            shells.Add(new SkinWelder.Shell { P = sp, C = b.SelectMany(t => new[] { c[3 * t], c[3 * t + 1], c[3 * t + 2] }).ToArray(), Tag = owners.Count, Edge = e / (sp.Length / 3) });
+                            owners.Add((key, g));
+                        }
+                        if (loose.Count == 0) continue;
+                        rest.P = loose.SelectMany(t => new[] { p[3 * t], p[3 * t + 1], p[3 * t + 2] }).ToArray();
+                        rest.C = loose.SelectMany(t => new[] { c[3 * t], c[3 * t + 1], c[3 * t + 2] }).ToArray();
+                    }
+                    parts.Add(rest);
+                }
+                m.Layers = 0;   // reste là pour la sélection et les mesures, mais n'est plus dessiné
+            }
+
+        var weld = SkinWelder.Weld(shells, (a, b) =>
+        {
+            float r = Fillet(owners[a].g, owners[b].g);
+            // Cheville : congé court, sinon il avale les doigts.
+            return IsFoot(owners[a].key) || IsFoot(owners[b].key) ? Mathf.Min(r, 0.035f) : r;
+        });
+        Welded = weld != null;
+        if (weld != null)
+        {
+            var mix = WeldWeights(weld, owners);
+            // Normales sur toute la peau d'un coup : aucune cassure de lumière à la jonction de deux pièces.
+            var all = weld.T.SelectMany(t => new[] { weld.P[t.a], weld.P[t.b], weld.P[t.c] }).ToArray();
+            var nrm = SoftNormals.Of(all, false);
+            foreach (var g in Enumerable.Range(0, weld.T.Count).GroupBy(t => owners[weld.T[t].tag].key))
+            {
+                var tri = g.ToArray();
+                var vert = tri.SelectMany(t => new[] { weld.T[t].a, weld.T[t].b, weld.T[t].c }).ToArray();
+                parts.Add(new Part
+                {
+                    Key = g.Key, Mat = _c.SkinMaterial, P = vert.Select(v => weld.P[v]).ToArray(), C = vert.Select(v => weld.C[v]).ToArray(),
+                    N = tri.SelectMany(t => new[] { nrm[3 * t], nrm[3 * t + 1], nrm[3 * t + 2] }).ToArray(), Mix = mix, Vert = vert,
+                });
+            }
+        }
+        else for (int i = 0; i < shells.Count; i++) parts.Add(new Part { Key = owners[i].key, G = owners[i].g, Mat = _c.SkinMaterial, P = shells[i].P, C = shells[i].C });
+        if (parts.Count == 0) return;
+        Parallel.ForEach(parts, Compute);
+
+        var mesh = new ArrayMesh();
+        var flags = (Mesh.ArrayFormat)(((long)Godot.Mesh.ArrayCustomFormat.RgbaFloat << (int)Godot.Mesh.ArrayFormat.FormatCustom0Shift)
+            | ((long)Godot.Mesh.ArrayCustomFormat.RgbaFloat << (int)Godot.Mesh.ArrayFormat.FormatCustom1Shift));
+        foreach (var grp in parts.GroupBy(p => (p.Key, p.Hard)))
+        {
+            var arr = new Godot.Collections.Array();
+            arr.Resize((int)Godot.Mesh.ArrayType.Max);
+            arr[(int)Godot.Mesh.ArrayType.Vertex] = grp.SelectMany(p => p.P).ToArray();
+            arr[(int)Godot.Mesh.ArrayType.Normal] = grp.SelectMany(p => p.N).ToArray();
+            arr[(int)Godot.Mesh.ArrayType.Color] = grp.SelectMany(p => p.C).ToArray();
+            arr[(int)Godot.Mesh.ArrayType.Bones] = grp.SelectMany(p => p.OB).ToArray();
+            arr[(int)Godot.Mesh.ArrayType.Weights] = grp.SelectMany(p => p.OW).ToArray();
+            arr[(int)Godot.Mesh.ArrayType.Custom0] = grp.SelectMany(p => p.OP).ToArray();
+            arr[(int)Godot.Mesh.ArrayType.Custom1] = grp.SelectMany(p => p.OF).ToArray();
+            mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arr, null, null, flags);
+            mesh.SurfaceSetMaterial(Surfaces.Count, grp.First().Mat);
+            Surfaces.Add(grp.Key);
+        }
+
+        _skeleton = new Skeleton3D { Name = "Squelette" };
+        var skin = new Skin();
+        for (int i = 0; i < _bones.Count; i++)
+        {
+            _skeleton.AddBone($"os{i}_{_bones[i].Node?.Name ?? (i < Spine ? "dos" : "cou")}");
+            skin.AddBind(i, Transform3D.Identity);
+        }
+        _c.AddChild(_skeleton);
+        Mesh = new MeshInstance3D { Name = "Peau", Mesh = mesh, Skin = skin, ExtraCullMargin = 1.5f };
+        _skeleton.AddChild(Mesh);
+        Mesh.Skeleton = new NodePath("..");
+    }
+
+    /// <summary>Vrai si toutes les pièces ont pu être soudées en une seule surface.</summary>
+    public bool Welded { get; private set; }
+
+    static bool IsFoot(string key) => Slots.IsFoot(key.EndsWith("_R") ? key[..^2] : key);
+
+    /// <summary>Rayon du congé entre deux pièces : la moitié de l'épaisseur de la plus fine.</summary>
+    float Fillet(Group a, Group b)
+    {
+        var j = a.Up != null && a.Up.Parent == b ? a.Up : b.Up != null && b.Up.Parent == a ? b.Up : null;
+        return j == null ? (a == b ? 0.03f : 0.025f) : j.Soft;
+    }
+
+    /// <summary>Poids des os par sommet soudé, lissés le long de la surface près des jonctions.</summary>
+    float[] WeldWeights(SkinWelder.Result r, List<(string key, Group g)> owners)
+    {
+        int nb = _bones.Count, nv = r.P.Count;
+        var w = new float[nv * nb];
+        Parallel.For(0, nv, i =>
+        {
+            var mix = _tmp ??= new Mix();
+            Weigh(owners[r.Own[i]].g, r.P[i], mix);
+            for (int k = 0; k < mix.N; k++) w[i * nb + mix.I[k]] = mix.W[k];
+        });
+        for (int it = 0; it < 4; it++)
+        {
+            var src = (float[])w.Clone();
+            Parallel.For(0, nv, i =>
+            {
+                var near = r.Neighbours.Of(i);
+                if (near.Length == 0) return;
+                float s = r.D[i] < 1.4f ? 0.6f : 0.3f;
+                for (int b = 0; b < nb; b++)
+                {
+                    float m = 0; foreach (int o in near) m += src[o * nb + b];
+                    w[i * nb + b] = Mathf.Lerp(src[i * nb + b], m / near.Length, s);
+                }
+            });
+        }
+        return w;
+    }
+
+    void Compute(Part p)
+    {
+        int n = p.P.Length, nb = _bones.Count;
+        p.N ??= SoftNormals.Of(p.P, p.Hard);
+        p.OB = new int[n * 4]; p.OW = new float[n * 4]; p.OP = new float[n * 4]; p.OF = new float[n * 4];
+        var mix = _tmp ??= new Mix();
+        var w = new float[nb];
+        for (int o = 0; o < n; o++)
+        {
+            int t = o / 3 * 3;
+            var face = (p.P[t + 2] - p.P[t]).Cross(p.P[t + 1] - p.P[t]).Normalized();
+            p.OP[4 * o] = p.P[o].X; p.OP[4 * o + 1] = p.P[o].Y; p.OP[4 * o + 2] = p.P[o].Z;
+            p.OF[4 * o] = face.X; p.OF[4 * o + 1] = face.Y; p.OF[4 * o + 2] = face.Z; p.OF[4 * o + 3] = 1f;
+            Array.Clear(w);
+            if (p.Mix != null) Array.Copy(p.Mix, p.Vert[o] * nb, w, 0, nb);
+            else { Weigh(p.G, p.P[o], mix); for (int k = 0; k < mix.N; k++) w[mix.I[k]] = mix.W[k]; }
+            // Quatre os au plus par sommet, les plus lourds.
+            float sum = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                int best = 0;
+                for (int q = 1; q < nb; q++) if (w[q] > w[best]) best = q;
+                if (w[best] <= 0) break;
+                p.OB[4 * o + k] = best; p.OW[4 * o + k] = w[best]; sum += w[best]; w[best] = 0;
+            }
+            for (int k = 0; k < 4; k++) p.OW[4 * o + k] /= sum;
+        }
+    }
+
+    // ------------------------------------------------------------------ pose
+
+    static Transform3D About(Vector3 at, Basis r) => new(r, at - r * at);
+
+    /// <summary>
+    /// Courbe le dos : angles (tangage, lacet, roulis) entre le bassin et les épaules, répartis de part et d'autre
+    /// du milieu du corps. « breath » gonfle la cage thoracique (0 = vide, 1 = pleine). Déplace les ancres.
+    /// </summary>
+    public void BendSpine(Vector3 bend, float breath)
+    {
+        if (_bodyNode == null) return;
+        // Os 1 et 2 autour du milieu ; bassin et épaules au bout de la chaîne.
+        var step = Basis.FromEuler(bend / (Spine - 1), EulerOrder.Yxz);
+        var half = Basis.FromEuler(bend / (2 * (Spine - 1)), EulerOrder.Yxz);
+        _spine[1] = About(_spineJoint[1], half.Inverse());
+        _spine[2] = About(_spineJoint[1], half);
+        _spine[0] = _spine[1] * About(_spineJoint[0], step.Inverse());
+        _spine[3] = _spine[2] * About(_spineJoint[2], step);
+        foreach (var (node, bind, s) in _bodyAnchors)
+        {
+            float u = Mathf.Clamp(s, 0, 1) * (Spine - 1); int i = Mathf.Min((int)u, Spine - 2);
+            node.Transform = _bodyBindInv * _spine[i].InterpolateWith(_spine[i + 1], u - i) * bind;
+        }
+        float b = 0.034f * breath;
+        var puff = Transform3D.Identity.Translated(-_chest).Scaled(new Vector3(1 + b, 1 + b * 0.55f, 1)).Translated(_chest);
+        _spine[2] *= puff;
+        _spine[1] *= Transform3D.Identity.InterpolateWith(puff, 0.6f);
+    }
+
+    /// <summary>Courbe le cou en plus de la rotation de sa base : angles entre la base et la tête.</summary>
+    public void BendNeck(Vector3 bend)
+    {
+        if (_neckNode == null || Mesh == null) return;
+        var step = Basis.FromEuler(bend / (NeckBones - 1), EulerOrder.Yxz);
+        for (int i = 1; i < NeckBones; i++) _neck[i] = _neck[i - 1] * About(_neckJoint[i - 1], step);
+        _headAnchor.Transform = PartValidator.RelativeTransform((Node3D)_headAnchor.GetParent(), _neckNode).AffineInverse()
+            * _neckBind.AffineInverse() * _neck[NeckBones - 1] * _headAnchorBind;
+    }
+
+    /// <summary>Applique la pose des pièces au squelette. À appeler après la cinématique inverse.</summary>
+    public void Commit()
+    {
+        if (_bodyNode == null) return;
+        var body = Rel(_bodyNode) * _bodyBindInv;
+        for (int i = 0; i < Spine; i++) _bones[i].Now = body * _spine[i];
+        int first = Spine;
+        if (_neckNode != null)
+        {
+            var neck = Rel(_neckNode) * _neckBind.AffineInverse();
+            for (int i = 0; i < NeckBones; i++) _bones[first + i].Now = neck * _neck[i];
+            first += NeckBones;
+        }
+        // Les segments d'abord, puis les détails, qui suivent la peau de leur hôte.
+        for (int i = first; i < _bones.Count; i++) _bones[i].Now = Rel(_bones[i].Node) * _bones[i].BindInv;
+        if (Mesh == null) return;
+        foreach (var r in _riders)
+        {
+            Vector3 x = Vector3.Zero, y = Vector3.Zero, z = Vector3.Zero, p = Vector3.Zero;
+            foreach (var (b, w) in r.Mix)
+            {
+                var t = _bones[b].Now;
+                x += t.Basis.X * w; y += t.Basis.Y * w; z += t.Basis.Z * w; p += t.Origin * w;
+            }
+            var blend = new Basis(x, y, z);
+            var at = blend * r.Bind.Origin + p;
+            var rot = blend.Orthonormalized();
+            r.Node.Transform = Rel(r.Host).AffineInverse() * new Transform3D(rot * r.Bind.Basis, at);
+        }
+        if (_riders.Count > 0)
+            for (int i = first; i < _bones.Count; i++) _bones[i].Now = Rel(_bones[i].Node) * _bones[i].BindInv;
+        for (int i = 0; i < _bones.Count; i++) _skeleton.SetBonePose(i, _bones[i].Now);
+    }
+
+    /// <summary>Place actuelle, dans l'espace créature, d'un point de la peau du corps donné au repos.</summary>
+    public Vector3 OnBody(Vector3 bind)
+    {
+        if (_bodyNode == null) return bind;
+        float u = Mathf.Clamp(_c.Spine.Fraction(_bodyBindInv * bind), 0, 1) * (Spine - 1); int i = Mathf.Min((int)u, Spine - 2);
+        var body = Rel(_bodyNode) * _bodyBindInv;
+        return body * ((_spine[i] * bind).Lerp(_spine[i + 1] * bind, u - i));
+    }
+}

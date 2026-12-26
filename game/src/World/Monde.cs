@@ -133,6 +133,8 @@ public partial class Monde : Node3D
         Cam.Cadre(Joueur, Ile);
     }
 
+    void Attaque() { if (Survie != null) Survie.Attaque(); else Joueur.Frappe(null); }
+
     void Pause(bool oui)
     {
         _pause = oui;
@@ -148,11 +150,13 @@ public partial class Monde : Node3D
         {
             if (k.PhysicalKeycode == Key.Escape && !_pause && Survie?.Mort != true) { Pause(true); GetViewport().SetInputAsHandled(); }
             else if (k.PhysicalKeycode == Key.Space) Joueur.SautDemande = true;
+            else if (k.PhysicalKeycode == Key.F && !_pause) Attaque();
         }
         if (Input.MouseMode != Input.MouseModeEnum.Captured) return;
         if (e is InputEventMouseMotion m) Cam.Souris(m.ScreenRelative);
         if (e is InputEventMouseButton { Pressed: true } b)
         {
+            if (b.ButtonIndex == MouseButton.Left) Attaque();
             if (b.ButtonIndex == MouseButton.WheelUp) Cam.Molette(-1);
             if (b.ButtonIndex == MouseButton.WheelDown) Cam.Molette(1);
         }

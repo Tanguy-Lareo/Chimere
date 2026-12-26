@@ -18,7 +18,12 @@ public partial class BuilderShot : Node
     public bool Gestes;
     int _index, _echecs;
 
-    public override void _Ready() => _ = Gestes ? RunGestes() : Run();
+    public override void _Ready()
+    {
+        // Essai des gestes : seule la logique compte, la 3D est rendue en petit pour aller vite.
+        if (Gestes) GetViewport().Scaling3DScale = 0.25f;
+        _ = Gestes ? RunGestes() : Run();
+    }
 
     void Verifie(string quoi, bool ok, string detail = "")
     {
@@ -214,7 +219,7 @@ public partial class BuilderShot : Node
         await Wait(settle);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         string path = $"{OutDir}/{++_index:00}-{name}.png";
-        GetViewport().GetTexture().GetImage().SavePng(path);
+        if (DisplayServer.GetName() != "headless") GetViewport().GetTexture().GetImage().SavePng(path);
         GD.Print("capture ", path);
     }
 

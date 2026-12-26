@@ -47,9 +47,11 @@ vec2 voronoi(vec3 p) {
 }
 
 void vertex() {
-	lpos = VERTEX;
+	// Peau articulée : la place et l'orientation au repos sont gardées à part, le motif ne glisse pas quand elle plie.
+	bool vivante = CUSTOM1.w > 0.5;
+	lpos = vivante ? CUSTOM0.xyz : VERTEX;
 	fpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	lnrm = NORMAL;
+	lnrm = vivante ? CUSTOM1.xyz : NORMAL;
 	snrm = NORMAL;
 }
 
@@ -105,7 +107,10 @@ void fragment() {
 		float dh = strands(u + e, v, w, f_freq, f_stretch) - strands(u - e, v, w, f_freq, f_stretch);
 		m *= mix(f_dark, 1.05, smoothstep(0.3, 0.7, h));
 		// Relief : chaque brin accroche la lumière d'un côté.
-		vec3 bumped = normalize(normalize(snrm) - side * dh * f_bump);
+		vec3 sn = normalize(snrm);
+		vec3 travers = cross(sn, vec3(0.0, -1.0, -0.55));
+		travers = dot(travers, travers) > 1e-4 ? normalize(travers) : vec3(1.0, 0.0, 0.0);
+		vec3 bumped = normalize(sn - travers * dh * f_bump);
 		NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(bumped, 0.0)).xyz);
 	}
 	// Fondu des raccords : près d'une articulation, les deux pièces partagent une normale lissée

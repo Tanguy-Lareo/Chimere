@@ -1,0 +1,97 @@
+using System.Collections.Generic;
+using System.Globalization;
+using Godot;
+using Chimere.Core;
+using Chimere.Creatures;
+
+namespace Chimere.Dev;
+
+/// <summary>
+/// Filme une créature image par image pour juger l'animation. Usage :
+/// Film.tscn -- --creature=poney --action=marche|course|arret|virage|mange|boit|attaque --out=/dossier [--n=30] [--angle=80]
+/// À lancer avec --fixed-fps ; une image est enregistrée toutes les « --pas » images.
+/// </summary>
+public partial class Film : Node3D
+{
+    string _nom = "poney", _action = "marche", _out = "user://film";
+    int _n = 24, _pas = 2, _avant = 40, _i, _pris;
+    float _angle = 78f, _haut = 0.16f, _zoom = 1f, _cap, _v;
+    Creature _c;
+    Camera3D _cam;
+    Vector3 _vise;
+
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs())
+        {
+            string V(string k) => a.StartsWith("--" + k + "=") ? a[(k.Length + 3)..] : null;
+            _nom = V("creature") ?? _nom; _action = V("action") ?? _action; _out = V("out") ?? _out;
+            if (V("n") is { } n) _n = int.Parse(n);
+            if (V("pas") is { } p) _pas = int.Parse(p);
+            if (V("avant") is { } av) _avant = int.Parse(av);
+            if (V("angle") is { } g) _angle = float.Parse(g, CultureInfo.InvariantCulture);
+            if (V("zoom") is { } z) _zoom = float.Parse(z, CultureInfo.InvariantCulture);
+        }
+        PartRegistry.EnsureLoaded();
+        var fond = new Color(0.215f, 0.23f, 0.255f);
+        AddChild(new WorldEnvironment
+        {
+            Environment = new Environment
+            {
+                BackgroundMode = Environment.BGMode.Color, BackgroundColor = fond, AmbientLightSource = Environment.AmbientSource.Color,
+                AmbientLightColor = new Color(0.5f, 0.53f, 0.6f), AmbientLightEnergy = 0.75f, TonemapMode = Environment.ToneMapper.Filmic,
+                FogEnabled = true, FogLightColor = fond, FogDensity = 0.03f,
+            },
+        });
+        AddChild(new DirectionalLight3D { ShadowEnabled = true, LightEnergy = 1.4f, LightColor = new Color(1f, 0.94f, 0.87f), RotationDegrees = new Vector3(-42, 125, 0), DirectionalShadowMaxDistance = 25f });
+        AddChild(new DirectionalLight3D { LightEnergy = 0.45f, LightColor = new Color(0.62f, 0.72f, 0.85f), RotationDegrees = new Vector3(-18, 20, 0) });
+        // Dalles d'un demi-mètre : le moindre pied qui glisse se voit.
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        for (int x = -16; x < 16; x++) for (int z = -16; z < 90; z++)
+        {
+            st.SetColor(((x + z) & 1) == 0 ? new Color(0.30f, 0.295f, 0.28f) : new Color(0.265f, 0.26f, 0.25f)); st.SetNormal(Vector3.Up);
+            Vector3 P(int i, int j) => new((x + i) * 0.5f, 0, (z + j) * 0.5f);
+            foreach (var v in new[] { P(0, 0), P(1, 0), P(1, 1), P(0, 0), P(1, 1), P(0, 1) }) st.AddVertex(v);
+        }
+        AddChild(new MeshInstance3D { Mesh = st.Commit(), MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 1f } });
+        _c = CreatureAssembler.Build(Exemples.Get(_nom));
+        _c.Walker.GroundProbe = _ => 0f;
+        AddChild(_c);
+        _cam = new Camera3D { Fov = 34 };
+        AddChild(_cam);
+        DirAccess.MakeDirRecursiveAbsolute(_out);
+        ProcessPriority = 5;
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta;
+        _i++;
+        float vise = _action switch { "marche" or "virage" => _c.WalkSpeed, "course" => _c.RunSpeed, _ => 0f };
+        _v = Mathf.MoveToward(_v, vise, dt * 7f);
+        if (_action == "virage") _cap += dt * 0.9f;
+        _c.Rotation = new Vector3(0, _cap, 0);
+        _c.Position += new Vector3(Mathf.Sin(_cap), 0, Mathf.Cos(_cap)) * _v * dt;
+        int k = _i - _avant;
+        if (_action is "mange" or "boit" && k > 0 && k < 75) _c.Walker.Reach(_c.Walker.GrazePoint(), _action == "boit" ? MouthUse.Boire : MouthUse.Brouter);
+        if (_action == "attaque" && k > 0 && (k - 2) % 45 == 0) _c.Walker.Strike(null);
+
+        var centre = _c.Position + new Vector3(0, _c.TopHeight * 0.48f, 0);
+        _vise = _i < 3 ? centre : new Vector3(centre.X, Mathf.Lerp(_vise.Y, centre.Y, 0.1f), centre.Z);
+        float d = Mathf.Max(_c.BodyLength * 1.75f, _c.TopHeight * 2.2f) / _zoom;
+        float an = Mathf.DegToRad(_angle);
+        _cam.Position = _vise + new Vector3(Mathf.Sin(an), _haut, Mathf.Cos(an)) * d;
+        _cam.LookAt(_vise);
+        if (k < 0 || k % _pas != 0) return;
+        Prend();
+    }
+
+    async void Prend()
+    {
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        if (_pris >= _n) return;
+        GetViewport().GetTexture().GetImage().SavePng($"{_out}/{_pris++:000}.png");
+        if (_pris >= _n) GetTree().Quit();
+    }
+}

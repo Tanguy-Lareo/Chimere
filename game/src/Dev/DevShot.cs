@@ -14,6 +14,7 @@ public partial class DevShot : Node3D
 {
     string _mode = "lineup", _out = "user://shots";
     int _focus = -1;
+    string[] _liste = System.Array.Empty<string>();   // planche : noms d'exemples, une vue chacun
     string _only;   // portrait : rangs à montrer, ex. 0,3
     float _speedMul = 1.4f;
     bool _turn, _noBlend;
@@ -60,6 +61,7 @@ public partial class DevShot : Node3D
             if (a == "--turn") _turn = true;
             if (a == "--noblend") { _noBlend = true; SeamFuser.Enabled = false; }
             if (a.StartsWith("--seul=")) _only = a[7..];
+            if (a.StartsWith("--liste=")) _liste = a[8..].Split(',');
             if (a.StartsWith("--focus=")) _focus = int.Parse(a[8..]);
         }
         if (_mode == "chrono") { Chrono(); return; }
@@ -111,6 +113,7 @@ public partial class DevShot : Node3D
         if (_mode is "poses" or "posesmarche") foreach (var n in Exemples.Noms.Skip(4)) bps.Add(Exemples.Get(n));
         if (_mode == "portrait") { foreach (var a in animals) bps.Add(CreatureBlueprint.Pure(a)); foreach (var x in new[] { "image07", "cornu", "herisse" }) bps.Add(Exemples.Get(x));
             if (_only != null) bps = _only.Split(',').Select(i => bps[int.Parse(i)]).ToList(); }
+        if (_mode == "planche") foreach (var x in _liste) bps.Add(Exemples.Get(x));
         if (_mode == "legs")   // tous les corps × toutes les pattes
             foreach (var body in animals) foreach (var legs in animals)
             {
@@ -120,10 +123,10 @@ public partial class DevShot : Node3D
                 bps.Add(bp);
             }
 
-        _move = _mode is not ("lineup" or "brasfixe" or "poses" or "portrait");
+        _move = _mode is not ("lineup" or "brasfixe" or "poses" or "portrait" or "planche");
         bool bumpy = _move;
         int perRow = _mode == "legs" ? 4 : bps.Count;
-        float spacing = _mode == "portrait" ? 9f : 2.6f;
+        float spacing = _mode is "portrait" or "planche" ? 9f : 2.6f;
         for (int i = 0; i < bps.Count; i++)
         {
             var c = CreatureAssembler.Build(bps[i]);
@@ -147,6 +150,7 @@ public partial class DevShot : Node3D
         _cam.Position = center + new Vector3(dist * 0.62f, dist * 0.22f + 0.5f, dist * 0.9f);
         _cam.LookAt(center);
         if (_mode == "portrait") _times = Enumerable.Range(0, bps.Count * 2).Select(i => 0.4f + i * 0.2f).ToArray();
+        if (_mode == "planche") _times = Enumerable.Range(0, bps.Count).Select(i => 0.4f + i * 0.15f).ToArray();
         if (_move) _times = new[] { 0.6f, 1.4f, 2.2f, 3.0f };
         DirAccess.MakeDirRecursiveAbsolute(_out);
     }
@@ -192,6 +196,13 @@ public partial class DevShot : Node3D
             var at = head ? h.GlobalTransform * new Vector3(0, 0, 0.24f) : f.Position + new Vector3(0, f.TopHeight * 0.5f, 0);
             float d = head ? 1.35f : Mathf.Max(2.0f, f.BodyLength * 1.25f + f.TopHeight * 0.9f) * 0.82f;
             _cam.Position = at + new Vector3(0.84f, 0.17f, 0.52f).Normalized() * d;
+            _cam.LookAt(at);
+        }
+        else if (_mode == "planche" && _shot < _creatures.Count)
+        {
+            var f = _creatures[_shot];
+            var at = f.Position + new Vector3(0, f.TopHeight * 0.5f, 0);
+            _cam.Position = at + new Vector3(0.88f, 0.17f, 0.44f).Normalized() * Mathf.Max(2f, f.BodyLength * 1.25f + f.TopHeight * 0.9f) * 0.95f;
             _cam.LookAt(at);
         }
         else if (_focus >= 0 && _focus < _creatures.Count)

@@ -96,7 +96,7 @@ public class Essais
             // 5. Survie : boire, régime, mort, renaissance.
             s.ProcessMode = Node.ProcessModeEnum.Inherit;
             await Trouve(-0.35f);
-            s.Soif = 20; s.Agit = false; await Images(15); string inv = s.Invite; s.Agit = true; await Images(60); s.Agit = false;
+            s.Soif = 20; s.Agit = false; await Images(15); string inv = s.Invite; s.Agit = true; await Images(150); s.Agit = false;
             Controle("boire", s.Soif > 35, $"« {inv} » soif {s.Soif:0}");
             foreach (var aliment in new[] { "fruit", "plante_coriace", "proie", "poisson" })
             {
@@ -106,15 +106,27 @@ public class Essais
                     var r = _m.Decor.Ressources.Where(q => q.Aliment == aliment && ile.HeightAt(q.Position.X, q.Position.Z) > 0.3f).OrderBy(q => q.Position.Y - ile.HeightAt(q.Position.X, q.Position.Z)).First();
                     float ha = r.Position.Y - ile.HeightAt(r.Position.X, r.Position.Z);
                     j.Place(r.Position, 0); s.Faim = 40; await Images(15); inv = s.Invite;
-                    s.Agit = true; await Images(3); s.Agit = false;
+                    s.Agit = true; await Images(110); s.Agit = false;
                     bool mange = !r.Noeud.Visible, portee = ha <= j.Portee + 0.3f;
                     Controle(aliment, mange == (permis && portee), $"permis={permis} hauteur={ha:0.0} portée={j.Portee:0.0} mangé={mange} « {inv} »");
                 }
                 else
                 {
-                    var a = _m.Faune.Betes.First(b => b.Aliment == aliment && b.Absent <= 0);
-                    j.Place(a.Pos, 0); s.Faim = 40; await Images(8); j.Place(a.Pos, 0); s.Endurance = s.EnduranceMax; await Images(7); inv = s.Invite;
-                    s.Agit = true; await Images(3); s.Agit = false;
+                    // Abattre d'abord : la bête visée est vive, on s'y reprend plusieurs fois comme un joueur.
+                    Animal a = null; int coups = 0;
+                    for (; coups < 8 && a == null; coups++)
+                    {
+                        var g = _m.Faune.Betes.First(b => b.Aliment == aliment && b.Absent <= 0 && b.Carcasse <= 0);
+                        s.Endurance = s.EnduranceMax; s.Faim = 40; s.Soif = 60;
+                        var dos = new Vector3(Mathf.Sin(g.Cap), 0, Mathf.Cos(g.Cap));
+                        j.Place(g.Pos - dos * (0.6f + j.Longueur * 0.5f), g.Cap);
+                        await Images(2); s.Attaque(); await Images(50);
+                        if (g.Carcasse > 0) a = g;
+                    }
+                    Controle("attaquer " + aliment, a != null, $"abattue en {coups} coup(s), {j.Bete?.Walker.Attack}");
+                    if (a == null) continue;
+                    j.Place(a.Pos - new Vector3(0, 0, 0.3f + j.Longueur * 0.4f), 0); s.Faim = 40; s.Endurance = s.EnduranceMax; await Images(15); inv = s.Invite;
+                    s.Agit = true; await Images(110); s.Agit = false;
                     Controle(aliment, s.Faim > 45 == permis, $"permis={permis} faim={s.Faim:0} « {inv} »");
                 }
             }

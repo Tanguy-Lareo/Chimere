@@ -2,7 +2,7 @@ using Godot;
 
 namespace Chimere.Banc;
 
-/// <summary>Piste d'essai de marche : une bande droite découpée en épreuves, puis un rond-point.</summary>
+/// <summary>Piste d'essai de marche : une bande droite découpée en épreuves, puis un rond-point, puis l'arrêt et les gestes.</summary>
 public static class Piste
 {
     public record Epreuve(string Nom, float Debut, float Fin, bool Course);
@@ -12,7 +12,9 @@ public static class Piste
         new("Plat, au pas", 0, 9, false), new("Plat, en course", 9, 27, true), new("Bosses", 27, 38, false),
         new("Montée à 18°", 38, 48, false), new("Descente à 18°", 48, 58, false),
         new("Marches de 15 cm", 58, 66, false), new("Virage serré", 66, 74, false),
+        new("Sur place", 74, 74, false), new("Manger et attaquer", 74, 74, false),
     };
+    public const int Virage = 6, Place = 7, Gestes = 8;
     public const float DebutVirage = 70f, Longueur = 74f;
 
     const float Pente = 0.325f;   // tan 18°

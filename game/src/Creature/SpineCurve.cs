@@ -143,10 +143,16 @@ public class SpineCurve
         return new Vector3(0, c.X, c.Y);
     }
 
+    /// <summary>Place d'un point du corps le long de la colonne : 0 au bassin, 1 aux épaules (non borné).</summary>
+    public float Fraction(Vector3 p) => Coords(Straight ? p : Undeform(p)).s / _length;
+
     public Vector3 PointAt(float t) { var (c, _) = At(t * _length); return new Vector3(0, c.X, c.Y); }
 
     /// <summary>Déforme un maillage dont « toBody » donne la place dans le corps droit, et « back » le retour.</summary>
-    public ArrayMesh Deform(Mesh src, Transform3D toBody, Transform3D back)
+    public ArrayMesh Deform(Mesh src, Transform3D toBody, Transform3D back) => Warp(src, v => back * Deform(toBody * v));
+
+    /// <summary>Copie d'un maillage dont chaque sommet est déplacé, facettes recalculées.</summary>
+    public static ArrayMesh Warp(Mesh src, System.Func<Vector3, Vector3> move)
     {
         var res = new ArrayMesh();
         for (int s = 0; s < src.GetSurfaceCount(); s++)
@@ -158,7 +164,7 @@ public class SpineCurve
             var idx = a[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? null : a[(int)Mesh.ArrayType.Index].AsInt32Array();
             int count = idx?.Length ?? v.Length;
             var moved = new Vector3[v.Length];
-            for (int i = 0; i < v.Length; i++) moved[i] = back * Deform(toBody * v[i]);
+            for (int i = 0; i < v.Length; i++) moved[i] = move(v[i]);
             var ov = new Vector3[count]; var on = new Vector3[count]; var oc = col != null ? new Color[count] : null;
             for (int t = 0; t + 2 < count; t += 3)
             {

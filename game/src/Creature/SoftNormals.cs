@@ -13,7 +13,7 @@ namespace Chimere.Creatures;
 public static class SoftNormals
 {
     /// <summary>0 = facettes taillées net, 1 = surface entièrement lisse.</summary>
-    public static float Skin = 0.74f, Hard = 0.50f;
+    public static float Skin = 0.93f, Hard = 0.60f;
     const float CosFold = 0.42f;   // ≈ 65°
 
     static readonly Dictionary<string, ArrayMesh> _cache = new();
@@ -58,6 +58,15 @@ public static class SoftNormals
 
     /// <summary>Une surface : coins des triangles, normales d'entrée (par coin) puis de sortie, couleurs.</summary>
     class Data { public Vector3[] P, N; public Color[] C; public float Soft; }
+
+    /// <summary>Normales adoucies d'une liste de triangles (faces avant dans le sens horaire).</summary>
+    public static Vector3[] Of(Vector3[] p, bool hard)
+    {
+        var d = new Data { P = p, N = new Vector3[p.Length], Soft = hard ? Hard : Skin };
+        for (int t = 0; t + 2 < p.Length; t += 3) d.N[t] = d.N[t + 1] = d.N[t + 2] = (p[t + 2] - p[t]).Cross(p[t + 1] - p[t]);
+        Soften(d);
+        return d.N;
+    }
 
     static Data Read(Mesh m, int s)
     {
