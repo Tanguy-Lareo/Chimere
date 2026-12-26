@@ -123,6 +123,28 @@ public partial class ProceduralWalker : Node
         _bodyY = height; _pitch = pitch; _roll = 0;
         c.BodyPivot.Transform = new Transform3D(new Basis(Vector3.Right, pitch), new Vector3(0, height, 0));
         ApplyHeadLevel(pitch);
+        LiftTail();
+    }
+
+    /// <summary>Relève la queue si elle traverserait le sol (longue queue sur corps bas ou dressé).</summary>
+    void LiftTail()
+    {
+        if (!_c.Parts.TryGetValue(Slots.Queue, out var tail)) return;
+        tail.Rotation = Vector3.Zero;
+        for (int pass = 0; pass < 3; pass++)
+        {
+            var origin = PartValidator.RelativeTransform(tail, _c).Origin;
+            float low = float.MaxValue, reach = 0.1f;
+            foreach (var m in tail.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>())
+            {
+                var box = PartValidator.RelativeTransform(m, _c) * m.GetAabb();
+                low = Mathf.Min(low, box.Position.Y);
+                reach = Mathf.Max(reach, origin.Z - box.Position.Z);
+            }
+            float deficit = 0.06f - low;
+            if (low == float.MaxValue || deficit <= 0.005f) break;
+            tail.RotateX(Mathf.Min(Mathf.Atan2(deficit, reach) * 1.15f, 0.5f));
+        }
     }
 
     void ApplyHeadLevel(float pitch)

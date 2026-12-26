@@ -177,7 +177,7 @@ public partial class Joueur : CharacterBody3D
             }
         }
         // Calée contre un petit obstacle (caillou, ressaut) : un léger coup de reins pour le franchir.
-        _cale = force > 0.5f && aligne > 0.5f && !Nage && !EnGrimpe && IsOnFloor() && VitesseSol < 0.3f ? _cale + dt : 0;
+        _cale = force > 0.5f && aligne > 0.5f && !Nage && !EnGrimpe && (IsOnFloor() || IsOnWall()) && VitesseSol < 0.3f ? _cale + dt : 0;
         if (_cale > 0.3f) { vel.Y = 3.0f; _vitesse = Mathf.Max(_vitesse, 1.4f); vel.X = avant.X * _vitesse; vel.Z = avant.Z * _vitesse; _cale = -0.4f; }
         SautDemande = false;
         _grimpeTemps -= dt;
