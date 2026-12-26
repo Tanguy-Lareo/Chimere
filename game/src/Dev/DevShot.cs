@@ -15,7 +15,7 @@ public partial class DevShot : Node3D
     string _mode = "lineup", _out = "user://shots";
     int _focus = -1;
     float _speedMul = 1.4f;
-    bool _turn;
+    bool _turn, _noBlend;
     readonly List<Creature> _creatures = new();
     readonly List<float> _speeds = new();
     Camera3D _cam;
@@ -34,6 +34,7 @@ public partial class DevShot : Node3D
             if (a.StartsWith("--out=")) _out = a[6..];
             if (a.StartsWith("--speed=")) _speedMul = a[8..].ToFloat();
             if (a == "--turn") _turn = true;
+            if (a == "--noblend") _noBlend = true;
             if (a.StartsWith("--focus=")) _focus = int.Parse(a[8..]);
         }
         var env = new Environment
@@ -74,6 +75,7 @@ public partial class DevShot : Node3D
         {
             var c = CreatureAssembler.Build(bps[i]);
             AddChild(c);
+            if (_noBlend) c.SkinMaterial.SetShaderParameter("joint_blend", 0f);
             int row = i / perRow, col = i % perRow;
             c.Position = new Vector3((col - (perRow - 1) / 2f) * -spacing, 0, row * -5f);
             if (bumpy) c.Walker.GroundProbe = p => Bumps(p.X, p.Z);

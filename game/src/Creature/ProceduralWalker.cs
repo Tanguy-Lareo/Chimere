@@ -188,6 +188,7 @@ public partial class ProceduralWalker : Node
         var inv = xf.AffineInverse();
         foreach (var f in _feet) SolveLeg(f.Leg, inv * f.Pos);
         UpdateSecondary(dt, speed);
+        _c.UpdateJoints();
     }
 
     void UpdateSteps(Transform3D xf, float dt, Vector3 velH, float speed)

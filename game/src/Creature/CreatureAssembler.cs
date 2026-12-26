@@ -73,6 +73,7 @@ public static class CreatureAssembler
                 info.Slot = Slots.Cou;
                 var head = Place(c, headDef, bp.ScaleOf(Slots.Tete), anchor, Slots.Tete);
                 c.Head = head;
+                AddJoint(c, head, Slots.Tete);
                 AttachChildren(c, bp, head);
                 // L'ancre du cou reste proposée (libre) ; la tête est signalée occupée via son propre slot.
                 c.Anchors.Add(new AnchorInfo { Slot = Slots.Tete, Node = anchor, Occupied = true });
@@ -94,14 +95,46 @@ public static class CreatureAssembler
                 while (seg != null) { c.TailSegments.Add(seg); i++; seg = seg.FindChild($"Seg{i}", false, false) as Node3D; }
             }
             if (Slots.IsLeg(slot)) AddLeg(c, inst, slot == Slots.Avant, true, scale);
+            AddJoint(c, inst, slot);
             if (mirror != null)
             {
                 var instR = Place(c, def, scale, mirror, slot + "_R");
+                AddJoint(c, instR, slot);
                 if (Slots.IsLeg(slot)) AddLeg(c, instR, slot == Slots.Avant, false, scale);
             }
             AttachChildren(c, bp, inst);
         }
     }
+
+    /// <summary>Déclare le raccord d'une pièce avec son parent (et ses genoux) pour le fondu du shader.</summary>
+    static void AddJoint(Creature c, Node3D inst, string slot)
+    {
+        if (slot is Slots.Bouche or Slots.Yeux or Slots.Oreilles or Slots.Dos) return;
+        float Thickness(Node3D n)
+        {
+            var m = n as MeshInstance3D ?? n.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().FirstOrDefault();
+            if (m?.Mesh == null) return 0.2f;
+            var b = m.GetAabb();
+            return Slots.IsLeg(slot) ? Mathf.Max(b.Size.X, b.Size.Z * 0.8f) : Mathf.Max(b.Size.X, b.Size.Y * 0.8f);
+        }
+        float t = Thickness(inst);
+        c.Joints.Add((inst, t * JointScale(slot)));
+        if (Slots.IsLeg(slot))
+        {
+            var lower = inst.FindChild("Lower", true, false) as Node3D;
+            var foot = lower?.FindChild("Foot", false, false) as Node3D;
+            if (lower != null) c.Joints.Add((lower, Thickness(lower) * 0.8f));
+            if (foot != null) c.Joints.Add((foot, Thickness(foot) * 0.7f));
+        }
+        if (slot == Slots.Queue)
+            foreach (var seg in new[] { "Seg2", "Seg3" })
+                if (inst.FindChild(seg, true, false) is Node3D sn) c.Joints.Add((sn, Thickness(sn) * 0.9f));
+    }
+
+    static float JointScale(string slot) => slot switch
+    {
+        Slots.Cou => 0.95f, Slots.Tete => 0.8f, Slots.Queue => 1.0f, _ => 0.95f,
+    };
 
     static IEnumerable<Node3D> OwnAnchors(Node3D part) =>
         part.FindChildren("Anchor_*", "Node3D", true, false).Cast<Node3D>()

@@ -8,6 +8,12 @@ uniform float pattern_scale = 9.0;
 uniform float rough = 0.9;
 uniform float highlight = 0.0; // sélection dans le builder
 
+// Articulations (monde) : xyz = centre, w = rayon. L'éclairage y est fondu pour masquer les raccords.
+uniform vec4 joints[32];
+uniform int joint_count = 0;
+uniform float joint_blend = 0.78;
+
+varying vec3 wpos;
 varying vec3 lpos;
 varying vec3 lnrm;
 
@@ -38,6 +44,7 @@ vec2 voronoi(vec3 p) {
 
 void vertex() {
 	lpos = VERTEX;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	lnrm = NORMAL;
 }
 
@@ -59,7 +66,26 @@ void fragment() {
 	} else {
 		m = mix(0.92, 1.06, vnoise(p * 0.8));
 	}
-	vec3 col = tint * COLOR.rgb * m;
+	// Fondu des raccords : près d'une articulation, les deux pièces partagent une normale lissée
+	// (celle d'une sphère centrée sur l'articulation) et une teinte commune.
+	float jw = 0.0;
+	vec3 jn = vec3(0.0);
+	for (int i = 0; i < joint_count; i++) {
+		vec3 d = wpos - joints[i].xyz;
+		float dist = length(d);
+		float w = 1.0 - smoothstep(joints[i].w * 0.5, joints[i].w, dist);
+		jn += w * d / max(dist, 1e-4);
+		jw = max(jw, w);
+	}
+	vec3 vcol = COLOR.rgb;
+	if (jw > 0.0 && dot(jn, jn) > 1e-6) {
+		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		wn = normalize(mix(wn, normalize(jn), jw * joint_blend));
+		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+		vcol = mix(vcol, vec3(0.86), jw * joint_blend);
+		m = mix(m, 1.0, jw * 0.5);
+	}
+	vec3 col = tint * vcol * m;
 	ALBEDO = col;
 	ROUGHNESS = r;
 	SPECULAR = 0.25;

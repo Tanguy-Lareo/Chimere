@@ -43,6 +43,27 @@ public partial class Creature : Node3D
     public readonly List<AnchorInfo> Anchors = new();
     public readonly List<Node3D> TailSegments = new();
     public Node3D Jaw, Neck, Head;
+    /// <summary>Articulations dont le shader de peau fond l'éclairage (nœud, rayon en unités du nœud).</summary>
+    public readonly List<(Node3D node, float radius)> Joints = new();
+    Vector4[] _jointData = System.Array.Empty<Vector4>();
+
+    /// <summary>Envoie au shader la position monde des articulations. À appeler après l'IK.</summary>
+    public void UpdateJoints()
+    {
+        if (SkinMaterial == null || !IsInsideTree()) return;
+        if (_jointData.Length != 32) _jointData = new Vector4[32];
+        int n = System.Math.Min(Joints.Count, 32);
+        for (int i = 0; i < n; i++)
+        {
+            var g = Joints[i].node.GlobalTransform;
+            float r = Joints[i].radius * 0.6f * Mathf.Abs(g.Basis.Scale.Y);
+            _jointData[i] = new Vector4(g.Origin.X, g.Origin.Y, g.Origin.Z, r);
+        }
+        SkinMaterial.SetShaderParameter("joints", _jointData);
+        SkinMaterial.SetShaderParameter("joint_count", n);
+    }
+
+    public override void _Ready() => UpdateJoints();
     public ShaderMaterial SkinMaterial { get; internal set; }
     public ProceduralWalker Walker { get; internal set; }
 

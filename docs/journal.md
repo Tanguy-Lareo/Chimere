@@ -38,3 +38,19 @@ Quelques jalons, avec captures dans `docs/captures/`.
 ![](captures/05-monde-marais.png)
 ![](captures/06-monde-bosquet.png)
 ![](captures/07-monde-desert.png)
+
+## 4. Raccords entre pièces masqués
+
+Les pièces sont des volumes rigides qui s'interpénètrent : la jonction se voyait comme une arête
+franche. Le shader de peau reçoit maintenant la position des articulations (épaules, hanches, cou,
+tête, queue, genoux, chevilles) et, autour de chacune, fond la normale d'éclairage et la teinte des
+deux pièces vers une même valeur. Les deux côtés du raccord sont ombrés comme une seule masse ; les
+facettes restent ailleurs. Réglages : `joint_blend` dans `shaders/peau.gdshader`, rayons dans
+`CreatureAssembler.AddJoint`.
+
+Avant / après :
+
+![](captures/08-raccords-avant-apres.png)
+
+Limite : c'est l'ombrage qui est fondu, pas la géométrie ; en silhouette, un ressaut entre deux
+pièces d'épaisseurs très différentes reste visible.
