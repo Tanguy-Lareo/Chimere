@@ -30,6 +30,8 @@ public class CreatureStats
         {
             var def = PartRegistry.Get(entry.Id);
             if (def == null) continue;
+            // Sans tête, bouche, yeux et oreilles ne sont pas assemblés : ils ne comptent pas.
+            if (slot is Slots.Bouche or Slots.Yeux or Slots.Oreilles && bp.Def(Slots.Tete) == null) continue;
             float sc = entry.Scale;
             int count = Slots.IsPaired(slot) ? 2 : 1;
             s.Weight += def.Weight * sc * sc * sc * count;

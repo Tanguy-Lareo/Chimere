@@ -104,7 +104,7 @@ public partial class ProceduralWalker : Node
             var l = c.Legs[0];
             height = l.RestDrop - Hip(l).Y;
         }
-        else height = 0.7f;
+        else height = 0f;   // sans pattes : le ventre repose au sol
 
         // Le ventre ne doit pas traverser le sol.
         if (c.Parts.TryGetValue(Slots.Corps, out var body))
