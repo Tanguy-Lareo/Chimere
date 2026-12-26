@@ -1,0 +1,344 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Chimere.Core;
+using Chimere.Creatures;
+
+namespace Chimere.BuilderUi;
+
+/// <summary>
+/// Builder de créatures (spec §6) : état et actions. L'interface est construite dans Builder.Interface.cs.
+/// Toutes les actions sont des méthodes publiques, pilotables par le scénario de capture (--shot=).
+/// </summary>
+public partial class Builder : Node3D
+{
+    public const float ScaleStep = 0.05f;
+
+    public CreatureBlueprint Blueprint { get; private set; }
+    public Creature Creature { get; private set; }
+    /// <summary>Slot sélectionné, ou null.</summary>
+    public string Selected { get; private set; }
+    public BuilderStage Stage { get; private set; }
+
+    // Stats d'avant le dernier changement, pour afficher les écarts.
+    readonly Dictionary<string, float> _prev = new();
+    float _prevWeight, _prevPortance;
+    string _lastOp;
+
+    ShaderMaterial _highlight;
+    readonly RandomNumberGenerator _rng = new();
+    double _time;
+
+    /// <summary>Teintes proposées : sombres, désaturées (teinte, saturation, valeur).</summary>
+    public static readonly (string name, float h, float s, float v)[] Palette =
+    {
+        ("Terre", 0.07f, 0.36f, 0.33f), ("Os", 0.11f, 0.17f, 0.60f), ("Vase", 0.21f, 0.30f, 0.29f),
+        ("Cendre", 0.60f, 0.03f, 0.40f), ("Rouille", 0.035f, 0.55f, 0.40f), ("Ardoise", 0.60f, 0.22f, 0.33f),
+        ("Suie", 0.08f, 0.12f, 0.15f), ("Lichen", 0.38f, 0.20f, 0.36f),
+    };
+
+    public override void _Ready()
+    {
+        PartRegistry.EnsureLoaded();
+        _rng.Randomize();
+        Stage = new BuilderStage { Name = "Decor" };
+        AddChild(Stage);
+        BuildInterface();
+
+        // Retour du monde : on reprend la créature en cours. Premier lancement : un animal pur.
+        Blueprint = Session.Current?.Clone() ?? DefaultBlueprint();
+        if (Blueprint.Def(Slots.Corps) == null && DefaultBlueprint().Parts.TryGetValue(Slots.Corps, out var body))
+            Blueprint.Parts[Slots.Corps] = body;   // jamais de créature sans corps
+        Rebuild(true);
+        SnapshotPrevious();
+        RefreshAll();
+
+        var shot = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shot="));
+        if (shot != null) AddChild(new BuilderShot { Builder = this, OutDir = shot["--shot=".Length..] });
+    }
+
+    static CreatureBlueprint DefaultBlueprint()
+    {
+        var animals = PartRegistry.Animals.ToList();
+        if (animals.Count == 0) return new CreatureBlueprint();
+        string a = animals.Contains("poney") ? "poney" : animals[0];
+        var bp = CreatureBlueprint.Pure(a);
+        bp.Name = Ui.Animal(a);
+        return bp;
+    }
+
+    // ------------------------------------------------------------------ actions
+    public void SelectSlot(string slot)
+    {
+        if (slot != null && Array.IndexOf(Slots.All, slot) < 0) slot = null;
+        Selected = slot;
+        ApplyHighlight();
+        RefreshAll();
+    }
+
+    /// <summary>Clipse une pièce sur le slot sélectionné (remplace l'existante, garde son échelle).</summary>
+    public void PlacePart(string id) => PlacePart(Selected, id);
+
+    public void PlacePart(string slot, string id)
+    {
+        var def = PartRegistry.Get(id);
+        if (slot == null || def == null || !def.Accepts(slot)) return;
+        Change(null, () =>
+        {
+            float scale = Blueprint.Parts.TryGetValue(slot, out var old) ? old.Scale : 1f;
+            Blueprint.Parts[slot] = new PartEntry { Id = id, Scale = Mathf.Clamp(scale, def.MinScale, def.MaxScale) };
+        });
+    }
+
+    public bool CanRemove(string slot) => slot != null && slot != Slots.Corps && Blueprint.Parts.ContainsKey(slot);
+
+    public void RemovePart(string slot)
+    {
+        if (!CanRemove(slot)) return;
+        Change(null, () => Blueprint.Parts.Remove(slot));
+    }
+
+    /// <summary>Échelle de la pièce du slot sélectionné, bornée par sa fiche et arrondie au pas de 5 %.</summary>
+    public void SetScale(float scale)
+    {
+        if (Selected == null || Blueprint.Def(Selected) is not { } def || !Blueprint.Parts.TryGetValue(Selected, out var entry)) return;
+        scale = Mathf.Clamp(Mathf.Snapped(scale, ScaleStep), def.MinScale, def.MaxScale);
+        if (Mathf.IsEqualApprox(scale, entry.Scale)) return;
+        Change("echelle:" + Selected, () => entry.Scale = scale);
+    }
+
+    public void NudgeScale(int steps) => SetScale(Blueprint.ScaleOf(Selected) + steps * ScaleStep);
+
+    public void SetTint(float h, float s, float v)
+    {
+        Blueprint.Hue = h; Blueprint.Saturation = s; Blueprint.Value = v;
+        ApplySkin();
+    }
+
+    public void SetTint(int paletteIndex)
+    {
+        var p = Palette[Mathf.Clamp(paletteIndex, 0, Palette.Length - 1)];
+        SetTint(p.h, p.s, p.v);
+    }
+
+    public void SetSkin(string skin)
+    {
+        Blueprint.Skin = skin;
+        ApplySkin();
+    }
+
+    void ApplySkin()
+    {
+        if (Creature != null)
+        {
+            CreatureAssembler.ApplySkin(Creature.SkinMaterial, Blueprint);
+            if (_highlight != null) CreatureAssembler.ApplySkin(_highlight, Blueprint);
+        }
+        RefreshBottom();
+    }
+
+    public void Rename(string name) { Blueprint.Name = name; RefreshBottom(); }
+
+    public void LoadPure(string animal)
+    {
+        var bp = CreatureBlueprint.Pure(animal);
+        bp.Name = Ui.Animal(animal);
+        // On garde la peau choisie : le préréglage ne change que les pièces.
+        bp.Hue = Blueprint.Hue; bp.Saturation = Blueprint.Saturation; bp.Value = Blueprint.Value; bp.Skin = Blueprint.Skin;
+        SetBlueprint(bp);
+    }
+
+    public void RandomChimera(ulong? seed = null)
+    {
+        if (seed is { } s) _rng.Seed = s;
+        if (PartRegistry.All.Count == 0) return;
+        var bp = CreatureBlueprint.Random(_rng);
+        // Teinte : on reste dans la palette sombre plutôt qu'une teinte quelconque.
+        var p = Palette[_rng.Randi() % Palette.Length];
+        bp.Hue = p.h; bp.Saturation = p.s; bp.Value = p.v;
+        SetBlueprint(bp);
+    }
+
+    /// <summary>Remplace toute la créature (préréglage, hasard, chargement).</summary>
+    public void SetBlueprint(CreatureBlueprint bp)
+    {
+        Change(null, () => Blueprint = bp);
+    }
+
+    public bool SaveCurrent()
+    {
+        if (string.IsNullOrWhiteSpace(Blueprint.Name)) Blueprint.Name = "Chimère";
+        var err = Blueprint.Save();
+        Toast(err == Error.Ok ? $"« {Blueprint.Name} » sauvegardée." : $"Échec de la sauvegarde ({err}).", err != Error.Ok);
+        RefreshBottom();
+        return err == Error.Ok;
+    }
+
+    public bool LoadFrom(string path)
+    {
+        var bp = CreatureBlueprint.Load(path);
+        if (bp == null) { Toast("Sauvegarde illisible.", true); return false; }
+        if (bp.Def(Slots.Corps) == null)
+        {
+            Toast("Sauvegarde sans corps valide : ignorée.", true);
+            return false;
+        }
+        SetBlueprint(bp);
+        var missing = bp.Missing();
+        Toast(missing.Count == 0 ? $"« {bp.Name} » chargée." : $"« {bp.Name} » chargée, mais incomplète.", missing.Count > 0);
+        return true;
+    }
+
+    public void Explore()
+    {
+        if (!Blueprint.IsPlayable) return;
+        const string world = "res://scenes/World.tscn";
+        if (!ResourceLoader.Exists(world)) { Toast("Le monde n'est pas encore disponible.", true); return; }
+        Session.Current = Blueprint.Clone();
+        GetTree().ChangeSceneToFile(world);
+    }
+
+    // ------------------------------------------------------------------ mécanique interne
+    /// <summary>
+    /// Applique un changement de pièces. « op » identifie une opération continue (molette d'échelle) :
+    /// tant qu'elle se répète, l'écart affiché reste mesuré depuis son début.
+    /// </summary>
+    void Change(string op, Action mutate)
+    {
+        if (op == null || op != _lastOp) SnapshotPrevious();
+        _lastOp = op;
+        mutate();
+        Rebuild(false);
+        RefreshAll();
+    }
+
+    void SnapshotPrevious()
+    {
+        if (Creature == null) return;
+        foreach (var (key, _, _) in StatKeys.Display) _prev[key] = Creature.Stats[key];
+        _prevWeight = Creature.Stats.Weight;
+        _prevPortance = Creature.Stats.Portance;
+    }
+
+    void Rebuild(bool snap)
+    {
+        if (Creature != null)
+        {
+            Stage.RemoveChild(Creature);
+            Creature.QueueFree();
+        }
+        Creature = CreatureAssembler.Build(Blueprint);
+        Stage.SetCreature(Creature, snap);
+        _highlight = (ShaderMaterial)Creature.SkinMaterial.Duplicate();
+        ApplyHighlight();
+    }
+
+    /// <summary>Maillages propres à une pièce (sans ceux des pièces qu'elle porte).</summary>
+    static void OwnMeshes(Node node, List<MeshInstance3D> acc)
+    {
+        if (node is MeshInstance3D mi && mi.Mesh != null) acc.Add(mi);
+        foreach (var child in node.GetChildren())
+            if (!child.HasMeta("part_id")) OwnMeshes(child, acc);
+    }
+
+    IEnumerable<Node3D> PartNodes(string slot)
+    {
+        if (Creature == null || slot == null) yield break;
+        if (Creature.Parts.TryGetValue(slot, out var l) && IsInstanceValid(l)) yield return l;
+        if (Creature.Parts.TryGetValue(slot + "_R", out var r) && IsInstanceValid(r)) yield return r;
+    }
+
+    void ApplyHighlight()
+    {
+        if (Creature == null) return;
+        var selected = new HashSet<MeshInstance3D>();
+        foreach (var n in PartNodes(Selected))
+        {
+            var acc = new List<MeshInstance3D>();
+            OwnMeshes(n, acc);
+            foreach (var m in acc) selected.Add(m);
+        }
+        foreach (var m in Creature.Meshes())
+        {
+            if (m.Mesh == null) continue;
+            bool on = selected.Contains(m);
+            for (int i = 0; i < m.Mesh.GetSurfaceCount(); i++)
+            {
+                var cur = m.GetSurfaceOverrideMaterial(i);
+                if (on && cur == Creature.SkinMaterial) m.SetSurfaceOverrideMaterial(i, _highlight);
+                else if (!on && cur == _highlight) m.SetSurfaceOverrideMaterial(i, Creature.SkinMaterial);
+            }
+        }
+    }
+
+    /// <summary>Rectangles écran (un par côté) occupés par la pièce d'un slot.</summary>
+    public List<Rect2> PartScreenRects(string slot)
+    {
+        var res = new List<Rect2>();
+        var cam = Stage.Camera;
+        foreach (var n in PartNodes(slot))
+        {
+            var acc = new List<MeshInstance3D>();
+            OwnMeshes(n, acc);
+            Rect2? rect = null;
+            foreach (var m in acc)
+            {
+                var box = m.GetAabb(); var xf = m.GlobalTransform;
+                for (int i = 0; i < 8; i++)
+                {
+                    var w = xf * box.GetEndpoint(i);
+                    if (cam.IsPositionBehind(w)) continue;
+                    var p = cam.UnprojectPosition(w);
+                    rect = rect == null ? new Rect2(p, Vector2.Zero) : rect.Value.Expand(p);
+                }
+            }
+            if (rect != null) res.Add(rect.Value);
+        }
+        return res;
+    }
+
+    /// <summary>Slot de la pièce sous le point écran : la plus petite boîte projetée qui le contient.</summary>
+    public string PickPart(Vector2 screen)
+    {
+        if (Creature == null) return null;
+        string best = null; float bestArea = float.MaxValue;
+        foreach (var slot in Slots.All)
+            foreach (var r in PartScreenRects(slot))
+            {
+                var g = r.Grow(slot == Slots.Corps ? 0 : 5);
+                if (!g.HasPoint(screen) || g.Area >= bestArea) continue;
+                best = slot; bestArea = g.Area;
+            }
+        return best;
+    }
+
+    /// <summary>Vrai si la molette, à cet endroit, doit régler l'échelle de la pièce sélectionnée (sinon : zoom).</summary>
+    public bool WheelScalesAt(Vector2 screen)
+    {
+        if (Selected == null || Blueprint.Def(Selected)?.Model == null) return false;
+        return PartScreenRects(Selected).Any(r => r.Grow(14).HasPoint(screen));
+    }
+
+    public override void _Process(double delta)
+    {
+        _time += delta;
+        _highlight?.SetShaderParameter("highlight", 0.14f + 0.07f * Mathf.Sin((float)_time * 3.2f));
+        UpdateLayout();
+        UpdateToast(delta);
+    }
+
+    public override void _UnhandledKeyInput(InputEvent e)
+    {
+        if (e is not InputEventKey { Pressed: true, Echo: false } k) return;
+        switch (k.Keycode)
+        {
+            case Key.Delete or Key.Backspace: RemovePart(Selected); break;
+            case Key.Escape: SelectSlot(null); break;
+            case Key.Plus or Key.KpAdd or Key.Equal: NudgeScale(1); break;
+            case Key.Minus or Key.KpSubtract: NudgeScale(-1); break;
+            default: return;
+        }
+        GetViewport().SetInputAsHandled();
+    }
+}
