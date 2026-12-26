@@ -103,7 +103,7 @@ public static class SeamFuser
     static bool IsHard(Mesh m, int s) => (m.SurfaceGetMaterial(s)?.ResourceName ?? "").StartsWith("Dur");
 
     /// <summary>Maillages d'une pièce, sans ceux des pièces filles accrochées à ses ancres.</summary>
-    static IEnumerable<MeshInstance3D> OwnMeshes(Node3D piece)
+    public static IEnumerable<MeshInstance3D> OwnMeshes(Node3D piece)
     {
         if (piece is MeshInstance3D self && self.Mesh != null) { yield return self; yield break; }
         var stack = new Stack<Node>();
@@ -323,7 +323,7 @@ public static class SeamFuser
         return changed;
     }
 
-    static Vector3 ClosestOnTriangle(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
+    public static Vector3 ClosestOnTriangle(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
     {
         var ab = b - a; var ac = c - a; var ap = p - a;
         float d1 = ab.Dot(ap), d2 = ac.Dot(ap);

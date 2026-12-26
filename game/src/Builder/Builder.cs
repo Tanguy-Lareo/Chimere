@@ -55,6 +55,8 @@ public partial class Builder : Node3D
         RefreshAll();
 
         var shot = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shot="));
+        var gestes = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--gestes="));
+        if (gestes != null) AddChild(new BuilderShot { Builder = this, OutDir = gestes["--gestes=".Length..], Gestes = true });
         if (shot != null) AddChild(new BuilderShot { Builder = this, OutDir = shot["--shot=".Length..] });
     }
 
@@ -88,7 +90,10 @@ public partial class Builder : Node3D
         {
             bool had = Blueprint.Parts.TryGetValue(slot, out var old);
             float scale = had ? old.Scale : 1f;
-            var entry = new PartEntry { Id = id, Scale = Mathf.Clamp(scale, def.MinScale, def.MaxScale) };
+            // La nouvelle pièce reprend l'échelle, l'orientation et la place de l'ancienne.
+            var entry = had ? old.Clone() : new PartEntry();
+            entry.Id = id; entry.Scale = Mathf.Clamp(scale, def.MinScale, def.MaxScale);
+            if (slot == Slots.Yeux && !had && Blueprint.Def(Slots.Tete) == null) { entry.Host = Slots.Corps; entry.Pos = new Vector3(0.2f, 0.1f, 0.7f); }
             if (Slots.IsLeg(slot))
             {
                 // Une jambe se pose au sol, un bras se porte ; la case « Posé au sol » permet de changer.
@@ -214,6 +219,14 @@ public partial class Builder : Node3D
         return true;
     }
 
+    /// <summary>Emmène la créature sur la piste d'essai de marche.</summary>
+    public void TestWalk()
+    {
+        if (!Blueprint.IsPlayable) return;
+        Session.Current = Blueprint.Clone();
+        GetTree().ChangeSceneToFile("res://scenes/Banc.tscn");
+    }
+
     public void Explore()
     {
         if (!Blueprint.IsPlayable) return;
@@ -233,6 +246,7 @@ public partial class Builder : Node3D
         if (op == null || op != _lastOp) SnapshotPrevious();
         _lastOp = op;
         mutate();
+        _bouge = true;
         Rebuild(false);
         RefreshAll();
     }
@@ -252,8 +266,9 @@ public partial class Builder : Node3D
             Stage.RemoveChild(Creature);
             Creature.QueueFree();
         }
-        Creature = CreatureAssembler.Build(Blueprint);
-        Stage.SetCreature(Creature, snap);
+        bool geste = EnCours != Geste.Aucun;
+        Creature = CreatureAssembler.Build(Blueprint, true, !geste);
+        Stage.SetCreature(Creature, snap, geste);
         _highlight = (ShaderMaterial)Creature.SkinMaterial.Duplicate();
         ApplyHighlight();
     }
@@ -348,6 +363,7 @@ public partial class Builder : Node3D
     {
         _time += delta;
         _highlight?.SetShaderParameter("highlight", 0.14f + 0.07f * Mathf.Sin((float)_time * 3.2f));
+        ApplyDrag();
         UpdateLayout();
         UpdateToast(delta);
     }
@@ -359,6 +375,7 @@ public partial class Builder : Node3D
         {
             case Key.Delete or Key.Backspace: RemovePart(Selected); break;
             case Key.Escape: SelectSlot(null); break;
+            case Key.R: ResetPose(Selected); break;
             case Key.Plus or Key.KpAdd or Key.Equal: NudgeScale(1); break;
             case Key.Minus or Key.KpSubtract: NudgeScale(-1); break;
             default: return;

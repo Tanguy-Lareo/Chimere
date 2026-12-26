@@ -82,6 +82,7 @@ public partial class DevShot : Node3D
             d.Parts["pied_avant"] = new PartEntry { Id = "chimpanze_pied_avant" };
             bps.Add(d);
         }
+        if (_mode is "poses" or "posesmarche") foreach (var n in Exemples.Noms.Skip(4)) bps.Add(Exemples.Get(n));
         if (_mode == "legs")   // tous les corps × toutes les pattes
             foreach (var body in animals) foreach (var legs in animals)
             {
@@ -91,7 +92,7 @@ public partial class DevShot : Node3D
                 bps.Add(bp);
             }
 
-        _move = _mode is not ("lineup" or "brasfixe");
+        _move = _mode is not ("lineup" or "brasfixe" or "poses");
         bool bumpy = _move;
         int perRow = _mode == "legs" ? 4 : bps.Count;
         float spacing = 2.6f;
@@ -105,7 +106,7 @@ public partial class DevShot : Node3D
             if (bumpy) c.Walker.GroundProbe = p => Bumps(p.X, p.Z);
             _creatures.Add(c);
             _speeds.Add(_move ? c.WalkSpeed * _speedMul : 0f);
-            GD.Print($"[{i}] {bps[i].Name} corps={bps[i].Def("corps")?.Id} h={c.StandHeight:0.00} tangage={Mathf.RadToDeg(c.Walker.PosturePitch):0}° pattes={c.LegLength:0.00} bouche={c.MouthHeight:0.00} course={c.RunSpeed:0.0} poids={c.Stats.Weight:0}/{c.Stats.Portance:0}");
+            GD.Print($"[{i}] {bps[i].Name} corps={bps[i].Def("corps")?.Id} h={c.StandHeight:0.00} équilibre={c.Balance:0.00}/{c.BalanceMargin:0.00} tangage={Mathf.RadToDeg(c.Walker.PosturePitch):0}° pattes={c.LegLength:0.00} bouche={c.MouthHeight:0.00} course={c.RunSpeed:0.0} poids={c.Stats.Weight:0}/{c.Stats.Portance:0}");
         }
         BuildGround(bumpy);
 

@@ -30,10 +30,8 @@ public class CreatureStats
         {
             var def = PartRegistry.Get(entry.Id);
             if (def == null) continue;
-            // Sans tête, bouche, yeux et oreilles ne sont pas assemblés : ils ne comptent pas.
-            if (slot is Slots.Bouche or Slots.Yeux or Slots.Oreilles && bp.Def(Slots.Tete) == null) continue;
-            // Une extrémité sans membre n'est pas assemblée.
-            if (Slots.IsFoot(slot) && bp.Def(Slots.LegOf(slot)) == null) continue;
+            // Une pièce sans support (bouche sans tête, main sans bras) n'est pas assemblée.
+            if (!bp.IsMounted(slot)) continue;
             // Un membre qui ne touche pas le sol ne porte rien et ne fait pas courir.
             bool hanging = Slots.IsLeg(slot) && !entry.Grounded || Slots.IsFoot(slot) && !bp.IsGrounded(Slots.LegOf(slot));
             float sc = entry.Scale;

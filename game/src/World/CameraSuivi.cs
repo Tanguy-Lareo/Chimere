@@ -52,8 +52,8 @@ public partial class CameraSuivi : Camera3D
 
         // Recul libre : rochers par lancer de rayon ; se rapproche vite, s'éloigne doucement.
         float d = Distance;
-        var q = PhysicsRayQueryParameters3D.Create(_pivot, _pivot + dir * (Distance + 0.35f), 1);
-        var hit = GetWorld3D().DirectSpaceState.IntersectRay(q);
+        using var q = PhysicsRayQueryParameters3D.Create(_pivot, _pivot + dir * (Distance + 0.35f), 1);
+        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(q);
         if (hit.Count > 0) d = Mathf.Max(0.9f, _pivot.DistanceTo(hit["position"].AsVector3()) - 0.35f);
         _dist = d < _dist ? Mathf.Lerp(_dist, d, 1f - Mathf.Exp(-18f * dt)) : Mathf.Lerp(_dist, d, 1f - Mathf.Exp(-3.5f * dt));
         var p = _pivot + dir * _dist;

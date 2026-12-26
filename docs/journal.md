@@ -91,3 +91,27 @@ image de texture. Les anciennes sauvegardes (`ecailles`, `pelage`, `uni`, `tache
 
 ![](captures/10-bras-mains-bipedes.png)
 ![](captures/11-pelage.png)
+
+## 7. Colonne vertébrale, anneaux, yeux libres et banc de marche
+
+- **Colonne** : quatre vertèbres dans le corps, à tirer à la souris (corps sélectionné), ou boutons
+  « Voûté », « Droit », « Dressé ». Le maillage se plie, et tout ce qui est accroché suit.
+- **Anneaux** : chaque pièce posée s'oriente avec trois anneaux (incliner, tourner, pencher).
+- **Yeux** : à glisser sur la tête, le cou ou le corps ; œil unique au milieu ; taille jusqu'à 300 %.
+  Une bouche sans yeux est valide.
+- **Banc de marche** : bouton « Tester la marche » dans le builder, ou en ligne de commande
+  (`Banc.tscn -- --suite`, quelques secondes pour 23 créatures).
+- **Marche refaite** : au premier passage, le banc relevait 43 défauts sur les 11 créatures
+  d'exemple (surtout des pieds décollés en montée et en course). La marche est maintenant réglée par
+  une horloge de foulée ; le banc n'en relève plus. La mesure d'enfoncement a été précisée au
+  passage : dépasser de quelques millimètres le nez d'une marche ne compte plus.
+- Corrigé aussi : le bouton « Explorer » coupé dans la barre du bas, et un plantage intermittent à la
+  fermeture du monde (requêtes de rayon jamais libérées).
+- Vérifié : validateur, essais dans le monde pour 8 créatures dont 3 bipèdes, E2E, et les gestes du
+  builder rejoués avec de vrais événements souris (`Builder.tscn -- --gestes=/dossier`) : 0 échec.
+
+Limites : sur 40 chimères tirées au sort (`--hasard=40`), 4 gardent un défaut (ventre bas qui
+frotte de 3 à 10 cm sur les bosses, un pied dans une marche, une montée à 9 % d'appuis décollés).
+La colonne ne bouge pas pendant la marche. Rien n'a été vu sur un vrai GPU.
+
+![](captures/12-colonne-anneaux-marche.png)

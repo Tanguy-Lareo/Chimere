@@ -38,4 +38,5 @@ Commandes dans le monde : ZQSD / WASD, souris = caméra, Maj = sprint, Espace = 
 - Régénérer les modèles : `blender -t 1 -b --python tools/blender/generate_all.py -- --no-render` (le Python de Blender doit avoir numpy : `apt install python3-numpy`)
 - Régénérer les fiches (stats) : `python3 tools/gen_fiches.py`
 - Valider les pièces : `godot --headless --path game -- --validate-parts`
+- Banc de marche : `godot --headless --fixed-fps 60 --path game res://scenes/Banc.tscn -- --suite` (dans le jeu : bouton « Tester la marche » du builder)
 - Scène de test de la marche : `godot --path game res://scenes/Dev.tscn -- --mode=walk` (modes `lineup`, `walk`, `mix`, `legs`)

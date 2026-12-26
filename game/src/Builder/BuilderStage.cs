@@ -214,11 +214,13 @@ public partial class BuilderStage : Node3D
 
     // ------------------------------------------------------------------ créature et cadrage
     /// <summary>Installe la créature sur le socle et recadre (sans toucher à l'angle ni au zoom choisis).</summary>
-    public void SetCreature(Creature c, bool snap)
+    /// <param name="hold">true pendant un geste : le cadrage ne bouge pas sous la souris.</param>
+    public void SetCreature(Creature c, bool snap, bool hold = false)
     {
         _creature = c;
         AddChild(c);
         c.Walker.GroundProbe = _ => 0f;   // le dessus du socle
+        if (hold) return;
         var box = Bounds(c);
         float r = 0.5f * new Vector3(box.Size.X, box.Size.Y, box.Size.Z).Length();
         r = Mathf.Max(r, 0.45f);

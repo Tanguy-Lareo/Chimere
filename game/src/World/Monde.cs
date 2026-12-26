@@ -83,7 +83,7 @@ public partial class Monde : Node3D
 
         Joueur = new Joueur();
         AddChild(Joueur);
-        var bp = Session.Current ?? (_animal == "melange" ? Melange() : CreatureBlueprint.Pure(_animal));
+        var bp = Session.Current ?? (_animal == "melange" ? Melange() : Exemples.Get(_animal));
         Joueur.Prepare(bp, Ile);
         Joueur.Place(new Vector3(Ile.Depart.X, 0, Ile.Depart.Y), Mathf.Pi * 0.92f);
         Joueur.AuLarge += () => { if (_tLarge <= 0) Hud.AnnonceZone("Le courant te ramène"); _tLarge = 6f; };

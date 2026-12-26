@@ -40,7 +40,8 @@ public static class CreatureAssembler
     };
 
     /// <param name="animated">false : créature figée en posture de repos (vignettes, tests).</param>
-    public static Creature Build(CreatureBlueprint bp, bool animated = true)
+    /// <param name="fuse">false : raccords non fondus, pour un aperçu rapide pendant un réglage à la souris.</param>
+    public static Creature Build(CreatureBlueprint bp, bool animated = true, bool fuse = true)
     {
         var c = new Creature { Name = "Creature", Blueprint = bp, Stats = CreatureStats.Compute(bp) };
         c.SkinMaterial = MakeSkin(bp);
@@ -54,17 +55,86 @@ public static class CreatureAssembler
             body.Name = "corps";
             c.BodyPivot.AddChild(body);
             c.Parts[Slots.Corps] = body;
+            BendBody(c, bp, body);
             AttachChildren(c, bp, body);
         }
         c.Anchors.Insert(0, new AnchorInfo { Slot = Slots.Corps, Node = c.BodyPivot, Occupied = bodyDef != null });
 
-        SeamFuser.Fuse(c, c.SeamPairs);
+        if (fuse) SeamFuser.Fuse(c, c.SeamPairs);
+        PlaceFreeEyes(c, bp);
 
         c.Walker = new ProceduralWalker { Name = "Walker", Animated = animated };
         c.AddChild(c.Walker);
         c.Walker.Setup(c);
         Measure(c);
         return c;
+    }
+
+    /// <summary>Plie le corps le long de sa colonne : maillage et ancres.</summary>
+    static void BendBody(Creature c, CreatureBlueprint bp, Node3D body)
+    {
+        Vector3 Anchor(string name) => (body.FindChild(name, true, false) as Node3D)?.Position ?? Vector3.Zero;
+        var meshes = SeamFuser.OwnMeshes(body).ToList();
+        float height = meshes.Count > 0 ? meshes.Max(m => m.GetAabb().Size.Y) : 0.5f;
+        c.Spine = new SpineCurve(Anchor("Anchor_arriere_L"), Anchor("Anchor_avant_L"), height, bp.Spine);
+        if (c.Spine.Straight) return;
+        foreach (var m in meshes)
+        {
+            var xf = PartValidator.RelativeTransform(m, body);
+            m.Mesh = c.Spine.Deform(m.Mesh, xf, xf.AffineInverse());
+        }
+        foreach (var a in OwnAnchors(body))
+        {
+            a.SetMeta("rest", a.Transform);
+            a.Transform = c.Spine.Deform(a.Transform);
+        }
+    }
+
+    /// <summary>La pièce de dos (bosse, crête, crinière) suit la courbure du corps qui la porte.</summary>
+    static void BendBack(Creature c, Node3D anchor, Node3D inst)
+    {
+        if (c.Spine == null || c.Spine.Straight || !anchor.HasMeta("rest")) return;
+        var rest = anchor.GetMeta("rest").AsTransform3D();
+        foreach (var m in SeamFuser.OwnMeshes(inst).ToList())
+        {
+            var xf = PartValidator.RelativeTransform(m, anchor);
+            m.Mesh = c.Spine.Deform(m.Mesh, rest * xf, (anchor.Transform * xf).AffineInverse());
+        }
+    }
+
+    /// <summary>Repère de pose d'un œil : X sort de la surface, Y monte.</summary>
+    static Transform3D EyeMount(Vector3 at, Vector3 n)
+    {
+        var up = Mathf.Abs(n.Y) > 0.93f ? Vector3.Back : Vector3.Up;
+        var y = (up - n * n.Dot(up)).Normalized();
+        return new Transform3D(new Basis(n, y, n.Cross(y)), at);
+    }
+
+    /// <summary>
+    /// Yeux posés librement sur la tête, le cou ou le corps. Posés après la fusion des raccords, sur la
+    /// surface finale. Une paire en miroir ; posé sur l'axe du corps, un seul œil.
+    /// </summary>
+    static void PlaceFreeEyes(Creature c, CreatureBlueprint bp)
+    {
+        if (bp.EyeHost() is not { } hostSlot || !c.Parts.TryGetValue(hostSlot, out var host)) return;
+        var entry = bp.Parts[Slots.Yeux];
+        var def = bp.Def(Slots.Yeux);
+        var p = hostSlot == Slots.Corps ? c.Spine.Deform(entry.Pos) : entry.Pos;
+        var (at, n) = Surface.Closest(host, p);
+        bool single = Mathf.Abs(at.X) < 0.014f;
+        if (single) { at.X = 0; n = new Vector3(0, n.Y, n.Z).Normalized(); }
+        var mount = new Node3D { Name = "Pose_yeux", Transform = EyeMount(at, n) };
+        host.AddChild(mount);
+        var info = new AnchorInfo { Slot = Slots.Yeux, Node = mount, Occupied = true };
+        Place(c, def, entry.Scale, mount, Slots.Yeux);
+        if (!single)
+        {
+            var mirror = new Node3D { Name = "Pose_yeux_R", Transform = new Transform3D(Basis.FromScale(new Vector3(-1, 1, 1)), Vector3.Zero) * mount.Transform };
+            host.AddChild(mirror);
+            info.MirrorNode = mirror;
+            Place(c, def, entry.Scale, mirror, Slots.Yeux + "_R");
+        }
+        c.Anchors.Add(info);
     }
 
     static void AttachChildren(Creature c, CreatureBlueprint bp, Node3D parent)
@@ -76,6 +146,7 @@ public static class CreatureAssembler
             string slot = name.Substring("Anchor_".Length);
             bool paired = slot.EndsWith("_L");
             if (paired) slot = slot[..^2];
+            if (slot == Slots.Yeux && bp.EyeHost() != null) continue;   // posés librement, plus loin
             var info = new AnchorInfo { Slot = slot, Node = anchor };
             c.Anchors.Add(info);
 
@@ -96,6 +167,8 @@ public static class CreatureAssembler
                 info.Slot = Slots.Cou;
                 var head = Place(c, headDef, bp.ScaleOf(Slots.Tete), anchor, Slots.Tete);
                 c.Head = head;
+                c.HeadBase = Level(c, 1f) * bp.RotOf(Slots.Tete);
+                ApplyRotation(head, c.HeadBase);
                 AddJoint(c, head, Slots.Tete);
                 AttachChildren(c, bp, head);
                 // L'ancre du cou reste proposée (libre) ; la tête est signalée occupée via son propre slot.
@@ -108,8 +181,11 @@ public static class CreatureAssembler
 
             float scale = bp.ScaleOf(slot);
             var inst = Place(c, def, scale, anchor, slot);
-            if (slot == Slots.Cou) c.Neck = inst;
-            if (slot == Slots.Tete) c.Head = inst;
+            if (slot == Slots.Dos) BendBack(c, anchor, inst);
+            // Colonne redressée : le cou en rattrape une part, la tête le reste, pour que le regard porte devant.
+            if (slot == Slots.Cou) { c.Neck = inst; c.NeckBase = Level(c, 0.45f) * bp.RotOf(slot); ApplyRotation(inst, c.NeckBase); }
+            if (slot == Slots.Tete) { c.Head = inst; c.HeadBase = Level(c, 0.55f) * bp.RotOf(slot); ApplyRotation(inst, c.HeadBase); }
+            if (slot == Slots.Queue) c.TailBase = bp.RotOf(slot);
             if (slot == Slots.Bouche) c.Jaw = inst.FindChild("Jaw", true, false) as Node3D;
             if (slot == Slots.Queue)
             {
@@ -186,8 +262,16 @@ public static class CreatureAssembler
         inst.Name = key;
         anchor.AddChild(inst);
         c.Parts[key] = inst;
+        // Les membres gardent leur racine droite : leur orientation passe par la cinématique inverse.
+        string slot = key.EndsWith("_R") ? key[..^2] : key;
+        if (!Slots.IsLeg(slot)) ApplyRotation(inst, c.Blueprint.RotOf(slot));
         return inst;
     }
+
+    static Quaternion Level(Creature c, float share) => new(Vector3.Right, (c.Spine?.Total ?? 0f) * share);
+
+    /// <summary>Remplace la rotation d'un nœud en gardant son échelle.</summary>
+    public static void ApplyRotation(Node3D n, Quaternion q) => n.Basis = new Basis(q) * Basis.FromScale(n.Basis.Scale);
 
     static Node3D Instantiate(PartDef def, float scale, Creature c)
     {
@@ -269,19 +353,23 @@ public static class CreatureAssembler
             {
                 var piece = FootVisual(def, out var tipOffset);
                 piece.Name = left ? slot : slot + "_R";
-                piece.Scale = Vector3.One * scale;
+                var turn = bp.RotOf(slot);
+                piece.Basis = new Basis(turn) * Basis.FromScale(Vector3.One * scale);
                 piece.SetMeta("part_id", def.Id);
                 ApplyMaterials(piece, c);
                 foot.AddChild(piece);
                 c.Parts[piece.Name] = piece;
-                tip.Position = tipOffset * scale;
+                tip.Position = turn * tipOffset * scale;
+                // Pied tourné : le contact passe à son point le plus bas.
+                if (bp.Parts[slot].Rot != Vector3.Zero)
+                    tip.Position = new Vector3(tip.Position.X, Lowest(piece), tip.Position.Z);
             }
-            AddLeg(c, leg, legSlot == Slots.Avant, left, grounded);
+            AddLeg(c, leg, legSlot == Slots.Avant, left, grounded, bp.Parts[legSlot].Rot);
         }
         if (info.Node != null) c.Anchors.Add(info);
     }
 
-    static void AddLeg(Creature c, Node3D root, bool front, bool left, bool grounded)
+    static void AddLeg(Creature c, Node3D root, bool front, bool left, bool grounded, Vector3 rot)
     {
         var upper = root.FindChild("Upper", true, false) as Node3D;
         var lower = upper?.FindChild("Lower", false, false) as Node3D;
@@ -298,7 +386,23 @@ public static class CreatureAssembler
         float t = Mathf.Abs(hipToAnkle.Y) > 1e-4f ? leg.Knee.Y / hipToAnkle.Y : 0.5f;
         float kneeOff = leg.Knee.Z - hipToAnkle.Z * t;
         leg.BendSign = Mathf.Abs(kneeOff) > 0.01f ? Mathf.Sign(kneeOff) : (front ? -1f : 1f);
+        // Un membre d'appui ne peut pas viser le ciel : son écart est borné. Un bras porté est libre.
+        if (grounded) rot = new Vector3(Mathf.Clamp(rot.X, -50, 50), Mathf.Clamp(rot.Y, -60, 60), Mathf.Clamp(rot.Z, -45, 45));
+        leg.Aim = Basis.FromEuler(rot * (Mathf.Pi / 180f)).GetRotationQuaternion();
+        leg.Yaw = Mathf.DegToRad(rot.Y);
         (grounded ? c.Legs : c.Arms).Add(leg);
+    }
+
+    /// <summary>Hauteur du point le plus bas d'une pièce, dans le repère de son parent.</summary>
+    static float Lowest(Node3D piece)
+    {
+        float low = float.MaxValue;
+        foreach (var m in SeamFuser.OwnMeshes(piece))
+        {
+            var xf = piece.Transform * PartValidator.RelativeTransform(m, piece);
+            foreach (var v in m.Mesh.GetFaces()) low = Mathf.Min(low, (xf * v).Y);
+        }
+        return low == float.MaxValue ? 0f : low;
     }
 
     static ShaderMaterial MakeSkin(CreatureBlueprint bp)
@@ -344,5 +448,42 @@ public static class CreatureAssembler
         c.LegLength = c.Legs.Count > 0 ? c.Legs.Average(l => l.RestDrop) : 0.5f;
         var arms = c.Legs.Concat(c.Arms).Where(l => l.Front).ToList();
         c.ArmLength = arms.Count > 0 ? arms.Average(l => l.Length) : 0f;
+        MeasureBalance(c);
+    }
+
+    /// <summary>Position avant-arrière du centre de masse : poids des fiches au centre de chaque pièce.</summary>
+    public static float CentreOfMass(Creature c)
+    {
+        float mass = 0, sum = 0;
+        foreach (var (key, node) in c.Parts)
+        {
+            string slot = key.EndsWith("_R") ? key[..^2] : key;
+            var def = c.Blueprint.Def(slot);
+            if (def == null) continue;
+            Aabb? box = null;
+            foreach (var m in SeamFuser.OwnMeshes(node))
+            {
+                var b = PartValidator.RelativeTransform(m, c) * m.GetAabb();
+                box = box == null ? b : box.Value.Merge(b);
+            }
+            if (box is not { } bb) continue;
+            float w = def.Weight * Mathf.Pow(c.Blueprint.ScaleOf(slot), 3);
+            mass += w; sum += w * bb.GetCenter().Z;
+        }
+        return mass > 0 ? sum / mass : 0f;
+    }
+
+    /// <summary>Centre de masse comparé à la zone d'appui, pieds en position de repos.</summary>
+    static void MeasureBalance(Creature c)
+    {
+        if (c.Legs.Count == 0) return;
+        float min = float.MaxValue, max = float.MinValue, com = CentreOfMass(c);
+        foreach (var l in c.Legs)
+        {
+            float z = PartValidator.RelativeTransform(l.Tip, c).Origin.Z, half = 0.09f * l.Scale;
+            min = Mathf.Min(min, z - half); max = Mathf.Max(max, z + half);
+        }
+        c.Balance = com - (min + max) * 0.5f;
+        c.BalanceMargin = Mathf.Min(com - min, max - com);
     }
 }

@@ -10,6 +10,16 @@ public class PartEntry
     public float Scale = 1f;
     /// <summary>Pour un membre : posé au sol (il marche avec) ou porté en l'air.</summary>
     public bool Grounded = true;
+    /// <summary>Orientation ajoutée par le joueur : tangage, lacet, roulis en degrés (anneaux du builder).</summary>
+    public Vector3 Rot;
+    /// <summary>Pour les yeux : pièce sur laquelle ils sont posés librement ; vide = ancre de la tête.</summary>
+    public string Host = "";
+    /// <summary>Point de pose dans le repère de la pièce hôte (corps droit, côté gauche).</summary>
+    public Vector3 Pos;
+
+    public Quaternion Quat => Basis.FromEuler(Rot * (Mathf.Pi / 180f)).GetRotationQuaternion();
+
+    public PartEntry Clone() => (PartEntry)MemberwiseClone();
 }
 
 /// <summary>Sauvegarde d'une créature : identifiants, ancres, échelles (spec §4.1).</summary>
@@ -23,15 +33,42 @@ public class CreatureBlueprint
     /// <summary>Slot d'ancre → pièce.</summary>
     public Dictionary<string, PartEntry> Parts = new();
 
+    public const int SpineJoints = 4;
+    public const float SpineLimit = 32f;
+    /// <summary>Angle de chaque vertèbre, du bassin aux épaules, en degrés ; positif = l'avant se redresse.</summary>
+    public float[] Spine = new float[SpineJoints];
+
     public Color Tint => Color.FromHsv(Hue, Saturation, Value);
 
     public CreatureBlueprint Clone() => new()
     {
         Name = Name, Hue = Hue, Saturation = Saturation, Value = Value, Skin = Skin,
-        Parts = Parts.ToDictionary(kv => kv.Key, kv => new PartEntry { Id = kv.Value.Id, Scale = kv.Value.Scale, Grounded = kv.Value.Grounded }),
+        Spine = (float[])Spine.Clone(),
+        Parts = Parts.ToDictionary(kv => kv.Key, kv => kv.Value.Clone()),
     };
 
     public PartDef Def(string slot) => Parts.TryGetValue(slot, out var e) ? PartRegistry.Get(e.Id) : null;
+
+    public Quaternion RotOf(string slot) => Parts.TryGetValue(slot, out var e) ? e.Quat : Quaternion.Identity;
+
+    /// <summary>Pièces sur lesquelles les yeux se posent librement.</summary>
+    public static readonly string[] EyeHosts = { Slots.Tete, Slots.Cou, Slots.Corps };
+
+    /// <summary>Hôte effectif des yeux posés librement, ou null s'ils suivent l'ancre de la tête.</summary>
+    public string EyeHost()
+    {
+        if (!Parts.TryGetValue(Slots.Yeux, out var e) || System.Array.IndexOf(EyeHosts, e.Host) < 0) return null;
+        return Def(e.Host)?.Model != null ? e.Host : null;
+    }
+
+    /// <summary>Faux pour une pièce présente dans la fiche mais sans support (bouche sans tête, main sans bras).</summary>
+    public bool IsMounted(string slot) => slot switch
+    {
+        Slots.Yeux => EyeHost() != null || Def(Slots.Tete) != null,
+        Slots.Bouche or Slots.Oreilles => Def(Slots.Tete) != null,
+        Slots.PiedAvant or Slots.PiedArriere => Def(Slots.LegOf(slot)) != null,
+        _ => true,
+    };
 
     public float ScaleOf(string slot) => Parts.TryGetValue(slot, out var e) ? e.Scale : 1f;
 
@@ -92,14 +129,25 @@ public class CreatureBlueprint
                 {
                 var item = new Godot.Collections.Dictionary { ["anchor"] = slot, ["id"] = e.Id, ["scale"] = e.Scale };
                 if (Slots.IsLeg(slot)) item["grounded"] = e.Grounded;
+                if (e.Rot != Vector3.Zero) item["rot"] = Vec(e.Rot);
+                if (e.Host != "") { item["on"] = e.Host; item["at"] = Vec(e.Pos); }
                 parts.Add(item);
             }
         var d = new Godot.Collections.Dictionary
         {
             ["version"] = 2, ["name"] = Name, ["hue"] = Hue, ["saturation"] = Saturation, ["value"] = Value,
-            ["skin"] = Skin, ["parts"] = parts,
+            ["skin"] = Skin, ["spine"] = new Godot.Collections.Array(Spine.Select(a => Variant.From(a))), ["parts"] = parts,
         };
         return Json.Stringify(d, "  ");
+    }
+
+    static Godot.Collections.Array Vec(Vector3 v) => new() { Mathf.Snapped(v.X, 0.0001f), Mathf.Snapped(v.Y, 0.0001f), Mathf.Snapped(v.Z, 0.0001f) };
+
+    static Vector3 Vec(Godot.Collections.Dictionary d, string key)
+    {
+        if (!d.TryGetValue(key, out var v) || v.VariantType != Variant.Type.Array) return Vector3.Zero;
+        var a = v.AsGodotArray();
+        return a.Count == 3 ? new Vector3(a[0].AsSingle(), a[1].AsSingle(), a[2].AsSingle()) : Vector3.Zero;
     }
 
     public static CreatureBlueprint FromJson(string json)
@@ -115,6 +163,11 @@ public class CreatureBlueprint
             Value = d.TryGetValue("value", out var v) ? v.AsSingle() : 0.36f,
             Skin = d.TryGetValue("skin", out var sk) ? sk.AsString() : "cuir",
         };
+        if (d.TryGetValue("spine", out var sp) && sp.VariantType == Variant.Type.Array)
+        {
+            var a = sp.AsGodotArray();
+            for (int i = 0; i < SpineJoints && i < a.Count; i++) bp.Spine[i] = Mathf.Clamp(a[i].AsSingle(), -SpineLimit, SpineLimit);
+        }
         if (d.TryGetValue("parts", out var p))
             foreach (var item in p.AsGodotArray())
             {
@@ -128,6 +181,7 @@ public class CreatureBlueprint
                 {
                     Id = id, Scale = Mathf.Clamp(sc, def.MinScale, def.MaxScale),
                     Grounded = !e.TryGetValue("grounded", out var gr) || gr.AsBool(),
+                    Rot = Vec(e, "rot"), Pos = Vec(e, "at"), Host = e.TryGetValue("on", out var on) ? on.AsString() : "",
                 };
             }
         // Anciennes sauvegardes : le pied faisait partie du membre.

@@ -29,7 +29,7 @@ NAMES = {
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
 }
-SCALE = {"yeux": (0.6, 1.6), "oreilles": (0.6, 1.6)}
+SCALE = {"yeux": (0.6, 3.0), "oreilles": (0.6, 1.6)}
 
 # animal -> type -> (poids kg, stats, capacités, extra)
 P = {

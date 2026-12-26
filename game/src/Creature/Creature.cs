@@ -14,6 +14,11 @@ public class LegRig
     public float Scale = 1f;                 // échelle monde de la pièce
     public float Mirror = 1f;                // -1 pour le côté droit
     public float BendSign;                   // +1 : genou vers l'avant, -1 : vers l'arrière
+    /// <summary>Orientation choisie par le joueur : écarte ou avance le membre, tourne le pied.</summary>
+    public Quaternion Aim = Quaternion.Identity;
+    public float Yaw;
+    /// <summary>Hanche → point de contact au repos, orientation comprise (unités du modèle).</summary>
+    public Vector3 RestReach => Aim * (Knee + Ankle) + new Basis(Vector3.Up, Yaw) * TipOffset;
     /// <summary>Hauteur de repos hanche → sol, en mètres.</summary>
     public float RestDrop;
     public float Length => (Knee.Length() + Ankle.Length()) * Scale;
@@ -46,6 +51,13 @@ public partial class Creature : Node3D
     public readonly List<AnchorInfo> Anchors = new();
     public readonly List<Node3D> TailSegments = new();
     public Node3D Jaw, Neck, Head;
+    /// <summary>Orientation de repos du cou et de la tête : colonne compensée, puis réglage du joueur.</summary>
+    public Quaternion NeckBase = Quaternion.Identity, HeadBase = Quaternion.Identity, TailBase = Quaternion.Identity;
+    public SpineCurve Spine { get; internal set; }
+    /// <summary>Déport du centre de masse par rapport au milieu des appuis, vers l'avant (m).</summary>
+    public float Balance { get; internal set; }
+    /// <summary>Marge avant bascule (m) : positive tant que le centre de masse reste au-dessus des appuis.</summary>
+    public float BalanceMargin { get; internal set; }
     /// <summary>Articulations dont le shader de peau fond l'éclairage (nœud, rayon en unités du nœud).</summary>
     public readonly List<(Node3D node, float radius)> Joints = new();
     /// <summary>Paires de pièces (ou de segments) dont la jonction est comblée par SeamFuser.</summary>

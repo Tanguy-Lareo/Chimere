@@ -1,0 +1,234 @@
+using System.Collections.Generic;
+using Godot;
+using Chimere.Core;
+
+namespace Chimere.Creatures;
+
+/// <summary>
+/// Colonne vertébrale d'un corps : une courbe dans le plan sagittal, du bassin aux épaules, pliée
+/// par quelques vertèbres. Le bassin ne bouge pas ; un angle positif redresse l'avant. Le maillage
+/// du corps, ses ancres et la pièce de dos suivent la courbe. Tout est en repère local du corps.
+/// </summary>
+public class SpineCurve
+{
+    public const int Count = CreatureBlueprint.SpineJoints;
+    const int Steps = 160;
+
+    readonly float[] _angles = new float[Count];   // radians
+    readonly float[] _joint = new float[Count];    // abscisse de chaque vertèbre
+    readonly float _y0, _z0, _tilt, _length, _spread;
+    readonly Vector2[] _curve = new Vector2[Steps + 1];   // (y, z)
+    readonly float[] _theta = new float[Steps + 1];
+
+    /// <summary>Pente du corps d'origine, du bassin aux épaules (radians).</summary>
+    public float Tilt => _tilt;
+    public bool Straight { get; }
+    /// <summary>Redressement total des épaules par rapport au bassin (radians).</summary>
+    public float Total { get; }
+
+    /// <param name="hind">Ancre des membres arrière.</param>
+    /// <param name="front">Ancre des membres avant.</param>
+    /// <param name="height">Hauteur du corps : la colonne court près du dos.</param>
+    public SpineCurve(Vector3 hind, Vector3 front, float height, float[] degrees)
+    {
+        var d = new Vector2(front.Y - hind.Y, front.Z - hind.Z);
+        _length = Mathf.Max(d.Length(), 0.05f);
+        _tilt = Mathf.Atan2(d.X, d.Y);
+        _y0 = hind.Y + Mathf.Cos(_tilt) * height * 0.12f;
+        _z0 = hind.Z - Mathf.Sin(_tilt) * height * 0.12f;
+        float gap = _length / Count;
+        _spread = gap * 0.8f;
+        Straight = true;
+        for (int i = 0; i < Count; i++)
+        {
+            _joint[i] = gap * (i + 0.5f);
+            _angles[i] = Mathf.DegToRad(degrees != null && i < degrees.Length ? degrees[i] : 0f);
+            if (Mathf.Abs(_angles[i]) > 1e-4f) Straight = false;
+            Total += _angles[i];
+        }
+        _curve[0] = new Vector2(_y0, _z0) + Along(0) * Start;
+        float h = Span / Steps;
+        for (int k = 0; k <= Steps; k++)
+        {
+            float s = Start + k * h;
+            _theta[k] = Bend(s);
+            if (k > 0) _curve[k] = _curve[k - 1] + Along((_theta[k] + _theta[k - 1]) * 0.5f) * h;
+        }
+    }
+
+    // La zone pliée déborde un peu du bassin et des épaules ; au-delà, tout est rigide.
+    float Start => _joint[0] - _spread;
+    float Span => _joint[Count - 1] + _spread - Start;
+
+    Vector2 Along(float theta) => new(Mathf.Sin(_tilt + theta), Mathf.Cos(_tilt + theta));
+    Vector2 Up(float theta) => new(Mathf.Cos(_tilt + theta), -Mathf.Sin(_tilt + theta));
+
+    float Bend(float s)
+    {
+        float t = 0;
+        for (int i = 0; i < Count; i++) t += _angles[i] * Mathf.SmoothStep(_joint[i] - _spread, _joint[i] + _spread, s);
+        return t;
+    }
+
+    float Curvature(float s) => (Bend(s + 0.004f) - Bend(s - 0.004f)) / 0.008f;
+
+    (Vector2 p, float theta) At(float s)
+    {
+        float u = (s - Start) / Span * Steps;
+        if (u <= 0) return (_curve[0] + Along(0) * (s - Start), 0);
+        if (u >= Steps) return (_curve[Steps] + Along(_theta[Steps]) * (s - Start - Span), _theta[Steps]);
+        int k = (int)u; float f = u - k;
+        return (_curve[k].Lerp(_curve[k + 1], f), Mathf.Lerp(_theta[k], _theta[k + 1], f));
+    }
+
+    // Côté creux d'un pli serré, la matière se tasse au lieu de se retourner.
+    const float Knee = 0.55f, Room = 0.35f;
+    static float Squash(float n, float k)
+    {
+        float x = n * k;
+        return x <= Knee ? n : (Knee + Room * Mathf.Tanh((x - Knee) / Room)) / k;
+    }
+    static float Unsquash(float n, float k)
+    {
+        float x = n * k;
+        return x <= Knee ? n : (Knee + Room * Mathf.Atanh(Mathf.Min((x - Knee) / Room, 0.98f))) / k;
+    }
+
+    (float s, float n) Coords(Vector3 p)
+    {
+        var d = new Vector2(p.Y - _y0, p.Z - _z0);
+        return (d.Dot(Along(0)), d.Dot(Up(0)));
+    }
+
+    public Vector3 Deform(Vector3 p)
+    {
+        if (Straight) return p;
+        var (s, n) = Coords(p);
+        var (c, th) = At(s);
+        var q = c + Up(th) * Squash(n, Curvature(s));
+        return new Vector3(p.X, q.X, q.Y);
+    }
+
+    /// <summary>Point du corps droit qui donne ce point du corps plié.</summary>
+    public Vector3 Undeform(Vector3 p)
+    {
+        if (Straight) return p;
+        var q = new Vector2(p.Y, p.Z);
+        float best = float.MaxValue, bs = 0;
+        for (int k = 0; k <= 240; k++)
+        {
+            float s = Mathf.Lerp(Start - _length, Start + Span + _length, k / 240f);
+            var (c, th) = At(s);
+            var d = q - c;
+            float off = Mathf.Abs(d.Dot(Along(th))) * 3f + d.Length() * 0.05f;
+            if (off < best) { best = off; bs = s; }
+        }
+        for (int it = 0; it < 6; it++) { var (c, th) = At(bs); bs += (q - c).Dot(Along(th)) * 0.7f; }
+        var (c2, t2) = At(bs);
+        float n = Unsquash((q - c2).Dot(Up(t2)), Curvature(bs));
+        var r = new Vector2(_y0, _z0) + Along(0) * bs + Up(0) * n;
+        return new Vector3(p.X, r.X, r.Y);
+    }
+
+    /// <summary>Rotation locale de la colonne au droit d'un point du corps droit.</summary>
+    public Basis RotationAt(Vector3 p) => Straight ? Basis.Identity : new Basis(Vector3.Right, -At(Coords(p).s).theta);
+
+    public Transform3D Deform(Transform3D t) =>
+        Straight ? t : new Transform3D(RotationAt(t.Origin) * t.Basis, Deform(t.Origin));
+
+    /// <summary>Position d'une vertèbre ; l'indice Count donne le bout de la colonne, aux épaules.</summary>
+    public Vector3 JointPoint(int i)
+    {
+        var (c, _) = At(i < Count ? _joint[i] : _length);
+        return new Vector3(0, c.X, c.Y);
+    }
+
+    public Vector3 PointAt(float t) { var (c, _) = At(t * _length); return new Vector3(0, c.X, c.Y); }
+
+    /// <summary>Déforme un maillage dont « toBody » donne la place dans le corps droit, et « back » le retour.</summary>
+    public ArrayMesh Deform(Mesh src, Transform3D toBody, Transform3D back)
+    {
+        var res = new ArrayMesh();
+        for (int s = 0; s < src.GetSurfaceCount(); s++)
+        {
+            var a = src.SurfaceGetArrays(s);
+            var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var nr = a[(int)Mesh.ArrayType.Normal].AsVector3Array();
+            var col = a[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? null : a[(int)Mesh.ArrayType.Color].AsColorArray();
+            var idx = a[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? null : a[(int)Mesh.ArrayType.Index].AsInt32Array();
+            int count = idx?.Length ?? v.Length;
+            var moved = new Vector3[v.Length];
+            for (int i = 0; i < v.Length; i++) moved[i] = back * Deform(toBody * v[i]);
+            var ov = new Vector3[count]; var on = new Vector3[count]; var oc = col != null ? new Color[count] : null;
+            for (int t = 0; t + 2 < count; t += 3)
+            {
+                int i0 = idx?[t] ?? t, i1 = idx?[t + 1] ?? t + 1, i2 = idx?[t + 2] ?? t + 2;
+                // Sens de la facette : celui qu'avait la normale d'origine par rapport à l'enroulement.
+                float side = Mathf.Sign((v[i1] - v[i0]).Cross(v[i2] - v[i0]).Dot(nr[i0] + nr[i1] + nr[i2]));
+                var fn = (moved[i1] - moved[i0]).Cross(moved[i2] - moved[i0]) * (side == 0 ? 1 : side);
+                fn = fn.LengthSquared() > 1e-16f ? fn.Normalized() : nr[i0];
+                int j = 0;
+                foreach (int i in new[] { i0, i1, i2 }) { ov[t + j] = moved[i]; on[t + j] = fn; if (oc != null) oc[t + j] = col[i]; j++; }
+            }
+            var arr = new Godot.Collections.Array();
+            arr.Resize((int)Mesh.ArrayType.Max);
+            arr[(int)Mesh.ArrayType.Vertex] = ov;
+            arr[(int)Mesh.ArrayType.Normal] = on;
+            if (oc != null) arr[(int)Mesh.ArrayType.Color] = oc;
+            res.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
+            res.SurfaceSetMaterial(s, src.SurfaceGetMaterial(s));
+        }
+        return res;
+    }
+}
+
+/// <summary>Requêtes sur la surface d'une pièce posée : point le plus proche, lancer de rayon.</summary>
+public static class Surface
+{
+    /// <summary>Triangles des maillages propres à une pièce, dans le repère de « space ».</summary>
+    static IEnumerable<(Vector3 a, Vector3 b, Vector3 c)> Triangles(Node3D piece)
+    {
+        foreach (var m in SeamFuser.OwnMeshes(piece))
+        {
+            var xf = PartValidator.RelativeTransform(m, piece);
+            var f = m.Mesh.GetFaces();
+            for (int i = 0; i + 2 < f.Length; i += 3) yield return (xf * f[i], xf * f[i + 1], xf * f[i + 2]);
+        }
+    }
+
+    /// <summary>Point de la surface le plus proche de p (repère de la pièce) et normale sortante lissée.</summary>
+    public static (Vector3 point, Vector3 normal) Closest(Node3D piece, Vector3 p, float smooth = 0.05f)
+    {
+        float best = float.MaxValue; var at = p;
+        var tris = new List<(Vector3 a, Vector3 b, Vector3 c)>(Triangles(piece));
+        foreach (var (a, b, c) in tris)
+        {
+            var q = SeamFuser.ClosestOnTriangle(p, a, b, c);
+            float d = q.DistanceSquaredTo(p);
+            if (d < best) { best = d; at = q; }
+        }
+        var n = Vector3.Zero;
+        foreach (var (a, b, c) in tris)
+        {
+            float d = SeamFuser.ClosestOnTriangle(at, a, b, c).DistanceTo(at);
+            if (d > smooth) continue;
+            // Godot enroule les faces avant dans le sens horaire.
+            n += (c - a).Cross(b - a).Normalized() * (1f - d / smooth + 0.01f);
+        }
+        return (at, n.LengthSquared() > 1e-8f ? n.Normalized() : Vector3.Right);
+    }
+
+    /// <summary>Distance du premier impact d'un rayon (repère de la pièce) sur sa face visible, ou null.</summary>
+    public static float? Ray(Node3D piece, Vector3 from, Vector3 dir)
+    {
+        float best = float.MaxValue;
+        foreach (var (a, b, c) in Triangles(piece))
+        {
+            var hit = Geometry3D.RayIntersectsTriangle(from, dir, a, b, c);
+            if (hit.VariantType != Variant.Type.Vector3) continue;
+            float d = hit.AsVector3().DistanceTo(from);
+            if (d < best) best = d;
+        }
+        return best < float.MaxValue ? best : null;
+    }
+}

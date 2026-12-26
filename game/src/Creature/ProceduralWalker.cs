@@ -35,26 +35,36 @@ public partial class ProceduralWalker : Node
         public Vector3 From, To;
         public float T = 1f, Duration = 0.2f;
         public bool Stepping;
-        public int Group;
+        public int Group;             // diagonale, pour la nage
         public float IdleTimer;
+        public Vector3 LastHome, HomeVel;
+        public bool HomeKnown;
+        public float RestGap;          // jeu de la patte au repos (m), pour repérer une patte écrasée
+        public float Stretch;          // ce qui manque à la patte tendue pour atteindre son appui (m)
     }
 
     Creature _c;
     readonly List<FootState> _feet = new();
     Vector3 _lastPos;
     bool _started;
-    float _time, _bodyY, _pitch, _roll, _bob, _swimPhase, _gaitEnergy;
+    float _time, _bodyY, _pitch, _roll, _bob, _swimPhase, _gaitEnergy, _bodyZ, _crouch, _phase, _slant;
+    Vector3 _hips;   // milieu des hanches, repère du tronc
+
+    /// <summary>État des pieds, pour le banc d'essai : patte, pas en cours, point d'appui voulu (monde).</summary>
+    public IEnumerable<(LegRig leg, bool stepping, Vector3 target)> Feet => _feet.Select(f => (f.Leg, f.Stepping, f.Pos));
 
     public void Setup(Creature c)
     {
         _c = c;
         _feet.Clear();
         SolvePosture();
+        _hips = Vector3.Zero; _crouch = 0;
+        foreach (var leg in c.Legs) _hips += PartValidator.RelativeTransform(leg.Root, c.BodyPivot) * leg.Upper.Position / c.Legs.Count;
         foreach (var leg in c.Legs)
         {
             var rootT = PartValidator.RelativeTransform(leg.Root, c);
             var hip = rootT * leg.Upper.Position;
-            var off = (leg.Knee + leg.Ankle + leg.TipOffset) * leg.Scale;
+            var off = leg.RestReach * leg.Scale;
             _feet.Add(new FootState
             {
                 Leg = leg,
@@ -62,6 +72,22 @@ public partial class ProceduralWalker : Node
                 Group = leg.Front == leg.Left ? 0 : 1,
             });
         }
+        // Une seule paire d'appui : les pieds se placent sous le centre de masse, autant que la longueur des
+        // pattes le permet (les genoux plient un peu), et la créature est centrée sur eux pour pivoter autour.
+        _bodyZ = 0f; _slant = 0f;
+        if (_feet.Count > 0 && (_feet.All(f => f.Leg.Front) || _feet.All(f => !f.Leg.Front)))
+        {
+            float drop = _feet.Min(f => f.Leg.RestDrop), feet = _feet.Average(f => f.HomeLocal.Z);
+            float shift = Mathf.Clamp(CreatureAssembler.CentreOfMass(c) - feet, -0.5f * drop, 0.5f * drop);
+            foreach (var f in _feet) f.HomeLocal.Z += shift;
+            _slant = Mathf.Abs(shift) / drop;   // pattes déjà obliques : les enjambées raccourcissent
+            RestHeight -= drop - Mathf.Sqrt(drop * drop - shift * shift);
+            _bodyY = RestHeight;
+            _bodyZ = -(feet + shift);
+            foreach (var f in _feet) f.HomeLocal.Z += _bodyZ;
+            c.BodyPivot.Position = new Vector3(0, RestHeight, _bodyZ);
+        }
+        foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
     }
 
     /// <summary>Hauteur et tangage du tronc pour que chaque paire de pattes touche le sol (spec §5.2).</summary>
@@ -73,7 +99,7 @@ public partial class ProceduralWalker : Node
         {
             var rt = PartValidator.RelativeTransform(leg.Root, c.BodyPivot);
             leg.Scale = Mathf.Abs(rt.Basis.Scale.Y);
-            leg.RestDrop = -(leg.Knee + leg.Ankle + leg.TipOffset).Y * leg.Scale * 0.985f;
+            leg.RestDrop = Mathf.Max(-leg.RestReach.Y, 0.3f * (leg.Knee.Length() + leg.Ankle.Length())) * leg.Scale * 0.985f;
         }
         Vector3 Hip(LegRig l) => PartValidator.RelativeTransform(l.Root, c.BodyPivot) * l.Upper.Position;
         var front = c.Legs.Where(l => l.Front).ToList();
@@ -113,10 +139,12 @@ public partial class ProceduralWalker : Node
             var rot = new Transform3D(new Basis(Vector3.Right, pitch), Vector3.Zero);
             foreach (var m in body.FindChildren("*", "MeshInstance3D", false, false).Cast<MeshInstance3D>())
             {
-                var box = rot * (PartValidator.RelativeTransform(m, c.BodyPivot) * m.GetAabb());
-                low = Mathf.Min(low, box.Position.Y);
+                // Vrais sommets : la boîte d'un corps incliné descend bien plus bas que le ventre.
+                var t = rot * PartValidator.RelativeTransform(m, c.BodyPivot);
+                for (int k = 0; k < m.Mesh.GetSurfaceCount(); k++)
+                    foreach (var v in m.Mesh.SurfaceGetArrays(k)[(int)Mesh.ArrayType.Vertex].AsVector3Array()) low = Mathf.Min(low, (t * v).Y);
             }
-            height = Mathf.Max(height, -low * 0.9f);
+            height = Mathf.Max(height, 0.02f - low);
         }
         PosturePitch = pitch;
         RestHeight = height;
@@ -130,7 +158,7 @@ public partial class ProceduralWalker : Node
     void LiftTail()
     {
         if (!_c.Parts.TryGetValue(Slots.Queue, out var tail)) return;
-        tail.Rotation = Vector3.Zero;
+        CreatureAssembler.ApplyRotation(tail, _c.TailBase);
         for (int pass = 0; pass < 3; pass++)
         {
             var origin = PartValidator.RelativeTransform(tail, _c).Origin;
@@ -151,13 +179,13 @@ public partial class ProceduralWalker : Node
     {
         // Le cou compense une partie du tangage pour que la tête ne pointe pas vers le ciel ou le sol.
         var n = _c.Neck ?? _c.Head;
-        if (n != null) n.Rotation = new Vector3(-(pitch) * 0.75f, 0, 0);
+        if (n != null) CreatureAssembler.ApplyRotation(n, new Quaternion(Vector3.Right, -pitch * 0.75f) * (n == _c.Neck ? _c.NeckBase : _c.HeadBase));
     }
 
     /// <summary>Pose statique : pieds à leur position de repos.</summary>
     public void ApplyRestPose()
     {
-        _c.BodyPivot.Transform = new Transform3D(new Basis(Vector3.Right, PosturePitch), new Vector3(0, RestHeight, 0));
+        _c.BodyPivot.Transform = new Transform3D(new Basis(Vector3.Right, PosturePitch), new Vector3(0, RestHeight, _bodyZ));
         ApplyHeadLevel(PosturePitch);
         foreach (var f in _feet) SolveLeg(f.Leg, f.HomeLocal);
         SolveArms(0f);
@@ -183,7 +211,7 @@ public partial class ProceduralWalker : Node
         float speed = velH.Length();
 
         if (Swimming || Airborne) UpdateFloating(xf, dt, speed);
-        else UpdateSteps(xf, dt, velH, speed);
+        else UpdateSteps(xf, dt);
 
         UpdateBody(xf, dt, speed);
         var inv = xf.AffineInverse();
@@ -193,48 +221,85 @@ public partial class ProceduralWalker : Node
         _c.UpdateJoints();
     }
 
-    void UpdateSteps(Transform3D xf, float dt, Vector3 velH, float speed)
+    /// <summary>
+    /// Foulée réglée par une horloge commune. Lentement : pas à quatre temps, toujours un appui au sol.
+    /// Plus vite : trot par diagonales, puis course avec un temps de suspension. L'appui est symétrique
+    /// autour de la hanche, donc la patte ne s'étire jamais plus derrière que devant.
+    /// </summary>
+    void UpdateSteps(Transform3D xf, float dt)
     {
-        bool[] groupBusy = new bool[2];
-        foreach (var f in _feet) if (f.Stepping) groupBusy[f.Group] = true;
+        if (_feet.Count == 0) return;
+        float leg = Mathf.Max(0.12f, _feet.Average(f => f.Leg.RestDrop));
+        float pace = 0f;
+        foreach (var f in _feet)
+        {
+            var h = xf * f.HomeLocal;
+            var v = f.HomeKnown ? (h - f.LastHome) / dt : Vector3.Zero;
+            v.Y = 0;
+            if (v.Length() > 40f) v = Vector3.Zero;
+            f.HomeVel = f.HomeVel.Lerp(v, 1f - Mathf.Exp(-14f * dt));
+            f.LastHome = h; f.HomeKnown = true;
+            pace += f.HomeVel.Length() / _feet.Count;   // un demi-tour sur place compte aussi
+        }
+        bool moving = pace > 0.12f;
+        // Allure rapportée à la taille : une petite créature trotte à une vitesse où une grande marche.
+        float gait = pace / Mathf.Sqrt(9.8f * leg);
+        float trot = Mathf.SmoothStep(0.45f, 0.95f, gait), run = Mathf.SmoothStep(1.25f, 2.5f, gait);
+        float duty = Mathf.Lerp(Mathf.Lerp(0.66f, 0.54f, trot), 0.32f, run);   // part du cycle au sol
+        float half = leg * Mathf.Min(0.42f, 0.16f + 0.14f * gait) * (1f - _slant);             // demi-longueur d'appui
+        float period = Mathf.Clamp(2f * half / (Mathf.Max(pace, 0.12f) * duty), 0.16f, 1.6f);
+        float swing = 1f - duty, stance = duty * period;
+        if (moving) _phase = Mathf.PosMod(_phase + dt / period, 1f);
 
         foreach (var f in _feet)
         {
-            float len = Mathf.Max(0.15f, f.Leg.RestDrop);
-            float threshold = Mathf.Clamp(0.22f * len + speed * 0.03f, 0.06f, 0.7f);
             var home = xf * f.HomeLocal;
-            // On vise devant la position de repos, d'autant plus loin qu'on va vite.
-            var lead = speed > 0.05f ? velH / speed * Mathf.Min(threshold * 0.95f, speed * 0.22f) : Vector3.Zero;
-            var target = home + lead;
             if (f.Stepping)
             {
                 f.T += dt / f.Duration;
-                f.To = Ground(target, xf.Origin.Y);
+                float left = Mathf.Max(0f, 1f - f.T) * f.Duration;
+                var reach = f.HomeVel * (stance * 0.5f);
+                f.To = Ground(home + f.HomeVel * left + (moving ? reach.LimitLength(half * 1.1f) : Vector3.Zero), xf.Origin.Y);
                 float t = Mathf.Clamp(f.T, 0, 1);
                 float e = t * t * (3 - 2 * t);
                 var p = f.From.Lerp(f.To, e);
-                p.Y += Mathf.Sin(t * Mathf.Pi) * Mathf.Clamp(0.2f * len, 0.04f, 0.3f);
+                p.Y += Mathf.Sin(t * Mathf.Pi) * Mathf.Clamp(0.2f * leg, 0.04f, 0.3f);
+                p.Y = Mathf.Max(p.Y, Ground(p, xf.Origin.Y).Y);   // passe par-dessus une marche ou une bosse
                 f.Pos = p;
                 if (f.T >= 1f) { f.Stepping = false; f.Pos = f.To; }
                 continue;
             }
             float dist = new Vector2(f.Pos.X - home.X, f.Pos.Z - home.Z).Length();
-            if (dist > threshold * 5f) { f.Pos = Ground(home, xf.Origin.Y); continue; }   // téléportation
-            bool want = dist > threshold;
-            // À l'arrêt, on ramène doucement les pieds mal placés.
-            if (speed < 0.1f && dist > 0.04f + 0.06f * len) { f.IdleTimer += dt; if (f.IdleTimer > 0.25f) want = true; }
-            else f.IdleTimer = 0;
-            bool otherBusy = false;
-            foreach (var o in _feet) if (o.Stepping && o.Group != f.Group && o.T < 0.55f) otherBusy = true;
-            if (want && (!otherBusy || dist > threshold * 1.7f))
+            if (dist > leg * 2.5f + 0.5f) { f.Pos = Ground(home, xf.Origin.Y); continue; }   // téléportation
+            if (moving)
             {
-                f.Stepping = true; f.T = 0; f.From = f.Pos; f.IdleTimer = 0;
-                float stride = threshold * 2f;
-                f.Duration = Mathf.Clamp(0.5f * stride / Mathf.Max(speed, 0.6f), 0.08f, 0.28f);
-                f.To = Ground(target, xf.Origin.Y);
-                groupBusy[f.Group] = true;
+                f.IdleTimer = 0;
+                float ph = Mathf.PosMod(_phase - Offset(f.Leg, trot), 1f) / swing;   // 0..1 : temps de lever
+                // Rattrapage : démarrage au milieu d'un cycle, ou virage brusque.
+                bool late = f.Stretch > 0.03f && dist > half * 1.35f && !_feet.Any(o => o != f && o.Stepping);
+                if (ph < 0.6f || late) Lift(f, swing * period * (ph < 0.6f ? 1f - ph : 0.8f));
+            }
+            else
+            {
+                // À l'arrêt, les pieds mal placés reviennent un par un.
+                f.IdleTimer = dist > 0.04f + 0.06f * leg ? f.IdleTimer + dt : 0f;
+                if (f.IdleTimer > 0.2f && !_feet.Any(o => o.Stepping)) Lift(f, 0.24f);
             }
         }
+    }
+
+    static void Lift(FootState f, float duration)
+    {
+        f.Stepping = true; f.T = 0; f.From = f.Pos; f.IdleTimer = 0;
+        f.Duration = Mathf.Max(0.07f, duration);
+    }
+
+    /// <summary>Décalage d'une patte dans le cycle : du pas à quatre temps (0) au trot diagonal (1).</summary>
+    float Offset(LegRig leg, float trot)
+    {
+        bool biped = _feet.Count <= 2;
+        if (biped || !leg.Front) return leg.Left ? 0f : 0.5f;
+        return Mathf.Lerp(leg.Left ? 0.25f : 0.75f, leg.Left ? 0.5f : 1f, trot);
     }
 
     void UpdateFloating(Transform3D xf, float dt, float speed)
@@ -277,6 +342,14 @@ public partial class ProceduralWalker : Node
             float fr = Avg(f => f.Leg.Front), hd = Avg(f => !f.Leg.Front);
             float lf = Avg(f => f.Leg.Left), rt = Avg(f => !f.Leg.Left);
             targetY += Mathf.Clamp(all, -0.5f, 0.5f);
+            // Crête sous le ventre : le corps monte un peu.
+            float z0 = _feet.Min(f => f.HomeLocal.Z), z1 = _feet.Max(f => f.HomeLocal.Z), crest = 0f;
+            for (int i = 1; i <= 3 && z1 - z0 > 0.2f; i++)
+            {
+                float line = float.IsNaN(fr) || float.IsNaN(hd) ? all : Mathf.Lerp(hd, fr, i / 4f);
+                crest = Mathf.Max(crest, Ground(xf * new Vector3(0, 0, Mathf.Lerp(z0, z1, i / 4f)), oy).Y - oy - line);
+            }
+            targetY += Mathf.Min(crest, 0.25f);
             if (!float.IsNaN(fr) && !float.IsNaN(hd))
             {
                 float zf = _feet.Where(f => f.Leg.Front).Average(f => f.HomeLocal.Z);
@@ -306,8 +379,38 @@ public partial class ProceduralWalker : Node
         _pitch = Mathf.Lerp(_pitch, pitch, k);
         _roll = Mathf.Lerp(_roll, roll, k);
         var basis = new Basis(Vector3.Back, _roll) * new Basis(Vector3.Right, _pitch);
-        _c.BodyPivot.Transform = new Transform3D(basis, new Vector3(0, _bodyY, 0));
+        // Le tronc bascule autour de ses hanches : elles restent au-dessus des pieds en pente.
+        var pos = new Vector3(0, _bodyY, _bodyZ) + new Basis(Vector3.Right, PosturePitch) * _hips - basis * _hips;
+        _c.BodyPivot.Transform = new Transform3D(basis, pos - new Vector3(0, _crouch, 0));
+        // Le bassin descend quand une patte en appui serait trop courte.
+        float need = float.MinValue, low = 0f;
+        var inv = xf.AffineInverse();
+        foreach (var f in _feet)
+        {
+            f.Stretch = 0f;
+            if (f.Stepping || Swimming || Airborne) continue;
+            f.Stretch = Stretch(f.Leg, inv * f.Pos);
+            need = Mathf.Max(need, f.Stretch + _crouch);
+            // Et il remonte quand une patte serait écrasée (pied déjà sur la marche du dessus).
+            float gap = f.RestGap + 0.4f * Mathf.Max(0f, f.Leg.Length - f.RestGap);
+            low = Mathf.Max(low, -f.Stretch - gap - _crouch);
+        }
+        need = need > 0f ? Mathf.Min(need, 0.2f * _c.LegLength) : -Mathf.Min(low, 0.3f * _c.LegLength);
+        float before = _crouch;
+        _crouch = Mathf.Lerp(_crouch, need, 1f - Mathf.Exp(-(need > _crouch || need < 0f ? 40f : 7f) * dt));
+        _c.BodyPivot.Position = pos - new Vector3(0, _crouch, 0);
+        foreach (var f in _feet) if (f.Stretch > 0) f.Stretch -= _crouch - before;
         ApplyHeadLevel(_pitch);
+    }
+
+    /// <summary>De combien la hanche est trop haute pour que la patte touche « tip » (négatif : elle a du jeu).</summary>
+    float Stretch(LegRig leg, Vector3 tip)
+    {
+        var hip = PartValidator.RelativeTransform(leg.Root, _c) * leg.Upper.Position;
+        float s = leg.Scale, max = leg.Length * 0.998f;
+        var ankle = tip - Basis.FromScale(new Vector3(leg.Mirror * s, s, s)) * new Basis(Vector3.Up, leg.Yaw) * leg.TipOffset;
+        float flat = new Vector2(hip.X - ankle.X, hip.Z - ankle.Z).LengthSquared();
+        return hip.Y - ankle.Y - Mathf.Sqrt(Mathf.Max(0f, max * max - flat));
     }
 
     void UpdateSecondary(float dt, float speed)
@@ -332,11 +435,14 @@ public partial class ProceduralWalker : Node
             float len = arm.Length;
             float tipDrop = -arm.TipOffset.Y * arm.Scale;
             // Le bout du membre reste au-dessus du sol : le membre se replie s'il est trop long.
-            float drop = Mathf.Clamp(hip.Y - 0.14f - tipDrop, len * 0.4f, len * 0.94f) + tipDrop;
+            float drop = Mathf.Max(hip.Y - 0.14f - tipDrop, len * 0.4f) + tipDrop;
             float phase = _time * freq + (arm.Left == arm.Front ? 0f : Mathf.Pi);
             float swing = Mathf.Sin(phase) * len * (0.05f + 0.2f * gait);
             float fold = arm.Front ? 0.16f : -0.08f;
-            SolveLeg(arm, new Vector3(hip.X, hip.Y - drop, hip.Z + len * fold + swing));
+            // L'orientation réglée au builder tourne le bras entier : le long du corps, tendu devant, levé.
+            var reach = arm.Aim * new Vector3(0, -(len * 0.94f + tipDrop), len * fold + swing);
+            reach.Y = Mathf.Max(reach.Y, -drop);
+            SolveLeg(arm, hip + new Vector3(reach.X * arm.Mirror, reach.Y, reach.Z));
         }
     }
 
@@ -351,8 +457,8 @@ public partial class ProceduralWalker : Node
         if (w3d != null && GroundMask != 0)
         {
             var from = new Vector3(world.X, fallbackY + 1.5f, world.Z);
-            var q = PhysicsRayQueryParameters3D.Create(from, from + Vector3.Down * 4f, GroundMask);
-            var hit = w3d.DirectSpaceState.IntersectRay(q);
+            using var q = PhysicsRayQueryParameters3D.Create(from, from + Vector3.Down * 4f, GroundMask);
+            using var hit = w3d.DirectSpaceState.IntersectRay(q);
             if (hit.Count > 0) return hit["position"].AsVector3();
         }
         return new Vector3(world.X, fallbackY, world.Z);
@@ -364,8 +470,9 @@ public partial class ProceduralWalker : Node
         var rootT = PartValidator.RelativeTransform(leg.Root, _c);
         var hip = rootT * leg.Upper.Position;
         float s = leg.Scale;
-        var level = Basis.FromScale(new Vector3(leg.Mirror * s, s, s));   // repère « à plat » de la patte
-        var levelInv = Basis.FromScale(new Vector3(leg.Mirror / s, 1f / s, 1f / s));
+        // Repère « à plat » de la patte : miroir du côté droit, puis lacet choisi au builder.
+        var level = Basis.FromScale(new Vector3(leg.Mirror * s, s, s)) * new Basis(Vector3.Up, leg.Yaw);
+        var levelInv = level.Inverse();
         var ankle = tip - level * leg.TipOffset;
         var d = levelInv * (ankle - hip);
         float l1 = leg.Knee.Length(), l2 = leg.Ankle.Length();

@@ -38,7 +38,7 @@ public partial class Builder
     readonly List<Button> _swatches = new();
     readonly Dictionary<string, Button> _skinButtons = new();
     LineEdit _nameEdit;
-    Button _exploreButton, _loadButton;
+    Button _exploreButton, _walkButton, _loadButton;
     PopupMenu _loadMenu;
     List<string> _loadPaths = new();
 
@@ -70,7 +70,7 @@ public partial class Builder
         _thumbs = new PartThumbnailer { Name = "Vignettes" };
         AddChild(_thumbs);
 
-        _hint = Ui.Texte("Clic : choisir une ancre ou une pièce   ·   Clic droit + glisser : tourner   ·   Molette : zoom, ou taille sur la pièce choisie   ·   Suppr : retirer", 13, Ui.OsTerne.Lightened(0.15f));
+        _hint = Ui.Texte("Anneaux : orienter la pièce (Maj : précis)   ·   Clic droit : tourner la vue   ·   Molette : zoom ou taille   ·   Suppr : retirer   ·   R : remettre droit", 13, Ui.OsTerne.Lightened(0.15f));
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
         _hint.MouseFilter = Control.MouseFilterEnum.Ignore;
         _hint.AddThemeConstantOverride("outline_size", 5);
@@ -203,6 +203,7 @@ public partial class Builder
         _groundedBox.TooltipText = "Coché : ce membre touche le sol et sert à marcher. Décoché : il est porté, comme un bras.";
         _groundedBox.Toggled += on => SetGrounded(Selected, on);
         box.AddChild(_groundedBox);
+        BuildPosePanel(box);
 
         var scroll = new ScrollContainer
         {
@@ -276,6 +277,7 @@ public partial class Builder
             _groundedBox.Visible = limb;
             if (limb) _groundedBox.SetPressedNoSignal(Blueprint.Parts[legSlot].Grounded);
         }
+        RefreshPose();
         RefreshPieces();
     }
 
@@ -483,13 +485,13 @@ public partial class Builder
 
         // Taille de la pièce sélectionnée
         var size = Bloc("Taille", out _scaleCaption);
-        _scaleCaption.CustomMinimumSize = new Vector2(232, 0);
+        _scaleCaption.CustomMinimumSize = new Vector2(190, 0);
         _scaleCaption.ClipText = true;
         var sizeRow = new HBoxContainer();
         sizeRow.AddThemeConstantOverride("separation", 10);
         _scaleSlider = new HSlider
         {
-            CustomMinimumSize = new Vector2(170, 24), Step = ScaleStep, MinValue = 0.7, MaxValue = 1.4, Value = 1,
+            CustomMinimumSize = new Vector2(128, 24), Step = ScaleStep, MinValue = 0.7, MaxValue = 1.4, Value = 1,
             FocusMode = Control.FocusModeEnum.None, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
         };
         _scaleSlider.ValueChanged += v => SetScale((float)v);
@@ -526,11 +528,13 @@ public partial class Builder
 
         // Motif de peau
         var skin = Bloc("Peau", out _);
-        var skins = new HBoxContainer();
-        skins.AddThemeConstantOverride("separation", 4);
+        var skins = new GridContainer { Columns = 3 };
+        skins.AddThemeConstantOverride("h_separation", 4); skins.AddThemeConstantOverride("v_separation", 3);
         foreach (var name in CreatureAssembler.SkinNames)
         {
-            var b = Ui.Bouton_(CreatureAssembler.SkinLabel(name), 13);
+            var b = Ui.Bouton_(CreatureAssembler.SkinLabel(name), 12);
+            Serre(b);
+            b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.ToggleMode = true;
             string n = name;
             b.Pressed += () => SetSkin(n);
@@ -545,7 +549,7 @@ public partial class Builder
         var file = Bloc("Nom", out _);
         var fileRow = new HBoxContainer();
         fileRow.AddThemeConstantOverride("separation", 6);
-        _nameEdit = new LineEdit { CustomMinimumSize = new Vector2(150, 0), MaxLength = 24, PlaceholderText = "Chimère" };
+        _nameEdit = new LineEdit { CustomMinimumSize = new Vector2(128, 0), MaxLength = 24, PlaceholderText = "Chimère" };
         _nameEdit.AddThemeFontSizeOverride("font_size", 14);
         _nameEdit.TextChanged += t => Blueprint.Name = t;
         _nameEdit.TextSubmitted += _ => _nameEdit.ReleaseFocus();
@@ -566,25 +570,42 @@ public partial class Builder
         go.AddThemeConstantOverride("separation", 4);
         _exploreReason = Ui.Texte("", 12, Ui.Rouge.Lightened(0.2f));
         _exploreReason.HorizontalAlignment = HorizontalAlignment.Right;
-        _exploreReason.CustomMinimumSize = new Vector2(330, 0);
+        _exploreReason.CustomMinimumSize = new Vector2(310, 0);
         _exploreReason.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         go.AddChild(_exploreReason);
         _exploreButton = Ui.Bouton_("EXPLORER", 17);
         _exploreButton.AddThemeFontOverride("font", Ui.Capitales);
-        _exploreButton.CustomMinimumSize = new Vector2(200, 42);
+        _exploreButton.CustomMinimumSize = new Vector2(150, 42);
         _exploreButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
+        _walkButton = Ui.Bouton_("Tester la marche", 14);
+        _walkButton.CustomMinimumSize = new Vector2(0, 42);
+        _walkButton.Pressed += TestWalk;
         var on = Ui.Plat(Ui.TurquoiseSombre, Ui.Turquoise, 3, 8);
         var onHover = Ui.Plat(Ui.TurquoiseSombre.Lightened(0.08f), Ui.TurquoiseVif, 3, 8);
         _exploreButton.AddThemeStyleboxOverride("normal", on);
         _exploreButton.AddThemeStyleboxOverride("hover", onHover);
         _exploreButton.AddThemeColorOverride("font_color", Ui.TurquoiseVif);
         _exploreButton.Pressed += Explore;
-        go.AddChild(_exploreButton);
+        var goRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+        goRow.AddThemeConstantOverride("separation", 8);
+        goRow.AddChild(_walkButton); goRow.AddChild(_exploreButton);
+        go.AddChild(goRow);
         row.AddChild(go);
 
         _loadMenu = new PopupMenu();
         _loadMenu.IdPressed += id => { if (id >= 0 && id < _loadPaths.Count) LoadFrom(_loadPaths[(int)id]); };
         _ui.AddChild(_loadMenu);
+    }
+
+    /// <summary>Bouton bas, pour deux rangées dans la barre.</summary>
+    void Serre(Button b)
+    {
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+        {
+            var sb = (StyleBoxFlat)_ui.Theme.GetStylebox(state, "Button").Duplicate();
+            sb.ContentMarginTop = sb.ContentMarginBottom = 2; sb.ContentMarginLeft = sb.ContentMarginRight = 8;
+            b.AddThemeStyleboxOverride(state, sb);
+        }
     }
 
     /// <summary>Ouvre la liste des sauvegardes au-dessus du bouton « Charger ».</summary>
@@ -640,7 +661,8 @@ public partial class Builder
 
         var missing = Blueprint.Missing();
         bool ok = missing.Count == 0;
-        _exploreButton.Disabled = !ok;
+        _exploreButton.Disabled = !ok; _walkButton.Disabled = !ok;
+        _walkButton.TooltipText = ok ? "Piste d'essai : plat, course, bosses, pentes, marches, virage, avec un bilan chiffré" : "";
         _exploreReason.Text = ok ? "" : "Manque : " + string.Join(", ", missing.Select(m => ShortLabel(m).ToLowerInvariant()));
         _exploreButton.TooltipText = ok ? "Partir sur l'île avec cette créature" : _exploreReason.Text;
         _exploreReason.TooltipText = _exploreReason.Text;

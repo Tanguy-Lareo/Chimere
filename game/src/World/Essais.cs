@@ -35,7 +35,8 @@ public class Essais
         for (int i = 0; i < 400; i++)
         {
             float x = rng.RandfRange(-150, 150), z = rng.RandfRange(-150, 150), h = ile.HeightAt(x, z);
-            var r = espace.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(x, h + 0.5f, z), new Vector3(x, h - 3, z), 1));
+            using var q = PhysicsRayQueryParameters3D.Create(new Vector3(x, h + 0.5f, z), new Vector3(x, h - 3, z), 1);
+            using var r = espace.IntersectRay(q);
             if (r.Count == 0) { manques++; GD.Print($"[essai]   rayon sans impact en ({x:0.00}, {z:0.00}) h={h:0.00}"); continue; }
             float e = Mathf.Abs(r["position"].AsVector3().Y - h);
             if (e < 0.45f) { pire = Mathf.Max(pire, e); n++; }   // au-delà : rocher

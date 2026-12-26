@@ -177,11 +177,17 @@ JSON dans `user://creatures/<nom>.json` : une liste d'identifiants, d'ancres et 
 }
 ```
 
+Réglages facultatifs, absents quand ils sont neutres :
+
+- `"spine": [26, 24, 18, 10]` : pli de chacune des quatre vertèbres du corps, en degrés, du bassin aux épaules. Positif = redresse. Borné à ±32° par vertèbre.
+- `"rot": [tangage, lacet, roulis]` sur une pièce : orientation ajoutée à celle de l'ancre, en degrés.
+- `"on"` et `"at"` sur les yeux : pièce porteuse (`tete`, `cou` ou `corps`) et position dans son repère. Absents : yeux dans les orbites de la tête.
+
 Une pièce inconnue au chargement est ignorée avec un avertissement (la créature peut alors être invalide et renvoyée au builder).
 
 ### 4.2 Validité
 
-Une créature est jouable si elle a : un corps, une tête, une bouche et au moins une paire de membres posée au sol. Chaque paire de membres a un drapeau « posé au sol » (`grounded` dans la sauvegarde, case à cocher dans le builder) : coché, le membre touche le sol et sert à marcher, avec ou sans extrémité ; décoché, il est porté comme un bras, replié pour ne pas toucher le sol, et ne compte ni pour la portance, ni pour la vitesse, ni pour le saut. Par défaut une jambe est posée, un bras est porté. Une créature peut donc être bipède. Le builder affiche ce qui manque et bloque « Explorer » tant que ce n'est pas rempli.
+Les yeux sont une pièce à part entière, facultative : une créature peut avoir une bouche sans yeux. Une créature est jouable si elle a : un corps, une tête, une bouche et au moins une paire de membres posée au sol. Chaque paire de membres a un drapeau « posé au sol » (`grounded` dans la sauvegarde, case à cocher dans le builder) : coché, le membre touche le sol et sert à marcher, avec ou sans extrémité ; décoché, il est porté comme un bras, replié pour ne pas toucher le sol, et ne compte ni pour la portance, ni pour la vitesse, ni pour le saut. Par défaut une jambe est posée, un bras est porté. Une créature peut donc être bipède. Le builder affiche ce qui manque et bloque « Explorer » tant que ce n'est pas rempli.
 
 ### 4.3 Peau
 
@@ -229,12 +235,12 @@ Aucune animation préfabriquée. `ProceduralWalker` pilote une créature assembl
 
 1. **Mesure** : à l'assemblage, on lit dans chaque membre les longueurs `Upper`, `Lower` et la hauteur du pied.
 2. **Posture** : hauteur et tangage du corps résolus pour que les épaules soient à ≈ 90 % de la longueur des membres avant et les hanches à ≈ 90 % de celle des membres arrière. Le tangage s'ajoute à celui déjà modélisé dans le corps (semi-dressé) et est borné ; l'excédent est absorbé par le pliage des pattes. Une chimère aux pattes avant de dromadaire et arrière de crocodile se tient donc dressée de l'avant.
-3. **Pas** : chaque pied reste planté au sol ; quand le corps s'éloigne de plus d'une longueur de foulée (proportionnelle à la longueur de la patte), le pied décrit un arc vers une cible projetée en avant, posée sur le terrain par lancer de rayon. Les pattes vont par diagonales (trot) ; la cadence augmente avec la vitesse.
+3. **Pas** : une horloge de foulée commune donne à chaque patte son temps d'appui et son temps de lever. L'allure dépend de la vitesse rapportée à la longueur des pattes : pas à quatre temps, trot par diagonales, puis course avec suspension. L'appui est symétrique autour de la hanche et le pied reste planté ; au lever, il décrit un arc vers une cible projetée en avant, posée sur le terrain par lancer de rayon, en passant par-dessus le relief. Le bassin descend quand une patte serait trop courte ; en pente, le tronc bascule autour des hanches. Avec une seule paire posée, les pieds se placent sous le centre de masse.
 4. **IK** : deux os analytique (`Upper`, `Lower`) dans le plan de la patte, pied gardé à plat sur la pente.
 5. **Secondaire** : oscillation verticale et roulis du tronc, cou et tête légèrement stabilisés, queue qui balance (`Seg1..3`), mâchoire qui s'ouvre en mangeant.
 6. **Nage** : au-delà d'une profondeur relative à la hauteur du corps, la créature flotte, les pattes pagayent.
 
-Recette : la scène `src/Dev/WalkTest` fait marcher les 4 animaux purs et au moins 6 chimères mélangées sur terrain accidenté ; aucun pied ne flotte ni ne traverse le sol de plus de 5 cm à l'arrêt ; pas de patte retournée.
+Recette : le banc `scenes/Banc.tscn` fait courir les 4 animaux purs, 7 créatures d'exemple (bipèdes, dos voûté, pattes écartées…) et des chimères tirées au sort sur sept épreuves : plat au pas, plat en course, bosses, montée et descente à 18°, marches de 15 cm, virage serré. Seuils par épreuve : pieds en appui à plus de 5 cm du sol au plus 8 % du temps, pied enfoncé de 8 cm au plus, glissement de 8 cm par mètre au plus, ventre enfoncé de 3 cm au plus, et au pas, jamais plus de 15 % du temps toutes pattes en l'air. Le banc sort en erreur au premier défaut.
 
 ## 6. Builder
 
@@ -245,6 +251,13 @@ Scène sombre (atelier / socle dans la brume), créature au centre, caméra orbi
 - **Droite** : stats en barres, mises à jour en direct, avec le delta par rapport à avant la dernière pose ; poids / portance et alerte de surcharge ; régime et capacités ; liste de ce qui manque pour être jouable.
 - **Bas** : taille de la pièce sélectionnée (curseur + %), teinte, motif de peau, nom, `Sauvegarder`, `Charger`, `Explorer`.
 - Boutons rapides : charger un animal pur (4 préréglages) et « chimère au hasard ».
+
+**Réglages à la souris sur la créature :**
+
+- **Anneaux** : trois anneaux entourent la pièce sélectionnée (rouge = incliner, vert = tourner, bleu = pencher). Pas de 5°, 1° avec Maj. `R` ou « Remettre droit » annule.
+- **Colonne** : corps sélectionné, quatre vertèbres se tirent à la souris. Boutons « Voûté », « Droit », « Dressé » ; ce dernier décoche « Posé au sol » à l'avant si l'arrière est posé.
+- **Yeux** : ils se glissent sur la tête, le cou ou le corps ; près de l'axe, ils deviennent un œil unique.
+- **Tester la marche** : envoie la créature en cours sur le banc d'essai (§5), avec un bilan, puis retour au builder.
 
 Changer de corps conserve les pièces posées (les slots sont les mêmes sur tous les corps).
 
