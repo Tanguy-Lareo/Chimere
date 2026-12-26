@@ -1,0 +1,180 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace Chimere.World;
+
+/// <summary>Une petite bête vivante : rongeur de la prairie ou poisson du marais.</summary>
+public class Animal
+{
+    public string Aliment;
+    public Node3D Noeud;
+    public Vector3 Pos;
+    public float Cap, Vitesse, Peur, Souffle = 1f, Phase, Minuterie, Absent, Ech = 1f;
+}
+
+/// <summary>Proies et poissons : errance, fuite à l'approche, essoufflement. Aucun combat ni prédateur (hors POC).</summary>
+public partial class Faune : Node3D
+{
+    public readonly List<Animal> Betes = new();
+    Monde _m;
+    Ile _ile;
+    readonly Random _rng = new(5);
+
+    float R(float a, float b) => a + (float)_rng.NextDouble() * (b - a);
+
+    public void Peuple(Monde m)
+    {
+        _m = m; _ile = m.Ile;
+        var solide = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/solide.gdshader") };
+        solide.SetShaderParameter("humidite", 0f);
+        var rongeur = Rongeur().Maillage(solide);
+        var poisson = Poisson().Maillage(solide);
+        // Vue sous l'eau (capacité « eau_trouble ») : silhouette pâle à travers la surface noire.
+        bool voit = m.Joueur.Bete?.Stats.Has("eau_trouble") ?? false;
+        var lueur = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.42f, 0.56f, 0.55f, 0.42f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha, NoDepthTest = true, RenderPriority = 6,
+        };
+        for (int i = 0; i < 20; i++) Ajoute("proie", rongeur, R(0.85f, 1.25f), null);
+        for (int i = 0; i < 18; i++) Ajoute("poisson", poisson, R(0.8f, 1.35f), voit ? lueur : null);
+    }
+
+    void Ajoute(string aliment, Mesh mesh, float ech, Material lueur)
+    {
+        var n = new MeshInstance3D { Mesh = mesh, VisibilityRangeEnd = 90f };
+        AddChild(n);
+        if (lueur != null) n.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = lueur, VisibilityRangeEnd = 45f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        var a = new Animal { Aliment = aliment, Noeud = n, Ech = ech, Phase = R(0, 6) };
+        Renait(a);
+        Betes.Add(a);
+    }
+
+    bool Habitable(Animal a, float x, float z)
+    {
+        float h = _ile.HeightAt(x, z);
+        if (a.Aliment == "poisson") return h < -0.75f && x * x + z * z < 155 * 155;
+        return h > 0.35f && x * x + z * z < 168 * 168 && _ile.NormalAt(x, z).Y > 0.8f;
+    }
+
+    void Renait(Animal a)
+    {
+        var j = _m.Joueur.GlobalPosition;
+        for (int i = 0; i < 400; i++)
+        {
+            float x, z;
+            if (a.Aliment == "poisson") { x = Ile.CentreMarais.X + R(-60, 60); z = Ile.CentreMarais.Y + R(-60, 60); }
+            else { x = R(-75, 75); z = R(-50, 140); }
+            if (!Habitable(a, x, z) || (a.Aliment == "proie" && _ile.ZoneAt(x, z) != Zone.Prairie)) continue;
+            if (new Vector2(x - j.X, z - j.Z).Length() < 18f) continue;
+            a.Pos = new Vector3(x, 0, z);
+            break;
+        }
+        a.Cap = R(0, Mathf.Tau); a.Souffle = 1; a.Peur = 0; a.Vitesse = 0; a.Absent = 0;
+        a.Noeud.Visible = true;
+    }
+
+    /// <summary>L'animal est mangé ; un autre reparaîtra plus loin.</summary>
+    public void Mange(Animal a) { a.Absent = R(50, 90); a.Noeud.Visible = false; }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        float dt = (float)delta;
+        var j = _m.Joueur.GlobalPosition;
+        foreach (var a in Betes)
+        {
+            if (a.Absent > 0) { a.Absent -= dt; if (a.Absent <= 0) Renait(a); continue; }
+            bool poisson = a.Aliment == "poisson";
+            var d = new Vector2(a.Pos.X - j.X, a.Pos.Z - j.Z);
+            float dist = d.Length();
+            // La lueur traverse le décor : on ne l'allume que lorsque la bête a les pattes dans l'eau.
+            if (a.Noeud.GetChildCount() > 0) ((Node3D)a.Noeud.GetChild(0)).Visible = dist < 32f && _m.Joueur.ProfondeurEau > 0.1f;
+            if (dist > 130f) continue;
+            // Une approche lente se remarque de plus près qu'une charge.
+            float alerte = (poisson ? 3.2f : 5f) + _m.Joueur.VitesseSol * (poisson ? 0.8f : 1.25f);
+            if (dist < alerte) a.Peur = poisson ? 1.4f : 2.6f;
+            a.Peur -= dt; a.Minuterie -= dt;
+            float vmax;
+            if (a.Peur > 0)
+            {
+                float fuite = Mathf.Atan2(d.X, d.Y) + Mathf.Sin(a.Phase * 1.7f) * 0.55f;
+                a.Cap = Mathf.LerpAngle(a.Cap, fuite, 1f - Mathf.Exp(-6f * dt));
+                a.Souffle = Mathf.Max(0, a.Souffle - dt / (poisson ? 3.5f : 6f));
+                // À bout de souffle, la proie devient rattrapable même par une bête moyenne.
+                vmax = poisson ? Mathf.Lerp(1.3f, 3.4f, a.Souffle) : Mathf.Lerp(2.9f, 6.6f, a.Souffle);
+            }
+            else
+            {
+                a.Souffle = Mathf.Min(1, a.Souffle + dt / 10f);
+                if (a.Minuterie <= 0) { a.Minuterie = R(1.5f, 5f); a.Cap += R(-1.4f, 1.4f); a.Vitesse = 0; }
+                vmax = poisson ? 0.55f : (Mathf.Sin(a.Phase * 0.37f) > 0.25f ? 0.9f : 0f);
+            }
+            a.Vitesse = Mathf.MoveToward(a.Vitesse, vmax, (poisson ? 7f : 16f) * dt);
+            for (int k = 0; k < 7; k++)
+            {
+                float c = a.Cap + (k + 1) / 2 * (k % 2 == 0 ? 0.5f : -0.5f);
+                float ax = a.Pos.X + Mathf.Sin(c) * 1.1f, az = a.Pos.Z + Mathf.Cos(c) * 1.1f;
+                if (!Habitable(a, ax, az)) continue;
+                a.Cap = c;
+                a.Pos += new Vector3(Mathf.Sin(c), 0, Mathf.Cos(c)) * a.Vitesse * dt;
+                break;
+            }
+            a.Phase += dt * (1f + a.Vitesse * (poisson ? 3f : 1.6f));
+
+            float y, tang = 0, lacet = 0;
+            if (poisson) { y = -0.17f * a.Ech + Mathf.Sin(a.Phase * 0.5f) * 0.04f; lacet = Mathf.Sin(a.Phase * 2f) * 0.22f; }
+            else
+            {
+                float bond = a.Vitesse > 0.2f ? Mathf.Abs(Mathf.Sin(a.Phase * 1.5f)) : 0;
+                y = _ile.HeightAt(a.Pos.X, a.Pos.Z) + bond * (0.05f + a.Vitesse * 0.035f);
+                tang = a.Vitesse > 0.2f ? -Mathf.Cos(a.Phase * 1.5f * 2f) * 0.18f : 0;
+            }
+            a.Pos.Y = y;
+            a.Noeud.Transform = new Transform3D(new Basis(Vector3.Up, a.Cap + lacet) * new Basis(Vector3.Right, tang), a.Pos).ScaledLocal(Vector3.One * a.Ech);
+        }
+    }
+
+    // ---------- Maillages (tête vers +Z) ----------
+
+    static void Bloc(Facettes f, Random rng, Color c, params Vector3[] demi)
+    {
+        var p = new List<Vector3>();
+        foreach (var q in demi) { p.Add(q); if (Mathf.Abs(q.X) > 0.001f) p.Add(new Vector3(-q.X, q.Y, q.Z)); }
+        f.Enveloppe(p, (_, n) => Facettes.Nuance(c, (0.85f + 0.3f * (float)rng.NextDouble()) * (0.85f + 0.25f * n.Y)));
+    }
+
+    /// <summary>Rongeur maigre au dos voûté, longues oreilles rabattues.</summary>
+    static Facettes Rongeur()
+    {
+        var rng = new Random(2);
+        var f = new Facettes();
+        var poil = new Color(0.215f, 0.18f, 0.15f);
+        Bloc(f, rng, poil, new(0.075f, 0.12f, -0.20f), new(0.095f, 0.20f, -0.13f), new(0.05f, 0.33f, -0.09f), new(0.08f, 0.14f, 0.06f), new(0.045f, 0.27f, 0.07f), new(0.05f, 0.18f, 0.17f), new(0f, 0.36f, -0.06f), new(0f, 0.24f, -0.25f));
+        Bloc(f, rng, Facettes.Nuance(poil, 1.1f), new(0.045f, 0.21f, 0.13f), new(0.052f, 0.29f, 0.17f), new(0.045f, 0.24f, 0.24f), new(0.015f, 0.21f, 0.33f), new(0.02f, 0.25f, 0.32f), new(0.02f, 0.33f, 0.19f));
+        Bloc(f, rng, new Color(0.03f, 0.028f, 0.025f), new(0.049f, 0.262f, 0.245f), new(0.049f, 0.282f, 0.23f), new(0.03f, 0.27f, 0.27f), new(0.04f, 0.285f, 0.255f));
+        for (int c = -1; c <= 1; c += 2)
+        {
+            f.Tube(new[] { new Vector3(c * 0.03f, 0.31f, 0.17f), new Vector3(c * 0.05f, 0.39f, 0.10f), new Vector3(c * 0.06f, 0.42f, 0.0f) }, new[] { 0.014f, 0.022f, 0f }, 4, Facettes.Nuance(poil, 0.8f), rng);
+            f.Tube(new[] { new Vector3(c * 0.07f, 0.17f, -0.13f), new Vector3(c * 0.09f, 0.09f, -0.05f), new Vector3(c * 0.085f, 0.035f, -0.16f), new Vector3(c * 0.085f, 0.0f, -0.03f) }, new[] { 0.055f, 0.034f, 0.017f, 0f }, 4, Facettes.Nuance(poil, 0.85f), rng);
+            f.Tube(new[] { new Vector3(c * 0.045f, 0.16f, 0.11f), new Vector3(c * 0.05f, 0.08f, 0.13f), new Vector3(c * 0.05f, 0f, 0.15f) }, new[] { 0.026f, 0.014f, 0.006f }, 4, Facettes.Nuance(poil, 0.85f), rng);
+        }
+        f.Tube(new[] { new Vector3(0, 0.22f, -0.23f), new Vector3(0.02f, 0.17f, -0.36f), new Vector3(-0.02f, 0.13f, -0.50f) }, new[] { 0.018f, 0.011f, 0f }, 3, Facettes.Nuance(poil, 0.7f), rng);
+        return f;
+    }
+
+    /// <summary>Poisson sombre et trapu ; la dorsale fend la surface.</summary>
+    static Facettes Poisson()
+    {
+        var rng = new Random(4);
+        var f = new Facettes();
+        var c = new Color(0.17f, 0.18f, 0.175f);
+        Bloc(f, rng, c, new(0f, 0.13f, 0.02f), new(0.07f, 0.03f, 0.08f), new(0.06f, -0.06f, 0.05f), new(0f, -0.13f, 0.02f), new(0.03f, 0.02f, 0.30f), new(0f, -0.04f, 0.33f), new(0.015f, 0.02f, -0.30f), new(0.04f, 0.07f, -0.10f), new(0f, -0.07f, -0.18f));
+        void Nageoire(Vector3 a, Vector3 b, Vector3 d) { f.Tri(a, b, d, Facettes.Nuance(c, 0.8f)); f.Tri(a, d, b, Facettes.Nuance(c, 0.7f)); }
+        Nageoire(new(0, 0.10f, 0.10f), new(0, 0.29f, -0.07f), new(0, 0.08f, -0.14f));
+        Nageoire(new(0, 0.01f, -0.27f), new(0, 0.19f, -0.47f), new(0, 0.0f, -0.38f));
+        Nageoire(new(0, 0.01f, -0.27f), new(0, 0.0f, -0.38f), new(0, -0.17f, -0.46f));
+        for (int s = -1; s <= 1; s += 2) Nageoire(new(s * 0.05f, -0.04f, 0.14f), new(s * 0.20f, -0.10f, 0.02f), new(s * 0.05f, -0.06f, 0.03f));
+        return f;
+    }
+}

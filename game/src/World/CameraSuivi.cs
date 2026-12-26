@@ -1,0 +1,65 @@
+using Godot;
+
+namespace Chimere.World;
+
+/// <summary>Caméra troisième personne : orbite à la souris, molette = distance, évite terrain et rochers.</summary>
+public partial class CameraSuivi : Camera3D
+{
+    public Joueur Cible;
+    public Ile Ile;
+    /// <summary>Faux : caméra posée à la main (captures).</summary>
+    public bool Suit = true;
+    public float Lacet = 0.35f, Tangage = 0.14f, Distance = 5.5f;
+    float _dist, _distMin = 2f, _distMax = 14f, _lacet, _tangage;
+    Vector3 _pivot;
+    bool _init;
+
+    public void Cadre(Joueur j, Ile ile)
+    {
+        Cible = j; Ile = ile;
+        Fov = 58; Near = 0.08f; Far = 1400f;
+        float gabarit = Mathf.Max(j.Longueur, j.Sommet * 1.15f);
+        Distance = _dist = Mathf.Clamp(gabarit * 1.3f + 1.6f, 3.2f, 9f);
+        _distMin = Mathf.Max(1.4f, gabarit * 0.8f); _distMax = Distance * 2.4f;
+        _init = false;
+    }
+
+    public void Souris(Vector2 rel)
+    {
+        Lacet -= rel.X * 0.0026f;
+        Tangage = Mathf.Clamp(Tangage + rel.Y * 0.0022f, -0.35f, 1.25f);
+    }
+
+    public void Molette(float pas) => Distance = Mathf.Clamp(Distance * Mathf.Pow(1.12f, pas), _distMin, _distMax);
+
+    /// <summary>Vecteurs avant et droite de la caméra dans le plan du sol.</summary>
+    public (Vector3 avant, Vector3 droite) Plan()
+    {
+        var a = new Vector3(-Mathf.Sin(Lacet), 0, -Mathf.Cos(Lacet));
+        return (a, new Vector3(-a.Z, 0, a.X));
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!Suit || Cible == null) return;
+        float dt = (float)delta;
+        var but = Cible.PositionAffichee + Vector3.Up * Mathf.Max(Cible.HauteurCorps * 1.18f, 0.55f);
+        if (!_init) { _pivot = but; _lacet = Lacet; _tangage = Tangage; _init = true; }
+        float kx = 1f - Mathf.Exp(-11f * dt), ky = 1f - Mathf.Exp(-6f * dt), kr = 1f - Mathf.Exp(-24f * dt);
+        _pivot = new Vector3(Mathf.Lerp(_pivot.X, but.X, kx), Mathf.Lerp(_pivot.Y, but.Y, ky), Mathf.Lerp(_pivot.Z, but.Z, kx));
+        _lacet = Mathf.LerpAngle(_lacet, Lacet, kr); _tangage = Mathf.Lerp(_tangage, Tangage, kr);
+        var dir = new Vector3(Mathf.Sin(_lacet) * Mathf.Cos(_tangage), Mathf.Sin(_tangage), Mathf.Cos(_lacet) * Mathf.Cos(_tangage));
+
+        // Recul libre : rochers par lancer de rayon ; se rapproche vite, s'éloigne doucement.
+        float d = Distance;
+        var q = PhysicsRayQueryParameters3D.Create(_pivot, _pivot + dir * (Distance + 0.35f), 1);
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(q);
+        if (hit.Count > 0) d = Mathf.Max(0.9f, _pivot.DistanceTo(hit["position"].AsVector3()) - 0.35f);
+        _dist = d < _dist ? Mathf.Lerp(_dist, d, 1f - Mathf.Exp(-18f * dt)) : Mathf.Lerp(_dist, d, 1f - Mathf.Exp(-3.5f * dt));
+        var p = _pivot + dir * _dist;
+        float min = Mathf.Max(Ile.HeightAt(p.X, p.Z), Ile.NiveauEau) + 0.38f;
+        if (p.Y < min) p.Y = min;
+        GlobalPosition = p;
+        LookAt(_pivot + Vector3.Up * _dist * 0.07f, Vector3.Up);
+    }
+}
