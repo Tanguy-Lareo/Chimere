@@ -7,17 +7,34 @@ public static class Slots
 {
     public const string Corps = "corps", Cou = "cou", Tete = "tete", Bouche = "bouche", Yeux = "yeux",
         Oreilles = "oreilles", Avant = "avant", Arriere = "arriere", Queue = "queue", Dos = "dos",
-        PiedAvant = "pied_avant", PiedArriere = "pied_arriere";
+        PiedAvant = "pied_avant", PiedArriere = "pied_arriere",
+        Accessoires = "accessoires";
 
     /// <summary>Pseudo-slot signalé manquant quand aucune paire de membres ne touche le sol.</summary>
     public const string Appui = "appui";
 
     /// <summary>Ordre d'affichage et d'assemblage (parents avant enfants).</summary>
-    public static readonly string[] All = { Corps, Cou, Tete, Bouche, Yeux, Oreilles, Avant, PiedAvant, Arriere, PiedArriere, Queue, Dos };
+    public static readonly string[] All = { Corps, Cou, Tete, Bouche, Yeux, Oreilles, Avant, PiedAvant, Arriere, PiedArriere, Queue, Dos, Accessoires };
 
     public static readonly string[] Required = { Corps, Tete, Bouche };
 
-    public static bool IsPaired(string slot) => slot is Yeux or Oreilles or Avant or Arriere or PiedAvant or PiedArriere;
+    /// <summary>
+    /// Détails : posés librement sur la créature, autant de fois qu'on veut. Le premier d'une catégorie a pour
+    /// clé le slot lui-même (« oreilles »), les suivants « oreilles#2 », « oreilles#3 »…
+    /// </summary>
+    public static readonly string[] Details = { Yeux, Oreilles, Accessoires };
+    public const int MaxDetails = 24;
+
+    public static bool IsDetail(string key) => Base(key) is Yeux or Oreilles or Accessoires;
+
+    /// <summary>Slot d'une clé de pièce : « oreilles#2 » → « oreilles ».</summary>
+    public static string Base(string key)
+    {
+        int i = key?.IndexOf('#') ?? -1;
+        return i < 0 ? key : key[..i];
+    }
+
+    public static bool IsPaired(string slot) => Base(slot) is Yeux or Oreilles or Accessoires or Avant or Arriere or PiedAvant or PiedArriere;
 
     public static bool IsLeg(string slot) => slot is Avant or Arriere;
 
@@ -33,13 +50,13 @@ public static class Slots
         PartType.Corps => Corps, PartType.Cou => Cou, PartType.Tete => Tete, PartType.Bouche => Bouche,
         PartType.Yeux => Yeux, PartType.Oreilles => Oreilles, PartType.MembreAvant => Avant,
         PartType.MembreArriere => Arriere, PartType.Queue => Queue, PartType.Dos => Dos,
-        PartType.PiedAvant => PiedAvant, PartType.PiedArriere => PiedArriere, _ => "",
+        PartType.PiedAvant => PiedAvant, PartType.PiedArriere => PiedArriere, PartType.Accessoire => Accessoires, _ => "",
     };
 
-    public static string Label(string slot) => slot switch
+    public static string Label(string slot) => Base(slot) switch
     {
         Corps => "Corps", Cou => "Cou", Tete => "Tête", Bouche => "Bouche", Yeux => "Yeux",
-        Oreilles => "Oreilles", Avant => "Membres avant", Arriere => "Membres arrière",
+        Oreilles => "Oreilles / cornes", Accessoires => "Accessoires", Avant => "Membres avant", Arriere => "Membres arrière",
         Queue => "Queue", Dos => "Dos", PiedAvant => "Extrémités avant", PiedArriere => "Extrémités arrière",
         Appui => "une paire de membres posée au sol", _ => slot,
     };

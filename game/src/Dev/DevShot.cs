@@ -25,6 +25,29 @@ public partial class DevShot : Node3D
     float[] _times = { 0.5f };
     bool _move;
 
+    /// <summary>Temps d'assemblage de chaque créature type, avec et sans fusion des raccords.</summary>
+    void Chrono()
+    {
+        const int n = 8;
+        float total = 0;
+        foreach (var nom in Exemples.Noms.Append("image07"))
+        {
+            var bp = Exemples.Get(nom);
+            float Mesure(bool fuse)
+            {
+                CreatureAssembler.Build(bp, true, fuse).Free();   // la première fois lit les maillages
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < n; i++) CreatureAssembler.Build(bp, true, fuse).Free();
+                return (float)sw.Elapsed.TotalMilliseconds / n;
+            }
+            float f = Mesure(true), g = Mesure(false);
+            total += f;
+            GD.Print($"[chrono] {nom,-18} {f,6:0.0} ms   geste {g,5:0.0} ms");
+        }
+        GD.Print($"[chrono] moyenne {total / (Exemples.Noms.Length + 1):0.0} ms");
+        GetTree().Quit();
+    }
+
     static float Bumps(float x, float z) => 0.16f * Mathf.Sin(x * 0.9f + 0.5f) * Mathf.Sin(z * 0.7f) + 0.07f * Mathf.Sin(z * 2.1f + x);
 
     public override void _Ready()
@@ -40,6 +63,7 @@ public partial class DevShot : Node3D
             if (a.StartsWith("--seul=")) _only = a[7..];
             if (a.StartsWith("--focus=")) _focus = int.Parse(a[8..]);
         }
+        if (_mode == "chrono") { Chrono(); return; }
         var env = new Environment
         {
             BackgroundMode = Environment.BGMode.Color, BackgroundColor = new Color(0.17f, 0.18f, 0.2f),
@@ -86,7 +110,7 @@ public partial class DevShot : Node3D
             bps.Add(d);
         }
         if (_mode is "poses" or "posesmarche") foreach (var n in Exemples.Noms.Skip(4)) bps.Add(Exemples.Get(n));
-        if (_mode == "portrait") { foreach (var a in animals) bps.Add(CreatureBlueprint.Pure(a)); bps.Add(Exemples.Get("image07"));
+        if (_mode == "portrait") { foreach (var a in animals) bps.Add(CreatureBlueprint.Pure(a)); foreach (var x in new[] { "image07", "cornu", "herisse" }) bps.Add(Exemples.Get(x));
             if (_only != null) bps = _only.Split(',').Select(i => bps[int.Parse(i)]).ToList(); }
         if (_mode == "legs")   // tous les corps × toutes les pattes
             foreach (var body in animals) foreach (var legs in animals)

@@ -12,8 +12,8 @@ import struct
 import sys
 
 TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos"]
-ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze"]
-BUDGET = {"corps": 1100, "tete": 1500, "cou": 900, "avant": 1000, "arriere": 1000, "queue": 900, "bouche": 800, "dos": 700}
+ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "ornements"]
+BUDGET = {"corps": 500, "tete": 800, "cou": 700, "avant": 700, "arriere": 700, "queue": 600, "bouche": 450, "dos": 650}
 EMPTY_PIECES = {"chimpanze_queue"}
 REQUIRED = {
     "corps": ["Anchor_cou", "Anchor_queue", "Anchor_dos", "Anchor_avant_L", "Anchor_arriere_L"],
@@ -135,6 +135,14 @@ def check_all(parts_dir, animals=ANIMALS, verbose=True):
     report = {}
     count = 0
     for a in animals:
+        if a == "ornements":
+            for name in sorted(f[:-4] for f in os.listdir(os.path.join(parts_dir, a)) if f.endswith(".glb")):
+                count += 1
+                errs = check(os.path.join(parts_dir, a, name + ".glb"), "oreilles" if name.startswith("corne") else "accessoires", report)
+                if errs:
+                    ok = False
+                    print("[ERREUR] %s : %s" % (name, " ; ".join(errs)))
+            continue
         for t in TYPES:
             pid = "%s_%s" % (a, t)
             path = os.path.join(parts_dir, a, pid + ".glb")

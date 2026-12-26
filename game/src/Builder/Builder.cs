@@ -73,7 +73,7 @@ public partial class Builder : Node3D
     // ------------------------------------------------------------------ actions
     public void SelectSlot(string slot)
     {
-        if (slot != null && Array.IndexOf(Slots.All, slot) < 0) slot = null;
+        if (slot != null && Array.IndexOf(Slots.All, Slots.Base(slot)) < 0) slot = null;
         Selected = slot;
         ApplyHighlight();
         RefreshAll();
@@ -86,6 +86,7 @@ public partial class Builder : Node3D
     {
         var def = PartRegistry.Get(id);
         if (slot == null || def == null || !def.Accepts(slot)) return;
+        if (Slots.IsDetail(slot) && !Blueprint.Parts.ContainsKey(slot)) { AddDetail(id); return; }
         Change(null, () =>
         {
             bool had = Blueprint.Parts.TryGetValue(slot, out var old);
@@ -93,7 +94,6 @@ public partial class Builder : Node3D
             // La nouvelle pièce reprend l'échelle, l'orientation et la place de l'ancienne.
             var entry = had ? old.Clone() : new PartEntry();
             entry.Id = id; entry.Scale = Mathf.Clamp(scale, def.MinScale, def.MaxScale);
-            if (slot == Slots.Yeux && !had && Blueprint.Def(Slots.Tete) == null) { entry.Host = Slots.Corps; entry.Pos = new Vector3(0.2f, 0.1f, 0.7f); }
             if (Slots.IsLeg(slot))
             {
                 // Une jambe se pose au sol, un bras se porte ; la case « Posé au sol » permet de changer.
@@ -121,6 +121,8 @@ public partial class Builder : Node3D
     public void RemovePart(string slot)
     {
         if (!CanRemove(slot)) return;
+        // Un détail retiré laisse la main au suivant de sa catégorie.
+        if (Selected == slot && Slots.IsDetail(slot)) Selected = Blueprint.DetailKeys(Slots.Base(slot)).FirstOrDefault(k => k != slot) ?? Slots.Base(slot);
         Change(null, () =>
         {
             Blueprint.Parts.Remove(slot);
@@ -192,6 +194,8 @@ public partial class Builder : Node3D
     /// <summary>Remplace toute la créature (préréglage, hasard, chargement).</summary>
     public void SetBlueprint(CreatureBlueprint bp)
     {
+        // Le détail numéroté qui était choisi n'existe peut-être pas dans la nouvelle créature.
+        if (Selected != null && !bp.Parts.ContainsKey(Selected)) Selected = Slots.Base(Selected);
         Change(null, () => Blueprint = bp);
     }
 
@@ -342,7 +346,7 @@ public partial class Builder : Node3D
     {
         if (Creature == null) return null;
         string best = null; float bestArea = float.MaxValue;
-        foreach (var slot in Slots.All)
+        foreach (var slot in Blueprint.Keys())
             foreach (var r in PartScreenRects(slot))
             {
                 var g = r.Grow(slot == Slots.Corps ? 0 : 5);
@@ -375,6 +379,7 @@ public partial class Builder : Node3D
         {
             case Key.Delete or Key.Backspace: RemovePart(Selected); break;
             case Key.Escape: SelectSlot(null); break;
+            case Key.D when k.CtrlPressed: DuplicateDetail(); break;
             case Key.R: ResetPose(Selected); break;
             case Key.Plus or Key.KpAdd or Key.Equal: NudgeScale(1); break;
             case Key.Minus or Key.KpSubtract: NudgeScale(-1); break;

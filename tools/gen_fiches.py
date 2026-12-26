@@ -9,7 +9,7 @@ import os
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game", "parts")
 TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos",
-         "pied_avant", "pied_arriere"]
+         "pied_avant", "pied_arriere", "accessoires"]
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
@@ -29,7 +29,7 @@ NAMES = {
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
 }
-SCALE = {"yeux": (0.6, 3.0), "oreilles": (0.6, 1.6)}
+SCALE = {"yeux": (0.6, 3.0), "oreilles": (0.6, 2.5), "accessoires": (0.5, 2.5)}
 
 # animal -> type -> (poids kg, stats, capacités, extra)
 P = {
@@ -91,9 +91,44 @@ P = {
     },
 }
 
+# Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.
+ORNEMENTS = {
+    "corne_belier": ("oreilles", "Corne de bélier", 2.2, {"resistance": 1.5}, "corne"),
+    "corne_taureau": ("oreilles", "Corne de taureau", 1.6, {"resistance": 1}, "corne"),
+    "corne_bouc": ("oreilles", "Corne de bouquetin", 1.5, {"resistance": 1}, "corne"),
+    "corne_rhino": ("oreilles", "Corne de rhinocéros", 2.0, {"resistance": 1.5}, "corne"),
+    "corne_spirale": ("oreilles", "Corne vrillée", 1.0, {"resistance": 0.5}, "corne"),
+    "corne_bois": ("oreilles", "Bois mort", 1.2, {"resistance": 0.5}, "corne"),
+    "acc_epine": ("accessoires", "Épine", 0.4, {"resistance": 0.5}, ""),
+    "acc_plaque": ("accessoires", "Plaque osseuse", 1.2, {"resistance": 1}, ""),
+    "acc_defense": ("accessoires", "Défense", 0.8, {"resistance": 0.5}, ""),
+    "acc_voile": ("accessoires", "Aileron", 0.4, {"nage": 0.5}, ""),
+    "acc_crins": ("accessoires", "Touffe de crins", 0.1, {}, ""),
+    "acc_bubons": ("accessoires", "Bubons", 0.3, {"resistance": 0.5}, ""),
+}
+
 
 def psa(items):
     return "PackedStringArray(" + ", ".join(f'"{i}"' for i in items) + ")"
+
+
+def fiche(path, pid, name, animal, t, glb, scale, weight, stats, caps=(), diet=(), posture=0, category=""):
+    """Écrit une fiche .tres ; glb : chemin res:// du modèle, ou None."""
+    lines = [f'[gd_resource type="Resource" script_class="PartDef" load_steps={3 if glb else 2} format=3]\n',
+             '[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]']
+    if glb:
+        lines.append(f'[ext_resource type="PackedScene" path="{glb}" id="2"]')
+    lines += ["\n[resource]", 'script = ExtResource("1")', f'Id = "{pid}"', f'DisplayName = "{name}"',
+              f'Animal = "{animal}"', f"Type = {TYPES.index(t)}"]
+    if glb:
+        lines.append('Model = ExtResource("2")')
+    lines += [f"AcceptedAnchors = {psa(ACCEPT.get(t, [t]))}", f"MinScale = {scale[0]}", f"MaxScale = {scale[1]}",
+              f"Weight = {float(weight)}", "Stats = {" + ", ".join(f'"{k}": {float(v)}' for k, v in stats.items()) + "}",
+              f"Capabilities = {psa(caps)}", f"Diet = {psa(diet)}", f"Posture = {posture}"]
+    if category:
+        lines.append(f'Category = "{category}"')
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
 
 
 def main():
@@ -103,43 +138,20 @@ def main():
         for t, (weight, stats, caps, extra) in parts.items():
             pid = f"{animal}_{t}"
             model = f"{animal}_{MODEL_OF.get(t, t)}"
-            glb = os.path.join(ROOT, animal, model + ".glb")
-            has_model = os.path.exists(glb) and not extra.get("empty")
-            if not has_model and not extra.get("empty"):
+            empty = extra.get("empty")
+            has_model = os.path.exists(os.path.join(ROOT, animal, model + ".glb")) and not empty
+            if not has_model and not empty:
                 print(f"  (pas de modèle pour {pid}, fiche ignorée)")
                 continue
-            lines = []
-            steps = 3 if has_model else 2
-            lines.append(f'[gd_resource type="Resource" script_class="PartDef" load_steps={steps} format=3]\n')
-            lines.append('[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]')
-            if has_model:
-                lines.append(f'[ext_resource type="PackedScene" path="res://parts/{animal}/{model}.glb" id="2"]')
-            lines.append("\n[resource]")
-            lines.append('script = ExtResource("1")')
-            lines.append(f'Id = "{pid}"')
-            name = f"{TYPE_LABEL.get(t, t)} de {ANIMAL_LABEL[animal]}"
-            category, name = NAMES.get((animal, t), ("", name))
-            if extra.get("empty"):
-                name = "Aucune queue"
-            lines.append(f'DisplayName = "{name}"')
-            lines.append(f'Animal = "{animal}"')
-            lines.append(f"Type = {TYPES.index(t)}")
-            if has_model:
-                lines.append('Model = ExtResource("2")')
-            lines.append(f"AcceptedAnchors = {psa(ACCEPT.get(t, [t]))}")
-            lo, hi = SCALE.get(t, (0.7, 1.4))
-            lines.append(f"MinScale = {lo}")
-            lines.append(f"MaxScale = {hi}")
-            lines.append(f"Weight = {float(weight)}")
-            lines.append("Stats = {" + ", ".join(f'"{k}": {float(v)}' for k, v in stats.items()) + "}")
-            lines.append(f"Capabilities = {psa(caps)}")
-            lines.append(f"Diet = {psa(extra.get('diet', []))}")
-            lines.append(f"Posture = {extra.get('posture', 0)}")
-            if category:
-                lines.append(f'Category = "{category}"')
-            with open(os.path.join(ROOT, animal, pid + ".tres"), "w", encoding="utf-8") as f:
-                f.write("\n".join(lines) + "\n")
+            category, name = NAMES.get((animal, t), ("oreille" if t == "oreilles" else "", f"{TYPE_LABEL.get(t, t)} de {ANIMAL_LABEL[animal]}"))
+            fiche(os.path.join(ROOT, animal, pid + ".tres"), pid, "Aucune queue" if empty else name, animal, t,
+                  f"res://parts/{animal}/{model}.glb" if has_model else None, SCALE.get(t, (0.7, 1.4)), weight, stats, caps,
+                  extra.get("diet", []), extra.get("posture", 0), category)
             n += 1
+    for pid, (t, name, weight, stats, category) in ORNEMENTS.items():
+        fiche(os.path.join(ROOT, "ornements", pid + ".tres"), pid, name, "", t, f"res://parts/ornements/{pid}.glb", SCALE[t], weight, stats,
+              category=category)
+        n += 1
     print(f"{n} fiches écrites")
 
 

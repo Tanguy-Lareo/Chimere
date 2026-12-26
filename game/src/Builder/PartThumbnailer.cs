@@ -48,7 +48,7 @@ public partial class PartThumbnailer : Node
 
         _skin = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/peau.gdshader") };
         Creatures.CreatureAssembler.ApplyTint(_skin, new Color(0.42f, 0.40f, 0.36f), "cuir");
-        _hard = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.55f };
+        _hard = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = false, Roughness = 0.55f };
     }
 
     /// <summary>Demande la vignette d'une pièce ; « done » est appelé tout de suite si elle est en cache.</summary>

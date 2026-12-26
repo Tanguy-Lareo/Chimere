@@ -16,7 +16,7 @@ uniform vec4 joints[32];
 uniform int joint_count = 0;
 uniform float joint_blend = 0.78;
 
-varying vec3 wpos;
+varying flat vec3 fpos;   // un point par facette : le fondu des raccords reste taillé à facettes
 varying vec3 lpos;
 varying vec3 lnrm;
 
@@ -47,7 +47,7 @@ vec2 voronoi(vec3 p) {
 
 void vertex() {
 	lpos = VERTEX;
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	fpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	lnrm = NORMAL;
 }
 
@@ -65,32 +65,31 @@ void fragment() {
 	// Réglages du pelage : fréquence des brins, étirement, relief, contraste racine/pointe, duvet en contre-jour.
 	bool nue = COLOR.a < 0.25; bool crins = !nue && COLOR.a < 0.75;
 	float f_freq = 0.0; float f_stretch = 0.06; float f_bump = 0.0; float f_dark = 1.0; float f_rim = 0.0;
+	// Direction artistique : la couleur se lit par grandes facettes. Le motif n'est qu'un coup de pinceau
+	// large et discret, jamais une photo de poil ou d'écaille.
 	if (pattern == 1) {
-		// Crocodile : écailles en plaques, joints sombres.
-		vec2 v = voronoi(p * 1.6);
-		m = mix(0.72, 1.0, smoothstep(0.0, 0.10, v.x)) * mix(0.90, 1.06, v.y);
-		r = mix(0.55, 0.8, v.y);
+		// Crocodile : quelques grandes plaques, joints à peine plus sombres.
+		vec2 v = voronoi(p * 0.75);
+		m = mix(0.88, 1.0, smoothstep(0.0, 0.07, v.x)) * mix(0.93, 1.06, v.y);
+		r = 0.72;
 	} else if (pattern == 2) {
-		// Chimpanzé : poil long et sombre, en mèches épaisses.
-		m = mix(0.9, 1.05, vnoise(p * 1.2));
-		f_freq = 85.0; f_stretch = 0.04; f_bump = 0.42; f_dark = 0.66; f_rim = 0.45;
+		// Chimpanzé : mèches larges et sombres.
+		f_freq = 26.0; f_stretch = 0.10; f_bump = 0.05; f_dark = 0.86; f_rim = 0.25;
 		r = 1.0; spec = 0.12;
 	} else if (pattern == 3) {
-		// Cheval : poil ras et serré, léger lustre.
-		m = mix(0.94, 1.04, vnoise(p * 0.5));
-		f_freq = 130.0; f_stretch = 0.05; f_bump = 0.16; f_dark = 0.86; f_rim = 0.2;
-		r = 0.6; spec = 0.38;
+		// Cheval : robe unie, léger lustre.
+		f_freq = 30.0; f_stretch = 0.08; f_bump = 0.02; f_dark = 0.95; f_rim = 0.12;
+		r = 0.7; spec = 0.3;
 	} else if (pattern == 4) {
-		// Dromadaire : laine courte, frisée, en touffes mates.
-		m = mix(0.92, 1.05, smoothstep(0.2, 0.8, vnoise(p * 1.2)));
-		f_freq = 90.0; f_stretch = 0.16; f_bump = 0.32; f_dark = 0.80; f_rim = 0.4;
+		// Dromadaire : laine courte et mate.
+		f_freq = 24.0; f_stretch = 0.16; f_bump = 0.03; f_dark = 0.93; f_rim = 0.2;
 		r = 1.0; spec = 0.08;
 	} else {
 		// Cuir nu.
-		m = mix(0.92, 1.06, vnoise(p * 0.8));
+		m = mix(0.96, 1.03, vnoise(p * 0.5));
 	}
-	if (nue) { f_freq = 0.0; f_rim = 0.0; if (pattern != 1) { m = mix(0.94, 1.04, vnoise(p * 0.8)); r = 0.78; spec = 0.25; } }
-	if (crins) { f_freq = 70.0; f_stretch = 0.03; f_bump = 0.45; f_dark = 0.62; m = 1.0; r = 0.75; }
+	if (nue) { f_freq = 0.0; f_rim = 0.0; if (pattern != 1) { m = 1.0; r = 0.78; spec = 0.25; } }
+	if (crins) { f_freq = 24.0; f_stretch = 0.05; f_bump = 0.08; f_dark = 0.80; m = 1.0; r = 0.8; }
 	if (f_freq > 0.0) {
 		// Les poils tombent vers le bas et l'arrière, couchés sur la facette.
 		vec3 n = normalize(lnrm);
@@ -102,7 +101,7 @@ void fragment() {
 		float h = strands(u, v, w, f_freq, f_stretch);
 		float e = 0.35 / f_freq;
 		float dh = strands(u + e, v, w, f_freq, f_stretch) - strands(u - e, v, w, f_freq, f_stretch);
-		m *= mix(f_dark, 1.12, smoothstep(0.15, 0.85, h));
+		m *= mix(f_dark, 1.05, smoothstep(0.3, 0.7, h));
 		// Relief : chaque brin accroche la lumière d'un côté.
 		vec3 bumped = normalize(n - side * dh * f_bump);
 		NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(bumped, 0.0)).xyz);
@@ -112,7 +111,7 @@ void fragment() {
 	float jw = 0.0;
 	vec3 jn = vec3(0.0);
 	for (int i = 0; i < joint_count; i++) {
-		vec3 d = wpos - joints[i].xyz;
+		vec3 d = fpos - joints[i].xyz;
 		float dist = length(d);
 		float w = 1.0 - smoothstep(joints[i].w * 0.5, joints[i].w, dist);
 		jn += w * d / max(dist, 1e-4);

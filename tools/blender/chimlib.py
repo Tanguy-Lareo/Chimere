@@ -22,7 +22,7 @@ DUR = "Dur"
 NUE = "Nue"       # seconde teinte : peau nue, ventre, museau
 CRINS = "Crins"   # crinière, toupet, bout de queue
 ZONES = {PEAU: 1.0, CRINS: 0.5, NUE: 0.0}
-NUANCE = 0.07   # écart de luminosité maximal d'une facette de peau à l'autre
+NUANCE = 0.13   # écart de luminosité maximal d'une facette de peau à l'autre
 
 
 # --------------------------------------------------------------------------- couleurs
@@ -409,7 +409,7 @@ def _make_mesh(name, geo, origin, mats):
                                               int(round(ce.z * 2000)), 21))
         for lp in f.loops:
             c = lp[lay]
-            lp[lay] = tuple(max(0.72, x * k) for x in c[:3]) + (c[3],)
+            lp[lay] = tuple(max(0.62, x * k) for x in c[:3]) + (c[3],)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()

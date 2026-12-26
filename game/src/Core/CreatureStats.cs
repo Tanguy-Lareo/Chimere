@@ -26,8 +26,10 @@ public class CreatureStats
     {
         var s = new CreatureStats();
         foreach (var k in StatKeys.All) s.Values[k] = 0f;
-        foreach (var (slot, entry) in bp.Parts)
+        var rank = new Dictionary<string, int>();
+        foreach (var slot in bp.Keys())
         {
+            var entry = bp.Parts[slot];
             var def = PartRegistry.Get(entry.Id);
             if (def == null) continue;
             // Une pièce sans support (bouche sans tête, main sans bras) n'est pas assemblée.
@@ -35,13 +37,16 @@ public class CreatureStats
             // Un membre qui ne touche pas le sol ne porte rien et ne fait pas courir.
             bool hanging = Slots.IsLeg(slot) && !entry.Grounded || Slots.IsFoot(slot) && !bp.IsGrounded(Slots.LegOf(slot));
             float sc = entry.Scale;
-            int count = Slots.IsPaired(slot) ? 2 : 1;
+            int count = Slots.IsPaired(slot) && !bp.IsSingle(slot) ? 2 : 1;
+            // Répéter un même genre de détail rapporte de moins en moins : la dixième corne ne protège guère plus.
+            float share = 1f;
+            if (Slots.IsDetail(slot)) { rank.TryGetValue(Slots.Base(slot), out int n); rank[Slots.Base(slot)] = ++n; share = 1f / n; }
             s.Weight += def.Weight * sc * sc * sc * count;
             foreach (var (k, v) in def.Stats)
             {
                 if (hanging && (k == StatKeys.Portance || k == StatKeys.Vitesse || k == StatKeys.Saut)) continue;
                 if (k == StatKeys.Portance) s.Portance += v * sc * sc * count;
-                else s.Values[k] += v * sc;
+                else s.Values[k] += v * sc * share;
             }
             foreach (var c in def.Capabilities) s.Capabilities.Add(c);
             if (def.Type == PartType.Bouche) foreach (var d in def.Diet) s.Diet.Add(d);

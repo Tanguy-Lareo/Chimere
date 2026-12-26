@@ -10,7 +10,7 @@ public static class Exemples
     public static readonly string[] Noms =
     {
         "poney", "crocodile", "dromadaire", "chimpanze", "crocodile_dresse", "poney_dresse", "singe_dresse",
-        "dos_voute", "gueule_basse", "cyclope", "pattes_ecartees",
+        "dos_voute", "gueule_basse", "cyclope", "pattes_ecartees", "cornu", "herisse",
     };
 
     public static CreatureBlueprint Get(string nom)
@@ -18,6 +18,9 @@ public static class Exemples
         CreatureBlueprint b;
         void Put(string slot, string id, bool grounded = true) => b.Parts[slot] = new PartEntry { Id = id, Grounded = grounded };
         void Turn(string slot, float x, float y = 0, float z = 0) { if (b.Parts.TryGetValue(slot, out var e)) e.Rot = new Vector3(x, y, z); }
+        // Ajoute un détail posé librement, sans remplacer ceux qui y sont.
+        void Pose(string id, string on, float x, float y, float z, float scale) =>
+            b.Parts[b.FreeKey(Slots.Natural(PartRegistry.Get(id).Type))] = new PartEntry { Id = id, Host = on, Pos = new Vector3(x, y, z), Scale = scale };
         switch (nom)
         {
             case "crocodile_dresse":
@@ -55,6 +58,29 @@ public static class Exemples
                 Turn(Slots.Avant, 0, 20, 22); Turn(Slots.Arriere, 15, 15, 18);
                 b.Parts[Slots.Yeux] = new PartEntry { Id = "crocodile_yeux", Scale = 2f, Host = Slots.Corps, Pos = new Vector3(0.2f, 0.1f, 0.6f) };
                 break;
+            case "cornu":   // plusieurs paires de cornes, une corne au milieu, deux paires d'oreilles
+                b = CreatureBlueprint.Pure("poney");
+                foreach (var s in new[] { Slots.Tete, Slots.Bouche, Slots.Yeux }) Put(s, "crocodile_" + s);
+                Pose("corne_belier", Slots.Tete, 0.09f, 0.13f, 0.04f, 1.1f);
+                Pose("corne_bouc", Slots.Tete, 0.085f, 0.10f, 0.17f, 0.85f);
+                Pose("corne_rhino", Slots.Tete, 0f, 0.12f, 0.52f, 0.7f);
+                Pose("poney_oreilles", Slots.Cou, 0.12f, 0.35f, 0.20f, 1.5f);
+                Pose("acc_defense", Slots.Bouche, 0.07f, -0.02f, 0.30f, 0.9f);
+                b.Skin = "cuir"; b.Hue = 0.03f; b.Saturation = 0.30f; b.Value = 0.30f;
+                break;
+            case "herisse":   // accessoires partout : échine, queue, pattes, bosse
+                b = CreatureBlueprint.Pure("dromadaire");
+                Put(Slots.Queue, "crocodile_queue"); Put(Slots.Oreilles, "chimpanze_oreilles");
+                Pose("crocodile_yeux", Slots.Tete, 0.09f, 0.10f, 0.33f, 0.9f);
+                Pose("corne_bois", Slots.Tete, 0.05f, 0.16f, 0.16f, 1.1f);
+                for (int i = 0; i < 4; i++) Pose("acc_plaque", Slots.Cou, 0f, 0.25f + 0.15f * i, 0.02f + 0.09f * i, 0.8f);
+                Pose("acc_epine", Slots.Dos, 0f, 0.4f, 0f, 1.6f);
+                Pose("acc_epine", Slots.Dos, 0.12f, 0.25f, 0.1f, 1.2f);
+                Pose("acc_voile", Slots.Queue, 0f, 0.05f, -1.0f, 0.8f);
+                Pose("acc_epine", Slots.Avant, 0.12f, -0.62f, 0f, 1f);
+                Pose("acc_bubons", Slots.Corps, 0.28f, 0f, -0.1f, 1.4f);
+                Pose("acc_crins", Slots.Corps, 0f, -0.3f, 0.45f, 1.5f);
+                break;
             case "image07":   // la chimère de l'image de référence 07
                 b = CreatureBlueprint.Pure("dromadaire");
                 foreach (var s in new[] { Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Queue }) Put(s, "crocodile_" + s);
@@ -82,6 +108,19 @@ public static class Exemples
             var def = PartRegistry.Get(id);
             if (def == null) continue;
             b.Parts[slot] = new PartEntry { Id = id, Scale = Mathf.Clamp(Entre(0.8f, 1.3f), def.MinScale, def.MaxScale) };
+        }
+        // Quelques détails de plus, n'importe où.
+        var libres = new List<PartDef>();
+        foreach (var d in PartRegistry.All) if (d.Type is PartType.Yeux or PartType.Oreilles or PartType.Accessoire) libres.Add(d);
+        string[] hotes = { Slots.Tete, Slots.Cou, Slots.Corps, Slots.Dos, Slots.Queue, Slots.Avant, Slots.PiedArriere };
+        for (int i = r.Next(6); i > 0; i--)
+        {
+            var d = libres[r.Next(libres.Count)];
+            b.Parts[b.FreeKey(Slots.Natural(d.Type))] = new PartEntry
+            {
+                Id = d.Id, Scale = Mathf.Clamp(Entre(0.7f, 1.6f), d.MinScale, d.MaxScale), Host = hotes[r.Next(hotes.Length)],
+                Pos = new Vector3(r.Next(3) == 0 ? 0 : Entre(0.05f, 0.3f), Entre(-0.3f, 0.4f), Entre(-0.5f, 0.6f)),
+            };
         }
         bool debout = r.Next(3) == 0;
         for (int i = 0; i < b.Spine.Length; i++) b.Spine[i] = debout ? Entre(14, 26) : Entre(-8, 8);

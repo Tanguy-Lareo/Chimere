@@ -16,7 +16,8 @@ public static class PartRegistry
 
     public static IReadOnlyList<PartDef> All { get { EnsureLoaded(); return _all; } }
 
-    public static IEnumerable<string> Animals => All.Select(d => d.Animal).Distinct();
+    /// <summary>Animaux complets : ceux qui ont un corps. Les cornes et accessoires n'en forment pas un.</summary>
+    public static IEnumerable<string> Animals => All.Where(d => d.Type == PartType.Corps).Select(d => d.Animal).Distinct();
 
     public static PartDef Get(string id)
     {

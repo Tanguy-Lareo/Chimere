@@ -66,8 +66,9 @@ complète (position, rotation, échelle) appliquée à la pièce fille.
 | `Cou` | `cou` | corps | | `Anchor_tete` |
 | `Tete` | `tete` (ou `cou` si pas de cou) | cou, corps | | `Anchor_bouche`, `Anchor_yeux_L`, `Anchor_oreilles_L` |
 | `Bouche` | `bouche` | tête | | — |
-| `Yeux` | `yeux` | tête | oui | — |
-| `Oreilles` | `oreilles` | tête | oui | — |
+| `Yeux` | `yeux` | tête, ou posé librement | oui, ou un seul au milieu | — |
+| `Oreilles` (oreilles et cornes) | `oreilles` | tête, ou posé librement | idem | — |
+| `Accessoire` | `accessoires` | posé librement | idem | — |
 | `MembreAvant` | `avant` | corps | oui | — |
 | `MembreArriere` | `arriere` | corps | oui | — |
 | `Queue` | `queue` | corps | | — |
@@ -76,6 +77,12 @@ complète (position, rotation, échelle) appliquée à la pièce fille.
 **Paires symétriques.** Seul le côté gauche est modélisé et seule l'ancre `_L` existe. Le code crée le
 côté droit par miroir sur le plan X = 0 de la créature. Une paire partage une seule pièce et une
 seule échelle.
+
+**Détails.** Yeux, oreilles / cornes et accessoires forment trois catégories de détails : ils se posent
+n'importe où sur la créature (corps, cou, tête, mâchoire, dos, queue, membres, extrémités) et en
+plusieurs exemplaires, 24 au total. Un détail est collé à la peau du maillage touché et suit ses
+mouvements. Au milieu : un seul ; ailleurs : une paire en miroir ; sur un membre : un par membre. Cornes et
+accessoires ne figurent pas dans la pré-spec : extension demandée par l'auteur après les premiers essais.
 
 **Ancres acceptées.** La fiche liste les slots sur lesquels la pièce peut se poser
 (`AcceptedAnchors`). Par défaut : son slot naturel. Les membres avant acceptent `avant` et
@@ -128,6 +135,7 @@ Ressource Godot de classe `PartDef` (C#, `[GlobalClass]`).
 | `Stats` | Dictionary<string, float> | contributions additives aux stats (voir §4) |
 | `Capabilities` | string[] | capacités accordées (`saisie`, `grimpe`, `nage`, …) |
 | `Diet` | string[] | (bouches) aliments mangeables |
+| `Category` | string | sorte dans son type : `jambe`, `bras`, `pied`, `main`, `oreille`, `corne` |
 | `Posture` | enum | (corps) `Quadrupede` ou `SemiDresse` |
 
 ### 3.4 Validateur
@@ -141,7 +149,7 @@ poids ≥ 0 ; clés de stats connues ; modèle présent (sauf pièce vide autori
 présents ; racine sans rotation ni échelle ; chaîne de membre correcte et longueurs de segments > 0 ;
 boîte englobante dans les limites du type (échelle commune) ; bouche avec régime non vide ; corps avec ses cinq ancres.
 
-### 3.5 Contenu : 48 pièces
+### 3.5 Contenu : 60 pièces
 
 Les 4 × 10 pièces du tableau de la pré-spec. Identifiants : `<animal>_<type>` avec
 `animal ∈ {poney, crocodile, dromadaire, chimpanze}` et
@@ -154,8 +162,14 @@ taillées dans le modèle du membre (nœud `Foot`), sans nouveau fichier `.glb`.
 membre ou d'extrémité porte une catégorie (`Category`) : `jambe` ou `bras`, `pied` ou `main`.
 Dans le jeu de base, seul le chimpanzé fournit un bras et une main.
 
-Direction artistique des modèles : low poly facetté, silhouettes anguleuses, bêtes crédibles et
-intimidantes ; yeux petits et enfoncés, pas de traits enfantins (références : images 07 et 08).
+**Cornes et accessoires.** 12 pièces sans animal, dans `game/parts/ornements/` (`tools/blender/ornements.py`) :
+6 cornes (bélier, taureau, bouquetin, rhinocéros, vrillée, bois mort) et 6 accessoires (épine, plaque
+osseuse, défense, aileron, touffe de crins, bubons). Elles poussent vers +Y depuis leur origine.
+
+Direction artistique des modèles : low poly à **grandes facettes simples**, comme les illustrations.
+Légèrement cartoon (formes franches, yeux un peu agrandis, matière suggérée et non détaillée), ni réaliste
+ni enfantin ; les créatures restent sombres et intimidantes (références : images 07 et 08).
+Budget en triangles, contrôlé par `verify_glb.py` : corps 500, tête 800, membre ou cou 700, queue 600, détail 400.
 
 ## 4. Créature
 
@@ -165,7 +179,7 @@ JSON dans `user://creatures/<nom>.json` : une liste d'identifiants, d'ancres et 
 
 ```json
 {
-  "version": 1,
+  "version": 3,
   "name": "Rôdeur",
   "hue": 0.08, "saturation": 0.25, "value": 0.35,
   "skin": "ecailles",
@@ -181,7 +195,10 @@ Réglages facultatifs, absents quand ils sont neutres :
 
 - `"spine": [26, 24, 18, 10]` : pli de chacune des quatre vertèbres du corps, en degrés, du bassin aux épaules. Positif = redresse. Borné à ±32° par vertèbre.
 - `"rot": [tangage, lacet, roulis]` sur une pièce : orientation ajoutée à celle de l'ancre, en degrés.
-- `"on"` et `"at"` sur les yeux : pièce porteuse (`tete`, `cou` ou `corps`) et position dans son repère. Absents : yeux dans les orbites de la tête.
+- `"on"` et `"at"` sur un détail : pièce porteuse et position dans son repère. Absents : emplacement prévu par la tête.
+- Détails en plusieurs exemplaires : ancres numérotées, `oreilles`, `oreilles#2`, `oreilles#3`…
+
+Les sauvegardes des versions 1 et 2 se chargent toujours.
 
 Une pièce inconnue au chargement est ignorée avec un avertissement (la créature peut alors être invalide et renvoyée au builder).
 
@@ -193,12 +210,12 @@ Les yeux sont une pièce à part entière, facultative : une créature peut avoi
 
 Un seul matériau (shader) pour toute la créature : teinte (parmi une palette désaturée), et motif
 procédural parmi `cheval` (poil ras), `dromadaire` (laine), `chimpanze` (poil long), `crocodile`
-(écailles) et `cuir` (peau nue). Les pelages ont des brins couchés avec relief et duvet en contre-jour. L'alpha de la couleur de sommet distingue trois zones : 1 peau, 0,5 crins, 0 peau nue (ventre, museau, visage, mains) ; leurs tons découlent de la teinte et de la peau choisies. La couleur de sommet du modèle
+(écailles) et `cuir` (peau nue). Les motifs restent simples et peu contrastés : larges coups de pinceau pour les pelages, grandes écailles pour le crocodile. L'alpha de la couleur de sommet distingue trois zones : 1 peau, 0,5 crins, 0 peau nue (ventre, museau, visage, mains) ; leurs tons découlent de la teinte et de la peau choisies. La couleur de sommet du modèle
 assombrit ou éclaircit localement (ventre, extrémités).
 
 ### 4.4 Stats
 
-Chaque fiche contribue de façon additive ; les contributions sont multipliées par l'échelle de la pièce.
+Chaque fiche contribue de façon additive (le n-ième détail d'une même catégorie ne compte que pour 1/n) ; les contributions sont multipliées par l'échelle de la pièce.
 
 | Stat (clé) | Effet en jeu |
 | --- | --- |
@@ -240,7 +257,7 @@ Aucune animation préfabriquée. `ProceduralWalker` pilote une créature assembl
 5. **Secondaire** : oscillation verticale et roulis du tronc, cou et tête légèrement stabilisés, queue qui balance (`Seg1..3`), mâchoire qui s'ouvre en mangeant.
 6. **Nage** : au-delà d'une profondeur relative à la hauteur du corps, la créature flotte, les pattes pagayent.
 
-Recette : le banc `scenes/Banc.tscn` fait courir les 4 animaux purs, 7 créatures d'exemple (bipèdes, dos voûté, pattes écartées…) et des chimères tirées au sort sur sept épreuves : plat au pas, plat en course, bosses, montée et descente à 18°, marches de 15 cm, virage serré. Seuils par épreuve : pieds en appui à plus de 5 cm du sol au plus 8 % du temps, pied enfoncé de 8 cm au plus, glissement de 8 cm par mètre au plus, ventre enfoncé de 3 cm au plus, et au pas, jamais plus de 15 % du temps toutes pattes en l'air. Le banc sort en erreur au premier défaut.
+Recette : le banc `scenes/Banc.tscn` fait courir les 4 animaux purs, 9 créatures d'exemple (bipèdes, dos voûté, pattes écartées, cornes et accessoires…) et des chimères tirées au sort sur sept épreuves : plat au pas, plat en course, bosses, montée et descente à 18°, marches de 15 cm, virage serré. Seuils par épreuve : pieds en appui à plus de 5 cm du sol au plus 8 % du temps, pied enfoncé de 8 cm au plus, glissement de 8 cm par mètre au plus, ventre enfoncé de 3 cm au plus, et au pas, jamais plus de 15 % du temps toutes pattes en l'air. Le banc sort en erreur au premier défaut.
 
 ## 6. Builder
 
@@ -256,7 +273,7 @@ Scène sombre (atelier / socle dans la brume), créature au centre, caméra orbi
 
 - **Anneaux** : trois anneaux entourent la pièce sélectionnée (rouge = incliner, vert = tourner, bleu = pencher). Pas de 5°, 1° avec Maj. `R` ou « Remettre droit » annule.
 - **Colonne** : corps sélectionné, quatre vertèbres se tirent à la souris. Boutons « Voûté », « Droit », « Dressé » ; ce dernier décoche « Posé au sol » à l'avant si l'arrière est posé.
-- **Yeux** : ils se glissent sur la tête, le cou ou le corps ; près de l'axe, ils deviennent un œil unique.
+- **Détails** (yeux, oreilles / cornes, accessoires) : clic sur une vignette = en ajouter un ; glisser la vignette sur la créature = le poser sous la souris ; glisser un détail posé = le déplacer. « Dupliquer » (`Ctrl+D`) et « Retirer » (`Suppr`) n'agissent que sur l'exemplaire choisi.
 - **Tester la marche** : envoie la créature en cours sur le banc d'essai (§5), avec un bilan, puis retour au builder.
 
 Changer de corps conserve les pièces posées (les slots sont les mêmes sur tous les corps).

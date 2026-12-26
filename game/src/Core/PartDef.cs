@@ -3,7 +3,7 @@ using Godot.Collections;
 
 namespace Chimere.Core;
 
-public enum PartType { Corps, Cou, Tete, Bouche, Yeux, Oreilles, MembreAvant, MembreArriere, Queue, Dos, PiedAvant, PiedArriere }
+public enum PartType { Corps, Cou, Tete, Bouche, Yeux, Oreilles, MembreAvant, MembreArriere, Queue, Dos, PiedAvant, PiedArriere, Accessoire }
 
 public enum Posture { Quadrupede, SemiDresse }
 
@@ -24,8 +24,8 @@ public partial class PartDef : Resource
     [Export] public string[] Capabilities { get; set; } = System.Array.Empty<string>();
     [Export] public string[] Diet { get; set; } = System.Array.Empty<string>();
     [Export] public Posture Posture { get; set; }
-    /// <summary>Catégorie d'un membre ou d'une extrémité : jambe, bras, pied ou main.</summary>
+    /// <summary>Catégorie d'un membre ou d'une extrémité : jambe, bras, pied ou main ; d'une pièce du slot « oreilles » : oreille ou corne.</summary>
     [Export] public string Category { get; set; } = "";
 
-    public bool Accepts(string slot) => System.Array.IndexOf(AcceptedAnchors, slot) >= 0;
+    public bool Accepts(string slot) => System.Array.IndexOf(AcceptedAnchors, Slots.Base(slot)) >= 0;
 }

@@ -32,10 +32,10 @@ public static class CreatureAssembler
     /// <summary>Teinte naturelle d'une peau (teinte, saturation, valeur).</summary>
     public static (float h, float s, float v) SkinTint(string skin) => NormalizeSkin(skin) switch
     {
-        "cheval" => (0.065f, 0.42f, 0.30f),        // bai sombre
-        "dromadaire" => (0.095f, 0.30f, 0.50f),    // sable terne
-        "chimpanze" => (0.06f, 0.20f, 0.21f),      // brun-noir
-        "crocodile" => (0.21f, 0.24f, 0.25f),      // vert de vase
+        "cheval" => (0.058f, 0.50f, 0.33f),        // bai sombre
+        "dromadaire" => (0.092f, 0.40f, 0.52f),    // sable terne
+        "chimpanze" => (0.05f, 0.26f, 0.22f),      // brun-noir
+        "crocodile" => (0.215f, 0.36f, 0.29f),      // vert de vase
         _ => (0.09f, 0.22f, 0.36f),
     };
 
@@ -61,7 +61,8 @@ public static class CreatureAssembler
         c.Anchors.Insert(0, new AnchorInfo { Slot = Slots.Corps, Node = c.BodyPivot, Occupied = bodyDef != null });
 
         if (fuse) SeamFuser.Fuse(c, c.SeamPairs);
-        PlaceFreeEyes(c, bp);
+        RememberRest(c);
+        PlaceDetails(c, bp);
 
         c.Walker = new ProceduralWalker { Name = "Walker", Animated = animated };
         c.AddChild(c.Walker);
@@ -103,38 +104,86 @@ public static class CreatureAssembler
     }
 
     /// <summary>Repère de pose d'un œil : X sort de la surface, Y monte.</summary>
-    static Transform3D EyeMount(Vector3 at, Vector3 n)
+    static Basis EyeMount(Vector3 n)
     {
         var up = Mathf.Abs(n.Y) > 0.93f ? Vector3.Back : Vector3.Up;
         var y = (up - n * n.Dot(up)).Normalized();
-        return new Transform3D(new Basis(n, y, n.Cross(y)), at);
+        return new Basis(n, y, n.Cross(y));
+    }
+
+    /// <summary>Repère de pose d'une oreille, d'une corne ou d'un accessoire : Y (sens de pousse) sort de la surface.</summary>
+    static Basis GrowMount(Vector3 n) => n.Y < -0.999f ? new Basis(Vector3.Back, Mathf.Pi) : new Basis(new Quaternion(Vector3.Up, n));
+
+    static readonly Dictionary<string, Basis> _straighten = new();
+
+    /// <summary>
+    /// Les oreilles sont modelées pour l'ancre de leur tête : dressées, ou à plat sur le côté. Posées ailleurs, on
+    /// redresse leur sens de pousse vers Y. Cornes et accessoires poussent déjà vers Y.
+    /// </summary>
+    static Basis Straighten(PartDef def)
+    {
+        if (def.Type != PartType.Oreilles || def.Category == "corne") return Basis.Identity;
+        if (_straighten.TryGetValue(def.Id, out var b)) return b;
+        var inst = def.Model.Instantiate<Node3D>();
+        var sum = Vector3.Zero;
+        foreach (var t in Surface.Triangles(inst)) sum += (t.A + t.B + t.C) * (t.B - t.A).Cross(t.C - t.A).Length();
+        inst.Free();
+        var g = sum.LengthSquared() > 1e-12f ? sum.Normalized() : Vector3.Up;
+        return _straighten[def.Id] = g.Y < -0.999f ? Basis.Identity : new Basis(new Quaternion(g, Vector3.Up));
     }
 
     /// <summary>
-    /// Yeux posés librement sur la tête, le cou ou le corps. Posés après la fusion des raccords, sur la
-    /// surface finale. Une paire en miroir ; posé sur l'axe du corps, un seul œil.
+    /// Détails posés librement (yeux, oreilles, cornes, accessoires), autant qu'on veut, sur n'importe quelle
+    /// autre pièce. Posés après la fusion des raccords, sur la surface finale, et accrochés au segment touché :
+    /// ils suivent la mâchoire, la queue ou la patte qui bouge. En paire ; sur l'axe du corps, un seul au milieu.
     /// </summary>
-    static void PlaceFreeEyes(Creature c, CreatureBlueprint bp)
+    static void PlaceDetails(Creature c, CreatureBlueprint bp)
     {
-        if (bp.EyeHost() is not { } hostSlot || !c.Parts.TryGetValue(hostSlot, out var host)) return;
-        var entry = bp.Parts[Slots.Yeux];
-        var def = bp.Def(Slots.Yeux);
-        var p = hostSlot == Slots.Corps ? c.Spine.Deform(entry.Pos) : entry.Pos;
-        var (at, n) = Surface.Closest(host, p);
-        bool single = Mathf.Abs(at.X) < 0.014f;
-        if (single) { at.X = 0; n = new Vector3(0, n.Y, n.Z).Normalized(); }
-        var mount = new Node3D { Name = "Pose_yeux", Transform = EyeMount(at, n) };
-        host.AddChild(mount);
-        var info = new AnchorInfo { Slot = Slots.Yeux, Node = mount, Occupied = true };
-        Place(c, def, entry.Scale, mount, Slots.Yeux);
-        if (!single)
-        {
-            var mirror = new Node3D { Name = "Pose_yeux_R", Transform = new Transform3D(Basis.FromScale(new Vector3(-1, 1, 1)), Vector3.Zero) * mount.Transform };
-            host.AddChild(mirror);
-            info.MirrorNode = mirror;
-            Place(c, def, entry.Scale, mirror, Slots.Yeux + "_R");
-        }
-        c.Anchors.Add(info);
+        var skins = new Dictionary<string, List<Surface.Tri>>();
+        foreach (var slot in Slots.Details)
+            foreach (var key in bp.DetailKeys(slot))
+            {
+                var def = bp.Def(key);
+                if (def?.Model == null || bp.HostOf(key) is not { } hostSlot || !c.Parts.TryGetValue(hostSlot, out var host)) continue;
+                if (!skins.TryGetValue(hostSlot, out var skin)) skins[hostSlot] = skin = Surface.Triangles(host);
+                if (skin.Count == 0) continue;
+                var entry = bp.Parts[key];
+                var (at, n, mesh) = Surface.Closest(skin, hostSlot == Slots.Corps ? c.Spine.Deform(entry.Pos) : entry.Pos);
+                bool limb = Slots.IsLeg(hostSlot) || Slots.IsFoot(hostSlot), single = bp.IsSingle(key);
+                if (single) { at.X = 0; n = new Vector3(0, n.Y, n.Z).Normalized(); }
+                var basis = slot == Slots.Yeux ? EyeMount(n) : GrowMount(n) * Straighten(def);
+                var pose = new Transform3D(basis, at);
+                var info = new AnchorInfo { Slot = key, Occupied = true, Node = Mount(host, mesh, pose, key) };
+                Place(c, def, entry.Scale, info.Node, key);
+                if (!single)
+                {
+                    // Sur un membre, l'autre exemplaire va sur le membre d'en face ; ailleurs, en miroir sur la même pièce.
+                    var flip = new Transform3D(Basis.FromScale(new Vector3(-1, 1, 1)), Vector3.Zero);
+                    if (!limb) info.MirrorNode = Mount(host, mesh, flip * pose, key + "_R");
+                    else if (c.Parts.TryGetValue(hostSlot + "_R", out var other))
+                    {
+                        int i = SeamFuser.OwnMeshes(host).ToList().IndexOf(mesh);
+                        var twin = SeamFuser.OwnMeshes(other).ElementAtOrDefault(i);
+                        if (twin != null) info.MirrorNode = Mount(other, twin, pose, key + "_R");
+                    }
+                    if (info.MirrorNode != null) Place(c, def, entry.Scale, info.MirrorNode, key + "_R");
+                }
+                c.Anchors.Add(info);
+            }
+    }
+
+    static Node3D Mount(Node3D host, MeshInstance3D mesh, Transform3D pose, string name)
+    {
+        var node = new Node3D { Name = "Pose_" + name, Transform = PartValidator.RelativeTransform(mesh, host).AffineInverse() * pose };
+        mesh.AddChild(node);
+        return node;
+    }
+
+    /// <summary>Retient la place de chaque maillage au repos, avant que la marche ne plie les membres.</summary>
+    static void RememberRest(Creature c)
+    {
+        foreach (var (_, piece) in c.Parts)
+            foreach (var m in SeamFuser.OwnMeshes(piece)) m.SetMeta("repos", PartValidator.RelativeTransform(m, piece));
     }
 
     static void AttachChildren(Creature c, CreatureBlueprint bp, Node3D parent)
@@ -146,7 +195,7 @@ public static class CreatureAssembler
             string slot = name.Substring("Anchor_".Length);
             bool paired = slot.EndsWith("_L");
             if (paired) slot = slot[..^2];
-            if (slot == Slots.Yeux && bp.EyeHost() != null) continue;   // posés librement, plus loin
+            if (Slots.IsDetail(slot) && bp.HostOf(slot) != null) continue;   // posé librement, plus loin
             var info = new AnchorInfo { Slot = slot, Node = anchor };
             c.Anchors.Add(info);
 

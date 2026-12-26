@@ -34,10 +34,76 @@ public partial class BuilderShot : Node
         { Position = xf * p, GlobalPosition = xf * p, Relative = rel, ButtonMask = MouseButtonMask.Left });
         Souris(a, MouseButton.Left, true);
         await Frames(2);
-        for (int i = 1; i <= 8; i++) { Bouge(a.Lerp(b, i / 8f), (b - a) / 8f); await Frames(2); }
+        for (int i = 1; i <= 8; i++) 
+        {
+            // Godot lit la position du vrai curseur pendant un glisser-déposer : on le déplace aussi.
+            GetViewport().WarpMouse(a.Lerp(b, i / 8f));
+            Bouge(a.Lerp(b, i / 8f), (b - a) / 8f);
+            await Frames(2);
+        }
         if (shot != null) await Shot(shot, 0.2);
         Souris(b, MouseButton.Left, false);
         await Frames(3);
+    }
+
+    /// <summary>Yeux, oreilles, cornes et accessoires posés en plusieurs exemplaires, à la souris.</summary>
+    async Task Details(Builder b, AnchorOverlay overlay, Camera3D cam)
+    {
+        b.LoadPure("poney"); b.SelectSlot(Slots.Oreilles); b.Stage.SetView(60, 12);
+        await Wait(0.5);
+        // Clic : chaque clic ajoute, sans rien remplacer.
+        foreach (var id in new[] { "poney_oreilles", "chimpanze_oreilles", "corne_belier", "corne_taureau", "corne_rhino" }) b.AddDetail(id);
+        var cles = b.Blueprint.DetailKeys(Slots.Oreilles).ToList();
+        Verifie("six oreilles et cornes ensemble", cles.Count == 6 && cles.All(k => b.Creature.Parts.ContainsKey(k)), string.Join(" ", cles));
+        var pts = cles.Select(k => b.Creature.Parts[k].GlobalPosition).ToList();
+        float proche = pts.SelectMany((p, i) => pts.Skip(i + 1).Select(q => p.DistanceTo(q))).Min();
+        Verifie("chacune a sa place", proche > 0.045f, $"écart minimal {proche * 100:0.0} cm");
+        await Shot("oreilles-cornes", 0.4);
+
+        // Glisser depuis la liste, par vrais événements : la corne arrive sous la souris, sur le museau, au milieu.
+        b.LoadPure("poney"); b.SelectSlot(Slots.Oreilles); b.Stage.SetView(100, 10);
+        await Wait(0.8);
+        b.ShowTile("corne_rhino");
+        await Frames(3);
+        var tuile = b.TileRect("corne_rhino");
+        var but = cam.UnprojectPosition(b.Creature.Parts[Slots.Corps].GlobalTransform * b.Creature.Spine.PointAt(0.6f));
+        if (tuile is { } t) await Glisse(t.GetCenter(), but, "corne-glissee");
+        Verifie("corne glissée de la liste sur le corps", b.Blueprint.Parts.TryGetValue("oreilles#2", out var corne) && corne.Host == Slots.Corps, corne == null ? "rien posé" : $"{corne.Host} {corne.Pos}");
+        if (corne != null)
+        {
+            float d = new[] { "oreilles#2", "oreilles#2_R" }.Where(b.Creature.Parts.ContainsKey).Min(k => cam.UnprojectPosition(b.Creature.Parts[k].GlobalPosition).DistanceTo(but));
+            Verifie("elle est sous la souris", d < 14, $"{d:0.0} px");
+            Verifie("elle est choisie et le reste n'a pas bougé", b.Selected == "oreilles#2" && b.Blueprint.Parts[Slots.Oreilles].Id == "poney_oreilles");
+        }
+
+        // Au milieu : une seule. Ailleurs : une paire. Sur une patte : une par patte, qui suit la patte.
+        string cle = b.AddDetail("corne_rhino", (Slots.Tete, new Vector3(0, 0.05f, 0.5f)));
+        Verifie("corne unique au milieu du museau", b.Creature.Parts.ContainsKey(cle) && !b.Creature.Parts.ContainsKey(cle + "_R"));
+        cle = b.AddDetail("acc_epine", (Slots.Avant, new Vector3(0.1f, -0.55f, 0)));
+        bool Sur(string k, string patte) => b.Creature.Parts.TryGetValue(k, out var n) && b.Creature.Parts[patte].IsAncestorOf(n);
+        Verifie("épine sur les deux pattes avant", Sur(cle, Slots.Avant) && Sur(cle + "_R", Slots.Avant + "_R"));
+
+        // Dupliquer, retirer : seul l'exemplaire visé change.
+        int avant = b.Blueprint.DetailCount;
+        b.DuplicateDetail();
+        Verifie("copie ajoutée", b.Blueprint.DetailCount == avant + 1 && b.Selected != cle);
+        var copie = b.Selected;
+        b.RemovePart(copie);
+        Verifie("seule la copie est retirée", b.Blueprint.DetailCount == avant && b.Blueprint.Parts.ContainsKey(cle) && !b.Blueprint.Parts.ContainsKey(copie));
+        b.RemovePart(Slots.Oreilles);
+        Verifie("retirer la première oreille laisse les cornes", b.Blueprint.DetailKeys(Slots.Oreilles).Any() && !b.Creature.Parts.ContainsKey(Slots.Oreilles));
+        b.RemovePart(Slots.Tete);
+        Verifie("sans tête, ses cornes attendent", !b.Creature.Parts.ContainsKey("oreilles#3") && b.Creature.Parts.ContainsKey("oreilles#2"));
+
+        // Limite.
+        b.LoadPure("crocodile");
+        for (int i = 0; i < Slots.MaxDetails + 3; i++) b.AddDetail("acc_plaque");
+        Verifie("nombre de détails plafonné", b.Blueprint.DetailCount == Slots.MaxDetails, $"{b.Blueprint.DetailCount}");
+        await Shot("plaques", 0.4);
+        // Une corne en plus de tout le reste : l'assemblage pendant un geste reste fluide.
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < 10; i++) Creatures.CreatureAssembler.Build(b.Blueprint, true, false).Free();
+        GD.Print($"[gestes] {Slots.MaxDetails} détails : {sw.ElapsedMilliseconds / 10f:0} ms par image de geste");
     }
 
     async Task RunGestes()
@@ -103,13 +169,15 @@ public partial class BuilderShot : Node
         var oeil = overlay.Dots.First(d => d.Slot == Slots.Yeux).Pos;
         var flanc = b.PartScreenRects(Slots.Corps)[0].GetCenter();
         await Glisse(oeil, flanc, "oeil-glisse");
-        Verifie("œil glissé sur le corps", b.Blueprint.EyeHost() == Slots.Corps, b.Blueprint.Parts[Slots.Yeux].Host + " " + b.Blueprint.Parts[Slots.Yeux].Pos);
+        Verifie("œil glissé sur le corps", b.Blueprint.HostOf(Slots.Yeux) == Slots.Corps, b.Blueprint.Parts[Slots.Yeux].Host + " " + b.Blueprint.Parts[Slots.Yeux].Pos);
         var pose = new[] { Slots.Yeux, Slots.Yeux + "_R" }.Min(k => cam.UnprojectPosition(b.Creature.Parts[k].GlobalPosition).DistanceTo(flanc));
         Verifie("l'œil est sous la souris", pose < 14, $"{pose:0.0} px");
         b.RemovePart(Slots.Tete);
         Verifie("yeux gardés sans tête", b.Creature.Parts.ContainsKey(Slots.Yeux));
         b.LoadPure("dromadaire"); b.RemovePart(Slots.Yeux); b.SelectSlot(null);
         Verifie("bouche sans yeux", b.Creature.Parts.ContainsKey(Slots.Bouche) && !b.Creature.Parts.ContainsKey(Slots.Yeux) && b.Blueprint.IsPlayable);
+
+        await Details(b, overlay, cam);
 
         // Sauvegarde : tout doit revenir à l'identique.
         foreach (var nom in Exemples.Noms)

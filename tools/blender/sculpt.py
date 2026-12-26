@@ -26,8 +26,10 @@ from mathutils import Vector
 import remesh
 from chimlib import CORNE, DUR, OEIL_NOIR, OEIL_SCLERE, PEAU, Geo, lum
 
-DENSITE = 1.7    # triangles réels par triangle demandé
-LISSE = 1.5      # élargissement des fondus entre masses : silhouettes continues, muscles sans marche
+DENSITE = 0.72   # triangles réels par triangle demandé : peu de facettes, grandes et franches (images 01, 05, 07)
+LISSE = 2.0      # élargissement des fondus entre masses : silhouettes simples, muscles sans marche
+
+OEIL = 1.15      # yeux un peu plus présents que nature : le regard se lit de loin
 
 
 def _smin(a, b, k):
@@ -228,6 +230,9 @@ class Sculpt:
             geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
             bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=(0, 0, 0), plane_no=(1, 0, 0), clear_inner=True)
         bmesh.ops.triangulate(bm, faces=bm.faces, quad_method='SHORT_EDGE')
+        if not self.sym:
+            bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if len(e.link_faces) == 1], sides=12)
+            bmesh.ops.triangulate(bm, faces=bm.faces, quad_method='SHORT_EDGE')
         n = len(bm.faces)
         me = bpy.data.meshes.new("sdf")
         bm.to_mesh(me)
@@ -251,17 +256,24 @@ class Sculpt:
         """Maille à ~tris × DENSITE triangles réguliers. col(p) -> luminosité (sinon l) ; ao : distance
         d'occlusion ; adapt : 0 = facettes toutes égales, 1 = plus fines là où la forme est serrée ;
         zone(p) -> PEAU, NUE ou CRINS selon le centre de la facette."""
-        goal = tris * DENSITE / (2 if self.sym else 1)
+        # les petites pièces perdent proportionnellement moins de facettes : sinon la forme disparaît
+        goal = tris * DENSITE * min(1.9, max(1.0, (250.0 / tris) ** 0.4)) / (2 if self.sym else 1)
         v, quads = self._nets(voxel)
-        vv, ff = self._start(v, quads, goal * 2)
-        vv, ff = remesh.run(vv, ff, self, goal, half=self.sym, adapt=adapt)
-        if self.sym:
-            n = len(vv)
-            mid = np.abs(vv[:, 0]) < 1e-6
-            twin = np.where(mid, np.arange(n), -1)
-            twin[~mid] = n + np.arange((~mid).sum())
-            vv = np.concatenate([vv, vv[~mid] * np.array([-1.0, 1.0, 1.0])])
-            ff = ff + [(int(twin[a]), int(twin[c]), int(twin[b])) for a, b, c in ff]
+        for essai in range(4):
+            vv, ff = self._start(v, quads, goal * 3)
+            vv, ff = remesh.run(vv, ff, self, goal, half=self.sym, adapt=adapt)
+            if self.sym:
+                n = len(vv)
+                mid = np.abs(vv[:, 0]) < 1e-6
+                twin = np.where(mid, np.arange(n), -1)
+                twin[~mid] = n + np.arange((~mid).sum())
+                vv = np.concatenate([vv, vv[~mid] * np.array([-1.0, 1.0, 1.0])])
+                ff = ff + [(int(twin[a]), int(twin[c]), int(twin[b])) for a, b, c in ff]
+            mal = remesh.defauts(vv, ff, v)
+            if not mal:
+                break
+            print("[maille] %d triangles demandés, essai %d : %s" % (tris, essai + 1, ", ".join(mal)))
+            goal *= 1.3                # trop grossier pour cette forme : un peu plus de facettes
         nor = self.grad(vv)
         occ = np.clip(self.d(vv + nor * ao) / ao, 0.0, 1.0)
         g = Geo()
@@ -284,6 +296,7 @@ def oeil(r, iris, fente=1.0, lid_l=0.62, out=0.30, colere=16.0, hood=1.0, mat=PE
     (1 = ronde, 0.3 = fente verticale) ; colere : inclinaison de l'amande, coin avant vers le bas ;
     hood : poids de la paupière du haut.
     """
+    r *= OEIL
     cx = r * out
     n = 14
     g = Geo()

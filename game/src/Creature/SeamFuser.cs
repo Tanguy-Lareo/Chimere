@@ -19,6 +19,9 @@ public static class SeamFuser
     /// <summary>Amplitude du comblement (1 = union lissée théorique).</summary>
     public static float ChildStrength = 1.05f;
     public static float ParentStrength = 0.85f;
+    /// <summary>Finesse des facettes ajoutées au raccord : arête minimale (en largeurs de raccord) et passes.</summary>
+    public static float MinEdge = 1.1f;
+    public static int Levels = 2;
 
     class Soup
     {
@@ -120,9 +123,19 @@ public static class SeamFuser
         }
     }
 
+    // Les maillages des pièces sont partagés et ne changent pas : on ne les relit pas à chaque assemblage.
+    static readonly Dictionary<(string path, int surface), Godot.Collections.Array> _read = new();
+
+    static Godot.Collections.Array Arrays(Mesh m, int surface)
+    {
+        if (string.IsNullOrEmpty(m.ResourcePath)) return m.SurfaceGetArrays(surface);   // corps plié : unique
+        if (!_read.TryGetValue((m.ResourcePath, surface), out var a)) _read[(m.ResourcePath, surface)] = a = m.SurfaceGetArrays(surface);
+        return a;
+    }
+
     static Soup ReadSoup(Mesh m, int surface, Transform3D xf)
     {
-        var arr = m.SurfaceGetArrays(surface);
+        var arr = Arrays(m, surface);
         var v = arr[(int)Mesh.ArrayType.Vertex].AsVector3Array();
         var nr = arr[(int)Mesh.ArrayType.Normal].VariantType == Variant.Type.Nil ? null : arr[(int)Mesh.ArrayType.Normal].AsVector3Array();
         var col = arr[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? null : arr[(int)Mesh.ArrayType.Color].AsColorArray();
@@ -197,17 +210,18 @@ public static class SeamFuser
     static Vector3I Key(Vector3 p) => new(Mathf.RoundToInt(p.X * 4000f), Mathf.RoundToInt(p.Y * 4000f), Mathf.RoundToInt(p.Z * 4000f));
 
     /// <summary>Distance signée à la cible (positive dehors) et direction qui s'en éloigne.</summary>
-    static (float d, Vector3 dir) Distance(Target t, Vector3 p)
+    static (float d, Vector3 dir) Distance(Target t, Vector3 p, float reach)
     {
-        float best = float.MaxValue; Vector3 bestC = p; int bi = -1; float bestAlign = 0;
+        // Au-delà de « reach » la distance exacte ne sert à rien : la recherche part de cette borne.
+        float best = reach * reach; Vector3 bestC = p; int bi = -1; float bestAlign = 0, bestLen = reach + 1e-4f;
         for (int i = 0; i < t.A.Length; i++)
         {
             // Borne inférieure par la sphère englobante du triangle : la plupart sont écartés ici.
-            float lb = (p - t.Ctr[i]).Length() - t.Rad[i];
-            if (lb > 0 && lb * lb > best + 1e-9f) continue;
+            float limit = t.Rad[i] + bestLen;
+            if ((p - t.Ctr[i]).LengthSquared() > limit * limit) continue;
             var q = ClosestOnTriangle(p, t.A[i], t.B[i], t.Cc[i]);
             float d2 = (p - q).LengthSquared();
-            if (d2 < best - 1e-9f) { best = d2; bestC = q; bi = i; bestAlign = -1; }
+            if (d2 < best - 1e-9f) { best = d2; bestLen = Mathf.Sqrt(d2) + 1e-4f; bestC = q; bi = i; bestAlign = -1; }
             else if (Mathf.Abs(d2 - best) <= 1e-9f && bi >= 0)
             {
                 // Égalité (arête ou sommet commun) : on garde la face la mieux orientée vers le point.
@@ -225,16 +239,43 @@ public static class SeamFuser
         return outside ? (dist, dir) : (-dist, -dir);
     }
 
+    /// <summary>Triangles de la cible assez proches de la pièce pour compter ; les autres sont écartés d'emblée.</summary>
+    static Target Nearby(Target t, Soup s, float reach)
+    {
+        var box = t.Box.Grow(reach);
+        Aabb? near = null;
+        foreach (var p in s.P) if (box.HasPoint(p)) near = near == null ? new Aabb(p, Vector3.Zero) : near.Value.Expand(p);
+        // Une grande facette peut traverser la zone sans y avoir de sommet : on garde toute son emprise.
+        for (int i = 0; i + 2 < s.P.Count; i += 3)
+        {
+            var b = new Aabb(s.P[i], Vector3.Zero).Expand(s.P[i + 1]).Expand(s.P[i + 2]);
+            if (b.Intersects(box)) near = near == null ? b : near.Value.Merge(b);
+        }
+        if (near is not { } n) return null;
+        n = n.Grow(reach);
+        var keep = new List<int>();
+        for (int i = 0; i < t.A.Length; i++)
+        {
+            Vector3 c = t.Ctr[i], q = c.Clamp(n.Position, n.End);
+            if ((q - c).LengthSquared() <= t.Rad[i] * t.Rad[i]) keep.Add(i);
+        }
+        if (keep.Count == 0) return null;
+        T[] Pick<T>(T[] src) { var r = new T[keep.Count]; for (int i = 0; i < r.Length; i++) r[i] = src[keep[i]]; return r; }
+        return new Target { A = Pick(t.A), B = Pick(t.B), Cc = Pick(t.Cc), N = Pick(t.N), Ctr = Pick(t.Ctr), Rad = Pick(t.Rad), Box = t.Box };
+    }
+
     static bool Displace(Soup s, Target t, float k, float strength)
     {
         if (t.A.Length == 0 || k <= 0.001f) return false;
+        t = Nearby(t, s, k * 1.15f);
+        if (t == null) return false;
         var zone = t.Box.Grow(k * 1.4f);
         var cache = new Dictionary<Vector3I, (float d, Vector3 dir)>();
         (float d, Vector3 dir) D(Vector3 p)
         {
             if (!zone.HasPoint(p)) return (float.MaxValue, Vector3.Up);
             var key = Key(p);
-            if (!cache.TryGetValue(key, out var r)) cache[key] = r = Distance(t, p);
+            if (!cache.TryGetValue(key, out var r)) cache[key] = r = Distance(t, p, k * 1.15f);
             return r;
         }
         bool Near(Vector3 p) { float d = D(p).d; return d > -k * 0.7f && d < k * 1.1f; }
@@ -242,9 +283,9 @@ public static class SeamFuser
         // Subdivision locale, décidée arête par arête : deux facettes voisines coupent leur arête
         // commune au même endroit, donc aucune fente n'apparaît.
         bool any = false;
-        float minEdge = k * 0.9f;
+        float minEdge = k * MinEdge;
         bool Split(Vector3 x, Vector3 y) => (x - y).LengthSquared() > minEdge * minEdge && (Near(x) || Near(y) || Near((x + y) * 0.5f));
-        for (int level = 0; level < 2; level++)
+        for (int level = 0; level < Levels; level++)
         {
             var P = new List<Vector3>(s.P.Count); var C = new List<Color>(s.C.Count); var N = new List<Vector3>(s.N.Count);
             for (int ti = 0; ti < s.N.Count; ti++)
@@ -302,13 +343,20 @@ public static class SeamFuser
             {
                 np = p;
                 var (d, dir) = D(p);
-                if (d > -k && d < k)
+                if (strength > 1f && d > -k && d < 0.04f * k)
+                {
+                    // Bout de la fille enfoui, ou à fleur, dans sa voisine : on l'enfonce. Sinon il ressort en
+                    // petites pointes entre les grandes facettes.
+                    np = p - dir * (0.07f * k * Mathf.Clamp(1f + d / k, 0f, 1f));
+                    changed = true;
+                }
+                else if (d > -k && d < k)
                 {
                     // Union lissée (minimum polynomial) : la surface recule de (k - d)² / 4k.
                     // Les sommets juste sous la surface voisine suivent, pour ne pas laisser de lèvre.
                     float dp = Mathf.Max(d, 0f);
                     float delta = (k - dp) * (k - dp) / (4f * k) * strength;
-                    if (d < 0) { delta *= Mathf.Clamp(1f + d / k, 0f, 1f); dir = -dir; }
+                    if (d < 0) { delta *= Mathf.Clamp(0.85f + 2.2f * d / k, 0f, 1f); dir = -dir; }
                     var nrm = smooth[key];
                     nrm = nrm.LengthSquared() > 1e-10f ? nrm.Normalized() : dir;
                     var push = nrm + dir * (1f - dp / k);

@@ -53,7 +53,7 @@ public partial class AnchorOverlay : Control
         if (cam.IsPositionBehind(w)) return;
         var p = cam.UnprojectPosition(w);
         // Deux ancres au même endroit (tête posée sans cou) : on écarte la seconde.
-        for (int guard = 0; guard < 4; guard++)
+        for (int guard = 0; guard < 4 && !Slots.IsDetail(slot); guard++)
         {
             bool clash = false;
             foreach (var d in _dots) if (d.Pos.DistanceTo(p) < 22f) { clash = true; break; }
@@ -113,7 +113,7 @@ public partial class AnchorOverlay : Control
         return best;
     }
 
-    /// <summary>Clic gauche : poignée de réglage d'abord, sinon choix d'une pièce (un œil se saisit aussitôt).</summary>
+    /// <summary>Clic gauche : poignée de réglage d'abord, sinon choix d'une pièce (un détail se saisit aussitôt).</summary>
     void Press(Vector2 pos)
     {
         int s = SpineAt(pos);
@@ -122,7 +122,7 @@ public partial class AnchorOverlay : Control
         string dot = DotAt(pos, axis >= 0 ? 7f : 15f);
         if (axis >= 0 && dot == null) { Builder.BeginRing(axis, angle, pos); return; }
         Builder.SelectSlot(dot ?? Builder.PickPart(pos));
-        if (Builder.Selected == Slots.Yeux) Builder.BeginEyes(pos);
+        Builder.BeginDetail(pos);
     }
 
     void DrawSpine()
@@ -146,7 +146,7 @@ public partial class AnchorOverlay : Control
 
     void DrawRings()
     {
-        if (Builder.EnCours is Builder.Geste.Yeux or Builder.Geste.Vertebre || !Builder.RingFrame(Builder.Selected, out var f, out var r)) return;
+        if (Builder.EnCours is Builder.Geste.Detail or Builder.Geste.Vertebre || !Builder.RingFrame(Builder.Selected, out var f, out var r)) return;
         var cam = Builder.Stage.Camera;
         bool held = Builder.EnCours == Builder.Geste.Anneau;
         for (int axis = 0; axis < 3; axis++)
@@ -225,8 +225,23 @@ public partial class AnchorOverlay : Control
         }
     }
 
+    // ------------------------------------------------------------------ pièce glissée depuis la liste
+    Vector2? _dropAt;
+    bool _dropOk;
+
+    public override bool _CanDropData(Vector2 at, Variant data)
+    {
+        var def = PartRegistry.Get(data.AsString());
+        if (def == null) return false;
+        _dropAt = at;
+        return _dropOk = !Slots.IsDetail(Slots.Natural(def.Type)) || Builder.DetailSpot(at) != null;
+    }
+
+    public override void _DropData(Vector2 at, Variant data) { _dropAt = null; Builder.DropPart(data.AsString(), at); }
+
     public override void _Notification(int what)
     {
+        if (what == NotificationDragEnd) _dropAt = null;
         if (what == NotificationMouseExit) { _hover = null; _hoverRing = _hoverSpine = -1; }
     }
 
@@ -237,6 +252,13 @@ public partial class AnchorOverlay : Control
         float pulse = 0.5f + 0.5f * Mathf.Sin((float)_time * 3.2f);
         DrawRings();
         DrawSpine();
+        if (_dropAt is { } dp)
+        {
+            var c = _dropOk ? Ui.TurquoiseVif : Ui.Rouge.Lightened(0.15f);
+            DrawArc(dp, 13f, 0, Mathf.Tau, 36, new Color(0.02f, 0.03f, 0.035f, 0.7f), 5f, true);
+            DrawArc(dp, 13f, 0, Mathf.Tau, 36, c, 2.4f, true);
+            DrawCircle(dp, 2.6f, c);
+        }
         if (Builder.EnCours != Builder.Geste.Aucun) return;   // pendant un geste, seule la poignée compte
         foreach (var d in _dots)
         {
@@ -244,6 +266,13 @@ public partial class AnchorOverlay : Control
             bool missing = !d.Occupied && System.Array.IndexOf(Slots.Required, d.Slot) >= 0;
             var col = sel ? Ui.TurquoiseVif : (missing ? Ui.Rouge.Lightened(0.15f) : Ui.Turquoise);
             if (hov && !sel) col = col.Lightened(0.25f);
+            if (Slots.IsDetail(d.Slot) && !sel && d.Occupied)
+            {
+                // Les détails peuvent être nombreux : un simple point, pour ne pas cacher la créature.
+                DrawCircle(d.Pos, hov ? 6f : 4.6f, new Color(0.02f, 0.03f, 0.035f, 0.6f));
+                DrawCircle(d.Pos, hov ? 4.2f : 2.8f, col);
+                continue;
+            }
             DrawCircle(d.Pos, 9.5f, new Color(0.02f, 0.03f, 0.035f, 0.6f));
             if (sel) DrawArc(d.Pos, 12.5f + pulse * 2.5f, 0, Mathf.Tau, 40, new Color(col, 0.55f + 0.4f * pulse), 2f, true);
             DrawArc(d.Pos, 7f, 0, Mathf.Tau, 32, col, 1.8f, true);

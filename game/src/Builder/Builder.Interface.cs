@@ -70,7 +70,7 @@ public partial class Builder
         _thumbs = new PartThumbnailer { Name = "Vignettes" };
         AddChild(_thumbs);
 
-        _hint = Ui.Texte("Anneaux : orienter la pièce (Maj : précis)   ·   Clic droit : tourner la vue   ·   Molette : zoom ou taille   ·   Suppr : retirer   ·   R : remettre droit", 13, Ui.OsTerne.Lightened(0.15f));
+        _hint = Ui.Texte("Glisser une pièce : la poser   ·   Anneaux : l'orienter (Maj : précis)   ·   Clic droit : tourner la vue   ·   Molette : zoom ou taille   ·   Suppr : retirer", 13, Ui.OsTerne.Lightened(0.15f));
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
         _hint.MouseFilter = Control.MouseFilterEnum.Ignore;
         _hint.AddThemeConstantOverride("outline_size", 5);
@@ -145,11 +145,12 @@ public partial class Builder
 
         box.AddChild(Ui.Intertitre("Créature entière"));
         var animals = PartRegistry.Animals.ToList();
-        var grid = new GridContainer { Columns = 2 };
-        grid.AddThemeConstantOverride("h_separation", 6); grid.AddThemeConstantOverride("v_separation", 6);
+        var grid = new GridContainer { Columns = 3 };
+        grid.AddThemeConstantOverride("h_separation", 5); grid.AddThemeConstantOverride("v_separation", 5);
         foreach (var a in animals)
         {
-            var b = Ui.Bouton_(Ui.Animal(a), 14);
+            var b = Ui.Bouton_(Ui.Animal(a), 13);
+            Serre(b, 6);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.TooltipText = $"Repartir d'un {Ui.Animal(a).ToLowerInvariant()} pur";
             string animal = a;
@@ -159,29 +160,46 @@ public partial class Builder
         box.AddChild(grid);
         if (animals.Count == 0)
             box.AddChild(Wrapped("Aucune pièce valide dans res://parts. Vérifie les fiches (.tres) et les modèles (.glb).", Ui.Rouge.Lightened(0.2f)));
-        var hasard = Ui.Bouton_("Chimère au hasard", 14);
+        var hasard = Ui.Bouton_("Au hasard", 13);
+        Serre(hasard, 6);
+        hasard.TooltipText = "Chimère tirée au sort";
+        hasard.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         hasard.Disabled = animals.Count == 0;
         hasard.Pressed += () => RandomChimera();
-        box.AddChild(hasard);
+        grid.AddChild(hasard);
 
         box.AddChild(new HSeparator());
         box.AddChild(Ui.Intertitre("Emplacements"));
-        var slots = new GridContainer { Columns = 2 };
-        slots.AddThemeConstantOverride("h_separation", 6); slots.AddThemeConstantOverride("v_separation", 5);
+        var slots = new GridContainer { Columns = 3 };
+        slots.AddThemeConstantOverride("h_separation", 5); slots.AddThemeConstantOverride("v_separation", 5);
         _dotFull ??= Pastille(Ui.Turquoise, true); _dotEmpty ??= Pastille(Ui.OsTerne, false); _dotMissing ??= Pastille(Ui.Rouge.Lightened(0.15f), false);
+        var details = new HBoxContainer();
+        details.AddThemeConstantOverride("separation", 5);
         foreach (var slot in Slots.All)
         {
-            var b = Ui.Bouton_(ShortLabel(slot), 14);
+            var b = Ui.Bouton_(ShortLabel(slot), 12);
+            Serre(b, 6, Slots.IsDetail(slot) ? 8 : 6);
             b.ToggleMode = true;
             b.Alignment = HorizontalAlignment.Left;
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            b.AddThemeConstantOverride("h_separation", 8);
+            b.AddThemeConstantOverride("h_separation", 5);
             string s = slot;
-            b.Pressed += () => SelectSlot(Selected == s ? null : s);
-            slots.AddChild(b);
+            if (Slots.IsDetail(slot))
+            {
+                b.Alignment = HorizontalAlignment.Center;
+                b.Pressed += () => SelectSlot(Slots.Base(Selected) == s ? null : Blueprint.DetailKeys(s).FirstOrDefault() ?? s);
+                details.AddChild(b);
+            }
+            else
+            {
+                b.Pressed += () => SelectSlot(Selected == s ? null : s);
+                slots.AddChild(b);
+            }
             _slotButtons[slot] = b;
         }
         box.AddChild(slots);
+        box.AddChild(Ui.Intertitre("Détails à poser librement"));
+        box.AddChild(details);
 
         box.AddChild(new HSeparator());
         var head = new HBoxContainer();
@@ -196,6 +214,12 @@ public partial class Builder
         _removeButton.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         _removeButton.TooltipText = "Retirer la pièce de cet emplacement (Suppr)";
         _removeButton.Pressed += () => RemovePart(Selected);
+        _duplicate = Ui.Bouton_("Dupliquer", 13);
+        _duplicate.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        _duplicate.TooltipText = "Pose une copie à côté (Ctrl+D)";
+        _duplicate.Pressed += DuplicateDetail;
+        head.AddThemeConstantOverride("separation", 5);
+        head.AddChild(_duplicate);
         head.AddChild(_removeButton);
         box.AddChild(head);
         _groundedBox = new CheckBox { Text = "Posé au sol (marche avec)", Visible = false };
@@ -217,8 +241,9 @@ public partial class Builder
 
     static string ShortLabel(string slot) => slot switch
     {
-        Slots.Avant => "Membres av.", Slots.Arriere => "Membres arr.",
-        Slots.PiedAvant => "Extrém. av.", Slots.PiedArriere => "Extrém. arr.", _ => Slots.Label(slot),
+        Slots.Avant => "Pattes av.", Slots.Arriere => "Pattes arr.",
+        Slots.Oreilles => "Oreilles / cornes",
+        Slots.PiedAvant => "Pieds av.", Slots.PiedArriere => "Pieds arr.", _ => Slots.Label(slot),
     };
 
     static Label Wrapped(string text, Color color, int size = 14)
@@ -249,6 +274,14 @@ public partial class Builder
     {
         foreach (var (slot, b) in _slotButtons)
         {
+            if (Slots.IsDetail(slot))
+            {
+                int n = Blueprint.DetailKeys(slot).Count();
+                b.Text = ShortLabel(slot) + (n > 0 ? $" {n}" : "");
+                b.SetPressedNoSignal(Slots.Base(Selected) == slot);
+                b.TooltipText = n == 0 ? "Aucun posé" : $"{n} posé{(n > 1 ? "s" : "")} : clique-les sur la créature pour les déplacer";
+                continue;
+            }
             var def = Blueprint.Def(slot);
             bool required = System.Array.IndexOf(Slots.Required, slot) >= 0;
             b.Icon = def != null ? _dotFull : (required ? _dotMissing : _dotEmpty);
@@ -269,7 +302,7 @@ public partial class Builder
             var def = Blueprint.Def(Selected);
             _slotTitle.Text = Slots.Label(Selected);
             _slotTitle.AddThemeColorOverride("font_color", Ui.TurquoiseVif);
-            _slotCurrent.Text = def != null ? def.DisplayName : "Libre";
+            _slotCurrent.Text = def != null ? def.DisplayName : Slots.IsDetail(Selected) ? "Rien de posé" : "Libre";
             _removeButton.Visible = Selected != Slots.Corps;
             _removeButton.Disabled = !CanRemove(Selected);
             string legSlot = Slots.IsFoot(Selected) ? Slots.LegOf(Selected) : Selected;
@@ -295,6 +328,7 @@ public partial class Builder
             _piecesBox.AddChild(Wrapped("Clique une pastille sur la créature, ou un emplacement ci-dessus, pour voir les pièces qui s'y clipsent.", Ui.OsTerne));
             return;
         }
+        if (Slots.IsDetail(Selected)) { DetailTiles(Slots.Base(Selected)); return; }
         var groups = PartRegistry.ForSlot(Selected).GroupBy(d => d.Animal).ToList();
         if (groups.Count == 0)
         {
@@ -320,6 +354,48 @@ public partial class Builder
         _piecesBox.AddChild(grid);
     }
 
+    /// <summary>Liste d'une catégorie de détails, par sorte : tout se clique (ajouter) ou se glisse (poser).</summary>
+    void DetailTiles(string slot)
+    {
+        string current = Blueprint.Parts.TryGetValue(Selected, out var cur) ? cur.Id : null;
+        foreach (var g in PartRegistry.ForSlot(slot).GroupBy(d => d.Category).OrderByDescending(g => g.Key))
+        {
+            if (g.Key != "") _piecesBox.AddChild(Ui.Intertitre(g.Key switch { "corne" => "Cornes", "oreille" => "Oreilles", _ => Ui.Majuscule(g.Key) }));
+            var grid = new GridContainer { Columns = 4 };
+            grid.AddThemeConstantOverride("h_separation", 5); grid.AddThemeConstantOverride("v_separation", 5);
+            foreach (var def in g) grid.AddChild(MakeTile(def, def.Id == current, false));
+            _piecesBox.AddChild(grid);
+        }
+    }
+
+    /// <summary>Place à l'écran de la vignette d'une pièce, si elle est dans la liste ouverte.</summary>
+    public Rect2? TileRect(string id) => FindTile(id)?.GetGlobalRect();
+
+    /// <summary>Fait défiler la liste jusqu'à la vignette d'une pièce.</summary>
+    public void ShowTile(string id) { if (FindTile(id) is { } t) _piecesBox.GetParent<ScrollContainer>().EnsureControlVisible(t); }
+
+    Tile FindTile(string id) => _piecesBox.FindChildren("*", "Button", true, false).OfType<Tile>().FirstOrDefault(t => t.Id == id);
+
+    /// <summary>Vignette de pièce : un clic l'ajoute ou la clipse, un glisser la pose sous la souris.</summary>
+    partial class Tile : Button
+    {
+        public string Id;
+        public TextureRect Picture;
+
+        public override Variant _GetDragData(Vector2 at)
+        {
+            if (Picture?.Texture == null) return default;
+            var ghost = new TextureRect
+            {
+                Texture = Picture.Texture, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                Size = new Vector2(64, 64), Position = new Vector2(12, 12), Modulate = new Color(1, 1, 1, 0.75f), MouseFilter = MouseFilterEnum.Ignore,
+            };
+            var holder = new Control(); holder.AddChild(ghost);
+            SetDragPreview(holder);
+            return Id;
+        }
+    }
+
     static StyleBoxFlat _tileNormal, _tileHover, _tileCurrent;
 
     Control MakeTile(PartDef def, bool current, bool caption)
@@ -329,16 +405,16 @@ public partial class Builder
         _tileCurrent ??= Ui.Plat(new Color(0.06f, 0.11f, 0.11f, 0.95f), Ui.TurquoiseVif, 3, 3, 2);
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 2);
-        var b = new Button
+        var b = new Tile
         {
-            CustomMinimumSize = new Vector2(68, 68), FocusMode = Control.FocusModeEnum.None, TooltipText = PartTooltip(def),
+            Id = def.Id, CustomMinimumSize = new Vector2(68, 68), FocusMode = Control.FocusModeEnum.None, TooltipText = PartTooltip(def),
             ClipContents = true,
         };
         b.AddThemeStyleboxOverride("normal", current ? _tileCurrent : _tileNormal);
         b.AddThemeStyleboxOverride("hover", current ? _tileCurrent : _tileHover);
         b.AddThemeStyleboxOverride("pressed", _tileCurrent);
         string id = def.Id;
-        b.Pressed += () => PlacePart(id);
+        b.Pressed += () => { if (Slots.IsDetail(Selected)) AddDetail(id); else PlacePart(id); };
         if (def.Model == null)
         {
             b.Text = "Aucune";
@@ -355,6 +431,7 @@ public partial class Builder
             tex.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             tex.OffsetLeft = tex.OffsetTop = 3; tex.OffsetRight = tex.OffsetBottom = -3;
             b.AddChild(tex);
+            b.Picture = tex;
             _thumbs.Request(def, t => { if (IsInstanceValid(tex)) tex.Texture = t; });
         }
         box.AddChild(b);
@@ -598,12 +675,12 @@ public partial class Builder
     }
 
     /// <summary>Bouton bas, pour deux rangées dans la barre.</summary>
-    void Serre(Button b)
+    void Serre(Button b, int side = 8, int top = 2)
     {
         foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed" })
         {
             var sb = (StyleBoxFlat)_ui.Theme.GetStylebox(state, "Button").Duplicate();
-            sb.ContentMarginTop = sb.ContentMarginBottom = 2; sb.ContentMarginLeft = sb.ContentMarginRight = 8;
+            sb.ContentMarginTop = sb.ContentMarginBottom = top; sb.ContentMarginLeft = sb.ContentMarginRight = side;
             b.AddThemeStyleboxOverride(state, sb);
         }
     }
@@ -641,7 +718,7 @@ public partial class Builder
             _scaleSlider.MinValue = def.MinScale; _scaleSlider.MaxValue = def.MaxScale;
             _scaleSlider.SetValueNoSignal(Blueprint.ScaleOf(Selected));
             _scalePct.Text = Pct(Blueprint.ScaleOf(Selected));
-            _scaleCaption.Text = $"TAILLE : {Slots.Label(Selected).ToUpperInvariant()}";
+            _scaleCaption.Text = Slots.IsDetail(Selected) ? "TAILLE : DÉTAIL CHOISI" : $"TAILLE : {Slots.Label(Selected).ToUpperInvariant()}";
         }
         else
         {

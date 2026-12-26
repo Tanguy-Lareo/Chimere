@@ -26,7 +26,16 @@ class _Mesh:
         for t in f:
             self.add(t)
         self.half = half
-        self.mid = [half and abs(x[0]) < 2e-5 for x in v]
+        # le plan médian se reconnaît à son bord ouvert, pas à la position : la décimation l'a décalé
+        n = {}
+        for i, j, k in self.f.values():
+            for x, y in ((i, j), (j, k), (k, i)):
+                n[(min(x, y), max(x, y))] = n.get((min(x, y), max(x, y)), 0) + 1
+        bord = {i for e, c in n.items() if c == 1 for i in e} if half else set()
+        self.mid = [i in bord for i in range(len(v))]
+        for i in range(len(v)):
+            if half:
+                self.p[i][0] = 0.0 if self.mid[i] else max(self.p[i][0], 1e-4)
 
     def add(self, t):
         if len(set(t)) < 3:
@@ -84,6 +93,9 @@ class _Mesh:
         if self.mid[b] and not self.mid[a]:
             a, b = b, a
         if self.mid[a] and not self.mid[b]:
+            # b rejoindrait le plan médian par une seconde arête : les deux moitiés se toucheraient dedans
+            if any(self.mid[k] for k in self.ring(b) - self.ring(a) - {a}):
+                return False
             pos = self.p[a]
         else:
             # le sommet posé sur une arête ou une pointe reste en place : la forme ne s'use pas
@@ -133,7 +145,7 @@ def _flips(m, sdf):
             continue
         c = next(k for k in m.f[fs[0]] if k not in (a, b))
         d = next(k for k in m.f[fs[1]] if k not in (a, b))
-        if c == d or d in m.ring(c):
+        if c == d or d in m.ring(c) or (m.mid[c] and m.mid[d]):
             continue
         todo.append((a, b, c, d))
     if not todo:
@@ -185,7 +197,7 @@ def _sizes(p, sdf, base, adapt):
     if adapt <= 0:
         return np.full(len(p), base), k
     # k ~ angle (rad) dont la normale tourne sur la moitié d'une arête
-    return base * np.clip((0.42 / np.maximum(k, 0.05)) ** (0.6 * adapt), 0.40, 1.45), k
+    return base * np.clip((0.42 / np.maximum(k, 0.05)) ** (0.6 * adapt), 0.50, 1.35), k
 
 
 def _project(p, mid, sdf, steps=3):
@@ -198,8 +210,6 @@ def _project(p, mid, sdf, steps=3):
 
 def run(v, f, sdf, goal, half, adapt=1.0, rounds=16):
     v = np.array(v, float)
-    if half:
-        v[np.abs(v[:, 0]) < 2e-5, 0] = 0.0
     m = _Mesh(v, f, half)
     area = sum(np.linalg.norm(m.normal(t)) / 2 for t in m.f.values())
     base = np.sqrt(4 / np.sqrt(3) * area / max(goal, 1))
@@ -244,4 +254,43 @@ def run(v, f, sdf, goal, half, adapt=1.0, rounds=16):
         if r < rounds - 4:
             base *= np.clip(np.sqrt(len(m.f) / goal), 0.85, 1.18)
     vv, ff, _ = m.arrays()
-    return np.round(vv, 5), ff
+    return np.round(_gonfle(vv, ff, sdf, half, base), 5), ff
+
+
+def _gonfle(v, f, sdf, half, base):
+    """Compense la perte de volume des grandes facettes : leurs sommets sont sur la surface, donc leurs
+    milieux sont dedans. On écarte chaque sommet jusqu'à ce que ses facettes soient en moyenne à fleur."""
+    f = np.array(f)
+    mid = np.abs(v[:, 0]) < 2e-5 if half else np.zeros(len(v), bool)
+    _, k = _sizes(v, sdf, base, 0.0)
+    doux = np.clip(1.3 - k, 0.15, 1.0)            # pointes et arêtes vives : déjà à leur place
+    for _ in range(3):
+        e = sdf.d(v[f].mean(axis=1))
+        acc = np.zeros(len(v))
+        cnt = np.zeros(len(v))
+        for k in range(3):
+            np.add.at(acc, f[:, k], e)
+            np.add.at(cnt, f[:, k], 1)
+        v = v - (doux * np.clip(0.7 * acc / np.maximum(cnt, 1), -0.12 * base, 0.05 * base))[:, None] * sdf.grad(v)
+        v[mid, 0] = 0.0
+        if half:
+            v[~mid, 0] = np.maximum(v[~mid, 0], 1e-4)
+    return v
+
+
+def defauts(v, f, ref):
+    """Ce qui cloche dans un maillage : bord ouvert, ou forme rognée par rapport à la surface fine `ref`."""
+    n = {}
+    for a, b, c in f:
+        for x, y in ((a, b), (b, c), (c, a)):
+            k = (min(x, y), max(x, y))
+            n[k] = n.get(k, 0) + 1
+    out = []
+    ouvert = sum(1 for c in n.values() if c == 1)
+    if ouvert:
+        out.append("%d arêtes ouvertes" % ouvert)
+    size = ref.max(0) - ref.min(0)
+    rogne = np.maximum(np.abs(v.max(0) - ref.max(0)), np.abs(v.min(0) - ref.min(0))) / size.max()
+    if rogne.max() > 0.085:
+        out.append("rogné de %d %%" % round(100 * rogne.max()))
+    return out

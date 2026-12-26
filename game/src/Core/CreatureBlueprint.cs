@@ -12,7 +12,7 @@ public class PartEntry
     public bool Grounded = true;
     /// <summary>Orientation ajoutée par le joueur : tangage, lacet, roulis en degrés (anneaux du builder).</summary>
     public Vector3 Rot;
-    /// <summary>Pour les yeux : pièce sur laquelle ils sont posés librement ; vide = ancre de la tête.</summary>
+    /// <summary>Pour un détail (yeux, oreilles, cornes, accessoires) : pièce qui le porte ; vide = emplacement prévu par la tête.</summary>
     public string Host = "";
     /// <summary>Point de pose dans le repère de la pièce hôte (corps droit, côté gauche).</summary>
     public Vector3 Pos;
@@ -30,7 +30,7 @@ public class CreatureBlueprint
     public string Name = "Chimère";
     public float Hue = 0.09f, Saturation = 0.22f, Value = 0.36f;
     public string Skin = "cuir";
-    /// <summary>Slot d'ancre → pièce.</summary>
+    /// <summary>Slot d'ancre → pièce. Les détails posés en plusieurs exemplaires ont une clé numérotée (« oreilles#2 »).</summary>
     public Dictionary<string, PartEntry> Parts = new();
 
     public const int SpineJoints = 4;
@@ -51,22 +51,42 @@ public class CreatureBlueprint
 
     public Quaternion RotOf(string slot) => Parts.TryGetValue(slot, out var e) ? e.Quat : Quaternion.Identity;
 
-    /// <summary>Pièces sur lesquelles les yeux se posent librement.</summary>
-    public static readonly string[] EyeHosts = { Slots.Tete, Slots.Cou, Slots.Corps };
+    /// <summary>Clés de toutes les pièces, dans l'ordre des slots ; les détails multiples suivent le premier.</summary>
+    public IEnumerable<string> Keys() => Slots.All.SelectMany(s => Slots.IsDetail(s) ? DetailKeys(s) : Parts.ContainsKey(s) ? new[] { s } : System.Array.Empty<string>());
 
-    /// <summary>Hôte effectif des yeux posés librement, ou null s'ils suivent l'ancre de la tête.</summary>
-    public string EyeHost()
+    static int Rank(string key) { int i = key.IndexOf('#'); return i < 0 ? 1 : int.TryParse(key[(i + 1)..], out int n) ? n : int.MaxValue; }
+
+    /// <summary>Détails posés d'une catégorie (yeux, oreilles / cornes, accessoires).</summary>
+    public IEnumerable<string> DetailKeys(string slot) => Parts.Keys.Where(k => Slots.Base(k) == slot).OrderBy(Rank).ToList();
+
+    public int DetailCount => Parts.Keys.Count(Slots.IsDetail);
+
+    /// <summary>Première clé libre d'une catégorie de détails.</summary>
+    public string FreeKey(string slot)
     {
-        if (!Parts.TryGetValue(Slots.Yeux, out var e) || System.Array.IndexOf(EyeHosts, e.Host) < 0) return null;
-        return Def(e.Host)?.Model != null ? e.Host : null;
+        if (!Parts.ContainsKey(slot)) return slot;
+        for (int i = 2; ; i++) if (!Parts.ContainsKey($"{slot}#{i}")) return $"{slot}#{i}";
     }
 
-    /// <summary>Faux pour une pièce présente dans la fiche mais sans support (bouche sans tête, main sans bras).</summary>
-    public bool IsMounted(string slot) => slot switch
+    /// <summary>Pièce qui porte un détail posé librement, ou null s'il suit l'ancre de la tête (ou n'a plus de support).</summary>
+    public string HostOf(string key)
     {
-        Slots.Yeux => EyeHost() != null || Def(Slots.Tete) != null,
-        Slots.Bouche or Slots.Oreilles => Def(Slots.Tete) != null,
-        Slots.PiedAvant or Slots.PiedArriere => Def(Slots.LegOf(slot)) != null,
+        if (!Slots.IsDetail(key) || !Parts.TryGetValue(key, out var e) || e.Host == "" || Slots.IsDetail(e.Host)) return null;
+        return Def(e.Host)?.Model != null && IsMounted(e.Host) ? e.Host : null;
+    }
+
+    /// <summary>Vrai pour un détail posé sur l'axe du corps : un seul exemplaire au milieu, pas de paire.</summary>
+    public bool IsSingle(string key) => HostOf(key) is { } h && !Slots.IsLeg(h) && !Slots.IsFoot(h) && Mathf.Abs(Parts[key].Pos.X) < 0.014f;
+
+    /// <summary>Vrai si le détail se loge à l'emplacement prévu par la tête : le premier de chaque sorte.</summary>
+    public bool OnAnchor(string key) => key is Slots.Yeux or Slots.Oreilles && HostOf(key) == null && Def(key) != null && Def(Slots.Tete) != null;
+
+    /// <summary>Faux pour une pièce présente dans la fiche mais sans support (bouche sans tête, main sans bras).</summary>
+    public bool IsMounted(string key) => key switch
+    {
+        _ when Slots.IsDetail(key) => HostOf(key) != null || OnAnchor(key),
+        Slots.Bouche => Def(Slots.Tete) != null,
+        Slots.PiedAvant or Slots.PiedArriere => Def(Slots.LegOf(key)) != null,
         _ => true,
     };
 
@@ -93,6 +113,7 @@ public class CreatureBlueprint
         (bp.Hue, bp.Saturation, bp.Value) = Chimere.Creatures.CreatureAssembler.SkinTint(animal);
         foreach (var slot in Slots.All)
         {
+            if (slot == Slots.Accessoires) continue;
             var def = PartRegistry.All.FirstOrDefault(d => d.Animal == animal && Slots.Natural(d.Type) == slot);
             if (def != null) bp.Parts[slot] = new PartEntry { Id = def.Id, Scale = 1f };
         }
@@ -108,7 +129,8 @@ public class CreatureBlueprint
         var bp = new CreatureBlueprint { Name = "Chimère" };
         foreach (var slot in Slots.All)
         {
-            var options = PartRegistry.ForSlot(slot).Where(d => Slots.Natural(d.Type) == slot).ToList();
+            if (slot == Slots.Accessoires) continue;
+            var options = PartRegistry.ForSlot(slot).Where(d => Slots.Natural(d.Type) == slot && d.Category != "corne").ToList();
             if (options.Count == 0) continue;
             var def = options[(int)(rng.Randi() % (uint)options.Count)];
             bp.Parts[slot] = new PartEntry { Id = def.Id, Scale = Mathf.Snapped(rng.RandfRange(Mathf.Max(def.MinScale, 0.85f), Mathf.Min(def.MaxScale, 1.2f)), 0.05f) };
@@ -124,9 +146,9 @@ public class CreatureBlueprint
     public string ToJson()
     {
         var parts = new Godot.Collections.Array();
-        foreach (var slot in Slots.All)
+        foreach (var slot in Keys())
             if (Parts.TryGetValue(slot, out var e))
-                {
+            {
                 var item = new Godot.Collections.Dictionary { ["anchor"] = slot, ["id"] = e.Id, ["scale"] = e.Scale };
                 if (Slots.IsLeg(slot)) item["grounded"] = e.Grounded;
                 if (e.Rot != Vector3.Zero) item["rot"] = Vec(e.Rot);
@@ -135,7 +157,7 @@ public class CreatureBlueprint
             }
         var d = new Godot.Collections.Dictionary
         {
-            ["version"] = 2, ["name"] = Name, ["hue"] = Hue, ["saturation"] = Saturation, ["value"] = Value,
+            ["version"] = 3, ["name"] = Name, ["hue"] = Hue, ["saturation"] = Saturation, ["value"] = Value,
             ["skin"] = Skin, ["spine"] = new Godot.Collections.Array(Spine.Select(a => Variant.From(a))), ["parts"] = parts,
         };
         return Json.Stringify(d, "  ");
@@ -176,6 +198,8 @@ public class CreatureBlueprint
                 var id = e["id"].AsString();
                 var def = PartRegistry.Get(id);
                 if (def == null) { GD.PushWarning($"Pièce inconnue ignorée : {id}"); continue; }
+                if (System.Array.IndexOf(Slots.All, Slots.Base(slot)) < 0 || slot.Contains('#') && !Slots.IsDetail(slot)) continue;
+                if (Slots.IsDetail(slot) && bp.DetailCount >= Slots.MaxDetails) continue;
                 float sc = e.TryGetValue("scale", out var scv) ? scv.AsSingle() : 1f;
                 bp.Parts[slot] = new PartEntry
                 {

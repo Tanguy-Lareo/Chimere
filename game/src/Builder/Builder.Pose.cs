@@ -8,13 +8,13 @@ using Chimere.Creatures;
 namespace Chimere.BuilderUi;
 
 /// <summary>
-/// Réglages à la souris sur la créature : anneaux d'orientation, vertèbres, yeux à glisser.
+/// Réglages à la souris sur la créature : anneaux d'orientation, vertèbres, détails à glisser.
 /// Pendant un geste, la créature est reconstruite sans fusion des raccords (plus rapide) ; la fusion
 /// revient au relâchement.
 /// </summary>
 public partial class Builder
 {
-    public enum Geste { Aucun, Anneau, Vertebre, Yeux }
+    public enum Geste { Aucun, Anneau, Vertebre, Detail }
 
     public Geste EnCours { get; private set; }
     /// <summary>Axe de l'anneau (0 tangage, 1 lacet, 2 roulis) ou vertèbre en cours de réglage.</summary>
@@ -199,51 +199,137 @@ public partial class Builder
         if (lift) Toast("Corps dressé : les membres avant ne touchent plus le sol.");
     }
 
-    // ------------------------------------------------------------------ yeux libres
-    /// <summary>Point de la créature sous la souris où des yeux peuvent se poser.</summary>
-    (string host, Vector3 pos)? EyeSpot(Vector2 mouse)
+    // ------------------------------------------------------------------ détails posés librement
+    static readonly string[] DetailHosts = Slots.All.Where(k => !Slots.IsDetail(k)).ToArray();
+
+    /// <summary>Point de la créature sous la souris où un détail peut se poser.</summary>
+    public (string host, Vector3 pos)? DetailSpot(Vector2 mouse)
     {
         var cam = Stage.Camera;
-        var from = cam.ProjectRayOrigin(mouse); var dir = cam.ProjectRayNormal(mouse);
+        return DetailSpot(cam.ProjectRayOrigin(mouse), cam.ProjectRayNormal(mouse));
+    }
+
+    (string host, Vector3 pos)? DetailSpot(Vector3 from, Vector3 dir)
+    {
         (string, Vector3)? best = null; float bd = float.MaxValue;
-        foreach (var slot in CreatureBlueprint.EyeHosts)
-        {
-            if (!Creature.Parts.TryGetValue(slot, out var host)) continue;
-            var inv = host.GlobalTransform.AffineInverse();
-            var lf = inv * from; var ld = (inv.Basis * dir).Normalized();
-            if (Surface.Ray(host, lf, ld) is not { } t) continue;
-            var p = lf + ld * t;
-            float d = (host.GlobalTransform * p).DistanceTo(from);
-            if (d >= bd) continue;
-            bd = d;
-            if (slot == Slots.Corps) p = Creature.Spine.Undeform(p);
-            p.X = Mathf.Abs(p.X) < 0.022f ? 0f : Mathf.Abs(p.X);   // près de l'axe : un seul œil, au milieu
-            best = (slot, p);
-        }
+        foreach (var slot in DetailHosts)
+            foreach (var node in PartNodes(slot))
+            {
+                if (Surface.Ray(node, from, dir) is not { } hit || hit.distance >= bd) continue;
+                bd = hit.distance;
+                var p = slot == Slots.Corps ? Creature.Spine.Undeform(hit.rest) : hit.rest;
+                // Près de l'axe du corps : un seul exemplaire, au milieu. Sur un membre, toujours la paire.
+                if (!Slots.IsLeg(slot) && !Slots.IsFoot(slot)) p.X = Mathf.Abs(p.X) < 0.022f ? 0f : Mathf.Max(Mathf.Abs(p.X), 0.0145f);
+                best = (slot, p);
+            }
         return best;
     }
 
-    public void BeginEyes(Vector2 mouse)
+    public void BeginDetail(Vector2 mouse)
     {
-        if (EnCours != Geste.Aucun || Blueprint.Def(Slots.Yeux) == null) return;
-        Debut(Geste.Yeux, -1, mouse);
+        if (EnCours != Geste.Aucun || !Slots.IsDetail(Selected) || Blueprint.Def(Selected) == null) return;
+        Debut(Geste.Detail, -1, mouse);
     }
 
-    public void MoveEyes(Vector2 mouse) { if (EyeSpot(mouse) is { } s) SetEyes(s.host, s.pos); }
+    void MoveDetail(Vector2 mouse) { if (DetailSpot(mouse) is { } s) SetDetail(Selected, s.host, s.pos); }
 
-    public void SetEyes(string host, Vector3 pos)
+    public void SetDetail(string key, string host, Vector3 pos)
     {
-        if (!Blueprint.Parts.TryGetValue(Slots.Yeux, out var e) || (e.Host == host && e.Pos.IsEqualApprox(pos))) return;
-        Change("yeux", () => { e.Host = host; e.Pos = pos; });
+        if (!Slots.IsDetail(key) || !Blueprint.Parts.TryGetValue(key, out var e) || (e.Host == host && e.Pos.IsEqualApprox(pos))) return;
+        Change("detail:" + key, () => { e.Host = host; e.Pos = pos; });
     }
 
-    /// <summary>Retour à l'emplacement d'origine : orbites de la tête, orientation neutre.</summary>
+    /// <summary>Ajoute un œil, une oreille, une corne ou un accessoire, sans toucher à ceux déjà posés.</summary>
+    /// <param name="spot">Où le poser ; null : l'emplacement prévu par la tête, sinon une place libre voisine.</param>
+    public string AddDetail(string id, (string host, Vector3 pos)? spot = null, PartEntry model = null)
+    {
+        var def = PartRegistry.Get(id);
+        string slot = def == null ? null : Slots.Natural(def.Type);
+        if (!Slots.IsDetail(slot)) return null;
+        if (Blueprint.DetailCount >= Slots.MaxDetails) { Toast($"{Slots.MaxDetails} détails au maximum : retires-en un d'abord.", true); return null; }
+        string key = Blueprint.FreeKey(slot);
+        var entry = model?.Clone() ?? new PartEntry();
+        entry.Id = id; entry.Host = "";
+        // Le premier œil et la première oreille vont d'eux-mêmes à leur place sur la tête ; les cornes se posent au-dessus.
+        bool natural = key != Slots.Accessoires && key == slot && def.Category != "corne" && Blueprint.Def(Slots.Tete) != null;
+        if (spot == null && !natural) spot = FreeSpot(slot);
+        if (spot is { } s) { entry.Host = s.host; entry.Pos = s.pos; }
+        Selected = key;
+        Change(null, () => Blueprint.Parts[key] = entry);
+        return key;
+    }
+
+    /// <summary>Copie le détail choisi, à côté de lui.</summary>
+    public void DuplicateDetail()
+    {
+        if (!Slots.IsDetail(Selected) || !Blueprint.Parts.TryGetValue(Selected, out var e)) return;
+        AddDetail(e.Id, FreeSpot(Slots.Base(Selected), Selected), e);
+    }
+
+    /// <summary>Place libre pour un détail de plus : près de « near » s'il est donné, sinon sur la tête ou l'échine.</summary>
+    (string host, Vector3 pos) FreeSpot(string slot, string near = null)
+    {
+        var down = Vector3.Down;
+        var taken = Creature.Anchors.Where(a => a.Occupied && Slots.IsDetail(a.Slot)).SelectMany(a => new[] { a.Node, a.MirrorNode }).Where(n => n != null).Select(n => n.GlobalPosition).ToList();
+        bool Free(Vector3 w, float gap) => taken.All(t => t.DistanceTo(w) > gap);
+        var head = Creature.Parts.GetValueOrDefault(Slots.Tete);
+        string host = slot != Slots.Accessoires && head != null ? Slots.Tete : Slots.Corps;
+        Vector3? around = null;
+        if (near != null && Creature.Parts.TryGetValue(near, out var node))
+        {
+            string h = Blueprint.HostOf(near) ?? Slots.Tete;
+            if (Creature.Parts.TryGetValue(h, out var piece) && !Slots.IsLeg(h) && !Slots.IsFoot(h)) { host = h; around = piece.GlobalTransform.AffineInverse() * node.GlobalPosition; }
+            else return (h, Blueprint.Parts[near].Pos + new Vector3(0, -0.09f, 0));
+        }
+        if (host == Slots.Tete || around != null)
+        {
+            var piece = Creature.Parts[host];
+            var skin = Surface.Triangles(piece);
+            var anchor = piece.FindChild($"Anchor_{(slot == Slots.Yeux ? Slots.Yeux : Slots.Oreilles)}_L", true, false) as Node3D;
+            var c = around ?? anchor?.Position ?? new Vector3(0.05f, 0.08f, 0.05f);
+            for (float r = 0.07f; r < 0.6f; r += 0.05f)
+                foreach (var d in new[] { new Vector3(0, 0, 1), new Vector3(0, 1, 0.3f), new Vector3(0, 0, -1), new Vector3(0, -1, 0), new Vector3(-1, 0, 0.4f) })
+                {
+                    var p = Surface.Closest(skin, c + d.Normalized() * r).point;
+                    if (!Free(piece.GlobalTransform * p, 0.055f)) continue;
+                    p.X = Mathf.Abs(p.X) < 0.022f ? 0f : Mathf.Abs(p.X);
+                    return (host, host == Slots.Corps ? Creature.Spine.Undeform(p) : p);
+                }
+        }
+        // Échine : une rangée au milieu du dos, de l'avant vers l'arrière, sur ce qui dépasse le plus (bosse comprise).
+        var body = Creature.Parts[Slots.Corps];
+        for (float t = 0.92f; t > 0.02f; t -= 0.10f)
+        {
+            var top = body.GlobalTransform * Creature.Spine.PointAt(t);
+            var hit = DetailSpot(top + Vector3.Up * 5f, down);
+            if (hit is not { } s || !Creature.Parts.TryGetValue(s.host, out var on)) continue;
+            var w = on.GlobalTransform * (s.host == Slots.Corps ? Creature.Spine.Deform(s.pos) : s.pos);
+            if (Free(w, 0.085f)) return s;
+        }
+        return (Slots.Corps, new Vector3(0.2f, 0.1f, 0.5f));
+    }
+
+    /// <summary>Lâche une pièce de la liste sur la vue : un détail se pose sous la souris, une autre pièce se clipse.</summary>
+    public void DropPart(string id, Vector2 mouse)
+    {
+        var def = PartRegistry.Get(id);
+        if (def == null) return;
+        if (Slots.IsDetail(Slots.Natural(def.Type))) { if (DetailSpot(mouse) is { } s) AddDetail(id, s); return; }
+        string slot = Selected != null && def.Accepts(Selected) ? Selected : Slots.Natural(def.Type);
+        Selected = slot;
+        PlacePart(slot, id);
+    }
+
+    /// <summary>Retour à l'emplacement d'origine : place prévue sur la tête, orientation neutre.</summary>
     public void ResetPose(string slot)
     {
         if (slot == Slots.Corps) { StraightSpine(); return; }
         if (slot == null || !Blueprint.Parts.TryGetValue(slot, out var e)) return;
-        Change(null, () => { e.Rot = Vector3.Zero; if (Blueprint.Def(Slots.Tete) != null) e.Host = ""; });
+        Change(null, () => { e.Rot = Vector3.Zero; if (HasHome(slot)) e.Host = ""; });
     }
+
+    /// <summary>Vrai si la tête prévoit un emplacement pour ce détail (premier œil, première oreille).</summary>
+    bool HasHome(string key) => key is Slots.Yeux or Slots.Oreilles && Blueprint.Def(Slots.Tete) != null && Blueprint.Def(key)?.Category != "corne";
 
     // ------------------------------------------------------------------ geste
     void Debut(Geste g, int prise, Vector2 mouse)
@@ -269,13 +355,13 @@ public partial class Builder
         _sourisVoulue = null;
         if (EnCours == Geste.Anneau) SuitAnneau(m, _fin);
         else if (EnCours == Geste.Vertebre) SuitVertebre(m, _fin);
-        else if (EnCours == Geste.Yeux && (_bouge || m.DistanceTo(_sourisDepart) > 5f)) MoveEyes(m);
+        else if (EnCours == Geste.Detail && (_bouge || m.DistanceTo(_sourisDepart) > 5f)) MoveDetail(m);
     }
 
     // ------------------------------------------------------------------ panneau
     HBoxContainer _poseBox;
     Label _poseHint;
-    Button _poseReset;
+    Button _poseReset, _duplicate;
     readonly List<Button> _spineButtons = new();
 
     void BuildPosePanel(VBoxContainer box)
@@ -308,13 +394,16 @@ public partial class Builder
         bool body = Selected == Slots.Corps;
         PartEntry entry = null;
         bool part = Selected != null && !body && Blueprint.Parts.TryGetValue(Selected, out entry) && HasRings(Selected);
-        bool eyes = part && Selected == Slots.Yeux;
-        _poseHint.Visible = body || eyes;
-        _poseHint.Text = body ? "Tire les vertèbres sur la créature pour plier ou redresser le corps." : "Glisse un œil sur la tête, le cou ou le corps. Au milieu : un œil unique.";
+        bool detail = Slots.IsDetail(Selected);
+        _poseHint.Visible = body || detail;
+        _poseHint.Text = body ? "Tire les vertèbres sur la créature pour plier ou redresser le corps."
+            : "Clic : ajouter. Glisser : poser où tu veux.";
         foreach (var b in _spineButtons) b.Visible = body;
-        bool moved = part && (entry.Rot != Vector3.Zero || entry.Host != "");
+        bool home = detail && part && HasHome(Selected) && entry.Host != "";
+        bool moved = part && (entry.Rot != Vector3.Zero || home);
         _poseReset.Visible = moved;
-        _poseReset.Text = eyes && entry.Host != "" && Blueprint.Def(Slots.Tete) != null ? "Remettre dans les orbites" : "Remettre droit";
+        _poseReset.Text = home ? "Remettre en place" : "Remettre droit";
+        _duplicate.Visible = detail && part;
         _poseBox.Visible = body || moved;
     }
 }

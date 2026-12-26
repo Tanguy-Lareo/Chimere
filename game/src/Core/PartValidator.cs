@@ -13,7 +13,7 @@ public static class PartValidator
         PartType.Corps => 2.6f, PartType.Cou => 1.6f, PartType.Tete => 1.2f, PartType.Bouche => 1.0f,
         PartType.Yeux => 0.3f, PartType.Oreilles => 0.6f, PartType.MembreAvant => 2.2f,
         PartType.MembreArriere => 2.2f, PartType.Queue => 2.4f, PartType.Dos => 2.0f,
-        PartType.PiedAvant => 2.2f, PartType.PiedArriere => 2.2f, _ => 3f,
+        PartType.PiedAvant => 2.2f, PartType.PiedArriere => 2.2f, PartType.Accessoire => 0.6f, _ => 3f,
     };
 
     public static List<string> Validate(PartDef def)

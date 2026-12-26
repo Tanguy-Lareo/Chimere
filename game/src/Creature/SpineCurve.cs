@@ -185,50 +185,85 @@ public class SpineCurve
 /// <summary>Requêtes sur la surface d'une pièce posée : point le plus proche, lancer de rayon.</summary>
 public static class Surface
 {
-    /// <summary>Triangles des maillages propres à une pièce, dans le repère de « space ».</summary>
-    static IEnumerable<(Vector3 a, Vector3 b, Vector3 c)> Triangles(Node3D piece)
+    /// <summary>Triangle d'une pièce au repos, dans le repère de la pièce, et maillage auquel il appartient.</summary>
+    public readonly record struct Tri(Vector3 A, Vector3 B, Vector3 C, MeshInstance3D Mesh);
+
+    /// <summary>Triangles des maillages propres à une pièce, membres au repos.</summary>
+    public static List<Tri> Triangles(Node3D piece)
     {
+        var res = new List<Tri>();
         foreach (var m in SeamFuser.OwnMeshes(piece))
         {
             var xf = PartValidator.RelativeTransform(m, piece);
             var f = m.Mesh.GetFaces();
-            for (int i = 0; i + 2 < f.Length; i += 3) yield return (xf * f[i], xf * f[i + 1], xf * f[i + 2]);
+            for (int i = 0; i + 2 < f.Length; i += 3) res.Add(new Tri(xf * f[i], xf * f[i + 1], xf * f[i + 2], m));
         }
+        return res;
     }
 
-    /// <summary>Point de la surface le plus proche de p (repère de la pièce) et normale sortante lissée.</summary>
-    public static (Vector3 point, Vector3 normal) Closest(Node3D piece, Vector3 p, float smooth = 0.05f)
+    /// <summary>Point de la surface le plus proche de p (repère de la pièce), normale sortante lissée, maillage touché.</summary>
+    public static (Vector3 point, Vector3 normal, MeshInstance3D mesh) Closest(List<Tri> tris, Vector3 p, float smooth = 0.05f)
     {
-        float best = float.MaxValue; var at = p;
-        var tris = new List<(Vector3 a, Vector3 b, Vector3 c)>(Triangles(piece));
-        foreach (var (a, b, c) in tris)
+        float best = float.MaxValue; var at = p; MeshInstance3D mesh = null;
+        foreach (var t in tris)
         {
-            var q = SeamFuser.ClosestOnTriangle(p, a, b, c);
+            var q = SeamFuser.ClosestOnTriangle(p, t.A, t.B, t.C);
             float d = q.DistanceSquaredTo(p);
-            if (d < best) { best = d; at = q; }
+            if (d < best) { best = d; at = q; mesh = t.Mesh; }
         }
         var n = Vector3.Zero;
-        foreach (var (a, b, c) in tris)
+        foreach (var t in tris)
         {
-            float d = SeamFuser.ClosestOnTriangle(at, a, b, c).DistanceTo(at);
+            float d = SeamFuser.ClosestOnTriangle(at, t.A, t.B, t.C).DistanceTo(at);
             if (d > smooth) continue;
             // Godot enroule les faces avant dans le sens horaire.
-            n += (c - a).Cross(b - a).Normalized() * (1f - d / smooth + 0.01f);
+            n += (t.C - t.A).Cross(t.B - t.A).Normalized() * (1f - d / smooth + 0.01f);
         }
-        return (at, n.LengthSquared() > 1e-8f ? n.Normalized() : Vector3.Right);
+        return (at, n.LengthSquared() > 1e-8f ? n.Normalized() : Vector3.Right, mesh);
     }
 
-    /// <summary>Distance du premier impact d'un rayon (repère de la pièce) sur sa face visible, ou null.</summary>
-    public static float? Ray(Node3D piece, Vector3 from, Vector3 dir)
+    /// <summary>
+    /// Premier impact d'un rayon (monde) sur une pièce telle qu'elle est posée à l'écran, membres pliés compris.
+    /// Rend la distance et le point touché ramené dans la pièce au repos.
+    /// </summary>
+    public static (float distance, Vector3 rest)? Ray(Node3D piece, Vector3 from, Vector3 dir)
     {
-        float best = float.MaxValue;
-        foreach (var (a, b, c) in Triangles(piece))
+        (float, Vector3)? best = null; float bd = float.MaxValue;
+        foreach (var m in SeamFuser.OwnMeshes(piece))
         {
-            var hit = Geometry3D.RayIntersectsTriangle(from, dir, a, b, c);
-            if (hit.VariantType != Variant.Type.Vector3) continue;
-            float d = hit.AsVector3().DistanceTo(from);
-            if (d < best) best = d;
+            var g = m.GlobalTransform; var inv = g.AffineInverse();
+            Vector3 o = inv * from, u = inv.Basis * dir;   // u non normé : t reste une distance monde
+            if (!Crosses(m.GetAabb(), o, u)) continue;
+            var f = m.Mesh.GetFaces();
+            for (int i = 0; i + 2 < f.Length; i += 3)
+            {
+                Vector3 a = f[i], e1 = f[i + 1] - a, e2 = f[i + 2] - a, h = u.Cross(e2);
+                float det = e1.Dot(h);
+                if (Mathf.Abs(det) < 1e-12f) continue;
+                var s = o - a; float x = s.Dot(h) / det;
+                if (x < 0 || x > 1) continue;
+                var q = s.Cross(e1); float y = u.Dot(q) / det;
+                if (y < 0 || x + y > 1) continue;
+                float t = e2.Dot(q) / det;
+                if (t <= 1e-5f || t >= bd) continue;
+                bd = t;
+                var rest = m.HasMeta("repos") ? m.GetMeta("repos").AsTransform3D() : PartValidator.RelativeTransform(m, piece);
+                best = (t, rest * (o + u * t));
+            }
         }
-        return best < float.MaxValue ? best : null;
+        return best;
+    }
+
+    static bool Crosses(Aabb b, Vector3 o, Vector3 u)
+    {
+        float lo = 0, hi = float.MaxValue;
+        for (int i = 0; i < 3; i++)
+        {
+            float a = b.Position[i] - 1e-4f, z = b.End[i] + 1e-4f;
+            if (Mathf.Abs(u[i]) < 1e-12f) { if (o[i] < a || o[i] > z) return false; continue; }
+            float t0 = (a - o[i]) / u[i], t1 = (z - o[i]) / u[i];
+            lo = Mathf.Max(lo, Mathf.Min(t0, t1)); hi = Mathf.Min(hi, Mathf.Max(t0, t1));
+        }
+        return lo <= hi;
     }
 }

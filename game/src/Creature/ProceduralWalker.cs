@@ -136,15 +136,25 @@ public partial class ProceduralWalker : Node
         if (c.Parts.TryGetValue(Slots.Corps, out var body))
         {
             float low = 0f;
+            _belly.Clear();
+            var under = new Dictionary<int, Vector3>();
             var rot = new Transform3D(new Basis(Vector3.Right, pitch), Vector3.Zero);
             foreach (var m in body.FindChildren("*", "MeshInstance3D", false, false).Cast<MeshInstance3D>())
             {
                 // Vrais sommets : la boîte d'un corps incliné descend bien plus bas que le ventre.
                 var t = rot * PartValidator.RelativeTransform(m, c.BodyPivot);
                 for (int k = 0; k < m.Mesh.GetSurfaceCount(); k++)
-                    foreach (var v in m.Mesh.SurfaceGetArrays(k)[(int)Mesh.ArrayType.Vertex].AsVector3Array()) low = Mathf.Min(low, (t * v).Y);
+                    foreach (var v in m.Mesh.SurfaceGetArrays(k)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
+                    {
+                        var p = t * v;
+                        low = Mathf.Min(low, p.Y);
+                        int bin = Mathf.RoundToInt(p.Z * 4f);
+                        if (!under.TryGetValue(bin, out var q) || p.Y < q.Y) under[bin] = p;
+                    }
             }
             height = Mathf.Max(height, 0.02f - low);
+            // Corps bas sur pattes : on surveillera ces points sous le ventre pendant la marche.
+            if (height + low < 0.30f) foreach (var p in under.Values) _belly.Add(rot.Inverse() * p);
         }
         PosturePitch = pitch;
         RestHeight = height;
@@ -326,9 +336,11 @@ public partial class ProceduralWalker : Node
         }
     }
 
+    readonly List<Vector3> _belly = new();   // points bas du corps (repère du pivot), si le ventre est près du sol
+
     void UpdateBody(Transform3D xf, float dt, float speed)
     {
-        float targetY = RestHeight, pitch = PosturePitch, roll = 0f;
+        float targetY = RestHeight, pitch = PosturePitch, roll = 0f, ras = 0f;
         if (!Swimming && !Airborne && _feet.Count > 0)
         {
             float oy = xf.Origin.Y;
@@ -361,6 +373,20 @@ public partial class ProceduralWalker : Node
                 float w = Mathf.Max(0.2f, _feet.Max(f => f.HomeLocal.X) - _feet.Min(f => f.HomeLocal.X));
                 roll = Mathf.Clamp(Mathf.Atan((lf - rt) / w), -0.35f, 0.35f) * 0.8f;
             }
+            // Ventre au ras du sol : il se soulève par-dessus marches et bosses au lieu de les traverser.
+            if (_belly.Count > 0)
+            {
+                var lean = new Basis(Vector3.Right, pitch);
+                foreach (var b in _belly)
+                {
+                    var p = lean * b;
+                    // Un peu en avant : le corps commence à monter avant d'être sur la marche.
+                    ras = Mathf.Max(ras, Ground(xf * new Vector3(0, 0, p.Z + 0.10f * speed), oy).Y - oy + 0.015f - (targetY + p.Y));
+                    ras = Mathf.Max(ras, Ground(xf * new Vector3(0, 0, p.Z), oy).Y - oy + 0.015f - (targetY + p.Y));
+                }
+                ras = Mathf.Min(ras, 0.25f);
+                targetY += ras;
+            }
             // Rebond de la foulée et respiration.
             _gaitEnergy = Mathf.Lerp(_gaitEnergy, Mathf.Clamp(speed / 3f, 0, 1), 1f - Mathf.Exp(-6f * dt));
             float lift = 0;
@@ -375,7 +401,7 @@ public partial class ProceduralWalker : Node
             roll = Mathf.Sin(_time * 1.1f) * 0.03f;
         }
         float k = 1f - Mathf.Exp(-10f * dt);
-        _bodyY = Mathf.Lerp(_bodyY, targetY, k);
+        _bodyY = Mathf.Lerp(_bodyY, targetY, ras > 0f && targetY > _bodyY ? 1f - Mathf.Exp(-24f * dt) : k);
         _pitch = Mathf.Lerp(_pitch, pitch, k);
         _roll = Mathf.Lerp(_roll, roll, k);
         var basis = new Basis(Vector3.Back, _roll) * new Basis(Vector3.Right, _pitch);
@@ -396,6 +422,7 @@ public partial class ProceduralWalker : Node
             low = Mathf.Max(low, -f.Stretch - gap - _crouch);
         }
         need = need > 0f ? Mathf.Min(need, 0.2f * _c.LegLength) : -Mathf.Min(low, 0.3f * _c.LegLength);
+        if (ras > 0f) need = Mathf.Min(need, 0f);   // jamais de flexion qui enfonce le ventre
         float before = _crouch;
         _crouch = Mathf.Lerp(_crouch, need, 1f - Mathf.Exp(-(need > _crouch || need < 0f ? 40f : 7f) * dt));
         _c.BodyPivot.Position = pos - new Vector3(0, _crouch, 0);

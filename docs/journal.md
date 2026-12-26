@@ -139,3 +139,26 @@ gestes du builder : 0 échec. Assemblage d'une créature : 120 à 240 ms (100 ms
 sur un vrai GPU.
 
 ![](captures/13-modeles-lisses-avant-apres.png)
+
+## 9. Facettes simples, cornes et accessoires, assemblage plus rapide
+
+Retours : les illustrations ont des polygones plus simples et un côté un peu cartoon ; oreilles et cornes
+dans une même catégorie, posables comme les yeux et en plusieurs exemplaires ; accessoires ; et
+pourquoi l'assemblage était-il devenu plus lent ?
+
+- **Style** : la section 8 allait dans le mauvais sens (plus de triangles). Les modèles en ont maintenant
+  environ 2,3 fois moins : grandes facettes, muscles francs, yeux un peu plus grands. Le pelage
+  devient de larges coups de pinceau, les écailles sont grandes et discrètes.
+- **Détails** : trois catégories, yeux, oreilles / cornes, accessoires. Ils se posent partout, pattes, queue
+  et mâchoire comprises, jusqu'à 24 par créature. Clic pour ajouter, glisser pour placer, dupliquer, retirer.
+- **Nouvelles pièces** : 6 cornes et 6 accessoires.
+- **Assemblage** : le ralentissement venait des modèles de la section 8, deux fois plus lourds, car le temps
+  va surtout à fondre les raccords triangle par triangle. Modèles allégés et calcul qui n'examine
+  plus que les triangles voisins : 132 ms en moyenne avant, 42 ms maintenant (`Dev.tscn -- --mode=chrono`).
+- **Marche** : un corps bas (crocodile) se soulève par-dessus les marches au lieu d'y frotter le ventre.
+- **Interface** : panneau de gauche resserré, la liste de pièces a deux fois plus de place.
+
+Vérifié : validateur (60 pièces), banc de marche (25 créatures, 0 défaut), essais dans le monde (8 créatures),
+E2E, gestes du builder : 0 échec. Rien n'a été vu sur un vrai GPU.
+
+![](captures/14-facettes-simples-cornes.png)

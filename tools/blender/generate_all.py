@@ -1,4 +1,4 @@
-"""Point d'entrée : régénère les 39 .glb des pièces puis les planches de contrôle.
+"""Point d'entrée : régénère les 51 .glb des pièces puis les planches de contrôle.
 
     blender -t 1 -b --python tools/blender/generate_all.py
     blender -t 1 -b --python tools/blender/generate_all.py -- poney            (un seul animal)
@@ -19,7 +19,7 @@ PARTS = os.path.join(ROOT, "game", "parts")
 
 import chimlib  # noqa: E402
 
-ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze"]
+ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "ornements"]   # ornements : cornes et accessoires
 
 
 def main():
@@ -39,7 +39,7 @@ def main():
         sys.exit(1)
     if render:
         import render_sheets
-        render_sheets.render_all(wanted)
+        render_sheets.render_all([a for a in wanted if a != "ornements"])
 
 
 main()
