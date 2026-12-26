@@ -1,0 +1,224 @@
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Chimere.Core;
+
+namespace Chimere.World;
+
+/// <summary>
+/// Scène du monde jouable (spec §7). Options en ligne de commande, après « -- » :
+/// --shot=/dossier : captures automatiques puis sortie ; --autowalk : marche automatique ;
+/// --creature=poney : animal pur à jouer si aucune créature n'est en session ; --sans-survie : exploration seule.
+/// </summary>
+public partial class Monde : Node3D
+{
+    public Ile Ile;
+    public Decor Decor;
+    public Ambiance Ambiance;
+    public Joueur Joueur;
+    public CameraSuivi Cam;
+    public Hud Hud;
+    public ShaderMaterial Eau;
+    public Faune Faune;
+    public Survie Survie;
+
+    string _dossierCaptures, _animal = "poney";
+    bool _auto, _pret, _pause, _essai, _survie = true;
+    Zone _zone = (Zone)(-1), _zoneCandidate;
+    float _tZone, _tLarge;
+    Vector3 _butAuto;
+    int _etapeAuto;
+
+    public static string NomZone(Zone z) => z switch
+    {
+        Zone.Prairie => "La prairie rousse", Zone.Marais => "Le marais noir", Zone.Desert => "Le désert d’os",
+        Zone.Bosquet => "Le bosquet noueux", _ => "La mer",
+    };
+
+    public override async void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs())
+        {
+            if (a.StartsWith("--shot=")) _dossierCaptures = a[7..];
+            if (a == "--autowalk") _auto = true;
+            if (a.StartsWith("--creature=")) _animal = a[11..];
+            if (a == "--sans-survie") _survie = false;
+            if (a == "--essai") _essai = true;
+        }
+        Hud = new Hud();
+        AddChild(Hud);
+        // Laisse s'afficher un écran noir avant la génération (≈ 1 à 3 s).
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!IsInsideTree()) return;
+        Construit();
+        Hud.LeveNoir();
+        _pret = true;
+        if (_dossierCaptures != null) { _ = new Captures(this, _dossierCaptures).Lance(); return; }
+        if (_essai) { _ = new Essais(this).Lance(); return; }
+        if (!_auto) Input.MouseMode = Input.MouseModeEnum.Captured;
+    }
+
+    void Construit()
+    {
+        ulong t0 = Time.GetTicksMsec();
+        var solide = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/solide.gdshader") };
+        Ambiance = new Ambiance { Name = "Ambiance" };
+        AddChild(Ambiance);
+        Ile = new Ile();
+        AddChild(Ile);
+        Ile.Genere(solide);
+        ulong t1 = Time.GetTicksMsec();
+        Decor = new Decor();
+        AddChild(Decor);
+        Decor.Pose(Ile, solide);
+        Ambiance.PoseBrume(Ile);
+
+        Eau = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/eau.gdshader") };
+        AddChild(new MeshInstance3D
+        {
+            Name = "Eau", Mesh = new PlaneMesh { Size = new Vector2(3200, 3200), SubdivideWidth = 24, SubdivideDepth = 24 },
+            MaterialOverride = Eau, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = new Vector3(0, Ile.NiveauEau, 0),
+        });
+
+        Joueur = new Joueur();
+        AddChild(Joueur);
+        var bp = Session.Current ?? (_animal == "melange" ? Melange() : CreatureBlueprint.Pure(_animal));
+        Joueur.Prepare(bp, Ile);
+        Joueur.Place(new Vector3(Ile.Depart.X, 0, Ile.Depart.Y), Mathf.Pi * 0.92f);
+        Joueur.AuLarge += () => { if (_tLarge <= 0) Hud.AnnonceZone("Le courant te ramène"); _tLarge = 6f; };
+        Cam = new CameraSuivi { Name = "Camera" };
+        AddChild(Cam);
+        Cam.Cadre(Joueur, Ile);
+        Cam.MakeCurrent();
+
+        if (_survie)
+        {
+            Faune = new Faune { Name = "Faune" };
+            AddChild(Faune);
+            Faune.Peuple(this);
+            Survie = new Survie { Name = "Survie" };
+            AddChild(Survie);
+            Survie.Prepare(this);
+        }
+
+        Hud.Reprendre += () => Pause(false);
+        Hud.Quitter += () => GetTree().Quit();
+        Hud.RetourBuilder += VersBuilder;
+        GD.Print($"[monde] île {t1 - t0} ms, décor {Time.GetTicksMsec() - t1} ms, {Decor.Ressources.Count} ressources fixes");
+    }
+
+    /// <summary>Chimère de l'image 07 (essais et captures) : corps de dromadaire, tête et queue de crocodile, pattes de poney.</summary>
+    static CreatureBlueprint Melange()
+    {
+        var bp = CreatureBlueprint.Pure("dromadaire");
+        foreach (var (slot, animal) in new[] { ("cou", "poney"), ("tete", "crocodile"), ("bouche", "crocodile"), ("yeux", "crocodile"), ("oreilles", "chimpanze"), ("avant", "poney"), ("arriere", "poney"), ("queue", "crocodile") })
+            if (PartRegistry.Get($"{animal}_{slot}") != null) bp.Parts[slot] = new PartEntry { Id = $"{animal}_{slot}", Scale = 1f };
+        return bp;
+    }
+
+    void VersBuilder()
+    {
+        GetTree().Paused = false;
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        const string scene = "res://scenes/Builder.tscn";
+        if (ResourceLoader.Exists(scene)) GetTree().ChangeSceneToFile(scene);
+        else GD.PushWarning("Scène du builder absente.");
+    }
+
+    /// <summary>Retour au point de départ, face au bosquet et à la trouée.</summary>
+    public void AuDepart()
+    {
+        Joueur.Place(new Vector3(Ile.Depart.X, 0, Ile.Depart.Y), Mathf.Pi * 0.92f);
+        Cam.Cadre(Joueur, Ile);
+    }
+
+    void Pause(bool oui)
+    {
+        _pause = oui;
+        GetTree().Paused = oui;
+        Hud.MontrePause(oui);
+        Input.MouseMode = oui ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        if (!_pret || _dossierCaptures != null || _essai) return;
+        if (e is InputEventKey { Pressed: true, Echo: false } k)
+        {
+            if (k.PhysicalKeycode == Key.Escape && !_pause && Survie?.Mort != true) { Pause(true); GetViewport().SetInputAsHandled(); }
+            else if (k.PhysicalKeycode == Key.Space) Joueur.SautDemande = true;
+        }
+        if (Input.MouseMode != Input.MouseModeEnum.Captured) return;
+        if (e is InputEventMouseMotion m) Cam.Souris(m.ScreenRelative);
+        if (e is InputEventMouseButton { Pressed: true } b)
+        {
+            if (b.ButtonIndex == MouseButton.WheelUp) Cam.Molette(-1);
+            if (b.ButtonIndex == MouseButton.WheelDown) Cam.Molette(1);
+        }
+    }
+
+    public override void _Notification(int quoi)
+    {
+        // Perte de focus : on libère la souris via la pause.
+        if (quoi == NotificationApplicationFocusOut && _pret && !_pause && !_auto && !_essai && Survie?.Mort != true && _dossierCaptures == null) Pause(true);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!_pret) return;
+        float dt = (float)delta;
+        if (_dossierCaptures == null && !_essai)
+        {
+            if (_auto) MarcheAuto();
+            else
+            {
+                float x = 0, y = 0;
+                if (Input.IsPhysicalKeyPressed(Key.W) || Input.IsPhysicalKeyPressed(Key.Up)) y += 1;
+                if (Input.IsPhysicalKeyPressed(Key.S) || Input.IsPhysicalKeyPressed(Key.Down)) y -= 1;
+                if (Input.IsPhysicalKeyPressed(Key.D) || Input.IsPhysicalKeyPressed(Key.Right)) x += 1;
+                if (Input.IsPhysicalKeyPressed(Key.A) || Input.IsPhysicalKeyPressed(Key.Left)) x -= 1;
+                var (av, dr) = Cam.Plan();
+                var v = av * y + dr * x;
+                Joueur.Voulu = v.LengthSquared() > 1 ? v.Normalized() : v;
+                Joueur.Sprint = Input.IsPhysicalKeyPressed(Key.Shift);
+                if (Survie != null) Survie.Agit = Input.IsPhysicalKeyPressed(Key.E);
+            }
+        }
+        SuiviDecor();
+        _tLarge -= dt;
+
+        // Zone courante, avec un délai pour ne pas clignoter sur les frontières.
+        var pj = Joueur.GlobalPosition;
+        var z = Ile.ZoneAt(pj.X, pj.Z);
+        if (z != _zoneCandidate) { _zoneCandidate = z; _tZone = 0; }
+        _tZone += dt;
+        if (_zoneCandidate != _zone && (_tZone > 0.8f || (int)_zone < 0)) { _zone = _zoneCandidate; Hud.AnnonceZone(NomZone(_zone)); }
+    }
+
+    /// <summary>L'herbe s'écarte et l'eau se ride autour de la créature.</summary>
+    public void SuiviDecor()
+    {
+        var p = Joueur.PositionAffichee;
+        float r = Mathf.Clamp(Joueur.Longueur * 0.42f, 0.5f, 1.5f);
+        foreach (var m in Decor.Herbes) { m.SetShaderParameter("joueur", p); m.SetShaderParameter("rayon", r); }
+        float f = Joueur.ProfondeurEau > 0.03f ? Mathf.Clamp(0.15f + Joueur.VitesseSol * 0.25f, 0, 1) : 0f;
+        Eau.SetShaderParameter("sillage", new Vector4(p.X, p.Z, r, f));
+    }
+
+    static readonly Vector3[] Parcours =
+    {
+        new(-30, 0, 0), new(-92, 0, 6), new(-60, 0, -40), new(-10, 0, -80), new(30, 0, -60), new(95, 0, -10), new(100, 0, 40), new(20, 0, 60), new(4, 0, 12),
+    };
+
+    void MarcheAuto()
+    {
+        _butAuto = Parcours[_etapeAuto % Parcours.Length];
+        var d = _butAuto - Joueur.GlobalPosition; d.Y = 0;
+        if (d.Length() < 4f) _etapeAuto++;
+        Joueur.Voulu = d.Normalized();
+        Joueur.Sprint = _etapeAuto % 2 == 1;
+        var v = Joueur.Voulu;
+        Cam.Lacet = Mathf.LerpAngle(Cam.Lacet, Mathf.Atan2(-v.X, -v.Z) + 0.7f, 0.01f);
+    }
+}

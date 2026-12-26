@@ -1,0 +1,95 @@
+// Eau noire : transmission très courte, reflets de l'écran (marche de rayon) complétés par le ciel procédural.
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+#include "res://shaders/monde_commun.gdshaderinc"
+
+uniform sampler2D ecran : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+uniform sampler2D profondeur : hint_depth_texture, repeat_disable, filter_nearest;
+uniform vec3 teinte = vec3(0.0045, 0.0062, 0.0068);
+uniform float absorption = 2.6;
+uniform int pas_reflet = 26;
+uniform vec4 sillage = vec4(0.0, 0.0, 0.0, 0.0); // xz joueur, z = rayon, w = force
+
+varying vec3 monde;
+
+float prof_vue(vec2 uv, mat4 inv_proj) {
+	vec4 v = inv_proj * vec4(uv * 2.0 - 1.0, texture(profondeur, uv).r, 1.0);
+	return v.z / v.w;
+}
+
+float onde(vec2 p) {
+	return bruit2(p + vec2(TIME * 0.21, TIME * 0.13)) + 0.6 * bruit2(p * 2.1 + vec2(-TIME * 0.32, TIME * 0.19));
+}
+
+void vertex() {
+	monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	float dist = length(VERTEX);
+	float large = smoothstep(150.0, 215.0, length(monde.xz));
+	// Risées : plaques ridées entre des plages lisses comme un miroir.
+	float risee = smoothstep(0.38, 0.68, fbm2(monde.xz * 0.075 + TIME * 0.018, 3));
+	float force = mix(0.007 + 0.040 * risee, 0.13, large);
+	vec2 p = monde.xz * vec2(2.1, 2.9) * mix(1.0, 0.45, large);
+	float e = 0.12;
+	float o0 = onde(p);
+	vec2 pente = vec2(onde(p + vec2(e, 0.0)) - o0, onde(p + vec2(0.0, e)) - o0) / e;
+	// Ronds dans l'eau autour de la créature.
+	vec2 s = monde.xz - sillage.xy;
+	float ds = length(s);
+	float cercle = sin(ds * 9.0 - TIME * 7.0) * exp(-ds * 0.55) * smoothstep(sillage.z * 0.4, sillage.z, ds) * sillage.w;
+	pente += s / max(ds, 0.01) * cercle * 2.2;
+	vec3 n = normalize(vec3(-pente.x * force, 1.0, -pente.y * force));
+
+	vec3 vue = normalize(VERTEX);                                   // caméra → surface, repère vue
+	vec3 nv = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	vec3 r = reflect(vue, nv);
+	vec3 rm = normalize((INV_VIEW_MATRIX * vec4(r, 0.0)).xyz);
+	rm.y = abs(rm.y) + 0.004;
+
+	vec3 reflet = ciel(normalize(rm), 4);
+	// Marche de rayon dans l'espace écran.
+	float pas = 0.18 + dist * 0.012;
+	vec3 q = VERTEX + r * pas ;
+	for (int i = 0; i < pas_reflet; i++) {
+		vec4 c = PROJECTION_MATRIX * vec4(q, 1.0);
+		vec2 uv = c.xy / c.w * 0.5 + 0.5;
+		if (c.w <= 0.0 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
+		float z = prof_vue(uv, INV_PROJECTION_MATRIX);
+		float ecart = z - q.z;                                      // > 0 : le rayon passe derrière l'objet
+		if (ecart > 0.0 && ecart < pas * 2.2 + 0.4) {
+			// Affinage par dichotomie : supprime l'effet de marches.
+			vec3 a = q - r * pas;
+			vec3 b = q;
+			for (int k = 0; k < 5; k++) {
+				vec3 mi = (a + b) * 0.5;
+				vec4 cm = PROJECTION_MATRIX * vec4(mi, 1.0);
+				vec2 um = cm.xy / cm.w * 0.5 + 0.5;
+				if (prof_vue(um, INV_PROJECTION_MATRIX) > mi.z) { b = mi; uv = um; } else { a = mi; }
+			}
+			// Un écart résiduel trahit un objet mince traversé : on fond vers le ciel au lieu de moucheter.
+			float net = 1.0 - smoothstep(0.25, 1.3, prof_vue(uv, INV_PROJECTION_MATRIX) - b.z);
+			float bord = net * smoothstep(0.0, 0.10, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+			reflet = mix(reflet, textureLod(ecran, uv, 0.5).rgb, bord);
+			break;
+		}
+		q += r * pas;
+		pas *= 1.17;
+	}
+
+	float fres = 0.035 + 0.965 * pow(1.0 - clamp(dot(-vue, nv), 0.0, 1.0), 4.0);
+	vec2 decal = nv.xy * 0.02 / (1.0 + dist * 0.08);
+	vec2 uvr = SCREEN_UV + decal;
+	float fond = prof_vue(uvr, INV_PROJECTION_MATRIX);
+	if (fond > VERTEX.z) { uvr = SCREEN_UV; fond = prof_vue(uvr, INV_PROJECTION_MATRIX); }
+	float epais = max(VERTEX.z - fond, 0.0);
+	vec3 dessous = mix(teinte, textureLod(ecran, uvr, 0.0).rgb * 0.75, exp(-epais * absorption));
+	vec3 col = mix(dessous, reflet * 0.92, fres);
+	// Liseré d'écume grise, seulement côté mer.
+	float ecume = large * smoothstep(0.75, 0.0, epais) * smoothstep(0.5, 0.75, bruit2(monde.xz * 1.7 + TIME * 0.35));
+	col += vec3(0.085, 0.092, 0.1) * ecume;
+	// Bord fondu contre la rive.
+	ALBEDO = col;
+	ALPHA = smoothstep(0.0, 0.07, epais);
+}
