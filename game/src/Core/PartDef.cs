@@ -1,0 +1,29 @@
+using Godot;
+using Godot.Collections;
+
+namespace Chimere.Core;
+
+public enum PartType { Corps, Cou, Tete, Bouche, Yeux, Oreilles, MembreAvant, MembreArriere, Queue, Dos }
+
+public enum Posture { Quadrupede, SemiDresse }
+
+/// <summary>Fiche d'une pièce (.tres). Voir docs/spec-poc.md §3.3.</summary>
+[GlobalClass]
+public partial class PartDef : Resource
+{
+    [Export] public string Id { get; set; } = "";
+    [Export] public string DisplayName { get; set; } = "";
+    [Export] public string Animal { get; set; } = "";
+    [Export] public PartType Type { get; set; }
+    [Export] public PackedScene Model { get; set; }
+    [Export] public string[] AcceptedAnchors { get; set; } = System.Array.Empty<string>();
+    [Export] public float MinScale { get; set; } = 0.7f;
+    [Export] public float MaxScale { get; set; } = 1.4f;
+    [Export] public float Weight { get; set; }
+    [Export] public Dictionary<string, float> Stats { get; set; } = new();
+    [Export] public string[] Capabilities { get; set; } = System.Array.Empty<string>();
+    [Export] public string[] Diet { get; set; } = System.Array.Empty<string>();
+    [Export] public Posture Posture { get; set; }
+
+    public bool Accepts(string slot) => System.Array.IndexOf(AcceptedAnchors, slot) >= 0;
+}

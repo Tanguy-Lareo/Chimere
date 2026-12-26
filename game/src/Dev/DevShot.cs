@@ -1,0 +1,143 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Chimere.Core;
+using Chimere.Creatures;
+
+namespace Chimere.Dev;
+
+/// <summary>
+/// Scène de test et de capture (spec §5, recette). Usage :
+/// godot --path game res://scenes/Dev.tscn -- --mode=lineup|walk|mix --out=/chemin
+/// </summary>
+public partial class DevShot : Node3D
+{
+    string _mode = "lineup", _out = "user://shots";
+    readonly List<Creature> _creatures = new();
+    readonly List<float> _speeds = new();
+    Camera3D _cam;
+    double _t;
+    int _shot;
+    float[] _times = { 0.5f };
+    bool _move;
+
+    static float Bumps(float x, float z) => 0.16f * Mathf.Sin(x * 0.9f + 0.5f) * Mathf.Sin(z * 0.7f) + 0.07f * Mathf.Sin(z * 2.1f + x);
+
+    public override void _Ready()
+    {
+        foreach (var a in OS.GetCmdlineUserArgs())
+        {
+            if (a.StartsWith("--mode=")) _mode = a[7..];
+            if (a.StartsWith("--out=")) _out = a[6..];
+        }
+        var env = new Environment
+        {
+            BackgroundMode = Environment.BGMode.Color, BackgroundColor = new Color(0.17f, 0.18f, 0.2f),
+            AmbientLightSource = Environment.AmbientSource.Color, AmbientLightColor = new Color(0.5f, 0.53f, 0.6f),
+            AmbientLightEnergy = 0.7f, TonemapMode = Environment.ToneMapper.Filmic,
+            FogEnabled = true, FogLightColor = new Color(0.17f, 0.18f, 0.2f), FogDensity = 0.012f,
+        };
+        AddChild(new WorldEnvironment { Environment = env });
+        var sun = new DirectionalLight3D { ShadowEnabled = true, LightEnergy = 1.3f, LightColor = new Color(1f, 0.93f, 0.85f) };
+        AddChild(sun);
+        sun.RotationDegrees = new Vector3(-38, 140, 0);
+
+        var bps = new List<CreatureBlueprint>();
+        var animals = PartRegistry.Animals.ToList();
+        if (_mode is "lineup" or "walk")
+            foreach (var a in animals) bps.Add(CreatureBlueprint.Pure(a));
+        if (_mode is "mix" or "walk")
+        {
+            var rng = new RandomNumberGenerator { Seed = 7 };
+            for (int i = 0; i < 6; i++) bps.Add(CreatureBlueprint.Random(rng));
+        }
+        if (_mode == "legs")   // tous les corps × toutes les pattes
+            foreach (var body in animals) foreach (var legs in animals)
+            {
+                var bp = CreatureBlueprint.Pure(body);
+                if (PartRegistry.Get(legs + "_avant") != null) bp.Parts["avant"] = new PartEntry { Id = legs + "_avant" };
+                if (PartRegistry.Get(legs + "_arriere") != null) bp.Parts["arriere"] = new PartEntry { Id = legs + "_arriere" };
+                bps.Add(bp);
+            }
+
+        _move = _mode != "lineup";
+        bool bumpy = _move;
+        int perRow = _mode == "legs" ? 4 : bps.Count;
+        float spacing = 2.6f;
+        for (int i = 0; i < bps.Count; i++)
+        {
+            var c = CreatureAssembler.Build(bps[i]);
+            AddChild(c);
+            int row = i / perRow, col = i % perRow;
+            c.Position = new Vector3((col - (perRow - 1) / 2f) * -spacing, 0, row * -5f);
+            if (bumpy) c.Walker.GroundProbe = p => Bumps(p.X, p.Z);
+            _creatures.Add(c);
+            _speeds.Add(_move ? c.WalkSpeed * 1.4f : 0f);
+            GD.Print($"[{i}] {bps[i].Name} corps={bps[i].Def("corps")?.Id} h={c.StandHeight:0.00} tangage={Mathf.RadToDeg(c.Walker.PosturePitch):0}° pattes={c.LegLength:0.00} bouche={c.MouthHeight:0.00} course={c.RunSpeed:0.0} poids={c.Stats.Weight:0}/{c.Stats.Portance:0}");
+        }
+        BuildGround(bumpy);
+
+        _cam = new Camera3D { Fov = 40 };
+        AddChild(_cam);
+        float width = perRow * spacing;
+        int rows = (bps.Count + perRow - 1) / perRow;
+        var center = new Vector3(0, 0.8f, -(rows - 1) * 2.5f);
+        float dist = Mathf.Max(width * 1.25f, rows * 5f) + 3f;
+        _cam.Position = center + new Vector3(dist * 0.75f, dist * 0.32f + 0.6f, dist * 0.75f);
+        _cam.LookAt(center);
+        if (_move) _times = new[] { 0.6f, 1.4f, 2.2f, 3.0f };
+        DirAccess.MakeDirRecursiveAbsolute(_out);
+    }
+
+    void BuildGround(bool bumpy)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        const int n = 120; const float size = 60f;
+        Vector3 P(int i, int j)
+        {
+            float x = (i / (float)n - 0.5f) * size, z = (j / (float)n - 0.5f) * size;
+            return new Vector3(x, bumpy ? Bumps(x, z) : 0f, z);
+        }
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++)
+        {
+            st.AddVertex(P(i, j)); st.AddVertex(P(i + 1, j)); st.AddVertex(P(i, j + 1));
+            st.AddVertex(P(i + 1, j)); st.AddVertex(P(i + 1, j + 1)); st.AddVertex(P(i, j + 1));
+        }
+        st.GenerateNormals();
+        var mat = new StandardMaterial3D { AlbedoColor = new Color(0.2f, 0.19f, 0.17f), Roughness = 1f };
+        AddChild(new MeshInstance3D { Mesh = st.Commit(), MaterialOverride = mat });
+    }
+
+    public override void _Process(double delta)
+    {
+        _t += delta;
+        for (int i = 0; i < _creatures.Count; i++)
+        {
+            var c = _creatures[i];
+            if (_speeds[i] <= 0) continue;
+            var p = c.Position + new Vector3(0, 0, _speeds[i] * (float)delta);
+            p.Y = Bumps(p.X, p.Z);
+            c.Position = p;
+        }
+        if (_move && _creatures.Count > 0)
+        {
+            float z = _creatures.Average(c => c.Position.Z);
+            float baseZ = _creatures.Count > 4 && _mode == "legs" ? z : z;
+            var look = new Vector3(0, 0.8f, baseZ);
+            var off = _cam.Position - look; off.Z = Mathf.Abs(off.Z);
+            _cam.Position = new Vector3(_cam.Position.X, _cam.Position.Y, baseZ + (_cam.Position.Z - _lastZ));
+            _lastZ = baseZ;
+        }
+        if (_shot < _times.Length && _t >= _times[_shot])
+        {
+            var img = GetViewport().GetTexture().GetImage();
+            string path = $"{_out}/{_mode}-{_shot}.png";
+            img.SavePng(path);
+            GD.Print("capture ", path);
+            _shot++;
+            if (_shot >= _times.Length) GetTree().Quit();
+        }
+    }
+    float _lastZ;
+}

@@ -1,0 +1,22 @@
+using System.Linq;
+using Godot;
+
+namespace Chimere.Core;
+
+/// <summary>Autoload : commandes en ligne (validateur) et chargement du registre.</summary>
+public partial class Boot : Node
+{
+    public override void _Ready()
+    {
+        var args = OS.GetCmdlineUserArgs();
+        if (args.Contains("--validate-parts"))
+        {
+            PartRegistry.Reload();
+            GD.Print($"{PartRegistry.All.Count} pièces valides, {PartRegistry.Errors.Count} erreur(s)");
+            foreach (var e in PartRegistry.Errors) GD.PrintErr("  " + e);
+            GetTree().Quit(PartRegistry.Errors.Count == 0 ? 0 : 1);
+            return;
+        }
+        PartRegistry.EnsureLoaded();
+    }
+}

@@ -1,0 +1,84 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Chimere.Core;
+
+namespace Chimere.Creatures;
+
+/// <summary>Une patte assemblée, mesurée pour la cinématique inverse.</summary>
+public class LegRig
+{
+    public Node3D Root, Upper, Lower, Foot, Tip;
+    public bool Front, Left;
+    public Vector3 Knee, Ankle, TipOffset;   // décalages de repos (unités du modèle)
+    public float Scale = 1f;                 // échelle monde de la pièce
+    public float Mirror = 1f;                // -1 pour le côté droit
+    public float BendSign;                   // +1 : genou vers l'avant, -1 : vers l'arrière
+    /// <summary>Hauteur de repos hanche → sol, en mètres.</summary>
+    public float RestDrop;
+    public float Length => (Knee.Length() + Ankle.Length()) * Scale;
+}
+
+/// <summary>Un emplacement d'ancre de la créature assemblée (pour le builder).</summary>
+public class AnchorInfo
+{
+    public string Slot;
+    public Node3D Node;        // nœud d'ancre (côté gauche pour une paire)
+    public Node3D MirrorNode;  // côté droit, ou null
+    public bool Occupied;
+}
+
+/// <summary>Créature assemblée. Origine au sol, sous le centre du corps ; regarde +Z.</summary>
+public partial class Creature : Node3D
+{
+    public CreatureBlueprint Blueprint { get; internal set; }
+    public CreatureStats Stats { get; internal set; }
+
+    /// <summary>Pivot du tronc, déplacé par la marche procédurale.</summary>
+    public Node3D BodyPivot { get; internal set; }
+
+    /// <summary>Slot → instance de pièce (côté gauche pour une paire ; « slot_R » pour le côté droit).</summary>
+    public readonly Dictionary<string, Node3D> Parts = new();
+    public readonly List<LegRig> Legs = new();
+    public readonly List<AnchorInfo> Anchors = new();
+    public readonly List<Node3D> TailSegments = new();
+    public Node3D Jaw, Neck, Head;
+    public ShaderMaterial SkinMaterial { get; internal set; }
+    public ProceduralWalker Walker { get; internal set; }
+
+    // Mesures (m) en posture debout, renseignées par l'assembleur.
+    public float StandHeight { get; internal set; }     // hauteur du centre du tronc
+    public float TopHeight { get; internal set; }       // point le plus haut
+    public float MouthHeight { get; internal set; }     // hauteur de la bouche
+    public float BodyLength { get; internal set; }      // encombrement avant-arrière
+    public float BodyWidth { get; internal set; }
+    public float LegLength { get; internal set; }       // moyenne des pattes
+    public float ArmLength { get; internal set; }       // longueur des membres avant
+
+    /// <summary>Portée réelle de la bouche (spec §4.4).</summary>
+    public float Reach => MouthHeight + Stats[StatKeys.Portee] * 0.05f + (Stats.Has("saisie") ? ArmLength * 0.8f : 0f);
+
+    /// <summary>Vitesse de course au sol en m/s.</summary>
+    public float RunSpeed
+    {
+        get
+        {
+            float v = 2.2f + Stats[StatKeys.Vitesse] * 0.75f;
+            v *= Mathf.Clamp(0.7f + 0.3f * LegLength / 1.0f, 0.7f, 1.25f);
+            return v * Stats.LoadFactor;
+        }
+    }
+
+    public float WalkSpeed => RunSpeed * 0.45f;
+    public float SwimSpeed => (0.8f + Stats[StatKeys.Nage] * 0.45f) * Stats.LoadFactor;
+    public float JumpHeight => 0.35f + Stats[StatKeys.Saut] * 0.18f;
+
+    public IEnumerable<MeshInstance3D> Meshes() =>
+        FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>();
+
+    /// <summary>Ouverture de la mâchoire, 0 à 1.</summary>
+    public void SetJaw(float open)
+    {
+        if (Jaw != null) Jaw.Rotation = new Vector3(Mathf.DegToRad(28f) * Mathf.Clamp(open, 0, 1), 0, 0);
+    }
+}
