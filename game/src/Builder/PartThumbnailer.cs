@@ -89,7 +89,7 @@ public partial class PartThumbnailer : Node
     void Stage(PartDef def)
     {
         foreach (var n in _holder.GetChildren()) { _holder.RemoveChild(n); n.QueueFree(); }
-        var inst = def.Model.Instantiate<Node3D>();
+        var inst = Chimere.Creatures.CreatureAssembler.PreviewInstance(def);
         _holder.AddChild(inst);
         Aabb? box = null;
         foreach (var m in inst.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>())
@@ -105,7 +105,7 @@ public partial class PartThumbnailer : Node
         }
         var bb = box ?? new Aabb(-Vector3.One * 0.2f, Vector3.One * 0.4f);
         // Vue de trois quarts avant gauche ; plus latérale pour les pièces qui s'étirent en Z.
-        bool lateral = def.Type is PartType.MembreAvant or PartType.MembreArriere or PartType.Queue or PartType.Dos or PartType.Corps;
+        bool lateral = def.Type is PartType.MembreAvant or PartType.MembreArriere or PartType.PiedAvant or PartType.PiedArriere or PartType.Queue or PartType.Dos or PartType.Corps;
         var dir = (lateral ? new Vector3(1f, 0.28f, 0.45f) : new Vector3(0.8f, 0.3f, 0.75f)).Normalized();
         var centre = bb.GetCenter();
         _cam.Position = centre + dir * 20f;

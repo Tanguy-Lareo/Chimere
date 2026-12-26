@@ -22,6 +22,7 @@ public partial class Builder
     readonly Dictionary<string, Button> _slotButtons = new();
     Label _slotTitle, _slotCurrent;
     Button _removeButton;
+    CheckBox _groundedBox;
     VBoxContainer _piecesBox;
     string _piecesSignature;
     static ImageTexture _dotFull, _dotEmpty, _dotMissing;
@@ -197,6 +198,11 @@ public partial class Builder
         _removeButton.Pressed += () => RemovePart(Selected);
         head.AddChild(_removeButton);
         box.AddChild(head);
+        _groundedBox = new CheckBox { Text = "Posé au sol (marche avec)", Visible = false };
+        _groundedBox.AddThemeFontSizeOverride("font_size", 13);
+        _groundedBox.TooltipText = "Coché : ce membre touche le sol et sert à marcher. Décoché : il est porté, comme un bras.";
+        _groundedBox.Toggled += on => SetGrounded(Selected, on);
+        box.AddChild(_groundedBox);
 
         var scroll = new ScrollContainer
         {
@@ -210,7 +216,8 @@ public partial class Builder
 
     static string ShortLabel(string slot) => slot switch
     {
-        Slots.Avant => "Membres av.", Slots.Arriere => "Membres arr.", _ => Slots.Label(slot),
+        Slots.Avant => "Membres av.", Slots.Arriere => "Membres arr.",
+        Slots.PiedAvant => "Extrém. av.", Slots.PiedArriere => "Extrém. arr.", _ => Slots.Label(slot),
     };
 
     static Label Wrapped(string text, Color color, int size = 14)
@@ -254,6 +261,7 @@ public partial class Builder
             _slotTitle.AddThemeColorOverride("font_color", Ui.OsTerne);
             _slotCurrent.Text = "";
             _removeButton.Visible = false;
+            _groundedBox.Visible = false;
         }
         else
         {
@@ -263,6 +271,10 @@ public partial class Builder
             _slotCurrent.Text = def != null ? def.DisplayName : "Libre";
             _removeButton.Visible = Selected != Slots.Corps;
             _removeButton.Disabled = !CanRemove(Selected);
+            string legSlot = Slots.IsFoot(Selected) ? Slots.LegOf(Selected) : Selected;
+            bool limb = Slots.IsLeg(legSlot) && Blueprint.Parts.ContainsKey(legSlot);
+            _groundedBox.Visible = limb;
+            if (limb) _groundedBox.SetPressedNoSignal(Blueprint.Parts[legSlot].Grounded);
         }
         RefreshPieces();
     }
@@ -346,7 +358,7 @@ public partial class Builder
         box.AddChild(b);
         if (caption)
         {
-            var l = Ui.Texte(TypeShort(def.Type), 12, current ? Ui.TurquoiseVif : Ui.OsTerne);
+            var l = Ui.Texte(def.Category != "" ? $"{def.Category} {(def.Type is PartType.MembreAvant or PartType.PiedAvant ? "av." : "arr.")}" : TypeShort(def.Type), 12, current ? Ui.TurquoiseVif : Ui.OsTerne);
             l.HorizontalAlignment = HorizontalAlignment.Center;
             box.AddChild(l);
         }
@@ -356,6 +368,7 @@ public partial class Builder
     static string TypeShort(PartType t) => t switch
     {
         PartType.MembreAvant => "avant", PartType.MembreArriere => "arrière", PartType.Tete => "tête",
+        PartType.PiedAvant => "extr. avant", PartType.PiedArriere => "extr. arrière",
         _ => Slots.Label(Slots.Natural(t)).ToLowerInvariant(),
     };
 

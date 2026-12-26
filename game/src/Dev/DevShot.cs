@@ -59,6 +59,29 @@ public partial class DevShot : Node3D
             var rng = new RandomNumberGenerator { Seed = 7 };
             for (int i = 0; i < 6; i++) bps.Add(CreatureBlueprint.Random(rng));
         }
+        if (_mode is "bras" or "brasfixe")   // membres portés, mains, jambes sans pied
+        {
+            // Poney bipède : bras de chimpanzé portés, avec mains.
+            var a = CreatureBlueprint.Pure("poney");
+            a.Parts["avant"] = new PartEntry { Id = "chimpanze_avant", Grounded = false };
+            a.Parts["pied_avant"] = new PartEntry { Id = "chimpanze_pied_avant" };
+            bps.Add(a);
+            // Dromadaire : jambes avant portées, sans pied.
+            var b = CreatureBlueprint.Pure("dromadaire");
+            b.Parts["avant"].Grounded = false; b.Parts.Remove("pied_avant");
+            bps.Add(b);
+            // Chimpanzé : sabots de poney derrière, mains devant.
+            var c = CreatureBlueprint.Pure("chimpanze");
+            c.Parts["pied_arriere"] = new PartEntry { Id = "poney_pied_arriere" };
+            bps.Add(c);
+            // Crocodile dressé sur ses pattes arrière, mains de chimpanzé au bout des pattes avant portées.
+            var d = CreatureBlueprint.Pure("crocodile");
+            d.Parts["arriere"] = new PartEntry { Id = "dromadaire_arriere" };
+            d.Parts["pied_arriere"] = new PartEntry { Id = "dromadaire_pied_arriere" };
+            d.Parts["avant"].Grounded = false;
+            d.Parts["pied_avant"] = new PartEntry { Id = "chimpanze_pied_avant" };
+            bps.Add(d);
+        }
         if (_mode == "legs")   // tous les corps × toutes les pattes
             foreach (var body in animals) foreach (var legs in animals)
             {
@@ -68,7 +91,7 @@ public partial class DevShot : Node3D
                 bps.Add(bp);
             }
 
-        _move = _mode != "lineup";
+        _move = _mode is not ("lineup" or "brasfixe");
         bool bumpy = _move;
         int perRow = _mode == "legs" ? 4 : bps.Count;
         float spacing = 2.6f;

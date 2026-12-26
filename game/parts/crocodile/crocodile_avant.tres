@@ -6,15 +6,16 @@
 [resource]
 script = ExtResource("1")
 Id = "crocodile_avant"
-DisplayName = "Membres avant de crocodile"
+DisplayName = "Patte avant de crocodile"
 Animal = "crocodile"
 Type = 6
 Model = ExtResource("2")
 AcceptedAnchors = PackedStringArray("avant", "arriere")
 MinScale = 0.7
 MaxScale = 1.4
-Weight = 8.0
-Stats = {"nage": 2.0, "vitesse": 1.0, "portance": 130.0}
+Weight = 7.0
+Stats = {"nage": 1.0, "vitesse": 1.0, "portance": 130.0}
 Capabilities = PackedStringArray()
 Diet = PackedStringArray()
 Posture = 0
+Category = "jambe"

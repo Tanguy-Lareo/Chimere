@@ -69,7 +69,7 @@ public partial class ProceduralWalker : Node
     {
         var c = _c;
         c.BodyPivot.Transform = Transform3D.Identity;
-        foreach (var leg in c.Legs)
+        foreach (var leg in c.Legs.Concat(c.Arms))
         {
             var rt = PartValidator.RelativeTransform(leg.Root, c.BodyPivot);
             leg.Scale = Mathf.Abs(rt.Basis.Scale.Y);
@@ -160,6 +160,7 @@ public partial class ProceduralWalker : Node
         _c.BodyPivot.Transform = new Transform3D(new Basis(Vector3.Right, PosturePitch), new Vector3(0, RestHeight, 0));
         ApplyHeadLevel(PosturePitch);
         foreach (var f in _feet) SolveLeg(f.Leg, f.HomeLocal);
+        SolveArms(0f);
     }
 
     public override void _Process(double delta)
@@ -187,6 +188,7 @@ public partial class ProceduralWalker : Node
         UpdateBody(xf, dt, speed);
         var inv = xf.AffineInverse();
         foreach (var f in _feet) SolveLeg(f.Leg, inv * f.Pos);
+        SolveArms(speed);
         UpdateSecondary(dt, speed);
         _c.UpdateJoints();
     }
@@ -316,6 +318,25 @@ public partial class ProceduralWalker : Node
         {
             var seg = _c.TailSegments[i];
             seg.Rotation = new Vector3(0, Mathf.Sin(_time * freq - i * 0.9f) * amp * (0.6f + 0.3f * i), 0);
+        }
+    }
+
+    /// <summary>Membres portés : ils pendent sans toucher le sol et balancent avec l'allure.</summary>
+    void SolveArms(float speed)
+    {
+        float gait = Mathf.Clamp(speed / 3f, 0f, 1f);
+        float freq = 2.2f + Mathf.Min(speed, 6f) * 1.1f;
+        foreach (var arm in _c.Arms)
+        {
+            var hip = PartValidator.RelativeTransform(arm.Root, _c) * arm.Upper.Position;
+            float len = arm.Length;
+            float tipDrop = -arm.TipOffset.Y * arm.Scale;
+            // Le bout du membre reste au-dessus du sol : le membre se replie s'il est trop long.
+            float drop = Mathf.Clamp(hip.Y - 0.14f - tipDrop, len * 0.4f, len * 0.94f) + tipDrop;
+            float phase = _time * freq + (arm.Left == arm.Front ? 0f : Mathf.Pi);
+            float swing = Mathf.Sin(phase) * len * (0.05f + 0.2f * gait);
+            float fold = arm.Front ? 0.16f : -0.08f;
+            SolveLeg(arm, new Vector3(hip.X, hip.Y - drop, hip.Z + len * fold + swing));
         }
     }
 

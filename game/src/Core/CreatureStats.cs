@@ -32,11 +32,16 @@ public class CreatureStats
             if (def == null) continue;
             // Sans tête, bouche, yeux et oreilles ne sont pas assemblés : ils ne comptent pas.
             if (slot is Slots.Bouche or Slots.Yeux or Slots.Oreilles && bp.Def(Slots.Tete) == null) continue;
+            // Une extrémité sans membre n'est pas assemblée.
+            if (Slots.IsFoot(slot) && bp.Def(Slots.LegOf(slot)) == null) continue;
+            // Un membre qui ne touche pas le sol ne porte rien et ne fait pas courir.
+            bool hanging = Slots.IsLeg(slot) && !entry.Grounded || Slots.IsFoot(slot) && !bp.IsGrounded(Slots.LegOf(slot));
             float sc = entry.Scale;
             int count = Slots.IsPaired(slot) ? 2 : 1;
             s.Weight += def.Weight * sc * sc * sc * count;
             foreach (var (k, v) in def.Stats)
             {
+                if (hanging && (k == StatKeys.Portance || k == StatKeys.Vitesse || k == StatKeys.Saut)) continue;
                 if (k == StatKeys.Portance) s.Portance += v * sc * sc * count;
                 else s.Values[k] += v * sc;
             }

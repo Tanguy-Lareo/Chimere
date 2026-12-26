@@ -6,15 +6,16 @@
 [resource]
 script = ExtResource("1")
 Id = "chimpanze_arriere"
-DisplayName = "Membres arrière de chimpanzé"
+DisplayName = "Jambe de chimpanzé"
 Animal = "chimpanze"
 Type = 7
 Model = ExtResource("2")
 AcceptedAnchors = PackedStringArray("arriere", "avant")
 MinScale = 0.7
 MaxScale = 1.4
-Weight = 5.5
+Weight = 5.0
 Stats = {"saut": 5.0, "vitesse": 2.0, "portance": 50.0}
-Capabilities = PackedStringArray("grimpe")
+Capabilities = PackedStringArray()
 Diet = PackedStringArray()
 Posture = 0
+Category = "jambe"

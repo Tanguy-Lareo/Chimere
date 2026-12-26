@@ -8,6 +8,8 @@ public class PartEntry
 {
     public string Id = "";
     public float Scale = 1f;
+    /// <summary>Pour un membre : posé au sol (il marche avec) ou porté en l'air.</summary>
+    public bool Grounded = true;
 }
 
 /// <summary>Sauvegarde d'une créature : identifiants, ancres, échelles (spec §4.1).</summary>
@@ -26,7 +28,7 @@ public class CreatureBlueprint
     public CreatureBlueprint Clone() => new()
     {
         Name = Name, Hue = Hue, Saturation = Saturation, Value = Value, Skin = Skin,
-        Parts = Parts.ToDictionary(kv => kv.Key, kv => new PartEntry { Id = kv.Value.Id, Scale = kv.Value.Scale }),
+        Parts = Parts.ToDictionary(kv => kv.Key, kv => new PartEntry { Id = kv.Value.Id, Scale = kv.Value.Scale, Grounded = kv.Value.Grounded }),
     };
 
     public PartDef Def(string slot) => Parts.TryGetValue(slot, out var e) ? PartRegistry.Get(e.Id) : null;
@@ -34,7 +36,15 @@ public class CreatureBlueprint
     public float ScaleOf(string slot) => Parts.TryGetValue(slot, out var e) ? e.Scale : 1f;
 
     /// <summary>Slots obligatoires manquants (spec §4.2).</summary>
-    public List<string> Missing() => Slots.Required.Where(s => Def(s) == null).ToList();
+    public List<string> Missing()
+    {
+        var m = Slots.Required.Where(s => Def(s) == null).ToList();
+        if (!IsGrounded(Slots.Avant) && !IsGrounded(Slots.Arriere)) m.Add(Slots.Appui);
+        return m;
+    }
+
+    /// <summary>Vrai si ce slot de membre porte un membre posé au sol.</summary>
+    public bool IsGrounded(string legSlot) => Parts.TryGetValue(legSlot, out var e) && e.Grounded && PartRegistry.Get(e.Id)?.Model != null;
 
     public bool IsPlayable => Missing().Count == 0;
 
@@ -51,6 +61,10 @@ public class CreatureBlueprint
         }
         return bp;
     }
+
+    /// <summary>Extrémité d'origine d'un membre (le sabot du poney pour une jambe de poney).</summary>
+    public static PartDef NaturalFoot(PartDef leg) => leg == null ? null : PartRegistry.All.FirstOrDefault(d =>
+        d.Animal == leg.Animal && d.Type == (leg.Type == PartType.MembreAvant ? PartType.PiedAvant : PartType.PiedArriere));
 
     public static CreatureBlueprint Random(RandomNumberGenerator rng)
     {
@@ -75,10 +89,14 @@ public class CreatureBlueprint
         var parts = new Godot.Collections.Array();
         foreach (var slot in Slots.All)
             if (Parts.TryGetValue(slot, out var e))
-                parts.Add(new Godot.Collections.Dictionary { ["anchor"] = slot, ["id"] = e.Id, ["scale"] = e.Scale });
+                {
+                var item = new Godot.Collections.Dictionary { ["anchor"] = slot, ["id"] = e.Id, ["scale"] = e.Scale };
+                if (Slots.IsLeg(slot)) item["grounded"] = e.Grounded;
+                parts.Add(item);
+            }
         var d = new Godot.Collections.Dictionary
         {
-            ["version"] = 1, ["name"] = Name, ["hue"] = Hue, ["saturation"] = Saturation, ["value"] = Value,
+            ["version"] = 2, ["name"] = Name, ["hue"] = Hue, ["saturation"] = Saturation, ["value"] = Value,
             ["skin"] = Skin, ["parts"] = parts,
         };
         return Json.Stringify(d, "  ");
@@ -106,8 +124,18 @@ public class CreatureBlueprint
                 var def = PartRegistry.Get(id);
                 if (def == null) { GD.PushWarning($"Pièce inconnue ignorée : {id}"); continue; }
                 float sc = e.TryGetValue("scale", out var scv) ? scv.AsSingle() : 1f;
-                bp.Parts[slot] = new PartEntry { Id = id, Scale = Mathf.Clamp(sc, def.MinScale, def.MaxScale) };
+                bp.Parts[slot] = new PartEntry
+                {
+                    Id = id, Scale = Mathf.Clamp(sc, def.MinScale, def.MaxScale),
+                    Grounded = !e.TryGetValue("grounded", out var gr) || gr.AsBool(),
+                };
             }
+        // Anciennes sauvegardes : le pied faisait partie du membre.
+        int version = d.TryGetValue("version", out var ver) ? ver.AsInt32() : 1;
+        if (version < 2)
+            foreach (var leg in new[] { Slots.Avant, Slots.Arriere })
+                if (NaturalFoot(bp.Def(leg)) is { } foot && !bp.Parts.ContainsKey(Slots.FootOf(leg)))
+                    bp.Parts[Slots.FootOf(leg)] = new PartEntry { Id = foot.Id, Scale = 1f };
         return bp;
     }
 

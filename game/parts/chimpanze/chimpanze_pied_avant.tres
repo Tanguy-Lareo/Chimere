@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/chimpanze/chimpanze_avant.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "chimpanze_pied_avant"
+DisplayName = "Main de chimpanzé"
+Animal = "chimpanze"
+Type = 10
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("pied_avant", "pied_arriere")
+MinScale = 0.7
+MaxScale = 1.4
+Weight = 0.5
+Stats = {}
+Capabilities = PackedStringArray("saisie")
+Diet = PackedStringArray()
+Posture = 0
+Category = "main"

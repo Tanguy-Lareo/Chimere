@@ -117,14 +117,11 @@ public static class CreatureAssembler
                 int i = 1;
                 while (seg != null) { c.TailSegments.Add(seg); i++; seg = seg.FindChild($"Seg{i}", false, false) as Node3D; }
             }
-            if (Slots.IsLeg(slot)) AddLeg(c, inst, slot == Slots.Avant, true, scale);
+            Node3D instR = mirror != null ? Place(c, def, scale, mirror, slot + "_R") : null;
+            // Les extrémités (pieds, mains) se greffent avant de déclarer les raccords.
+            if (Slots.IsLeg(slot)) AttachFeet(c, bp, slot, inst, instR);
             AddJoint(c, inst, slot);
-            if (mirror != null)
-            {
-                var instR = Place(c, def, scale, mirror, slot + "_R");
-                AddJoint(c, instR, slot);
-                if (Slots.IsLeg(slot)) AddLeg(c, instR, slot == Slots.Avant, false, scale);
-            }
+            if (instR != null) AddJoint(c, instR, slot);
             AttachChildren(c, bp, inst);
         }
     }
@@ -156,9 +153,10 @@ public static class CreatureAssembler
             var foot = lower?.FindChild("Foot", false, false) as Node3D;
             var upper = inst.FindChild("Upper", true, false) as Node3D;
             if (lower != null) c.Joints.Add((lower, Thickness(lower) * 0.8f));
-            if (foot != null) c.Joints.Add((foot, Thickness(foot) * 0.7f));
+            var footPiece = foot?.GetChildren().OfType<Node3D>().FirstOrDefault(n => n.HasMeta("part_id"));
+            if (footPiece != null) c.Joints.Add((foot, Thickness(footPiece) * 0.7f));
             if (upper != null && lower != null) c.SeamPairs.Add((upper, lower, Mathf.Clamp(0.6f * Thickness(lower) * ws, 0.03f, 0.16f)));
-            if (lower != null && foot != null) c.SeamPairs.Add((lower, foot, Mathf.Clamp(0.5f * Thickness(lower) * ws, 0.025f, 0.13f)));
+            if (lower != null && footPiece != null) c.SeamPairs.Add((footPiece, lower, Mathf.Clamp(0.5f * Thickness(lower) * ws, 0.025f, 0.13f)));
         }
         if (slot == Slots.Queue)
         {
@@ -196,7 +194,15 @@ public static class CreatureAssembler
         var inst = def.Model.Instantiate<Node3D>();
         inst.Scale = Vector3.One * scale;
         inst.SetMeta("part_id", def.Id);
-        foreach (var m in inst.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>())
+        ApplyMaterials(inst, c);
+        return inst;
+    }
+
+    static void ApplyMaterials(Node3D root, Creature c)
+    {
+        var all = root.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().ToList();
+        if (root is MeshInstance3D self) all.Add(self);
+        foreach (var m in all)
         {
             if (m.Mesh == null) continue;
             for (int i = 0; i < m.Mesh.GetSurfaceCount(); i++)
@@ -206,10 +212,76 @@ public static class CreatureAssembler
                 m.SetSurfaceOverrideMaterial(i, n.StartsWith("Dur") ? HardMaterial() : c.SkinMaterial);
             }
         }
+    }
+
+    /// <summary>Retire le pied modelé avec le membre : l'extrémité est une pièce à part.</summary>
+    static void StripFoot(Node3D foot)
+    {
+        if (foot is MeshInstance3D mi) mi.Mesh = null;
+        foreach (var ch in foot.GetChildren().OfType<MeshInstance3D>().ToList()) { foot.RemoveChild(ch); ch.Free(); }
+    }
+
+    /// <summary>Extrémité (pied ou main) taillée dans le modèle de membre de sa fiche : le nœud « Foot ».</summary>
+    static Node3D FootVisual(PartDef def, out Vector3 tip)
+    {
+        tip = Vector3.Zero;
+        var holder = new Node3D();
+        var src = def.Model.Instantiate<Node3D>();
+        if (src.FindChild("Foot", true, false) is Node3D foot)
+        {
+            if (foot.FindChild("FootTip", false, false) is Node3D t) tip = t.Position;
+            if (foot is MeshInstance3D mi && mi.Mesh != null) holder.AddChild(new MeshInstance3D { Name = "Pied", Mesh = mi.Mesh });
+            foreach (var ch in foot.GetChildren().OfType<MeshInstance3D>().ToList()) { foot.RemoveChild(ch); holder.AddChild(ch); }
+        }
+        src.Free();
+        return holder;
+    }
+
+    /// <summary>Modèle d'une pièce seule, pour les vignettes : membre sans pied, ou pied seul.</summary>
+    public static Node3D PreviewInstance(PartDef def)
+    {
+        if (def.Type is PartType.PiedAvant or PartType.PiedArriere) return FootVisual(def, out _);
+        var inst = def.Model.Instantiate<Node3D>();
+        if (def.Type is PartType.MembreAvant or PartType.MembreArriere && inst.FindChild("Foot", true, false) is Node3D)
+            StripFoot((Node3D)inst.FindChild("Foot", true, false));
         return inst;
     }
 
-    static void AddLeg(Creature c, Node3D root, bool front, bool left, float scale)
+    /// <summary>Greffe les extrémités d'une paire de membres et déclare ceux-ci posés au sol ou portés.</summary>
+    static void AttachFeet(Creature c, CreatureBlueprint bp, string legSlot, Node3D legL, Node3D legR)
+    {
+        string slot = Slots.FootOf(legSlot);
+        var def = bp.Def(slot);
+        bool has = def != null && def.Accepts(slot) && def.Model != null;
+        bool grounded = bp.IsGrounded(legSlot);
+        float scale = bp.ScaleOf(slot);
+        var info = new AnchorInfo { Slot = slot, Occupied = has };
+        foreach (var (leg, left) in new[] { (legL, true), (legR, false) })
+        {
+            if (leg == null) continue;
+            var foot = leg.FindChild("Foot", true, false) as Node3D;
+            var tip = foot?.FindChild("FootTip", false, false) as Node3D;
+            if (tip == null) continue;
+            StripFoot(foot);
+            if (left) info.Node = foot; else info.MirrorNode = foot;
+            tip.Position = Vector3.Zero;
+            if (has)
+            {
+                var piece = FootVisual(def, out var tipOffset);
+                piece.Name = left ? slot : slot + "_R";
+                piece.Scale = Vector3.One * scale;
+                piece.SetMeta("part_id", def.Id);
+                ApplyMaterials(piece, c);
+                foot.AddChild(piece);
+                c.Parts[piece.Name] = piece;
+                tip.Position = tipOffset * scale;
+            }
+            AddLeg(c, leg, legSlot == Slots.Avant, left, grounded);
+        }
+        if (info.Node != null) c.Anchors.Add(info);
+    }
+
+    static void AddLeg(Creature c, Node3D root, bool front, bool left, bool grounded)
     {
         var upper = root.FindChild("Upper", true, false) as Node3D;
         var lower = upper?.FindChild("Lower", false, false) as Node3D;
@@ -226,7 +298,7 @@ public static class CreatureAssembler
         float t = Mathf.Abs(hipToAnkle.Y) > 1e-4f ? leg.Knee.Y / hipToAnkle.Y : 0.5f;
         float kneeOff = leg.Knee.Z - hipToAnkle.Z * t;
         leg.BendSign = Mathf.Abs(kneeOff) > 0.01f ? Mathf.Sign(kneeOff) : (front ? -1f : 1f);
-        c.Legs.Add(leg);
+        (grounded ? c.Legs : c.Arms).Add(leg);
     }
 
     static ShaderMaterial MakeSkin(CreatureBlueprint bp)
@@ -270,7 +342,7 @@ public static class CreatureAssembler
         Node3D mouthRef = c.Jaw ?? c.Head;
         c.MouthHeight = mouthRef != null ? PartValidator.RelativeTransform(mouthRef, c).Origin.Y : c.StandHeight;
         c.LegLength = c.Legs.Count > 0 ? c.Legs.Average(l => l.RestDrop) : 0.5f;
-        var arms = c.Legs.Where(l => l.Front).ToList();
+        var arms = c.Legs.Concat(c.Arms).Where(l => l.Front).ToList();
         c.ArmLength = arms.Count > 0 ? arms.Average(l => l.Length) : 0f;
     }
 }

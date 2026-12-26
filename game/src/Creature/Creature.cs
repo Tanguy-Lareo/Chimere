@@ -39,7 +39,10 @@ public partial class Creature : Node3D
 
     /// <summary>Slot → instance de pièce (côté gauche pour une paire ; « slot_R » pour le côté droit).</summary>
     public readonly Dictionary<string, Node3D> Parts = new();
+    /// <summary>Membres posés au sol : ils marchent.</summary>
     public readonly List<LegRig> Legs = new();
+    /// <summary>Membres portés en l'air (case « Posé au sol » décochée) : ils pendent et balancent.</summary>
+    public readonly List<LegRig> Arms = new();
     public readonly List<AnchorInfo> Anchors = new();
     public readonly List<Node3D> TailSegments = new();
     public Node3D Jaw, Neck, Head;

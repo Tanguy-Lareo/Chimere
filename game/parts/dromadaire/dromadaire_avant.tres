@@ -6,15 +6,16 @@
 [resource]
 script = ExtResource("1")
 Id = "dromadaire_avant"
-DisplayName = "Membres avant de dromadaire"
+DisplayName = "Jambe avant de dromadaire"
 Animal = "dromadaire"
 Type = 6
 Model = ExtResource("2")
 AcceptedAnchors = PackedStringArray("avant", "arriere")
 MinScale = 0.7
 MaxScale = 1.4
-Weight = 25.0
-Stats = {"vitesse": 2.0, "endurance": 2.0, "portance": 150.0}
+Weight = 22.0
+Stats = {"vitesse": 2.0, "endurance": 1.0, "portance": 150.0}
 Capabilities = PackedStringArray()
 Diet = PackedStringArray()
 Posture = 0
+Category = "jambe"

@@ -6,29 +6,42 @@ namespace Chimere.Core;
 public static class Slots
 {
     public const string Corps = "corps", Cou = "cou", Tete = "tete", Bouche = "bouche", Yeux = "yeux",
-        Oreilles = "oreilles", Avant = "avant", Arriere = "arriere", Queue = "queue", Dos = "dos";
+        Oreilles = "oreilles", Avant = "avant", Arriere = "arriere", Queue = "queue", Dos = "dos",
+        PiedAvant = "pied_avant", PiedArriere = "pied_arriere";
+
+    /// <summary>Pseudo-slot signalé manquant quand aucune paire de membres ne touche le sol.</summary>
+    public const string Appui = "appui";
 
     /// <summary>Ordre d'affichage et d'assemblage (parents avant enfants).</summary>
-    public static readonly string[] All = { Corps, Cou, Tete, Bouche, Yeux, Oreilles, Avant, Arriere, Queue, Dos };
+    public static readonly string[] All = { Corps, Cou, Tete, Bouche, Yeux, Oreilles, Avant, PiedAvant, Arriere, PiedArriere, Queue, Dos };
 
-    public static readonly string[] Required = { Corps, Tete, Bouche, Avant, Arriere };
+    public static readonly string[] Required = { Corps, Tete, Bouche };
 
-    public static bool IsPaired(string slot) => slot is Yeux or Oreilles or Avant or Arriere;
+    public static bool IsPaired(string slot) => slot is Yeux or Oreilles or Avant or Arriere or PiedAvant or PiedArriere;
 
     public static bool IsLeg(string slot) => slot is Avant or Arriere;
+
+    public static bool IsFoot(string slot) => slot is PiedAvant or PiedArriere;
+
+    /// <summary>Slot d'extrémité (pied ou main) d'un slot de membre.</summary>
+    public static string FootOf(string legSlot) => legSlot == Avant ? PiedAvant : PiedArriere;
+
+    public static string LegOf(string footSlot) => footSlot == PiedAvant ? Avant : Arriere;
 
     public static string Natural(PartType t) => t switch
     {
         PartType.Corps => Corps, PartType.Cou => Cou, PartType.Tete => Tete, PartType.Bouche => Bouche,
         PartType.Yeux => Yeux, PartType.Oreilles => Oreilles, PartType.MembreAvant => Avant,
-        PartType.MembreArriere => Arriere, PartType.Queue => Queue, PartType.Dos => Dos, _ => "",
+        PartType.MembreArriere => Arriere, PartType.Queue => Queue, PartType.Dos => Dos,
+        PartType.PiedAvant => PiedAvant, PartType.PiedArriere => PiedArriere, _ => "",
     };
 
     public static string Label(string slot) => slot switch
     {
         Corps => "Corps", Cou => "Cou", Tete => "Tête", Bouche => "Bouche", Yeux => "Yeux",
         Oreilles => "Oreilles", Avant => "Membres avant", Arriere => "Membres arrière",
-        Queue => "Queue", Dos => "Dos", _ => slot,
+        Queue => "Queue", Dos => "Dos", PiedAvant => "Extrémités avant", PiedArriere => "Extrémités arrière",
+        Appui => "une paire de membres posée au sol", _ => slot,
     };
 
     /// <summary>Ancres qu'un type de pièce doit exposer dans son .glb.</summary>

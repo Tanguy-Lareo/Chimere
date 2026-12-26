@@ -12,7 +12,8 @@ public static class PartValidator
     {
         PartType.Corps => 2.6f, PartType.Cou => 1.6f, PartType.Tete => 1.2f, PartType.Bouche => 1.0f,
         PartType.Yeux => 0.3f, PartType.Oreilles => 0.6f, PartType.MembreAvant => 2.2f,
-        PartType.MembreArriere => 2.2f, PartType.Queue => 2.4f, PartType.Dos => 2.0f, _ => 3f,
+        PartType.MembreArriere => 2.2f, PartType.Queue => 2.4f, PartType.Dos => 2.0f,
+        PartType.PiedAvant => 2.2f, PartType.PiedArriere => 2.2f, _ => 3f,
     };
 
     public static List<string> Validate(PartDef def)
@@ -50,7 +51,7 @@ public static class PartValidator
         foreach (var anchor in Slots.ExposedAnchors(def.Type))
             if (root.FindChild(anchor, true, false) is not Node3D) errs.Add($"ancre « {anchor} » absente du modèle");
 
-        if (def.Type is PartType.MembreAvant or PartType.MembreArriere)
+        if (def.Type is PartType.MembreAvant or PartType.MembreArriere or PartType.PiedAvant or PartType.PiedArriere)
         {
             var upper = root.FindChild("Upper", true, false) as Node3D;
             var lower = upper?.FindChild("Lower", false, false) as Node3D;

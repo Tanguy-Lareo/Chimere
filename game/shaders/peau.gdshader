@@ -48,37 +48,58 @@ void vertex() {
 	lnrm = NORMAL;
 }
 
+// Pelage : hauteur d'un brin au point (u en travers des poils, v le long).
+float strands(float u, float v, float w, float freq, float stretch) {
+	vec3 q = vec3(u * freq, v * freq * stretch, w * freq * 0.5);
+	return vnoise(q) * 0.65 + vnoise(q * 2.3 + 7.1) * 0.35;
+}
+
 void fragment() {
 	vec3 p = lpos * pattern_scale;
 	float m = 1.0;
 	float r = rough;
 	float spec = 0.25;
+	// Réglages du pelage : fréquence des brins, étirement, relief, contraste racine/pointe, duvet en contre-jour.
+	float f_freq = 0.0; float f_stretch = 0.06; float f_bump = 0.0; float f_dark = 1.0; float f_rim = 0.0;
 	if (pattern == 1) {
 		// Crocodile : écailles en plaques, joints sombres.
 		vec2 v = voronoi(p * 1.6);
 		m = mix(0.55, 1.0, smoothstep(0.0, 0.12, v.x)) * mix(0.82, 1.1, v.y);
 		r = mix(0.55, 0.8, v.y);
 	} else if (pattern == 2) {
-		// Chimpanzé : poil long et sombre, en mèches.
-		float n = vnoise(vec3(p.x * 6.0, p.y * 1.2, p.z * 6.0)) * 0.6 + vnoise(p * 2.0) * 0.4;
-		m = mix(0.55, 1.08, n);
-		r = 1.0;
-		spec = 0.1;
+		// Chimpanzé : poil long et sombre, en mèches épaisses.
+		m = mix(0.8, 1.05, vnoise(p * 1.2));
+		f_freq = 60.0; f_stretch = 0.045; f_bump = 1.5; f_dark = 0.42; f_rim = 0.55;
+		r = 1.0; spec = 0.12;
 	} else if (pattern == 3) {
-		// Cheval : robe rase et lisse, léger lustre, grain fin.
-		float n = vnoise(vec3(p.x * 3.0, p.y * 9.0, p.z * 3.0));
-		m = mix(0.93, 1.05, n) * mix(0.96, 1.03, vnoise(p * 0.5));
-		r = 0.58;
-		spec = 0.4;
+		// Cheval : poil ras et serré, léger lustre.
+		m = mix(0.94, 1.04, vnoise(p * 0.5));
+		f_freq = 130.0; f_stretch = 0.05; f_bump = 0.7; f_dark = 0.74; f_rim = 0.25;
+		r = 0.6; spec = 0.38;
 	} else if (pattern == 4) {
-		// Dromadaire : laine courte en touffes mates.
-		float n = vnoise(p * 1.5) * 0.55 + vnoise(p * 4.5) * 0.45;
-		m = mix(0.76, 1.14, smoothstep(0.2, 0.8, n));
-		r = 1.0;
-		spec = 0.08;
+		// Dromadaire : laine courte, frisée, en touffes mates.
+		m = mix(0.8, 1.1, smoothstep(0.2, 0.8, vnoise(p * 1.5)));
+		f_freq = 46.0; f_stretch = 0.3; f_bump = 1.5; f_dark = 0.6; f_rim = 0.6;
+		r = 1.0; spec = 0.08;
 	} else {
 		// Cuir nu.
 		m = mix(0.92, 1.06, vnoise(p * 0.8));
+	}
+	if (f_freq > 0.0) {
+		// Les poils tombent vers le bas et l'arrière, couchés sur la facette.
+		vec3 n = normalize(lnrm);
+		vec3 flow = vec3(0.0, -1.0, -0.55);
+		flow = flow - n * dot(flow, n);
+		flow = dot(flow, flow) > 1e-4 ? normalize(flow) : normalize(cross(n, vec3(1.0, 0.0, 0.0)));
+		vec3 side = cross(n, flow);
+		float u = dot(lpos, side); float v = dot(lpos, flow); float w = dot(lpos, n);
+		float h = strands(u, v, w, f_freq, f_stretch);
+		float e = 0.35 / f_freq;
+		float dh = strands(u + e, v, w, f_freq, f_stretch) - strands(u - e, v, w, f_freq, f_stretch);
+		m *= mix(f_dark, 1.12, smoothstep(0.15, 0.85, h));
+		// Relief : chaque brin accroche la lumière d'un côté.
+		vec3 bumped = normalize(n - side * dh * f_bump);
+		NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(bumped, 0.0)).xyz);
 	}
 	// Fondu des raccords : près d'une articulation, les deux pièces partagent une normale lissée
 	// (celle d'une sphère centrée sur l'articulation) et une teinte commune.
@@ -100,6 +121,9 @@ void fragment() {
 		m = mix(m, 1.0, jw * 0.5);
 	}
 	vec3 col = tint * vcol * m;
+	// Duvet : le pelage s'éclaircit en contre-jour, sur les bords de la silhouette.
+	float rimf = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.5);
+	col += tint * rimf * f_rim;
 	ALBEDO = col;
 	ROUGHNESS = r;
 	SPECULAR = spec;

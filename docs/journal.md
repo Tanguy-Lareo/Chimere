@@ -73,3 +73,21 @@ entière » porte sa propre peau. Ce sont des motifs procéduraux simples du sha
 image de texture. Les anciennes sauvegardes (`ecailles`, `pelage`, `uni`, `taches`) sont relues.
 
 ![](captures/09-peaux-par-animal.png)
+
+## 6. Bras, jambes, mains, pieds et pelage
+
+- Le pied n'est plus soudé au membre : deux nouveaux emplacements « Extrémités avant / arrière »
+  reçoivent sabots, pieds ou mains. Un membre peut rester sans extrémité.
+- Catégories : jambe ou bras pour les membres, pied ou main pour les extrémités (dans le jeu de
+  base, le bras et la main viennent du chimpanzé).
+- Case « Posé au sol » par paire de membres : cochée, le membre marche ; décochée, il est porté,
+  replié au-dessus du sol, et balance avec l'allure. Il faut au moins une paire posée pour
+  explorer : les bipèdes sont possibles.
+- Les anciennes sauvegardes sont relues : chaque membre y retrouve son extrémité d'origine.
+- Pelage : brins couchés avec relief sur les peaux Cheval, Chimpanzé et Dromadaire.
+- Vérifié : validateur (48 pièces, 0 erreur), `--essai` (poney, mélange, chimpanzé : 0 échec),
+  E2E (0 échec). Non vérifié : un bipède dans le monde (les essais automatiques ne couvrent que
+  des quadrupèdes) et le pelage sur un vrai GPU.
+
+![](captures/10-bras-mains-bipedes.png)
+![](captures/11-pelage.png)

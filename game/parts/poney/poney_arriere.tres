@@ -6,15 +6,16 @@
 [resource]
 script = ExtResource("1")
 Id = "poney_arriere"
-DisplayName = "Membres arrière de poney"
+DisplayName = "Jambe arrière de poney"
 Animal = "poney"
 Type = 7
 Model = ExtResource("2")
 AcceptedAnchors = PackedStringArray("arriere", "avant")
 MinScale = 0.7
 MaxScale = 1.4
-Weight = 18.0
-Stats = {"vitesse": 4.0, "saut": 2.0, "portance": 110.0}
+Weight = 16.5
+Stats = {"vitesse": 3.0, "saut": 2.0, "portance": 110.0}
 Capabilities = PackedStringArray()
 Diet = PackedStringArray()
 Posture = 0
+Category = "jambe"

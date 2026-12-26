@@ -86,9 +86,29 @@ public partial class Builder : Node3D
         if (slot == null || def == null || !def.Accepts(slot)) return;
         Change(null, () =>
         {
-            float scale = Blueprint.Parts.TryGetValue(slot, out var old) ? old.Scale : 1f;
-            Blueprint.Parts[slot] = new PartEntry { Id = id, Scale = Mathf.Clamp(scale, def.MinScale, def.MaxScale) };
+            bool had = Blueprint.Parts.TryGetValue(slot, out var old);
+            float scale = had ? old.Scale : 1f;
+            var entry = new PartEntry { Id = id, Scale = Mathf.Clamp(scale, def.MinScale, def.MaxScale) };
+            if (Slots.IsLeg(slot))
+            {
+                // Une jambe se pose au sol, un bras se porte ; la case « Posé au sol » permet de changer.
+                bool sameKind = had && PartRegistry.Get(old.Id)?.Category == def.Category;
+                entry.Grounded = sameKind ? old.Grounded : def.Category != "bras";
+                // Un membre posé sur un emplacement vide vient avec son extrémité d'origine.
+                string footSlot = Slots.FootOf(slot);
+                if (!had && !Blueprint.Parts.ContainsKey(footSlot) && CreatureBlueprint.NaturalFoot(def) is { } foot)
+                    Blueprint.Parts[footSlot] = new PartEntry { Id = foot.Id, Scale = 1f };
+            }
+            Blueprint.Parts[slot] = entry;
         });
+    }
+
+    /// <summary>Case « Posé au sol » d'une paire de membres (slot de membre ou de son extrémité).</summary>
+    public void SetGrounded(string slot, bool grounded)
+    {
+        if (slot != null && Slots.IsFoot(slot)) slot = Slots.LegOf(slot);
+        if (slot == null || !Slots.IsLeg(slot) || !Blueprint.Parts.TryGetValue(slot, out var entry) || entry.Grounded == grounded) return;
+        Change(null, () => entry.Grounded = grounded);
     }
 
     public bool CanRemove(string slot) => slot != null && slot != Slots.Corps && Blueprint.Parts.ContainsKey(slot);
@@ -96,7 +116,11 @@ public partial class Builder : Node3D
     public void RemovePart(string slot)
     {
         if (!CanRemove(slot)) return;
-        Change(null, () => Blueprint.Parts.Remove(slot));
+        Change(null, () =>
+        {
+            Blueprint.Parts.Remove(slot);
+            if (Slots.IsLeg(slot)) Blueprint.Parts.Remove(Slots.FootOf(slot));
+        });
     }
 
     /// <summary>Échelle de la pièce du slot sélectionné, bornée par sa fiche et arrondie au pas de 5 %.</summary>

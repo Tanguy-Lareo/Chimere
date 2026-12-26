@@ -141,11 +141,18 @@ poids ≥ 0 ; clés de stats connues ; modèle présent (sauf pièce vide autori
 présents ; racine sans rotation ni échelle ; chaîne de membre correcte et longueurs de segments > 0 ;
 boîte englobante dans les limites du type (échelle commune) ; bouche avec régime non vide ; corps avec ses cinq ancres.
 
-### 3.5 Contenu : 40 pièces
+### 3.5 Contenu : 48 pièces
 
 Les 4 × 10 pièces du tableau de la pré-spec. Identifiants : `<animal>_<type>` avec
 `animal ∈ {poney, crocodile, dromadaire, chimpanze}` et
 `type ∈ {corps, cou, tete, bouche, yeux, oreilles, avant, arriere, queue, dos}`.
+
+**Membres et extrémités (ajout après les premiers essais).** Un membre et son extrémité sont deux
+pièces distinctes : 8 fiches d'extrémités `<animal>_pied_avant` / `<animal>_pied_arriere` s'ajoutent
+aux 40 pièces, sur deux slots `pied_avant` et `pied_arriere` portés par le membre. Elles sont
+taillées dans le modèle du membre (nœud `Foot`), sans nouveau fichier `.glb`. Chaque fiche de
+membre ou d'extrémité porte une catégorie (`Category`) : `jambe` ou `bras`, `pied` ou `main`.
+Dans le jeu de base, seul le chimpanzé fournit un bras et une main.
 
 Direction artistique des modèles : low poly facetté, silhouettes anguleuses, bêtes crédibles et
 intimidantes ; yeux petits et enfoncés, pas de traits enfantins (références : images 07 et 08).
@@ -174,12 +181,13 @@ Une pièce inconnue au chargement est ignorée avec un avertissement (la créatu
 
 ### 4.2 Validité
 
-Une créature est jouable si elle a : un corps, une tête, une bouche, une paire de membres avant et une paire de membres arrière. Le builder affiche ce qui manque et bloque « Explorer » tant que ce n'est pas rempli.
+Une créature est jouable si elle a : un corps, une tête, une bouche et au moins une paire de membres posée au sol. Chaque paire de membres a un drapeau « posé au sol » (`grounded` dans la sauvegarde, case à cocher dans le builder) : coché, le membre touche le sol et sert à marcher, avec ou sans extrémité ; décoché, il est porté comme un bras, replié pour ne pas toucher le sol, et ne compte ni pour la portance, ni pour la vitesse, ni pour le saut. Par défaut une jambe est posée, un bras est porté. Une créature peut donc être bipède. Le builder affiche ce qui manque et bloque « Explorer » tant que ce n'est pas rempli.
 
 ### 4.3 Peau
 
 Un seul matériau (shader) pour toute la créature : teinte (parmi une palette désaturée), et motif
-procédural triplanaire parmi `uni`, `ecailles`, `pelage`, `taches`. La couleur de sommet du modèle
+procédural parmi `cheval` (poil ras), `dromadaire` (laine), `chimpanze` (poil long), `crocodile`
+(écailles) et `cuir` (peau nue). Les pelages ont des brins couchés avec relief et duvet en contre-jour. La couleur de sommet du modèle
 assombrit ou éclaircit localement (ventre, extrémités).
 
 ### 4.4 Stats
