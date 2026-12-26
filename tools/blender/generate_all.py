@@ -1,10 +1,11 @@
 """Point d'entrée : régénère les 39 .glb des pièces puis les planches de contrôle.
 
-    blender -b --python tools/blender/generate_all.py
-    blender -b --python tools/blender/generate_all.py -- poney            (un seul animal)
-    blender -b --python tools/blender/generate_all.py -- --no-render      (sans les planches)
+    blender -t 1 -b --python tools/blender/generate_all.py
+    blender -t 1 -b --python tools/blender/generate_all.py -- poney            (un seul animal)
+    blender -t 1 -b --python tools/blender/generate_all.py -- --no-render      (sans les planches)
 
-Déterministe : aucune source d'aléa autre que le hachage des coordonnées.
+Déterministe avec « -t 1 » (un seul fil) : la décimation de Blender varie très légèrement
+d'une exécution à l'autre en multifil. Aucune autre source d'aléa que le hachage des coordonnées.
 """
 import importlib
 import os

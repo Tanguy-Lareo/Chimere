@@ -13,6 +13,7 @@ import sys
 
 TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos"]
 ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze"]
+BUDGET = {"corps": 720, "tete": 720, "avant": 480, "arriere": 480, "queue": 480, "bouche": 420}
 EMPTY_PIECES = {"chimpanze_queue"}
 REQUIRED = {
     "corps": ["Anchor_cou", "Anchor_queue", "Anchor_dos", "Anchor_avant_L", "Anchor_arriere_L"],
@@ -119,8 +120,9 @@ def check(path, typ, report):
             for k in range(3):
                 lo[k] = min(lo[k], pa["min"][k] + off[k])
                 hi[k] = max(hi[k], pa["max"][k] + off[k])
-    if tris < 12 or tris > 500:
-        errs.append("budget de triangles dépassé (%d)" % tris)
+    budget = BUDGET.get(typ, 400)
+    if tris < 12 or tris > budget:
+        errs.append("budget de triangles dépassé (%d > %d)" % (tris, budget))
     info = {"tris": tris, "bbox": (lo, hi), "nodes": {}}
     for i, n in enumerate(nodes):
         info["nodes"][n.get("name")] = dict(pos=world(i), rot=n.get("rotation"), scale=n.get("scale"))

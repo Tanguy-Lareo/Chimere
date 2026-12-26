@@ -19,8 +19,8 @@ Quelques jalons, avec captures dans `docs/captures/`.
 
 - Builder intégré : pastilles d'ancre, vignettes 3D des pièces, stats en direct, surcharge, teintes,
   motifs de peau, sauvegarde et chargement.
-- Modèles repris pour se rapprocher des images 07 et 08 : volumes massifs, crêtes pleines au lieu
-  d'épines, têtes plus fortes.
+- Modèles repris en deux passes pour se rapprocher des images 07 et 08 : masses musculaires fondues
+  puis facettées (`tools/blender/sculpt.py`), têtes refaites, mains et pieds dessinés.
 
 ![](captures/builder-pose-piece.png)
-![](captures/02-animaux-volumes-massifs.png)
+![](captures/02-animaux-sculptes.png)

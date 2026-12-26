@@ -18,6 +18,7 @@ from mathutils import Vector
 
 PEAU = "Peau"
 DUR = "Dur"
+NUANCE = 0.09   # écart de luminosité maximal d'une facette de peau à l'autre
 
 
 # --------------------------------------------------------------------------- couleurs
@@ -400,6 +401,16 @@ def _make_mesh(name, geo, origin, mats):
         bmesh.ops.delete(bm, geom=lone, context='VERTS')
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bmesh.ops.triangulate(bm, faces=bm.faces)
+    # nuance propre à chaque facette de peau (images 07/08) : très légère, déterministe
+    for f in bm.faces:
+        if used[f.material_index] != PEAU:
+            continue
+        ce = f.calc_center_median()
+        k = 1.0 - NUANCE * (0.5 + 0.5 * _hash(int(round(abs(ce.x) * 2000)), int(round(ce.y * 2000)),
+                                              int(round(ce.z * 2000)), 21))
+        for lp in f.loops:
+            c = lp[lay]
+            lp[lay] = tuple(max(0.72, x * k) for x in c[:3]) + (1.0,)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
