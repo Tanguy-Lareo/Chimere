@@ -204,3 +204,12 @@ Validateur, 9 créatures dans le monde, E2E, gestes : 0 échec. Rien n'a été v
 
 ![](captures/16-corps-melanges.png)
 ![](captures/17-animations.gif)
+
+## 12. Une partie filmée
+
+`scenes/Partie.tscn` joue une partie complète par de vrais événements clavier et souris : assemblage d'une chimère
+dans le builder, marche, galop, saut, nage, chasse, repas, eau du marais. Aucun déplacement triché ; seules la faim et
+la soif de départ sont abaissées pour que le repas se voie. Vidéo calculée image par image, sans GPU : elle montre le
+rendu et les animations, pas la fluidité réelle.
+
+![](captures/18-partie.mp4)

@@ -39,4 +39,5 @@ Commandes dans le monde : ZQSD / WASD, souris = caméra, Maj = sprint, Espace = 
 - Régénérer les fiches (stats) : `python3 tools/gen_fiches.py`
 - Valider les pièces : `godot --headless --path game -- --validate-parts`
 - Banc de marche : `godot --headless --fixed-fps 60 --path game res://scenes/Banc.tscn -- --suite` (dans le jeu : bouton « Tester la marche » du builder)
+- Partie jouée et filmée automatiquement (vrais événements clavier et souris) : `godot --fixed-fps 30 --resolution 1280x720 --path game res://scenes/Partie.tscn -- --out=/dossier` (une image JPG par image de vidéo ; en `--headless` sans `--out`, simple répétition en quelques secondes)
 - Scène de test de la marche : `godot --path game res://scenes/Dev.tscn -- --mode=walk` (modes `lineup`, `walk`, `mix`, `legs`)
