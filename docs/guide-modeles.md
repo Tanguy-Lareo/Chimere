@@ -69,6 +69,10 @@ Piste, non essayée : aigle, `plume` par rangs, rémiges à la main.
   `dragon.ecailles` les range en quinconce sur un membre, `dragon.plastron` fait les bandes du ventre, `epine` les crêtes.
 - `coque` : grande plaque en surplomb, posée sur la jonction d'un membre (épaulière du rhinocéros). Un relief taillé
   dans la `Robe` à cet endroit est lissé par la soudure du jeu. `rhinoceros.ride` : pli de peau posé.
+- `cuirasse` : vraies plaques rangées en anneaux autour d'un axe (crocodile). La peau dessous est sombre et en retrait,
+  elle fait le joint. Alpha 0,95 partout : chaque coin de plaque suit la peau au lieu de bouger d'un bloc. Près des
+  membres, exclure les plaques avec `coins` ; un volume de patte n'existe que côté x > 0, tester avec `abs(x)`.
+- Bout fin (queue) : baisser l'épaisseur de fusion du dernier tronçon, sinon la peau s'ouvre et laisse des lames vides.
 - Une queue modelée enroulée se déroule d'elle-même en marche. Une langue se pose sur la tête, pas sur la mâchoire.
 - Ailes : nœuds `Aile_L` et `Aile_R` dans la pièce de dos ; ils battent seuls.
 - Os d'un membre de longueurs voisines (cuisse ≥ 60 % de la jambe) : sinon la patte ne se replie pas et le pied s'enfonce.
@@ -114,9 +118,21 @@ Singes (chimpanzé, gorille) :
 - Le haut de l'épaule (`Upper`) ne doit pas monter jusqu'à la ligne du dos : il la perce au galop.
 - Plumage : grandes mèches en rangs serrés, racine assombrie (0,45 à 0,65) et ton tiré au hasard plume par plume (`_teinte` de `aigle.py`).
   Sans ces deux écarts, les plumes se fondent en une seule masse.
-- Ailes : pièce `dos`, nœuds `Aile_L` et `Aile_R` à l'épaule. Un poignet facultatif se nomme `Main_L` et `Main_R`, enfant de l'aile :
-  il a son os dans la peau vivante, mais aucune animation ne le bouge encore. Pointes des rémiges à 0,12 m du sol au moins, sinon elles y plongent en course.
+- Ailes : pièce `dos`, nœuds `Aile_L` et `Aile_R` à l'épaule, et poignet facultatif `Main_L` / `Main_R`, enfant de l'aile.
+  Modeler à demi ouvert, comme sur l'artwork : le vol et le pli contre le flanc sont déduits du modèle et du corps porteur (`Ailes.cs`).
+  Il faut des articulations bien placées, un bras à peu près selon x, et trois ou quatre plumes de jonction portées par le bras
+  sous la main (`aigle.py`) : elles comblent l'écart quand le poignet s'ouvre. Pointes des rémiges à 0,12 m du sol au moins.
+- Juger une aile : `Film.tscn` avec `--action=marche`, `mange`, `vol`, `plane`, `etire`, et sur un quadrupède (`loup+dos:aigle`).
 - Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
+
+### Tête à grandes mèches (dromadaire)
+
+- Relief dessiné point par point (narine ourlée, paupières, cils, sillon) : `dromadaire.bandes`, posé sur la maille elle-même par `_sur` (lancer de rayon).
+  Une limite peinte sur les facettes donne une fente dentelée. Toujours fermer le volume : l'export recalcule les normales, une nappe
+  ouverte perd une facette sur deux en jeu (l'aperçu Blender ne le montre pas).
+- Détacher la mâchoire du cou : `dromadaire.ganache`, coque en matière `Poil` en surplomb, chant noir, peau du cou presque noire dessous. Taillée
+  dans la `Robe`, l'arête fond dans le congé de soudure. L'arrêter avant la commissure, sinon elle fait un moignon gueule ouverte.
+- Grandes mèches : `dromadaire.pointe`, deux pans d'un seul ton et un cerne noir ; chaque rang est surélevé d'un centimètre et demi sur le précédent.
 
 ### Pattes et crins (poney)
 

@@ -4,6 +4,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 #include "res://shaders/caustiques.gdshaderinc"
 global uniform vec2 defile;
 global uniform float rayon_planete;
+#include "peinture.gdshaderinc"
 
 uniform vec3 tint : source_color = vec3(0.3, 0.27, 0.22);
 uniform vec3 tint_nue : source_color = vec3(0.4, 0.34, 0.28);   // ventre, museau, visage, mains
@@ -26,6 +27,9 @@ varying vec3 lpos;
 varying flat vec3 lnrm;   // une direction par facette : le motif ne se tord pas quand la lumière est adoucie
 varying vec3 snrm;
 varying flat float matiere;   // 0-1 peau, 2 robe, 3 poil (mèche, plume, écaille : alpha de 0 à la racine à 1 à la pointe)
+
+varying flat float code;      // rang de la facette dans la toile du peintre
+varying vec3 coin;
 
 vec3 hash3(vec3 p) {
 	p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
@@ -60,6 +64,7 @@ void vertex() {
 	lnrm = vivante ? CUSTOM1.xyz : NORMAL;
 	snrm = NORMAL;
 	matiere = CUSTOM1.w;
+	code = CUSTOM0.w; int c = VERTEX_ID % 3; coin = vec3(c == 0 ? 1.0 : 0.0, c == 1 ? 1.0 : 0.0, c == 2 ? 1.0 : 0.0);
 }
 
 // Pelage : hauteur d'un brin au point (u en travers des poils, v le long).
@@ -149,6 +154,17 @@ void fragment() {
 		float clair = dot(COLOR.rgb, vec3(0.2126, 0.7152, 0.0722));
 		base = mix(tint * clamp(sqrt(clair / 0.28), 0.35, 1.5), COLOR.rgb, naturel);
 		col = base * m;
+	}
+	// Peinture : elle recouvre la robe, mais le modelé reste (brins, racine sombre et pointe claire des mèches, nuance des facettes).
+	vec3 corps; vec4 pt = toile_lit(code, coin, corps);
+	if (pt.a > 0.0) {
+		float nuance = 0.90 + 0.20 * corps.z;
+		if (matiere > 2.5) nuance *= mix(0.74, 1.12, COLOR.a) * (0.94 + 0.12 * corps.z);
+		vec3 pose = pt.rgb * nuance * PIGMENT;
+		base = mix(base, pose, pt.a); col = mix(col, pose * mix(m, 1.0, 0.35), pt.a);
+		r = mix(r, 0.44, corps.y * pt.a); spec = mix(spec, 0.5, corps.y * pt.a);
+	}
+	if (robe) {
 		if (UV2.y > 0.5) {
 			// Filets : distance aux trois côtés de la facette, et côtés à tracer (clair sur une arête, sombre dans un pli).
 			vec3 d = vec3(UV, UV2.x); vec3 px = max(fwidth(d), vec3(1e-6));
@@ -170,10 +186,12 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = r;
 	SPECULAR = spec;
+	vec4 pinceau = toile_curseur(lpos);
+	ALBEDO = mix(col, pinceau.rgb, pinceau.a);
 	vec3 nw = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float bord = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0) * smoothstep(-0.2, 0.7, nw.y);
 	vec3 ou = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float prof = rayon_planete < 1.0 ? -ou.y : rayon_planete - length(ou + vec3(0.0, rayon_planete, 0.0));
 	EMISSION = col * vec3(0.85, 1.05, 0.98) * caustiques(ou.xz + defile, prof) * max(nw.y, 0.0) * 1.8;
-	EMISSION += vec3(0.62, 0.70, 0.78) * bord * lisere + vec3(0.25, 0.85, 0.8) * highlight * 0.35;
+	EMISSION += vec3(0.62, 0.70, 0.78) * bord * lisere + vec3(0.25, 0.85, 0.8) * highlight * 0.35 + pt.rgb * corps.x * pt.a * 0.85;
 }

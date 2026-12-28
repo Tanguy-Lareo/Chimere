@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using Chimere.Core;
 
 namespace Chimere.World;
 
@@ -25,7 +26,7 @@ public class EssaisPlanete
         if (_m.Survie != null) _m.Survie.Insensible = true;
         await Images(20);
         float h0 = j.GlobalPosition.Y - g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z);
-        Controle("posé au départ", Mathf.Abs(h0) < 0.35f && j.ProfondeurEau < 0.1f, $"écart {h0:0.00} m");
+        Controle("posé au départ", _m.Joueur.Aquatique ? _m.Joueur.ProfondeurEau > 1f : Mathf.Abs(h0) < 0.35f && j.ProfondeurEau < 0.1f, $"écart {h0:0.00} m");
 
         bool vie = OS.GetCmdlineUserArgs().Contains("--vie");
         if (vie) await Vie(); else { if (_m.Sauvages != null) _m.Sauvages.Actives = false; 
@@ -227,7 +228,7 @@ public class EssaisPlanete
     {
         var g = _m.Globe; var v = _m.Sauvages; var j = _m.Joueur; var s = _m.Survie; s.Insensible = true; v.Presse = true;
         foreach (var e in v.Especes) GD.Print($"[espece] {Biomes.Nom(e.Pays),-20} {e.Nom,-24} {Combat.Dit(e.Regime),-10} {e.Humeur,-12} vie {e.Vie:0} coup {e.Degats:0} poids {e.Poids:0} groupe {e.Min}-{e.Max} : {string.Join(" ", e.Plan.Parts.Values.Select(x => x.Id.Split('_')[0]).Distinct())}");
-        int nh = v.Nids.Count(n => n.E.Regime == Regime.Herbivore), nc = v.Nids.Count(n => n.E.Regime == Regime.Carnivore);
+        int nh = v.Nids.Count(n => n.E.Regime == Regime.Herbivore), nc = v.Nids.Count(n => n.E.Regime == Regime.Carnivore && n.E.Pays != Zone.Mer);
         Controle("chaîne alimentaire", nh > nc * 1.5f && nc > 5 && v.Especes.Select(e => e.Regime).Distinct().Count() == 3, $"{v.Nids.Count} nids : {nh} d'herbivores, {v.Nids.Count - nh - nc} d'omnivores, {nc} de carnivores");
         bool trace = OS.GetCmdlineUserArgs().Contains("--trace");
         async Task<Nid> Chez(Func<Espece, bool> f, float recul)
@@ -241,15 +242,49 @@ public class EssaisPlanete
         }
         // « --volet=chasse » ou « --volet=alliance » : une moitié de l'essai seulement, pour les lancer côte à côte.
         string volet = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--volet="))?[8..]; Sauvage loup = null;
+        if (volet == "ciel") { await Ciel(); return; }
+        if (volet == "mer") { await Large(); return; }
         if (volet != "alliance") loup = await Chasses();
         if (volet != "chasse") await Alliances();
         return;
+
+        // Bêtes marines : croisière entre fond et surface, chasse au poisson, attaque d'un baigneur, jamais à sec.
+        async Task Large()
+        {
+            var nid = v.Nids.Where(n => n.E.Pays == Zone.Mer && n.Id < 100000).OrderBy(n => n.Dir.DistanceTo(g.P.Depart)).FirstOrDefault(); if (nid == null) { Controle("nid en mer", false, "aucun"); return; }
+            var b0 = Planete.Base(nid.Dir); g.Rejoint(g.P.EauLibre((nid.Dir + b0.Z * 45f / g.P.Rayon).Normalized(), 3f), nid.Dir); j.Place(Vector3.Zero, 0); await Images(200); if (nid.Membres.Count == 0) { Controle("naissance en mer", false, $"{nid.E.Nom}"); return; }
+            var a = nid.Membres[0]; float basse = 99, haute = 99, sec = 0, loin = 0, vmax = 0, arret = 0; float Sol() => g.HeightAt(a.Pos.X, a.Pos.Z); float Eau() => g.Eau(a.Pos.X, a.Pos.Z);
+            for (int i = 0; i < 1500; i++) { a.Faim = 0; await Images(1); basse = Mathf.Min(basse, a.Pos.Y - Sol()); haute = Mathf.Min(haute, Eau() - a.Pos.Y); if (Eau() - Sol() < 1f) sec++; loin = Mathf.Max(loin, a.Pos.DistanceTo(v.Place(nid))); vmax = Mathf.Max(vmax, a.Vitesse); if (a.Vitesse < 0.15f) arret++; }
+            Controle("croisière", basse > 0.1f && haute > 0.1f && sec == 0 && loin < 75f && arret < 200, $"{a.E.Nom} : au plus près {basse:0.0} m du fond et {haute:0.0} m de la surface, {loin:0} m du nid, {vmax:0.0} m/s, {arret / 60f:0.0} s à l'arrêt");
+            Controle("nage animée", a.C.Walker.Swimming && !a.C.Walker.Airborne && Mathf.Abs(a.Tangage) < 1f, $"tangage {a.Tangage:0.00}");
+            // Un baigneur à portée.
+            var but = a.Pos; j.Place(new Vector3(but.X, 0, but.Z) + new Vector3(0, 0, 14f), Mathf.Pi); await Images(30); float vie = s.Vie; s.Insensible = false; a.Faim = 1; a.Souffle = 1; a.Joueur = true; a.Bete = null; a.Etat = Etat.Traque; a.T = 40; bool mordu = false; int t = 0;
+            for (; t < 1500 && !mordu; t++) { if (a.Etat is not (Etat.Traque or Etat.Attaque)) { a.Joueur = true; a.Etat = Etat.Traque; a.T = 40; } a.Souffle = 1; await Images(1); mordu = s.Vie < vie - 3f; if (trace && t % 30 == 0) GD.Print($"[essai]   {a.Etat} à {a.Pos.DistanceTo(j.GlobalPosition):0.0} m, prof {Eau() - a.Pos.Y:0.0}, {a.Vitesse:0.0} m/s"); }
+            s.Insensible = true; Controle("attaque d'un baigneur", mordu == j.Nage, $"nage {j.Nage}, mordu {mordu} en {t / 60f:0.0} s, vie {vie:0} → {s.Vie:0}");
+        }
+
+        // Bêtes ailées : ronde, fuite par les airs, piqué sur une proie, retour au sol.
+        async Task Ciel()
+        {
+            var nid = await Chez(e => e.Plan.Parts.TryGetValue(Slots.Dos, out var x) && PartRegistry.Get(x.Id).Voilure > 0 && e.Stats.Aisance >= 1f, 45f); if (nid == null) { Controle("nid d'une espèce ailée", false, "aucun"); return; }
+            var a = nid.Membres[0]; float Alt() => a.Pos.Y - Mathf.Max(g.HeightAt(a.Pos.X, a.Pos.Z), g.Eau(a.Pos.X, a.Pos.Z));
+            a.Faim = 0; a.Pense = 0; a.Etat = Etat.Plane; a.T = 14; float haut = 0, loin = 0, v0 = 0; for (int i = 0; i < 780; i++) { a.Faim = 0; await Images(1); haut = Mathf.Max(haut, Alt()); v0 = Mathf.Max(v0, a.Vitesse); loin = Mathf.Max(loin, a.Pos.DistanceTo(v.Place(nid))); }
+            Controle("ronde", haut > 12f && haut < 40f && loin < 60f, $"{a.E.Nom}, aisance {a.E.Stats.Aisance:0.00} : {haut:0.0} m de haut, {loin:0} m du nid, {v0:0.0} m/s");
+            a.Etat = Etat.Repos; a.T = 30; int t = 0; for (; t < 1200 && a.EnVol; t++) { a.Faim = 0; a.T = 30; await Images(1); } Controle("se pose", !a.EnVol && Mathf.Abs(Alt()) < 0.4f && !a.C.Walker.Flying, $"en {t / 60f:0.0} s, écart au sol {Alt():0.00} m");
+            j.Place(a.Pos + new Vector3(0, 0, 8f), Mathf.Pi); j.Sprint = true; haut = 0; for (int i = 0; i < 200; i++) { var d = a.Pos - j.GlobalPosition; d.Y = 0; j.Voulu = d.Normalized(); await Images(1); haut = Mathf.Max(haut, Alt()); if (trace && i % 40 == 0) GD.Print($"[essai]   {a.Etat} {Alt():0.0} m"); }
+            j.Voulu = Vector3.Zero; Controle("devant le joueur", a.E.Humeur is Humeur.Predatrice or Humeur.Territoriale || haut > 3f, $"{a.E.Humeur}, {a.Etat}, monte à {haut:0.0} m");
+            // Affamée, elle fond sur une petite proie.
+            j.Place(a.Pos + new Vector3(0, 0, 70f), 0); j.Actif = false; a.Vie = a.E.Vie; a.Etat = Etat.Plane; a.Joueur = false; a.Bete = null; a.T = 30; for (int i = 0; i < 400; i++) { a.Faim = 0; await Images(1); }
+            var proie = _m.Faune.Betes.Where(q => q.Aliment == "proie" && q.Absent <= 0 && q.Carcasse <= 0).OrderBy(q => q.Pos.DistanceTo(a.Pos)).FirstOrDefault(); if (proie == null) { Controle("piqué", false, "pas de proie"); return; }
+            a.Faim = 1; a.Souffle = 1; a.Proie = proie; a.Etat = Etat.Traque; a.T = 40; float chute = 0; for (t = 0; t < 2400 && proie.Carcasse <= 0 && proie.Absent <= 0; t++) { if (a.Etat is not (Etat.Traque or Etat.Attaque)) { a.Proie = proie; a.Etat = Etat.Traque; a.T = 40; } a.Souffle = 1; await Images(1); chute = Mathf.Min(chute, a.Monte); if (trace && t % 30 == 0) GD.Print($"[essai]   {a.Etat} haut {Alt():0.0} à {a.Pos.DistanceTo(proie.Pos):0.0} m, {a.Vitesse:0.0} m/s"); }
+            Controle("piqué sur une proie", proie.Carcasse > 0 || proie.Absent > 0, $"en {t / 60f:0.0} s, chute à {-chute:0.0} m/s"); j.Actif = true;
+        }
 
         async Task<Sauvage> Chasses()
         {
             // Naissance et tenue au sol.
             var montre = System.Diagnostics.Stopwatch.StartNew(); var nid = await Chez(e => e.Humeur == Humeur.Craintive, 45f) ?? await Chez(e => e.Regime == Regime.Herbivore, 45f);
-            await Images(200); float sol = v.Betes.Max(b => Mathf.Abs(b.Pos.Y - g.HeightAt(b.Pos.X, b.Pos.Z)));
+            await Images(200); float sol = v.Betes.Where(b => !b.EnVol).Max(b => Mathf.Abs(b.Pos.Y - g.HeightAt(b.Pos.X, b.Pos.Z)));
             Controle("naissance", nid != null && nid.Membres.Count >= 2 && sol < 0.3f, $"{v.Betes.Count} bêtes, nid de {nid?.E.Nom} ({nid?.Membres.Count}), écart au sol {sol:0.00} m");
             double t0 = montre.Elapsed.TotalMilliseconds; await Images(240); double cout = (montre.Elapsed.TotalMilliseconds - t0) / 240; int nb = v.Betes.Count; v.Actives = false; foreach (var b in v.Betes) b.C.Walker.Animated = false; t0 = montre.Elapsed.TotalMilliseconds; await Images(240); double nu = (montre.Elapsed.TotalMilliseconds - t0) / 240; v.Actives = true; foreach (var b in v.Betes) b.C.Walker.Animated = true;
             Controle("coût des bêtes", (cout - nu) < 9, $"{cout - nu:0.0} ms par image pour {nb} bêtes");
