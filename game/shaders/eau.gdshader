@@ -18,7 +18,8 @@ varying vec3 monde;
 
 float prof_vue(vec2 uv, mat4 inv_proj) {
 	vec4 v = inv_proj * vec4(uv * 2.0 - 1.0, texture(profondeur, uv).r, 1.0);
-	return v.z / v.w;
+	// Rien derrière (le fond marin sort du champ) : la division n'a plus de sens, et l'eau deviendrait transparente.
+	return v.w > 1e-6 ? min(v.z / v.w, -0.001) : -9000.0;
 }
 
 float onde(vec2 p) {

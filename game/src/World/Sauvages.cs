@@ -219,9 +219,15 @@ public partial class Sauvages : Node3D
     }
 
     /// <summary>Fait avancer la bête en chantier d'une étape si le calcul en cours est fini. « attends » : jusqu'au bout.</summary>
+    int _calme;
     void Recolte(bool attends)
     {
-        if (_tache == null && _enCours.FindIndex(q => q.t.IsCompleted) is >= 0 and var pret) { ulong t1 = Depart(); Leve(pret); Mesure(t1, "peau"); return; }
+        // Reprendre une peau demande une union au moteur, une centaine de millisecondes : on attend que le joueur s'arrête un instant.
+        _calme = _j.VitesseSol < 0.3f && !_j.EnVol ? _calme + 1 : 0;
+        if (_tache == null && _enCours.FindIndex(q => q.t.IsCompleted && (q.etape != 1 || _calme > 20)) is >= 0 and var pret)
+        {
+            bool reprise = _enCours[pret].etape == 1; ulong t1 = Depart(); Leve(pret); Mesure(t1, reprise ? "union" : "peau"); if (reprise) _calme = 0; return;
+        }
         while (_tache != null && (attends || _tache.IsCompleted))
         {
             try { _tache.Wait(); } catch (AggregateException x) { GD.PushError($"bête non assemblée ({_prepare.Nom}) : {x.InnerException}"); _tache = null; _chantier.QueueFree(); _chantier = null; return; }

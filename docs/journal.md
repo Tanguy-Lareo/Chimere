@@ -493,3 +493,16 @@ Demande : parmi les lieux à voir, « inventer des formations naturelles comme l
 - **Blindé** : pattes plus épaisses, et une voix à lui, avec ses tuiles qui claquent.
 
 ![](captures/77-veilleur.jpg)
+
+## 34. Menacer, pélican, naissances
+
+- **Touche X, menacer** : chaque bête menace avec ses pièces (collerette, tuiles, crinière, ailes, cornes, tentacules). Les autres
+  fuient, reculent ou ripostent selon le rapport de force, où comptent les tailles choisies à la molette.
+- **Pélican** (planche 16) : il flotte et pêche en surface, et cette capacité suit son corps dans un mélange. Son aile repliée est à refaire.
+- **Peaux en couches** : deux pièces qui se traversent ne tendent plus une nappe de peau entre elles.
+- **Naissances** : toutes les espèces sont préparées au chargement. Au pire 27 ms sur le fil du jeu, contre 64 et 260 avant. Une espèce
+  rare demande encore une reprise d'environ 90 ms, faite quand le joueur est à l'arrêt.
+- **Chasse** : un prédateur n'évite plus l'arbre situé derrière sa proie, et un rapace accompagne sa cible jusqu'à la morsure.
+
+![](captures/78-menaces.jpg)
+![](captures/78-pelican.jpg)
