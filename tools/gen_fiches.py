@@ -356,7 +356,7 @@ P["faucon"] = {
     "arriere": (0.35, {"vitesse": 1.5, "saut": 3, "portance": 7}, [], {}),
     "pied_arriere": (0.15, {"resistance": 0.5}, ["saisie"], {}),
     "queue": (0.15, {"vitesse": 2}, [], {}),
-    "dos": (0.8, {"vitesse": 4, "saut": 3}, ["vole"], {"voilure": 42}),
+    "dos": (0.8, {"vitesse": 2, "saut": 3}, ["vole"], {"voilure": 42}),
 }
 
 # Toucan : un bec démesuré au bout d'un petit corps. Cueille loin, grimpe bien, vole court et mange les fruits comme les œufs.
