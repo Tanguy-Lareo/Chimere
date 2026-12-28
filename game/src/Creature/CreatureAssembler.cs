@@ -104,6 +104,30 @@ public static class CreatureAssembler
         foreach (var l in c.Legs) l.Root.Basis = l.Root.Basis.Scaled(Vector3.One * (l.Front ? 1f / k : k));
     }
 
+    static readonly System.Collections.Generic.Dictionary<string, float> _cous = new();
+
+    /// <summary>
+    /// Accorde un cou étranger au corps qui le porte : celui d'un vautour grossit sur un lion au lieu de se noyer dans le poitrail,
+    /// celui d'un bison s'affine sur un oiseau. L'écart n'est rattrapé qu'en partie ; la tête suit son cou.
+    /// </summary>
+    static float MatchNeck(PartDef cou, PartDef corps)
+    {
+        if (corps == null || cou.Animal == corps.Animal) return 1f;
+        // Section du cou d'origine de chaque animal ; un corps sans cou n'impose rien.
+        float Section(string animal)
+        {
+            lock (_cous) if (_cous.TryGetValue(animal, out float v)) return v;
+            float r = 0; if (PartRegistry.Get(animal + "_cou")?.Model?.Instantiate<Node3D>() is { } n)
+            {
+                foreach (var m in SeamFuser.OwnMeshes(n)) { var t = m.GetAabb().Size; r = Mathf.Max(r, Mathf.Sqrt(t.X * t.Y)); }
+                n.Free();
+            }
+            lock (_cous) _cous[animal] = r; return r;
+        }
+        float a = Section(cou.Animal), b = Section(corps.Animal);
+        return a < 0.01f || b < 0.01f ? 1f : Mathf.Clamp(Mathf.Sqrt(b / a), 0.75f, 1.55f);
+    }
+
     /// <summary>Plie le corps le long de sa colonne : maillage et ancres.</summary>
     static void BendBody(Creature c, CreatureBlueprint bp, Node3D body)
     {
@@ -315,6 +339,7 @@ public static class CreatureAssembler
                 Ailes.Declare(c, def, inst);
             }
             // Colonne redressée : le cou en rattrape une part, la tête le reste, pour que le regard porte devant.
+            if (slot == Slots.Cou && MatchNeck(def, bp.Def(Slots.Corps)) is var kc and not 1f) inst.Scale *= kc;
             if (slot == Slots.Cou) { c.Neck = inst; c.NeckBase = Level(c, 0.45f) * bp.RotOf(slot); ApplyRotation(inst, c.NeckBase); }
             if (slot == Slots.Tete) { c.Head = inst; c.HeadBase = Level(c, 0.55f) * bp.RotOf(slot); ApplyRotation(inst, c.HeadBase); }
             if (slot == Slots.Queue) c.TailBase = bp.RotOf(slot);

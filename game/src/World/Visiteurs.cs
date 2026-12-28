@@ -99,7 +99,7 @@ public partial class Visiteurs : Node
         }
         _t += dt; var v = _m.Sauvages; var j = _m.Joueur;
         // La proie s'est sauvée du monde (joueur parti au loin, bête morte) : la nef s'en va.
-        if (Ou is Phase.Approche or Phase.Leve && !_porte && (Proie == null || !v.Betes.Contains(Proie))) { Ou = Phase.Repart; _t = 0; Proie = null; }
+        if (Ou is Phase.Approche or Phase.Leve && Proie != null && !v.Betes.Contains(Proie)) { Ou = Phase.Repart; _t = 0; Proie = null; }
         switch (Ou)
         {
             case Phase.Approche:
