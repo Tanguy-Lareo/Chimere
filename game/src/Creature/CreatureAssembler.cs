@@ -117,16 +117,56 @@ public static partial class CreatureAssembler
         foreach (var l in c.Legs.Where(l => l.Souple))
         {
             float s = Mathf.Abs(Rel(l).Basis.Scale.Y), haut = 0.23f * l.Bras.Max(b => b.Pas.Sum(p => p.Length()));
+            // Corps long porté par ses seuls bras : plus haut, pour garder de la marge dans les côtes.
+            if (ferme == null && f != null && h != null) haut = Mathf.Max(haut, Mathf.Min(1.6f * haut, 0.62f * Mathf.Abs(Rel(f).Origin.Z - Rel(h).Origin.Z) / s));
             if (ferme != null)
             {
                 var r = Rel(ferme);
                 float sol = (r * ferme.Upper.Position).Y - Mathf.Max(0.05f, -(ferme.Knee + ferme.Ankle + ferme.TipOffset).Y) * Mathf.Abs(r.Basis.Scale.Y);
-                haut = Mathf.Clamp(((Rel(l) * l.Upper.Position).Y - sol) / s, 0.6f * haut, 3.1f * haut);
+                float epaule = ((Rel(l) * l.Upper.Position).Y - sol) / s, plus = Mathf.Clamp(Mathf.Snapped(0.23f * 2.4f * epaule / haut, 0.05f), 1f, 2.4f);
+                if (plus > 1f) { foreach (var b in l.Bras) Etire(c.Blueprint.Def(l.Front ? Slots.Avant : Slots.Arriere).Id, b, plus); haut *= plus; }
+                haut = Mathf.Clamp(epaule, 0.6f * haut, 3.1f * haut);
             }
             // Genou imaginaire bien plié : un bras a de la réserve, le corps passe marches et côtes sans décoller ses appuis.
             float vers = l.Front ? 1f : -1f, pli = 0.65f * haut * vers;
             l.Lower.Position = l.Knee = new Vector3(0, -0.5f * haut, pli); l.Foot.Position = l.Ankle = new Vector3(0, -0.5f * haut, 0.12f * vers - pli); l.BendSign = vers;
         }
+    }
+
+    /// <summary>
+    /// Allonge un bras souple sans l'épaissir, pour qu'une épaule haute lui laisse de quoi s'étaler au sol. Les petits volumes posés
+    /// sur lui (ventouses) s'espacent et grossissent un peu, sans se déformer.
+    /// </summary>
+    static void Etire(string id, Tentacule t, float k)
+    {
+        var j = new Vector3[t.Os.Length]; for (int i = 1; i < j.Length; i++) j[i] = j[i - 1] + t.Pas[i - 1];
+        j = j.Select(p => p + t.Os[0].Position - t.Chair.Position).ToArray();
+        for (int i = 0; i < t.N; i++) t.Os[i + 1].Position = t.Pas[i] *= k;
+        var key = (id, $"bras {k:0.00}", (int)t.Chair.Name.ToString()[^1]);
+        if (!_fitted.TryGetValue(key, out var mesh))
+        {
+            Vector3 Axe(Vector3 v)
+            {
+                float mieux = float.MaxValue; var r = j[0];
+                for (int i = 0; i + 1 < j.Length; i++) { var d = j[i + 1] - j[i]; var p = j[i] + d * Mathf.Clamp((v - j[i]).Dot(d) / d.LengthSquared(), 0, 1); if (v.DistanceSquaredTo(p) < mieux) { mieux = v.DistanceSquaredTo(p); r = p; } }
+                return (r - j[0]) * (k - 1);
+            }
+            // Volumes séparés du maillage, reconnus à leurs sommets communs. (« GetFaces » arrondit les sommets : on lit les tableaux.)
+            var f = Enumerable.Range(0, t.Chair.Mesh.GetSurfaceCount()).SelectMany(n =>
+            {
+                var a = t.Chair.Mesh.SurfaceGetArrays(n); var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var x = a[(int)Mesh.ArrayType.Index];
+                return x.VariantType == Variant.Type.Nil ? v : x.AsInt32Array().Select(i => v[i]).ToArray();
+            }).ToArray();
+            var chef = new Dictionary<Vector3I, Vector3I>(); Vector3I Cle(Vector3 v) => (Vector3I)(v * 20000f).Round();
+            Vector3I Chef(Vector3I a) { while (chef.TryGetValue(a, out var b) && b != a) a = chef[a] = chef.GetValueOrDefault(b, b); return a; }
+            foreach (var v in f) chef[Cle(v)] = Cle(v);
+            for (int i = 0; i + 2 < f.Length; i += 3) { var a = Chef(Cle(f[i])); chef[Chef(Cle(f[i + 1]))] = a; chef[Chef(Cle(f[i + 2]))] = a; }
+            var bouts = new Dictionary<Vector3I, (Vector3 S, int N)>();
+            foreach (var v in f) { var a = Chef(Cle(v)); var (s, n) = bouts.GetValueOrDefault(a); bouts[a] = (s + v, n + 1); }
+            int gros = bouts.Values.Max(b => b.N); var pousse = bouts.Where(b => b.Value.N < gros).ToDictionary(b => b.Key, b => b.Value.S / b.Value.N); float gonfle = Mathf.Pow(k, 0.5f);
+            _fitted[key] = mesh = SpineCurve.Warp(t.Chair.Mesh, v => pousse.TryGetValue(Chef(Cle(v)), out var o) ? o + Axe(o) + (v - o) * gonfle : v + Axe(v));
+        }
+        t.Chair.Mesh = mesh;
     }
 
     static readonly System.Collections.Generic.Dictionary<string, float> _sections = new();
@@ -155,6 +195,53 @@ public static partial class CreatureAssembler
         return a < 0.01f || b < 0.01f ? 1f : Mathf.Clamp(Mathf.Sqrt(b / a), 0.75f, slot == Slots.Tete ? 1.9f : 1.55f);
     }
 
+    static readonly System.Collections.Generic.Dictionary<string, float> _pendants = new();
+
+    /// <summary>
+    /// Distance du dessous d'une tête à sa bouche quand celle-ci pend sous elle (poulpe) ; 0 pour une gueule tournée vers l'avant.
+    /// Une telle tête est faite pour coiffer un corps : sur un cou, il faut la redresser (« Coiffe »).
+    /// </summary>
+    public static float Pendant(PartDef tete)
+    {
+        if (tete?.Model == null) return 0;
+        lock (_pendants) if (_pendants.TryGetValue(tete.Id, out float v)) return v;
+        var n = tete.Model.Instantiate<Node3D>(); var b = (n.FindChild("Anchor_bouche", true, false) as Node3D)?.Position ?? Vector3.Zero; n.Free();
+        lock (_pendants) return _pendants[tete.Id] = b.Y < -0.12f && Mathf.Abs(b.Z) < -0.5f * b.Y ? -b.Y : 0f;
+    }
+
+    /// <summary>
+    /// Pose une tête à bouche pendante au bout d'un cou : la chair qui porte la bouche se replie vers l'avant, en trompe courte, et la
+    /// tête bascule pour que son arrière passe au-dessus de la nuque au lieu de s'y noyer. Rend cette bascule.
+    /// </summary>
+    static Quaternion Coiffe(Creature c, Node3D tete, PartDef def)
+    {
+        float bas = Pendant(def); if (bas <= 0 || c.Neck == null) return Quaternion.Identity;
+        var cou = PartValidator.RelativeTransform(tete.GetParent<Node3D>(), c.BodyPivot).Origin - PartValidator.RelativeTransform(c.Neck, c.BodyPivot).Origin;
+        float pente = Mathf.RadToDeg(Mathf.Atan2(cou.Y, Mathf.Max(0.01f, cou.Z))), leve = Mathf.Snapped(Mathf.Clamp(34f - pente, 0f, 30f), 2f), plie = Mathf.DegToRad(58f + leve);
+        // Le pli tourne autour du devant de la gorge : la chair des yeux ne bouge pas.
+        var gorge = new Vector3(0, 0, 0.5f * bas);
+        // Elle se tasse aussi : une gueule courte et massive, pas une trompe.
+        Vector3 Replie(Vector3 p)
+        {
+            if (p.Y >= 0) return p;
+            float t = Mathf.SmoothStep(0.05f * bas, 0.7f * bas, -p.Y), gros = 1 + 0.55f * t;
+            return gorge + new Basis(Vector3.Right, -plie * t) * (new Vector3(p.X * gros, p.Y * (1 - 0.34f * t), p.Z * gros) - gorge);
+        }
+        int i = 0;
+        foreach (var m in SeamFuser.OwnMeshes(tete).ToList())
+        {
+            var key = (def.Id, $"coiffe {leve:0}", i++);
+            if (!_fitted.TryGetValue(key, out var mesh)) { var xf = PartValidator.RelativeTransform(m, tete); var back = xf.AffineInverse(); _fitted[key] = mesh = SpineCurve.Warp(m.Mesh, v => back * Replie(xf * v)); }
+            m.Mesh = mesh;
+        }
+        if (tete.FindChild("Anchor_bouche", true, false) is Node3D bec) bec.Transform = new Transform3D(new Basis(Vector3.Right, -plie) * bec.Basis, Replie(bec.Position));
+        // Une encolure épaisse avalerait la tête : elle s'avance d'autant au bout du cou.
+        float large = Section($"{c.Blueprint.Def(Slots.Cou)?.Animal}_{Slots.Cou}") * PartValidator.RelativeTransform(c.Neck, c.BodyPivot).Basis.Scale.Y, s = tete.Scale.Y;
+        var parent = PartValidator.RelativeTransform(tete.GetParent<Node3D>(), c.BodyPivot).Basis;
+        tete.Position += parent.Inverse() * (new Vector3(0, 0.55f, 0.85f) * Mathf.Clamp(0.5f * large - 0.6f * bas * s, 0f, 0.5f * bas * s));
+        return new Quaternion(Vector3.Right, Mathf.DegToRad(leve));
+    }
+
     /// <summary>
     /// Effile ou évase le bout d'un cou vers la tête étrangère qu'il porte : sa base garde la mesure du corps, sa section rejoint
     /// peu à peu celle du cou d'origine de la tête. Sans cela, un bec de toucan disparaît dans l'encolure d'un gorille.
@@ -163,15 +250,15 @@ public static partial class CreatureAssembler
     {
         if (tete == null || tete.Animal == def.Animal || cou.FindChild("Anchor_tete", true, false) is not Node3D bout) return;
         // Rapport entre la tête posée et celle pour laquelle ce cou a été dessiné, dans l'échelle du cou.
-        float a = Section($"{def.Animal}_{Slots.Tete}"), b = Section($"{tete.Animal}_{Slots.Tete}") * Accorde(Slots.Tete, tete, def) * echelle;
+        float a = Section($"{def.Animal}_{Slots.Tete}"), b = (Pendant(tete) is > 0 and var bas ? bas : Section($"{tete.Animal}_{Slots.Tete}")) * Accorde(Slots.Tete, tete, def) * echelle;
         if (a < 0.01f || b < 0.01f) return;
-        float k = Mathf.Clamp(Mathf.Snapped(b / a, 0.02f), 0.40f, 1.35f);
+        bool pend = Pendant(tete) > 0; float k = Mathf.Clamp(Mathf.Snapped(b / a, 0.02f), pend ? 0.48f : 0.40f, 1.35f);
         if (Mathf.Abs(k - 1f) < 0.05f) return;
         var fin = PartValidator.RelativeTransform(bout, cou).Origin; float l2 = fin.LengthSquared(); if (l2 < 1e-5f) return;
         int i = 0;
         foreach (var m in SeamFuser.OwnMeshes(cou).ToList())
         {
-            var key = (def.Id, $"bout {k:0.00}", i++);
+            var key = (def.Id, $"bout {k:0.00}{pend}", i++);
             if (!_fitted.TryGetValue(key, out var mesh))
             {
                 var xf = PartValidator.RelativeTransform(m, cou); var back = xf.AffineInverse();
@@ -180,7 +267,7 @@ public static partial class CreatureAssembler
                     var p = xf * v; float t = p.Dot(fin) / l2; var axe = fin * t;
                     // Ce qui dépasse l'ancre était fait pour se perdre dans une grosse tête : une petite s'y noierait.
                     var pose = t > 1f && k < 1f ? fin * (1f + (t - 1f) * k * k * 0.5f) : axe;
-                    return back * (pose + (p - axe) * Mathf.Lerp(1f, k, Mathf.SmoothStep(0.15f, 0.95f, t)));
+                    return back * (pose + (p - axe) * Mathf.Lerp(1f, k, pend ? Mathf.SmoothStep(-0.2f, 1f, t) : Mathf.SmoothStep(0.15f, 0.95f, t)));
                 });
             }
             m.Mesh = mesh;
@@ -432,12 +519,13 @@ public static partial class CreatureAssembler
             }
             if (slot == Slots.Tete) inst.Scale *= Accorde(slot, def, bp.Def(Slots.Cou));
             if (slot == Slots.Cou) { c.Neck = inst; c.NeckBase = Level(c, 0.45f) * bp.RotOf(slot); ApplyRotation(inst, c.NeckBase); }
-            if (slot == Slots.Tete) { c.Head = inst; c.HeadBase = Level(c, 0.55f) * bp.RotOf(slot); ApplyRotation(inst, c.HeadBase); }
+            if (slot == Slots.Tete) { c.Head = inst; c.HeadBase = Level(c, 0.55f) * bp.RotOf(slot) * Coiffe(c, inst, def); ApplyRotation(inst, c.HeadBase); }
             if (slot == Slots.Queue) c.TailBase = bp.RotOf(slot);
             if (slot == Slots.Bouche)
             {
                 c.Jaw = inst.FindChild("Jaw", true, false) as Node3D ?? inst;
                 FitJaw(inst, def, bp.Def(Slots.Tete));
+                if (c.Neck != null && bp.Def(Slots.Tete)?.Animal == def.Animal && Pendant(bp.Def(Slots.Tete)) > 0) inst.Scale *= 1.75f;   // caché sous le corps d'origine, ce bec est ici la gueule de la bête
             }
             if (slot == Slots.Queue)
             {
@@ -472,7 +560,7 @@ public static partial class CreatureAssembler
             var b = m.GetAabb();
             return Slots.IsLeg(slot) ? Mathf.Max(b.Size.X, b.Size.Z * 0.8f) : Mathf.Max(b.Size.X, b.Size.Y * 0.8f);
         }
-        float t = Thickness(inst);
+        float t = Thickness(inst); if (slot == Slots.Tete && c.Neck != null && Pendant(c.Blueprint.Def(slot)) is > 0 and var bas) t = bas;
         c.Joints.Add((inst, t * JointScale(slot)));
         if (parentPiece != null) c.SeamPairs.Add((inst, parentPiece, Mathf.Clamp(0.5f * t * ws, 0.04f, 0.26f)));
         if (Slots.IsLeg(slot) && c.Blueprint.Def(slot)?.Tentacule != true)
@@ -812,7 +900,7 @@ public static partial class CreatureAssembler
                 box = box == null ? b : box.Value.Merge(b);
             }
             if (box is not { } bb) continue;
-            float w = def.Weight * Mathf.Pow(c.Blueprint.ScaleOf(slot), 3);
+            float w = def.Weight * CreatureStats.Masse(c.Blueprint.ScaleOf(slot));
             mass += w; sum += w * bb.GetCenter().Z;
         }
         return mass > 0 ? sum / mass : 0f;
@@ -828,7 +916,8 @@ public static partial class CreatureAssembler
             float z = PartValidator.RelativeTransform(l.Tip, c).Origin.Z, half = 0.09f * l.Scale;
             min = Mathf.Min(min, z - half); max = Mathf.Max(max, z + half);
         }
+        if (c.Walker != null) foreach (var a in c.Walker.AppuisNageoires) { min = Mathf.Min(min, a.Z); max = Mathf.Max(max, a.Z); }
         c.Balance = com - (min + max) * 0.5f;
-        c.BalanceMargin = Mathf.Min(com - min, max - com);
+        c.BalanceMargin = Mathf.Min(com - min, max - com); if (c.Affalee) c.BalanceMargin = Mathf.Max(c.BalanceMargin, 0f);   // au pire, la poitrine repose au sol
     }
 }

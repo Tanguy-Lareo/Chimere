@@ -25,6 +25,10 @@ public class LegRig
     /// <summary>Orientation choisie par le joueur : écarte ou avance le membre, tourne le pied.</summary>
     public Quaternion Aim = Quaternion.Identity;
     public float Yaw;
+    /// <summary>Ouverture vers l'extérieur d'une patte démesurée (radians), ajoutée au choix du joueur.</summary>
+    internal float Ouvre;
+    internal bool Ecartee;
+    internal float Lacet => Yaw + Ouvre;
     /// <summary>Hanche → point de contact au repos, orientation comprise (unités du modèle).</summary>
     public Vector3 RestReach => Aim * (Knee + Ankle) + new Basis(Vector3.Up, Yaw) * TipOffset;
     /// <summary>Hauteur de repos hanche → sol, en mètres.</summary>
@@ -144,7 +148,7 @@ public partial class Creature : Node3D
             v *= Mathf.Clamp(0.7f + 0.3f * LegLength / 1.0f, 0.7f, 1.25f);
             // Des bras rampent : ils tirent, ils ne courent pas.
             if (Legs.Count > 0) v *= 1f - 0.4f * Legs.Count(l => l.Souple) / Legs.Count;
-            return v * Stats.LoadFactor;
+            return v * Stats.LoadFactor * (Affalee ? 0.5f : 1f);
         }
     }
 
@@ -157,7 +161,9 @@ public partial class Creature : Node3D
     /// <summary>Tous les bras souples, posés ou portés.</summary>
     public IEnumerable<Tentacule> Tentacules => Legs.Concat(Arms).SelectMany(l => l.Bras);
     public bool Branchies => Stats.Has("branchies");
-    public float JumpHeight => 0.35f + Stats[StatKeys.Saut] * 0.18f;
+    /// <summary>Portée par des nageoires à un bout du corps : elle se hisse au lieu de marcher.</summary>
+    public bool Affalee => Walker?.Affalee == true;
+    public float JumpHeight => (0.35f + Stats[StatKeys.Saut] * 0.18f) * (Affalee ? 0.5f : 1f);
 
     /// <summary>Maillages des pièces, sans la peau continue qui les réunit.</summary>
     public IEnumerable<MeshInstance3D> Meshes() =>

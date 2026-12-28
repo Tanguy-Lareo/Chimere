@@ -151,7 +151,14 @@ public partial class Builder : Node3D
         Change("echelle:" + Selected, () => entry.Scale = scale);
     }
 
-    public void NudgeScale(int steps) => SetScale(Blueprint.ScaleOf(Selected) + steps * ScaleStep);
+    public void NudgeScale(int steps) => Cran(steps);
+
+    /// <summary>Un cran de molette : 7 % de la taille actuelle, pour gonfler ou réduire aussi vite à toutes les échelles.</summary>
+    void Cran(int steps)
+    {
+        float s = Blueprint.ScaleOf(Selected);
+        SetScale(s + Mathf.Sign(steps) * Mathf.Max(ScaleStep, Mathf.Snapped(s * 0.07f, ScaleStep)) * Mathf.Abs(steps));
+    }
 
     public void SetTint(float h, float s, float v)
     {
@@ -217,6 +224,7 @@ public partial class Builder : Node3D
         if (Selected != null && !bp.Parts.ContainsKey(Selected)) Selected = Slots.Base(Selected);
         _nomSaisi = false;
         Change(null, () => Blueprint = bp);
+        SnapshotPrevious(); RefreshRight();   // une autre bête, pas une autre pièce : aucun écart à lire
     }
 
     public bool SaveCurrent()
@@ -281,7 +289,7 @@ public partial class Builder : Node3D
         bool note = op == null || op != _lastOp;
         if (note) { SnapshotPrevious(); Note(); }
         _lastOp = op;
-        var avant = L != null ? Blueprint.Clone() : null;
+        var avant = L != null ? Blueprint.Clone() : null; var pieces = Son.SonsInterface.Pieces(Blueprint);
         mutate();
         if (avant != null && !Accepte(avant))
         {
@@ -289,7 +297,7 @@ public partial class Builder : Node3D
             if (note) OublieDernier();
             RefreshAll(); return;
         }
-        _bouge = true; _couche = -1;
+        _bouge = true; _couche = -1; Son.SonsInterface.Change(pieces, Blueprint);
         Rebuild(false);
         RefreshAll();
     }
@@ -389,19 +397,38 @@ public partial class Builder : Node3D
         return res;
     }
 
-    /// <summary>Slot de la pièce sous le point écran : la plus petite boîte projetée qui le contient.</summary>
+    static readonly Dictionary<ulong, Vector3[]> _faces = new();   // triangles des modèles, lus une fois
+
+    /// <summary>Slot de la pièce que l'on voit sous le point écran ; à quelques pixels près, pour les plus fines.</summary>
     public string PickPart(Vector2 screen)
     {
         if (Creature == null) return null;
-        string best = null; float bestArea = float.MaxValue;
+        if (_faces.Count > 400) _faces.Clear(); if (Touche(screen) is { } net) return net;
+        for (int i = 0; i < 8; i++) if (Touche(screen + Vector2.FromAngle(Mathf.Tau * i / 8) * 9f) is { } pres) return pres;
+        return null;
+    }
+
+    string Touche(Vector2 screen)
+    {
+        var cam = Stage.Camera; Vector3 de = cam.ProjectRayOrigin(screen), dir = cam.ProjectRayNormal(screen); string mieux = null; float loin = float.MaxValue;
         foreach (var slot in Blueprint.Keys())
-            foreach (var r in PartScreenRects(slot))
+            foreach (var n in PartNodes(slot))
             {
-                var g = r.Grow(slot == Slots.Corps ? 0 : 5);
-                if (!g.HasPoint(screen) || g.Area >= bestArea) continue;
-                best = slot; bestArea = g.Area;
+                var l = new List<MeshInstance3D>(); OwnMeshes(n, l);
+                foreach (var m in l)
+                {
+                    if (m.Mesh == null) continue; var inv = m.GlobalTransform.AffineInverse(); Vector3 o = inv * de, d = inv.Basis * dir;   // même longueur de rayon d'une pièce à l'autre : pas de mise à l'échelle
+                    if (!m.Mesh.GetAabb().Grow(0.002f).IntersectsSegment(o, o + d * 200f)) continue;
+                    if (!_faces.TryGetValue(m.Mesh.GetInstanceId(), out var f)) _faces[m.Mesh.GetInstanceId()] = f = m.Mesh.GetFaces();
+                    for (int i = 0; i + 2 < f.Length; i += 3)
+                    {
+                        Vector3 e1 = f[i + 1] - f[i], e2 = f[i + 2] - f[i], h = d.Cross(e2); float det = e1.Dot(h); if (Mathf.Abs(det) < 1e-12f) continue;
+                        var s = o - f[i]; float x = s.Dot(h) / det; if (x < 0 || x > 1) continue; var q = s.Cross(e1); float y = d.Dot(q) / det; if (y < 0 || x + y > 1) continue;
+                        float t = e2.Dot(q) / det; if (t > 1e-4f && t < loin) { loin = t; mieux = slot; }
+                    }
+                }
             }
-        return best;
+        return mieux;
     }
 
     /// <summary>Vrai si la molette, à cet endroit, doit régler l'échelle de la pièce sélectionnée (sinon : zoom).</summary>

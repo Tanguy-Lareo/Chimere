@@ -427,8 +427,8 @@ public partial class ProceduralWalker
             _lookGoalYaw *= calm; _lookGoalPitch *= calm;
         }
         float away = idle ? 1f : reaching || Striking ? 0f : 0.12f;
-        _lookYaw.Step(_lookGoalYaw * away + Mathf.Clamp(_turn.X * 0.16f, -0.4f, 0.4f), idle ? 4.5f : 7f, dt);
-        _lookPitch.Step(_lookGoalPitch * away, 4f, dt);
+        _lookYaw.Step(_lookGoalYaw * away * _calme + Mathf.Clamp(_turn.X * 0.16f, -0.4f, 0.4f), idle ? 4.5f : 7f, dt);
+        _lookPitch.Step(_lookGoalPitch * away * _calme, 4f, dt);
     }
 
     /// <summary>Pose finale de la tête : horizon stable, inertie de la foulée, regard, geste en cours.</summary>

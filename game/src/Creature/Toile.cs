@@ -36,7 +36,7 @@ public sealed class Toile
             for (int i = 0; i < e.P.Length; i += 3)
             {
                 float cote = Mathf.Max(e.P[i].DistanceTo(e.P[i + 1]), Mathf.Max(e.P[i + 1].DistanceTo(e.P[i + 2]), e.P[i + 2].DistanceTo(e.P[i])));
-                int n = Mathf.Clamp(Mathf.CeilToInt(cote / maille), 1, 15); float code = debut * 16 + n; debut += Semis(n);
+                int n = Mathf.Clamp(Mathf.CeilToInt(cote / maille), 1, 31); float code = debut * 32 + n; debut += Semis(n);
                 for (int j = 0; j < 3; j++) e.Repos[4 * (i + j) + 3] = code;
             }
     }
@@ -62,11 +62,11 @@ public sealed class Toile
         G = g; int nf = l.Sum(e => e.P.Length / 3); F = new Facette[nf]; _coin = new Vector3[3 * nf]; _os = new int[12 * nf]; _poids = new float[12 * nf];
         _pieces = l.Select(e => e.Cle).Distinct().Where(g.Reperes.ContainsKey).Select(k => g.Reperes[k]).ToArray(); var rang = _pieces.Select((r, i) => (r.Cle, i)).ToDictionary(x => x.Cle, x => x.i);
         int f = 0; var tri = new (Etoffe e, int i)[nf];
-        foreach (var e in l) for (int i = 0; i < e.P.Length; i += 3) { tri[f] = (e, i); Points += Semis((int)e.Repos[4 * i + 3] & 15); f++; }
+        foreach (var e in l) for (int i = 0; i < e.P.Length; i += 3) { tri[f] = (e, i); Points += Semis((int)e.Repos[4 * i + 3] & 31); f++; }
         _local = new Vector3[Points + nf]; _lieu = new Motifs.Lieu[Points + nf]; _teinte = new byte[4 * Points]; _enduit = new byte[4 * Points];
         Parallel.For(0, nf, k =>
         {
-            var (e, i) = tri[k]; int code = (int)e.Repos[4 * i + 3], debut = code >> 4, n = code & 15; Vector3 a = e.P[i], b = e.P[i + 1], c = e.P[i + 2], m = (a + b + c) / 3;
+            var (e, i) = tri[k]; int code = (int)e.Repos[4 * i + 3], debut = code >> 5, n = code & 31; Vector3 a = e.P[i], b = e.P[i + 1], c = e.P[i + 2], m = (a + b + c) / 3;
             int p = rang.GetValueOrDefault(e.Cle, 0); var r = _pieces[p]; var face = new Vector3(e.Face[4 * i], e.Face[4 * i + 1], e.Face[4 * i + 2]);
             var mat = e.Dur ? Matieres.Corne : e.Face[4 * i + 3] > 2.5f ? Matieres.Poil : Matieres.Chair; var nature = e.C[i]; float clair = nature.R * 0.21f + nature.G * 0.72f + nature.B * 0.07f;
             float cote = Mathf.Max(a.DistanceTo(b), Mathf.Max(b.DistanceTo(c), c.DistanceTo(a))), alea = Motifs.Bruit(m * 911.7f + new Vector3(0.37f, 0.71f, 0.13f), 5);

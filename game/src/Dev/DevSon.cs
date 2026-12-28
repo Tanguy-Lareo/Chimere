@@ -9,7 +9,7 @@ namespace Chimere.Dev;
 /// <summary>
 /// Contrôle du son sans oreilles : tous les noms appelés par le code existent, chaque animal a une voix, et des voix greffées
 /// sont écrites en .wav pour être regardées.
-/// godot --headless --path game res://scenes/Son.tscn -- --out=/chemin [--greffes=lion+cerf,crocodile+poney]
+/// godot --headless --path game res://scenes/Son.tscn -- --out=/chemin [--greffes=lion+cerf,crocodile+poney] [--cout]
 /// </summary>
 public partial class DevSon : Node
 {
@@ -24,9 +24,11 @@ public partial class DevSon : Node
         foreach (var b in new[] { "Musique", "Ambiance", "Betes", "Interface", "Air" }) V(AudioServer.GetBusIndex(b) > 0, $"bus {b}");
         // Tout son fréquent a au moins quatre variantes.
         int pas = 0;
-        foreach (var sem in new[] { "sabot", "patte", "griffe", "pied" }) foreach (var sol in new[] { "herbe", "sable", "neige", "roche", "boue", "eau" }) { int n = s.Variantes($"pas/{sem}_{sol}").Length; V(n >= 4, $"pas/{sem}_{sol} : {n} variantes"); pas += n; }
-        foreach (var (nom, min) in new[] { ("lourd", 4), ("respire", 4), ("mache_herbe", 4), ("mache_chair", 4), ("mache_fruit", 4), ("boit", 4), ("morsure", 4), ("cornes", 4), ("griffes", 4), ("recu", 4), ("chute", 4), ("elan", 4), ("aile_plume", 4), ("aile_peau", 4), ("envol_plume", 3), ("envol_peau", 3), ("brasse", 4), ("ondule", 4), ("plonge", 3), ("surface", 3), ("retombe", 3), ("bulles", 4), ("glisse", 4) })
+        foreach (var sem in new[] { "sabot", "patte", "griffe", "pied", "ventouse" }) foreach (var sol in new[] { "herbe", "sable", "neige", "roche", "boue", "eau" }) { int n = s.Variantes($"pas/{sem}_{sol}").Length; V(n >= 4, $"pas/{sem}_{sol} : {n} variantes"); pas += n; }
+        foreach (var (nom, min) in new[] { ("lourd", 4), ("respire", 4), ("mache_herbe", 4), ("mache_chair", 4), ("mache_fruit", 4), ("boit", 4), ("morsure", 4), ("cornes", 4), ("griffes", 4), ("recu", 4), ("chute", 4), ("elan", 4), ("aile_plume", 4), ("aile_peau", 4), ("envol_plume", 3), ("envol_peau", 3), ("brasse", 4), ("ondule", 4), ("plonge", 3), ("surface", 3), ("retombe", 3), ("bulles", 4), ("glisse", 4), ("rampe", 4), ("jet", 4), ("etreinte", 4) })
         { int n = s.Variantes("corps/" + nom).Length; V(n >= min, $"corps/{nom} : {n} variantes"); }
+        foreach (var n in new[] { "pose_os", "pose_peau", "retire", "tourne", "refuse", "bouton", "survol", "curseur", "adn" }) V(s.Variantes("interface/" + n).Length >= 4, $"interface/{n}");
+        foreach (var n in new[] { "decouverte", "age" }) V(s.Variantes("interface/" + n).Length >= 2, $"interface/{n}");
         foreach (var n in SonsLieux.Nappes) V(Sons.Boucle("ambiance/" + n) != null, $"ambiance/{n} absente");
         foreach (var n in SonsLieux.Isoles) V(s.Variantes("loin/" + n).Length >= 2, $"loin/{n} absent");
         var animaux = PartRegistry.All.Select(p => p.Animal).Where(a => !string.IsNullOrEmpty(a)).Distinct().OrderBy(a => a).ToList();
@@ -44,9 +46,53 @@ public partial class DevSon : Node
                 if (sortie != null) g.SaveToWav($"{sortie}/greffe_{q[0]}+{q[1]}_{c}.wav");
             }
         }
+        Partition(s); if (OS.GetCmdlineUserArgs().Contains("--cout")) await Cout(s);
+        // Un bouton né après coup sonne de lui-même ; un curseur aussi ; un refus d'atelier passe devant le bouton.
+        async System.Threading.Tasks.Task Image() { for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        int Fois(string n) => s.Compte.GetValueOrDefault("interface/" + n);
+        var bt = new Button(); AddChild(bt); await Image(); bt.EmitSignal(BaseButton.SignalName.Pressed); await Image(); V(Fois("bouton") == 1, $"bouton : {Fois("bouton")}");
+        bt.EmitSignal(BaseButton.SignalName.Pressed); SonsInterface.Refuse(); await Image(); V(Fois("bouton") == 1 && Fois("refuse") == 1, "refus couvert par le bouton");
+        var bete = CreatureBlueprint.Pure("loup"); var pieces = SonsInterface.Pieces(bete); var ote = bete.Clone(); ote.Parts.Remove(ote.Parts.Keys.First(k => k != Slots.Corps)); SonsInterface.Change(pieces, ote); V(Fois("retire") == 1, "pièce retirée muette");
+        SonsInterface.Change(SonsInterface.Pieces(ote), bete); V(Fois("pose_os") + Fois("pose_peau") == 1, "pièce posée muette"); SonsInterface.Change(pieces, bete); V(Fois("tourne") == 1, "pièce tournée muette"); bt.QueueFree();
         // Plus de sons que de places : la réserve tient, les cris passent devant les pas.
         for (int i = 0; i < 200; i++) s.Joue("pas/sabot_roche", new Vector3(i * 0.05f, 0, 0), 0, 1, 5, 0); s.Joue("corps/chute", Vector3.Zero, 0, 1, 5, 4); V(s.Journal.Last() == "corps/chute", "un son important n'a pas trouvé de place");
         await ToSignal(GetTree().CreateTimer(0.3), SceneTreeTimer.SignalName.Timeout); s.Silence();
         GD.Print(_fautes == 0 ? "[son] TOUT EST BON" : $"[son] {_fautes} FAUTE(S)"); GetTree().Quit(_fautes == 0 ? 0 : 1);
+    }
+
+    /// <summary>Temps processeur du mixage à vitesse normale : rien, une scène ordinaire, puis tout ce que le jeu peut jouer à la fois.</summary>
+    async System.Threading.Tasks.Task Cout(Sons s)
+    {
+        Engine.MaxFps = 60; var cam = new Camera3D(); AddChild(cam); cam.MakeCurrent(); var moi = System.Diagnostics.Process.GetCurrentProcess();
+        async System.Threading.Tasks.Task<double> Mesure(string quoi, int boucles, int voix, int musique)
+        {
+            var l = new List<Node>(); var noms = SonsLieux.Nappes.ToArray();
+            for (int i = 0; i < boucles; i++) { var n = new AudioStreamPlayer { Stream = Sons.Boucle("ambiance/" + noms[i % noms.Length]), VolumeDb = -12, Bus = Sons.Ambiance }; AddChild(n); n.Play(); l.Add(n); }
+            for (int i = 0; i < musique; i++) { var n = new AudioStreamPlayer { Stream = s.Variantes("musique/titre")[i % 3], Bus = Sons.Musique }; AddChild(n); n.Play(); l.Add(n); }
+            void Remplit() { for (int i = s.Actifs; i < voix; i++) s.Joue("voix/loup_appel", new Vector3((float)GD.RandRange(-20.0, 20.0), 0, (float)GD.RandRange(-20.0, 20.0)), -6, 1, 20, 3); }
+            Remplit(); await ToSignal(GetTree().CreateTimer(1), SceneTreeTimer.SignalName.Timeout); moi.Refresh(); var c0 = moi.TotalProcessorTime; ulong t0 = Time.GetTicksUsec(); int actifs = 0, k = 0;
+            for (int i = 0; i < 48; i++) { await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout); actifs += s.Actifs; k++; Remplit(); }
+            moi.Refresh(); double part = (moi.TotalProcessorTime - c0).TotalSeconds / ((Time.GetTicksUsec() - t0) / 1e6); foreach (var n in l) n.QueueFree(); s.Silence();
+            GD.Print($"[son] coût, {quoi} ({boucles} boucles, {actifs / k} sons 3D, {musique} musiques) : {100 * part:0.0} % d'un cœur"); return part;
+        }
+        GD.Print($"[son] pilote {AudioServer.GetDriverName()}, {AudioServer.GetMixRate():0} Hz"); for (int i = 0; i < 2; i++) { await Mesure("silence", 0, 0, 0); await Mesure("scène ordinaire", 5, 6, 0); await Mesure("scène chargée", 8, 14, 2); await Mesure("maximum", 14, 30, 6); }
+    }
+
+    /// <summary>Déroule douze heures de jeu tirées au hasard et vérifie les règles de la musique : silence, écart, oubli.</summary>
+    void Partition(Sons s)
+    {
+        foreach (var (n, k) in new[] { ("nappe", 4), ("phrase", 8), ("nuit", 3), ("lieu", 4), ("mort", 2), ("titre", 3), ("coup", 6), ("tenue", 6), ("raclure", 5) }) V(s.Variantes("musique/" + n).Length == k, $"musique/{n}");
+        var m = new Musique(11, true); var r = new System.Random(4); m.Monde(true); double danger = 0; const float dt = 1 / 20f; const int heures = 12;
+        for (int i = 0; i < heures * 3600 * 20; i++)
+        {
+            if (i % 20 == 0) { if (danger > 0) danger -= 1; else if (r.NextDouble() < 1 / 260.0) danger = 8 + r.Next(80); m.Danger = danger > 0 ? 0.45f + 0.5f * (float)r.NextDouble() : 0; if (i % 24000 == 0) m.Obscurite = (float)r.NextDouble(); if (r.NextDouble() < 1 / 400.0) m.Lieu(); if (r.NextDouble() < 1 / 2400.0) { m.Mort(); danger = 0; } }
+            m.Avance(dt);
+        }
+        var e = m.Evenements; double sonne = e.Sum(x => x.A - x.De), serre = 1e9; for (int i = 1; i < e.Count; i++) if (e[i].G != Musique.Genre.Mort && !(e[i].G == Musique.Genre.Danger && e[i].De - e[i - 1].A < 0.2)) serre = System.Math.Min(serre, e[i].De - e[i - 1].A);
+        double revient = 1e9; foreach (var g in m.Fragments.Where(f => !(f.n.StartsWith("coup") || f.n.StartsWith("tenue") || f.n.StartsWith("raclure"))).GroupBy(f => f.n)) { var t = g.Select(f => f.t).ToList(); for (int i = 1; i < t.Count; i++) revient = System.Math.Min(revient, t[i] - t[i - 1]); }
+        // Chasse : la plus longue suite de coups (fragment et écart) qui se retrouve à l'identique en moins de trois minutes.
+        var c = m.Fragments.Where(f => f.n.StartsWith("coup")).ToList(); int suite = 0; for (int i = 0; i < c.Count; i++) for (int j = i + 1; j < c.Count && c[j].t - c[i].t < 180; j++) { int k = 0; while (j + k + 1 < c.Count && c[i + k].n == c[j + k].n && System.Math.Abs(c[i + k + 1].t - c[i + k].t - (c[j + k + 1].t - c[j + k].t)) < 0.06) k++; suite = System.Math.Max(suite, k); }
+        GD.Print($"[son] musique, {heures} h : {e.Count} événements ({string.Join(", ", e.GroupBy(x => x.G).Select(g => $"{g.Key} {g.Count()}"))}), {100 * sonne / (heures * 3600):0} % du temps ; écart le plus court {serre:0} s ; un fragment revient au plus tôt après {revient / 60:0.0} min ; {suite} coups de suite identiques au plus");
+        V(serre >= Musique.Ecart - 0.2, "événements musicaux trop rapprochés"); V(revient > 180, "fragment répété en moins de trois minutes"); V(suite < 5, "motif de chasse répété"); V(sonne < 0.4 * heures * 3600, "trop de musique"); m.Free();
     }
 }

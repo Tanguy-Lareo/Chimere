@@ -24,6 +24,12 @@ public class CreatureStats
 
     public bool Has(string capability) => Capabilities.Contains(capability);
 
+    /// <summary>
+    /// Poids d'une pièce selon sa taille. Rapetissée, elle suit son volume ; gonflée, elle s'allège un peu : une tête énorme pèse,
+    /// mais n'écrase pas la bête qui la porte.
+    /// </summary>
+    public static float Masse(float echelle) => Mathf.Pow(echelle, echelle > 1f ? 2.2f : 3f);
+
     public static CreatureStats Compute(CreatureBlueprint bp)
     {
         var s = new CreatureStats();
@@ -43,7 +49,7 @@ public class CreatureStats
             // Répéter un même genre de détail rapporte de moins en moins : la dixième corne ne protège guère plus.
             float share = 1f;
             if (Slots.IsDetail(slot)) { rank.TryGetValue(Slots.Base(slot), out int n); rank[Slots.Base(slot)] = ++n; share = 1f / n; }
-            s.Weight += def.Weight * sc * sc * sc * count;
+            s.Weight += def.Weight * Masse(sc) * count;
             s.Voilure += def.Voilure * sc * sc;
             foreach (var (k, v) in def.Stats)
             {

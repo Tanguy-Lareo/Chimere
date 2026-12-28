@@ -15,6 +15,8 @@ public partial class Visiteurs : Node
     public Phase Ou { get; private set; } = Phase.Loin;
     /// <summary>Temps avant la prochaine venue ; bêtes prises depuis le début ; joueur pris puis rejeté.</summary>
     public float Attente = 260f; public int Prises { get; private set; } public bool Gouta { get; private set; }
+    /// <summary>Ouverture du faisceau (0 à 1) et point du sol qu'il touche, dans la scène : pour le son.</summary>
+    public float Ouvert => _ouvert; public Vector3 Pied => _g.VersScene(_dir * (_g.P.Rayon + _y0));
     public Sauvage Proie { get; private set; } public Vector3 Cercle { get; private set; }
 
     const float Haut = 23f, RayonSol = 3.4f; Monde _m; Globe _g; Node3D _nef, _corps, _trace; MeshInstance3D _faisceau; ShaderMaterial _mat, _gorge; SpotLight3D _lampe; float _t, _ouvert, _y0; Vector3 _dir; bool _cueilli = true, _porte; readonly Random _r = new();

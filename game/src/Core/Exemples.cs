@@ -24,7 +24,11 @@ public static class Exemples
         var mots = dit.Split('+'); var b = CreatureBlueprint.Pure(mots[0]); b.Name = dit;
         foreach (var m in mots.Skip(1))
         {
-            var (quoi, animal) = (m.Split(':')[0], m.Split(':')[1]); var q = CreatureBlueprint.Pure(animal);
+            // « tete@2.5 » gonfle la pièce en place ; « tete@2.5:corbeau » la remplace et la gonfle.
+            string gauche = m.Split(':')[0], quoi = gauche.Split('@')[0]; float taille = gauche.Contains('@') ? gauche.Split('@')[1].ToFloat() : 1f;
+            void Gonfle(string slot) { if (b.Parts.TryGetValue(slot, out var x)) x.Scale = Mathf.Clamp(x.Scale * taille, PartRegistry.Get(x.Id).MinScale, PartRegistry.Get(x.Id).MaxScale); }
+            if (!m.Contains(':')) { foreach (var x in quoi == "pattes" ? new[] { Slots.Avant, Slots.Arriere } : new[] { quoi }) Gonfle(x); continue; }
+            string animal = m.Split(':')[1]; var q = CreatureBlueprint.Pure(animal);
             string[] slots = quoi switch
             {
                 "tete" => new[] { Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Oreilles }, "avant" => new[] { Slots.Avant, Slots.PiedAvant },
@@ -38,6 +42,7 @@ public static class Exemples
             bool Vise(string k) => slots.Contains(Slots.Base(k));   // cornes et yeux de plus suivent la tête
             foreach (var k in b.Parts.Keys.Where(Vise).ToList()) b.Parts.Remove(k);
             foreach (var (k, e) in q.Parts) if (Vise(k)) b.Parts[k] = e;
+            foreach (var x in quoi == "pattes" ? new[] { Slots.Avant, Slots.Arriere } : new[] { slots[0] }) Gonfle(x);
         }
         return b;
     }

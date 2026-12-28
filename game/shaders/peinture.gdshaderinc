@@ -23,7 +23,7 @@ vec4 toile_lit(float code, vec3 coin, out vec3 corps) {
 		vec3 t = vec3(float(c & 127), float((c >> 7) & 127), float((c >> 14) & 127)) / 127.0;
 		return vec4(pow(t, vec3(2.2)), float((c >> 21) & 7) / 7.0);
 	}
-	int n = int(code + 0.5) & 15; int debut = int(code + 0.5) >> 4;
+	int n = int(code + 0.5) & 31; int debut = int(code + 0.5) >> 5;
 	if (!peint || n < 1) return vec4(0.0);
 	vec2 u = clamp(coin.yz, 0.0, 1.0) * float(n);
 	ivec2 k = ivec2(floor(u)); k.x = min(k.x, n - 1); k.y = min(k.y, n - 1 - k.x);
@@ -46,11 +46,25 @@ vec4 toile_lit(float code, vec3 coin, out vec3 corps) {
 	else { t1 = tc; p1 = pc; e1 = ec.gba; float qa = ca > 0.5 ? -1.0 : pa; float qb = bc > 0.5 ? -1.0 : pb; if (qa > qb) { t2 = ta; e2 = ea.gba; p2 = qa; } else { t2 = tb; e2 = eb.gba; p2 = qb; } }
 	corps = e1;
 	if (p2 < 0.0) return t1;
-	// Lissage d'un pixel ; de loin, quand une maille n'en fait plus qu'un, les teintes se fondent.
-	float px = max(fwidth(coin.y), fwidth(coin.z)) * float(n) * max(p1 + p2, 0.02);
+	// Lissage d'un pixel, mesuré en travers de la frontière : une facette longue et mince ne la bave pas. De loin, quand une maille
+	// n'en fait plus qu'un, les teintes se fondent.
+	vec3 cote = vec3(ea.r, eb.r, ec.r) + 0.02;
+	cote *= vec3(parent(ta, t1) - parent(ta, t2), parent(tb, t1) - parent(tb, t2), parent(tc, t1) - parent(tc, t2));
+	vec2 dx = dFdx(coin.yz) * float(n); vec2 dy = dFdy(coin.yz) * float(n);
+	float px = abs(dot(cote, vec3(-dx.x - dx.y, dx))) + abs(dot(cote, vec3(-dy.x - dy.y, dy)));
 	float m = clamp(0.5 - 0.5 * (p1 - p2) / max(px, 1e-4), 0.0, 0.5);
 	corps = mix(e1, e2, m); float a2 = mix(t1.a, t2.a, m);
 	return vec4(a2 > 0.001 ? mix(t1.rgb * t1.a, t2.rgb * t2.a, m) / a2 : vec3(0.0), a2);
+}
+
+// Peau luisante : humide plutôt que vernie. Le reflet se casse d'une facette à l'autre, certaines sèches, d'autres trempées ;
+// la teinte s'assombrit là où l'eau la gorge. « vue » : place dans le repère de la caméra.
+void toile_lustre(float lustre, float hasard, vec3 vue, inout vec3 normale, inout vec3 teinte, inout float rugueux, inout float reflet) {
+	if (lustre <= 0.0) return;
+	vec3 facette = normalize(cross(dFdx(vue), dFdy(vue))); facette = dot(facette, normale) < 0.0 ? -facette : facette;
+	normale = normalize(mix(normale, facette, 0.65 * lustre));
+	float trempe = smoothstep(0.15, 0.85, fract(hasard * 7.31));
+	rugueux = mix(rugueux, mix(0.62, 0.36, trempe), lustre); reflet = mix(reflet, mix(0.18, 0.34, trempe), lustre); teinte *= 1.0 - lustre * mix(0.06, 0.24, trempe);
 }
 
 // Trait du pinceau posé sur la peau : il en épouse chaque pli. Rend la teinte du trait et sa force.
