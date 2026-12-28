@@ -19,7 +19,7 @@ PARTS = os.path.join(ROOT, "game", "parts")
 
 import chimlib  # noqa: E402
 
-ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "ornements", "gorille"]   # ornements : cornes et accessoires
+ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "ornements", "gorille", "roussette"]   # ornements : cornes et accessoires
 
 
 def main():
