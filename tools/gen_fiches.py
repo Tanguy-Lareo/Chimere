@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "lion": "lion", "ours": "ours"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "lion": "lion", "ours": "ours", "sanglier": "sanglier"}
 ANIMAL_DE = {"ours": "d’ours"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
@@ -33,6 +33,8 @@ NAMES = {
     ("lion", "pied_avant"): ("pied", "Patte de velours avant de lion"), ("lion", "pied_arriere"): ("pied", "Patte de velours arrière de lion"),
     ("ours", "avant"): ("jambe", "Patte avant d’ours"), ("ours", "arriere"): ("jambe", "Patte arrière d’ours"),
     ("ours", "pied_avant"): ("pied", "Longues griffes avant d’ours"), ("ours", "pied_arriere"): ("pied", "Pied griffu arrière d’ours"),
+    ("sanglier", "avant"): ("jambe", "Patte avant de sanglier"), ("sanglier", "arriere"): ("jambe", "Patte arrière de sanglier"),
+    ("sanglier", "pied_avant"): ("pied", "Onglons avant de sanglier"), ("sanglier", "pied_arriere"): ("pied", "Onglons arrière de sanglier"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
 }
@@ -141,6 +143,21 @@ P["ours"] = {
     "pied_avant": (3, {"resistance": 1}, [], {}),
     "pied_arriere": (3, {"resistance": 0.5}, [], {}),
     "queue": (0.5, {}, [], {}),
+}
+
+# Sanglier : bélier trapu, fonce et encaisse, fouille le sol ; mange presque tout.
+P["sanglier"] = {
+    "corps": (62, {"resistance": 4, "endurance": 2, "vitesse": 0.5}, [], {}),
+    "cou": (12, {"resistance": 2}, [], {}),
+    "tete": (14, {"resistance": 2.5}, [], {}),
+    "bouche": (3, {"resistance": 1}, [], {"diet": ["fruit", "plante_coriace", "proie"]}),
+    "yeux": (0.1, {}, [], {}),
+    "oreilles": (0.2, {}, ["alerte"], {}),
+    "avant": (4, {"vitesse": 2, "endurance": 0.5, "portance": 55}, [], {}),
+    "arriere": (6, {"vitesse": 2.5, "saut": 1, "portance": 55}, [], {}),
+    "pied_avant": (0.5, {"vitesse": 0.5}, [], {}),
+    "pied_arriere": (0.5, {"vitesse": 0.5}, [], {}),
+    "queue": (0.4, {}, [], {}),
 }
 
 # Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.
