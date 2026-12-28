@@ -148,6 +148,22 @@ P["cerf"] = {
     "queue": (0.5, {}, [], {}),
 }
 
+# Bouquetin : grimpeur trapu, bond de rocher en rocher, tête cuirassée ; ni sprinteur ni nageur.
+P["bouquetin"] = {
+    "corps": (52, {"endurance": 3, "resistance": 1.5}, [], {}),
+    "cou": (7, {"portee": 1}, [], {}),
+    "tete": (5, {"resistance": 1}, [], {}),
+    "bouche": (1.2, {}, [], {"diet": ["herbe", "plante_coriace"]}),
+    "yeux": (0.1, {}, ["vision_large"], {}),
+    "oreilles": (0.1, {}, [], {}),
+    "cornes": (5, {"resistance": 2.5}, [], {"siege": (0.0698, 0.0919, 0.0588)}),
+    "avant": (4.5, {"vitesse": 1.5, "saut": 2, "portance": 55}, [], {}),
+    "arriere": (6, {"vitesse": 2, "saut": 5, "portance": 55}, [], {}),
+    "pied_avant": (0.6, {"saut": 1}, [], {}),
+    "pied_arriere": (0.6, {"saut": 1}, ["grimpe"], {}),
+    "queue": (0.3, {}, [], {}),
+}
+
 # Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.
 ORNEMENTS = {
     "corne_belier": ("oreilles", "Corne de bélier", 2.2, {"resistance": 1.5}, "corne"),
