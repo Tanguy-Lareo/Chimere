@@ -6,8 +6,10 @@ fesse y = -0,65, creux de l'encolure (0,97 ; 1,46), œil (1,45 ; 1,97), bout du 
 import math
 
 import numpy as np
+from mathutils.bvhtree import BVHTree
 
 from atelier import *
+from atelier import _alea, _unit
 
 A = "dromadaire"
 
@@ -136,14 +138,14 @@ def dos():
 
 
 # ----------------------------------------------------------------------------- cou
-AXE = [((0, 1.335, 1.890), 0.104), ((0, 1.342, 1.790), 0.118), ((0, 1.312, 1.650), 0.124), ((0, 1.235, 1.490), 0.132), ((0, 1.115, 1.360), 0.145),
+AXE = [((0, 1.335, 1.890), 0.104), ((0, 1.348, 1.790), 0.126), ((0, 1.330, 1.650), 0.138), ((0, 1.250, 1.490), 0.142), ((0, 1.120, 1.365), 0.150),
        ((0, 0.965, 1.300), 0.166), ((0, 0.800, 1.345), 0.212), ((0, 0.600, 1.440), 0.250)]
 
 
 def encolure():
     v = Volume()
-    v.chain(AXE, k=0, sx=0.82)
-    v.chain([((0.060, 1.300, 1.760), 0.055), ((0.066, 1.240, 1.560), 0.056), ((0.085, 1.090, 1.390), 0.066), ((0.120, 0.880, 1.390), 0.085)], k=0.025)   # muscle latéral
+    v.chain(AXE, k=0, sx=0.74)
+    v.chain([((0.050, 1.290, 1.720), 0.052), ((0.064, 1.240, 1.560), 0.056), ((0.085, 1.090, 1.390), 0.070), ((0.120, 0.880, 1.390), 0.092)], k=0.025)   # muscle latéral
     return v
 
 
@@ -168,26 +170,76 @@ def _axe(u):
     return en(u), float(np.interp(u, s, R)), d / np.linalg.norm(d)
 
 
+def _place(v, u, a, leve=0.0):
+    """Point sur la peau du cou : u le long de l'axe, a en degrés depuis la gorge (positif : flanc gauche)."""
+    c, r, d = _axe(u)
+    av = np.cross([1.0, 0, 0], d)
+    av = av if av[1] * 0.6 - av[2] > 0 else -av
+    hors = math.sin(math.radians(a)) * np.array([1.0, 0, 0]) + math.cos(math.radians(a)) * av
+    p, n = v.poser(c + hors * r)
+    return p + n * leve, n
+
+
+def pointe(v, depuis, vers, W, ton, leve=0.030, epaule=0.42, bombe=0.014, cerne=0.0065, base=0.0):
+    """Grande mèche plate en fer de lance : deux pans, une arête, un chant sombre qui la détache du rang d'en dessous.
+
+    depuis, vers : (u, angle) de la racine et de la pointe. Peu de facettes et un seul ton, sinon le cou devient un damier."""
+    g = Geo()
+    en = lambda t: (depuis[0] + (vers[0] - depuis[0]) * t, depuis[1] + (vers[1] - depuis[1]) * t)
+    (r, nr), (m, nm), (b, nb) = (_place(v, *en(t)) for t in (0.0, epaule, 1.0))
+    ax = _unit(b - r)
+    rows = []
+    for p, n, w, h in ((r, nr, 0.62, -0.010), (m, nm, 1.0, base + 0.010 + 0.25 * leve)):
+        c, l = np.cross(ax, n), []
+        for s_ in (1, 0, -1):
+            q = p + c * s_ * w * W / 2
+            if s_:
+                q, k = v.poser(q)
+                q = q + k * h
+            else:
+                q = q + n * (h + bombe * w)
+            l.append(q)
+        rows.append(l + [v.poser(l[0])[0] + nm * (h - 0.016), v.poser(l[2])[0] + nm * (h - 0.016)])
+    leve += base
+    T, B = g.vert(b + nb * leve, ton), g.vert(b + nb * (leve - 0.012), ton)
+    R, S = ([g.vert(p, ton) for p in l] for l in rows)
+    nuit = mix(OMBRE, NOIR, 0.35)
+
+    def f(ids, a, col):
+        g.fc[len(g.f)] = [tuple(min(1.0, x) for x in c) + (k,) for c, k in zip(col, a)]
+        g.face(ids, POIL)
+    for i, j, e in ((0, 1, 1.07), (1, 2, 0.90)):
+        clair, fonce = tuple(x * e for x in ton), tuple(x * e for x in mix(ton, OMBRE, 0.85))
+        f((R[i], R[j], S[j]), (0, 0, 0.4), (fonce, fonce, clair)); f((R[i], S[j], S[i]), (0, 0.4, 0.4), (fonce, clair, clair))
+        f((S[i], S[j], T), (0.4, 0.4, 0.9), (clair,) * 3)
+    for i, k, sens in ((0, 3, 1), (2, 4, -1)):
+        for t, a in (((R[k], R[i], S[i]), (0, 0, 0.4)), ((R[k], S[i], S[k]), (0, 0.4, 0.4)), ((S[k], S[i], T), (0.4, 0.4, 0.9)), ((S[k], T, B), (0.4, 0.9, 0.9))):
+            f(t if sens > 0 else (t[0], t[2], t[1]), a, (nuit,) * 3)
+    for t in ((S[3], B, S[4]), (R[3], S[3], S[4]), (R[3], S[4], R[4]), (R[3], R[1], R[0]), (R[3], R[4], R[1]), (R[4], R[2], R[1])):     # dessous et racine : volume fermé
+        f(t, tuple(0 if q in R else 0.9 if q == B else 0.4 for q in t), (nuit,) * 3)
+    # cerne : la même lame, plus large et noire, juste dessous
+    c = np.cross(ax, nm)
+    o = [g.vert(q, nuit) for q in (rows[1][0] + c * cerne - nm * 0.006, b + nb * (leve - 0.009) + ax * cerne * 1.9, rows[1][2] - c * cerne - nm * 0.006, r + nr * 0.001, m - nm * 0.012)]
+    for t in ((0, 1, 2), (0, 2, 3), (0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)):
+        f([o[q] for q in t], [(0.4, 0.9, 0.4, 0, 0.3)[q] for q in t], (nuit,) * 3)
+    return g
+
+
 def cou():
-    m = fini(encolure(), 240, 0.0125, lambda p, n: mix(plans(p, n), mix(CRIN, OMBRE, 0.35), 0.75 * pas(1.24, 1.36, p.y - 0.25 * (p.z - 1.5))), doux=0.8, regul=0.0, nuance=0.20)
+    # peau : sombre sous la ganache et entre les mèches, claire à la base
+    m = taille(encolure(), 62, 0.0125, lambda p, n: mix(plans(p, n), mix(CRIN, OMBRE, 0.55), 0.85 * pas(1.20, 1.34, p.y - 0.25 * (p.z - 1.5))) if p.z < 1.67 else mix(OMBRE, NOIR, 0.45), nuance=0.12)
     v, rng = ensemble(), np.random.default_rng(8)
-    # (place sur l'axe, angles depuis la gorge, longueur, largeur, ton) : du bas vers le haut, chaque rang recouvre le précédent
-    for u, angles, L, W, t in ((0.62, (0,), 0.190, 0.140, 0.35), (0.545, (24, -24), 0.210, 0.150, 0.3), (0.47, (0, 48, -48), 0.220, 0.150, 0.2),
-                               (0.39, (25, -25), 0.240, 0.155, 0.2), (0.31, (0, 50, -50, 172, -172), 0.240, 0.150, 0.3),
-                               (0.225, (26, -26, 76, -76, 180, 142, -142), 0.240, 0.155, 0.55), (0.14, (0, 50, -50, 165, -165), 0.240, 0.155, 0.75), (0.05, (30, -30, 76, -76, 122, -122, 180), 0.230, 0.160, 1.0)):
-        for a in angles:
-            c, r, d = _axe(max(0.0, u + rng.uniform(-0.025, 0.025)))
-            av = np.cross([1.0, 0, 0], d)                                     # vers la gorge
-            av = av if av[1] * 0.6 - av[2] > 0 else -av
-            a = math.radians(a + rng.uniform(-6, 6))
-            hors = math.sin(a) * np.array([1.0, 0, 0]) + math.cos(a) * av
-            p0 = c + hors * r
-            l = L * (1 + rng.uniform(-0.18, 0.15)) * (0.75 if abs(a) > 2.2 else 1.0)
-            bas_ = pas(0.45, 0.65, u)                                         # sous l'encolure, la mèche file vers le poitrail et pend
-            p1 = p0 + ((0.50 + 0.35 * bas_) * d + np.array([0, 0.0, -0.50 + 0.25 * bas_]) + 0.05 * hors) * l
-            q = min(1.0, max(0.0, t + rng.uniform(-0.18, 0.25)))
-            col = mix(CRIN, CRIN_C, q)
-            m.add(crin(drape(v, p0, p1, 0.050 + 0.022 * pas(0.9, 0.3, abs(a)) * (1 - bas_), -0.004), W * (1 + rng.uniform(-0.12, 0.12)), (mix(col, OMBRE, 0.65), mix(col, SABLE_C, 0.20)), v, epais=0.20, deux_tons=0.18, forme=((0.0, 0.35, 0.4), (0.42, 1.0, 1.0), (0.72, 0.72, 0.9))))
+    # trois rangs, posés du plus bas au plus haut : (racine u, angle), (pointe u, angle), largeur, ton (0 ombre, 1 clair), levée
+    rangs = [
+        ((0.36, 0), (0.70, 0), 0.130, 0.10, 0.035, 0.000), ((0.33, 40), (0.63, 30), 0.140, 0.25, 0.020, 0.004), ((0.33, 88), (0.60, 74), 0.150, 0.55, 0.008, 0.000),
+        ((0.24, 0), (0.54, 0), 0.110, 0.10, 0.045, 0.004), ((0.17, 24), (0.49, 20), 0.120, 0.22, 0.026, 0.018), ((0.16, 62), (0.50, 48), 0.140, 0.42, 0.020, 0.014), ((0.17, 104), (0.46, 92), 0.150, 0.60, 0.012, 0.010),
+        ((0.10, 0), (0.33, 0), 0.090, 0.20, 0.044, 0.010), ((0.115, 34), (0.30, 28), 0.110, 0.55, 0.030, 0.020), ((0.085, 72), (0.36, 56), 0.140, 0.95, 0.022, 0.026), ((0.035, 112), (0.30, 98), 0.140, 1.00, 0.020, 0.030)]
+    nuque = [((0.30, 150), (0.45, 158), 0.130, 0.45, 0.030, 0.012), ((0.30, 180), (0.47, 180), 0.100, 0.35, 0.040, 0.012), ((0.19, 148), (0.37, 158), 0.140, 0.60, 0.040, 0.030), ((0.18, 180), (0.36, 180), 0.110, 0.40, 0.050, 0.030),
+             ((0.08, 146), (0.27, 156), 0.140, 0.75, 0.045, 0.045), ((0.07, 180), (0.26, 180), 0.110, 0.45, 0.055, 0.045), ((0.00, 142), (0.15, 154), 0.120, 0.90, 0.040, 0.050), ((0.00, 180), (0.15, 180), 0.110, 0.50, 0.050, 0.050)]
+    for r, b, W, t, h, base in rangs + nuque:
+        for c in ((1, -1) if 0 < r[1] < 180 else (1,)):
+            j = rng.uniform(-1, 1, 4)
+            m.add(pointe(v, (r[0], c * r[1]), (b[0] + 0.020 * j[0], c * (b[1] + 5 * j[1])), W * (1 + 0.08 * j[2]), mix(CRIN, CRIN_C, min(1.0, max(0.0, t + 0.12 * j[3]))), h, base=base))
     return m
 
 
@@ -206,8 +258,8 @@ def td(p):
     return p[1] - 1.215, p[2] - 1.970 - float(_monte(p[1] - 1.215))
 
 
-OEIL, OREILLE, MACHOIRE = H(0.244, 0.000, 0.094), H(0.075, 0.030, 0.080), H(0.130, -0.085)
-_lev = courbe([(0.0, -0.40), (0.350, -0.28), (0.402, -0.082), (0.415, -0.0700), (0.460, -0.0860), (0.510, -0.1000), (0.590, -0.1100), (0.680, -0.1080)])
+OEIL, OREILLE, MACHOIRE = H(0.244, 0.014, 0.094), H(0.075, 0.030, 0.080), H(0.130, -0.085)
+_lev = courbe([(0.0, -0.40), (0.350, -0.28), (0.402, -0.082), (0.415, -0.0700), (0.460, -0.0860), (0.510, -0.1000), (0.590, -0.1150), (0.630, -0.1220), (0.680, -0.1200)])
 _lej = courbe([(0.0, 0.02), (0.350, -0.040), (0.402, -0.066), (0.415, -0.0700), (0.460, -0.0860), (0.510, -0.1000), (0.590, -0.1100), (0.680, -0.1080)])
 
 
@@ -218,62 +270,139 @@ def _dl(p, f):
 
 def crane():
     v = Volume()
-    v.ell(H(0.095, 0.005), (0.084, 0.095, 0.098), k=0)                                                       # nuque
-    v.ell(H(0.175, 0.026), (0.088, 0.120, 0.086), k=0.03)                                                    # crâne bombé
-    v.chain([(H(0.230, 0.022), 0.076), (H(0.350, 0.014), 0.060), (H(0.470, 0.018), 0.055), (H(0.555, 0.002), 0.050)], k=0.03)         # chanfrein droit
-    v.chain([(H(0.210, -0.050, 0.020), 0.078), (H(0.350, -0.052, 0.016), 0.058), (H(0.490, -0.052, 0.020), 0.054), (H(0.578, -0.062, 0.018), 0.050)], k=0.03)   # joue, babine
-    v.ell(H(0.160, -0.100, 0.040), (0.056, 0.112, 0.126), k=0.016, pitch=-12)                                # ganache
-    v.chain([(H(0.190, -0.140, 0.030), 0.058), (H(0.350, -0.108, 0.022), 0.040)], k=0.03)
-    v.chain([(H(0.150, 0.040, 0.070), 0.024), (H(0.225, 0.054, 0.096), 0.027), (H(0.310, 0.030, 0.076), 0.019)], k=0.014)              # lourde arcade
-    v.chain([(H(0.170, -0.046, 0.090), 0.021), (H(0.265, -0.058, 0.084), 0.022), (H(0.390, -0.050, 0.056), 0.015)], k=0.016)          # pommette
-    v.chain([(H(0.478, 0.044, 0.044), 0.014), (H(0.535, 0.032, 0.046), 0.015), (H(0.590, 0.006, 0.036), 0.014)], k=0.010)             # aile du naseau
-    v.cut_ell(H(0.244, 0.002, 0.120), (0.030, 0.052, 0.032), k=0.010)                                        # orbite
-    v.cut_chain([(H(0.330, 0.000, 0.084), 0.018), (H(0.450, -0.010, 0.072), 0.013)], k=0.03)                 # creux du chanfrein
-    v.cut_chain([(H(0.484, 0.026, 0.068), 0.0095), (H(0.535, 0.012, 0.066), 0.0120), (H(0.584, -0.012, 0.050), 0.0090)], k=0.005)     # naseau en fente
-    v.cut_chain([(H(0.618, 0.010), 0.008), (H(0.640, -0.050), 0.012), (H(0.636, -0.115), 0.013)], k=0.006)   # lèvre fendue
+    v.ell(H(0.095, 0.008), (0.082, 0.095, 0.098), k=0)                                                       # nuque
+    v.ell(H(0.158, 0.046), (0.084, 0.112, 0.090), k=0.03)                                                    # crâne haut, front bombé
+    v.chain([(H(0.238, 0.048), 0.075), (H(0.350, 0.016), 0.060), (H(0.470, 0.011), 0.056), (H(0.542, 0.000), 0.052)], k=0.025)        # chanfrein droit
+    v.chain([(H(0.210, -0.050, 0.020), 0.078), (H(0.350, -0.052, 0.016), 0.058), (H(0.490, -0.052, 0.020), 0.055), (H(0.552, -0.062, 0.020), 0.052)], k=0.03)   # joue, babine
+    v.ell(H(0.175, -0.100, 0.036), (0.052, 0.090, 0.106), k=0.015, pitch=-10)                                # sous la ganache
+    v.chain([(H(0.200, -0.146, 0.026), 0.054), (H(0.350, -0.120, 0.022), 0.046)], k=0.025)
+    v.chain([(H(0.155, 0.068, 0.070), 0.022), (H(0.235, 0.082, 0.082), 0.022), (H(0.325, 0.046, 0.064), 0.016)], k=0.014)             # arcade
+    v.ell(H(0.408, -0.058, 0.048), (0.016, 0.020, 0.024), k=0.010)                                           # bourrelet de la commissure
+    v.ell(H(0.578, -0.072, 0.027), (0.030, 0.046, 0.056), k=0.012, pitch=-8)                                 # lèvre supérieure : deux lobes qui débordent
+    v.cut_ell(H(0.244, 0.014, 0.118), (0.028, 0.080, 0.042), k=0.012)                                        # orbite
+    v.cut_chain([(H(0.600, 0.020), 0.006), (H(0.632, -0.040), 0.014), (H(0.634, -0.120), 0.016)], k=0.006)   # lèvre fendue
     v.tranche(lambda p: _dl(p, _lev), k=0.004)
     v.plane(H(0.020, 0.0), (0, -1, 0.05), k=0.02)
     return v
 
 
-def _fente(p):
-    """Distance au creux du naseau, positive dedans."""
-    t, d = td(p)
-    if p.x < 0.030 or not 0.44 < t < 0.63:
-        return -0.01
-    m = 0.026 + (t - 0.484) * -0.38
-    return 0.0125 * min(1.0, 8 * (t - 0.470), 8 * (0.602 - t)) - abs(d - m)
+def _sur(m):
+    """(t, d) -> point de la maille m vu de profil, flanc gauche : pour dessiner sur les facettes elles-mêmes."""
+    arbre = BVHTree.FromPolygons([Vector(p) for p in m.v], [f for f, _ in m.f])
+
+    def en(t, d, x=None):
+        o, r = (Vector(H(t, d, 0.3)), Vector((-1, 0, 0))) if x is None else (Vector(H(0.9, d, x)), Vector((0, -1, 0)))
+        p, n, _, _ = arbre.ray_cast(o, r)
+        return (np.array(H(t, d, 0.04)), np.array((1.0, 0, 0))) if p is None else (np.array(p), np.array(n if n.dot(r) < 0 else -n))
+    return en
+
+
+def bandes(rangs, cols, fond, mat=DUR, alpha=1.0):
+    """Relief posé entre rangs de points successifs, une couleur par ruban. fond : décalage du dos caché.
+
+    Le volume est fermé : l'export recalcule les normales, une nappe ouverte y perdrait une facette sur deux."""
+    g = Geo()
+    dos_ = [(np.asarray(a, float) + np.asarray(b, float)) / 2 + np.asarray(fond, float) for a, b in zip(rangs[0], rangs[-1])]
+    ids = [[g.vert(q, NOIR) for q in r] for r in list(rangs) + [dos_]]
+    n, m = len(ids), len(dos_)
+
+    def f(t, col, e=1.0):
+        g.fc[len(g.f)] = tuple(min(1.0, x * e) for x in col[:3]) + (alpha,)
+        g.face(t, mat)
+    for k in range(n):
+        a, b, col = ids[k], ids[(k + 1) % n], cols[min(k, len(cols) - 1)]
+        for i in range(m - 1):
+            for t in ((a[i], a[i + 1], b[i + 1]), (a[i], b[i + 1], b[i])):
+                f(t, col, 1 + 0.06 * _alea(sum((g.v[q] for q in t), Vector()) / 3, 4))
+    for i in (0, m - 1):
+        for k in range(1, n - 1):
+            f((ids[0][i], ids[k][i], ids[k + 1][i]), NOIR)
+    return g
+
+
+def ganache(face):
+    """L'écu de la mâchoire : une coque à part (matière Poil, que le jeu ne soude pas), en surplomb sur le cou, chant noir."""
+    v = Volume()
+    v.ell(H(0.176, -0.106, 0.072), (0.046, 0.108, 0.120), k=0, pitch=-10)
+    v.chain([(H(0.205, -0.170, 0.060), 0.054), (H(0.300, -0.148, 0.041), 0.048), (H(0.345, -0.130, 0.018), 0.040)], k=0.020)
+    v.plane(H(0.0, -0.236), (0, 0.10, -1), k=0.004)
+    v.plane(H(0.074, 0.0), (0, -1, 0), k=0.004)
+    cote = lambda p, n: "chant" if n.y < -0.62 or n.z < -0.72 or p.x < 0.050 else "ecu"
+    g = taille(v, 34, 0.0070, lambda p, n: mix(OMBRE, NOIR, 0.35) if cote(p, n) == "chant" else face(p, n), cote, nuance=0.11, compact=0.25, doux=0.3, mat=POIL)
+    for k in range(len(g.f)):
+        c = g.fc[k]
+        g.fc[k] = [tuple(q[:3]) + (0.5,) for q in (c if isinstance(c, list) else [c] * 3)]
+    # trait d'ombre sous l'écu : l'arête se lit même quand la lumière est à plat
+    bord = [(0.090, -0.020), (0.080, -0.065), (0.066, -0.110), (0.073, -0.165), (0.105, -0.206), (0.165, -0.236), (0.230, -0.231), (0.300, -0.210), (0.345, -0.182)]
+    dehors, dedans = [], []
+    for t, d in bord:
+        x = float(np.interp(t, (0.066, 0.230, 0.300, 0.345), (0.098, 0.094, 0.066, 0.045)))
+        dehors.append(H(t, d, x))
+        dedans.append(H(t + 0.35 * (0.19 - t), d + 0.35 * (-0.10 - d), x))
+    g.add(bandes([dehors, dedans], (mix(OMBRE, NOIR, 0.5),), (-0.02, 0, 0), POIL, 0.5).both())
+    return g
+
+
+def naseau(m):
+    """Fente en virgule, ourlée, qui file vers la fente de la lèvre."""
+    en = _sur(m)
+    #        t      haut    bas    ourlet du haut, du bas (largeur)
+    L = [(0.458, 0.0365, 0.0355, 0.004, 0.004), (0.472, 0.0420, 0.0300, 0.015, 0.012), (0.496, 0.0395, 0.0250, 0.017, 0.013),
+         (0.524, 0.0290, 0.0165, 0.016, 0.013), (0.550, 0.0130, 0.0035, 0.012, 0.010), (0.570, -0.0050, -0.0100, 0.008, 0.007), (0.586, -0.0220, -0.0250, 0.004, 0.004)]
+    r = [[], [], [], [], [], []]
+    for t, h, b, oh, ob in L:
+        plein = min(1.0, (h - b) / 0.010)
+        for k, (d, e) in enumerate(((h + oh, -0.002), (h, 0.0085 * plein), (h - 0.0005, 0.0035), (b + 0.0005, 0.0035), (b, 0.0070 * plein), (b - ob, -0.002))):
+            p, n = en(t, d)
+            r[k].append(p + n * e)
+    clair, noir = mix(NEZ, SABLE_C, 0.35), NOIR
+    g = bandes(r, (clair, noir, noir, noir, clair), (-0.012, 0, -0.004))
+    # de la narine à la fente de la lèvre : un sillon noir bordé d'un filet clair
+    r = [[], [], [], []]
+    for d in np.linspace(-0.034, -0.119, 12):
+        x, w = float(np.interp(-d, (0.034, 0.058, 0.088, 0.119), (0.036, 0.024, 0.012, 0.004))), 0.0010 + 0.022 * -d
+        for k, (dx, e) in enumerate(((w + 0.0075, 0.001), (w, 0.0050), (w * 0.9, 0.0025), (-w, 0.0025))):
+            p, n = en(0, d, max(0.0005, x + dx))
+            r[k].append(p + n * e)
+    return g.add(bandes(r, (clair, noir, noir), (0, -0.012, 0)))
 
 
 def tete():
     levre = lambda p: _dl(np.asarray(p, float)[None], _lev)[0]
 
-    def cerne(p):
+    def zone(p, n):
         t, d = td(p)
-        return 0.050 * (1 - math.hypot((t - 0.246) / 0.072, (d + 0.002) / 0.043)) if p.x > 0.05 else -0.01
+        if levre(p) < 0.0075 and t > 0.405:
+            return "noir"
+        if abs(p.x) < 0.0055 and t > 0.585 and d < -0.055:
+            return "fente"
+        if p.x > 0.04 and math.hypot((t - 0.246) / 0.082, d / 0.062) < 1:
+            return "orbite"
+        return "museau" if t - 0.4 * d > 0.44 else "face"
 
     def face(p, n):
         t, d = td(p)
-        if (levre(p) < 0.0055 and t > 0.405) or _fente(p) > 0:
+        z = zone(p, n)
+        if z == "noir":
             return NOIR
-        if cerne(p) > 0:
-            return mix(SABLE_S, CALE_S, 0.12)
-        c = mix(mix(SABLE, SABLE_S, 0.10 + 0.40 * _al(p, 6)), SABLE_C, 0.55 * pas(0.10, 0.90, n.z))
-        c = mix(c, NEZ, 0.85 * pas(0.30, 0.44, t))
-        c = mix(c, LEVRE, 0.75 * pas(0.47, 0.58, t - 0.5 * d) * pas(0.6, -0.1, n.z))
-        return mix(c, OMBRE, 0.35 * pas(-0.12, -0.22, d))
-    m = fini(crane(), 540, 0.0066, face, doux=0.5, nuance=0.13, regul=0.10,
-             limites=[lambda p: levre(p) - 0.0055, (cerne, 0.12, 0.018), (_fente, 0.12, 0.010)])
-    # quelques mèches courtes sur le crâne, entre les oreilles
+        c = mix(mix(SABLE, SABLE_S, 0.12 + 0.35 * _al(p, 6)), SABLE_C, 0.65 * pas(0.10, 0.90, n.z))
+        c = mix(c, NEZ, 0.85 * pas(0.30, 0.46, t))
+        c = mix(c, LEVRE, 0.60 * pas(0.47, 0.58, t - 0.5 * d) * pas(0.6, -0.1, n.z))
+        if z == "fente":
+            c = mix(LEVRE, OMBRE, 0.65)
+        if z == "orbite":
+            c = mix(c, SABLE_S, 0.45)
+        return mix(c, OMBRE, 0.55 * pas(-0.05, -0.65, n.z) * pas(-0.05, -0.12, d) * pas(0.60, 0.45, t))
     v = crane()
-    for x, t0, t1, d1 in ((0.0, 0.060, 0.190, 0.120), (0.030, 0.050, 0.160, 0.110), (-0.030, 0.050, 0.165, 0.110), (0.012, 0.030, 0.110, 0.115)):
-        m.add(crin(drape(v, H(t0, 0.09, x), H(t1, d1, x * 1.6), 0.012, 0.002), 0.052, (SABLE_S, SABLE), v, epais=0.16))
+    m = taille(v, 92, 0.0058, face, zone, nuance=0.12, compact=0.25, doux=0.85)
+    m.add(naseau(m).both())
+    m.add(ganache(face))
     return m
 
 
 def bouche():
     v = Volume()
-    v.chain([(H(0.190, -0.128, 0.026), 0.052), (H(0.330, -0.106, 0.024), 0.050), (H(0.440, -0.110, 0.018), 0.044), (H(0.535, -0.126, 0.014), 0.040)], k=0)
+    v.chain([(H(0.190, -0.128, 0.026), 0.052), (H(0.330, -0.114, 0.024), 0.052), (H(0.440, -0.114, 0.018), 0.045), (H(0.535, -0.126, 0.014), 0.040)], k=0)
     v.ell(H(0.540, -0.134), (0.047, 0.048, 0.038), k=0.02)                                                   # lèvre pendante
     v.tranche(lambda p: -_dl(p, _lej) - 0.003, k=0.003)
     lim = lambda p: _dl(np.asarray(p, float)[None], _lej)[0] - 0.0030 + 0.001
@@ -293,17 +422,51 @@ def bouche():
 
 
 def yeux():
-    dehors = [(0.0563, -0.0050), (0.0396, 0.0143), (0.0194, 0.0244), (-0.0035, 0.0260), (-0.0264, 0.0193), (-0.0493, 0.0050),
-              (-0.0317, -0.0176), (-0.0106, -0.0269), (0.0132, -0.0277), (0.0370, -0.0202)]
-    dedans = [(0.0430, -0.0050), (0.0300, 0.0070), (0.0150, 0.0135), (-0.0040, 0.0145), (-0.0220, 0.0110), (-0.0370, 0.0020),
-              (-0.0255, -0.0150), (-0.0095, -0.0235), (0.0110, -0.0245), (0.0290, -0.0175)]
-    return oeil_amande(0.0400, srgb("#6a4022"), srgb("#2c190e"), dehors, dedans, srgb("#1c1410"), reflet=0.17, pupille=0.58, galbe=4.5)
+    """Grand œil sombre sous une paupière lourde ; les cils font une visière noire. Repère de la pièce : x dehors, y avant, z haut."""
+    Y = np.linspace(-1, 1, 9)
+    ligne = lambda pts: [np.interp(Y, [q[0] for q in pts], [q[k] for q in pts]) for k in (1, 2)]
+    #                 place   y       z
+    pli = ligne([(-1, -0.070, 0.016), (-0.6, -0.046, 0.040), (0, 0.000, 0.052), (0.55, 0.040, 0.041), (1, 0.072, 0.010)])
+    cil = ligne([(-1, -0.068, 0.010), (-0.6, -0.040, 0.0155), (0, 0.000, 0.0180), (0.55, 0.036, 0.0130), (1, 0.068, 0.004)])
+    sous = ligne([(-1, -0.066, 0.008), (-0.6, -0.038, -0.018), (0, 0.004, -0.032), (0.55, 0.040, -0.021), (1, 0.066, 0.002)])
+    cerne = ligne([(-1, -0.068, 0.002), (-0.6, -0.046, -0.036), (0, 0.004, -0.057), (0.55, 0.045, -0.044), (1, 0.070, -0.006)])
+    X = lambda y, z: -2.4 * y * y - 1.5 * z * z
+    P = lambda l, x, dz=0.0, k=1.0: [np.array((X(y, z) + (x[i] if isinstance(x, list) else x), y * k, z + dz)) for i, (y, z) in enumerate(zip(*l))]
+    bosse = [0.004 + 0.009 * (1 - abs(y) ** 3) for y in Y]
+    milieu = [(np.asarray(pli[k]) * 0.45 + np.asarray(cil[k]) * 0.55) for k in (0, 1)]
+    noir, brun = srgb("#120d0b"), srgb("#8a6340")
+    # paupière haute, cils, fond, paupière basse, poche
+    g = bandes([P(pli, -0.010, 0.007), P(pli, -0.002), P(milieu, [b + 0.002 for b in bosse]), P(cil, bosse), P(cil, [b + 0.007 for b in bosse], -0.007, 1.04), P(cil, -0.001, -0.004)],
+               (OMBRE, mix(SABLE, SABLE_C, 0.4), mix(SABLE, SABLE_S, 0.35), noir, noir), (-0.012, 0, 0))
+    g.add(bandes([P(cil, -0.001, 0.0), P(sous, -0.001, -0.002)], (noir,), (-0.015, 0, 0)))
+    g.add(bandes([P(sous, -0.005, 0.0), P(sous, 0.0045), P(sous, 0.0055, -0.006, 1.02), P(cerne, -0.006)], (noir, noir, brun), (-0.012, 0, 0)))
+    # globe
+    R, cx, n = 0.036, -0.028, 14
+
+    def disque(a, k, col, dx=0.0, bord=None):
+        x, q = cx + R * k * math.cos(math.radians(a)) + dx, R * k * math.sin(math.radians(a))
+        r = [np.array((x, q * math.cos(2 * math.pi * j / n), q * math.sin(2 * math.pi * j / n) - 0.004)) for j in range(n)]
+        ids = [g.vert(q_, col) for q_ in r + [np.array((cx + R * k + dx, 0, -0.004)), np.array((x - 0.004, 0, -0.004))]]
+        for j in range(n):
+            bas_ = 0.5 - 0.5 * math.sin(2 * math.pi * (j + 0.5) / n)                                          # l'iris s'éclaire vers le bas
+            for c in (n, n + 1):
+                g.fc[len(g.f)] = mix(col, bord, bas_) if bord else col
+                g.face((ids[c], ids[j], ids[(j + 1) % n]), DUR)
+    disque(54, 1.00, srgb("#170f0b"), 0.0, srgb("#643b22"))
+    disque(27, 1.05, srgb("#0a0706"))
+    for y, z, r in ((-0.008, 0.0050, 0.0050), (0.011, -0.013, 0.0024)):
+        c = np.array((cx + R * 1.085, y, z - 0.002))
+        ids = [g.vert(c + q_, (0.8, 0.8, 0.74)) for q_ in ((0, r, 0), (0, 0, r), (0, -r, 0), (0, 0, -r), (-0.004, 0, 0))]
+        for t in ((0, 1, 2), (0, 2, 3), (0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)):
+            g.fc[len(g.f)] = (0.82, 0.80, 0.74)
+            g.face([ids[q_] for q_ in t], DUR)
+    return g
 
 
 def oreilles():
     b, e = H(0.075, 0.030, 0.080), H(0.020, 0.128, 0.120)
     prof = [(-0.25, 0.050, 0.030, 0.007), (0.0, 0.080, 0.046, 0.009), (0.25, 0.102, 0.046, 0.009), (0.52, 0.104, 0.036, 0.009), (0.78, 0.078, 0.022, 0.008), (0.93, 0.042, 0.010, 0.006), (1.0, 0.008, 0.003, 0.002)]
-    return feuille(b, e, (0.72, 0.68, -0.05), prof, mix(SABLE, SABLE_S, 0.35), mix(OMBRE, CALE_S, 0.5), SABLE_C, CALE_S)
+    return feuille(b, e, (0.72, 0.68, -0.05), prof, mix(SABLE, SABLE_S, 0.35), mix(SABLE_S, OMBRE, 0.55), SABLE_C, CALE_S)
 
 
 # ----------------------------------------------------------------------------- membres
