@@ -58,7 +58,20 @@ de la position**, sinon la soudure donne un damier.
 - `ou` renvoie une densité : zéro là où l'artwork montre des plans nus (flanc, cuisse, pattes).
 
 Pistes, non essayées : lion, `Pelage` droit très long en trois tons ; aigle, `plume` par rangs, rémiges à la main ;
-varan et dragon, `ecaille` couchée, `epais` faible ; bison, deux règles (bosse, dos) ; rhinocéros, pas de poil, des plis par `cut_chain`.
+bison, deux règles (bosse, dos).
+
+### Cuir, écailles, plaques (varan, dragon, rhinocéros, crocodile)
+
+- `filets(m)` : le jeu trace un trait clair sur les arêtes, sombre dans les plis. Pour l'écaille ; sur du cuir lisse
+  il fait « porcelaine fêlée » (le rhinocéros s'en passe).
+- `mosaique` + `nervures(groupes=…)` : petites écailles peintes, cernées. `pan` : écus dessinés point par point ;
+  `dragon.ecailles` les range en quinconce sur un membre, `dragon.plastron` fait les bandes du ventre, `epine` les crêtes.
+- `coque` : grande plaque en surplomb, posée sur la jonction d'un membre (épaulière du rhinocéros). Un relief taillé
+  dans la `Robe` à cet endroit est lissé par la soudure du jeu. `rhinoceros.ride` : pli de peau posé.
+- Une queue modelée enroulée se déroule d'elle-même en marche. Une langue se pose sur la tête, pas sur la mâchoire.
+- Ailes : nœuds `Aile_L` et `Aile_R` dans la pièce de dos ; ils battent seuls.
+- Os d'un membre de longueurs voisines (cuisse ≥ 60 % de la jambe) : sinon la patte ne se replie pas et le pied s'enfonce.
+- Caler les cotes : projeter les points relevés sur l'image avec la caméra de la planche fait gagner trois tours.
 
 ## 5. Contraintes du jeu
 
