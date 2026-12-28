@@ -33,16 +33,17 @@ public partial class ProceduralWalker
     /// <summary>Le pied s'est abattu sur la proie au lieu de la projeter.</summary>
     public bool Ecrase => Attack == AttackKind.Patte && !_rue;
 
-    /// <summary>Longueur utile de la patte (m) : une patte pliée sous un corps bas ne porte pas aussi loin qu'elle est longue.</summary>
-    float Jambe(FootState f) => Mathf.Min(f.Leg.RestDrop, 1.05f * RestHip(f.Leg));
+    /// <summary>Longueur utile de la patte au repos (m) : pliée sous un corps bas, elle ne porte pas aussi loin qu'elle est longue.</summary>
+    float _jambe = 0.5f;
 
     /// <summary>Du centre du corps à l'endroit où le pied s'abat.</summary>
-    float AllongePatte => Mathf.Max(0.35f, _feet.Max(f => f.HomeLocal.Z + (Frappeuses.GetValueOrDefault(Race(f.Leg)) ? 0.85f : 0.55f) * Jambe(f)));
+    float AllongePatte => Mathf.Max(0.35f, _feet.Max(f => f.HomeLocal.Z + (Frappeuses.GetValueOrDefault(Race(f.Leg)) ? 0.85f : 0.55f) * _jambe));
 
     /// <summary>Relève le dessous du corps, tranche par tranche : le pied levé passe dessous, jamais au travers.</summary>
     void MesureDessous()
     {
         _dessous.Clear(); if (_arme != AttackKind.Patte || !_c.Parts.TryGetValue(Slots.Corps, out var corps)) return;
+        _jambe = Mathf.Max(0.1f, _feet.Min(f => Mathf.Min(f.Leg.RestDrop, 1.05f * RestHip(f.Leg))));
         float cote = _feet.Max(f => Mathf.Abs(f.HomeLocal.X)) + 0.08f;
         var bas = new Dictionary<int, float>();
         foreach (var m in SeamFuser.OwnMeshes(corps))
@@ -73,7 +74,7 @@ public partial class ProceduralWalker
         _patteDe = _c.GlobalTransform.AffineInverse() * _patte.Pos; _planteP = false;
         _rue = Frappeuses.GetValueOrDefault(Race(_patte.Leg));
         // Un adversaire dressé se frappe au corps, pas à ses pieds.
-        if (_strikeAt is { } w) _rue |= (_c.GlobalTransform.AffineInverse() * w).Y > 0.5f * Jambe(_patte);
+        if (_strikeAt is { } w) _rue |= (_c.GlobalTransform.AffineInverse() * w).Y > 0.5f * _jambe;
     }
 
     /// <summary>Le pied qui frappe échappe à la foulée. Faux dès qu'elle peut le reprendre.</summary>
@@ -81,7 +82,7 @@ public partial class ProceduralWalker
     {
         if (f != _patte) return false;
         if (!Striking || _strikeT > (_rue ? Rappel : Tenue)) { _patte = null; Lift(f, _rue ? 0.30f : 0.24f); return true; }
-        float t = _strikeT, l = Jambe(f), cote = f.Leg.Mirror; var h = f.HomeLocal; var inv = xf.AffineInverse();
+        float t = _strikeT, l = _jambe, cote = f.Leg.Mirror; var h = f.HomeLocal; var inv = xf.AffineInverse();
         if (_planteP && !_rue) return true;      // planté sur la proie : il ne bouge plus dans le monde
         var haut = new Vector3(0.75f * h.X, 0.66f * l, h.Z + (_rue ? 0.26f : 0.16f) * l);
         var vise = _strikeAt is { } w ? inv * w : new Vector3(0.3f * h.X, _rue ? 0.80f * l : 0f, h.Z + (_rue ? 0.85f : 0.55f) * l);
