@@ -35,7 +35,7 @@ public sealed class Toile
             for (int i = 0; i < e.P.Length; i += 3)
             {
                 float cote = Mathf.Max(e.P[i].DistanceTo(e.P[i + 1]), Mathf.Max(e.P[i + 1].DistanceTo(e.P[i + 2]), e.P[i + 2].DistanceTo(e.P[i])));
-                int n = Mathf.Clamp(Mathf.CeilToInt(cote / maille), 1, 12); float code = debut * 16 + n; debut += Semis(n);
+                int n = Mathf.Clamp(Mathf.CeilToInt(cote / maille), 1, 15); float code = debut * 16 + n; debut += Semis(n);
                 for (int j = 0; j < 3; j++) e.Repos[4 * (i + j) + 3] = code;
             }
     }
@@ -112,10 +112,10 @@ public sealed class Toile
         var hanche = _pieces.Select(r => G.Membres.TryGetValue(r.Cle, out var m) ? G.Long(m[0], false).s : 0f).ToArray();
         Parallel.For(0, F.Length, k =>
         {
-            ref readonly var f = ref F[k]; int p = f.Piece; var r = _pieces[p]; float alea = f.A;
+            ref readonly var f = ref F[k]; int p = f.Piece; var r = _pieces[p]; float alea = f.A; var face = f.Face;
             void Un(int o)
             {
-                ref var l = ref _lieu[o]; l.Z = zone[p]; l.A = alea; float u = Mathf.Clamp((l.S - s0) / pas, 0, tranches - 1.001f); int i = (int)u; u -= i; float a = Mathf.Lerp(lo[i], lo[i + 1], u), b = Mathf.Lerp(hi[i], hi[i + 1], u);
+                ref var l = ref _lieu[o]; l.Z = zone[p]; l.A = alea; l.N = face; float u = Mathf.Clamp((l.S - s0) / pas, 0, tranches - 1.001f); int i = (int)u; u -= i; float a = Mathf.Lerp(lo[i], lo[i + 1], u), b = Mathf.Lerp(hi[i], hi[i + 1], u);
                 l.H = Mathf.Clamp((haut[o] - a) / Mathf.Max(b - a, 0.02f), 0, 1);
                 switch (l.Z)
                 {
@@ -231,12 +231,12 @@ public sealed class Toile
                     var q = _t._lieu[o].Q; byte t; float b = 1, w = 1;
                     if (cicatrice)
                     {
-                        float d = _d[o] + Tremble(q) * 0.8f, coeur = d - r * 0.45f; (t, b) = coeur > 0 ? ((byte)1, coeur) : d > 0 ? ((byte)2, Mathf.Min(d, -coeur)) : ((byte)0, -d); b /= f.Maille;
+                        float d = _d[o] - r * 0.28f + Tremble(q) * 1.5f, coeur = d - r * 0.24f; (t, b) = coeur > 0 ? ((byte)1, coeur) : d > 0 ? ((byte)2, Mathf.Min(d, -coeur)) : ((byte)0, -d); b /= f.Maille;
                     }
                     else if (C.Bord == Bord.Net) { float d = _d[o] + Tremble(q); t = (byte)(d > 0 ? 1 : 0); b = Mathf.Abs(d); if (C.Effet == Effet.Usure) Use(ref t, ref b, q, dos); b /= f.Maille; }
                     else
                     {
-                        float d = dm + Tremble(f.Centre) * 0.5f; w = C.Bord == Bord.Facettes ? (d > 0 ? 1 : 0) : Mathf.SmoothStep(0f, 1f, Mathf.Clamp(d / r * 1.15f + (f.A - 0.5f) * 0.34f, 0, 1)); t = (byte)(w > 0.02f ? 1 : 0);
+                        float d = dm + Tremble(f.Centre) * 0.5f; w = C.Bord == Bord.Facettes ? (d > 0 ? 1 : 0) : Mathf.SmoothStep(0f, 1f, Mathf.Clamp(d / r * 1.7f + (f.A - 0.5f) * 0.45f, 0, 1)); t = (byte)(w > 0.02f ? 1 : 0);
                         if (C.Effet == Effet.Usure) Use(ref t, ref b, f.Centre, dos); b = 1;
                     }
                     s.I[z] = o; s.N[z] = t; s.B[z] = Oct(b); s.O[z] = Oct(w);

@@ -157,9 +157,9 @@ void fragment() {
 	if (pt.a > 0.0) {
 		float nuance = 0.90 + 0.20 * corps.z;
 		if (matiere > 2.5) nuance *= mix(0.74, 1.12, COLOR.a) * (0.94 + 0.12 * corps.z);
-		vec3 pose = pt.rgb * nuance;
+		vec3 pose = pt.rgb * nuance * PIGMENT;
 		base = mix(base, pose, pt.a); col = mix(col, pose * mix(m, 1.0, 0.35), pt.a);
-		r = mix(r, 0.30, corps.y * pt.a); spec = mix(spec, 0.55, corps.y * pt.a);
+		r = mix(r, 0.44, corps.y * pt.a); spec = mix(spec, 0.5, corps.y * pt.a);
 	}
 	if (robe) {
 		if (UV2.y > 0.5) {
@@ -187,5 +187,5 @@ void fragment() {
 	ALBEDO = mix(col, pinceau.rgb, pinceau.a);
 	vec3 nw = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float bord = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0) * smoothstep(-0.2, 0.7, nw.y);
-	EMISSION = vec3(0.62, 0.70, 0.78) * bord * lisere + vec3(0.25, 0.85, 0.8) * highlight * 0.35 + pt.rgb * corps.x * pt.a * 1.5;
+	EMISSION = vec3(0.62, 0.70, 0.78) * bord * lisere + vec3(0.25, 0.85, 0.8) * highlight * 0.35 + pt.rgb * corps.x * pt.a * 0.85;
 }

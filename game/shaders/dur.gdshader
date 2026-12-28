@@ -15,8 +15,8 @@ void vertex() {
 void fragment() {
 	vec3 corps; vec4 t = toile_lit(code, coin, corps);
 	float relief = clamp(sqrt(dot(COLOR.rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.22), 0.55, 1.35);   // les stries de la corne restent lisibles
-	ALBEDO = mix(COLOR.rgb, t.rgb * relief, t.a);
-	ROUGHNESS = mix(0.55, 0.22, corps.y * t.a); SPECULAR = mix(0.4, 0.6, corps.y * t.a);
-	EMISSION = t.rgb * corps.x * t.a * 1.5;
+	ALBEDO = mix(COLOR.rgb, t.rgb * relief * PIGMENT, t.a);
+	ROUGHNESS = mix(0.55, 0.30, corps.y * t.a); SPECULAR = mix(0.4, 0.6, corps.y * t.a);
+	EMISSION = t.rgb * corps.x * t.a * 0.85;
 	vec4 k = toile_curseur(repos); ALBEDO = mix(ALBEDO, k.rgb, k.a);
 }

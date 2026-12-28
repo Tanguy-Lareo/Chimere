@@ -206,7 +206,8 @@ public partial class Builder
     Color Naturelle(in Toile.Facette f)
     {
         var c = f.Nature; if (f.Mat != Matieres.Corne && Creature.SkinMaterial.GetShaderParameter("naturel").AsSingle() < 0.5f) c = Blueprint.Tint.SrgbToLinear() * Mathf.Clamp(Mathf.Sqrt(c.Luminance / 0.28f), 0.35f, 1.5f);
-        c = c.LinearToSrgb(); return new Color(Mathf.Clamp(c.R, 0, 1), Mathf.Clamp(c.G, 0, 1), Mathf.Clamp(c.B, 0, 1));
+        c = (c / 0.72f).LinearToSrgb();   // PIGMENT, dans peinture.gdshaderinc : prélever puis poser redonne la même teinte
+        return new Color(Mathf.Clamp(c.R, 0, 1), Mathf.Clamp(c.G, 0, 1), Mathf.Clamp(c.B, 0, 1));
     }
 
     // ------------------------------------------------------------------ à chaque image

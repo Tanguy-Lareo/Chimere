@@ -23,6 +23,7 @@ public static class Motifs
         public float E;          // extrémité : 0 au tronc, 1 au bout des pattes, de la queue, des oreilles, du museau
         public Zone Z;
         public float A;          // aléa de la facette
+        public Vector3 N;        // sens de la facette
     }
 
     /// <summary>Mesures de la bête.</summary>
@@ -63,17 +64,17 @@ public static class Motifs
         return Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(C(0, 0, 0), C(1, 0, 0), u), Mathf.Lerp(C(0, 1, 0), C(1, 1, 0), u), v), Mathf.Lerp(Mathf.Lerp(C(0, 0, 1), C(1, 0, 1), u), Mathf.Lerp(C(0, 1, 1), C(1, 1, 1), u), v), w);
     }
 
-    /// <summary>Cellules : distances aux deux germes les plus proches (unité : la cellule) et numéro de la première.</summary>
-    static (float d1, float d2, uint id) Cellules(Vector3 p, int g)
+    /// <summary>Cellules : distances aux deux germes les plus proches (unité : la cellule) et numéro de la première, sens de la cloison qui les sépare.</summary>
+    static (float d1, float d2, uint id, Vector3 vers) Cellules(Vector3 p, int g)
     {
-        int x = Mathf.FloorToInt(p.X), y = Mathf.FloorToInt(p.Y), z = Mathf.FloorToInt(p.Z); float d1 = 9, d2 = 9; uint id = 0;
+        int x = Mathf.FloorToInt(p.X), y = Mathf.FloorToInt(p.Y), z = Mathf.FloorToInt(p.Z); float d1 = 9, d2 = 9; uint id = 0; Vector3 a = default, b = default;
         for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++)
         {
             uint h = H(x + i, y + j, z + k, g);
             var o = new Vector3(x + i + 0.5f + ((h & 1023) / 1023f - 0.5f) * 0.8f, y + j + 0.5f + ((h >> 10 & 1023) / 1023f - 0.5f) * 0.8f, z + k + 0.5f + ((h >> 20 & 1023) / 1023f - 0.5f) * 0.8f);
-            float d = o.DistanceSquaredTo(p); if (d < d1) { d2 = d1; d1 = d; id = h * 2654435761; } else if (d < d2) d2 = d;
+            float d = o.DistanceSquaredTo(p); if (d < d1) { d2 = d1; b = a; d1 = d; a = o; id = h * 2654435761; } else if (d < d2) { d2 = d; b = o; }
         }
-        return (Mathf.Sqrt(d1), Mathf.Sqrt(d2), id ^ id >> 15);
+        return (Mathf.Sqrt(d1), Mathf.Sqrt(d2), id ^ id >> 15, (b - a).Normalized());
     }
 
     static float Pas(float a, float b, float x) { x = Mathf.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
@@ -115,7 +116,7 @@ public static class Motifs
                 // Vers la tête et le bas des pattes, les rosettes se ferment en taches pleines et plus serrées.
                 float plein = ros ? Mathf.Max(Pas(0.30f, 0.62f, p.Z == Zone.Membre ? p.L : 0f), p.Z is Zone.Tete or Zone.Detail ? 1f : 0f) : 1f;
                 var v = q / pas; v += 0.22f * new Vector3(Bruit(v * 2.1f, g + 5) - 0.5f, Bruit(v * 2.1f, g + 6) - 0.5f, Bruit(v * 2.1f, g + 7) - 0.5f);
-                var (d1, d2, id) = Cellules(v, g + 8); float a = F(id), k = c.Etendue > 0.98f ? 1f : Pas(bas - 0.25f, bas + 0.10f, p.H + (a - 0.5f) * 0.2f);
+                var (d1, d2, id, _) = Cellules(v, g + 8); float a = F(id), k = c.Etendue > 0.98f ? 1f : Pas(bas - 0.25f, bas + 0.10f, p.H + (a - 0.5f) * 0.2f);
                 float r = (ros ? 0.47f : Mathf.Lerp(0.20f, 0.46f, c.Densite) * (0.55f + 0.75f * a)) * Mathf.Lerp(1f, ros ? 0.62f : 1f, plein) * k;
                 float libre = (d2 - d1) * 0.5f - 0.05f;   // deux taches voisines ne se touchent jamais
                 float dehors = Mathf.Min(r - d1, libre); if (k <= 0.02f || dehors <= 0) return (0, Mathf.Max(-dehors, 0.01f) * pas, 1);
@@ -142,13 +143,13 @@ public static class Motifs
             {
                 bool gir = c.Motif == Motif.Girafe; float pas = dos * Mathf.Lerp(0.13f, 0.42f, c.Taille);
                 var v = q / pas; if (!gir) v += 0.35f * new Vector3(Bruit(v * 2.7f, g + 5) - 0.5f, Bruit(v * 2.7f, g + 6) - 0.5f, Bruit(v * 2.7f, g + 7) - 0.5f);
-                var (d1, d2, id) = Cellules(v, g + 13); float bordure = (d2 - d1) * 0.5f, k = c.Etendue > 0.98f ? 1f : Pas(bas - 0.25f, bas + 0.10f, p.H);
+                var (d1, d2, _, vers) = Cellules(v, g + 13); float bordure = (d2 - d1) * 0.5f, k = c.Etendue > 0.98f ? 1f : Pas(bas - 0.25f, bas + 0.10f, p.H);
                 if (gir)
                 {
                     float joint = Mathf.Lerp(0.17f, 0.035f, c.Densite) * (0.8f + 0.4f * Bruit(v * 2.4f, g + 14)) + 0.22f * Pas(0.55f, 0.95f, p.Z == Zone.Membre ? p.L : 0) + 0.4f * (1 - k), f = (bordure - joint) * pas;
                     return f > 0 ? ((byte)1, f, 1) : (c.Deux ? (byte)2 : (byte)0, -f, 1);
                 }
-                float l = Mathf.Lerp(0.012f, 0.085f, c.Densite) * Pas(0.30f, 0.55f, Bruit(v * 0.9f, g + 15)) * (0.6f + 0.9f * Bruit(v * 4f, g + 16)) * k, fi = (l - bordure) * pas;
+                float l = Mathf.Lerp(0.012f, 0.085f, c.Densite) * Pas(0.30f, 0.55f, Bruit(v * 0.9f, g + 15)) * (0.6f + 0.9f * Bruit(v * 4f, g + 16)) * k * Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow(vers.Dot(p.N), 2)))   /* une cloison couchée sous la peau n'y fait pas une flaque */, fi = (l - bordure) * pas;
                 return fi > 0 ? ((byte)1, fi, 1) : ((byte)0, -fi, 1);
             }
             case Motif.Ecailles:

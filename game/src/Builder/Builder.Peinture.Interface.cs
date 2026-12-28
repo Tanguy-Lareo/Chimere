@@ -17,7 +17,7 @@ public partial class Builder
     Control _statsBox, _peintBox, _piecesContenu; VBoxContainer _couchesBox, _listeCouches, _reglageBox;
     readonly Dictionary<string, BoutonOutil> _outils = new();
     readonly List<Action> _rafraichit = new();   // remet chaque réglage à sa valeur
-    Control _blocBrosse, _blocCible, _blocMotifs, _blocBordEtc; Button _pastille1, _pastille2; Label _nomTeinte1, _nomTeinte2, _titreReglage; Button _secondeOption;
+    Control _blocBrosse, _blocCible, _blocMotifs, _blocBordEtc; Button _pastille1, _pastille2; Label _nomTeinte1, _nomTeinte2, _titreReglage; BoutonOutil _secondeOption;
     ChoixTeinte _choix; string _signatureCouches; readonly Dictionary<Motif, Button> _tuiles = new();
 
     // ------------------------------------------------------------------ petits assemblages
@@ -110,8 +110,8 @@ public partial class Builder
             v.AddChild(l); v.AddChild(b); teintes.AddChild(v); return (b, l);
         }
         (_pastille1, _nomTeinte1) = Grande(false); (_pastille2, _nomTeinte2) = Grande(true);
-        _secondeOption = new CheckBox { TooltipText = "Seconde teinte facultative", FocusMode = Control.FocusModeEnum.None, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd }; foreach (var e in new[] { "normal", "hover", "pressed", "hover_pressed" }) _secondeOption.AddThemeStyleboxOverride(e, new StyleBoxEmpty()); teintes.AddChild(_secondeOption);
-        ((CheckBox)_secondeOption).Toggled += on => { _deux = on; if (!on) _secondeActive = false; RegleCouche("deux", c => { c.Deux = on; c.C2 = _c2; }); RefreshPeinture(); };
+        _secondeOption = new BoutonOutil { TooltipText = "Seconde teinte facultative : l'employer, ou laisser voir la robe", ToggleMode = true, FocusMode = Control.FocusModeEnum.None, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd, CustomMinimumSize = new Vector2(30, 28) }; Serre(_secondeOption, 2, 2); teintes.AddChild(_secondeOption);
+        _secondeOption.Toggled += on => { _deux = on; if (!on) _secondeActive = false; RegleCouche("deux", c => { c.Deux = on; c.C2 = _c2; }); RefreshPeinture(); };
         var nuances = new GridContainer { Columns = 8 }; nuances.AddThemeConstantOverride("h_separation", 4); nuances.AddThemeConstantOverride("v_separation", 4); box.AddChild(nuances);
         foreach (var c in RobesPretes.Nuancier) { var b = new Button { CustomMinimumSize = new Vector2(33, 22), FocusMode = Control.FocusModeEnum.None, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; Peins(b, c, false); b.Pressed += () => ChoisitTeinte(c, _secondeActive); nuances.AddChild(b); }
         _choix = new ChoixTeinte { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; _choix.Change += c => ChoisitTeinte(c, _secondeActive); box.AddChild(_choix);
@@ -185,7 +185,7 @@ public partial class Builder
         if (_effet == Effet.Cicatrice && OutilChoisi != Outil.Pinceau) _effet = Effet.Mat;
         var choisie = CoucheChoisie; var f = (choisie?.Outil ?? OutilChoisi) == Outil.Motif ? Motifs.De(choisie?.Motif ?? _motif) : null; foreach (var (m, b) in _tuiles) b.SetPressedNoSignal(motif && m == (choisie?.Motif ?? _motif) && (choisie != null || _unePiece));
         bool seconde = f?.Teinte2 != null, active = seconde && (_deux || !f.Facultative); if (!seconde) _secondeActive = false; _nomTeinte1.Text = f?.Teinte1 ?? "Teinte"; _nomTeinte2.Text = f?.Teinte2 ?? "";
-        _pastille2.GetParent<Control>().Visible = seconde; _pastille2.Modulate = active ? Colors.White : new Color(1, 1, 1, 0.25f); _secondeOption.Visible = seconde && f.Facultative; _secondeOption.SetPressedNoSignal(_deux);
+        _pastille2.GetParent<Control>().Visible = seconde; _pastille2.Modulate = active ? Colors.White : new Color(1, 1, 1, 0.25f); _secondeOption.Visible = seconde && f.Facultative; _secondeOption.SetPressedNoSignal(_deux); _secondeOption.Dessin = _deux ? "oeil" : "ferme"; _secondeOption.QueueRedraw();
         Peins(_pastille1, _c1, !_secondeActive); Peins(_pastille2, _c2, _secondeActive); _choix.Teinte = _secondeActive ? _c2 : _c1;
         _reglageBox.Visible = choisie != null; if (choisie != null) _titreReglage.Text = NomCouche(choisie, 1);
         foreach (var r in _rafraichit) r(); RefreshCouches();

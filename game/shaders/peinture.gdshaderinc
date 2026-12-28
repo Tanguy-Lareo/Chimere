@@ -8,6 +8,9 @@ uniform vec4 curseur = vec4(0.0);
 uniform vec4 curseur_teinte : source_color = vec4(0.0);
 uniform bool curseur_double = false;
 
+// Sous la lumière du jeu, une teinte posée paraît plus claire que dans le nuancier : on la retient d'autant (repris dans Builder.Peinture.cs).
+const float PIGMENT = 0.72;
+
 ivec2 toile_case(int i) { return ivec2(i & 1023, i >> 10); }
 float parent(vec4 a, vec4 b) { vec4 d = abs(a - b); return max(max(d.r, d.g), max(d.b, d.a)) < 0.02 ? 1.0 : 0.0; }
 

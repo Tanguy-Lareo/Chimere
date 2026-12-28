@@ -40,7 +40,20 @@ public static class EssaiPeinture
     public static async Task Atelier(Builder b)
     {
         try { await Joue(b); } catch (Exception e) { V("sans erreur", false, e.ToString()); }
-        GD.Print($"[peinture] {(_mal == 0 ? "tout est bon" : $"{_mal} échec(s)")}"); b.GetTree().Quit(_mal == 0 ? 0 : 1);
+        GD.Print($"[peinture] {(_mal == 0 ? "tout est bon" : $"{_mal} échec(s)")}"); var arbre = b.GetTree();
+        if (Vues != null) try { await DansLeMonde(b, arbre); } catch (Exception e) { V("vue du monde", false, e.ToString()); }
+        arbre.Quit(_mal == 0 ? 0 : 1);
+    }
+
+    /// <summary>La bête peinte, sur l'île d'essai : la peinture entre dans le monde sans rien y changer.</summary>
+    static async Task DansLeMonde(Builder b, SceneTree arbre)
+    {
+        b.SetBlueprint(Exemples.Get("cerf+tete:bison+pattes:loup")); b.Blueprint.Peinture.Couches.AddRange(RobesPretes.Get("Tigre")); RenderingServer.RenderLoopEnabled = false; b.Explore();
+        World.Monde m = null; for (int i = 0; i < 1500 && m?.Joueur == null; i++) { await arbre.ToSignal(arbre, SceneTree.SignalName.ProcessFrame); m = arbre.CurrentScene as World.Monde; }
+        for (int i = 0; i < 40; i++) await arbre.ToSignal(arbre, SceneTree.SignalName.ProcessFrame);
+        m.Cam.Lacet = m.Joueur.Rotation.Y + 1.1f; m.Cam.Tangage = 0.12f; for (int i = 0; i < 20; i++) await arbre.ToSignal(arbre, SceneTree.SignalName.ProcessFrame);
+        RenderingServer.RenderLoopEnabled = true; for (int i = 0; i < 3; i++) await arbre.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); arbre.Root.GetTexture().GetImage().SavePng($"{Vues}/9-monde.png");
+        V("peinte dans le monde", !m.Joueur.Bete.Blueprint.Peinture.Vide && m.Joueur.Bete.SkinMaterial.GetShaderParameter("peint").AsBool());
     }
 
     static async Task Joue(Builder b)
