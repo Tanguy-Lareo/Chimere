@@ -52,7 +52,7 @@ public static class Recette
         var mal = new List<string>(); void V(bool ok, string m) { if (!ok) mal.Add(m); }
         var parts = Parts(p, out float mer);
         foreach (var z in Biomes.Terres) V(parts[(int)z] > 0.004f, $"{Biomes.Nom(z)} presque absent ({parts[(int)z] * 100:0.0} %)");
-        Speciaux(p, V);
+        Speciaux(p, V); RecetteFonds.Controle(p, V);
         float voulu = Mathf.Lerp(0.04f, 0.72f, p.Param.Eau);
         V(Mathf.Abs(mer - voulu) < 0.2f, $"mer {mer:0.00} pour {voulu:0.00} demandé");
 
@@ -73,7 +73,7 @@ public static class Recette
             bas = Mathf.Min(bas, h); haut = Mathf.Max(haut, h);
             for (int k = 0; k < 2; k++) saut = Mathf.Max(saut, Mathf.Abs(p.Altitude((d * p.Rayon + (k == 0 ? b.X : b.Z) * 0.05f).Normalized()) - h));
         }
-        V(saut < 0.35f, $"marche de {saut:0.00} m en 5 cm"); V(bas > -30 && haut < 130, $"altitudes de {bas:0} à {haut:0} m");
+        V(saut < 0.35f, $"marche de {saut:0.00} m en 5 cm"); V(bas > -95 && haut < 130, $"altitudes de {bas:0} à {haut:0} m");
         // Lieux : variés, à terre, sur un sol aplani, atteignables à pied depuis leur sentier.
         V(p.Lieux.Count >= p.Regions.Count * 0.55f, $"{p.Lieux.Count} lieux pour {p.Regions.Count} régions");
         V(p.Lieux.Select(l => l.Genre).Distinct().Count() >= Math.Min(9, p.Lieux.Count), "genres de lieux trop peu variés");

@@ -116,6 +116,7 @@ public partial class Planete
         _teinteFlore = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.5f; _teinteCiel = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.28f;
         for (int i = 0; i < Biomes.Nb; i++) Climats[i] = TeinteClimat(Biomes.Tous[i].Climat);
         Continents(); PlaceRegions(r); Relie(); ChoisitDepart(); PlaceSpeciaux(); if (complet) PlaceLieux();
+        PlaceFonds();
     }
 
     // ---------- Couleurs de la planète ----------
@@ -155,6 +156,7 @@ public partial class Planete
         for (int i = 0; i < v.Length; i++) v[i] = Continent(Fibonacci(i, v.Length));
         Array.Sort(v);
         _seuil = v[Mathf.Clamp((int)(v.Length * Mathf.Lerp(0.04f, 0.72f, Param.Eau)), 0, v.Length - 1)];
+        _creux = v[v.Length / 100];
     }
 
     /// <summary>Submersion par la mer : 0 à l'intérieur des terres, 1 au large.</summary>
@@ -338,7 +340,7 @@ public partial class Planete
                 float bord = Bruit.Lisse(Min, 0.25f, w[(int)Zone.Feu]);
                 foreach (var v in c.Volcans) { float x2 = Cone(v, d, out float abri) * bord; abri *= bord; if (abri <= 0 && x2 <= 0) continue; h = Mathf.Lerp(h, v.Plaine, abri); mer *= 1 - abri; cone += x2; }
             }
-        return cone + (mer < 0.001f ? h : Mathf.Lerp(h, -11f - 9f * Bruit.Fbm(p / 70f, 2, g + 121), mer));
+        return cone + (mer < 0.001f && lagon < 0.01f ? h : FondMarin(d, p, Mathf.Lerp(h, -11f - 9f * Bruit.Fbm(p / 70f, 2, g + 121), mer), mer, lagon));
     }
 
     // ---------- Lieux ----------
@@ -547,6 +549,7 @@ public partial class Planete
         float clair = Mathf.Max(lagon, Bruit.Lisse(0.02f, 0.12f, mer) * 0.8f);
         col = col.Lerp(Vase * (1f - 0.55f * w[(int)Zone.Marais]), Bruit.Lisse(0.15f, -0.6f, alt) * (1f - clair));
         if (special > 0.05f) col = CouleurSpeciale(col, d, n1);
+        if (alt < -1.2f && (mer > 0.2f || lagon > 0.2f)) col = CouleurFond(col, d, alt, plat, n1, mer, lagon);
         col = Facettes.Nuance(col, nuance); col.A = 1;
         // Sol vitrifié du cristal, plaques fondues par la foudre.
         if (special > 0.05f) col.A = 1f - 0.45f * w[(int)Zone.Cristal] - 0.2f * w[(int)Zone.Foudre] * Bruit.Lisse(0.50f, 0.8f, Bruit.Perlin(p / 11f, _g + 171) * 0.5f + 0.5f);
