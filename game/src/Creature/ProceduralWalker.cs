@@ -47,6 +47,9 @@ public partial class ProceduralWalker : Node
         }
     }
 
+    /// <summary>Un pied se pose (point, membre avant ?, allure en m/s) : pour le bruit des pas.</summary>
+    public event System.Action<Vector3, bool, float> PiedPose;
+
     class FootState
     {
         public LegRig Leg;
@@ -339,7 +342,7 @@ public partial class ProceduralWalker : Node
                 f.Pos = p;
                 if (f.T >= 1f)
                 {
-                    f.Stepping = false; f.Pos = f.To;
+                    f.Stepping = false; f.Pos = f.To; PiedPose?.Invoke(f.To, f.Leg.Front, Velocity.Length());
                     // Le pied épouse la pente sous lui.
                     var fwd = xf.Basis.Z * 0.09f;
                     f.Slope = Mathf.Clamp(Mathf.Atan2(Ground(p - fwd, xf.Origin.Y).Y - Ground(p + fwd, xf.Origin.Y).Y, 0.18f), -0.45f, 0.45f);

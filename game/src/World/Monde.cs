@@ -103,6 +103,7 @@ public partial class Monde : Node3D
         Hud.Monde(Globe?.P.Param.Nom);
         if (Joueur.Aisance >= 0.5f) Hud.AideVol(Joueur.Aisance >= 1f); else if (Joueur.Aquatique) Hud.AideNage();
         if (Globe != null && _survie && Session.Lignee != null) { Aventure = new Aventure { Name = "Aventure" }; AddChild(Aventure); Aventure.Prepare(this, Session.Lignee); }
+        AddChild(new Son.SonsMonde(this));
         Hud.Reprendre += () => Pause(false);
         Hud.AutreMonde += () => { GetTree().Paused = false; GetTree().ChangeSceneToFile("res://scenes/Generateur.tscn"); };
         Hud.Quitter += () => GetTree().Quit();
@@ -141,7 +142,7 @@ public partial class Monde : Node3D
     void Roule(float dt)
     {
         if (Globe == null) return;
-        if (Globe.Ramene(Joueur.GlobalPosition) is { } t) { Joueur.Rebase(t); Cam.Rebase(t); Faune?.Rebase(t); Sauvages?.Rebase(t); }
+        if (Globe.Ramene(Joueur.GlobalPosition) is { } t) { Joueur.Rebase(t); Cam.Rebase(t); Faune?.Rebase(t); Sauvages?.Rebase(t); Son.Sons.Moi?.Rebase(t); }
         Globe.Suit(dt);
     }
 

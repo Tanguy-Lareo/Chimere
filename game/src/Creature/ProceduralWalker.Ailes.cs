@@ -10,6 +10,8 @@ namespace Chimere.Creatures;
 public partial class ProceduralWalker
 {
     float _wingAir, _wingBeat, _wingFly, _wingPush;
+    /// <summary>Phase du battement et part d'effort des ailes, pour caler leur bruit.</summary>
+    public float Battement => _wingBeat; public float Poussee => _wingPush;
     float _wingPli, _etire = -1f, _etireDans = 6f, _dive;
     bool _aBouge, _eventail;
 
