@@ -1,0 +1,94 @@
+using System.Linq;
+using Godot;
+
+namespace Chimere.Creatures;
+
+/// <summary>
+/// Ailes : pliées contre le flanc quand la bête marche ou broute, ouvertes par gestes (étirement, menace), étendues en vol.
+/// En vol, l'abattée se fait aile tendue et la remontée poignet plié ; les pointes suivent avec retard.
+/// </summary>
+public partial class ProceduralWalker
+{
+    float _wingAir, _wingBeat, _wingFly, _wingPush;
+    float _wingPli, _etire = -1f, _etireDans = 6f, _dive;
+    bool _aBouge, _eventail;
+
+    void PrepareAiles()
+    {
+        _wingPli = 0; _aBouge = false;
+        // Un oiseau est dressé à terre ; en vol, son dos se couche à l'horizontale.
+        _dive = _c.Wings.Count > 0 ? Mathf.Clamp((Ailes.Pente(_c) - 0.30f) * 1.0f, 0f, 0.75f) : 0f;
+        // Queue de plumes : large et plate, elle s'ouvre en éventail.
+        _eventail = false;
+        if (_c.Wings.Count > 0 && _c.TailSegments.Count > 1 && _c.TailSegments[1] is MeshInstance3D { Mesh: not null } m)
+        {
+            var b = m.GetAabb().Size;
+            _eventail = b.X > 0.8f * new Vector2(b.Y, b.Z).Length();
+        }
+    }
+
+    /// <summary>Déploie les ailes un instant : étirement ou intimidation.</summary>
+    public void Etire() { if (_etire < 0f) { _aBouge = true; _etire = 0f; } }
+
+    /// <summary>Tangage de vol ajouté au tronc (rad).</summary>
+    float Couche => _dive * _wingFly;
+
+    void UpdateWings(float dt, float speed)
+    {
+        if (_c.Wings.Count == 0) return;
+        float run = Mathf.Clamp(speed / 5f, 0, 1);
+        _wingAir = Mathf.Lerp(_wingAir, Airborne ? 1f : 0f, 1 - Mathf.Exp(-7f * dt));
+        _wingFly = Mathf.Lerp(_wingFly, Flying ? 1f : 0f, 1 - Mathf.Exp(-(Flying ? 9f : 5f) * dt));
+        _wingPush = Mathf.Lerp(_wingPush, Flying ? Flap : 0f, 1 - Mathf.Exp(-5f * dt));
+        // Une grande bête bat lentement ; en plané, un simple frisson. Le coup d'aile d'un rapace est lourd.
+        float bat = 7.6f / Mathf.Sqrt(Mathf.Max(0.55f, _c.BodyLength));
+        _wingBeat += dt * Mathf.Lerp(Mathf.Lerp(1.1f + 3f * run, 12f, _wingAir), Mathf.Lerp(1.4f, bat, _wingPush), _wingFly);
+
+        // Tant qu'elle n'a pas bougé (vitrine, atelier), la bête garde la pose du modèle.
+        bool mange = _reachHold > 0;
+        if (speed > 0.25f || mange || Swimming || Airborne || Striking) _aBouge = true;
+        bool calme = !Airborne && !Swimming && !mange && !Striking && speed < 0.2f && _aBouge;
+        if (_etire >= 0f) { _etire += dt / 3.4f; if (_etire >= 1f || !calme) { _etire = -1f; _etireDans = _rng.RandfRange(9f, 26f); } }
+        else if (calme && (_etireDans -= dt) <= 0f) _etire = 0f;
+        float geste = _etire < 0f ? 0f : Mathf.SmoothStep(0f, 0.25f, _etire) * (1f - Mathf.SmoothStep(0.72f, 1f, _etire));
+        float voulu = !_aBouge || Airborne ? 0f : Striking ? 0.25f : 1f - geste;
+        _wingPli = Mathf.Lerp(_wingPli, voulu, 1 - Mathf.Exp(-(Airborne ? 11f : Striking ? 9f : voulu > _wingPli ? 5f : 4f) * dt));
+        float pli = Mathf.SmoothStep(0f, 1f, _wingPli);
+
+        // Repos : l'aile respire. Saut sans vol : elle bat à demi ouverte.
+        float lift = Mathf.Sin(_wingBeat) * Mathf.Lerp(0.030f + 0.025f * run, 0.42f, _wingAir) - 0.10f * _wingAir + 0.30f * geste;
+        // L'abattée est plus lente et plus ample que la remontée. « descend » : 1 pendant l'abattée.
+        float ph = _wingBeat, b = Mathf.Sin(ph - 0.30f * Mathf.Cos(ph)), db = Mathf.Cos(ph - 0.30f * Mathf.Cos(ph));
+        float descend = Mathf.SmoothStep(-0.35f, 0.45f, -db), force = _wingPush;
+        float leve = 0.07f + b * Mathf.Lerp(0.025f, 0.70f, force) + 0.14f * force;
+        float vrille = Mathf.Lerp(0f, -0.20f * db, force);                      // l'aile mord l'air en descendant
+        float ouvre = Mathf.Lerp(0.40f, Mathf.Lerp(-0.22f, 0.46f, descend), force);   // poignet : tendu à l'abattée, plié à la remontée
+        float flechit = Mathf.Lerp(0.09f + 0.02f * Mathf.Sin(_time * 2.3f), Mathf.Lerp(-0.42f, 0.34f, descend), force);
+        float recule = Mathf.Lerp(0f, 0.22f * (1f - descend), force);           // à la remontée, le bras se rapproche du corps
+        float serre = Mathf.Lerp(1f, Mathf.Lerp(0.80f, 1f, descend), force);
+        var tronc = new Basis(Vector3.Right, -(_pitch + _lifePitch) * 0.9f);    // l'aile reste à plat même si le tronc est cabré
+        foreach (var a in _c.Wings)
+        {
+            float s = a.Cote;
+            var pose = new Quaternion(Vector3.Back, s * lift) * a.Repos;
+            var ouverte = (tronc * new Basis(Vector3.Back, s * leve) * new Basis(Vector3.Up, s * recule) * new Basis(Vector3.Right, vrille)).GetRotationQuaternion() * a.Vol;
+            var pliee = new Quaternion(Vector3.Back, s * 0.35f * Mathf.Sin(_wingBeat) * 0.05f) * a.Pli;
+            var q = pose.Slerp(pliee, pli).Slerp(ouverte, _wingFly);
+            float large = Mathf.Lerp(Mathf.Lerp(1f, a.Serre, pli), 1f, _wingFly);
+            a.Node.Transform = new Transform3D(new Basis(q) * Basis.FromScale(new Vector3(large, 1, 1)), a.Origine + a.Ecart * pli * (1 - _wingFly));
+            if (a.Main == null) continue;
+            // Main : dans le repère du bras, dont on défait le resserrement pour ne pas la cisailler.
+            float ferme = Mathf.Lerp(-Ailes.FermeMain * pli + 0.25f * geste, ouvre, _wingFly);
+            float bout = Mathf.Lerp(0.10f * Mathf.Sin(_wingBeat - 1f) * _wingAir, flechit, _wingFly);
+            float largeMain = Mathf.Lerp(Mathf.Lerp(1f, Ailes.SerreMain, pli), serre, _wingFly);
+            // Flexion autour de l'axe des plumes : positive, la pointe monte (l'air la pousse).
+            var h = new Basis(Vector3.Up, s * bout) * new Basis(Vector3.Back, s * ferme) * Basis.FromScale(new Vector3(largeMain, 1, 1));
+            a.Main.Basis = Basis.FromScale(new Vector3(1f / large, 1, 1)) * h;
+        }
+        if (!_eventail) return;
+        // Queue : serrée à terre, ouverte en vol, davantage quand la bête freine ou tourne.
+        float ev = Mathf.Lerp(Mathf.Lerp(1f, 0.72f, pli), 1.55f + 0.25f * (1f - _wingPush), _wingFly);
+        var seg = _c.TailSegments[1];
+        seg.Basis = seg.Basis.Orthonormalized() * Basis.FromScale(new Vector3(ev, 1, 1));
+    }
+}

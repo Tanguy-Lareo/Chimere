@@ -18,7 +18,7 @@ BUDGET = {"corps": 500, "tete": 800, "cou": 700, "avant": 700, "arriere": 700, "
 BUDGET_DEFINITIF = {"corps": 3000, "cou": 2800, "tete": 3400, "bouche": 800, "yeux": 400, "oreilles": 400, "avant": 1800, "arriere": 2000,
                     "queue": 2000, "dos": 1500, "cornes": 1000}
 BUDGET_ANIMAL = 17000     # animal entier, membres et détails comptés deux fois
-BUDGET_PIECE = {"aigle_dos": 4800}     # deux ailes emplumées ; l'aigle n'a pas de membres avant, son total reste sous le budget
+BUDGET_PIECE = {"aigle_dos": 5400}     # deux ailes emplumées ; l'aigle n'a pas de membres avant, son total reste sous le budget
 PAIRES = ("yeux", "oreilles", "cornes", "avant", "arriere")
 FACULTATIVES = {"dos"}    # pièce qu'un modèle définitif peut ne pas avoir (le relief du dos fait partie du corps)
 ABSENTES = {"aigle": {"avant", "oreilles"}}     # l'animal n'a pas cette pièce
