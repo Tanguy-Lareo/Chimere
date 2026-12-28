@@ -148,6 +148,9 @@ public partial class Sons : Node
 
     void Note(string nom) { Joues++; Compte[nom] = Compte.GetValueOrDefault(nom) + 1; Journal.Enqueue(nom); if (Journal.Count > 400) Journal.Dequeue(); }
 
+    /// <summary>Sons du monde en train de jouer.</summary>
+    public int Actifs { get { int k = 0; foreach (var l in _l3) if (l.N.Playing) k++; return k; } }
+
     /// <summary>Tait les sons du monde (changement de scène).</summary>
     public void Silence() { foreach (var l in _l3) { l.N.Stop(); l.Suit = null; } Immerge(0); }
 
@@ -168,5 +171,7 @@ public partial class Sons : Node
     {
         foreach (var l in _l3) { l.N.Stop(); l.N.Stream = null; } foreach (var (n, _) in _l2) { n.Stop(); n.Stream = null; }
         _variantes.Clear(); Greffe.Vide(); Moi = null;
+        // Les sons décodés vivent côté C# : on les rend avant que le moteur ne compte ce qui reste.
+        GC.Collect(); GC.WaitForPendingFinalizers();
     }
 }

@@ -1,12 +1,12 @@
 """
 Bruits du corps : pas, souffle, bouche, coups, ailes, eau.
 
-Un pas = la semelle (sabot, patte, griffe, pied) sur le sol (herbe, sable, neige, roche, boue, eau). Le poids s'ajoute en
+Un pas = la semelle (sabot, patte, griffe, pied, ventouse) sur le sol (herbe, sable, neige, roche, boue, eau). Le poids s'ajoute en
 jeu : le pas est transposé, et un coup sourd (« lourd ») le double chez les grosses bêtes.
 """
 from noyau import *
 
-SEMELLES = ("sabot", "patte", "griffe", "pied")
+SEMELLES = ("sabot", "patte", "griffe", "pied", "ventouse")
 SOLS = ("herbe", "sable", "neige", "roche", "boue", "eau")
 
 
@@ -90,7 +90,35 @@ def gerbe(rng, d, force):
 DURETE = dict(herbe=.12, sable=.05, neige=.10, roche=1., boue=.0, eau=.08)
 
 
+def ventouse(rng, h=1., douce=1.):
+    """Une ventouse lâche : la peau se tend, puis l'air rentre d'un coup sous le bourrelet."""
+    n = int(.05 * SR)
+    t = np.arange(n) / SR
+    f = rng.uniform(340, 760) * h
+    x = np.sin(2 * np.pi * (f * t + f * 5 * t * t)) * np.exp(-t / rng.uniform(.005, .010)) * attaque(n, .0015)
+    return x + .35 * douce * balaye(blanc(rng, n), f * 2.6, 3, "bande") * np.exp(-t / .004)
+
+
+def bras(rng, sol):
+    """Un bras souple se pose, colle, et se décolle ventouse après ventouse. Pas de choc : de la peau mouillée."""
+    n = int(rng.uniform(.42, .56) * SR)
+    y = .55 * souffle_grave(rng, n, 180, .035) + .35 * modes(rng, n, [88, 150], [.03, .02], [1, .5])
+    # La peau glisse et s'étale.
+    y += .8 * balaye(blanc(rng, n), courbe([(0, 420), (.3, 900), (1, 380)], n), 2.2, "bande") * courbe([(0, 0), (.12, .8), (.35, .35), (.7, .5), (1, 0)], n) * (1 + .5 * lent(rng, n, 26))
+    # Le décollement court le long du bras : les grosses d'abord, les petites ensuite.
+    k = int(rng.integers(5, 11) * dict(roche=1.3, neige=.7, sable=.5, eau=.6).get(sol, 1.))
+    t0, d = rng.uniform(.12, .20), rng.uniform(.16, .26)
+    for i in range(k):
+        u = i / max(1, k - 1)
+        pose(y, ventouse(rng, .8 + .8 * u), (t0 + d * u ** .8 + rng.uniform(-.008, .008)) * SR, rng.uniform(.25, .8) * (1 - .45 * u))
+    return y
+
+
 def pas(rng, semelle, sol):
+    if semelle == "ventouse":
+        m = matiere(rng, sol)
+        b = bras(rng, sol)
+        return suite((0, b / np.abs(b).max(), 1), (.01, m / np.abs(m).max(), dict(eau=.7, boue=.6, roche=.10).get(sol, .3)))
     c, m = choc(rng, semelle, DURETE[sol]), matiere(rng, sol)
     kc = dict(herbe=.75, sable=.55, neige=.5, roche=1., boue=.5, eau=.45)[sol]
     km = dict(sabot=1., patte=.6, griffe=.75, pied=1.1)[semelle] * dict(roche=.8).get(sol, 1.)
@@ -308,6 +336,36 @@ def bulles_(rng):
     return x
 
 
+def rampe(rng):
+    """Des bras qui se traînent : peau humide sur le sol, tendue puis relâchée."""
+    n = int(rng.uniform(.8, 1.05) * SR)
+    g = np.clip(.5 + .7 * lent(rng, n, 5), 0, 2)
+    x = balaye(blanc(rng, n), np.clip(560 + 240 * lent(rng, n, 4), 180, 1400), 1.8, "bande") * g * .8 + passe(blanc(rng, n), 180, 700, 1) * .35 * g
+    for _ in range(int(rng.integers(3, 8))):
+        pose(x, ventouse(rng, rng.uniform(.7, 1.3)), rng.uniform(.1, .85) * n, rng.uniform(.08, .3))
+    return x * courbe([(0, 0), (.25, 1), (.75, .8), (1, 0)], n)
+
+
+def jet(rng):
+    """Nage par à-coups : les bras se ferment, le siphon chasse l'eau. Sous l'eau, donc sourd."""
+    n = int(rng.uniform(.75, .95) * SR)
+    x = balaye(pente(rng, n, -1.1), courbe([(0, 130), (.13, 1050), (.4, 520), (1, 140)], n), 1.1) * courbe([(0, 0), (.1, 1), (.3, .55), (1, 0)], n)
+    x += .5 * balaye(pente(rng, n, -.8), courbe([(0, 300), (.13, 1250), (.5, 700), (1, 300)], n), 3, "bande") * courbe([(0, 0), (.1, 1), (.35, .3), (1, 0)], n)
+    for _ in range(int(rng.integers(5, 11))):
+        pose(x, bulle(210 * 3.5 ** rng.random(), rng.uniform(.008, .022)), rng.uniform(.12, .7) * n, rng.uniform(.08, .3))
+    return x
+
+
+def etreinte(rng):
+    """Le coup des bras : ils claquent en se refermant, puis serrent."""
+    n = int(.5 * SR)
+    x = 1. * souffle_grave(rng, n, 260, .03) + .7 * modes(rng, n, [96, 170], [.04, .025], [1, .6])
+    x += .9 * balaye(blanc(rng, n), courbe([(0, 1700), (.2, 700), (1, 300)], n), 1.6, "bande") * courbe([(0, 0), (.03, 1), (.25, .3), (1, 0)], n)
+    for i in range(int(rng.integers(6, 12))):
+        pose(x, ventouse(rng, rng.uniform(.7, 1.5)), (.05 + rng.exponential(.09)) * SR, rng.uniform(.15, .6))
+    return x
+
+
 def glisse(rng):
     """Ventre qui se traîne à terre."""
     n = int(.7 * SR)
@@ -322,6 +380,7 @@ CORPS = [
     ("recu", 5, lambda r: impact(r, "recu"), -18), ("chute", 4, lambda r: impact(r, "chute"), -18), ("elan", 4, elan, -26),
     ("aile_plume", 6, lambda r: aile(r, False), -23), ("aile_peau", 5, lambda r: aile(r, True), -22), ("envol_plume", 3, lambda r: envol(r, False), -20), ("envol_peau", 3, lambda r: envol(r, True), -20),
     ("brasse", 6, brasse, -24), ("ondule", 5, ondule, -25), ("plonge", 3, plonge, -19), ("surface", 3, surface, -20), ("retombe", 3, retombe, -18), ("bulles", 5, bulles_, -27), ("glisse", 4, glisse, -25),
+    ("rampe", 5, rampe, -28), ("jet", 5, jet, -23), ("etreinte", 4, etreinte, -19),
 ]
 
 
@@ -330,7 +389,7 @@ def tout():
         for g in SOLS:
             for i in range(4):
                 r = alea(f"pas {s} {g} {i}")
-                yield f"pas/{s}_{g}_{i + 1}", bords(taille_queue(niveau(pas(r, s, g), {"patte": -29, "griffe": -28, "pied": -26}.get(s, -25)), -50), .0008, .03), dict(q=1)
+                yield f"pas/{s}_{g}_{i + 1}", bords(taille_queue(niveau(pas(r, s, g), {"patte": -29, "griffe": -28, "pied": -26, "ventouse": -28}.get(s, -25)), -50), .0008, .03), dict(q=1)
     for nom, k, f, l in CORPS:
         for i in range(k):
             r = alea(f"{nom} {i}")
