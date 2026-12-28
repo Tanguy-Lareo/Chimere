@@ -31,10 +31,10 @@ void vertex() {
 	e.y -= clamp(e.y, 0.0, rayon * 1.4);
 	float pres = smoothstep(rayon * 2.0, 0.0, length(e)) * min(h * 1.5, 1.0);
 	w.xz += normalize(e.xz + 1e-4) * pres * rayon * 1.1;
-	// Rien ne vient barrer l'objectif : ce qui le touche s'écarte aussi.
+	// Rien ne vient barrer l'objectif : les brins bas qui le touchent se tassent.
 	vec3 l = w - cam;
-	l.y *= 0.4;
-	w.xz += normalize(l.xz + 1e-4) * smoothstep(1.9, 0.3, length(l)) * 1.7 * min(h * 2.0, 1.0);
+	l.y *= 0.5;
+	w.y -= h * 0.88 * smoothstep(2.4, 0.7, length(l)) * step(h, 2.8);
 	// Ce qui dépasse s'étale en nappe sous la surface.
 	float a = altitude(w);
 	if (a > -0.10) w.y -= a + 0.10 + 0.05 * jeu;

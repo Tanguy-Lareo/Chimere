@@ -308,3 +308,19 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 ![](captures/28-melanges.jpg)
 ![](captures/40-gorille.jpg)
 ![](captures/44-aigle.jpg)
+
+## 19. Le monde sous-marin
+
+- **Relief** : plateau côtier, talus à marches et canyons, plaine à 35-45 m, crêtes, fosses noires jusqu'à -84 m. Rien ne bouge
+  à terre ni sur le rivage (`Fonds.cs`, contrôlé par `--recette`).
+- **Milieux**, selon la profondeur et la chaleur de l'eau : prairie noyée, récif et jardins du lagon, forêt de varech, cimetière
+  des géants, grand noir, cheminées noires (`FloreMarine.cs`, `SemeurMarin.cs`). Le bandeau les nomme.
+- **Lumière** : caustiques, rais, neige marine, bulles, souffle qui s'échappe de la gueule ; le noir gagne avec la profondeur
+  (`SousMarin.cs`, `immersion.gdshader`). L'eau avait perdu son shader (erreur de compilation) : corrigé.
+- **Vie** : bancs qui s'ouvrent devant la bête (`Bancs.cs`, décor), poissons et calmars à prendre à toute profondeur, herbe marine
+  à brouter.
+- **Secrets** : la couvée cousue, sur la plaine ; l'œil au fond d'une fosse, qui s'ouvre quand on descend et suit la bête.
+- **Contrôle** : `--essai --volet=fonds` (coût des parcelles, bandeau, herbe, proie, lieux). Vues : `--seul=mer-…`.
+- **Reste** : fluidité non mesurée sur une vraie carte graphique ; l'herbier et le lagon sont les parcelles les plus chargées.
+
+![](captures/56-fonds-marins.jpg)
