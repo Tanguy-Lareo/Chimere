@@ -49,8 +49,10 @@ public partial class Banc : Node3D
         }
         var plans = noms != null ? noms.Select(Exemples.Get).ToList() : _suite && nom == null ? Exemples.Noms.Select(Exemples.Get).Concat(Enumerable.Range(_depuis, _hasard).Select(Exemples.Hasard)).ToList()
             : new List<CreatureBlueprint> { nom != null ? Exemples.Get(nom) : Session.Current ?? Exemples.Get("poney") };
+        // « --part=2/3 » : la suite coupée en morceaux, à lancer côte à côte.
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(x => x.StartsWith("--part=")) is { } part) { int k = part[7..].Split('/')[0].ToInt(), n0 = part[7..].Split('/')[1].ToInt(); plans = plans.Where((_, i) => i % n0 == k - 1).ToList(); }
         // Une bête marine (des nageoires, aucune patte) ne marche pas : la suite la laisse à l'essai de nage du monde, et le dit.
-        if (_suite && nom == null && plans.RemoveAll(b => b.Nageuse && !b.IsGrounded(Slots.Avant) && !b.IsGrounded(Slots.Arriere)) is > 0 and var n) GD.Print($"[banc] {n} bête(s) marine(s) non jugée(s) à la marche");
+        if (_suite && nom == null && plans.RemoveAll(b => b.Nageuse && !Slots.Membres.Any(b.IsGrounded)) is > 0 and var n) GD.Print($"[banc] {n} bête(s) marine(s) non jugée(s) à la marche");
         Decor();
         for (int i = 0; i < plans.Count; i++)
         {

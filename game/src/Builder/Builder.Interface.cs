@@ -142,6 +142,7 @@ public partial class Builder
     static string ShortLabel(string slot) => slot switch
     {
         Slots.Avant => "Pattes avant", Slots.Arriere => "Pattes arrière", Slots.Dos => "Dos, ailes",
+        Slots.Milieu => "Pattes milieu", Slots.PiedMilieu => "Pieds milieu",
         Slots.PiedAvant => "Pieds avant", Slots.PiedArriere => "Pieds arrière", _ => Slots.Label(slot),
     };
 

@@ -207,7 +207,7 @@ public partial class InterfaceCellule : CanvasLayer
         if (ancienne >= 0) plan.Poses.RemoveAt(ancienne); e.Adn += rendu - f.Cout; plan.Poses.Add(new Pose(o, angle)); e.Refait(); Actualise(); return true;
     }
 
-    bool Refus(string t) { _detail.Text = t; _detail.AddThemeColorOverride("font_color", new Color(0.86f, 0.48f, 0.40f)); return false; }
+    bool Refus(string t) { Son.SonsInterface.Refuse(); _detail.Text = t; _detail.AddThemeColorOverride("font_color", new Color(0.86f, 0.48f, 0.40f)); return false; }
 
     public void Retire(int i)
     {

@@ -108,6 +108,15 @@ Singes (chimpanzé, gorille) :
 - Une crête ou une bosse propre à l'animal va dans le corps : une pièce `dos` n'est pas montée sur l'animal pur.
 - Les dents dépassent quand la gueule s'ouvre, pas quand elle est fermée.
 
+### Paire du milieu (six pattes)
+
+- Rien à modeler ni à écrire : toute patte ou pied qui va à l'avant ou à l'arrière se clipse aussi au milieu (`milieu`, `pied_milieu`).
+  L'emplacement s'ouvre sur les corps dont l'animal a des membres avant et des jambes arrière ; ni oiseaux, ni nageurs.
+- L'ancre se calcule à mi-chemin, sous la peau du flanc. Un corps dessiné pour six pattes peut poser la sienne : `Anchor_milieu_L`.
+- La patte prend la longueur que demandent les deux autres paires, et sa cuisse s'affine si elle empiète sur ses voisines. Il faut quand
+  même de la place : sur un tronc court et de grosses cuisses (crocodile), les trois se touchent.
+- Essai : `--creature=loup+milieu:ours` (banc, film, mélanges), ou un septième champ à `mix-…`.
+
 ### Marins (requin, orque, tortue)
 
 - `fuseau` : tête, cou et corps taillés dans les mêmes courbes (dessus, dessous, largeur) ; ils se raccordent sans marche.

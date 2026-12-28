@@ -29,12 +29,15 @@ composante continue, s'arrête net, fait une marche au raccord d'une boucle, ou 
 | `loin/` | bruits isolés tirés au hasard autour de la bête, le tonnerre, le faisceau qui s'ouvre et se ferme |
 | `interface/` | poser, retirer, tourner, refuser, boutons, survol, curseurs, ADN, découverte, âge |
 | `musique/` | fragments assemblés par le jeu : nappe, phrase, nuit, lieu, mort, titre ; coup, tenue, raclure pour le danger |
+| `cellule/` | nage, élan, bouchées, morsures, attaque subie, suceuse, toxine, mue, géantes, palier, mort, division, sortie de l'eau |
 
 ## Comment une bête trouve sa voix
 
 - **La tête** choisit le timbre et la façon de crier.
 - **Le cou** (ou le corps, si le cou vient du même animal que la tête) donne la gorge : hauteur, grain, rugosité.
-- **Le poids** transpose : une bête deux fois plus lourde que l'animal dont vient sa gorge est plus grave, et porte plus loin.
+- **La taille réglée** (molette de l'atelier, 0,4 à 3) transpose et change la force, la tête d'abord : tête ×3, un tiers plus grave
+  et 4 dB plus forte ; tout ×3, une octave plus grave ; pattes gonflées, aucun effet.
+- **Le poids** (à tailles de modèle) transpose : une bête deux fois plus lourde que l'animal dont vient sa gorge est plus grave, et porte plus loin.
 - Quand tête et gorge viennent de deux animaux, le jeu calcule une **greffe** (`Greffe.cs`) : trame par trame, le son de la gorge
   reçoit la forme spectrale du cri de la tête. Il en sort une seule voix, pas deux bêtes superposées. Le calcul se fait en tâche
   de fond quand la bête paraît ; s'il n'est pas fini au premier cri, la voix de la tête sert en attendant.
@@ -62,6 +65,12 @@ par `Son.tscn` :
 Le jeu n'a pas de cycle du jour : la musique de « nuit » suit l'obscurité réelle (force du soleil, ciel lourd), donc surtout les
 champignons, le marais et les terres foudroyées. Tout se règle en tête de `Musique.cs` ; l'intensité du danger vient de `SonsMonde.Humeur`.
 
+## La cellule
+
+Tout est entendu de l'intérieur du corps : presque rien au-dessus de 3 kHz, une nappe liquide, des membranes qui se tendent et cèdent.
+L'oreille s'ouvre un peu à chaque palier ; au dernier, on devine le ressac. Une géante se signale par une poussée grave, puis par le
+battement de ses cils tant qu'elle est proche. Pas de musique. Réglages : `SonsCellule.cs`, qui lit le jeu sans rien y écrire.
+
 ## Coût
 
 `Son.tscn -- --cout` mesure le mixage à vitesse normale. Relevé sur une machine chargée : 2 % d'un cœur dans une scène ordinaire
@@ -77,6 +86,7 @@ champignons, le marais et les terres foudroyées. Tout se règle en tête de `Mu
 | `Son/SonsMonde.cs` | écoute le joueur et les bêtes sauvages, décide quand elles crient |
 | `Son/SonsLieux.cs` | nappes par biome, altitude, rivage, sous l'eau, vol ; foudre, geysers, lave |
 | `Son/SonsInterface.cs` | tout bouton et tout curseur sonne de lui-même (méta « muet » pour l'en empêcher) ; pièces de l'atelier |
+| `Son/SonsCellule.cs` | la phase cellule |
 | `Son/Musique.cs` | décide quand jouer, et surtout quand se taire |
 | `Son/ReglagesSon.cs` | les curseurs de volume de la pause |
 
@@ -97,6 +107,19 @@ Pour jouer un son d'ailleurs : `Sons.Moi?.Joue("corps/chute", position)` dans le
 | 0:44.6 | musique, exploration : une phrase, une nappe dessous |
 | 0:57.6 | musique, le danger monte, puis la mort |
 
+`docs/sons-cellule.ogg` (`apercu.py cellule`), une minute de vie de cellule :
+
+| Instant | On entend |
+|---|---|
+| 0:00.0 | la goutte : nage, algues broutées, avalées, un grain d'ADN |
+| 0:08.5 | élan, morsure, une proie éclate |
+| 0:14.0 | une suceuse s'accroche et boit |
+| 0:19.5 | une géante approche, se jette ; attaque subie ; décharge de toxine |
+| 0:32.0 | s'enfermer, faire pousser un organite |
+| 0:37.5 | changement de palier |
+| 0:44.5 | mort, puis division |
+| 0:54.5 | sortir de l'eau : phase suivante |
+
 ## À valider à l'oreille
 
 Ces sons ont été réglés sans les entendre : spectrogrammes regardés un à un, comparés à ce qu'on sait des vrais cris, et mesures.
@@ -109,3 +132,4 @@ Cela garantit l'absence de défauts techniques, pas l'émotion. À écouter en p
 5. le **coureur** : inquiétant, ou ridicule ?
 6. la **musique** : corde, os soufflé et métal tiennent-ils comme matières, ou sonnent-ils comme un synthétiseur ?
 7. les boutons : assez discrets après cent clics ?
+8. la **cellule** : reste-t-elle lisible sur de petits haut-parleurs ? L'essentiel est grave.
