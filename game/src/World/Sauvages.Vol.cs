@@ -46,6 +46,8 @@ public partial class Sauvages
                 float loin = Plat(p, s.Pos), dessus = Mathf.Max(0, p.Y - sol);
                 // Elle approche de haut, pique, frappe, puis reprend de l'altitude avant d'y revenir.
                 if (s.TPose > 0) { h = 0; if (s.EnVol) { voulu = Vector3.Zero; allure = 0; } else allure = Mathf.Min(allure, s.Marche); }
+                // Le temps du coup, elle accompagne sa cible : remonter déjà ferait mordre dans le vide.
+                else if (s.EnVol && s.C.Walker.Striking) { h = Mathf.Max(dessus, 0.35f); allure = Mathf.Min(v, (s.Joueur ? _j.VitesseSol : s.Bete?.Vitesse ?? s.Proie?.Vitesse ?? 0) + Mathf.Max(0, loin - Portee(s) * 0.7f) * 4f); }
                 else if (s.TCoup > 0.5f && (s.EnVol || s.Joueur)) { h = dessus + 5.5f; voulu = new Vector3(Mathf.Sin(s.Cap + 0.5f * s.Sens), 0, Mathf.Cos(s.Cap + 0.5f * s.Sens)); allure = v * 0.7f; }
                 else if (loin > 13f || !s.EnVol && (dessus > 2f || loin > 5f)) { h = dessus + 9f; allure = v * 0.8f; }
                 else { h = s.EnVol ? Mathf.Max(dessus, 0.35f) : dessus; if (s.EnVol) allure = Mathf.Max(allure, loin > 3f ? v : Mathf.Min(v, 2.5f + (s.Joueur ? _j.VitesseSol : s.Bete?.Vitesse ?? s.Proie?.Vitesse ?? 0))); }

@@ -228,7 +228,7 @@ public partial class LivingSkin
     record Peau(Mesh Maillage, Skin Os, (string key, bool hard)[] Surfaces, bool Soudee, Material Chair, ImageTexture Teinte, ImageTexture Enduit, bool Corne);
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Peau> _peaux = new();
     /// <summary>Oublie les peaux partagées (changement de monde).</summary>
-    public static void VidePeaux() => _peaux.Clear();
+    public static void VidePeaux() { _peaux.Clear(); Ailes.Vide(); }
 
     void Partage(Peau q)
     {

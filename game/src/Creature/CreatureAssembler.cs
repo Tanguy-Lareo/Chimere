@@ -73,14 +73,14 @@ public static partial class CreatureAssembler
         RememberRest(c);
         PlaceDetails(c, bp);
         Eveille(c);
-        Ailes.Plie(c);
+        Ailes.Plie(c, peau);
         Degage(c, bp);
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
         if (!fuse) SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
         if (peau != null && !bp.Peinture.Vide) peau += "/" + bp.Peinture.Empreinte;   // même corps, autre peinture : autre peau
         c.Living = new LivingSkin(c, fuse, fuse ? peau : null, differe);
         if (!fuse) Apercu.Peins(c, c.Living.BackLength);
-        return c.Living.ACalculer ? c : Acheve(c, animated);
+        return c.Living.ACalculer || differe && peau != null ? c : Acheve(c, animated);
     }
 
     /// <summary>Fin d'un assemblage différé, une fois la peau calculée (« Living.Calcule ») : peau, marche, mesures.</summary>
