@@ -124,6 +124,9 @@ Singes (chimpanzé, gorille) :
   Modeler à demi ouvert, comme sur l'artwork : le vol et le pli contre le flanc sont déduits du modèle et du corps porteur (`Ailes.cs`).
   Il faut des articulations bien placées, un bras à peu près selon x, et trois ou quatre plumes de jonction portées par le bras
   sous la main (`aigle.py`) : elles comblent l'écart quand le poignet s'ouvre. Pointes des rémiges à 0,12 m du sol au moins.
+- Une pièce `dos` ne dépasse pas 2 m d'envergure au repos : au-delà le jeu l'écarte au chargement avec un simple avertissement, et la bête apparaît sans ailes.
+- Aile de peau (roussette) : le jeu resserre l'aile pliée selon l'axe x ; un bras modelé très relevé se plie donc vers l'avant. Attacher la voile au flanc court (un coin bas se dresse dans le dos
+  quand la bête se penche) et prolonger jusqu'à la cuisse par un tablier fixé au nœud `Dos`. La pente entre `Anchor_dos` et `Anchor_queue` règle le pli et l'assiette en vol.
 - Juger une aile : `Film.tscn` avec `--action=marche`, `mange`, `vol`, `plane`, `etire`, et sur un quadrupède (`loup+dos:aigle`).
 - Nouvel oiseau : partir de `oiseau.py` (`aile`, `eventail`, `pied`, `plumage`, `oeil_rond`), comme `corbeau.py` et `vautour.py`. Racines des plumes enfouies dans l'os : sinon
   elles dépassent en dents de scie, aile pliée. Queue en toit (`tombe`) et inclinée d'environ 30° : de profil, un éventail plat blanchit et se relève en vol.

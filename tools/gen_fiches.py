@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette"}
 ANIMAL_DE = {"ours": "d’ours"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
@@ -50,6 +50,8 @@ NAMES = {
     ("aigle", "arriere"): ("jambe", "Patte emplumée d'aigle"), ("aigle", "pied_arriere"): ("pied", "Serre d'aigle"), ("aigle", "dos"): ("", "Ailes d'aigle"),
     ("aigle", "corps"): ("", "Corps d'aigle"), ("aigle", "cou"): ("", "Cou d'aigle"), ("aigle", "tete"): ("", "Tête d'aigle"), ("aigle", "bouche"): ("", "Bec d'aigle"),
     ("aigle", "yeux"): ("", "Yeux d'aigle"), ("aigle", "queue"): ("", "Queue d'aigle"),
+    ("roussette", "arriere"): ("jambe", "Patte de roussette"), ("roussette", "pied_arriere"): ("pied", "Pied crochu de roussette"),
+    ("roussette", "cou"): ("", "Collerette de roussette"), ("roussette", "dos"): ("", "Ailes de roussette"),
     ("gorille", "avant"): ("bras", "Bras de gorille"), ("gorille", "arriere"): ("jambe", "Jambe de gorille"),
     ("gorille", "pied_avant"): ("main", "Poing de gorille"), ("gorille", "pied_arriere"): ("pied", "Pied de gorille"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
@@ -314,6 +316,19 @@ P["vautour"] = {
     "pied_arriere": (0.5, {"resistance": 0.5}, [], {}),
     "queue": (0.8, {"endurance": 1}, [], {}),
     "dos": (5, {"endurance": 5, "saut": 2}, ["vole"], {"voilure": 190}),
+}
+
+# Roussette géante : bipède voûté, fragile, portée par une grande voilure ; elle voit et entend tout, croque fruits et bêtes. Ni membres avant ni queue.
+P["roussette"] = {
+    "corps": (10, {"endurance": 2.5, "vitesse": 0.5}, [], {}),
+    "cou": (1.5, {"portee": 0.5}, [], {}),
+    "tete": (1.8, {"endurance": 1}, [], {}),
+    "bouche": (0.4, {"resistance": 0.5}, [], {"diet": ["fruit", "proie"]}),
+    "yeux": (0.1, {}, ["vision_precise"], {}),
+    "oreilles": (0.1, {}, ["alerte"], {}),
+    "arriere": (1.4, {"vitesse": 1.5, "saut": 3, "portance": 26}, [], {}),
+    "pied_arriere": (0.4, {}, ["saisie", "grimpe"], {}),
+    "dos": (4.2, {"saut": 4, "vitesse": 2, "endurance": 1.5}, ["vole"], {"voilure": 165}),
 }
 
 # Gorille : masse et poigne, encaisse tout ; saute mal et s'essouffle vite.

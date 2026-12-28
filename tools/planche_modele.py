@@ -58,6 +58,7 @@ ANIMAUX = {
     "bison": dict(art=11, corps=BD, tete=(1370, 500, 1550, 770)),
     "corbeau": dict(art=12, corps=(3, 3, 556, 467), tete=(370, 20, 550, 180), trois=(-50, 3, -0.055, 0.262, 0.80), tete_cam=(-50, 3, 0.215, 0.503, 0.276)),
     "vautour": dict(art=12, corps=(3, 473, 556, 938), tete=(300, 480, 490, 650), trois=(-50, 3, -0.066, 0.360, 1.012), tete_cam=(-50, 3, 0.185, 0.663, 0.37)),
+    "roussette": dict(art=12, corps=(1116, 473, 1669, 938), tete=(1401, 577, 1536, 715), trois=(-55, 3, -0.036, 0.424, 1.064), tete_cam=(-55, 3, 0.176, 0.56, 0.312)),
 }
 VUES = ["trois", "tete", "profil", "face", "dos"]
 
