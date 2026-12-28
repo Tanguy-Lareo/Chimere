@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros"}
 ANIMAL_DE = {"ours": "d’ours"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
@@ -33,6 +33,8 @@ NAMES = {
     ("varan", "pied_avant"): ("pied", "Pied à longues griffes avant de varan"), ("varan", "pied_arriere"): ("pied", "Pied à longues griffes arrière de varan"),
     ("dragon", "avant"): ("jambe", "Patte avant de dragon"), ("dragon", "arriere"): ("jambe", "Patte arrière de dragon"), ("dragon", "cornes"): ("corne", "Corne de dragon"),
     ("dragon", "pied_avant"): ("pied", "Serre avant de dragon"), ("dragon", "pied_arriere"): ("pied", "Serre arrière de dragon"), ("dragon", "dos"): ("", "Ailes de dragon"),
+    ("rhinoceros", "avant"): ("jambe", "Pilier avant de rhinocéros"), ("rhinoceros", "arriere"): ("jambe", "Pilier arrière de rhinocéros"), ("rhinoceros", "cornes"): ("corne", "Cornes de rhinocéros"),
+    ("rhinoceros", "pied_avant"): ("pied", "Pied à trois ongles avant de rhinocéros"), ("rhinoceros", "pied_arriere"): ("pied", "Pied à trois ongles arrière de rhinocéros"),
     ("cerf", "avant"): ("jambe", "Jambe avant de cerf"), ("cerf", "arriere"): ("jambe", "Jambe arrière de cerf"), ("cerf", "cornes"): ("corne", "Bois de cerf"),
     ("cerf", "pied_avant"): ("pied", "Sabot fendu avant de cerf"), ("cerf", "pied_arriere"): ("pied", "Sabot fendu arrière de cerf"),
     ("bouquetin", "avant"): ("jambe", "Jambe avant de bouquetin"), ("bouquetin", "arriere"): ("jambe", "Jambe arrière de bouquetin"), ("bouquetin", "cornes"): ("corne", "Grande corne de bouquetin"),
@@ -156,6 +158,22 @@ P["dragon"] = {
     "pied_arriere": (1.5, {"vitesse": 1}, [], {}),
     "queue": (16, {"resistance": 1.5, "nage": 1}, [], {}),
     "dos": (14, {"saut": 4, "endurance": 1}, ["vole"], {"voilure": 330}),
+}
+
+# Rhinocéros : un bélier vivant. Peau en plaques, charge courte et lourde, vue basse ; ne saute ni ne nage.
+P["rhinoceros"] = {
+    "corps": (190, {"resistance": 6, "endurance": 2}, [], {}),
+    "cou": (26, {"resistance": 2.5}, [], {}),
+    "tete": (22, {"resistance": 2.5}, [], {}),
+    "bouche": (3, {}, [], {"diet": ["herbe", "plante_coriace"]}),
+    "yeux": (0.1, {}, [], {}),
+    "oreilles": (0.3, {}, ["alerte"], {}),
+    "cornes": (4, {"resistance": 3}, [], {"siege": (0.0047, -0.1103, 0.2881)}),
+    "avant": (18, {"vitesse": 2, "resistance": 1, "portance": 170}, [], {}),
+    "arriere": (20, {"vitesse": 2.5, "resistance": 1, "portance": 170}, [], {}),
+    "pied_avant": (3, {"resistance": 0.5}, [], {}),
+    "pied_arriere": (3, {"vitesse": 0.5}, [], {}),
+    "queue": (1, {}, [], {}),
 }
 
 # Cerf : grand coureur des bois, bond puissant, cou haut ; peu armé hors de ses bois, et craintif.

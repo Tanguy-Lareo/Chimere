@@ -593,6 +593,48 @@ def coupe(m, fn, colle=0.22, fin=0.0):
     return out
 
 
+def coque(vol, fn, tris, voxel, haut, robe, tranche_, epais=0.012, nuance=0.10, doux=0.4, regul=0.15, graine=5, fin=0.045):
+    """Grande plaque de cuir posée sur la chair (flanc gauche ; .both() pour l'autre) : elle recouvre la soudure des membres,
+    ses bords sont francs et elle suit la peau d'un bloc (matière Poil). C'est le moyen d'avoir un surplomb : un relief
+    taillé dans la « Robe » est lissé par le jeu près des jonctions.
+
+    fn(p) > 0 : zone couverte (découpée net) ; tris : facettes si la plaque couvrait tout `vol` ; haut(p) : décollement en
+    mètres ; robe(p, n) : couleur ; tranche_ : couleur du chant, sombre ; fin : finesse de la découpe."""
+    m = coupe(facettes(vol, tris, voxel, doux=doux, regul=regul), fn, 0.30, fin)
+    g, ids, bord = Geo(), {}, {}
+
+    def som(i):
+        if i not in ids:
+            p = m.v[i]
+            n = Vector(m.champ.grad(np.asarray(p, float)[None])[0])
+            ids[i] = (g.vert(p + n * haut(p), (1, 1, 1)), g.vert(p - n * epais, (1, 1, 1)))
+        return ids[i]
+
+    def face(t, c):
+        g.fc[len(g.f)] = [tuple(min(1.0, x) for x in c[:3]) + (0.5,)] * 3
+        g.face(t, POIL)
+    for (a, b, c), _ in m.f:
+        ce = (m.v[a] + m.v[b] + m.v[c]) / 3
+        if ce.x < 0 or fn(ce) <= 0:
+            continue
+        n = (m.v[b] - m.v[a]).cross(m.v[c] - m.v[a])
+        if n.length < 1e-10:
+            continue
+        e = 1 + nuance * _alea(ce, graine)
+        face(tuple(som(i)[0] for i in (a, b, c)), tuple(x * e for x in robe(ce, n.normalized())))
+        for x, y in ((a, b), (b, c), (c, a)):
+            if (y, x) in bord:
+                del bord[(y, x)]
+            else:
+                bord[(x, y)] = None
+    for x, y in bord:
+        (a, a2), (b, b2) = som(x), som(y)
+        ce = (m.v[x] + m.v[y]) / 2
+        c = mix(robe(ce, Vector(m.champ.grad(np.asarray(ce, float)[None])[0])), tranche_, pas(0.004, 0.011, haut(ce)))   # invisible où la plaque affleure
+        face((a, a2, b2), c); face((a, b2, b), c)
+    return g
+
+
 def miroir(m):
     """Complète la moitié x >= 0 par son reflet (les sommets du plan médian sont partagés)."""
     if not m.sym:
