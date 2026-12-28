@@ -11,6 +11,7 @@ from atelier import *
 
 NOIR = srgb("#0e0c0c")
 DEVANT = (0.10, 1.0, 0.18)      # le dessous de l'aile, à demi ouverte, regarde devant
+BARREE = [(0.0, 0.45), (0.34, 0.90), (0.48, 0.97), (0.62, 1.0), (0.74, 0.97), (0.90, 0.68)]     # rémige barrée : un tronçon sur deux change de ton
 DOIGT = [(0.0, 0.45), (0.30, 0.90), (0.62, 1.0), (0.90, 0.60)]     # primaire étroite et arrondie, en doigt
 
 
@@ -24,10 +25,10 @@ REMIGE = [(0.0, 0.40), (0.30, 0.85), (0.76, 1.0), (0.92, 0.62)]
 COUVERTURE = [(0.0, 0.55), (0.48, 1.0), (0.80, 0.70)]
 
 
-def plume(g, base, bout, W, face, c, dos=None, profil=REMIGE, epais=0.07, galbe=0.0, graine=0):
+def plume(g, base, bout, W, face, c, dos=None, profil=REMIGE, epais=0.07, galbe=0.0, graine=0, barre=None):
     """Plume fermée à quatre pans autour du rachis, belle des deux côtés. face : direction regardée par le devant.
 
-    galbe : flèche de la plume vers l'arrière, en part de la longueur. dos : couleur de l'autre face."""
+    galbe : flèche de la plume vers l'arrière, en part de la longueur. dos : couleur de l'autre face. barre : couleurs (devant, dos) d'un tronçon sur deux."""
     a, b = np.asarray(base, float), np.asarray(bout, float)
     ax = b - a
     L = np.linalg.norm(ax)
@@ -48,14 +49,19 @@ def plume(g, base, bout, W, face, c, dos=None, profil=REMIGE, epais=0.07, galbe=
 
     def f(ids, j):
         g.fc[len(g.f)] = tons[j]
-        g.face(ids, POIL)
+        g.face(ids, PLUME)
     r = rows[0]
     f((r[0], r[1], r[2]), 1); f((r[0], r[2], r[3]), 2)
-    for p, q in zip(rows, rows[1:]):
+    francs = tons
+    for i, (p, q) in enumerate(zip(rows, rows[1:])):
+        if barre:
+            d, e = (tuple(x * k for x in b) for b in barre)
+            tons = [mix(d, (1, 1, 1), 0.035), mix(d, (0, 0, 0), 0.13), mix(e, (0, 0, 0), 0.13), mix(e, (1, 1, 1), 0.02)] if i % 2 else francs
         for j in range(4):
             m = (j + 1) % 4
             f((p[j], q[m], p[m]), j)
             f((p[j], q[j], q[m]), j)
+    tons = francs
     for j in range(4):
         f((rows[-1][j], tip, rows[-1][(j + 1) % 4]), j)
 
@@ -109,10 +115,12 @@ def aile(bras_, main_, sec, pri, larges, couleurs, etages, jonction, k=1.0, n_se
     bras_, main_ : points (x, y, z, rayon) de l'os charnu ; bras_[1] est l'épaule, main_[1] le poignet.
     sec, pri : bouts des secondaires (du corps vers le poignet) et des primaires (du poignet vers l'extérieur).
     larges : (secondaires, primaires, couvertures). k : échelle des épaisseurs.
-    couleurs : fonctions (t, i) « sec », « pri », « dessus » (dos des rémiges) et « peau »(t, j, p).
+    couleurs : fonctions (t, i) « sec », « pri », « dessus » (dos des rémiges) et « peau »(t, j, p) ; « barre », facultatif : (devant, dos) des barres.
     etages : [(longueur bras, longueur main, couleur bras, couleur main, côté)] ; côté 1 dessous, -1 dessus, du plus long au plus court.
     jonction : bouts des plumes portées par le bras sous la main, qui comblent l'écart quand le poignet s'ouvre."""
     B, M = Geo(), Geo()
+    barre = couleurs.get("barre")
+    prof_sec = BARREE if barre else REMIGE
     P = lambda q: np.asarray(q[:3], float)
     ob = [P(q) for q in bras_[1:] if q[0] <= main_[1][0] + 1e-6]
     om = [P(q) for q in main_[1:3]]
@@ -120,17 +128,17 @@ def aile(bras_, main_, sec, pri, larges, couleurs, etages, jonction, k=1.0, n_se
     ws, wp, wc = larges
     for i in range(n_sec):
         t = (i + 0.5) / n_sec
-        plume(B, _sur(ob, t) + bas, _sur(sec, t) + np.array((0, 0.003 * i * k, 0)), ws, DEVANT, couleurs["sec"](t, i), couleurs["dessus"](t, i), graine=i, epais=0.05, galbe=0.02)
+        plume(B, _sur(ob, t) + bas, _sur(sec, t) + np.array((0, 0.003 * i * k, 0)), ws, DEVANT, couleurs["sec"](t, i), couleurs["dessus"](t, i), prof_sec, graine=i, epais=0.05, galbe=0.02, barre=barre)
     n = len(pri)
     for i, b in enumerate(pri):
         t = i / (n - 1)
         plume(M, _sur(om, 0.94 * t) + bas * (1 - 0.4 * t), P(b) + np.array((0, 0.004 * i * k, 0)), wp * (1 - 0.20 * t), DEVANT, couleurs["pri"](t, i), couleurs["dessus"](1 + t, i),
-              profil, graine=i + 9, epais=0.05, galbe=0.03 * t)
+              profil, graine=i + 9, epais=0.05, galbe=0.03 * t, barre=barre)
     o0 = P(main_[1]) + bas * 1.2 + np.array((-0.018, -0.004, 0)) * k
     for i, b in enumerate(jonction):
         o = o0 + np.array((0.008 * i * k, 0, 0))
         b = P(b)
-        plume(B, o, b, ws, DEVANT, couleurs["sec"](1, i), couleurs["dessus"](1, i), graine=i + 20, epais=0.04)
+        plume(B, o, b, ws, DEVANT, couleurs["sec"](1, i), couleurs["dessus"](1, i), prof_sec, graine=i + 20, epais=0.04, barre=barre)
         for lb, lm, cb, cm, cote in (etages[0], next(e for e in etages if e[4] < 0)):
             e = np.array((0, (0.008 if cote > 0 else -0.034) * k, 0))
             plume(B, o + e * (0.5 if cote < 0 else 1.0), o + (b - o) * lb * 0.95 + e, wc, DEVANT, cb(1, i), None, COUVERTURE, graine=i + 24, epais=0.05)
@@ -151,7 +159,7 @@ def aile(bras_, main_, sec, pri, larges, couleurs, etages, jonction, k=1.0, n_se
 
 
 # ----------------------------------------------------------------------------- queue
-def eventail(segs, base, bout, ouvre, W, couleur, couvre, n=12, k=1.0, creux=0.03, tombe=0.0):
+def eventail(segs, base, bout, ouvre, W, couleur, couvre, n=12, k=1.0, creux=0.03, tombe=0.0, barre=None):
     """Rectrices en éventail de base (y, z) à bout (y, z), demi-largeur « ouvre » au bout, bords abaissés de « tombe » ; puis leurs couvertures.
 
     couleur(u, i) et couvre(dessus, i) : u de -1 à 1. Remplit segs[1] et segs[2]."""
@@ -164,7 +172,7 @@ def eventail(segs, base, bout, ouvre, W, couleur, couvre, n=12, k=1.0, creux=0.0
         a = (0.030 * k * u, y0, z0 + e - (0.010 * k + 0.3 * tombe) * abs(u))
         b = (ouvre * u, y1 + creux * abs(u), z1 + (creux - tombe) * abs(u) + e)
         c, d = couleur(u, i)
-        plume(segs[1] if abs(u) > 0.5 else segs[2], a, b, W, haut, c, d, graine=i, epais=0.05, profil=[(0.0, 0.45), (0.35, 0.85), (0.86, 1.0), (0.96, 0.66)])
+        plume(segs[1] if abs(u) > 0.5 else segs[2], a, b, W, haut, c, d, graine=i, epais=0.05, profil=BARREE if barre else [(0.0, 0.45), (0.35, 0.85), (0.86, 1.0), (0.96, 0.66)], barre=barre)
     m = max(5, n // 2)
     for i in range(m):
         u = (2 * i - m + 1) / (m - 1)

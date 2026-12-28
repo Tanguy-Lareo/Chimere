@@ -415,7 +415,7 @@ public class LivingSkin
     /// <summary>Surface calculée, prête à être confiée au moteur.</summary>
     record Tissu((string key, bool hard) Cle, Material Mat, Vector3[] P, Vector3[] N, Color[] C, Vector2[] U, Vector2[] U2, int[] OB, float[] OW, float[] OP, float[] OF);
     List<Lue> _lus; List<Tissu> _tissus; readonly Dictionary<string, string> _animaux = new();
-    Vector3 _hinge, _fore; bool _gueule;
+    Vector3 _hinge, _fore; bool _gueule; (Vector3 bas, Vector3 haut)? _col;
 
     /// <summary>Premier temps, sur le fil du jeu : lit les maillages et les repères des pièces.</summary>
     void Lis()
@@ -439,6 +439,7 @@ public class LivingSkin
             }
         if (!_c.Blueprint.Peinture.Vide) Reperes.Prepare(_c.Blueprint.Peinture);
         _gueule = _c.Jaw != null && _c.Head != null;
+        _col = _c.Neck != null && _c.Head != null ? (Rel(_c.Neck).Origin, Rel(_c.Head).Origin) : null;
         if (_gueule) { _hinge = Rel(_c.Jaw).Origin; _fore = Rel(_c.Head).Basis.Z.Normalized(); }
     }
 
@@ -451,7 +452,7 @@ public class LivingSkin
         foreach (var (key, g, mat, kind, posee, p, c) in _lus)
         {
             var rest = new Part { Key = key, G = g, Mat = mat, Kind = kind, P = p, C = c };
-            if (kind == SoftNormals.Matter.Poil) { tufts.Add(rest); continue; }
+            if (kind >= SoftNormals.Matter.Poil) { tufts.Add(rest); continue; }
             if (kind != SoftNormals.Matter.Hard && !posee)
             {
                 // Les volumes de chair sont soudés ; mèches et écailles restent posées dessus.
@@ -475,6 +476,10 @@ public class LivingSkin
             }
             parts.Add(rest);
         }
+        // Collerette sur un corps qui n'est pas le sien : elle remonte et s'élargit pour ne pas y disparaître.
+        if (_col is not { } col || _animaux.GetValueOrDefault(Slots.Corps) == _animaux.GetValueOrDefault(Slots.Cou)) return;
+        var corps = shells.Where(s => owners[s.Tag].key == Slots.Corps).SelectMany(s => s.P).ToArray();
+        foreach (var t in tufts) if (t.Key == Slots.Cou && t.Kind == SoftNormals.Matter.Plume) Collerette.Pose(t.P, corps, col.bas, col.haut);
     }
 
     /// <summary>Troisième temps, sur le fil du jeu : union exacte des volumes, faite par le moteur.</summary>

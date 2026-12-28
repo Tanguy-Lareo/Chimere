@@ -23,7 +23,7 @@ varying flat vec3 fpos;   // un point par facette : le fondu des raccords reste 
 varying vec3 lpos;
 varying flat vec3 lnrm;   // une direction par facette : le motif ne se tord pas quand la lumière est adoucie
 varying vec3 snrm;
-varying flat float matiere;   // 0-1 peau, 2 robe, 3 poil (mèche, plume, écaille : alpha de 0 à la racine à 1 à la pointe)
+varying flat float matiere;   // 0-1 peau, 2 robe, 3 poil (mèche, écaille : alpha de 0 à la racine à 1 à la pointe), 4 plume
 
 varying flat float code;      // rang de la facette dans la toile du peintre
 varying vec3 coin;
@@ -178,14 +178,15 @@ void fragment() {
 		}
 	}
 	// Duvet : le pelage s'éclaircit en contre-jour, sur les bords de la silhouette.
-	float rimf = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.5);
+	float tranche = matiere > 3.5 ? 0.18 : 1.0;   // une plume plate vue par la tranche est tout entière un bord : elle blanchirait
+	float rimf = tranche * pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.5);
 	col += base * rimf * f_rim;
 	ALBEDO = col;
 	ROUGHNESS = r;
-	SPECULAR = spec;
+	SPECULAR = matiere > 3.5 ? spec * 0.3 : spec;
 	vec4 pinceau = toile_curseur(lpos);
 	ALBEDO = mix(col, pinceau.rgb, pinceau.a);
 	vec3 nw = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float bord = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0) * smoothstep(-0.2, 0.7, nw.y);
-	EMISSION = vec3(0.62, 0.70, 0.78) * bord * lisere + vec3(0.25, 0.85, 0.8) * highlight * 0.35 + pt.rgb * corps.x * pt.a * 0.85;
+	EMISSION = vec3(0.62, 0.70, 0.78) * bord * lisere * tranche + vec3(0.25, 0.85, 0.8) * highlight * 0.35 + pt.rgb * corps.x * pt.a * 0.85;
 }

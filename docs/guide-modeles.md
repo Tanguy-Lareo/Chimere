@@ -141,6 +141,10 @@ Singes (chimpanzé, gorille) :
 - Juger une aile : `Film.tscn` avec `--action=marche`, `mange`, `vol`, `plane`, `etire`, et sur un quadrupède (`loup+dos:aigle`).
 - Nouvel oiseau : partir de `oiseau.py` (`aile`, `eventail`, `pied`, `plumage`, `oeil_rond`), comme `corbeau.py` et `vautour.py`. Racines des plumes enfouies dans l'os : sinon
   elles dépassent en dents de scie, aile pliée. Queue en toit (`tombe`) et inclinée d'environ 30° : de profil, un éventail plat blanchit et se relève en vol.
+- Matière « Plume » (`oiseau.plume`) : comme le poil, sans le liseré clair qui blanchissait les plumes vues par la tranche. Sur un cou, elle désigne la
+  collerette : `Collerette.cs` la remonte et l'élargit sur un corps étranger. Au repos, l'aile emplumée avance de `Ailes.Avance` ; ne pas compenser dans le modèle.
+- Rémiges barrées : `barre=(devant, dos)` dans les couleurs de `aile` et dans `eventail`. Détail plus fin que les facettes (larme de l'effraie) : un `boudin`
+  aplati posé 3 mm au-dessus de la peau ; une `limite` de couleur étroite se coupe en îlots.
 - Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
 
 ### Marins (raie, hippocampe)
