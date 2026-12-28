@@ -92,7 +92,7 @@ public partial class ProceduralWalker : Node
         var tailles = new[] { Slots.Corps, Slots.Avant, Slots.Arriere }.Where(c.Blueprint.Parts.ContainsKey).Select(c.Blueprint.ScaleOf).ToList();
         _demesure = tailles.Count > 1 && tailles.Max() > 1.3f * tailles.Min();
         _calme = 1f / Mathf.Pow(Mathf.Max(1f, c.Blueprint.ScaleOf(Slots.Tete) * 0.9f), 0.8f);
-        SolvePosture(); PrepareNage(); PrepareAiles();
+        SolvePosture(); PrepareNage(); PrepareAiles(); PrepareMenace();
         _hips = Vector3.Zero; _crouch = _crouchHold = 0; _crouchS = default;
         foreach (var leg in c.Legs) _hips += PartValidator.RelativeTransform(leg.Root, c.BodyPivot) * leg.Upper.Position / c.Legs.Count;
         _six = c.Legs.Any(l => l.Mediane);
@@ -327,6 +327,7 @@ public partial class ProceduralWalker : Node
         if (Swimming || Airborne) UpdateFloating(xf, dt, speed);
         else UpdateSteps(xf, dt);
 
+        UpdateMenace(dt, speed);
         UpdateLife(xf, dt, speed);
         UpdateGestures(xf, dt);
         UpdateBody(xf, dt, speed);
@@ -383,7 +384,7 @@ public partial class ProceduralWalker : Node
         foreach (var f in _feet)
         {
             var home = xf * f.HomeLocal;
-            if (PoserPatte(f, xf)) continue;
+            if (PoserPatte(f, xf) || Martele(f, xf)) continue;
             if (f.Stepping)
             {
                 f.T += dt / f.Duration;

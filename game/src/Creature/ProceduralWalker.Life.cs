@@ -410,6 +410,7 @@ public partial class ProceduralWalker
             if (!_strikeDone && _strikeT >= Impact) { _strikeDone = true; StrikeLands?.Invoke(); }
             if (_strikeT >= StrikeEnd) _strikeT = -1f;
         }
+        if (!Striking && !reaching) GesteMenace(ref neck, ref head, ref bow, ref lunge, ref jaw, ref yaw);
         float fast = Striking ? om : 7f;
         if (_becDessous) { neck *= 0.35f; head *= 0.35f; }   // la tête porte le manteau : elle hoche à peine
         if (_c.Poche) head -= 0.26f * Mathf.Clamp(jaw, 0f, 1.2f);
@@ -496,7 +497,7 @@ public partial class ProceduralWalker
             float lag = Mathf.Clamp(Mathf.AngleDifference(lead, _tail[i].X), -0.5f, 0.5f);
             float swing = Mathf.Sin(_time * freq - i * 0.9f) * amp * (0.5f + 0.3f * i) + (_plate ? 0f : wave * Mathf.Sin(_swimPhase * 0.9f - 1.2f - i));
             float plat = _plate ? wave * 0.9f * Mathf.Sin(_swimPhase * 0.9f - 0.8f - 0.9f * i) : 0f;
-            _c.TailSegments[i].Rotation = new Vector3(Mathf.Clamp(_nod.X * 0.9f, -0.12f, 0.12f) + (_tailLow ? 0.10f : -0.05f) * _gallop + QueueEnVol(i) + plat, lag + swing - (_tailRest[i] - before) * _unroll, 0);
+            _c.TailSegments[i].Rotation = new Vector3(Mathf.Clamp(_nod.X * 0.9f, -0.12f, 0.12f) + (_tailLow ? 0.10f : -0.05f) * _gallop + QueueEnVol(i) + QueueMenace(i) + plat, lag + swing * (1f + 1.6f * _garde.X) - (_tailRest[i] - before) * _unroll, 0);
             before = _tailRest[i];
             lead = _tail[i].X;
         }
@@ -508,7 +509,7 @@ public partial class ProceduralWalker
         if (_earT <= 0) { _earT = _rng.RandfRange(1.8f, 6f); _earPulse = 0; _earSide = _rng.RandiRange(0, 2); }
         float flick = _earPulse < 1 ? Mathf.Sin(_earPulse * Mathf.Tau) * (1 - _earPulse) * 0.45f : 0f;
         foreach (var (node, rest, left) in _ears)
-            node.Basis = _earSide == 2 || left == (_earSide == 0) ? new Basis(Vector3.Right, flick) * rest : rest;
+            node.Basis = _earSide == 2 || left == (_earSide == 0) ? new Basis(Vector3.Right, flick - 0.75f * _garde.X) * rest : new Basis(Vector3.Right, -0.75f * _garde.X) * rest;
     }
 
     float[] _tailRest;

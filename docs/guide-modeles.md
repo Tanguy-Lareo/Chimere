@@ -134,6 +134,12 @@ Singes (chimpanzé, gorille) :
 - Une pièce à plusieurs nœuds posée sur une tête passe par `veilleur.en_place`, qui affiche aussi son `siege`.
 - Ouvert, un volet montre la même face que fermé. Ce qui doit surprendre se cache dessous : des lames de chair, qui paraissent entre les volets.
 
+### Se hérisser (menace)
+
+- Rien à modeler : toute mèche de `POIL` et toute tuile se dresse toute seule quand la bête menace (`LivingSkin.Herisse.cs`). La mèche pivote de sa racine (alpha 0) à sa pointe (alpha 1), la tuile tient par l'avant.
+- Les gestes viennent des pièces portées (`ProceduralWalker.Menace.cs`) : collerette, tuiles, ailes, crins, crocs, cornes, sabots, tentacules. Une pièce nouvelle n'a rien à déclarer.
+- Voir : `Film.tscn -- --creature=lion --action=menace`. Effet en jeu : `World.tscn -- --planete=7 --essai --vie --volet=menace`.
+
 ### Marins (requin, orque, tortue)
 
 - `fuseau` : tête, cou et corps taillés dans les mêmes courbes (dessus, dessous, largeur) ; ils se raccordent sans marche.
@@ -277,3 +283,16 @@ godot --headless --fixed-fps 30 --path game res://scenes/E2E.tscn
 
 Regarder aussi : `Film.tscn -- --creature=loup --action=course|attaque`, `Builder.tscn -- --vitrine=/dossier --creature=loup`,
 et au moins un mélange avec un ancien animal (`poney_loup`, `loup_garou`).
+
+Deux contrôles tournent aussi sans affichage :
+
+```
+godot --headless --path game res://scenes/Builder.tscn -- --gestes=/dossier                                # anneaux, vertèbres, glisser-déposer
+godot --headless --fixed-fps 60 --path game res://scenes/E2E.tscn -- --peaux                               # 246 bêtes, environ 2 min
+godot --headless --fixed-fps 60 --path game res://scenes/E2E.tscn -- "--peaux=lynx,lynx+queue@1.6^-35"     # celles-là seulement
+```
+
+`--peaux` compare chaque triangle entre la pose de soudure et la pose debout, et donne la part de peau étirée (‰) et entre quelles pièces ;
+il compte aussi les mèches plantées sur un autre membre. Un animal d'origine doit rester à zéro (l'E2E le vérifie). Dans un nom de mélange,
+`@1.6` est la taille et `^-35` ou `^0_70_0` l'angle (tangage, lacet, roulis) : `loup+queue@1.6^-35`. Ce contrôle ne voit pas un trou :
+regarder aussi le mélange en marche avec `Film.tscn`.

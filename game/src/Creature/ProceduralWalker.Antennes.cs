@@ -14,11 +14,7 @@ public partial class ProceduralWalker
 {
     readonly List<Brin> _guets = new();
     Spring _ouvre, _porte, _dresse;
-    float _menace;
     Vector3 _curieux; float _tCurieux;
-
-    /// <summary>La bête menace : ce qui peut s'ouvrir ou se dresser le fait, un moment.</summary>
-    public void Menace(float secondes = 2.4f) => _menace = Mathf.Max(_menace, secondes);
 
     /// <summary>Ouverture de la collerette, de 0 (plaquée) à 1.</summary>
     public float Ouverture => _ouvre.X;
@@ -28,7 +24,7 @@ public partial class ProceduralWalker
 
     void PrepareAntennes()
     {
-        _guets.Clear(); _ouvre = _porte = _dresse = default; _menace = 0; int k = 0;
+        _guets.Clear(); _ouvre = _porte = _dresse = default; int k = 0;
         foreach (var t in _c.Antennes)
         {
             var b = new Brin { T = t, Long = new float[t.N], U = new float[t.N], D = new Vector3[t.N], V = new Vector3[t.N], Phase = Mathf.PosMod(k++ * 0.382f, 1f), Sens = t.Membre.Left ? 1f : -1f };
@@ -48,7 +44,6 @@ public partial class ProceduralWalker
     void UpdateAntennes(Transform3D xf, float dt)
     {
         if (_guets.Count == 0 && _c.Volets.Count == 0) return;
-        _menace = Mathf.Max(0, _menace - dt);
         bool frappe = Striking && _strikeT < Impact + 0.22f, garde = _menace > 0;
         _ouvre.Step(frappe || garde ? 1f : 0f, frappe ? 24f : garde ? 11f : 3.2f, dt);
         _porte.Step(frappe || _reachHold > 0 ? 1f : garde ? 0.62f : Mathf.Clamp(_jaw.X / 0.35f, 0f, 0.8f), frappe ? 26f : 12f, dt);

@@ -26,10 +26,12 @@ public static class Exemples
         foreach (var m in mots.Skip(1))
         {
             if (m.StartsWith("dos=")) { b.Spine = m[4..].Split('_').Select(x => x.ToFloat()).ToArray(); continue; }   // « dos=0_6_28_26 » : redresse le corps
+            // « queue@1.6^-35_0_0 » oriente aussi la pièce : tangage, lacet, roulis en degrés.
             // « tete@2.5 » gonfle la pièce en place ; « tete@2.5:corbeau » la remplace et la gonfle.
-            string gauche = m.Split(':')[0], quoi = gauche.Split('@')[0]; float taille = gauche.Contains('@') ? gauche.Split('@')[1].ToFloat() : 1f;
+            string gauche = m.Split(':')[0], angles = gauche.Contains('^') ? gauche.Split('^')[1] : null; gauche = gauche.Split('^')[0]; string quoi = gauche.Split('@')[0]; float taille = gauche.Contains('@') ? gauche.Split('@')[1].ToFloat() : 1f;
             void Gonfle(string slot) { if (b.Parts.TryGetValue(slot, out var x)) x.Scale = Mathf.Clamp(x.Scale * taille, PartRegistry.Get(x.Id).MinScale, PartRegistry.Get(x.Id).MaxScale); }
-            if (!m.Contains(':')) { foreach (var x in quoi == "pattes" ? new[] { Slots.Avant, Slots.Arriere } : new[] { quoi }) Gonfle(x); continue; }
+            void Tourne(string slot) { if (angles != null && b.Parts.TryGetValue(slot, out var x)) { var a = angles.Split('_'); x.Rot = new Vector3(a[0].ToFloat(), a.Length > 1 ? a[1].ToFloat() : 0, a.Length > 2 ? a[2].ToFloat() : 0); } }
+            if (!m.Contains(':')) { foreach (var x in quoi == "pattes" ? new[] { Slots.Avant, Slots.Arriere } : new[] { quoi }) { Gonfle(x); Tourne(x); } continue; }
             string animal = m.Split(':')[1]; var q = CreatureBlueprint.Pure(animal);
             string[] slots = quoi switch
             {
@@ -44,7 +46,7 @@ public static class Exemples
             bool Vise(string k) => slots.Contains(Slots.Base(k));   // cornes et yeux de plus suivent la tête
             foreach (var k in b.Parts.Keys.Where(Vise).ToList()) b.Parts.Remove(k);
             foreach (var (k, e) in q.Parts) if (Vise(k)) b.Parts[k] = e;
-            foreach (var x in quoi == "pattes" ? new[] { Slots.Avant, Slots.Arriere } : new[] { slots[0] }) Gonfle(x);
+            foreach (var x in quoi == "pattes" ? new[] { Slots.Avant, Slots.Arriere } : new[] { slots[0] }) { Gonfle(x); Tourne(x); }
         }
         return b;
     }

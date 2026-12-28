@@ -29,6 +29,7 @@ public partial class PartThumbnailer : Node
 
     public override void _Ready()
     {
+        if (DisplayServer.GetName() == "headless") SetProcess(false);   // sans affichage, aucune image à prendre
         _vp = new SubViewport
         {
             Size = new Vector2I(Size, Size), OwnWorld3D = true, TransparentBg = true,
@@ -65,10 +66,10 @@ public partial class PartThumbnailer : Node
 
     void Demande(Cas c) { if (Cache.TryGetValue(c.Id, out var tex)) c.Done(tex); else _queue.Add(c); }
 
-    public bool Busy => _current != null || _chantier != null || _queue.Count > 0;
+    public bool Busy => IsProcessing() && (_current != null || _chantier != null || _queue.Count > 0);
 
     /// <summary>Vrai tant qu'une vignette visible se prépare.</summary>
-    public bool EnCours => _current != null || _chantier != null || _queue.Any(c => c.Def != null);
+    public bool EnCours => IsProcessing() && (_current != null || _chantier != null || _queue.Any(c => c.Def != null));
     /// <summary>Plus long arrêt du fil du jeu pour assembler une bête (ms).</summary>
     public float Pire { get; private set; }
     /// <summary>Vignettes relues sur le disque, et oubli de celles en mémoire (essais).</summary>

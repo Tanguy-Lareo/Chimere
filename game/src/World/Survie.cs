@@ -133,7 +133,7 @@ public partial class Survie : Node
         if (Mort) return;
         if (Insensible) { Faim = FaimMax; Soif = SoifMax; Endurance = EnduranceMax; Vie = VieMax; }
         // Les plaies se referment, plus vite le ventre plein et loin des coups.
-        _tBlesse += dt; _tAppel -= dt; if (_tBlesse > 5f && Faim > FaimMax * 0.2f) Vie = Mathf.Min(VieMax, Vie + VieMax * (Faim > FaimMax * 0.6f ? 0.022f : 0.011f) * dt);
+        _tBlesse += dt; _tAppel -= dt; SuitMenace(dt); if (_tBlesse > 5f && Faim > FaimMax * 0.2f) Vie = Mathf.Min(VieMax, Vie + VieMax * (Faim > FaimMax * 0.6f ? 0.022f : 0.011f) * dt);
 
         var p = _j.GlobalPosition;
         var zone = _m.Sol.ZoneAt(p.X, p.Z);

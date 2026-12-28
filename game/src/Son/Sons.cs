@@ -162,6 +162,10 @@ public partial class Sons : Node
 
     public override void _Process(double delta)
     {
+        // Godot 4.5.1 : le mixage lit sans verrou le volume des sons 3D, que le jeu remplace puis libère deux images plus tard. Si les images
+        // défilent plus vite que le mixage (essais sans affichage), il lit de la mémoire rendue : signal 11 dans « thread_find_bus_index ».
+        // Prendre le verrou du mixage une fois par image attend la fin du mixage en cours : aucun ne chevauche deux images.
+        AudioServer.Lock(); AudioServer.Unlock();
         foreach (var l in _l3)
         {
             if (l.Suit == null) continue;
