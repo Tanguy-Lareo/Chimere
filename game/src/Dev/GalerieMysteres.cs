@@ -9,12 +9,12 @@ namespace Chimere.Dev;
 
 /// <summary>
 /// Galerie des lieux à découvrir : un lieu sur un sol bosselé et légèrement courbe, le climat d'un de ses biomes, des bêtes de 1,5 m pour l'échelle.
-/// « --shot=dossier » enregistre les vues ; « --genre=Nid,Puits », « --graine=3 » (ou 1,2,3), « --vues=loin,pres,coeur,dessus », « --zone=Desert ».
+/// « --shot=dossier » enregistre les vues ; « --genre=Nid,Puits », « --graine=3 » (ou 1,2,3), « --vues=loin,pres,coeur,dessus », « --zone=Desert », « --azimut=90 » (tourne le lieu, en degrés).
 /// « --bilan=20 » : triangles, temps, déterminisme et accès au cœur sur 20 graines, sans image.
 /// </summary>
 public partial class GalerieMysteres : Node3D
 {
-    string _dossier; int[] _graines = { 1 }; string[] _vues = { "loin", "pres", "coeur" }; int _bilan; Zone? _zone;
+    string _dossier; int[] _graines = { 1 }; string[] _vues = { "loin", "pres", "coeur" }; int _bilan; Zone? _zone; float _tourne;
     GenreMystere[] _genres = Enum.GetValues<GenreMystere>();
     Node3D _lieu; Camera3D _cam; Godot.Environment _env; DirectionalLight3D _soleil; ShaderMaterial _ciel; int _version;
     Material _solide, _feuilles, _lueur;
@@ -30,6 +30,7 @@ public partial class GalerieMysteres : Node3D
             if (V("--graine=") is string s) _graines = Array.ConvertAll(s.Split(','), int.Parse);
             if (V("--vues=") is string v) _vues = v.Split(',');
             if (V("--bilan=") is string b) _bilan = int.Parse(b);
+            if (V("--azimut=") is string az) _tourne = Mathf.DegToRad(float.Parse(az, System.Globalization.CultureInfo.InvariantCulture));
             if (V("--zone=") is string z) _zone = Enum.Parse<Zone>(z);
         }
         if (_bilan > 0) { await Bilan(); GetTree().Quit(); return; }
@@ -118,7 +119,7 @@ public partial class GalerieMysteres : Node3D
 
     /// <summary>De face quand le cœur est d'un côté, sinon de trois quarts, soleil dans le dos ou de côté.</summary>
     const float AzMonde = 0.15f;   // la caméra reste là ; c'est le lieu qui tourne, pour garder le soleil de côté
-    static float AzimutVue(ModeleMystere m) => new Vector2(m.Coeur.X, m.Coeur.Z).Length() > 1.5f ? Mathf.Atan2(m.Coeur.Z, m.Coeur.X) + 0.45f : 1.25f;
+    float AzimutVue(ModeleMystere m) => _tourne + (new Vector2(m.Coeur.X, m.Coeur.Z).Length() > 1.5f ? Mathf.Atan2(m.Coeur.Z, m.Coeur.X) + 0.45f : 1.25f);
 
     void Cadre(string vue, ModeleMystere m)
     {
@@ -133,6 +134,7 @@ public partial class GalerieMysteres : Node3D
             case "pres": Vise(D(az - 0.2f) * (m.Emprise * 0.55f + 4) + Vector3.Up * 2.6f, new Vector3(0, Mathf.Min(m.Hauteur * 0.25f, 5), 0), 72); break;
             case "coeur": Vise(m.Coeur + D(az - 0.35f) * 6.0f + Vector3.Up * 2.4f, m.Coeur + Vector3.Up * 2.4f, 70); break;
             case "axe": Vise(new Vector3(1.2f, 2.2f, 7), new Vector3(0, 4.5f, -6), 78); break;
+            case "haut": Vise(D(az + 0.2f) * (m.Hauteur * 0.6f + 5) + Vector3.Up * m.Hauteur * 0.85f, Vector3.Up * m.Hauteur * 0.75f, 60); break;
             case "dessus": Vise(D(az) * d * 0.75f + Vector3.Up * d * 0.75f, Vector3.Up * m.Hauteur * 0.2f, 55); break;
         }
     }
@@ -158,7 +160,7 @@ public partial class GalerieMysteres : Node3D
                 int n = Tris(m); min = Math.Min(min, n); max = Math.Max(max, n); hmin = Mathf.Min(hmin, m.Hauteur); hmax = Mathf.Max(hmax, m.Hauteur); emax = Mathf.Max(emax, m.Emprise);
                 float y = 0; foreach (var p in m.Solide.V) y = Mathf.Min(y, p.Y); bas = Mathf.Max(bas, y);
                 foreach (var f in new[] { m.Solide, m.Feuilles, m.Lueur }) foreach (var p in f.V) if (!p.IsFinite()) { note += $" NaN@{s}"; break; }
-                if (s < 3) { var m2 = Mysteres.Construit(g, s); bool pareil = m2.Solide.V.Count == m.Solide.V.Count && m2.Lueur.V.Count == m.Lueur.V.Count; for (int i = 0; pareil && i < m.Solide.V.Count; i++) pareil = m.Solide.V[i] == m2.Solide.V[i] && m.Solide.C[i] == m2.Solide.C[i]; if (!pareil) note += $" non déterministe@{s}"; }
+                if (s < 3) { var autre = System.Threading.Tasks.Task.Run(() => Mysteres.Construit(g, s + 100, Zone.Desert)); var m2 = System.Threading.Tasks.Task.Run(() => Mysteres.Construit(g, s)).Result; autre.Wait(); bool pareil = m2.Solide.V.Count == m.Solide.V.Count && m2.Lueur.V.Count == m.Lueur.V.Count; for (int i = 0; pareil && i < m.Solide.V.Count; i++) pareil = m.Solide.V[i] == m2.Solide.V[i] && m.Solide.C[i] == m2.Solide.C[i]; if (!pareil) note += $" non déterministe@{s}"; }
                 if (!await Accessible(m, sol)) { bloques++; note += $" coeur bloqué@{s}"; }
             }
             defauts += bloques + (min < 1500 || max > 12000 ? 1 : 0);
@@ -173,9 +175,19 @@ public partial class GalerieMysteres : Node3D
         var corps = new StaticBody3D();
         foreach (var f in new[] { m.Solide, sol }) corps.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = f.V.ToArray(), BackfaceCollision = true } });
         AddChild(corps); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame); await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-        var esp = GetWorld3D().DirectSpaceState; var boule = new SphereShape3D { Radius = 0.75f }; var vu = new HashSet<(int, int)>(); var file = new Queue<(int, int, float)>();
-        float? Pied(float x, float z, float y) { var r = esp.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(x, y + 1.3f, z), new Vector3(x, y - 1.5f, z))); return r.Count > 0 ? ((Vector3)r["position"]).Y : null; }
-        bool Libre(float x, float y, float z) { foreach (float h in new[] { 1.45f, 2.2f }) if (esp.IntersectShape(new PhysicsShapeQueryParameters3D { Shape = boule, Transform = new Transform3D(Basis.Identity, new Vector3(x, y + h, z)) }, 1).Count > 0) return false; return true; }
+        var esp = GetWorld3D().DirectSpaceState; using var boule = new SphereShape3D { Radius = 0.75f };
+        // Une seule requête réutilisée : des milliers d'objets oubliés faisaient planter la fermeture.
+        using var rayon = new PhysicsRayQueryParameters3D(); using var volume = new PhysicsShapeQueryParameters3D { Shape = boule }; var vu = new HashSet<(int, int)>(); var file = new Queue<(int, int, float)>();
+        float? Pied(float x, float z, float y) 
+        {
+            rayon.From = new Vector3(x, y + 1.3f, z); rayon.To = new Vector3(x, y - 1.5f, z);
+            using var r = esp.IntersectRay(rayon); return r.Count > 0 ? ((Vector3)r["position"]).Y : null;
+        }
+        bool Libre(float x, float y, float z) 
+        {
+            foreach (float h in new[] { 1.45f, 2.2f }) { volume.Transform = new Transform3D(Basis.Identity, new Vector3(x, y + h, z)); if (esp.IntersectShape(volume, 1).Count > 0) return false; }
+            return true;
+        }
         const float pas = 0.5f; int R = Mathf.CeilToInt((m.Emprise + 3) / pas); bool ok = false;
         // Du cœur vers l'extérieur : même chemin, moins de cases.
         int cx = Mathf.RoundToInt(m.Coeur.X / pas), cz = Mathf.RoundToInt(m.Coeur.Z / pas);

@@ -428,6 +428,18 @@ public static class Mysteres
     static void Houppe(Facettes f, Random rng, Vector3 c, Vector3 r, Color col, bool fin = false) =>
         Masse(f, rng, c, r, 0.2f, y => Nu(col, Mathf.Lerp(0.42f, 1.14f, Lisse(-0.8f, 0.9f, y)) * rng.R(0.9f, 1.1f)), fin);
 
+    /// <summary>Organe luisant : lobes fondus, peau sombre par plages, veines ardentes.</summary>
+    static void Organe(ModeleMystere m, Random rng, Vector3 c, Vector3 r, Color feu, int tris, Action<Volume> plus = null)
+    {
+        int g = rng.Next(9999); float t = Mathf.Min(r.X, Mathf.Min(r.Y, r.Z)), a = rng.R(0, 6.28f);
+        var v = new Volume { Graine = g, Relief = 0.10f * t, Frequence = 1.4f / t, Fond = -99 };
+        for (int i = 0; i < 3; i++) v.Ellipse(c + (Rond(a + i * 2.1f, 0.30f) + V(0, (i - 1) * 0.28f, 0)) * r, r * rng.R(0.68f, 0.84f), 0.35f * t);
+        plus?.Invoke(v);
+        var l = new Facettes();
+        v.Taille(0.19f * t, tris).Verse(l, (p, n) => { float q = 0.5f + 0.5f * Bruit3(p * 1.2f / t, g + 2) - 0.25f * n.Y; return Alpha(Nu(feu, Mathf.Clamp(0.28f + 0.42f * q, 0.2f, 0.8f) * rng.R(0.9f, 1.1f)), Mathf.Clamp(0.95f - 0.7f * q, 0.35f, 0.95f)); });
+        Veines(m.Lueur, l, 0, l.V.Count, p => Bruit3(p * 1.4f / t, g + 4), 0.06f * t, _ => Alpha(feu, 0f)); m.Lueur.Ajoute(l, Transform3D.Identity);
+    }
+
     /// <summary>Bloc brisé : enveloppe convexe d'un nuage de points sur un pavé arrondi.</summary>
     static void Bloc(Facettes f, Random rng, Transform3D t, Vector3 demi, Func<Vector3, Vector3, Color> col, int n = 14)
     {
@@ -470,7 +482,7 @@ public static class Mysteres
         int i0 = f.C.Count;
         f.Tube(p, r, cotes, c, rng, irreg, 0.10f);
         if (peint == null) return;
-        for (int i = i0; i < f.C.Count; i += 3) { var k = peint((f.V[i] + f.V[i + 1] + f.V[i + 2]) / 3f, f.N[i], f.C[i]); f.C[i] = f.C[i + 1] = f.C[i + 2] = k; }
+        for (int i = i0; i < f.C.Count; i += 3) for (int j = i; j < i + 3; j++) f.C[j] = peint(f.V[j], f.N[j], f.C[j]);
     }
 
     /// <summary>Courbe lisse passant par les points (Catmull-Rom), n pas par segment.</summary>
@@ -527,10 +539,10 @@ public static class Mysteres
             int j = (k + 1) % 6; var q = Nu(col, t * rng.R(0.76f, 1.0f)); var pi = Nu(q, 0.62f);
             f.TriDehors(bas[k], bas[j], haut[j], ax, pi, pi, q); f.TriDehors(bas[k], haut[j], haut[k], ax, pi, q, q);
             if (!creuse) continue;
-            var l = Nu(col, t * 1.3f); f.TriDehors(haut[k], haut[j], lev[j], ax, l); f.TriDehors(haut[k], lev[j], lev[k], ax, l);
+            var l = Nu(Fondu(col, Mousse, Mathf.Clamp((t - 0.80f) * 2.4f * Depot, 0, 0.9f)), t * 1.15f); f.TriDehors(haut[k], haut[j], lev[j], ax, l); f.TriDehors(haut[k], lev[j], lev[k], ax, l);
             var de = c + Rond((k + 0.5f) * Mathf.Tau / 6, r * 3, h); f.TriDehors(lev[k], lev[j], gor[j], de, pi, pi, noir); f.TriDehors(lev[k], gor[j], gor[k], de, pi, noir, noir);
         }
-        for (int k = 1; k < 5; k++) if (creuse) f.TriDehors(gor[0], gor[k], gor[k + 1], ax, noir); else f.TriDehors(haut[0], haut[k], haut[k + 1], ax, Nu(col, t * 1.22f));
+        for (int k = 1; k < 5; k++) if (creuse) f.TriDehors(gor[0], gor[k], gor[k + 1], ax, noir); else f.TriDehors(haut[0], haut[k], haut[k + 1], ax, Nu(Fondu(col, Mousse, Mathf.Clamp((t - 0.80f) * 3.2f * Depot, 0, 0.92f)), t * 1.1f));
     }
 
     static void Verse(ModeleMystere m, ModeleMystere l, Transform3D t, float teinte = 1f)
@@ -626,9 +638,10 @@ public static class Mysteres
     /// <summary>Veines : trace sur les faces la ligne où le champ s'annule, d'un bord à l'autre de chaque triangle.</summary>
     static void Veines(Facettes l, Facettes f, int de, int a, Func<Vector3, float> champ, float large, Func<Vector3, Color?> col, float saillie = 0.02f)
     {
+        Span<float> v = stackalloc float[3];
         for (int i = de; i < a; i += 3)
         {
-            Vector3 n = f.N[i], p = default, q = default; int k = 0; Span<float> v = stackalloc float[3];
+            Vector3 n = f.N[i], p = default, q = default; int k = 0;
             for (int j = 0; j < 3; j++) v[j] = champ(f.V[i + j]);
             for (int j = 0; j < 3; j++)
             {
@@ -659,7 +672,9 @@ public static class Mysteres
     public static ModeleMystere Construit(GenreMystere g, int graine, Zone? biome = null)
     {
         Habille(biome);
-        var rng = new Random(unchecked(graine * 7919 + (int)g * 104729 + 17));
+        // Graines voisines, tirages sans rapport : on brasse avant de semer.
+        uint h = unchecked((uint)graine * 2654435761u ^ ((uint)g + 1) * 3266489917u); h ^= h >> 15; h = unchecked(h * 2246822519u); h ^= h >> 13; h = unchecked(h * 3266489917u); h ^= h >> 16;
+        var rng = new Random((int)(h & 0x7fffffff));
         var m = new ModeleMystere();
         switch (g)
         {
@@ -770,7 +785,6 @@ public static class Mysteres
         }
         Masse(m.Lueur, rng, V(0, 0.45f, 0), V(0.34f, 0.95f, 0.75f), 0.15f, y => Alpha(Nu(Fil, rng.R(0.8f, 1.1f)), 0.1f));
         for (int i = 0; i < 9; i++) { float a = rng.R(0, 6.28f), d = rng.R(5, r + 3.5f), t = rng.R(0.25f, 0.7f); Bloc(m.Solide, rng, new Transform3D(new Basis(rng.Dir(), rng.R(0, 6)), Rond(a, d, t * 0.1f)), V(t, t * 0.8f, t * 0.8f), Pierre(rng, col, Mousse, 0.5f, 0.4f), 9); }
-        m.Coeur = Rond(a0 + Mathf.Pi * 0.5f, 2.6f) + Vector3.Up * 0.2f;
         m.Coeur = Vers(a0).Z * 2.6f + Vector3.Up * 0.2f;
     }
 
@@ -848,7 +862,7 @@ public static class Mysteres
 
     static void Ossuaire(ModeleMystere m, Random rng)
     {
-        var f = m.Solide; float e = rng.R(0.88f, 1.12f); int g = rng.Next(9999); var ter = Terreux(g);
+        var f = m.Solide; float e = rng.R(1.05f, 1.28f), voile = rng.R(1.3f, 2.3f); int g = rng.Next(9999); var ter = Terreux(g);
         var os = rng.Un(OsPale, C(0.80f, 0.77f, 0.70f), C(0.66f, 0.58f, 0.47f)); var os2 = Fondu(os, C(0.42f, 0.33f, 0.25f), 0.45f);   // l'arrière-train vient d'une autre bête
         float vire = rng.R(-1, 1) > 0 ? 1 : -1, bosse = rng.R(0.9f, 1.15f);
         var ech = Courbe(4, V(-0.5f * vire, 1.6f, -14.5f), V(-0.4f * vire, 5.8f, -11.5f), V(0, 8.8f * bosse, -7.2f), V(0, 9.8f * bosse, -1.8f), V(0.3f * vire, 8.6f * bosse, 3.4f), V(1.2f * vire, 5.6f, 8.2f), V(3.4f * vire, 2.6f, 12.4f), V(7f * vire, 0.7f, 15.6f), V(11f * vire, -0.6f, 17.2f));
@@ -861,9 +875,9 @@ public static class Mysteres
             if (i > 3 && i != joint && rng.Oui(0.04f)) continue;
             var c = Nu(i < joint ? os : os2, rng.R(0.92f, 1.06f));
             Tube(f, rng, new[] { p + lon * 0.04f, p + lon * 0.12f, p + lon * 0.5f, p + lon * 0.86f, p + lon * 0.94f }, new[] { r * 0.6f, r, r * 0.74f, r, r * 0.6f }, 7, c, 0.05f, ter);
-            float ap = r * (i is > 5 and < 16 ? rng.R(2.0f, 2.8f) : 1.5f);
+            float ap = r * (i is > 4 and < 18 ? 1.6f + voile * 2.2f * Mathf.Sin((i - 4) / 14f * Mathf.Pi) * rng.R(0.86f, 1.08f) : 1.5f);
             var bz = new Basis(x, h, d);
-            Bloc(f, rng, new Transform3D(bz * new Basis(Vector3.Right, -0.35f), p + lon * 0.5f + h * (r * 0.7f + ap * 0.45f)), V(r * 0.16f, ap * 0.62f, r * 0.42f), (q, w) => ter(q, w, c), 9);
+            Bloc(f, rng, new Transform3D(bz * new Basis(Vector3.Right, -0.35f), p + lon * 0.5f + h * (r * 0.7f + ap * 0.45f)), V(r * 0.17f, ap * 0.62f, r * (0.42f + 0.05f * ap / r)), (q, w) => ter(q, w, c), 9);
             foreach (int k in new[] { -1, 1 }) Bloc(f, rng, new Transform3D(bz * new Basis(Vector3.Back, k * -0.35f), p + lon * 0.5f + x * k * r * 1.25f), V(r * 0.6f, r * 0.16f, r * 0.3f), (q, w) => ter(q, w, Nu(c, 0.95f)), 8);
         }
         // Côtes : une nef que l'on traverse.
@@ -907,13 +921,13 @@ public static class Mysteres
         }
         // Le cœur : suspendu dans la nef par ses fibres, encore tiède.
         var co = V(0, 4.9f * e, -1.4f * e); var chaud = rng.Un(C(1f, 0.36f, 0.16f, 0), C(1f, 0.55f, 0.18f, 0), C(0.95f, 0.22f, 0.26f, 0));
-        Masse(m.Lueur, rng, co, V(0.85f, 1.15f, 0.8f) * e, 0.22f, y => rng.Oui(0.3f) ? Alpha(Nu(chaud, 0.30f), 0.75f) : Alpha(Nu(chaud, Mathf.Lerp(1f, 0.5f, (y + 1) / 2) * rng.R(0.7f, 1.05f)), Mathf.Lerp(0.1f, 0.6f, (y + 1) / 2)), true);
+        Organe(m, rng, co, V(0.95f, 1.2f, 0.85f) * e, chaud, 440, v => v.Chemin(0.15f, 0, (co + V(-0.1f, 0.7f, 0) * e, 0.30f * e), (co + V(-0.35f, 1.45f, 0.1f) * e, 0.22f * e), (co + V(-0.95f, 1.6f, 0.1f) * e, 0.17f * e)).Capsule(co + V(0.35f, 0.7f, 0) * e, co + V(0.55f, 1.6f, -0.2f) * e, 0.24f * e, 0.17f * e, 0.15f).Ellipse(co + V(0.05f, -0.8f, 0) * e, V(0.45f, 0.65f, 0.42f) * e, 0.5f));
         for (int i = 0; i < 9; i++)
         {
             int j = cote0 + 1 + i; int k = i % 2 == 0 ? 1 : -1; var but = i < 3 ? ech[j + 1] : ech[Mathf.Min(j, 15)] + V(k * 3.9f, -2.6f, 0.3f) * e; var o = (but - co).Normalized();
             Tube(m.Feuilles, rng, new[] { co + o * 0.6f * e, co.Lerp(but, 0.5f) + Vector3.Down * 0.35f, but }, new[] { 0.10f, 0.05f, 0.09f }, 4, C(0.36f, 0.16f, 0.13f));
         }
-        for (int i = 0; i < 10; i++) { float a = rng.R(0, 6.28f), d = rng.R(7, 13) * e; var p = Rond(a, d, 0.05f); var q = p + Rond(rng.R(0, 6.28f), rng.R(0.8f, 1.8f), rng.R(-0.1f, 0.3f)); OsLong(f, rng, p, q, rng.R(0.10f, 0.17f), rng.Oui(0.5f) ? os : os2, ter); }
+        for (int i = 0; i < 7; i++) { float a = rng.R(0, 6.28f), d = rng.R(7, 13) * e; var p = Rond(a, d, 0.05f); var q = p + Rond(rng.R(0, 6.28f), rng.R(0.8f, 1.8f), rng.R(-0.1f, 0.3f)); OsLong(f, rng, p, q, rng.R(0.10f, 0.17f), rng.Oui(0.5f) ? os : os2, ter); }
         m.Coeur = V(0, 0, -1.4f * e);
     }
 
@@ -943,7 +957,7 @@ public static class Mysteres
         v.Ellipse(creux, rc, 0.5f, creuse: true);
         // Bourrelet autour du creux.
         var bois = Pierre(rng, ecorce, Mousse, 0.75f, 3f); var trou = new Volume { Fond = -99 }; trou.Ellipse(creux, rc * 1.02f, 0.01f);
-        v.Taille(0.52f, 3300).Verse(m.Solide, (p, n) => trou.D(p) < 0.12f ? Nu(ecorce, 0.35f) : bois(p, n), m.Lueur, (p, n) => trou.D(p) < 0.10f ? Alpha(Nu(feu, rng.R(0.7f, 1f)), 0.05f + 0.5f * Mathf.Clamp((p - creux).Length() / 3.4f, 0, 1)) : null);
+        v.Taille(0.52f, 3000).Verse(m.Solide, (p, n) => trou.D(p) < 0.12f ? Nu(ecorce, 0.35f) : bois(p, n), m.Lueur, (p, n) => trou.D(p) < 0.10f ? Alpha(Nu(feu, rng.R(0.7f, 1f)), 0.05f + 0.5f * Mathf.Clamp((p - creux).Length() / 3.4f, 0, 1)) : null);
         // Charpentières et houppes en étages.
         var tete = Axe(ht); int nb = rng.Next(8, 11); float am = h * 0.41f; var bouts = new List<Vector3>();
         for (int i = 0; i < nb; i++)
@@ -965,7 +979,7 @@ public static class Mysteres
             for (int i = 0; i < bouts.Count; i++)
             {
                 bool gros = i % 4 == 0; float r = h * (gros ? rng.R(0.125f, 0.16f) : rng.R(0.065f, 0.095f));
-                if (!gros && !rng.Oui(0.8f)) continue;
+                if (!gros && !rng.Oui(0.7f)) continue;
                 Houppe(m.Feuilles, rng, bouts[i] + V(0, r * 0.2f, 0), V(1.25f, 0.46f, 1.25f) * r, Nu(feuille, rng.R(0.84f, 1.14f)), gros && i % 8 == 0);
             }
         }
@@ -977,13 +991,13 @@ public static class Mysteres
             if (i % 2 == 0) { float r = rng.R(0.28f, 0.5f); Masse(m.Lueur, rng, bas + V(0, -r, 0), V(r * 0.8f, r * 1.3f, r * 0.8f), 0.08f, y => Alpha(feu, y > 0.55f ? 0.8f : 0.05f)); }
         }
         // Le cœur sous la voûte : un bulbe pendu dans les racines.
-        Masse(m.Lueur, rng, V(0, 5.1f, 0), V(1.0f, 1.45f, 1.0f), 0.12f, y => rng.Oui(0.22f) ? Alpha(Nu(feu, 0.32f), 0.7f) : Alpha(Nu(feu, Mathf.Lerp(1f, 0.45f, (y + 1) / 2) * rng.R(0.75f, 1.05f)), Mathf.Lerp(0.05f, 0.7f, (y + 1) / 2)), true);
+        Organe(m, rng, V(0, 5.1f, 0), V(1.1f, 1.5f, 1.1f), feu, 340);
         for (int i = 0; i < 8; i++)
         {
             float a = i * Mathf.Tau / 8 + 0.2f; var c = Courbe(2, Rond(a, 2.4f, 8.2f), Rond(a, 1.7f, 6.8f), Rond(a + 0.3f, 1.12f, 5.3f), Rond(a + 0.6f, 0.5f, 3.7f));
             Tube(m.Solide, rng, c, Rayons(c.Count, t => 0.26f * (1 - t * 0.85f)), 4, Nu(ecorce, 0.8f));
         }
-        for (int i = 0; i < 16; i++) { float a = rng.R(0, 6.28f), d = rng.R(6, 16), r = rng.R(0.12f, 0.3f); Masse(m.Lueur, rng, Rond(a, d, r * 0.5f), V(r, r * 0.7f, r), 0.1f, y => Alpha(Nu(feu, 0.8f), 0.35f)); }
+        for (int i = 0; i < 9; i++) { float a = rng.R(0, 6.28f), d = rng.R(6, 16), r = rng.R(0.12f, 0.3f); Masse(m.Lueur, rng, Rond(a, d, r * 0.5f), V(r, r * 0.7f, r), 0.1f, y => Alpha(Nu(feu, 0.8f), 0.35f)); }
         m.Coeur = V(0, 0, 0);
     }
 
@@ -992,7 +1006,7 @@ public static class Mysteres
     static void Monolithe(ModeleMystere m, Random rng)
     {
         int type = rng.Next(3); float h = rng.R(20, 29);
-        var noir = rng.Un(C(0.10f, 0.108f, 0.13f, 0.35f), C(0.13f, 0.11f, 0.13f, 0.35f), C(0.09f, 0.12f, 0.12f, 0.35f));
+        var noir = rng.Un(C(0.075f, 0.082f, 0.10f, 0.6f), C(0.095f, 0.08f, 0.095f, 0.6f), C(0.065f, 0.088f, 0.088f, 0.6f));
         Color Poli(Vector3 p, Vector3 n) { var c = Nu(noir, rng.R(0.94f, 1.08f) * (0.9f + 0.4f * Mathf.Max(n.Y, 0))); return Fondu(c, Alpha(Nu(Terre, 0.9f), 1), 0.75f * Lisse(1.6f, -0.2f, p.Y + 0.8f * Bruit3(p * 0.8f, 3))); }
         var feu = Alpha(Fil, 0f);
         // Une écriture serrée : aucun signe répété de suite, certains éteints.
@@ -1015,9 +1029,9 @@ public static class Mysteres
             foreach (int s in new[] { 1, -1 })
             {
                 var p = V(w * 0.45f, 0.2f, s * 12);
-                while (p.Y < h * 0.86f) { var q = p + V(rng.R(-0.35f, 0.35f), rng.R(1.0f, 1.6f), 0); q.X = Mathf.Clamp(q.X, w * 0.2f, w * 0.62f); Trait(m.Lueur, m.Solide, 0, a, p, q, V(0, 0, -s), 0.13f, feu); var c = (p + q) / 2; Trait(m.Lueur, m.Solide, 0, a, c - V(0.42f, -0.06f, 0), c + V(0.42f, 0.06f, 0), V(0, 0, -s), 0.10f, feu); p = q; }
+                while (p.Y < h * 0.86f) { var q = p + V(rng.R(-0.35f, 0.35f), rng.R(1.0f, 1.6f), 0); q.X = Mathf.Clamp(q.X, w * 0.34f, w * 0.66f); Trait(m.Lueur, m.Solide, 0, a, p, q, V(0, 0, -s), 0.13f, feu); var c = (p + q) / 2; Trait(m.Lueur, m.Solide, 0, a, c - V(0.42f, -0.06f, 0), c + V(0.42f, 0.06f, 0), V(0, 0, -s), 0.10f, feu); p = q; }
             }
-            Colonne2(0, a, -w * 0.66f, 2.2f, h * 0.76f, 1.15f); Colonne2(0, a, -w * 0.12f, 2.6f, h * 0.80f, 1.15f);
+            Colonne2(0, a, -w * 0.66f, 2.2f, h * 0.76f, 1.15f); Colonne2(0, a, -w * 0.20f, 2.6f, h * 0.80f, 1.15f);
             m.Coeur = V(0, 0, 3.6f);
         }
         else if (type == 1)
@@ -1155,7 +1169,7 @@ public static class Mysteres
         // Tressage : branches et os longs, passés dessus dessous.
         for (int i = 0; i < 190; i++)
         {
-            float a = rng.R(0, 6.28f), lon = rng.R(0.35f, 0.85f) * (rng.Oui(0.5f) ? 1 : -1), y0 = rng.R(-0.3f, 2.5f), y1 = y0 + rng.R(-0.9f, 1.4f), de0 = i % 3 != 0 ? 1.4f * (1 - Mathf.Abs(y0 - 0.2f) / 2.5f) : 0, e0 = rng.R(-0.9f, 1.3f) - de0, e1 = rng.R(-0.7f, 1.5f) - de0, ep = rng.R(0.09f, 0.21f);
+            float a = rng.R(0, 6.28f), lon = rng.R(0.35f, 0.85f) * (rng.Oui(0.5f) ? 1 : -1), y0 = i % 3 == 1 ? rng.R(-0.3f, 1.3f) : rng.R(0f, 2.5f), y1 = y0 + rng.R(-0.9f, 1.4f), de0 = i % 3 == 1 ? -1.5f * (1 - y0 / 2.6f) : i % 3 == 2 ? 1.4f * (1 - Mathf.Abs(y0 - 0.2f) / 2.5f) : 0, e0 = rng.R(-0.7f, 1.0f) - de0, e1 = rng.R(-0.5f, 1.2f) - de0, ep = rng.R(0.09f, 0.21f);
             if (Libre(a) < baie + 0.03f || Libre(a + lon) < baie + 0.03f || Libre(a + lon * 0.5f) < baie + 0.05f) continue;
             var p = new Vector3[5];
             for (int j = 0; j < 5; j++) { float t = j / 4f; p[j] = Rond(a + lon * t, r + Mathf.Lerp(e0, e1, t) + 0.45f * Mathf.Sin(t * 6.3f + i), Mathf.Max(Mathf.Lerp(y0, y1, t) + 0.25f * Mathf.Sin(t * 5 + i * 2), -0.3f)); }
@@ -1163,12 +1177,12 @@ public static class Mysteres
             Tube(m.Solide, rng, p, Rayons(5, t => ep * (t > 0.99f ? 0.15f : 1.1f - t * 0.6f)), blanc ? 5 : 4, Nu(blanc ? OsPale : bois, rng.R(0.75f, 1.2f)), 0.15f, Sec);
         }
         // Grands crocs plantés autour, comme une main refermée.
-        int nc = rng.Next(6, 9); bool cornes = rng.Oui(0.5f); float hc = rng.R(8.5f, 12f);
+        int nc = rng.Next(6, 9); bool cornes = rng.Oui(0.5f); float hc = rng.R(14f, 19f);
         for (int i = 0; i < nc; i++)
         {
             float a = ouv + baie + 0.22f + i * (Mathf.Tau - 2 * baie - 0.44f) / (nc - 1), h = hc * rng.R(0.72f, 1.05f) * (1 - 0.35f * Mathf.Abs(i / (nc - 1f) * 2 - 1)), t = rng.R(-0.15f, 0.15f);
-            var c = Courbe(3, Rond(a, r + 0.9f, -2.2f), Rond(a, r + 2.6f, h * 0.28f), Rond(a + t, r + 2.2f, h * 0.65f), Rond(a + t * 2, r - 0.8f, h));
-            Tube(m.Solide, rng, c, Rayons(c.Count, s => s > 0.98f ? 0 : h * 0.062f * (1 - s * 0.75f) * (cornes ? 1 + 0.08f * (Mathf.RoundToInt(s * 9) % 2) : 1)), 7, Nu(cornes ? C(0.30f, 0.265f, 0.24f) : OsPale, rng.R(0.9f, 1.08f)), 0.06f, ter);
+            var c = Courbe(3, Rond(a, r + 0.9f, -2.2f), Rond(a, r + 2.9f, h * 0.28f), Rond(a + t, r + 2.7f, h * 0.65f), Rond(a + t * 2, r - 1.6f, h));
+            Tube(m.Solide, rng, c, Rayons(c.Count, s => s > 0.98f ? 0 : (0.25f + h * 0.045f) * (1 - s * 0.75f) * (cornes ? 1 + 0.08f * (Mathf.RoundToInt(s * 9) % 2) : 1)), 7, Nu(cornes ? C(0.30f, 0.265f, 0.24f) : OsPale, rng.R(0.9f, 1.08f)), 0.06f, ter);
         }
         // Couche de brindilles, œufs, coquilles.
         for (int i = 0; i < 26; i++) { float a = rng.R(0, 6.28f), d = rng.R(0.5f, r - 1.6f), b = rng.R(0, 6.28f), l = rng.R(0.8f, 2.0f); var p = Rond(a, d, 0.27f); Tube(m.Feuilles, rng, new[] { p, p + Rond(b, l * 0.5f, 0.14f), p + Rond(b + 0.2f, l, 0.04f) }, new[] { 0.06f, 0.05f, 0.01f }, 3, Nu(bois, rng.R(0.9f, 1.4f))); }
@@ -1257,7 +1271,7 @@ public static class Mysteres
             em.Ellipse(o, V(1.0f, 0.85f, 0.85f) * t, 0.4f).Chemin(0.35f * t, 0, (o + V(0.7f, 0.3f, 0.2f) * t, 0.55f * t), (o + V(0.75f, 0.95f, 0.65f) * t, 0.42f * t), (o + V(0.1f, 1.0f, 1.0f) * t, 0.46f * t), (o + V(-0.35f, 0.55f, 1.25f) * t, 0.22f * t));
             em.Chemin(0.2f * t, 0, (o + V(-0.8f, -0.1f, 0.2f) * t, 0.4f * t), (o + V(-1.2f, -0.5f, 0.9f) * t, 0.22f * t), (o + V(-0.3f, -0.6f, 1.3f) * t, 0.10f * t)).Chemin(0.2f * t, 0, (o + V(0.5f, -0.2f, 0.7f) * t, 0.3f * t), (o + V(0.3f, -0.7f, 1.25f) * t, 0.16f * t));
             int de2 = m.Solide.V.Count; em.Taille(0.11f * t, 620).Verse(m.Solide, (p, n) => Nu(C(0.17f, 0.125f, 0.12f, 0.45f), rng.R(0.85f, 1.15f)));
-            Veines(m.Lueur, m.Solide, de2, m.Solide.V.Count, p => Bruit3(p * 1.5f / t, g + 60), 0.05f * t, _ => Alpha(feu, 0.1f));
+            Veines(m.Lueur, m.Solide, de2, m.Solide.V.Count, p => Bruit3(p * 1.5f / t, g + 60), 0.035f * t, p => p.Z < o.Z + 0.25f * t || p.Y < o.Y ? Alpha(feu, 0.1f) : null);
         }
         // Aiguilles de verre jaillies à l'impact.
         int na = rng.Next(13, 18);
@@ -1266,6 +1280,14 @@ public static class Mysteres
             float a = i * 2.39996f, inc = rng.R(0.15f, 1.15f), l = R0 * rng.R(0.55f, 1.25f) * (1.25f - inc * 0.5f); var d = V(Mathf.Cos(a) * Mathf.Sin(inc), Mathf.Cos(inc), Mathf.Sin(a) * Mathf.Sin(inc) - 0.25f).Normalized();
             var o = ce + d * R0 * 0.72f + (type == 1 ? V(d.X > 0 ? 1.65f : -1.65f, 0, 0) : Vector3.Zero);
             Cristal(m.Solide, rng, o, d, l, l * 0.085f, Nu(verre, 1.5f), i % 3 == 0 ? m.Lueur : null, Alpha(feu, 0.1f));
+        }
+        // La chute, restée en l'air : des éclats figés le long de la trajectoire.
+        var fuite = V(rng.R(-0.5f, 0.5f), 1, -rng.R(0.45f, 0.8f)).Normalized(); int nf = 22; float lf = rng.R(26f, 34f);
+        for (int i = 0; i < nf; i++)
+        {
+            float t = i / (nf - 1f), q = Mathf.Lerp(1.0f, 0.28f, t) * rng.R(0.6f, 1.25f); var p = ce + fuite * (R0 * 1.55f + lf * Mathf.Pow(t, 1.2f)) + rng.Dir() * Mathf.Lerp(1.7f, 0.4f, t); var x = fuite.Cross(rng.Dir()).Normalized();
+            Bloc(m.Solide, rng, new Transform3D(new Basis(x, fuite, x.Cross(fuite)), p), V(q * 0.42f, q * 1.15f, q * 0.42f), Croute, 9);
+            if (i % 2 == 0) Masse(m.Lueur, rng, p - fuite * q * 1.1f, V(q * 0.32f, q * 0.32f, q * 0.32f), 0.15f, _ => Alpha(feu, 0.05f));
         }
         for (int i = 0; i < 12; i++)
         {
@@ -1284,15 +1306,23 @@ public static class Mysteres
         {
             // Pont de roche à strates, recousu là où il a cédé.
             float l = rng.R(9.5f, 12f), h = rng.R(15f, 20f); var col = rng.Un(C(0.50f, 0.36f, 0.28f), C(0.43f, 0.41f, 0.39f), C(0.36f, 0.37f, 0.40f)); var col2 = Fondu(col, C(0.72f, 0.60f, 0.46f), 0.4f);
-            var v = new Volume { Graine = g, Relief = 0.75f, Frequence = 0.28f, Fond = -2.8f }; float gite = rng.R(-0.22f, 0.22f);
+            var v = new Volume { Graine = g, Relief = 0.42f, Frequence = 0.34f, Fond = -2.8f }; float gite = rng.R(-0.22f, 0.22f);
             Vector3 P(float t) { float a = Mathf.Pi * t; return V(-Mathf.Cos(a) * l, Mathf.Pow(Mathf.Max(Mathf.Sin(a), 0), 0.72f) * h - 2.4f + 1.5f * gite * Mathf.Cos(a), Mathf.Sin(a * 2 + g) * 0.9f); }
             float Strate(Vector3 p) => p.Y * 2.3f + p.X * 0.35f + 2.4f * Bruit3(p * 0.16f, g + 2);
+            float Banc(float u) { u -= Mathf.Floor(u); return u < 0.8f ? -u * 0.5f : Mathf.Lerp(-0.4f, 1f, (u - 0.8f) / 0.1f > 1 ? 2 - (u - 0.8f) / 0.1f : (u - 0.8f) / 0.1f); }   // replat, puis joint creusé
             const int n = 11; float Ra(float t) => Mathf.Lerp(3.0f, 1.55f, Mathf.Pow(Mathf.Max(Mathf.Sin(Mathf.Pi * t), 0), 0.8f)) * (1 + 0.35f * gite * (t - 0.5f));
-            for (int i = 0; i < n; i++) v.Capsule(P(i / (float)n), P((i + 1) / (float)n), Ra(i / (float)n), Ra((i + 1) / (float)n), 1.4f);
-            float sc = rng.Oui(0.5f) ? 1 : -1; v.Ellipse(V(sc * (l + 2.6f), 1.0f, 0.8f), V(3.4f, rng.R(4.5f, 7f), 2.8f), 1.6f).Ellipse(V(-sc * (l + 1.2f), 0, -1.6f), V(2.6f, 3.2f, 2.4f), 1.4f);
-            v.Retouche = (p, d) => Mathf.Abs(d) > 1.6f ? d : d + (0.10f + 0.16f * Bruit3(p * 0.11f, g + 8)) * Mathf.Sin(Strate(p)) + 0.12f * Mathf.Sin(Strate(p) * 0.43f);
+            for (int i = 0; i < n; i++) v.Capsule(P(i / (float)n), P((i + 1) / (float)n), Ra(i / (float)n) * 0.72f, Ra((i + 1) / (float)n) * 0.72f, 1.0f);
+            for (int i = 0; i <= 15; i++)
+            {
+                // Bancs de roche : à plat dans les piles, couchés le long de la voûte.
+                float t = i / 15f, q = Ra(t); var d = (P(t + 0.02f) - P(t - 0.02f)).Normalized(); float couche = Lisse(0.35f, 0.9f, Mathf.Abs(d.X)); var axe = V(0, 1, 0).Lerp(V(-d.Y * Mathf.Sign(d.X), Mathf.Abs(d.X), 0), couche).Normalized();
+                var x = V(axe.Y, -axe.X, 0); var b = new Basis(x, axe, V(0, 0, 1)) * new Basis(Vector3.Up, rng.R(-0.45f, 0.45f) * (1 - couche * 0.6f));
+                v.Boite(P(t) + V(rng.R(-0.35f, 0.35f), 0, rng.R(-0.45f, 0.45f)), V(q * rng.R(0.95f, 1.22f) + couche * 0.7f, q * rng.R(0.42f, 0.62f), q * rng.R(0.85f, 1.15f)), 0.25f, 0.35f, 0, b);
+            }
+            float sc = rng.Oui(0.5f) ? 1 : -1; v.Ellipse(V(sc * (l + 2.6f), 1.0f, 0.8f), V(3.0f, rng.R(3.5f, 5.5f), 2.6f), 1.2f).Ellipse(V(-sc * (l + 1.2f), 0, -1.6f), V(2.6f, 3.2f, 2.4f), 1.4f);
+            v.Retouche = (p, d) => Mathf.Abs(d) > 1.6f ? d : d + 0.17f * Banc(Strate(p) * 0.36f) + 0.14f * Banc(Strate(p) * 0.13f + 0.3f);
             var pi = Pierre(rng, col, Mousse, 0.75f, 3f); var pi2 = Pierre(rng, col2, Mousse, 0.75f, 3f);
-            v.Taille(0.46f, 3400).Verse(m.Solide, (p, q) => Mathf.Sin(Strate(p) + 1.2f) + 0.5f * Mathf.Sin(Strate(p) * 0.43f) > 0.35f ? pi2(p, q) : pi(p, q)); int fin = m.Solide.V.Count;
+            v.Taille(0.42f, 3600).Verse(m.Solide, (p, q) => Mathf.PosMod(Strate(p) * 0.13f + 0.3f, 1) < 0.42f ? pi2(p, q) : pi(p, q)); int fin = m.Solide.V.Count;
             float ts = rng.Un(0.36f, 0.62f); Couture(m, 0, fin, P(ts), P(ts + 0.04f) - P(ts), 5, Fil, 0.20f, 20, croix: 6);
             // Clef de voûte : l'œil regarde qui passe.
             Signe(m, 0, fin, Oeil, P(0.5f) + V(0, 0.1f, 9), V(0, 0, -1), Vector3.Up, 2.3f, Fil, 0.17f); Signe(m, 0, fin, Oeil, P(0.5f) + V(0, 0.1f, -9), V(0, 0, 1), Vector3.Up, 2.3f, Fil, 0.17f);
@@ -1384,26 +1414,26 @@ public static class Mysteres
         bool chute = ruine == 1; Vector3 nuque = V(0, 15.2f, 2.9f); var bt = chute ? new Basis(Vector3.Up, 0.7f * cote) * new Basis(Vector3.Back, 0.42f * cote) * new Basis(Vector3.Right, 0.12f) : new Basis(Vector3.Right, 0.10f); var ot = chute ? V(8.2f * cote, 1.6f, 6.4f) : nuque;
         Vector3 T(float x, float y, float z) => ot + bt * V(x, y, z);
         var tv = chute ? new Volume { Graine = g + 7, Relief = 0.22f, Frequence = 0.5f, Fond = -2.5f } : v;
-        float lm = museau == 0 ? 5.6f : museau == 1 ? 3.6f : 2.5f, rm = museau == 0 ? 0.78f : museau == 1 ? 0.85f : 1.15f;
-        tv.Ellipse(T(0, 0.7f, 0.5f), V(1.75f, 1.6f, 1.95f), 0.8f, 1, bt).Chemin(0.7f, 1, (T(0, 0.65f, 1.4f), 1.35f), (T(0, 0.35f, 1.4f + lm * 0.55f), rm), (T(0, 0.25f, 1.2f + lm), rm * 0.92f));
+        float lm = museau == 0 ? 6.2f : museau == 1 ? 4.6f : 3.8f, rm = museau == 0 ? 0.74f : museau == 1 ? 0.80f : 0.98f;
+        tv.Ellipse(T(0, 0.7f, 0.5f), V(1.55f, 1.25f, 2.1f), 0.8f, 1, bt).Chemin(0.7f, 1, (T(0, 0.65f, 1.4f), 1.35f), (T(0, 0.35f, 1.4f + lm * 0.55f), rm), (T(0, 0.25f, 1.2f + lm), rm * 0.92f));
         tv.Chemin(0.35f, 1, (T(0, -0.6f, 0.9f), 0.95f), (T(0, -0.95f, 1.2f + lm * 0.5f), 0.60f), (T(0, -0.85f, 1.0f + lm * 0.92f), 0.48f));   // mâchoire
         for (int s = -1; s <= 1; s += 2)
         {
-            tv.Capsule(T(s * 0.95f, 1.75f, 0.9f), T(s * 0.72f, 1.35f, 2.5f), 0.50f, 0.28f, 0.3f, 1);
-            tv.Ellipse(T(s * 1.35f, 0.95f, 1.75f), V(0.48f, 0.40f, 0.55f), 0.2f, 1, bt, true);
-            if (front == 0) tv.Ellipse(T(s * 2.1f, 1.25f, -0.2f), V(0.95f, 1.15f, 0.32f), 0.25f, 4, bt * new Basis(Vector3.Up, s * 0.5f)).Ellipse(T(s * 2.2f, 1.25f, 0.15f), V(0.62f, 0.78f, 0.30f), 0.15f, 4, bt * new Basis(Vector3.Up, s * 0.5f), true);   // oreilles de singe
+            tv.Capsule(T(s * 1.25f, 1.75f, 0.3f), T(s * 0.62f, 1.25f, 2.9f), 0.55f, 0.30f, 0.22f, 1);   // arcade lourde, froncée vers le museau
+            tv.Ellipse(T(s * 1.38f, 0.92f, 1.75f), V(0.50f, 0.26f, 0.66f), 0.15f, 1, bt * new Basis(Vector3.Right, 0.22f), true);
+            if (front == 0) tv.Chemin(0.25f, 4, (T(s * 1.2f, 1.3f, -0.6f), 0.55f), (T(s * 1.9f, 1.9f, -1.7f), 0.42f), (T(s * 2.3f, 2.1f, -3.1f), 0.10f)).Chemin(0.25f, 4, (T(s * 0.6f, 1.7f, -0.6f), 0.45f), (T(s * 0.8f, 2.5f, -1.8f), 0.30f), (T(s * 0.9f, 2.8f, -3.0f), 0.08f));   // oreilles couchées, épines
         }
         if (!chute) v.Chemin(1.0f, 4, (V(0, 10.8f, 1.4f), 2.35f), (V(0, 13.4f, 2.1f), 1.75f), (nuque + V(0, 0.2f, 0), 1.55f));
         else { v.Chemin(1.0f, 4, (V(0, 10.8f, 1.4f), 2.35f), (V(0, 14f, 2.2f), 1.75f)); var b = new Basis(Vector3.Back, 0.28f * cote) * new Basis(Vector3.Right, 0.3f); v.Boite(V(0, 16.0f, 2.2f), V(5, 3f, 5), 0.05f, 0.08f, 0, b, true); coupe.Boite(V(0, 16.0f, 2.2f), V(5, 3f, 5), 0.05f, 0.01f, 0, b); }
         if (ruine == 0)
         {
             // Avant-bras arraché.
-            var b = new Basis(Vector3.Back, 0.35f * cote); var c = V(4.0f * cote, 2.6f, 3.0f); v.Boite(c, V(1.9f, 3.0f, 3.2f), 0.05f, 0.08f, 0, b, true); coupe.Boite(c, V(1.9f, 3.0f, 3.2f), 0.05f, 0.01f, 0, b);
+            var b = new Basis(Vector3.Back, 0.35f * cote); var c = V(4.0f * cote, 2.6f, 4.05f); v.Boite(c, V(1.9f, 3.0f, 2.9f), 0.05f, 0.08f, 0, b, true); coupe.Boite(c, V(1.9f, 3.0f, 2.9f), 0.05f, 0.01f, 0, b);
         }
         if (ruine == 2)
         {
             // La moitié du visage et l'épaule ont glissé.
-            var b = new Basis(Vector3.Back, -0.24f * cote) * new Basis(Vector3.Up, -0.3f * cote); var c = nuque + V(3.7f * cote, 0.4f, 3f); v.Boite(c, V(3.2f, 5.2f, 8f), 0.05f, 0.08f, 0, b, true); coupe.Boite(c, V(3.2f, 5.2f, 8f), 0.05f, 0.01f, 0, b);
+            var b = new Basis(Vector3.Back, -0.24f * cote) * new Basis(Vector3.Up, -0.3f * cote); var c = nuque + V(4.35f * cote, 1.6f, 3f); v.Boite(c, V(3.2f, 5.2f, 8f), 0.05f, 0.08f, 0, b, true); coupe.Boite(c, V(3.2f, 5.2f, 8f), 0.05f, 0.01f, 0, b);
         }
         // Dos : bosse, ailes rompues ou crête.
         if (dos == 0) v.Ellipse(V(0, 9.6f, -3.6f), V(1.9f, 2.9f, 2.4f), 1.2f, 4, new Basis(Vector3.Right, -0.5f));
@@ -1411,7 +1441,7 @@ public static class Mysteres
         var q = Courbe(3, V(0, 2.6f, -7.0f), V(1.8f * cote, 1.3f, -9.6f), V(5.6f * cote, 0.9f, -9.4f), V(8.4f * cote, 0.6f, -6.0f), V(9.2f * cote, 0.3f, -1.8f));
         for (int i = 1; i < q.Count; i++) v.Capsule(q[i - 1], q[i], Mathf.Lerp(1.7f, 0.25f, (i - 1) / (q.Count - 1f)), Mathf.Lerp(1.7f, 0.25f, i / (q.Count - 1f)), 0.4f, 1);
         // Niche dans le poitrail.
-        var ni = V(0, 7.9f, 4.0f); var rn = V(0.95f, 1.5f, 1.1f); v.Ellipse(ni, rn, 0.25f, creuse: true);
+        var ni = V(0, 7.9f, 4.0f); var rn = V(0.62f, 2.0f, 1.2f); v.Ellipse(ni, rn, 0.25f, creuse: true);
         var pin = new Func<Vector3, Vector3, Color>[5]; for (int i = 0; i < 5; i++) pin[i] = Pierre(rng, teintes[i], Mousse, 0.62f, 4f);
         v.Taille(0.36f, 3900).Verse(m.Solide, (p, n) => coupe.D(p) is > -0.30f and < 0.22f ? Nu(pierre, rng.R(0.95f, 1.2f)) : pin[v.Piece(p)](p, n));
         Veines(m.Lueur, m.Solide, 0, m.Solide.V.Count, p => Bruit3(p * 0.62f, g + 11), 0.12f, p => coupe.D(p) is > -0.30f and < 0.22f ? Alpha(Fil, 0.1f) : null);
@@ -1419,7 +1449,7 @@ public static class Mysteres
         if (chute) { tv.Taille(0.32f, 1000).Verse(m.Solide, (p, n) => pin[tv.Piece(p)](p, n)); coupe.D(ot); }
         int finTete = m.Solide.V.Count, deT = chute ? fin : 0;
         // Yeux : l'un luit encore.
-        foreach (int s in new[] { -1, 1 }) { if (ruine == 2 && s == cote) continue; bool vif = ruine != 1 || s == cote; Masse(m.Lueur, rng, T(s * 1.22f, 0.95f, 1.78f), V(0.30f, 0.20f, 0.34f), 0.05f, _ => Alpha(vif ? Fil : C(0.1f, 0.12f, 0.12f), vif ? 0f : 1f)); }
+        foreach (int s in new[] { -1, 1 }) { if (ruine == 2 && s == cote) continue; bool vif = ruine != 1 || s == cote; Masse(m.Lueur, rng, T(s * 1.26f, 0.90f, 1.78f), V(0.20f, 0.11f, 0.36f), 0.05f, _ => Alpha(vif ? Fil : C(0.1f, 0.12f, 0.12f), vif ? 0f : 1f)); }
         // Dents et cornes.
         var ivoire = Fondu(pierre, C(0.78f, 0.74f, 0.66f), 0.55f);
         for (int i = 0; i < (museau == 2 ? 3 : 7); i++) foreach (int s in new[] { -1, 1 })
@@ -1455,7 +1485,7 @@ public static class Mysteres
         if (!chute) Couture(m, 0, finTete, V(0, 13.2f, 2.0f), V(0, 1, 0.3f), 4.5f, Fil, 0.19f, 22, croix: 6);
         foreach (int s in new[] { -1, 1 }) if (ruine != 0 || s != cote) Couture(m, 0, finTete, V(s * 3.5f, 6.4f, 1.55f), V(0, 1, 0), 3f, Alpha(Fil, 0.05f), 0.16f, 16, croix: 6);
         Couture(m, 0, finTete, q[2], q[3] - q[2], 4f, Alpha(Fil, 0.05f), 0.16f, 16, croix: 6);
-        Masse(m.Lueur, rng, ni + V(0, -0.1f, -0.35f), V(0.55f, 0.95f, 0.5f), 0.15f, _ => Alpha(Nu(Fil, rng.R(0.8f, 1.05f)), 0.05f));
+        Masse(m.Lueur, rng, ni + V(0, -0.1f, -0.35f), V(0.30f, 1.55f, 0.45f), 0.22f, _ => Alpha(Nu(Fil, rng.R(0.6f, 1.0f)), rng.R(0.05f, 0.4f)));
         // Débris : ce qui est tombé est encore là.
         int nb = rng.Next(12, 17);
         for (int i = 0; i < nb; i++)
@@ -1507,6 +1537,10 @@ public static class Mysteres
             if (Trou(j, (k + K - 1) % K)) { m.Solide.TriDehors(a, c, I(c), b, bord); m.Solide.TriDehors(a, I(c), I(a), b, bord); }
             if (j == 0 || Trou(j - 1, k)) { m.Solide.TriDehors(a, b, I(b), d, bord); m.Solide.TriDehors(a, I(b), I(a), d, bord); }
         }
+        // Bout de la poupe : refermé sur un moignon sombre.
+        {
+            var c = Axe(1.035f); for (int k = 0; k < K; k++) { float a0 = k * Mathf.Tau / K, a1 = a0 + Mathf.Tau / K, u = (B - 0.35f) / B; m.Solide.TriDehors(P(u, a0, 0.97f), P(u, a1, 0.97f), c, Axe(u - 0.05f), Nu(nerv, rng.R(0.40f, 0.62f))); }
+        }
         // Membrures : la coque a des côtes, et l'échine court dessous.
         for (int j = 1; j < B; j += 2)
         {
@@ -1539,8 +1573,8 @@ public static class Mysteres
             }
             for (int i = 0; i < nr - 1; i++) for (int j = 1; j < pr[i].Count - 1; j++)
             {
-                if (j > 3 && rng.Oui((j - 2) * 0.14f)) continue; Vector3 a = pr[i][j - 1], b = pr[i][j], c = pr[i + 1][j - 1], d = pr[i + 1][j]; var co = Fondu(Alpha(Nu(peau, rng.R(1.0f, 1.35f)), 1), Alpha(Nu(feu, 0.5f), 1), 0.10f + 0.03f * j);
-                var creux = z * -0.35f; b += creux * 0; m.Feuilles.Tri(a, b, c, co); m.Feuilles.Tri(b, d, c, Nu(co, 0.88f));
+                if (j > 3 && rng.Oui((j - 3) * 0.11f)) continue; Vector3 a = pr[i][j - 1], b = pr[i][j], c = pr[i + 1][j - 1], d = pr[i + 1][j]; var co = Fondu(Alpha(Nu(peau, rng.R(1.0f, 1.35f)), 1), Alpha(Nu(feu, 0.5f), 1), 0.10f + 0.03f * j);
+                m.Feuilles.Tri(a, b, c, co); m.Feuilles.Tri(b, d, c, Nu(co, 0.88f));
             }
         }
         // Terre labourée par la proue.
@@ -1554,7 +1588,7 @@ public static class Mysteres
         // Dedans : un berceau ouvert, vide depuis peu.
         var zc = Axe(0.46f).Z; var ob = V(Axe(0.46f).X - cote * 2.6f, 0, zc);
         for (int i = 0; i < 9; i++) { float a = i * Mathf.Tau / 9; if (Mathf.Abs(Mathf.Wrap(a - cE, -Mathf.Pi, Mathf.Pi)) < 0.5f) continue; var c = Courbe(3, ob + Rond(a, 0.7f, -0.8f), ob + Rond(a, 1.45f, 0.8f), ob + Rond(a, 1.35f, 2.0f), ob + Rond(a, 0.75f, 2.9f)); Tube(m.Solide, rng, c, Rayons(c.Count, t => 0.2f * (1 - t * 0.8f)), 5, nerv); }
-        Masse(m.Lueur, rng, ob + V(0, 0.75f, 0), V(0.85f, 0.7f, 0.85f), 0.14f, y => Alpha(Nu(feu, rng.R(0.75f, 1.05f)), 0.08f), true);
+        Organe(m, rng, ob + V(0, 0.95f, 0), V(0.85f, 0.8f, 0.85f), feu, 300);
         m.Coeur = V(Axe(0.46f).X + cote * 0.6f, 0, zc);
     }
 
@@ -1574,7 +1608,7 @@ public static class Mysteres
             }
         }
         var sombre = Nu(col, 0.42f); Anneau(Rb + 0.3f, H, 6.4f, H - 0.05f, _ => sombre, V(0, -9, 0), m.Solide); Anneau(6.4f, H - 0.05f, 13.6f, -0.7f, _ => Nu(sombre, rng.R(0.85f, 1.1f)), V(0, -9, 0), m.Solide); Anneau(13.6f, -0.7f, 14.2f, -2.6f, _ => sombre, V(0, -4, 0), m.Solide);
-        var pav = Pierre(rng, col, Mousse, 0.55f, 1.5f); float pente = Mathf.Atan2(H - 0.05f + 0.7f, 7.2f);
+        var pav0 = Pierre(rng, col, Mousse, 0.75f, 1.5f); int gp = rng.Next(9999); Color pav(Vector3 p, Vector3 n) => pav0(p, V(0, 0.42f + 0.5f * Bruit3(p * 0.35f, gp), 0)); float pente = Mathf.Atan2(H - 0.05f + 0.7f, 7.2f);
         float Y(float r) => H - 0.05f - (r - 6.4f) * Mathf.Tan(pente);
         for (int j = 0; j < 5; j++)
         {
@@ -1608,7 +1642,7 @@ public static class Mysteres
             // Rainures vrillées, allumées par le fond.
             if (i % 4 == 0) { var up = V(0, 0.04f, 0); var l = Alpha(Nu(feu, Mathf.Lerp(0.35f, 1f, j / 4f)), Mathf.Lerp(0.7f, 0f, j / 4f)); var mi = a.Lerp(b, 0.35f); var mj = c.Lerp(d, 0.35f); m.Lueur.TriDehors(a + up, mi + up, mj + up, V(0, -30, 0), l); m.Lueur.TriDehors(a + up, mj + up, c + up, V(0, -30, 0), l); }
         }
-        for (int i = 0; i < k; i++) { float a = i * Mathf.Tau / k, b = a + Mathf.Tau / k; Vector3 p = Rond(a + 0.5f, gr[5], gy[5]), q = Rond(b + 0.5f, gr[5], gy[5]), c = V(0, 0.45f, 0); m.Solide.TriDehors(p, q, c, V(0, -30, 0), sombre); var up = V(0, 0.03f, 0); m.Lueur.TriDehors(p + up, q + up, c + up, V(0, -30, 0), feu); }
+        for (int i = 0; i < k; i++) { float a = i * Mathf.Tau / k, b = a + Mathf.Tau / k; Vector3 p = Rond(a + 0.5f, gr[5], gy[5]), q = Rond(b + 0.5f, gr[5], gy[5]), c = V(0, 0.45f, 0); m.Solide.TriDehors(p, q, c, V(0, -30, 0), sombre); var up = V(0, 0.03f, 0); var br = Alpha(Nu(feu, 0.40f), 0.55f); m.Lueur.TriDehors(p + up, q + up, c + up, V(0, -30, 0), br, br, Alpha(Fondu(feu, C(1, 1, 1), 0.35f), 0f)); }
         // Des doigts de pierre se referment au-dessus.
         int nd = rng.Next(5, 8); float hd = rng.R(12f, 16f); var os = Pierre(rng, Nu(col, 0.88f), Mousse, 0.6f, 4f);
         for (int i = 0; i < nd; i++)
@@ -1622,11 +1656,11 @@ public static class Mysteres
             Couture(m, de, fin, p1.Lerp(p2, 0.45f), p2 - p1, 3, Alpha(feu, 0.05f), 0.14f, 12, croix: 6); if (!casse) Couture(m, de, fin, p2.Lerp(p3, 0.5f), p3 - p2, 3, Alpha(feu, 0.05f), 0.12f, 12, croix: 6);
         }
         // Ce qui tombe ici monte.
-        for (int i = 0; i < 16; i++)
+        for (int i = 0; i < 26; i++)
         {
-            float t = i / 15f, a = i * 0.9f, d = Mathf.Lerp(2.6f, 0.5f, t), y = Mathf.Lerp(3.4f, hd * 1.12f, t), s = Mathf.Lerp(0.55f, 0.16f, t) * rng.R(0.8f, 1.2f); var p = Rond(a, d, y);
+            float t = i / 25f, a = i * 0.9f, d = Mathf.Lerp(2.6f, 0.9f, t), y = Mathf.Lerp(3.4f, hd * 2.1f, Mathf.Pow(t, 1.15f)), s = Mathf.Lerp(0.42f, 0.85f, Mathf.Sin(t * 3.14f)) * (1 - 0.45f * t) * rng.R(0.8f, 1.2f); var p = Rond(a, d, y);
             Bloc(m.Solide, rng, new Transform3D(new Basis(rng.Dir(), rng.R(0, 6)), p), V(s, s * 0.7f, s * 0.8f), (_, n) => Nu(col, rng.R(0.7f, 1f)), 9);
-            if (i % 2 == 0) Masse(m.Lueur, rng, p + V(0, -s * 0.75f, 0), V(s * 0.5f, s * 0.25f, s * 0.5f), 0.1f, _ => Alpha(feu, 0.05f));
+            if (i % 2 == 0 || t > 0.6f) Masse(m.Lueur, rng, p + V(0, -s * 0.75f, 0), V(s * 0.5f, s * 0.25f, s * 0.5f), 0.1f, _ => Alpha(feu, 0.05f));
         }
         m.Coeur = V(0, H - 0.05f - 0.5f * Mathf.Tan(pente), 6.9f);
     }
