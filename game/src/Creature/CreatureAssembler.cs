@@ -512,6 +512,7 @@ public static class CreatureAssembler
         foreach (var (leg, left) in new[] { (legL, true), (legR, false) })
         {
             if (leg == null) continue;
+            if (bp.Def(legSlot).Nageoire) Prolonge(leg);
             var foot = leg.FindChild("Foot", true, false) as Node3D;
             var tip = foot?.FindChild("FootTip", false, false) as Node3D;
             if (tip == null) continue;
@@ -537,8 +538,18 @@ public static class CreatureAssembler
                     tip.Position = new Vector3(tip.Position.X, Lowest(piece), tip.Position.Z);
             }
             AddLeg(c, leg, legSlot == Slots.Avant, left, grounded, bp.Parts[legSlot].Rot);
+            if (bp.Def(legSlot).Nageoire && c.Arms.Count > 0 && c.Arms[^1].Root == leg) { c.Fins.Add(c.Arms[^1]); c.Arms.RemoveAt(c.Arms.Count - 1); }
         }
         if (info.Node != null) c.Anchors.Add(info);
+    }
+
+    /// <summary>Une nageoire n'a pas de pied : on lui donne un bout, là où finit sa dernière partie.</summary>
+    static void Prolonge(Node3D root)
+    {
+        if (root.FindChild("Foot", true, false) != null || root.FindChild("Lower", true, false) is not Node3D bas) return;
+        var bout = new Vector3(0, -0.1f, 0); float loin = 0;
+        if (bas is MeshInstance3D { Mesh: not null } m) foreach (var v in m.Mesh.GetFaces()) if (v.Length() > loin) { loin = v.Length(); bout = v; }
+        var pied = new Node3D { Name = "Foot", Position = bout }; bas.AddChild(pied); pied.AddChild(new Node3D { Name = "FootTip" });
     }
 
     static void AddLeg(Creature c, Node3D root, bool front, bool left, bool grounded, Vector3 rot)

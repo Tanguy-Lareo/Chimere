@@ -51,7 +51,7 @@ public partial class Sauvages : Node3D
     Material _matNid;
     float R(float a, float b) => a + (float)_r.NextDouble() * (b - a);
     /// <summary>Le joueur vole trop haut pour les bêtes à terre.</summary>
-    bool HorsPortee => _j.EnVol && _j.Altitude > 3.2f;
+    bool HorsPortee => _j.EnVol && _j.Altitude > 3.2f || _j.Plonge && _j.Fond > 1f;
 
     static float Plat(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
 
@@ -213,6 +213,7 @@ public partial class Sauvages : Node3D
         c.Transform = new Transform3D(new Basis(Vector3.Up, s.Cap), s.Pos); c.Visible = true; c.ProcessMode = ProcessModeEnum.Inherit; c.Walker.Animated = true; k.CollisionLayer = 4;
         if (c.GetParent() == null) AddChild(c);
         c.Transform = new Transform3D(new Basis(Vector3.Up, s.Cap), s.Pos);
+        k.GlobalTransform = c.Transform;   // sans quoi son corps solide attendrait au centre du monde, là où se tient le joueur
         _coups[c.Walker] = s; if (_branches.Add(c.Walker)) { var w = c.Walker; w.StrikeLands += () => { if (_coups.TryGetValue(w, out var q)) Porte(q); }; }
         n.Membres.Add(s); Betes.Add(s); if (ou == null) Mesure(t0, "arrivée");
         return s;

@@ -79,7 +79,7 @@ public partial class ProceduralWalker : Node
     {
         _c = c;
         _feet.Clear();
-        SolvePosture();
+        SolvePosture(); PrepareNage();
         _hips = Vector3.Zero; _crouch = _crouchHold = 0; _crouchS = default;
         foreach (var leg in c.Legs) _hips += PartValidator.RelativeTransform(leg.Root, c.BodyPivot) * leg.Upper.Position / c.Legs.Count;
         foreach (var leg in c.Legs)
@@ -127,7 +127,7 @@ public partial class ProceduralWalker : Node
     {
         var c = _c;
         c.BodyPivot.Transform = Transform3D.Identity;
-        foreach (var leg in c.Legs.Concat(c.Arms))
+        foreach (var leg in c.Legs.Concat(c.Arms).Concat(c.Fins))
         {
             var rt = PartValidator.RelativeTransform(leg.Root, c.BodyPivot);
             leg.Scale = Mathf.Abs(rt.Basis.Scale.Y);
@@ -377,7 +377,7 @@ public partial class ProceduralWalker : Node
 
     void UpdateFloating(Transform3D xf, float dt, float speed)
     {
-        _swimPhase += dt * (Swimming ? 3.5f + speed * 1.6f : 0f);
+        _swimPhase += dt * (Swimming ? Cadence(speed) : 0f);
         foreach (var f in _feet)
         {
             float len = Mathf.Max(0.15f, f.Leg.RestDrop);
@@ -473,7 +473,7 @@ public partial class ProceduralWalker : Node
         else if (Swimming)
         {
             targetY += Mathf.Sin(_time * 1.6f) * 0.03f;
-            pitch = PosturePitch * 0.4f;
+            pitch = PosturePitch * 0.4f - (_plate ? 0.05f + 0.05f * _ardeur : 0f) * _caudale * Mathf.Sin(_swimPhase * 0.9f + 0.6f);
             roll = Mathf.Sin(_time * 1.1f) * 0.03f;
         }
         // Hauteur du tronc : inertie dans le monde, pas dans le repère de la créature, qui suit le sol par à-coups.

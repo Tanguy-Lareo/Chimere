@@ -186,7 +186,7 @@ public partial class ProceduralWalker
             flex = 0.42f * _gallop * (meanH - meanF);        // pattes rassemblées : le dos s'arrondit
             rock = -0.13f * _gallop * (upF - upH);           // avant levé : le poitrail monte
         }
-        if (Swimming) { float a = 0.05f * _elong * _elong, w = Mathf.Sin(_swimPhase * 0.9f); hipY = -a * w; chestY = a * w * 0.7f; hipR = chestR = 0; }
+        if (Swimming) { float a = (_plate ? 0.02f : 0.05f + 0.03f * _ardeur * _caudale) * _elong * _elong, w = Mathf.Sin(_swimPhase * 0.9f); hipY = -a * w; chestY = a * w * 0.7f; hipR = chestR = 0; }
         else if (!afoot) hipY = chestY = hipR = chestR = 0;
 
         float cap = Mathf.Atan2(xf.Basis.Z.X, xf.Basis.Z.Z);
@@ -471,7 +471,7 @@ public partial class ProceduralWalker
     {
         // Queue : chaque segment suit le précédent avec du retard, et se balance.
         float amp = Mathf.DegToRad(4.5f + Mathf.Min(speed, 6f) * 1.2f), freq = 1.3f + Mathf.Min(speed, 6f) * 0.7f;
-        float lead = _lastCap + _lifeYaw + (_hipYaw.X - _chestYaw.X) * 0.5f, wave = Swimming ? 0.22f : 0f;
+        float lead = _lastCap + _lifeYaw + (_hipYaw.X - _chestYaw.X) * 0.5f, wave = Swimming ? 0.22f + _caudale * (0.03f + 0.22f * _ardeur) : 0f;
         _tailRest ??= TailHeadings();
         float unroll = Mathf.Clamp(speed / 1.2f, 0, 1), before = 0;
         _unroll = Mathf.Lerp(_unroll, unroll, 1 - Mathf.Exp(-2.5f * dt));
@@ -481,11 +481,13 @@ public partial class ProceduralWalker
             float goal = _tail[i].X + Mathf.AngleDifference(_tail[i].X, lead);
             _tail[i].Step(goal, 11f - 2.2f * i, dt);
             float lag = Mathf.Clamp(Mathf.AngleDifference(lead, _tail[i].X), -0.5f, 0.5f);
-            float swing = Mathf.Sin(_time * freq - i * 0.9f) * amp * (0.5f + 0.3f * i) + wave * Mathf.Sin(_swimPhase * 0.9f - 1.2f - i);
-            _c.TailSegments[i].Rotation = new Vector3(Mathf.Clamp(_nod.X * 0.9f, -0.12f, 0.12f) + (_tailLow ? 0.10f : -0.05f) * _gallop + 0.15f * _wingFly, lag + swing - (_tailRest[i] - before) * _unroll, 0);
+            float swing = Mathf.Sin(_time * freq - i * 0.9f) * amp * (0.5f + 0.3f * i) + (_plate ? 0f : wave * Mathf.Sin(_swimPhase * 0.9f - 1.2f - i));
+            float plat = _plate ? wave * 0.9f * Mathf.Sin(_swimPhase * 0.9f - 0.8f - 0.9f * i) : 0f;
+            _c.TailSegments[i].Rotation = new Vector3(Mathf.Clamp(_nod.X * 0.9f, -0.12f, 0.12f) + (_tailLow ? 0.10f : -0.05f) * _gallop + 0.15f * _wingFly + plat, lag + swing - (_tailRest[i] - before) * _unroll, 0);
             before = _tailRest[i];
             lead = _tail[i].X;
         }
+        SolveFins(speed, dt);
         // Ailes : elles respirent au repos, se serrent en course, battent en l'air.
         if (_c.Wings.Count > 0)
         {

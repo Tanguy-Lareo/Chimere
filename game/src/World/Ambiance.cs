@@ -83,6 +83,21 @@ public partial class Ambiance : Node3D
         Particules();
     }
 
+    float _immerge;
+    /// <summary>Caméra sous la surface : l'eau remplace l'air, plus dense et plus noire avec la profondeur.</summary>
+    public void Immerge(Terrain sol, CameraSuivi cam, float dt)
+    {
+        bool dedans = cam.SousEau; var e = Env;
+        if (!dedans) { if (_immerge > 0) { _immerge = 0; e.FogDepthCurve = 1; e.FogSkyAffect = 0f; e.FogSunScatter = 0.03f; e.FogAerialPerspective = 0.35f; Applique(_climat); } return; }
+        var p = cam.GlobalPosition; float fond = Mathf.Max(0, sol.Eau(p.X, p.Z) - p.Y); var t = sol.TeinteEau(p.X, p.Z);
+        _immerge = 1; float nuit = Mathf.Exp(-fond * 0.055f), trouble = t.A * 3f;
+        var c = new Color(t.R, t.G, t.B).Lerp(new Color(0.10f, 0.26f, 0.30f), 0.55f);
+        e.FogSkyAffect = 1f; e.FogSunScatter = 0; e.FogAerialPerspective = 0;
+        e.FogLightColor = c * (0.35f + 0.75f * nuit); e.FogDensity = 0.030f + 0.05f * trouble + 0.0012f * fond;
+        e.AmbientLightColor = c.Lerp(new Color(0.55f, 0.75f, 0.78f), 0.45f); e.AmbientLightEnergy = _climat.ForceAmbiante * (0.45f + 0.65f * nuit);
+        Soleil.LightColor = _climat.Soleil.Lerp(new Color(0.42f, 0.78f, 0.80f), 0.75f); Soleil.LightEnergy = _climat.ForceSoleil * (0.15f + 0.75f * nuit);
+    }
+
     float _eclair;
     /// <summary>Lueur d'orage : tout le paysage blanchit un instant. Direction de l'éclair, dans la scène.</summary>
     public void Eclair(float force, Vector3 dir)
