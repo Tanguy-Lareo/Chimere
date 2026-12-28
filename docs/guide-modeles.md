@@ -125,7 +125,7 @@ Singes (chimpanzé, gorille) :
 - Juger une aile : `Film.tscn` avec `--action=marche`, `mange`, `vol`, `plane`, `etire`, et sur un quadrupède (`loup+dos:aigle`).
 - Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
 
-### Marins (raie)
+### Marins (raie, hippocampe)
 
 - Nageoire : pièce `avant` ou `arriere`, nœuds `Upper` puis `Lower` sans `Foot`, catégorie « nageoire » dans `NAMES`. Lame d'au moins 1 cm d'épaisseur
   près du bord : plus mince, la soudure la déchire. Au coude, chaque tronçon s'amincit de 25 % dans son voisin : deux surfaces confondues font des échardes.
@@ -133,6 +133,10 @@ Singes (chimpanzé, gorille) :
   dix fois plus large qu'épaisse (`PrepareNage`) ; sans elle, ce sont les nageoires avant qui rament.
 - Planche : `flotte` (ni sol ni queue relevée) et `nageoires=(x, y, z)`, rotation des ailes pour reprendre la pose de l'artwork.
 - Essais : `World.tscn -- --planete=7 --essai --volet=nage --creature=raie`, et `Film.tscn -- --creature=raie --action=nage`. La suite du banc saute les marins.
+- Cuirasse d'anneaux (`hippocampe.py`) : `cuirasse_` marque les plaques (alpha 0,8). Entre deux pièces cuirassées le congé tombe à 1,2 cm, sinon la
+  soudure fond les anneaux ; avec toute autre pièce il reste normal. L'anneau de recouvrement fait 96 % de son voisin, pas moins : l'encolure se pincerait.
+  Nervures : `toit`, deux pans posés sur l'arête, quatre triangles.
+- Dans l'eau, la queue d'un marin garde la forme modelée ; elle ne se relève qu'échouée.
 
 ### Tête à grandes mèches (dromadaire)
 

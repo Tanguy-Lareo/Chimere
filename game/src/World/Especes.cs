@@ -57,7 +57,7 @@ public static class Especes
         ["loup"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Prairie, Zone.Foudre }, ["bison"] = new[] { Zone.Prairie, Zone.Neige }, ["cerf"] = new[] { Zone.Bosquet, Zone.Prairie, Zone.Cristal },
         ["ours"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Champignons, Zone.Cristal }, ["lion"] = new[] { Zone.Savane, Zone.Desert }, ["rhinoceros"] = new[] { Zone.Savane, Zone.Marais, Zone.Feu },
         ["sanglier"] = new[] { Zone.Bosquet, Zone.Marais, Zone.Champignons, Zone.Foudre }, ["bouquetin"] = new[] { Zone.Neige, Zone.Desert, Zone.Feu, Zone.Foudre }, ["gorille"] = new[] { Zone.Jungle, Zone.Champignons },
-        ["varan"] = new[] { Zone.Desert, Zone.Lagon, Zone.Jungle, Zone.Feu, Zone.Soufre }, ["dragon"] = new[] { Zone.Feu }, ["requin"] = new[] { Zone.Mer }, ["raie"] = new[] { Zone.Mer }, ["aigle"] = new[] { Zone.Neige, Zone.Desert, Zone.Prairie, Zone.Savane },
+        ["varan"] = new[] { Zone.Desert, Zone.Lagon, Zone.Jungle, Zone.Feu, Zone.Soufre }, ["dragon"] = new[] { Zone.Feu }, ["requin"] = new[] { Zone.Mer }, ["raie"] = new[] { Zone.Mer }, ["hippocampe"] = new[] { Zone.Mer }, ["aigle"] = new[] { Zone.Neige, Zone.Desert, Zone.Prairie, Zone.Savane },
     };
     static readonly string[] Cornes = { "corne_belier", "corne_bois", "corne_bouc", "corne_rhino", "corne_spirale", "corne_taureau" };
 

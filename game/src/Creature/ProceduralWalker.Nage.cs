@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Chimere.Core;
 
 namespace Chimere.Creatures;
 
@@ -11,6 +12,7 @@ public partial class ProceduralWalker
     public float Gouverne;
     bool _plate;          // caudale à plat : battement vertical
     float _caudale;       // 1 : la queue pousse seule ; 0 : elle suit
+    Quaternion _queueSol = Quaternion.Identity;   // queue relevée au-dessus du sol
     float _voilure;       // longueur des nageoires avant (m)
     float _ardeur, _pli, _finTurn, _finPitch;
 
@@ -72,6 +74,7 @@ public partial class ProceduralWalker
         _ardeur = Mathf.Lerp(_ardeur, Swimming ? Mathf.Clamp(speed / Mathf.Max(1.5f, _c.SwimSpeed), 0, 1.3f) : 0f, k);
         if (_c.Fins.Count == 0) return;
         _pli = Mathf.Lerp(_pli, Swimming || Airborne ? 0f : 1f, k);
+        if (_c.Aquatique && _c.Parts.TryGetValue(Slots.Queue, out var queue)) CreatureAssembler.ApplyRotation(queue, _c.TailBase.Slerp(_queueSol, _pli));
         _finTurn = Mathf.Lerp(_finTurn, _turn.X, k); _finPitch = Mathf.Lerp(_finPitch, Gouverne, k);
         // Sans caudale (tortue), les battoirs avant font tout le travail ; sinon ils planent et gouvernent.
         float rame = (1f - _caudale) * (0.25f + 0.75f * _ardeur), plane = _caudale;

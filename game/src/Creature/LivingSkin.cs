@@ -484,9 +484,11 @@ public class LivingSkin
     public void Soude()
     {
         var shells = _volumes; var owners = _maitres; var parts = _parts; var tufts = _meches;
+        var cuirasses = shells.Where(s => s.Flat && s.C.Count(c => Filets.Cuirasse(c.A)) > 0.1f * s.C.Length).Select(s => s.Tag).ToHashSet();
         var weld = SkinWelder.Weld(shells, _union, (a, b) =>
         {
             float r = Fillet(owners[a].g, owners[b].g);
+            if (cuirasses.Contains(a) && cuirasses.Contains(b)) return 0.012f;   // plaque contre plaque : l'arête reste vive
             // Cheville : congé court, sinon il avale les doigts.
             return IsFoot(owners[a].key) || IsFoot(owners[b].key) ? Mathf.Min(r, 0.035f) : r;
         }, !_gueule ? null : (a, p) =>

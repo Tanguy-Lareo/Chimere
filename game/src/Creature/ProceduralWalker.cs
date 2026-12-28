@@ -218,6 +218,9 @@ public partial class ProceduralWalker : Node
             if (low == float.MaxValue || deficit <= 0.005f) break;
             tail.RotateX(Mathf.Min(Mathf.Atan2(deficit, reach) * 1.15f, 0.5f));
         }
+        // Marin : la queue garde sa forme dans l'eau ; elle ne se relève qu'échouée (SolveFins).
+        _queueSol = tail.Quaternion;
+        if (_c.Aquatique) CreatureAssembler.ApplyRotation(tail, _c.TailBase);
     }
 
     void ApplyHeadLevel(float pitch)
