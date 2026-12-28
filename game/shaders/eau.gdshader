@@ -1,12 +1,12 @@
-// Eau noire : transmission très courte, reflets de l'écran (marche de rayon) complétés par le ciel procédural.
+// Eau : teinte et turbidité lues sur la carte des biomes (noire au marais, turquoise au lagon), reflets de l'écran (marche de rayon) complétés par le ciel procédural.
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 #include "res://shaders/monde_commun.gdshaderinc"
 
 uniform sampler2D ecran : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D profondeur : hint_depth_texture, repeat_disable, filter_nearest;
-uniform vec3 teinte = vec3(0.0045, 0.0062, 0.0068);
-uniform float absorption = 2.6;
+uniform sampler2D carte : source_color, repeat_disable, filter_linear;
+uniform float demi = 360.0;       // demi-côté de la carte (m)
 uniform int pas_reflet = 26;
 uniform vec4 sillage = vec4(0.0, 0.0, 0.0, 0.0); // xz joueur, z = rayon, w = force
 
@@ -27,7 +27,10 @@ void vertex() {
 
 void fragment() {
 	float dist = length(VERTEX);
-	float large = smoothstep(150.0, 215.0, length(monde.xz));
+	vec4 eau = texture(carte, monde.xz / (2.0 * demi) + 0.5);
+	vec3 teinte = eau.rgb;
+	float absorption = eau.a * 3.0;
+	float large = smoothstep(255.0, 320.0, length(monde.xz));
 	// Risées : plaques ridées entre des plages lisses comme un miroir.
 	float risee = smoothstep(0.38, 0.68, fbm2(monde.xz * 0.075 + TIME * 0.018, 3));
 	float force = mix(0.007 + 0.040 * risee, 0.13, large);
@@ -84,11 +87,11 @@ void fragment() {
 	float fond = prof_vue(uvr, INV_PROJECTION_MATRIX);
 	if (fond > VERTEX.z) { uvr = SCREEN_UV; fond = prof_vue(uvr, INV_PROJECTION_MATRIX); }
 	float epais = max(VERTEX.z - fond, 0.0);
-	vec3 dessous = mix(teinte, textureLod(ecran, uvr, 0.0).rgb * 0.75, exp(-epais * absorption));
+	vec3 dessous = mix(teinte, textureLod(ecran, uvr, 0.0).rgb * mix(vec3(0.75), vec3(0.62, 0.95, 0.95), smoothstep(0.05, 0.25, teinte.g)), exp(-epais * absorption));
 	vec3 col = mix(dessous, reflet * 0.92, fres);
 	// Liseré d'écume grise, seulement côté mer.
 	float ecume = large * smoothstep(0.75, 0.0, epais) * smoothstep(0.5, 0.75, bruit2(monde.xz * 1.7 + TIME * 0.35));
-	col += vec3(0.085, 0.092, 0.1) * ecume;
+	col += mix(brume_air, vec3(0.75), 0.3) * ecume;
 	// Bord fondu contre la rive.
 	ALBEDO = col;
 	ALPHA = smoothstep(0.0, 0.07, epais);

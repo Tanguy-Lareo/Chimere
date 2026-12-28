@@ -33,3 +33,34 @@ environment/defaults/default_clear_color=Color(0.05, 0.055, 0.06, 1)
 [autoload]
 
 Boot="*res://src/Core/Boot.cs"
+
+[shader_globals]
+
+ciel_haut={
+"type": "vec3",
+"value": Vector3(0.1, 0.11, 0.12)
+}
+ciel_bas={
+"type": "vec3",
+"value": Vector3(0.1, 0.11, 0.12)
+}
+nuage_clair={
+"type": "vec3",
+"value": Vector3(0.1, 0.11, 0.12)
+}
+nuage_sombre={
+"type": "vec3",
+"value": Vector3(0.1, 0.11, 0.12)
+}
+astre={
+"type": "vec3",
+"value": Vector3(0.1, 0.11, 0.12)
+}
+brume_air={
+"type": "vec3",
+"value": Vector3(0.1, 0.11, 0.12)
+}
+couvert={
+"type": "float",
+"value": 1.0
+}

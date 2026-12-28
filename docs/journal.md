@@ -213,3 +213,18 @@ la soif de départ sont abaissées pour que le repas se voie. Vidéo calculée i
 rendu et les animations, pas la fluidité réelle.
 
 ![](captures/18-partie.mp4)
+
+## 13. Attaque corrigée, neuf biomes
+
+Demande : corriger la morsure qui dépassait la proie, plus de biomes, un décor moins sombre.
+
+- **Attaque** : l'élan est calé pour que la gueule atteigne la proie à l'instant du coup, puis la bête plante ses
+  pattes. Une mâchoire garde la proie en gueule ; `E` la pose et la mange. Cornes et griffes projettent.
+  Banc `--essai --attaque` : au pire 0,5 m d'avance après le coup, contre plusieurs mètres avant.
+- **Biomes** : prairie, marais, désert, bosquet, plus jungle, savane, cimes enneigées, lagon et vallée des spores
+  (`Biomes.cs`). Chacun a son sol, sa flore, son eau, ses proies, son ciel, sa lumière et sa brume. Seul le marais
+  reste sombre.
+- **Reste** : dans le grand tour automatique de l'île, le poney et le crocodile n'atteignent pas tous les points
+  (contreforts d'un arbre géant, montée des cimes). Repris avec le passage à la planète ronde.
+
+![](captures/19-neuf-biomes.jpg)

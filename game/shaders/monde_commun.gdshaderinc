@@ -27,35 +27,55 @@ float fbm2(vec2 p, int octaves) {
 	return s / n;
 }
 
-// Direction (azimut) de la trouée de lumière ; doit correspondre à Ambiance.DirLumiere.
+// Direction (azimut) du soleil bas ; doit correspondre à Ambiance.DirLumiere.
 const vec3 DIR_TROUEE = vec3(0.6225, 0.10, -0.7762);
-const vec3 BRUME = vec3(0.064, 0.0735, 0.0825);
+const vec3 DIR_SOLEIL = vec3(0.5884, 0.3403, -0.7337);
 
-// Ciel lourd : masses nuageuses sombres, trouée pâle à l'horizon. d : direction normalisée, linéaire.
+// Climat courant, mélangé d'un biome à l'autre par Ambiance.cs (couleurs linéaires).
+global uniform vec3 ciel_haut;
+global uniform vec3 ciel_bas;
+global uniform vec3 nuage_clair;
+global uniform vec3 nuage_sombre;
+global uniform vec3 astre;
+global uniform vec3 brume_air;
+global uniform float couvert;
+
+// Ciel peint : dégradé, nuages à bords francs quand il est dégagé, plafond lourd et trouée pâle quand il est couvert.
 vec3 ciel(vec3 d, int octaves) {
 	float y = max(d.y, 0.0);
 	vec2 uv = d.xz / (y + 0.42);
 	vec2 q = uv * 1.35 + vec2(3.1, 7.7);
+	float lourd = smoothstep(0.62, 1.0, couvert);
 	float g = fbm2(q * 0.6, 2);
-	float n = fbm2(q + g * 1.7, octaves);
-	float masse = smoothstep(0.36, 0.66, n);
+	float n = fbm2(q + g * mix(0.9, 1.7, lourd), octaves);
 	float detail = fbm2(q * 2.3 + n * 2.2, max(octaves - 2, 1));
-	vec3 clair = vec3(0.118, 0.129, 0.142);
-	vec3 sombre = vec3(0.017, 0.020, 0.0235);
-	vec3 col = mix(clair, sombre, clamp(masse * 0.92 + (detail - 0.5) * 0.42, 0.0, 1.0));
-	col *= mix(1.0, 0.62, smoothstep(0.25, 0.95, y));
-
-	// Trouée : bande basse, étirée, déchirée par les nuages.
 	vec2 az = normalize(d.xz + 1e-5);
 	float c = dot(az, normalize(DIR_TROUEE.xz));
+	float vers = max(dot(d, DIR_SOLEIL), 0.0);
+
+	vec3 col = mix(ciel_bas, ciel_haut, smoothstep(0.0, 0.62, pow(y, 0.72)));
+	float seuil = mix(0.66, 0.40, couvert);
+	float franc = smoothstep(seuil, seuil + 0.055, n);
+	float mou = clamp(smoothstep(0.36, 0.66, n) * 0.92 + (detail - 0.5) * 0.42, 0.0, 1.0);
+	// Ventre des nuages à l'ombre, crêtes tournées vers le soleil.
+	float ombre = clamp((n - seuil) * 5.0 + (detail - 0.5) * 1.1, 0.0, 1.0);
+	vec3 nuage = mix(nuage_clair, nuage_sombre, ombre * (1.0 - 0.45 * pow(vers, 6.0)));
+	col = mix(col, nuage, mix(franc * smoothstep(0.02, 0.16, y) * 0.94, mou, lourd));
+	col *= mix(1.0, mix(0.86, 0.62, lourd), smoothstep(0.25, 0.95, y));
+
+	// Soleil bas dans le ciel dégagé.
+	float libre = (1.0 - lourd) * (1.0 - 0.7 * franc);
+	col += astre * (pow(vers, 900.0) * 2.4 + smoothstep(0.99930, 0.99955, vers) * 2.0 + pow(vers, 24.0) * 0.22) * libre;
+
+	// Trouée : bande basse, étirée, déchirée par les nuages.
 	float lat = exp(-(1.0 - c) * 11.0);
 	float bande = exp(-pow((y - 0.135) / 0.075, 2.0));
 	float dechire = smoothstep(0.62, 0.30, fbm2(vec2(atan(d.x, -d.z) * 5.0, y * 34.0) + g * 2.0, octaves));
-	col += vec3(1.05, 0.90, 0.66) * lat * bande * dechire * 0.85;
-	col += vec3(0.30, 0.28, 0.25) * exp(-(1.0 - c) * 4.0) * exp(-y * 5.0) * 0.55;
+	col += astre * lat * bande * dechire * mix(0.22, 1.0, lourd);
+	col += astre * vec3(0.30, 0.33, 0.42) * exp(-(1.0 - c) * 4.0) * exp(-y * 5.0) * 0.55;
 
 	// Voile de brume sur l'horizon, un peu plus clair vers la lumière.
-	vec3 voile = BRUME * (1.0 + 0.9 * exp(-(1.0 - c) * 3.0));
-	col = mix(voile, col, smoothstep(0.0, 0.20, y));
+	vec3 voile = brume_air * (1.0 + mix(0.35, 0.9, lourd) * exp(-(1.0 - c) * 3.0));
+	col = mix(voile, col, smoothstep(0.0, mix(0.11, 0.20, lourd), y));
 	return col;
 }

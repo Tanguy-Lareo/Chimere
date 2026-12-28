@@ -10,14 +10,23 @@ public class Captures
     readonly Monde _m;
     readonly string _dossier;
     readonly string _seul;
+    readonly int _images = 30;
 
     public Captures(Monde m, string dossier)
     {
         _m = m; _dossier = dossier;
-        foreach (var a in OS.GetCmdlineUserArgs()) if (a.StartsWith("--seul=")) _seul = a[7..];
+        foreach (var a in OS.GetCmdlineUserArgs()) { if (a.StartsWith("--images=")) _images = int.Parse(a[9..]); if (a.StartsWith("--seul=")) _seul = a[7..]; }
     }
 
-    async Task Images(int n) { for (int i = 0; i < n; i++) await _m.ToSignal(_m.GetTree(), SceneTree.SignalName.ProcessFrame); }
+    /// <summary>Laisse vivre la scène n images ; seules les trois dernières sont dessinées (demande --fixed-fps).</summary>
+    async Task Images(int n)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            RenderingServer.RenderLoopEnabled = i >= n - 4;
+            await _m.ToSignal(_m.GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+    }
 
     void Enregistre(string nom)
     {
@@ -36,7 +45,8 @@ public class Captures
         _m.Cam.Cadre(_m.Joueur, _m.Ile);
         _m.Cam.Suit = true; _m.Cam.Lacet = lacet; _m.Cam.Tangage = tangage;
         if (dist > 0) _m.Cam.Distance = dist;
-        await Images(30);
+        _m.Ambiance.Suit(_m.Ile, _m.Joueur.GlobalPosition, 0, true);
+        await Images(_images);
         Enregistre(nom);
     }
 
@@ -47,6 +57,7 @@ public class Captures
         _m.Cam.Cadre(_m.Joueur, _m.Ile);
         _m.Cam.Suit = true; _m.Cam.Lacet = lacet; _m.Cam.Tangage = tangage;
         _m.Joueur.Sprint = sprint; _m.Joueur.Voulu = dir.Normalized();
+        _m.Ambiance.Suit(_m.Ile, _m.Joueur.GlobalPosition, 0, true);
         await Images(images);
         Enregistre(nom);
         _m.Joueur.Voulu = Vector3.Zero;
@@ -73,15 +84,20 @@ public class Captures
         await Marche("nage", -80, 8, new Vector3(-1, 0, -0.1f), false, 0.9f, 0.20f, 110);
         await Pose("desert", 74, 26, 1.9f, -0.9f, 0.12f);
         await Pose("bosquet", 2, -66, 2.8f, 0.2f, 0.06f);
+        await Pose("jungle", -128, 104, 2.3f, -0.9f, 0.05f, 7f);
+        await Pose("savane", 128, 108, 0.8f, -2.4f + Mathf.Pi, 0.06f, 7f);
+        await Pose("neige", 108, -126, 2.3f, -0.75f, 0.08f, 7f);
+        await Pose("lagon", 14, 196, 0.2f, 2.9f, 0.14f, 7f);
+        await Pose("spores", -122, -112, -2.4f, 0.8f, 0.05f, 7f);
         await Pose("portrait", -2, 16, 2.0f, 0.25f, 0.02f, 4.6f);
         await Pose("cote", -20, -20, 2.8f, 0.45f, 0.05f, 9f);
         if (Voulue("pause")) { _m.Hud.MontrePause(true); await Images(3); Enregistre("pause"); _m.Hud.MontrePause(false); }
         if (Voulue("mort")) { _m.Hud.MontreMort("Noyée, à bout de forces."); await Images(3); Enregistre("mort"); _m.Hud.CacheMort(); }
         _m.Hud.Visible = Voulue("hud");
         // Vues aériennes : brume allégée, sinon on ne voit rien (jamais le cas en jeu).
-        _m.Ambiance.Env.FogDensity = 0.0016f;
-        await Libre("ensemble", new Vector3(30, 95, 265), new Vector3(0, 0, -10), 60);
-        await Libre("dessus", new Vector3(0, 420, 30), new Vector3(0, 0, 0), 60);
+        _m.Ambiance.Suit(_m.Ile, new Vector3(Ile.Depart.X, 0, Ile.Depart.Y), 0, true); _m.Ambiance.BrumeLibre = true; _m.Ambiance.Env.FogDensity = 0.0005f;
+        await Libre("ensemble", new Vector3(60, 190, 430), new Vector3(0, 0, 20), 60);
+        await Libre("dessus", new Vector3(0, 640, 40), new Vector3(0, 0, 0), 60);
         _m.GetTree().Quit();
     }
 }

@@ -19,7 +19,7 @@ public class ModeleRocher
 }
 
 /// <summary>Modèles 3D du décor, entièrement générés par code (aucun fichier importé).</summary>
-public static class Modeles
+public static partial class Modeles
 {
     static float R(this Random r, float a, float b) => a + (float)r.NextDouble() * (b - a);
 
@@ -138,10 +138,10 @@ public static class Modeles
             float y = 1 - 2 * (i + 0.5f) / 26, a = i * 2.39996f, h = Mathf.Sqrt(1 - y * y);
             pts.Add(new Vector3(Mathf.Cos(a) * h, y * 0.95f, Mathf.Sin(a) * h) * 0.15f * rng.R(0.95f, 1.05f));
         }
-        var col = new Color(0.60f, 0.25f, 0.12f);
+        var col = new Color(0.88f, 0.42f, 0.13f);
         f.Enveloppe(pts, (_, _) => Facettes.Nuance(col, rng.R(0.78f, 1.12f)));
         f.Tube(new[] { new Vector3(0, 0.12f, 0), new Vector3(0.02f, 0.24f, 0.01f), new Vector3(0, 0.40f, 0) }, new[] { 0.014f, 0.011f, 0.01f }, 3, new Color(0.1f, 0.085f, 0.075f), rng);
-        var vert = new Color(0.17f, 0.165f, 0.105f);
+        var vert = new Color(0.30f, 0.40f, 0.15f);
         f.Feuille(new Vector3(0, 0.27f, 0), new Vector3(0.8f, -0.45f, 0.2f).Normalized(), new Vector3(-0.2f, 0, 0.9f).Normalized(), 0.36f, 0.16f, vert);
         f.Feuille(new Vector3(0, 0.30f, 0), new Vector3(-0.7f, -0.3f, -0.5f).Normalized(), new Vector3(0.5f, 0, -0.8f).Normalized(), 0.30f, 0.14f, vert);
         return f;
@@ -149,7 +149,7 @@ public static class Modeles
 
     // ---------- Pierre ----------
 
-    static readonly Color Gris = new(0.225f, 0.225f, 0.23f);
+    static readonly Color Gris = new(0.37f, 0.36f, 0.355f);
 
     /// <summary>Bloc anguleux : enveloppe convexe d'un nuage de points écrasé ; la base est enterrée.</summary>
     public static ModeleRocher Rocher(int graine, Vector3 taille, int points = 17, Color? teinte = null)
@@ -281,7 +281,7 @@ public static class Modeles
             float a = i * 2.39996f, inc = Mathf.Lerp(1.35f, 0.25f, i / (float)n);
             var d = new Vector3(Mathf.Cos(a) * Mathf.Sin(inc), Mathf.Cos(inc), Mathf.Sin(a) * Mathf.Sin(inc));
             float l = rng.R(0.5f, 0.85f);
-            var col = new Color(0.20f, 0.205f, 0.155f);
+            var col = new Color(0.36f, 0.45f, 0.30f);
             f.Tube(new[] { d * 0.04f, d * l * 0.4f, d * l + Vector3.Up * 0.12f * l }, new[] { 0.035f, 0.062f, 0f }, 3, Facettes.Nuance(col, rng.R(0.75f, 1.25f)), rng);
         }
         return f;
@@ -289,7 +289,7 @@ public static class Modeles
 
     // ---------- Ossements ----------
 
-    static readonly Color Os = new(0.50f, 0.47f, 0.405f);
+    static readonly Color Os = new(0.74f, 0.69f, 0.58f);
 
     /// <summary>Cage thoracique échouée : échine courbe, côtes en arceaux, quelques-unes brisées.</summary>
     public static Facettes Carcasse(int graine, float t)

@@ -24,13 +24,14 @@ public partial class Joueur : CharacterBody3D
     public Vector3? Vise;
     /// <summary>Vrai pendant qu'elle saisit quelque chose : elle ne s'en va qu'à petits pas.</summary>
     public bool Retenu;
-    float _frappe = -1f;
+    float _frappe = -1f, _elanSup;
+    bool _surProie;
 
     /// <summary>Attaque droit devant, ou vers un point. Rend faux si un coup est déjà en cours.</summary>
     public bool Frappe(Vector3? at)
     {
         if (Bete == null || !Actif || !Bete.Walker.Strike(at)) return false;
-        _frappe = 0; Vise = at;
+        _frappe = 0; Vise = at; _surProie = at != null; _elanSup = _vitesse;
         return true;
     }
 
@@ -159,17 +160,33 @@ public partial class Joueur : CharacterBody3D
             }
         }
         cible *= force * aligne * Forme * (Retenu ? 0.12f : 1f);
-        // Assaut : la bête se ramasse, puis se jette en avant.
-        if (_frappe is >= 0f and < 0.18f) cible *= 0.5f;
+        // Assaut. Sur une proie : l'élan est calé pour que la gueule l'atteigne à l'instant du coup, puis la bête
+        // plante ses pattes et reste dessus. Dans le vide : elle se ramasse, puis se jette en avant.
+        if (_frappe >= 0 && _surProie)
+        {
+            float reste = ProceduralWalker.Impact - _frappe;
+            if (reste > 0 && Vise is { } v)
+            {
+                // Pendant l'armé, on vise d'après la longueur du cou tendu ; ensuite, d'après la gueule réelle.
+                float manque = new Vector2(v.X - pos.X, v.Z - pos.Z).Length() - Bete.Walker.StrikeReach;
+                if (_frappe > ProceduralWalker.Windup + 0.03f && Bete.Walker.Attack == AttackKind.Morsure) manque = (v - Bete.Walker.Mouth).Dot(avant);
+                float max = Mathf.Max(_elanSup, Nage ? VitNage * 1.8f : Mathf.Clamp(Course * 1.35f, 5f, 8.5f));
+                float veut = Mathf.Clamp(manque / Mathf.Max(reste, dt), 0f, max) * Mathf.Max(aligne, 0.3f);
+                _vitesse = Mathf.MoveToward(_vitesse, veut, 75f * dt);
+                cible = _vitesse;
+            }
+            else { _vitesse = Mathf.MoveToward(_vitesse, 0, 38f * dt); cible = _vitesse; }
+        }
+        else if (_frappe is >= 0f and < 0.18f) cible *= 0.5f;
         else if (_frappe is >= 0.18f and < 0.36f) { cible = Mathf.Max(cible, Nage ? VitNage * 1.6f : Mathf.Clamp(Course * 0.75f, 2.6f, 5f)); _vitesse = Mathf.Max(_vitesse, cible * 0.8f); }
         _vitesse = Mathf.MoveToward(_vitesse, cible, (cible > _vitesse ? 7.5f : 12f) * (Nage ? 0.45f : 1f) * dt);
 
         vel.X = avant.X * _vitesse; vel.Z = avant.Z * _vitesse;
         // Courant au large.
         float r = new Vector2(pos.X, pos.Z).Length();
-        if (r > 250f)
+        if (r > 355f)
         {
-            var retour = -new Vector3(pos.X, 0, pos.Z) / r * (r - 250f) * 0.25f;
+            var retour = -new Vector3(pos.X, 0, pos.Z) / r * (r - 355f) * 0.25f;
             vel += new Vector3(retour.X, 0, retour.Z);
             AuLarge?.Invoke();
         }

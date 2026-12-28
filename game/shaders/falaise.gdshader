@@ -27,5 +27,5 @@ void fragment() {
 	// Les pans restent lisibles à travers la brume : chaque face de prisme a sa valeur.
 	float pan = 0.5 + 0.5 * dot(nm, normalize(vec3(0.75, 0.25, 0.35)));
 	float relief = mix(0.34 + 0.52 * pan * (0.75 + 0.5 * joint), 1.0, max(pied * 0.95, smoothstep(230.0, 620.0, d) * 0.6));
-	FOG = vec4(BRUME * relief * (1.0 + 0.4 * exp(-(1.0 - c2) * 3.0)), a);
+	FOG = vec4(brume_air * relief * (1.0 + 0.4 * exp(-(1.0 - c2) * 3.0)), a);
 }

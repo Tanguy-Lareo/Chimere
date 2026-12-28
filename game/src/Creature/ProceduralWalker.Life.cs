@@ -49,7 +49,12 @@ public partial class ProceduralWalker
     Vector3 _mouthLocal;            // bout de la bouche, repère de la tête
     Vector3 _reachAt; MouthUse _reachUse; float _reachHold, _reachTime, _goalN, _goalH, _bow, _chew;
     float _strikeT = -1f; Vector3? _strikeAt; bool _strikeDone; int _strikeArm;
-    const float Windup = 0.20f, Impact = 0.33f, StrikeEnd = 0.72f;
+    internal const float Windup = 0.20f, Impact = 0.33f, StrikeEnd = 0.72f;
+
+    /// <summary>Distance du centre du corps à la proie quand le coup porte (bouche tendue, élan du corps compris).</summary>
+    public float StrikeReach => Mathf.Max(0.35f, _mouthBind.Z + (Attack == AttackKind.Griffes ? -0.1f : 0.12f) * _legLen);
+    /// <summary>La gueule tient quelque chose : elle reste refermée dessus, tête un peu basse.</summary>
+    public bool Holding;
 
     /// <summary>La bouche touche ce que la créature veut manger ou boire.</summary>
     public bool MouthThere { get; private set; }
@@ -357,6 +362,7 @@ public partial class ProceduralWalker
         {
             _goalN = Mathf.Lerp(_goalN, 0, 1 - Mathf.Exp(-5 * dt)); _goalH = Mathf.Lerp(_goalH, 0, 1 - Mathf.Exp(-5 * dt));
             _bow = Mathf.MoveToward(_bow, 0, dt * 2f); _trim = 0;
+            if (Holding) { jaw = 0.30f; neck = 0.10f; }
             if (_chew > 0) { jaw = 0.22f + 0.22f * Mathf.Sin(_time * 10f); neck = -0.06f; yaw = 0.07f * Mathf.Sin(_time * 5f); }
         }
 
@@ -375,7 +381,7 @@ public partial class ProceduralWalker
             {
                 case AttackKind.Morsure:
                     neck = wind ? -0.42f : hit ? _goalN + 0.06f : 0; head = wind ? 0.28f : hit ? _goalH : 0;
-                    jaw = _strikeT < Impact - 0.02f ? 1.15f : 0f;
+                    jaw = _strikeT < Impact - 0.02f ? 1.15f : Holding ? 0.30f : 0f;
                     // Prise : la tête secoue ce qu'elle tient.
                     if (!wind && !hit) yaw = ty + 0.24f * Mathf.Sin((_strikeT - Impact) * 30f) * Mathf.Clamp((StrikeEnd - _strikeT) * 4f, 0, 1);
                     break;

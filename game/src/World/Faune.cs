@@ -16,6 +16,13 @@ public class Animal
     /// <summary>Temps pendant lequel la bête, surprise par l'assaut, reste figée.</summary>
     public float Fige;
     public Vector3 Choc;
+    public float Balance;
+    /// <summary>0 à 1 : la proie rejoint la mâchoire en un éclair, sans saut d'image.</summary>
+    public float Prise;
+    /// <summary>Biome où cette proie vit et reparaît.</summary>
+    public Zone Pays;
+    /// <summary>Prise dans la gueule du joueur : elle suit la mâchoire.</summary>
+    public bool Tenue;
 }
 
 /// <summary>Proies et poissons : errance, fuite à l'approche, essoufflement. Elles se laissent tuer d'un coup ; aucune ne riposte.</summary>
@@ -33,8 +40,7 @@ public partial class Faune : Node3D
         _m = m; _ile = m.Ile;
         var solide = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/solide.gdshader") };
         solide.SetShaderParameter("humidite", 0f);
-        var rongeur = Rongeur().Maillage(solide);
-        var poisson = Poisson().Maillage(solide);
+        var poisson = Poisson(new Color(0.24f, 0.26f, 0.25f)).Maillage(solide);
         // Vue sous l'eau (capacité « eau_trouble ») : silhouette pâle à travers la surface noire.
         bool voit = m.Joueur.Bete?.Stats.Has("eau_trouble") ?? false;
         var lueur = new StandardMaterial3D
@@ -42,16 +48,24 @@ public partial class Faune : Node3D
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.42f, 0.56f, 0.55f, 0.42f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha, NoDepthTest = true, RenderPriority = 6,
         };
-        for (int i = 0; i < 20; i++) Ajoute("proie", rongeur, R(0.85f, 1.25f), null);
-        for (int i = 0; i < 18; i++) Ajoute("poisson", poisson, R(0.8f, 1.35f), voit ? lueur : null);
+        // Des proies dans chaque biome de terre ferme, au pelage du pays ; des poissons au marais et au lagon.
+        foreach (var b in Biomes.Tous)
+        {
+            if (b.Pelage.A < 0.5f) continue;
+            var rongeur = Rongeur(b.Pelage).Maillage(solide);
+            for (int i = 0; i < (b.Zone == Zone.Prairie ? 20 : 7); i++) Ajoute("proie", rongeur, R(0.85f, 1.25f), null, b.Zone);
+        }
+        for (int i = 0; i < 16; i++) Ajoute("poisson", poisson, R(0.8f, 1.35f), voit ? lueur : null, Zone.Marais);
+        var vif = Poisson(new Color(0.80f, 0.52f, 0.26f)).Maillage(solide);
+        for (int i = 0; i < 16; i++) Ajoute("poisson", vif, R(0.8f, 1.35f), voit ? lueur : null, Zone.Lagon);
     }
 
-    void Ajoute(string aliment, Mesh mesh, float ech, Material lueur)
+    void Ajoute(string aliment, Mesh mesh, float ech, Material lueur, Zone pays)
     {
         var n = new MeshInstance3D { Mesh = mesh, VisibilityRangeEnd = 90f };
         AddChild(n);
         if (lueur != null) n.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = lueur, VisibilityRangeEnd = 45f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        var a = new Animal { Aliment = aliment, Noeud = n, Ech = ech, Phase = R(0, 6) };
+        var a = new Animal { Aliment = aliment, Noeud = n, Ech = ech, Phase = R(0, 6), Pays = pays };
         Renait(a);
         Betes.Add(a);
     }
@@ -59,8 +73,8 @@ public partial class Faune : Node3D
     bool Habitable(Animal a, float x, float z)
     {
         float h = _ile.HeightAt(x, z);
-        if (a.Aliment == "poisson") return h < -0.75f && x * x + z * z < 155 * 155;
-        return h > 0.35f && x * x + z * z < 168 * 168 && _ile.NormalAt(x, z).Y > 0.8f;
+        if (a.Aliment == "poisson") return h < -0.75f && _ile.Mer(x, z) < 0.12f;
+        return h > 0.35f && _ile.Mer(x, z) < 0.05f && _ile.NormalAt(x, z).Y > 0.8f;
     }
 
     void Renait(Animal a)
@@ -68,20 +82,19 @@ public partial class Faune : Node3D
         var j = _m.Joueur.GlobalPosition;
         for (int i = 0; i < 400; i++)
         {
-            float x, z;
-            if (a.Aliment == "poisson") { x = Ile.CentreMarais.X + R(-60, 60); z = Ile.CentreMarais.Y + R(-60, 60); }
-            else { x = R(-75, 75); z = R(-50, 140); }
-            if (!Habitable(a, x, z) || (a.Aliment == "proie" && _ile.ZoneAt(x, z) != Zone.Prairie)) continue;
+            var b = Biomes.De(a.Pays); float e = a.Pays == Zone.Prairie ? 90 : 62;
+            float x = b.Centre.X + R(-e, e), z = b.Centre.Y + R(-e, e) + (a.Pays == Zone.Prairie ? 45 : 0);
+            if (!Habitable(a, x, z) || (a.Aliment == "proie" && _ile.ZoneAt(x, z) != a.Pays)) continue;
             if (new Vector2(x - j.X, z - j.Z).Length() < 18f) continue;
             a.Pos = new Vector3(x, 0, z);
             break;
         }
-        a.Cap = R(0, Mathf.Tau); a.Souffle = 1; a.Peur = 0; a.Vitesse = 0; a.Absent = 0; a.Carcasse = 0; a.Fige = 0;
+        a.Cap = R(0, Mathf.Tau); a.Souffle = 1; a.Peur = 0; a.Vitesse = 0; a.Absent = 0; a.Carcasse = 0; a.Fige = 0; a.Tenue = false;
         a.Noeud.Visible = true;
     }
 
     /// <summary>L'animal est mangé ; un autre reparaîtra plus loin.</summary>
-    public void Mange(Animal a) { a.Absent = R(50, 90); a.Carcasse = 0; a.Noeud.Visible = false; }
+    public void Mange(Animal a) { a.Absent = R(50, 90); a.Carcasse = 0; a.Tenue = false; a.Noeud.Visible = false; }
 
     /// <summary>Le coup porte : la bête tombe et reste là un moment. Les autres détalent.</summary>
     public void Tue(Animal a, Vector3 choc)
@@ -90,9 +103,32 @@ public partial class Faune : Node3D
         foreach (var o in Betes) if (o != a && o.Pos.DistanceTo(a.Pos) < 16f) o.Peur = 3.5f;
     }
 
+    /// <summary>La gueule se referme dessus : la proie y reste, en travers.</summary>
+    public void Prend(Animal a) { a.Tenue = true; a.Choc = Vector3.Zero; a.Prise = 0; }
+
+    /// <summary>Lâchée : elle tombe sous la gueule.</summary>
+    public void Lache(Animal a) { if (!a.Tenue) return; a.Tenue = false; a.Carcasse = 74f; a.Choc = Vector3.Down * 0.4f; }
+
+    /// <summary>Après la pose de la créature : la proie tenue suit la mâchoire, molle, à l'image près.</summary>
+    public override void _Process(double delta)
+    {
+        foreach (var a in Betes)
+        {
+            if (!a.Tenue || _m.Joueur.Bete?.Walker is not { } w) continue;
+            a.Balance = Mathf.Lerp(a.Balance, Mathf.Clamp(Mathf.AngleDifference(a.Cap, _m.Joueur.Cap + Mathf.Pi / 2) * 2f, -0.6f, 0.6f), 1f - Mathf.Exp(-8f * (float)delta));
+            a.Cap = _m.Joueur.Cap + Mathf.Pi / 2;
+            var b = new Basis(Vector3.Up, a.Cap) * new Basis(Vector3.Back, 1.35f + a.Balance) * new Basis(Vector3.Right, 0.18f);
+            // Saisie par le dos.
+            a.Prise = Mathf.Min(1f, a.Prise + (float)delta / 0.09f);
+            a.Pos = a.Pos.Lerp(w.Mouth, a.Prise);
+            a.Noeud.Transform = new Transform3D(b, a.Pos - b * new Vector3(0, 0.24f, -0.02f) * a.Ech).ScaledLocal(Vector3.One * a.Ech);
+        }
+    }
+
     /// <summary>Bête abattue : elle bascule sur le flanc, retombe et ne bouge plus.</summary>
     void Git(Animal a, float dt)
     {
+        if (a.Tenue) return;
         a.Carcasse -= dt;
         if (a.Carcasse <= 0) { Mange(a); return; }
         bool poisson = a.Aliment == "poisson";
@@ -179,11 +215,10 @@ public partial class Faune : Node3D
     }
 
     /// <summary>Rongeur maigre au dos voûté, longues oreilles rabattues.</summary>
-    static Facettes Rongeur()
+    static Facettes Rongeur(Color poil)
     {
         var rng = new Random(2);
         var f = new Facettes();
-        var poil = new Color(0.215f, 0.18f, 0.15f);
         Bloc(f, rng, poil, new(0.075f, 0.12f, -0.20f), new(0.095f, 0.20f, -0.13f), new(0.05f, 0.33f, -0.09f), new(0.08f, 0.14f, 0.06f), new(0.045f, 0.27f, 0.07f), new(0.05f, 0.18f, 0.17f), new(0f, 0.36f, -0.06f), new(0f, 0.24f, -0.25f));
         Bloc(f, rng, Facettes.Nuance(poil, 1.1f), new(0.045f, 0.21f, 0.13f), new(0.052f, 0.29f, 0.17f), new(0.045f, 0.24f, 0.24f), new(0.015f, 0.21f, 0.33f), new(0.02f, 0.25f, 0.32f), new(0.02f, 0.33f, 0.19f));
         Bloc(f, rng, new Color(0.03f, 0.028f, 0.025f), new(0.049f, 0.262f, 0.245f), new(0.049f, 0.282f, 0.23f), new(0.03f, 0.27f, 0.27f), new(0.04f, 0.285f, 0.255f));
@@ -198,11 +233,10 @@ public partial class Faune : Node3D
     }
 
     /// <summary>Poisson sombre et trapu ; la dorsale fend la surface.</summary>
-    static Facettes Poisson()
+    static Facettes Poisson(Color c)
     {
         var rng = new Random(4);
         var f = new Facettes();
-        var c = new Color(0.17f, 0.18f, 0.175f);
         Bloc(f, rng, c, new(0f, 0.13f, 0.02f), new(0.07f, 0.03f, 0.08f), new(0.06f, -0.06f, 0.05f), new(0f, -0.13f, 0.02f), new(0.03f, 0.02f, 0.30f), new(0f, -0.04f, 0.33f), new(0.015f, 0.02f, -0.30f), new(0.04f, 0.07f, -0.10f), new(0f, -0.07f, -0.18f));
         void Nageoire(Vector3 a, Vector3 b, Vector3 d) { f.Tri(a, b, d, Facettes.Nuance(c, 0.8f)); f.Tri(a, d, b, Facettes.Nuance(c, 0.7f)); }
         Nageoire(new(0, 0.10f, 0.10f), new(0, 0.29f, -0.07f), new(0, 0.08f, -0.14f));

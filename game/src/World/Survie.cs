@@ -34,6 +34,7 @@ public partial class Survie : Node
     // Ce que la bouche est en train de saisir, et depuis quand.
     PointRessource _priseFixe; Animal _priseBete; float _tPrise;
     Animal _gibier;   // bête visée par l'attaque en cours
+    Animal _tenue;    // proie que la gueule tient
 
     readonly (string nom, Color col, ColorRect barre)[] _jauges = new (string, Color, ColorRect)[3];
     const float LargeurJauge = 190f;
@@ -51,9 +52,9 @@ public partial class Survie : Node
         }
         else _regime.Add("herbe");
         Remplit();
-        _jauges[0] = ("Faim", new Color(0.58f, 0.33f, 0.20f), null);
-        _jauges[1] = ("Soif", new Color(0.36f, 0.48f, 0.55f), null);
-        _jauges[2] = ("Endurance", new Color(0.55f, 0.53f, 0.36f), null);
+        _jauges[0] = ("Faim", new Color(0.82f, 0.42f, 0.24f), null);
+        _jauges[1] = ("Soif", new Color(0.36f, 0.64f, 0.80f), null);
+        _jauges[2] = ("Endurance", new Color(0.66f, 0.72f, 0.34f), null);
         for (int i = 0; i < 3; i++) _jauges[i].barre = Jauge(_jauges[i].nom, _jauges[i].col);
         m.Hud.Reapparaitre += Renait;
         if (_j.Bete != null) _j.Bete.Walker.StrikeLands += Porte;
@@ -63,7 +64,7 @@ public partial class Survie : Node
     {
         var l = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         l.AddThemeConstantOverride("separation", 12);
-        var t = Hud.Texte(15, 1, new Color(0.74f, 0.72f, 0.67f));
+        var t = Hud.Texte(15, 1, new Color(0.95f, 0.93f, 0.88f));
         t.Text = nom; t.CustomMinimumSize = new Vector2(104, 0);
         l.AddChild(t);
         var fond = new ColorRect { Color = new Color(0.02f, 0.024f, 0.028f, 0.66f), CustomMinimumSize = new Vector2(LargeurJauge + 4, 9), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -88,7 +89,7 @@ public partial class Survie : Node
 
     void Meurt(string cause)
     {
-        Mort = true; CauseMort = cause; Lache();
+        Mort = true; CauseMort = cause; Lache(); Repose();
         _j.Actif = false; _m.Hud.Invite("");
         _m.Hud.MontreMort(cause);
         Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -107,13 +108,14 @@ public partial class Survie : Node
 
         var p = _j.GlobalPosition;
         var zone = _m.Ile.ZoneAt(p.X, p.Z);
+        var pays = Biomes.De(zone);
         bool effort = _j.EnSprint && _j.VitesseSol > 1f;
-        Faim -= dt * 100f / 480f * (effort ? 1.9f : 1f) / (1f + 0.07f * _resistance);
-        Soif -= dt * 100f / 380f * (effort ? 1.7f : 1f) * (zone == Zone.Desert && !_sobre ? 2f : 1f);
+        Faim -= dt * 100f / 480f * (effort ? 1.9f : 1f) * (pays?.Faim ?? 1f) / (1f + 0.07f * _resistance);
+        Soif -= dt * 100f / 380f * (effort ? 1.7f : 1f) * (_sobre ? 1f : pays?.Soif ?? 1f);
 
         // Endurance.
         bool faible = Faim < FaimMax * 0.25f || Soif < SoifMax * 0.25f;
-        float gain = (_j.VitesseSol < 0.3f ? 15f : 8f) * (1f + 0.05f * _endu) * (faible ? 0.4f : 1f);
+        float gain = (_j.VitesseSol < 0.3f ? 15f : 8f) * (1f + 0.05f * _endu) * (faible ? 0.4f : 1f) * (pays?.Repos ?? 1f);
         if (_j.EnGrimpe) gain = -9f;
         else if (_j.Nage) gain = (_capNage ? -0.5f : -6f / (1f + 0.22f * _nage)) * (effort ? 2f : 1f) * (zone == Zone.Mer ? 1.6f : 1f);
         else if (effort) gain = -8.5f;
@@ -123,7 +125,7 @@ public partial class Survie : Node
         _j.PeutSprinter = !_essouffle;
         _j.Forme = _essouffle && !_j.Nage ? 0.75f : 1f;
 
-        if (Faim <= 0) { Meurt("Morte de faim."); return; }
+        if (Faim <= 0) { Meurt(zone == Zone.Neige ? "Morte de faim et de froid." : "Morte de faim."); return; }
         if (Soif <= 0) { Meurt(zone == Zone.Desert ? "Morte de soif dans le désert." : "Morte de soif."); return; }
         if (Endurance <= 0 && _j.Nage) { Meurt(zone == Zone.Mer ? "Engloutie par la mer." : "Noyée, à bout de forces."); return; }
 
@@ -142,6 +144,12 @@ public partial class Survie : Node
     void Cherche(Vector3 p, Zone zone)
     {
         _genre = Genre.Rien; _fixe = null; _bete = null;
+        if (_tenue is { Tenue: true })
+        {
+            _genre = Genre.Bete; _bete = _tenue; Invite = $"E   manger {Nom(_tenue.Aliment)}";
+            _m.Hud.Invite(Invite);
+            return;
+        }
         string refus = null; Animal chasse = null;
         float allonge = 0.8f + _j.Longueur * 0.55f, mieux = 99f;
         foreach (var r in _m.Decor.Ressources)
@@ -173,7 +181,7 @@ public partial class Survie : Node
         var av = new Vector3(Mathf.Sin(_j.Cap), 0, Mathf.Cos(_j.Cap)) * (_j.Longueur * 0.55f + 0.3f);
         foreach (var q in new[] { p, p + av })
             if (_m.Ile.HeightAt(q.X, q.Z) < -0.05f) { if (_m.Ile.EauDouce(q.X, q.Z)) boire = true; else sale = true; }
-        bool herbe = zone is Zone.Prairie or Zone.Marais && _m.Ile.HeightAt(p.X, p.Z) > 0.2f && !_j.Nage;
+        bool herbe = Biomes.De(zone)?.Broute == true && _m.Ile.HeightAt(p.X, p.Z) > 0.2f && !_j.Nage;
 
         if (_genre is Genre.Fixe or Genre.Bete) Invite = $"E   manger {Nom(_fixe?.Aliment ?? _bete.Aliment)}";
         else if (chasse != null) Invite = $"Clic gauche   attaquer {Nom(chasse.Aliment)}";
@@ -199,7 +207,8 @@ public partial class Survie : Node
         if (front && _priseFixe == null && _priseBete == null)
         {
             if (_genre == Genre.Fixe && _fixe.Noeud.Visible) { _priseFixe = _fixe; _tPrise = 0; }
-            else if (_genre == Genre.Bete && _bete.Carcasse > 0) { _priseBete = _bete; _tPrise = 0; }
+            // La proie tenue est d'abord posée, puis mangée.
+            else if (_genre == Genre.Bete && _bete.Carcasse > 0) { Repose(); _priseBete = _bete; _tPrise = 0; }
         }
         if (_priseFixe != null || _priseBete != null) { Saisit(dt, w); return; }
 
@@ -234,18 +243,26 @@ public partial class Survie : Node
         Lache(); _tCible = 0;
     }
 
+    /// <summary>Laisse tomber la proie tenue.</summary>
+    void Repose()
+    {
+        if (_tenue != null) _m.Faune.Lache(_tenue);
+        _tenue = null;
+        if (_j.Bete != null) _j.Bete.Walker.Holding = false;
+    }
+
     void Lache() { _priseFixe = null; _priseBete = null; _j.Retenu = false; if (_j.Bete?.Walker.Striking != true) _j.Vise = null; }
 
     // ---------- Attaque ----------
 
     /// <summary>Distance à laquelle un assaut peut atteindre une bête, élan compris.</summary>
-    float Elan => 1.9f + _j.Longueur * 0.55f;
+    public float Elan => Mathf.Clamp(_j.Course * 0.32f, 1.35f, 1.9f) + _j.Longueur * 0.55f;
 
     /// <summary>Frappe la bête la plus proche devant soi, ou le vide.</summary>
     public bool Attaque()
     {
         if (Mort || _essouffle || _j.Bete == null || _j.Bete.Walker.Striking) return false;
-        Lache(); _gibier = null;
+        Lache(); Repose(); _gibier = null;
         float mieux = 99f;
         var p = _j.GlobalPosition;
         if (_m.Faune != null)
@@ -254,7 +271,7 @@ public partial class Survie : Node
                 if (a.Absent > 0 || a.Carcasse > 0) continue;
                 var d = new Vector2(a.Pos.X - p.X, a.Pos.Z - p.Z);
                 float ecart = Mathf.Abs(Mathf.AngleDifference(_j.Cap, Mathf.Atan2(d.X, d.Y)));
-                if (d.Length() > Elan + 0.6f || (ecart > 1.3f && d.Length() > 1.2f)) continue;
+                if (d.Length() > Elan + 0.2f || (ecart > 1.3f && d.Length() > 1.2f)) continue;
                 float note = d.Length() + ecart * 0.8f;
                 if (note < mieux) { mieux = note; _gibier = a; }
             }
@@ -271,9 +288,11 @@ public partial class Survie : Node
         if (a == null || a.Absent > 0 || a.Carcasse > 0) return;
         var p = _j.GlobalPosition; var m = _j.Bete.Walker.Mouth;
         float corps = new Vector2(a.Pos.X - p.X, a.Pos.Z - p.Z).Length(), gueule = new Vector2(a.Pos.X - m.X, a.Pos.Z - m.Z).Length();
-        if (gueule > 0.85f && corps > 0.75f + _j.Longueur * 0.5f) return;
+        if (gueule > 0.8f && corps > 0.55f + _j.Longueur * 0.5f) return;
         var sens = a.Pos - p; sens.Y = 0;
         _m.Faune.Tue(a, sens.LengthSquared() > 0.01f ? sens.Normalized() : new Vector3(Mathf.Sin(_j.Cap), 0, Mathf.Cos(_j.Cap)));
+        // Une mâchoire garde ce qu'elle a mordu ; cornes et griffes projettent.
+        if (_j.Bete.Walker.Attack == AttackKind.Morsure && _regime.Contains(a.Aliment)) { _m.Faune.Prend(a); _tenue = a; _j.Bete.Walker.Holding = true; }
         _tCible = 0;
     }
 

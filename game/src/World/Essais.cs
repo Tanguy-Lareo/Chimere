@@ -24,8 +24,53 @@ public class Essais
 
     async Task Images(int n) { for (int i = 0; i < n; i++) await _m.ToSignal(_m.GetTree(), SceneTree.SignalName.PhysicsFrame); }
 
+    /// <summary>« --attaque » : charges lancées sur une proie en fuite ; mesure l'écart gueule-proie à l'impact, puis le dépassement.</summary>
+    async Task Charges()
+    {
+        var j = _m.Joueur; var s = _m.Survie; var ile = _m.Ile;
+        int touche = 0, tenues = 0, n = 0; float pireEcart = 0, pireSuite = 0;
+        foreach (float elan in new[] { 0f, 0.5f, 1f })
+            foreach (float recul in new[] { 0.9f, 1.4f, s.Elan - j.Longueur * 0.5f })
+                for (int k = 0; k < 2; k++)
+                {
+                    var g = _m.Faune.Betes.First(b => b.Aliment == "proie" && b.Pays == Zone.Prairie && b.Absent <= 0 && b.Carcasse <= 0);
+                    s.Endurance = s.EnduranceMax; s.Faim = 60; s.Soif = 60;
+                    var dep = new Vector3(4 + k * 3, 0, 26);
+                    g.Pos = dep + new Vector3(0, ile.HeightAt(dep.X, dep.Z), 6f); g.Cap = 0; g.Vitesse = 3f * elan; g.Peur = 2f; g.Souffle = 0;
+                    j.Place(dep, 0); j.Voulu = Vector3.Back; j.Sprint = true;
+                    // Prend son élan, la proie tenue à distance voulue au moment du clic.
+                    for (int q = 0; q < 90 && j.VitesseSol < j.Course * elan * 0.95f; q++) await Images(1);
+                    if (elan == 0) j.Voulu = Vector3.Zero;
+                    var p = j.GlobalPosition; g.Pos = p + new Vector3(0.15f, 0, recul + j.Longueur * 0.5f); g.Pos.Y = ile.HeightAt(g.Pos.X, g.Pos.Z); g.Cap = 0;
+                    s.Attaque();
+                    float ecart = 99, suite = 0; Vector3 coup = default;
+                    for (int q = 0; q < 60; q++)
+                    {
+                        await Images(1);
+                        var m = j.Bete.Walker.Mouth;
+                        if (g.Carcasse <= 0) ecart = Mathf.Min(ecart, new Vector2(m.X - g.Pos.X, m.Z - g.Pos.Z).Length());
+                        else { if (coup == default) coup = j.GlobalPosition; if (j.Bete.Walker.Striking) suite = Mathf.Max(suite, j.GlobalPosition.DistanceTo(coup)); }
+                    }
+                    n++; if (g.Carcasse > 0) touche++; if (g.Tenue) tenues++;
+                    pireEcart = Mathf.Max(pireEcart, ecart); pireSuite = Mathf.Max(pireSuite, suite);
+                    GD.Print($"[charge] élan {elan:0.0} recul {recul:0.0} : touchée={g.Carcasse > 0} tenue={g.Tenue} écart gueule {ecart:0.00} m, avance après le coup {suite:0.00} m");
+                    // La proie posée puis mangée.
+                    j.Voulu = Vector3.Zero; j.Sprint = false; await Images(20);
+                    if (g.Tenue && k == 0) { float f = s.Faim; s.Agit = true; await Images(130); s.Agit = false; if (s.Faim < f + 5) { _echecs++; GD.Print($"[charge] ÉCHEC repas : faim {f:0} -> {s.Faim:0} « {s.Invite} »"); } }
+                    if (g.Carcasse > 0) _m.Faune.Mange(g);
+                    await Images(10);
+                }
+        Controle("charges", touche >= n - 1 && pireSuite < 0.8f, $"{_m.Joueur.Bete.Walker.Attack} touchées {touche}/{n}, tenues {tenues}, pire écart {pireEcart:0.00} m, pire avance {pireSuite:0.00} m");
+    }
+
     public async Task Lance()
     {
+        if (OS.GetCmdlineUserArgs().Contains("--attaque"))
+        {
+            await Images(5); await Charges();
+            _m.GetTree().CallDeferred(SceneTree.MethodName.Quit, _echecs == 0 ? 0 : 1);
+            return;
+        }
         var j = _m.Joueur; var ile = _m.Ile; var s = _m.Survie;
         // 1. Collision et carte de hauteur identiques.
         var espace = _m.GetWorld3D().DirectSpaceState;
@@ -37,12 +82,13 @@ public class Essais
             float x = rng.RandfRange(-150, 150), z = rng.RandfRange(-150, 150), h = ile.HeightAt(x, z);
             using var q = PhysicsRayQueryParameters3D.Create(new Vector3(x, h + 0.5f, z), new Vector3(x, h - 3, z), 1);
             using var r = espace.IntersectRay(q);
+            if (r.Count > 0 && (r["collider"].AsGodotObject() as Node)?.Name != "Sol") continue;   // rocher, tronc
             if (r.Count == 0) { manques++; GD.Print($"[essai]   rayon sans impact en ({x:0.00}, {z:0.00}) h={h:0.00}"); continue; }
             float e = Mathf.Abs(r["position"].AsVector3().Y - h);
             if (e < 0.45f) { pire = Mathf.Max(pire, e); n++; }   // au-delà : rocher
         }
         Controle("hauteur = collision", pire < 0.02f && n > 300 && manques < 4, $"écart max {pire:0.000} m sur {n} points");
-        Controle("quatre zones", new[] { ile.ZoneAt(0, 40), ile.ZoneAt(-98, 4), ile.ZoneAt(104, 2), ile.ZoneAt(-4, -112), ile.ZoneAt(0, 300) }.Distinct().Count() == 5);
+        Controle("biomes", Biomes.Tous.All(b => b.Zone == Zone.Prairie || ile.ZoneAt(b.Centre.X, b.Centre.Y) == b.Zone) && ile.ZoneAt(0, 40) == Zone.Prairie && ile.ZoneAt(0, 345) == Zone.Mer, $"{Biomes.Nb} biomes et la mer");
 
         // 2. Course sur le plat, à fond.
         j.Place(new Vector3(4, 0, 12), 0); j.Voulu = Vector3.Back; j.Sprint = true;
@@ -57,7 +103,7 @@ public class Essais
 
         // 4. Grand tour : jamais sous le terrain, pieds au sol, pas de blocage durable.
         if (s != null) s.ProcessMode = Node.ProcessModeEnum.Disabled;
-        var tour = new List<Vector3> { new(-30, 0, 0), new(-92, 0, 6), new(-60, 0, -40), new(-10, 0, -78), new(28, 0, -62), new(95, 0, -10), new(100, 0, 40), new(20, 0, 60), new(4, 0, 12) };
+        var tour = new List<Vector3> { new(-30, 0, 0), new(-92, 0, 6), new(-60, 0, -40), new(-10, 0, -78), new(28, 0, -62), new(95, 0, -10), new(100, 0, 40), new(160, 0, 160), new(60, 0, 175), new(10, 0, 215), new(-120, 0, 130), new(-60, 0, 60), new(4, 0, 12), new(-30, 0, -60), new(-140, 0, -130), new(-20, 0, -130), new(130, 0, -140), new(60, 0, -40), new(4, 0, 12) };
         float sous = 0, ecartPied = 0; int nage = 0, mesures = 0, piedsHauts = 0; bool bloque = false;
         foreach (var but in tour)
         {

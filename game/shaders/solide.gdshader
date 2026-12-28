@@ -21,4 +21,7 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = mix(0.95, 0.52, mouille);
 	SPECULAR = mix(0.18, 0.28, mouille);
+	// Glace et cristaux : l'alpha du sommet porte la matité.
+	ROUGHNESS = mix(0.16, ROUGHNESS, COLOR.a);
+	SPECULAR = mix(0.55, SPECULAR, COLOR.a);
 }

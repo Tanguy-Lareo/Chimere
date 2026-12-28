@@ -29,12 +29,6 @@ public partial class Monde : Node3D
     Vector3 _butAuto;
     int _etapeAuto;
 
-    public static string NomZone(Zone z) => z switch
-    {
-        Zone.Prairie => "La prairie rousse", Zone.Marais => "Le marais noir", Zone.Desert => "Le désert d’os",
-        Zone.Bosquet => "Le bosquet noueux", _ => "La mer",
-    };
-
     public override async void _Ready()
     {
         foreach (var a in OS.GetCmdlineUserArgs())
@@ -75,6 +69,8 @@ public partial class Monde : Node3D
         Ambiance.PoseBrume(Ile);
 
         Eau = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/eau.gdshader") };
+        Eau.SetShaderParameter("carte", Ile.CarteEau());
+        Eau.SetShaderParameter("demi", Ile.Demi);
         AddChild(new MeshInstance3D
         {
             Name = "Eau", Mesh = new PlaneMesh { Size = new Vector2(3200, 3200), SubdivideWidth = 24, SubdivideDepth = 24 },
@@ -91,6 +87,7 @@ public partial class Monde : Node3D
         AddChild(Cam);
         Cam.Cadre(Joueur, Ile);
         Cam.MakeCurrent();
+        Ambiance.Suit(Ile, Joueur.GlobalPosition, 0, true);
 
         if (_survie)
         {
@@ -131,6 +128,7 @@ public partial class Monde : Node3D
     {
         Joueur.Place(new Vector3(Ile.Depart.X, 0, Ile.Depart.Y), Mathf.Pi * 0.92f);
         Cam.Cadre(Joueur, Ile);
+        Ambiance.Suit(Ile, Joueur.GlobalPosition, 0, true);
     }
 
     void Attaque() { if (Survie != null) Survie.Attaque(); else Joueur.Frappe(null); }
@@ -190,6 +188,8 @@ public partial class Monde : Node3D
             }
         }
         SuiviDecor();
+        if (_dossierCaptures == null) Ambiance.Suit(Ile, Joueur.GlobalPosition, dt);
+        Hud.Vignette(0.16f + 0.42f * Bruit.Lisse(0.6f, 1f, Ambiance.Lourdeur));
         _tLarge -= dt;
 
         // Zone courante, avec un délai pour ne pas clignoter sur les frontières.
@@ -197,7 +197,7 @@ public partial class Monde : Node3D
         var z = Ile.ZoneAt(pj.X, pj.Z);
         if (z != _zoneCandidate) { _zoneCandidate = z; _tZone = 0; }
         _tZone += dt;
-        if (_zoneCandidate != _zone && (_tZone > 0.8f || (int)_zone < 0)) { _zone = _zoneCandidate; Hud.AnnonceZone(NomZone(_zone)); }
+        if (_zoneCandidate != _zone && (_tZone > 0.8f || (int)_zone < 0)) { _zone = _zoneCandidate; Hud.AnnonceZone(Biomes.Nom(_zone)); }
     }
 
     /// <summary>L'herbe s'écarte et l'eau se ride autour de la créature.</summary>

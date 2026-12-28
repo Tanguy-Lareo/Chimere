@@ -4,7 +4,6 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 #include "res://shaders/monde_commun.gdshaderinc"
 
 uniform sampler2D profondeur : hint_depth_texture, repeat_disable, filter_nearest;
-uniform vec3 teinte = vec3(0.088, 0.099, 0.111);
 uniform float opacite = 0.34;
 varying flat float graine;
 
@@ -26,7 +25,7 @@ void fragment() {
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(profondeur, SCREEN_UV).r, 1.0);
 	float ecart = VERTEX.z - v.z / v.w;
 	a *= smoothstep(0.0, 7.0, ecart) * smoothstep(7.0, 26.0, -VERTEX.z);
-	ALBEDO = teinte;
+	ALBEDO = brume_air * 1.28;
 	a *= opacite;
 	ALPHA = (a > 0.0 && a < 1.0) ? a : 0.0; // écarte aussi les NaN
 }

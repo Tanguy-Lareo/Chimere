@@ -8,7 +8,11 @@ public partial class Hud : CanvasLayer
 {
     public event Action Reprendre, RetourBuilder, Quitter, Reapparaitre;
 
-    static readonly Color Ivoire = new(0.80f, 0.78f, 0.72f);
+    static readonly Color Ivoire = new(0.96f, 0.94f, 0.88f);
+
+    ShaderMaterial _vignette;
+    /// <summary>Assombrissement des bords : net au marais, à peine sensible sous un ciel clair.</summary>
+    public void Vignette(float force) => _vignette.SetShaderParameter("force", force);
 
     Label _zone, _aide, _invite, _titre, _soustitre;
     ColorRect _voile, _noir;
@@ -33,9 +37,9 @@ public partial class Hud : CanvasLayer
         l.AddThemeFontOverride("font", Police(espace));
         l.AddThemeFontSizeOverride("font_size", taille);
         l.AddThemeColorOverride("font_color", c);
-        l.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.75f));
+        l.AddThemeColorOverride("font_shadow_color", new Color(0.02f, 0.02f, 0.03f, 0.62f));
         l.AddThemeConstantOverride("shadow_offset_y", 1); l.AddThemeConstantOverride("shadow_offset_x", 0);
-        l.AddThemeConstantOverride("shadow_outline_size", 6);
+        l.AddThemeConstantOverride("shadow_outline_size", 9);
         return l;
     }
 
@@ -48,8 +52,8 @@ public partial class Hud : CanvasLayer
         AddChild(_racine);
 
         // Vignette discrète.
-        var sh = new Shader { Code = "shader_type canvas_item; void fragment(){ vec2 u=(UV-0.5)*vec2(1.0,0.92); float d=length(u)*1.42; COLOR=vec4(0.004,0.006,0.009, smoothstep(0.50,1.12,d)*0.62); }" };
-        var vig = new ColorRect { Material = new ShaderMaterial { Shader = sh }, MouseFilter = Control.MouseFilterEnum.Ignore };
+        var sh = new Shader { Code = "shader_type canvas_item; uniform float force = 0.3; void fragment(){ vec2 u=(UV-0.5)*vec2(1.0,0.92); float d=length(u)*1.42; COLOR=vec4(0.004,0.006,0.009, smoothstep(0.62,1.20,d)*force); }" };
+        var vig = new ColorRect { Material = _vignette = new ShaderMaterial { Shader = sh }, MouseFilter = Control.MouseFilterEnum.Ignore };
         vig.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _racine.AddChild(vig);
 
@@ -65,7 +69,7 @@ public partial class Hud : CanvasLayer
         _invite.OffsetTop = -150; _invite.OffsetBottom = -120;
         _racine.AddChild(_invite);
 
-        _aide = Texte(15, 1, new Color(0.70f, 0.70f, 0.67f, 0.85f));
+        _aide = Texte(15, 1, new Color(0.94f, 0.93f, 0.88f, 0.95f));
         _aide.Text = "ZQSD  se déplacer     Maj  sprint     Espace  saut     E  manger, boire     Clic gauche  attaquer     Molette  distance     Échap  pause";
         _aide.HorizontalAlignment = HorizontalAlignment.Center;
         _aide.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
