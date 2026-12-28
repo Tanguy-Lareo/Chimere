@@ -317,10 +317,12 @@ class Pelage:
     pas     : (le long, en travers) écart entre racines, en part de la longueur et de la largeur
     couleur : p -> couleur, ou p -> (racine, pointe)
     forme   : profil de largeur, voir FORMES
+    droit   : lames tendues de la racine à la pointe, posée elle aussi près de la peau : étages nets, comme des
+              tuiles (cou, poitrail, queue, crinière). Sinon la mèche épouse la peau (poil couché, écailles).
     """
 
     def __init__(self, ou, sens, long, large, couleur, leve=0.10, epais=0.28, pas=(0.42, 0.75), forme="meche",
-                 courbure=0.10, desordre=0.18, nuance=0.15, enfonce=0.010, colle=0.65):
+                 courbure=0.10, desordre=0.18, nuance=0.15, enfonce=0.010, colle=0.65, droit=False):
         self.__dict__.update({k: v for k, v in locals().items() if k != "self"})
 
 
@@ -424,8 +426,28 @@ def semer(vol, regle, points, graine=1, cote=None):
     return out, rng
 
 
-def meches(vol, regle, points, graine=1):
-    """Sème et pose les mèches d'une règle. Renvoie une Geo (matière Poil)."""
+def _tendre(vol, p, n, d, L, leve, marge=0.004):
+    """Racine et pointe d'une lame droite qui survole la peau : la pointe est posée sur la peau plus loin, puis levée."""
+    q, h = p.copy(), d
+    for _ in range(4):                                    # suit la courbure jusqu'au point que couvrira la pointe
+        q = q + h * L / 4
+        g = vol.grad(q[None])[0]
+        q = q - g * vol.d(q[None])[0]
+        h = _unit(h - g * np.dot(h, g))
+    bout = q + vol.grad(q[None])[0] * leve * L
+    for t in (0.3, 0.5, 0.7):                             # une peau bombée ne doit pas percer la lame
+        m = p + (bout - p) * t
+        creux = marge - vol.d(m[None])[0]
+        if creux > 0:
+            bout = bout + n * creux / t
+    return bout
+
+
+def meches(vol, regle, points, graine=1, sur=None):
+    """Sème et pose les mèches d'une règle. Renvoie une Geo (matière Poil).
+
+    sur : volume de l'animal assemblé (cou + tronc + crâne). Les racines enfouies sous une autre pièce sont remontées
+    ou écartées, et les lames survolent la forme finale au lieu de celle de leur seule pièce."""
     g = Geo()
     racines, rng = semer(vol, regle, points, graine)
     val = lambda f, p: f(p) if callable(f) else f
@@ -433,12 +455,24 @@ def meches(vol, regle, points, graine=1):
         q = Vector(p)
         a = rng.normal(0, regle.desordre)
         d = d * math.cos(a) + s * math.sin(a)
+        if sur is not None:
+            e = sur.d(p[None])[0]
+            if e < -0.035:
+                continue
+            n = sur.grad(p[None])[0]
+            p = p - n * e
+            d = _unit(d - n * np.dot(d, n))
         L *= 1 + rng.uniform(-0.22, 0.22)
         W *= 1 + rng.uniform(-0.15, 0.18)
         c = val(regle.couleur, q)
         c0, c1 = c if isinstance(c[0], tuple) else (mix((0, 0, 0), c, 0.52), c)
         e = 1 + rng.uniform(-regle.nuance, regle.nuance)
         c0, c1 = (tuple(min(1.0, x * e) for x in k) for k in (c0, c1))
+        if regle.droit:
+            bout = _tendre(sur or vol, p, n, d, L, val(regle.leve, q) * (1 + rng.uniform(-0.35, 0.30)))
+            g.add(meche(vol, p, bout - p, float(np.linalg.norm(bout - p)), W, leve=0.0, epais=regle.epais, forme=regle.forme, droit=True,
+                        courbure=rng.normal(0, regle.courbure), enfonce=regle.enfonce, c0=c0, c1=c1, n=n))
+            continue
         g.add(meche(vol, p, d, L, W, leve=val(regle.leve, q) * (1 + rng.uniform(-0.35, 0.30)), epais=regle.epais, forme=regle.forme,
                     courbure=rng.normal(0, regle.courbure), enfonce=regle.enfonce, colle=regle.colle, c0=c0, c1=c1, n=n))
     return g

@@ -96,7 +96,7 @@ public partial class DevShot : Node3D
             env.FogEnabled = false; env.TonemapMode = Environment.ToneMapper.Linear;
             env.BackgroundColor = new Color(0.36f, 0.35f, 0.34f); env.AmbientLightColor = new Color(0.84f, 0.83f, 0.84f); env.AmbientLightEnergy = 0.45f;
             env.SsaoEnabled = true; env.SsaoRadius = 0.12f; env.SsaoIntensity = 2.2f;
-            sun.LightEnergy = 1.1f; sun.LightColor = new Color(1f, 0.94f, 0.86f); sun.ShadowNormalBias = 3f; sun.RotationDegrees = new Vector3(-50, -28, 0);
+            sun.DirectionalShadowMaxDistance = 11f; sun.LightEnergy = 1.2f; sun.LightColor = new Color(1f, 0.94f, 0.86f); sun.ShadowNormalBias = 3f; sun.RotationDegrees = new Vector3(-50, -28, 0);
         }
 
         var bps = new List<CreatureBlueprint>();

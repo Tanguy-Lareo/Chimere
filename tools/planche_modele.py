@@ -6,13 +6,16 @@
     python3 tools/planche_modele.py loup --out=/dossier --blender        # vues Blender (atelier_rendu.py) : plus rapide, sans soudure ni marche
 
 Rangée 1 : artwork | jeu, corps entier. Rangée 2 : artwork | jeu, tête. Rangée 3 : superpositions à 50 % (les
-contours dédoublés montrent les écarts de silhouette), profil, face, dos. Écrit aussi l'écart de teinte moyen.
+contours dédoublés montrent les écarts de silhouette), profil, face, dos. Écrit aussi la teinte moyenne des deux.
 """
 import os
 import subprocess
 import sys
+import warnings
 
 from PIL import Image, ImageDraw
+
+warnings.simplefilter("ignore")
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = {9: "09-definitif-aigle-gorille-varan-bouquetin.png", 10: "10-definitif-cerf-ours-rhinoceros-sanglier.png",
@@ -38,9 +41,8 @@ VUES = ["trois", "tete", "profil", "face", "dos"]
 
 def rendre(nom, a, dos, blender):
     if blender:
-        for v in VUES:
-            subprocess.run(["blender", "-t", "2", "-b", "--python", os.path.join(RACINE, "tools/blender/atelier_rendu.py"), "--",
-                            nom, v, "--out=" + dos], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(["blender", "-t", "2", "-b", "--python", os.path.join(RACINE, "tools/blender/atelier_rendu.py"), "--",
+                        nom, ",".join(VUES), "--out=" + dos], check=True, stdout=subprocess.DEVNULL)
         return
     cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", "timeout", "115", "godot", "--rendering-driver", "vulkan", "--resolution", "1280x720",
            "--fixed-fps", "30", "--path", os.path.join(RACINE, "game"), "res://scenes/Dev.tscn", "--", "--mode=modele", "--liste=" + nom,
@@ -106,7 +108,7 @@ def main():
     # teinte : mêmes endroits de l'image, de part et d'autre (grille ; seules les cases où les deux montrent l'animal comptent)
     g, d = rangs[0][0].resize((40, 27), Image.BOX), rangs[0][1].resize((40, 27), Image.BOX)
     fond = lambda c: max(c) - min(c) < 12
-    paires = [(p, q) for p, q in zip(list(g.getdata()), list(d.getdata())) if not fond(p) and not fond(q)]
+    paires = [(p, q) for p, q in zip(g.getdata(), d.getdata()) if not fond(p) and not fond(q)]
     if paires:
         moy = lambda k: [sum(x[k][i] for x in paires) / len(paires) for i in range(3)]
         print("teinte moyenne artwork %s | jeu %s" % tuple("(%.0f, %.0f, %.0f)" % tuple(moy(k)) for k in (0, 1)))

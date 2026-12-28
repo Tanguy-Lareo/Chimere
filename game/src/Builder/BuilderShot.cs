@@ -16,13 +16,29 @@ public partial class BuilderShot : Node
     public string OutDir = "user://shots";
     /// <summary>Essai des réglages à la souris (anneaux, vertèbres, yeux) au lieu du parcours complet.</summary>
     public bool Gestes;
+    public string Vitrine;
     int _index, _echecs;
 
     public override void _Ready()
     {
         // Essai des gestes : seule la logique compte, la 3D est rendue en petit pour aller vite.
         if (Gestes) GetViewport().Scaling3DScale = 0.25f;
-        _ = Gestes ? RunGestes() : Run();
+        _ = Vitrine != null ? RunVitrine() : Gestes ? RunGestes() : Run();
+    }
+
+    async Task RunVitrine()
+    {
+        var b = Builder;
+        await Frames(5);
+        b.LoadPure(Vitrine); b.SelectSlot(null); b.Stage.SetView(52, 8);
+        await Shot("entier", 0.6);
+        b.SelectSlot(Slots.Cou);
+        await Shot("cou", 1.5);
+        b.SelectSlot(Slots.Queue);
+        await Shot("queue", 16);
+        b.Stage.SetCreature(Creatures.CreatureAssembler.Build(b.Blueprint, true, false), true, true);
+        await Shot("pendant-un-geste", 0.3);
+        GetTree().Quit();
     }
 
     void Verifie(string quoi, bool ok, string detail = "")
