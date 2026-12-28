@@ -26,6 +26,8 @@ public partial class Sauvage
     public Sauvage Bete; public Animal Proie; public bool Joueur;
     public int Viande; public float Couche; public int Sens = 1;
     public bool Allie, Vivante = true;
+    /// <summary>Prise dans la lumière du visiteur : elle ne s'appartient plus.</summary>
+    public bool Pris;
     public bool Libre => Vivante && !Allie;
     public float Course => Marine ? C.SwimSpeed * 1.35f : C.RunSpeed; public float Marche => Marine ? C.SwimSpeed * 0.5f : C.WalkSpeed;
 }
@@ -223,11 +225,20 @@ public partial class Sauvages : Node3D
     }
     readonly Dictionary<ProceduralWalker, Sauvage> _coups = new(); readonly HashSet<ProceduralWalker> _branches = new();
 
+    /// <summary>Emportée hors du monde : son nid la perd.</summary>
+    public void Enleve(Sauvage s) { s.Nid.Morts++; s.Nid.Repeuple = 150f; Retire(s); }
+
+    /// <summary>Tout ce qui vit autour de cette bête s'enfuit d'elle, alliées exceptées.</summary>
+    public void Effraie(Sauvage de, float rayon)
+    {
+        foreach (var o in Betes) if (o != de && o.Vivante && !o.Allie && !o.Marine && Plat(o.Pos, de.Pos) < rayon) { o.Bete = de; o.Joueur = false; o.Proie = null; Passe(o, Etat.Fuit, R(6f, 9f)); }
+    }
+
     void Retire(Sauvage s)
     {
         Betes.Remove(s); s.Nid.Membres.Remove(s); _coups.Remove(s.C.Walker);
         foreach (var b in Betes) if (b.Bete == s) { b.Bete = null; if (b.Etat is Etat.Traque or Etat.Attaque or Etat.Fuit) Passe(b, Etat.Repos, 1f); }
-        s.C.Visible = false; s.C.ProcessMode = ProcessModeEnum.Disabled; s.Corps.CollisionLayer = 0;
+        s.C.Scale = Vector3.One; s.C.Walker.Airborne = false; s.C.Visible = false; s.C.ProcessMode = ProcessModeEnum.Disabled; s.Corps.CollisionLayer = 0;
         if (!_reserve.TryGetValue(s.E.Id, out var tas)) _reserve[s.E.Id] = tas = new();
         // Une bête morte garde la pose de sa chute : on ne la réemploie pas.
         if (s.Vivante && tas.Count < 4 && _reserve.Values.Sum(x => x.Count) < 14) tas.Push((s.C, s.Corps)); else { _branches.Remove(s.C.Walker); s.C.QueueFree(); }
@@ -372,6 +383,7 @@ public partial class Sauvages : Node3D
         {
             s.Age += dt; s.TBlesse += dt; s.T -= dt; s.TCoup -= dt; s.Pense -= dt;
             if (!s.Vivante) { Git(s, dt); continue; }
+            if (s.Pris) continue;
             s.Faim = Mathf.Min(1f, s.Faim + dt / 150f); if (s.TBlesse > 12f) s.Vie = Mathf.Min(s.E.Vie, s.Vie + s.E.Vie * 0.012f * dt);
             if (s.Pense <= 0) { s.Pense = 0.2f + R(0, 0.06f); Reflechit(s); }
             Agit(s, dt);

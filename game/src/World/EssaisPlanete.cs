@@ -243,9 +243,22 @@ public class EssaisPlanete
         string volet = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--volet="))?[8..]; Sauvage loup = null;
         if (volet == "ciel") { await Ciel(); return; }
         if (volet == "mer") { await Large(); return; }
+        if (volet == "visiteur") { await Visite(); return; }
         if (volet != "alliance") loup = await Chasses();
         if (volet != "chasse") await Alliances();
         return;
+
+        // Le visiteur : il vient, prend une bête, laisse un cercle ; dans la lumière, il soulève puis relâche le joueur.
+        async Task Visite()
+        {
+            var nid = await Chez(e => e.Regime == Regime.Herbivore, 45f); var w = _m.Visiteurs; var proie = nid.Membres[0]; int n0 = nid.Membres.Count; j.Place(proie.Pos + new Vector3(0, 0, 24f), Mathf.Pi); await Images(5);
+            bool vient = w.Vient(proie); float haut = 0; int fuient = 0, t = 0; for (; t < 2000 && w.Ou != Visiteurs.Phase.Loin; t++) { await Images(1); if (w.Proie != null) haut = Mathf.Max(haut, proie.Pos.Y - g.HeightAt(proie.Pos.X, proie.Pos.Z)); fuient = Math.Max(fuient, v.Betes.Count(b => b.Etat == Etat.Fuit)); }
+            Controle("enlèvement", vient && w.Prises == 1 && haut > 15f && nid.Morts >= 1 && !v.Betes.Contains(proie), $"{proie.E.Nom} montée à {haut:0} m, {fuient} bêtes en fuite, {t / 60f:0.0} s");
+            var c = g.VersScene(w.Cercle * (g.P.Rayon + g.P.Altitude(w.Cercle))); _m.Hud.Note(""); j.Place(c, 0); await Images(20); Controle("cercle dans l'herbe", _m.Hud.DerniereNote != "", $"{_m.Hud.DerniereNote} ; à {j.GlobalPosition.DistanceTo(g.VersScene(w.Cercle * (g.P.Rayon + g.P.Altitude(w.Cercle)))):0.0} m, {w.Ou}, cueilli {w.Cueilli}, trace {w.ATrace}");
+            proie = v.Betes.FirstOrDefault(b => b.Vivante && !b.Marine && !b.EnVol && !b.Allie); if (proie == null) { nid = await Chez(e => e.Regime == Regime.Herbivore && e != nid.E, 45f); proie = nid.Membres[0]; }
+            w.Vient(proie); haut = 0; for (t = 0; t < 2400 && w.Ou != Visiteurs.Phase.Loin; t++) { if (w.Ou == Visiteurs.Phase.Leve && !w.Gouta && j.Porte <= 0) j.Place(new Vector3(proie.Pos.X + 1f, 0, proie.Pos.Z), 0); await Images(1); if (j.Porte > 0) haut = Mathf.Max(haut, j.Altitude); }
+            await Images(200); Controle("le joueur dans la lumière", w.Gouta && haut > 6f && j.IsOnFloor() && v.Betes.Contains(proie) && !proie.Pris, $"soulevé à {haut:0.0} m, {_m.Hud.DerniereNote}");
+        }
 
         // Bêtes marines : croisière entre fond et surface, chasse au poisson, attaque d'un baigneur, jamais à sec.
         async Task Large()
