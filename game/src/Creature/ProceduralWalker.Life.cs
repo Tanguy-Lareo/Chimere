@@ -288,7 +288,7 @@ public partial class ProceduralWalker
         PoseHead(_pitch + _lifePitch, _goalN, _goalH, 0);
         float miss = MouthPoint().Y - target.Y;
         // Le cou ne suffit pas : l'avant-train s'abaisse.
-        if (bow && _reachTime > 0.2f) _bow = Mathf.Clamp(_bow + (miss > 0.025f ? 2.2f : miss < -0.03f ? -1.2f : 0f) * dt, 0f, 1.7f);
+        if (bow && _reachTime > 0.2f) _bow = Mathf.Clamp(_bow + (miss > 0.025f ? 2.2f : miss < -0.03f ? -1.2f : 0f) * dt, 0f, _flexionMax);
     }
 
     /// <summary>
@@ -311,7 +311,7 @@ public partial class ProceduralWalker
         float len = Flat(MouthPoint() - at).Length();
         // Tête tendue seulement s'il manque de la longueur.
         if (_c.Neck != null) _goalH = Mathf.MoveToward(_goalH, high > len * 0.96f ? -0.55f : 0f, dt * 2.5f);
-        float want = can ? Mathf.Clamp((high - len * 0.93f) / perBow + _trim, 0f, 1.7f) : 0f;
+        float want = can ? Mathf.Clamp((high - len * 0.93f) / perBow + _trim, 0f, _flexionMax) : 0f;
         _bow = Mathf.MoveToward(_bow, want, dt * 4f);
         float drop = Mathf.Min(high - _bow * perBow, len * 0.995f);
         var aim = new Vector3(0, -drop, Mathf.Sqrt(Mathf.Max(0.01f, len * len - drop * drop)));
@@ -408,7 +408,7 @@ public partial class ProceduralWalker
         float fast = Striking ? om : 7f;
         if (_becDessous) { neck *= 0.35f; head *= 0.35f; }   // la tête porte le manteau : elle hoche à peine
         _neckP.Step(neck, om, dt); _headP.Step(head, om, dt); _aimYaw.Step(yaw, fast, dt);
-        _bowS.Step(bow, Striking ? 14f : 6f, dt); _lunge.Step(lunge * Mathf.Max(_legLen, 0.32f * _c.Living.BackLength), Striking ? om : 9f, dt);
+        _bowS.Step(Mathf.Min(bow, _flexionMax), Striking ? 14f : 6f, dt); _lunge.Step(lunge * Mathf.Max(_legLen, 0.32f * _c.Living.BackLength), Striking ? om : 9f, dt);
         _jaw.Step(jaw, 28f, dt);
         _c.SetJaw(Mathf.Max(0, _jaw.X));
 

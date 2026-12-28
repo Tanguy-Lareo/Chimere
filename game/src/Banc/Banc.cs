@@ -26,7 +26,7 @@ public partial class Banc : Node3D
     CanvasLayer _calque;
     bool _suite, _termine;
     string _out, _shot;
-    int _derniere = -1, _hasard = 12, _depuis = 1;
+    int _derniere = -1, _hasard = 12, _depuis = 1, _extremes;
     double _pause;
     float _angle = Mathf.DegToRad(68f);
     Vector3 _vise;
@@ -42,12 +42,13 @@ public partial class Banc : Node3D
             if (a == "--suite") _suite = true;
             if (a.StartsWith("--creature=")) nom = a[11..];
             if (a.StartsWith("--creatures=")) { _suite = true; noms = a[12..].Split(','); }   // plusieurs à la fois, puis on ferme
+            if (a.StartsWith("--extremes=")) { _suite = true; _extremes = int.Parse(a[11..]); }   // bêtes délirantes tirées au sort
             if (a.StartsWith("--hasard=")) _hasard = int.Parse(a[9..]);
             if (a.StartsWith("--depuis=")) _depuis = int.Parse(a[9..]);
             if (a.StartsWith("--out=")) _out = a[6..];
             if (a.StartsWith("--shot=")) _shot = a[7..];
         }
-        var plans = noms != null ? noms.Select(Exemples.Get).ToList() : _suite && nom == null ? Exemples.Noms.Select(Exemples.Get).Concat(Enumerable.Range(_depuis, _hasard).Select(Exemples.Hasard)).ToList()
+        var plans = _extremes > 0 ? Enumerable.Range(_depuis, _extremes).Select(Exemples.Extreme).ToList() : noms != null ? noms.Select(Exemples.Get).ToList() : _suite && nom == null ? Exemples.Noms.Select(Exemples.Get).Concat(Enumerable.Range(_depuis, _hasard).Select(Exemples.Hasard)).ToList()
             : new List<CreatureBlueprint> { nom != null ? Exemples.Get(nom) : Session.Current ?? Exemples.Get("poney") };
         // Une bête marine (des nageoires, aucune patte) ne marche pas : la suite la laisse à l'essai de nage du monde, et le dit.
         if (_suite && nom == null && plans.RemoveAll(b => b.Nageuse && !b.IsGrounded(Slots.Avant) && !b.IsGrounded(Slots.Arriere)) is > 0 and var n) GD.Print($"[banc] {n} bête(s) marine(s) non jugée(s) à la marche");
@@ -214,13 +215,14 @@ public partial class Banc : Node3D
             var d = c.Defauts();
             sb.AppendLine($"| {c.Plan.Name} | {c.Bete.Legs.Count} pattes | {N(c.Releves[1].Vitesse, "0.0")} m/s | {c.Posture()} | {N(c.Releves.Max(r => r.TauxDecolle), "0.0")} % | {N(c.Releves.Max(r => r.GlisseParMetre), "0.0")} cm/m | {N(c.Releves.Where(r => !r.Course).Max(r => r.TauxVol), "0")} % | {N(c.Releves.Max(r => r.Enfonce) * 100, "0.0")} cm | {N(c.Releves.Min(r => r.VentreMin) * 100, "0")} cm | {N(c.Releves.Max(r => r.Genou), "0")}° | {N(c.Releves.Max(r => r.Secousse), "0")} m/s² | {N(c.Releves[Piste.Place].Vie * 1000, "0")} mm | {N(c.Releves[Piste.Gestes].Allonge * 100, "0")} cm | {N((float)c.AssemblageMs, "0")} ms | {(d.Count == 0 ? "bon" : $"{d.Count} défaut(s)")} |");
         }
+        foreach (var c in _coureurs) foreach (var d in c.Graves()) sb.AppendLine($"- GRAVE {c.Plan.Name}, {d}");
         foreach (var c in _coureurs) foreach (var d in c.Defauts()) sb.AppendLine($"- {c.Plan.Name}, {d}");
         return sb.ToString();
     }
 
     void Publie()
     {
-        string t = Tableau();
+        string t = Tableau() + "\n" + string.Concat(_coureurs.Where(c => c.Plan.Name.StartsWith("extreme")).Select(c => $"* {c.Plan.Name} : {Exemples.Decrit(c.Plan)} | {c.Bete.Walker.Bilan()}\n"));
         var (moy, _) = Images();
         t += $"\nCalcul : {N((float)moy, "0.00")} ms par image pour {_coureurs.Count} créatures ensemble (sans affichage).\n";
         GD.Print(t);
@@ -230,6 +232,8 @@ public partial class Banc : Node3D
             using var f = FileAccess.Open(_out + "/banc-marche.md", FileAccess.ModeFlags.Write);
             f.StoreString("# Banc de marche\n\n" + t);
         }
+        int bons = _coureurs.Count(c => c.Defauts().Count == 0);
+        GD.Print($"[banc] {bons} bonnes sur {_coureurs.Count} ({N(100f * bons / _coureurs.Count, "0")} %), {_coureurs.Count(c => c.Graves().Count > 0)} grave(s)");
         int n = _coureurs.Sum(c => c.Defauts().Count);
         GD.Print($"[banc] terminé, {n} défaut(s)");
         GetTree().Quit(n == 0 ? 0 : 1);

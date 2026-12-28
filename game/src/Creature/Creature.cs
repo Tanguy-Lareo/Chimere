@@ -31,6 +31,8 @@ public class LegRig
     internal ProceduralWalker.Spring Swing;
     /// <summary>Ouverture du genou à l'image précédente (radians) ; 0 = inconnue.</summary>
     internal float Opening;
+    /// <summary>Étirement d'une patte trop courte pour son corps (1 = aucun).</summary>
+    internal float Etire = 1f;
     public float Length => (Knee.Length() + Ankle.Length()) * Scale;
     /// <summary>Bras souples de ce membre (tentacules). Genou et pied ne sont alors que des repères : ils portent le corps, les bras font le reste.</summary>
     public readonly List<Tentacule> Bras = new();
@@ -114,6 +116,8 @@ public partial class Creature : Node3D
     }
 
     public override void _Ready() => UpdateJoints();
+    /// <summary>Pattes trop courtes pour ce corps : elles s'attachent plus bas que l'ancre.</summary>
+    internal bool Basse;
     /// <summary>Squelette et peau continue ; les pièces de Parts n'en sont plus que les repères.</summary>
     public LivingSkin Living { get; internal set; }
     public ShaderMaterial SkinMaterial { get; internal set; }

@@ -17,6 +17,8 @@ public class Releve
     public int Epreuve;
     /// <summary>Plus grand pli de genou en une image (degrés) : une patte qui claque se voit.</summary>
     public float Genou;
+    /// <summary>Quelle patte, et à quel instant de l'épreuve, pour retrouver le défaut à l'image.</summary>
+    public string OuGenou = "", OuPied = "";
     /// <summary>Accélérations de la tête (m/s²), pour repérer les secousses.</summary>
     public readonly List<float> Secousses = new();
     /// <summary>Débattement de la tête et du poitrail à l'arrêt (m) : ni statue, ni pantin.</summary>
@@ -41,9 +43,9 @@ public class Releve
         var d = new List<string>();
         if (TauxDecolle > 8f) d.Add($"pieds décollés du sol {TauxDecolle:0} % du temps");
         if (!Course && TauxVol > 15f) d.Add($"sautille au lieu de marcher ({TauxVol:0} % du temps en l'air)");
-        if (Enfonce > 0.08f) d.Add($"pied enfoncé de {Enfonce * 100:0} cm");
+        if (Enfonce > 0.08f) d.Add($"pied enfoncé de {Enfonce * 100:0} cm ({OuPied})");
         if (GlisseParMetre > 8f) d.Add($"pieds qui patinent ({GlisseParMetre:0} cm/m)");
-        if (Genou > (Course ? 52f : 45f) * Mathf.Clamp(Mathf.Sqrt(0.6f / Patte), 1f, 1.5f)) d.Add($"patte qui claque ({Genou:0}° en une image)");
+        if (Genou > (Course ? 52f : 45f) * Mathf.Clamp(Mathf.Sqrt(0.6f / Patte), 1f, 1.5f)) d.Add($"patte qui claque ({Genou:0}° en une image, {OuGenou})");
         if (Secousse > (Course ? 75f : 45f)) d.Add($"tête secouée ({Secousse:0} m/s²)");
         if (Epreuve == Piste.Place)
         {
@@ -162,13 +164,15 @@ public partial class Coureur : Node3D
         if (_tFixe > 5f) Fini = true;
     }
 
+    static string Ou(LegRig l, Releve r) => $"{(l.Front ? "avant" : "arrière")} {(l.Left ? "gauche" : "droit")} à {r.Temps:0.0} s";
+
     /// <summary>Fluidité : plis de genou et à-coups de la tête, image par image.</summary>
     void Fluidite(Releve r, float dt)
     {
         foreach (var leg in Bete.Legs)
         {
             var q = leg.Lower.Basis.Orthonormalized().GetRotationQuaternion();
-            if (_genou.TryGetValue(leg, out var o) && r.Temps > 0.3f) r.Genou = Mathf.Max(r.Genou, Mathf.RadToDeg(q.AngleTo(o)) * dt * 60f);
+            if (_genou.TryGetValue(leg, out var o) && r.Temps > 0.3f && Mathf.RadToDeg(q.AngleTo(o)) * dt * 60f is var pli && pli > r.Genou) { r.Genou = pli; r.OuGenou = Ou(leg, r); }
             _genou[leg] = q;
         }
         if (Bete.Head == null) return;
@@ -190,7 +194,7 @@ public partial class Coureur : Node3D
             float ecart = bout.Y - Sol(bout);
             // Un pied qui dépasse de quelques millimètres le nez d'une marche n'est pas « dans » la marche.
             float bord = Mathf.Min(Sol(bout - new Vector3(0, 0, 0.03f)), Sol(bout + new Vector3(0, 0, 0.03f)));
-            r.Enfonce = Mathf.Max(r.Enfonce, Mathf.Min(-ecart, bord - bout.Y));
+            float creux = Mathf.Min(-ecart, bord - bout.Y); if (creux > r.Enfonce) { r.Enfonce = creux; r.OuPied = Ou(leg, r) + (pas ? ", levé" : ""); }
             bool connu = _avant.TryGetValue(leg, out var av);
             if (pas && connu && !av.pas) r.Pas++;
             if (!pas && connu && !av.pas)
@@ -203,7 +207,9 @@ public partial class Coureur : Node3D
             _avant[leg] = (pas, bout);
         }
         var piv = Bete.BodyPivot.GlobalTransform;
-        foreach (var v in _ventre) { var p = ToLocal(piv * v); r.VentreMin = Mathf.Min(r.VentreMin, p.Y - Sol(p)); }
+        float bas = float.MaxValue;
+        foreach (var v in _ventre) { var p = ToLocal(piv * v); bas = Mathf.Min(bas, p.Y - Sol(p)); }
+        r.VentreMin = Mathf.Min(r.VentreMin, bas); MesureGraves(piv, bas);
     }
 
     public List<string> Defauts()
@@ -211,6 +217,29 @@ public partial class Coureur : Node3D
         var res = new List<string>();
         for (int i = 0; i < Releves.Length; i++) foreach (var d in Releves[i].Defauts()) res.Add($"{Piste.Epreuves[i].Nom} : {d}");
         return res;
+    }
+
+    float _penche, _terre, _tord; bool _invalide;
+
+    /// <summary>Ce qu'on ne veut jamais voir, quelle que soit la bête : valeur invalide, renversée, sous terre, genou dans le sol.</summary>
+    public List<string> Graves()
+    {
+        var l = new List<string>();
+        if (_invalide) l.Add("position invalide");
+        if (_penche > 65f) l.Add($"renversée ({_penche:0}°)");
+        if (_terre > 0.15f) l.Add($"sous terre ({_terre * 100:0} cm)");
+        if (_tord > 0.12f) l.Add($"genou dans le sol ({_tord * 100:0} cm)");
+        return l;
+    }
+
+    void MesureGraves(Transform3D piv, float ventre)
+    {
+        if (!piv.IsFinite()) _invalide = true;
+        foreach (var l in Bete.Legs.Concat(Bete.Arms).Concat(Bete.Fins)) if (!l.Tip.GlobalTransform.IsFinite() || !l.Lower.GlobalTransform.IsFinite()) _invalide = true;
+        if (Bete.Head != null && !Bete.Head.GlobalTransform.IsFinite()) _invalide = true;
+        _penche = Mathf.Max(_penche, Mathf.RadToDeg(piv.Basis.Y.Normalized().AngleTo(Vector3.Up)));
+        _terre = Mathf.Max(_terre, -ventre);
+        foreach (var l in Bete.Legs) if (!l.Souple) { var k = ToLocal(l.Lower.GlobalPosition); _tord = Mathf.Max(_tord, Sol(k) - k.Y); }
     }
 
     /// <summary>Remarque de posture, indépendante de la marche.</summary>

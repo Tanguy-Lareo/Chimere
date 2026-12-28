@@ -62,6 +62,7 @@ public static class CreatureAssembler
             BendBody(c, bp, body);
             AttachChildren(c, bp, body);
             MatchLimbs(c, bp);
+            ProceduralWalker.AttacheBas(c);
         }
         c.Anchors.Insert(0, new AnchorInfo { Slot = Slots.Corps, Node = c.BodyPivot, Occupied = bodyDef != null });
 

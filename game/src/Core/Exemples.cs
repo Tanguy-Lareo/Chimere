@@ -140,6 +140,7 @@ public static class Exemples
                 break;
             // « hasard7 », ou « mix-corps-tête-avant-arrière-queue » : mélange direct d'espèces.
             case var h when h.StartsWith("hasard") && int.TryParse(h[6..], out int graine): return Hasard(graine);
+            case var x when x.StartsWith("extreme") && int.TryParse(x[7..], out int numero): return Extreme(numero);
             case var m when m.StartsWith("mix-"):
                 var e = m.Split('-');
                 b = CreatureBlueprint.Pure(e[1]);
@@ -189,6 +190,43 @@ public static class Exemples
         b.Name = $"hasard {graine}{(debout ? " debout" : "")}";
         return b;
     }
+
+    /// <summary>
+    /// Bête délirante, toujours la même pour une graine donnée : chaque pièce vient d'une espèce tirée au sort, à une taille prise
+    /// dans toute la plage que la molette permet. Bras portés, une seule paire de pattes, nageoires et tentacules compris.
+    /// </summary>
+    public static CreatureBlueprint Extreme(int graine)
+    {
+        var r = new Random(graine * 7919);
+        var b = CreatureBlueprint.Pure("poney"); b.Parts.Clear(); b.Skin = "naturelle";
+        // Autant de chances de rétrécir que de grossir, à rapport égal.
+        float Taille(PartDef d) => d.MinScale * Mathf.Pow(d.MaxScale / d.MinScale, (float)r.NextDouble());
+        PartDef Tire(string slot, Func<PartDef, bool> veut = null)
+        {
+            var l = PartRegistry.All.Where(d => d.Model != null && !string.IsNullOrEmpty(d.Animal) && Slots.Natural(d.Type) == slot && d.Category != "corne" && d.Siege == Vector3.Zero && (veut == null || veut(d))).OrderBy(d => d.Id, StringComparer.Ordinal).ToList();
+            return l.Count == 0 ? null : l[r.Next(l.Count)];
+        }
+        void Met(string slot, PartDef d) { if (d != null) b.Parts[slot] = new PartEntry { Id = d.Id, Scale = Taille(d), Grounded = !d.Atrophie }; }
+        foreach (var slot in Slots.All) if (slot != Slots.Accessoires && !Slots.IsFoot(slot)) Met(slot, Tire(slot));
+        // Une bête sur six n'a qu'une paire de membres ; une sur six porte ses membres avant au lieu de marcher dessus.
+        int cas = r.Next(6), seule = r.Next(3);
+        if (cas == 0) b.Parts.Remove(seule == 0 ? Slots.Arriere : Slots.Avant);
+        if (cas == 1) b.Parts[Slots.Avant].Grounded = false;
+        if (!b.IsGrounded(Slots.Avant) && !b.IsGrounded(Slots.Arriere))   // il lui faut de quoi marcher
+        { var s = b.Parts.ContainsKey(Slots.Arriere) ? Slots.Arriere : Slots.Avant; Met(s, Tire(s, d => !d.Nageoire && !d.Atrophie)); b.Parts[s].Grounded = true; }
+        // Le pied de la patte une fois sur deux, sinon celui d'un autre.
+        foreach (var s in new[] { Slots.Avant, Slots.Arriere })
+        {
+            if (b.Def(s) is not { Nageoire: false, Tentacule: false } patte) continue;
+            Met(Slots.FootOf(s), r.Next(2) == 0 && CreatureBlueprint.NaturalFoot(patte) is { } sien ? sien : Tire(Slots.FootOf(s)));
+        }
+        b.Name = $"extreme{graine}";
+        return b;
+    }
+
+    /// <summary>Une bête en une ligne : l'espèce et la taille de ses pièces principales.</summary>
+    public static string Decrit(CreatureBlueprint b) => string.Join(", ", new[] { Slots.Corps, Slots.Cou, Slots.Tete, Slots.Bouche, Slots.Avant, Slots.PiedAvant, Slots.Arriere, Slots.PiedArriere, Slots.Queue }
+        .Select(s => b.Def(s) is { } d ? $"{s} {d.Animal} {b.ScaleOf(s) * 100:0} %{(Slots.IsLeg(s) && !b.IsGrounded(s) ? " porté" : "")}" : $"sans {s}"));
 
     public static bool Existe(string nom) => Array.IndexOf(Noms, nom) >= 0;
 }
