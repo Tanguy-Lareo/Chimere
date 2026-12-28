@@ -773,6 +773,96 @@ def pan(vol, plaques, epais=0.006, filet=0.003, eclat=1.6):
     return g
 
 
+def cuirasse(vol, axe, anneaux, rangs, col, ref=(0, 0, 1), cotes=(1, -1), ou=None, joint=0.006, haut=0.005, leve=0.004, eclat=1.35, jupe=0.0, biseau=True, coins=None):
+    """Plaques rangées en anneaux autour d'un axe, joints sombres entre elles : crocodile, tortue, tatou (matière Poil).
+
+    axe : points 3D, de la tête vers la queue. anneaux : abscisses des joints en travers (m le long de l'axe). rangs :
+    [(a0, a1, carène)], angles en degrés depuis `ref` ; carène : hauteur (m) de l'arête, ou fonction (point) -> hauteur,
+    0 pour une plaque plate. cotes : (1, -1) des deux côtés, (1,) à gauche seulement (puis `.both()`). ou(p) : zone couverte,
+    jugée au centre de la plaque ; coins(p) : la même chose, exigée des quatre coins (près d'un membre).
+    col(p, n, i, j) : teinte de la plaque de l'anneau i, rang j ; la peau dessous, peinte sombre et un peu en retrait
+    (`Volume.releve` négatif), fait le joint. jupe : profondeur des chants, pour un écu posé sur une autre échine.
+    Triangles par plaque : 12 plate, 4 sans biseau, 8 carénée (14 avec jupe)."""
+    P = [np.asarray(p, float) for p in lisse(axe, 6)]
+    s = np.concatenate([[0], np.cumsum([np.linalg.norm(b - a) for a, b in zip(P, P[1:])])])
+    P = np.array(P)
+    ref = np.asarray(ref, float)
+    en = lambda u: np.array([np.interp(u, s, P[:, a]) for a in range(3)])
+
+    def repere(u):
+        T = _unit(en(min(u + 0.03, s[-1])) - en(max(u - 0.03, 0)))
+        S = _unit(np.cross(ref, T))
+        return en(u), S, np.cross(T, S)
+
+    def sur(u, a):
+        c, S, U = repere(u)
+        d = U * math.cos(a) + S * math.sin(a)
+        r = 0.0
+        for _ in range(40):
+            e = float(vol.d((c + d * r)[None])[0])
+            r += -e
+            if abs(e) < 0.0006:
+                break
+        return c + d * r, r
+    g = Geo()
+    for i, (u0, u1) in enumerate(zip(anneaux, anneaux[1:])):
+        for j, (a0, a1, kar) in enumerate(rangs):
+            for cote in cotes:
+                m, r = sur((u0 + u1) / 2, cote * math.radians((a0 + a1) / 2))
+                if r <= 0 or (ou is not None and not ou(Vector(m))):
+                    continue
+                da = min(0.35 * math.radians(a1 - a0), joint / 2 / max(r, 0.01))
+                b0, b1 = math.radians(a0) + da, math.radians(a1) - da
+                v0, v1 = u0 + joint / 2, u1 - joint / 2
+                q = [sur(v, cote * b)[0] for v, b in ((v0, b0), (v0, b1), (v1, b1), (v1, b0))]        # avant-haut, avant-bas, arrière-bas, arrière-haut
+                if coins is not None and not all(coins(Vector(p)) for p in q):
+                    continue
+                n = _unit(vol.grad(m[None])[0])
+                k = kar(Vector(m)) if callable(kar) else kar
+                c = col(Vector(m), Vector(n), i, j)
+                pied = -(jupe or 0.003)
+                bas = [g.vert(p + n * pied, c) for p in q]
+                e = 1 + 0.10 * _alea(Vector(m), 3)
+                ce = sum(q) / 4
+
+                def f(ids, tons, vers):
+                    va, vb, vc = (np.array(g.v[x]) for x in ids)
+                    t = list(tons)
+                    if np.cross(vb - va, vc - va).dot(vers) < 0:
+                        ids, t = (ids[0], ids[2], ids[1]), [t[0], t[2], t[1]]
+                    g.fc[len(g.f)] = [tuple(min(1.0, x) for x in y[:3]) + (0.95,) for y in t]          # 0,95 : chaque coin suit la peau (LivingSkin.Epouse)
+                    g.face(ids, POIL)
+                teinte = lambda x: tuple(y * x * e for y in c)
+                if k > 0:                                    # écu caréné : arête qui monte vers l'arrière et déborde
+                    cr = mix(tuple(min(1.0, x * 1.35) for x in c), (0.62, 0.50, 0.36), 0.35)
+                    h = [g.vert(p + n * x, c) for p, x in zip(q, (haut,) * 4 if jupe else (pied, pied, haut, haut))]
+                    F = g.vert((q[0] + q[1]) / 2 + n * (haut + 0.35 * k), c)
+                    K = g.vert((q[2] + q[3]) / 2 + n * (haut + k) + (q[3] - q[0]) * 0.10, c)
+                    f((h[0], F, K), (teinte(0.95), teinte(1.1), cr), n); f((h[0], K, h[3]), (teinte(0.95), cr, teinte(0.85)), n)
+                    f((h[1], F, K), (teinte(0.76), teinte(0.95), cr), n); f((h[1], K, h[2]), (teinte(0.76), cr, teinte(0.62)), n)
+                    f((h[3], K, h[2]), (teinte(0.42), teinte(0.85), teinte(0.42)), q[3] - q[0])
+                    f((h[0], F, h[1]), (teinte(0.9),) * 3, q[0] - q[3])
+                    top = h
+                else:
+                    z = (haut, haut * 0.8, haut + leve, haut + leve)
+                    top = [g.vert(p + n * x, c) for p, x in zip(q, (pied, pied, haut + leve, haut + leve) if biseau else z)]
+                    b = min(0.30, 0.0045 / max(1e-5, min(np.linalg.norm(q[1] - q[0]), np.linalg.norm(q[3] - q[0]))))
+                    ded = [g.vert(p + (ce - p) * 2 * b + n * (x + 0.0012), c) for p, x in zip(q, z)] if biseau else top
+                    d = 0.10 * _alea(Vector(m), 11)
+                    if (i + j) % 2:
+                        f((ded[0], ded[1], ded[2]), (teinte(1 + d),) * 3, n); f((ded[0], ded[2], ded[3]), (teinte(1 - d),) * 3, n)
+                    else:
+                        f((ded[0], ded[1], ded[3]), (teinte(1 + d),) * 3, n); f((ded[1], ded[2], ded[3]), (teinte(1 - d),) * 3, n)
+                    for x, (y, w) in enumerate(((0, 1), (1, 2), (2, 3), (3, 0)) if biseau else ()):
+                        t = teinte((1.12, 0.78, 0.80, eclat)[x])
+                        f((top[y], top[w], ded[w]), (t,) * 3, n); f((top[y], ded[w], ded[y]), (t,) * 3, n)
+                for y, w in ((1, 2), (2, 3), (3, 0)) if jupe else ((2, 3),):
+                    t = teinte(0.40 if (y, w) == (2, 3) else 0.62)
+                    vers = (q[y] + q[w]) / 2 - ce
+                    f((bas[y], bas[w], top[w]), (t,) * 3, vers); f((bas[y], top[w], top[y]), (t,) * 3, vers)
+    return g
+
+
 def lisere(pts, r, col, mat=DUR, sx=1.0, n=5):
     """Cordon fin le long de points : ligne de lèvre, bord de paupière, moustache. r : rayon, ou un par point."""
     rs = r if isinstance(r, (list, tuple)) else [r] * len(pts)

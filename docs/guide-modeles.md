@@ -68,6 +68,10 @@ bison, deux règles (bosse, dos).
   `dragon.ecailles` les range en quinconce sur un membre, `dragon.plastron` fait les bandes du ventre, `epine` les crêtes.
 - `coque` : grande plaque en surplomb, posée sur la jonction d'un membre (épaulière du rhinocéros). Un relief taillé
   dans la `Robe` à cet endroit est lissé par la soudure du jeu. `rhinoceros.ride` : pli de peau posé.
+- `cuirasse` : vraies plaques rangées en anneaux autour d'un axe (crocodile). La peau dessous est sombre et en retrait,
+  elle fait le joint. Alpha 0,95 partout : chaque coin de plaque suit la peau au lieu de bouger d'un bloc. Près des
+  membres, exclure les plaques avec `coins` ; un volume de patte n'existe que côté x > 0, tester avec `abs(x)`.
+- Bout fin (queue) : baisser l'épaisseur de fusion du dernier tronçon, sinon la peau s'ouvre et laisse des lames vides.
 - Une queue modelée enroulée se déroule d'elle-même en marche. Une langue se pose sur la tête, pas sur la mâchoire.
 - Ailes : nœuds `Aile_L` et `Aile_R` dans la pièce de dos ; ils battent seuls.
 - Os d'un membre de longueurs voisines (cuisse ≥ 60 % de la jambe) : sinon la patte ne se replie pas et le pied s'enfonce.

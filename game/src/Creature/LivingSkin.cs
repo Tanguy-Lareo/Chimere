@@ -495,6 +495,7 @@ public class LivingSkin
     /// <summary>
     /// Plante les mèches, plumes et écailles : chacune, d'un seul bloc, suit la peau à l'endroit de sa racine. Elle ne se
     /// tord donc pas quand le membre plie : elle glisse sur sa voisine. L'alpha du modèle va de 0 (racine) à 1 (pointe).
+    /// Une plaque de cuirasse (alpha 0,95 partout) pave la peau : chacun de ses coins suit la peau, elle s'étire avec elle.
     /// </summary>
     void Plant(List<Part> tufts, SkinWelder.Result weld, float[] mix, List<(string key, Group g)> owners)
     {
@@ -503,10 +504,23 @@ public class LivingSkin
         Parallel.ForEach(tufts, part =>
         {
             var bits = Pieces(part.P);
-            part.Mix = new float[bits.Count * nb]; part.Vert = new int[part.P.Length];
+            var souples = bits.Select(b => b.All(t => part.C[3 * t].A > 0.9f && part.C[3 * t + 1].A > 0.9f && part.C[3 * t + 2].A > 0.9f)).ToArray();
+            int rang = bits.Count;
+            part.Mix = new float[(bits.Count + bits.Where((_, b) => souples[b]).Sum(b => 3 * b.Length)) * nb]; part.Vert = new int[part.P.Length];
             var m = _tmp ??= new Mix();
             for (int b = 0; b < bits.Count; b++)
             {
+                if (souples[b])
+                {
+                    var vus = new Dictionary<Vector3, int>(); int[] pres = skin != null && skin.TryGetValue(part.Key, out var peau) ? peau : null;
+                    foreach (int t in bits[b]) for (int j = 0; j < 3; j++)
+                    {
+                        var p = part.P[3 * t + j];
+                        if (!vus.TryGetValue(p, out int r)) { vus[p] = r = rang++; Epouse(p, pres, weld, mix, part, r, nb, m); }
+                        part.Vert[3 * t + j] = r;
+                    }
+                    continue;
+                }
                 var root = Vector3.Zero; float w = 0;
                 foreach (int t in bits[b]) for (int j = 0; j < 3; j++)
                 {
@@ -523,6 +537,21 @@ public class LivingSkin
                 else { Weigh(part.G, root, m); for (int k = 0; k < m.N; k++) part.Mix[b * nb + m.I[k]] = m.W[k]; }
             }
         });
+    }
+
+    /// <summary>Poids des os d'un point posé sur la peau : moyenne des quatre sommets de peau les plus proches.</summary>
+    void Epouse(Vector3 p, int[] peau, SkinWelder.Result weld, float[] mix, Part part, int rang, int nb, Mix m)
+    {
+        if (peau == null || peau.Length < 4) { Weigh(part.G, p, m); for (int k = 0; k < m.N; k++) part.Mix[rang * nb + m.I[k]] = m.W[k]; return; }
+        Span<int> v = stackalloc int[4]; Span<float> d = stackalloc float[4]; d.Fill(float.MaxValue);
+        foreach (int i in peau)
+        {
+            float e = weld.P[i].DistanceSquaredTo(p); if (e >= d[3]) continue;
+            int k = 3; for (; k > 0 && d[k - 1] > e; k--) { d[k] = d[k - 1]; v[k] = v[k - 1]; }
+            d[k] = e; v[k] = i;
+        }
+        float s = 0; for (int k = 0; k < 4; k++) s += 1f / (d[k] + 1e-5f);
+        for (int k = 0; k < 4; k++) { float w = 1f / (d[k] + 1e-5f) / s; for (int o = 0; o < nb; o++) part.Mix[rang * nb + o] += w * mix[v[k] * nb + o]; }
     }
 
     /// <summary>Vrai si toutes les pièces ont pu être soudées en une seule surface.</summary>
