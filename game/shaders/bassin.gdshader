@@ -15,7 +15,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (UV2.x > mix(2.6, 0.6, avance)) discard;
+	if (UV2.x > mix(0.35 + 0.7 * bruit2(UV * 0.7), 0.6, avance)) discard;
 	float x = -UV2.x / UV2.y;
 	vec2 u = normalize(UV + 1e-4);
 	// Filaments rayonnants de bactéries, comme des flammes figées.
@@ -39,6 +39,6 @@ void fragment() {
 	vec3 vm = normalize(monde - INV_VIEW_MATRIX[3].xyz);
 	vec3 rm = reflect(vm, nm);
 	rm.y = abs(rm.y) + 0.004;
-	float fres = 0.03 + 0.70 * pow(1.0 - clamp(dot(-vm, nm), 0.0, 1.0), 4.0);
+	float fres = 0.02 + 0.55 * pow(1.0 - clamp(dot(-vm, nm), 0.0, 1.0), 4.0);
 	ALBEDO = mix(c, ciel(normalize(rm), 3), fres);
 }

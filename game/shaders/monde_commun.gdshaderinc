@@ -140,6 +140,6 @@ vec3 ciel(vec3 d, int octaves) {
 	vec3 voile = brume_air * (1.0 + mix(0.35, 0.9, lourd) * exp(-(1.0 - c) * 3.0));
 	col = mix(voile, col, smoothstep(0.0, mix(0.11, 0.20, lourd), y));
 	// L'éclair allume les nuages de l'intérieur.
-	if (eclair.w > 0.002) col += vec3(0.50, 0.60, 0.95) * eclair.w * (0.16 + 1.5 * pow(max(dot(d, eclair.xyz), 0.0), 7.0)) * (0.35 + 1.5 * smoothstep(0.35, 0.75, n * 0.6 + detail * 0.4));
+	if (eclair.w > 0.002) col += vec3(0.50, 0.60, 0.95) * eclair.w * (0.06 + 1.7 * pow(max(dot(d, eclair.xyz), 0.0), 9.0)) * (0.35 + 1.5 * smoothstep(0.35, 0.75, n * 0.6 + detail * 0.4));
 	return col;
 }

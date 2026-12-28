@@ -15,6 +15,13 @@ void vertex() {
 
 void fragment() {
 	float r = length(UV);
+	if (UV2.x > 0.0) {
+		// Rideau dressé sur le bord : il dépasse des herbes.
+		float an = atan(UV.y, UV.x), tt = floor(TIME * 11.0);
+		float filets = mix(0.6, 0.25 + 1.3 * bruit2(vec2(an * 9.0 + tt * 5.1, UV2.x * 1.5 - TIME * 3.0)), foudre);
+		float h = UV2.x - 0.001;
+		ALBEDO = teinte * filets * pow(max(1.0 - h, 0.0), 2.2) * smoothstep(0.0, 0.2, avancee) * (0.12 + 0.75 * avancee * avancee);
+	} else {
 	if (r > 1.0) discard;
 	float a = atan(UV.y, UV.x);
 	float bord = smoothstep(0.86, 0.95, r) * smoothstep(1.0, 0.97, r);
@@ -28,4 +35,5 @@ void fragment() {
 	float x = bord * (0.35 + 0.65 * avancee) * smoothstep(0.0, 0.12, avancee) + onde * 0.20 * avancee + mix(vague * 0.10 * avancee, arc * (0.35 + 0.9 * avancee), foudre);
 	x += reste * (0.9 * exp(-r * 5.0) + 0.7 * smoothstep(0.06, 0.0, abs(n - 0.5)) * exp(-r * 2.2));
 	ALBEDO = mix(teinte, vec3(1.0), clamp(x * 0.5, 0.0, 0.6)) * x;
+	}
 }

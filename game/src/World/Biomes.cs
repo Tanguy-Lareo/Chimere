@@ -180,7 +180,7 @@ public static class Biomes
         new()
         {
             Zone = Zone.Foudre, Nom = "Les terres foudroyées",
-            Sol1 = C(0.105f, 0.108f, 0.120f), Sol2 = C(0.155f, 0.158f, 0.170f), Tache = C(0.20f, 0.19f, 0.185f), Greve = C(0.14f, 0.145f, 0.16f), Roche = C(0.16f, 0.165f, 0.185f),
+            Sol1 = C(0.080f, 0.083f, 0.096f), Sol2 = C(0.120f, 0.122f, 0.138f), Tache = C(0.145f, 0.138f, 0.140f), Greve = C(0.14f, 0.145f, 0.16f), Roche = C(0.16f, 0.165f, 0.185f),
             Herbe1 = C(0.17f, 0.165f, 0.15f), Herbe2 = C(0.27f, 0.25f, 0.21f), HerbeTache = C(0.13f, 0.13f, 0.14f), Rase = 0.20f, Haute = 0.30f,
             Eau = C(0.05f, 0.07f, 0.09f), Trouble = 2.2f, Repos = 0.8f, Pelage = C(0.26f, 0.27f, 0.31f),
             Climat = new() { CielHaut = C(0.135f, 0.15f, 0.195f), CielBas = C(0.30f, 0.325f, 0.39f), NuageClair = C(0.21f, 0.225f, 0.28f), NuageSombre = C(0.070f, 0.075f, 0.10f), Astre = C(0.60f, 0.70f, 0.95f), Brume = C(0.195f, 0.21f, 0.255f),

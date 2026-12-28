@@ -12,7 +12,7 @@ public static partial class Modeles
     /// <summary>Arbre brûlé debout : écorce noire, bouts cassés, braises dans les fentes du tronc.</summary>
     public static ModelePlante Calcine(int graine, float h)
     {
-        var rng = new Random(graine); var noir = new Color(0.075f, 0.066f, 0.066f); var m = new ModelePlante { RayonTronc = h * 0.042f, HauteurTronc = h * 0.6f };
+        var rng = new Random(graine); var noir = new Color(0.125f, 0.112f, 0.112f); var m = new ModelePlante { RayonTronc = h * 0.042f, HauteurTronc = h * 0.6f };
         float r = m.RayonTronc, cap = rng.R(0, 6.28f); var inc = new Vector3(Mathf.Cos(cap), 0, Mathf.Sin(cap)) * h * rng.R(0.03f, 0.12f);
         var pts = new List<Vector3> { new(0, -0.4f, 0), new(0, 0.25f, 0) }; var ray = new List<float> { r * 1.9f, r * 1.25f };
         for (int i = 1; i <= 5; i++) { float t = i / 5f; pts.Add(new Vector3(rng.R(-0.1f, 0.1f), h * 0.92f * t, rng.R(-0.1f, 0.1f)) + inc * t * t); ray.Add(r * Mathf.Lerp(1.05f, 0.34f, t)); }
@@ -29,10 +29,10 @@ public static partial class Modeles
         }
         for (int i = 0; i < 5; i++) { float a = i * 1.2566f + rng.R(-0.2f, 0.2f); var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); m.Bois.Tube(new[] { d * r * 0.4f + Vector3.Up * r * 1.6f, d * r * 2.0f + Vector3.Up * r * 0.4f, d * r * 4.2f - Vector3.Up * 0.3f }, new[] { r * 0.5f, r * 0.36f, 0f }, 4, noir, rng); }
         // Braises : fines fentes incandescentes, plaquées sur l'écorce.
-        for (int i = 0; i < 7; i++)
+        for (int i = 0; i < 13; i++)
         {
-            float t = rng.R(0.03f, 0.55f), a = rng.R(0, 6.28f), l = h * rng.R(0.03f, 0.08f); int k = 1 + Mathf.Clamp((int)(t * 5), 0, 4); var o = pts[k].Lerp(pts[k + 1], t * 5 % 1f); float q = Mathf.Lerp(ray[k], ray[k + 1], t * 5 % 1f) * 1.06f;
-            var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); var u = new Vector3(-d.Z, 0, d.X) * q * 0.22f; var b = new Color(1f, rng.R(0.30f, 0.46f), 0.10f, 0.05f); var p = o + d * q;
+            float t = 0.02f + 0.55f * rng.R(0, 1) * rng.R(0.2f, 1), a = rng.R(0, 6.28f), l = h * rng.R(0.012f, 0.045f); int k = 1 + Mathf.Clamp((int)(t * 5), 0, 4); var o = pts[k].Lerp(pts[k + 1], t * 5 % 1f); float q = Mathf.Lerp(ray[k], ray[k + 1], t * 5 % 1f) * 1.06f;
+            var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); var u = new Vector3(-d.Z, 0, d.X) * q * rng.R(0.05f, 0.10f); var b = new Color(1f, rng.R(0.24f, 0.40f), 0.07f, 0.1f); var p = o + d * q;
             m.Lueur.TriDehors(p - Vector3.Up * l, p + u, p + Vector3.Up * l * 1.2f, o, b); m.Lueur.TriDehors(p - Vector3.Up * l, p - u, p + Vector3.Up * l * 1.2f, o, b);
         }
         return m;
@@ -235,7 +235,7 @@ public static partial class Modeles
         for (int i = 0; i < 3; i++)
         {
             float a = i * 2.1f + rng.R(-0.4f, 0.4f); var p = new Vector3(0, h * 0.86f, 0); var pts = new List<Vector3>(); var ray = new List<float>();
-            for (int k = 0; k < 7; k++) { float t = k / 6f, q = h * Mathf.Lerp(0.030f, 0.108f, Mathf.Min(1, t * 1.5f)); pts.Add(new Vector3(Mathf.Cos(a) * q, h * Mathf.Lerp(0.90f, 0.25f, t), Mathf.Sin(a) * q)); ray.Add(k == 6 ? 0 : h * 0.011f); a += rng.R(-0.35f, 0.35f); }
+            for (int k = 0; k < 7; k++) { float t = k / 6f, q = h * Mathf.Lerp(0.022f, 0.088f, Mathf.Min(1, t * 1.3f)); pts.Add(new Vector3(Mathf.Cos(a) * q, h * Mathf.Lerp(0.90f, 0.25f, t), Mathf.Sin(a) * q)); ray.Add(k == 6 ? 0 : h * 0.0075f); a += rng.R(-0.35f, 0.35f); }
             m.Lueur.Tube(pts, ray, 4, new Color(0.52f, 0.68f, 0.95f, 0.55f), rng, 0.3f);
         }
         return m;
@@ -244,19 +244,19 @@ public static partial class Modeles
     /// <summary>Fulgurite : la foudre figée dans le sol, tubes de verre ramifiés.</summary>
     public static ModelePlante Fulgurite(int graine, float h)
     {
-        var rng = new Random(graine); var m = new ModelePlante { RayonTronc = h * 0.09f, HauteurTronc = h * 0.4f }; var verre = new Color(0.44f, 0.56f, 0.72f, 0.62f);
+        var rng = new Random(graine); var m = new ModelePlante { RayonTronc = h * 0.09f, HauteurTronc = h * 0.4f }; var verre = new Color(0.27f, 0.36f, 0.48f, 0.80f);
         void Bras(Vector3 p, Vector3 d, float l, float r, int niv)
         {
             var pts = new List<Vector3> { p }; var ray = new List<float> { r }; int n = 3;
             for (int i = 1; i <= n; i++) { d = (d + rng.Dir() * 0.55f + Vector3.Up * 0.14f).Normalized(); p += d * l / n; pts.Add(p); ray.Add(niv == 0 && i == n ? 0 : r * Mathf.Lerp(1, 0.6f, i / (float)n)); }
-            m.Lueur.Tube(pts, ray, 5, verre with { A = niv == 0 ? 0.25f : 0.66f }, rng, 0.26f, 0.3f);
+            m.Lueur.Tube(pts, ray, 5, verre with { A = niv == 0 ? 0.45f : 0.85f }, rng, 0.26f, 0.3f);
             if (niv == 0) return;
             int b = rng.Next(2, 4); for (int i = 0; i < b; i++) Bras(pts[^1] - d * l * 0.12f * i, (d * 0.6f + rng.Dir() * 0.9f + Vector3.Up * 0.3f).Normalized(), l * rng.R(0.55f, 0.8f), r * 0.6f, niv - 1);
         }
         Bras(Vector3.Down * 0.15f, Vector3.Up, h * 0.42f, h * 0.075f, 2); if (rng.NextDouble() < 0.6) Bras(new Vector3(h * 0.12f, -0.15f, 0), new Vector3(0.6f, 1, 0.2f).Normalized(), h * 0.28f, h * 0.05f, 1);
         // Sable fondu, en flaque noire et brillante.
         const int k = 11; var an = new Vector3[k]; for (int i = 0; i < k; i++) { float a = i * Mathf.Tau / k, q = h * rng.R(0.32f, 0.62f); an[i] = new Vector3(Mathf.Cos(a) * q, 0.035f, Mathf.Sin(a) * q); }
-        for (int i = 0; i < k; i++) m.Bois.TriDehors(new Vector3(0, 0.10f, 0), an[i], an[(i + 1) % k], Vector3.Down, new Color(0.10f, 0.115f, 0.14f, 0.05f));
+        for (int i = 0; i < k; i++) m.Bois.TriDehors(new Vector3(0, 0.10f, 0), an[i], an[(i + 1) % k], Vector3.Down, new Color(0.10f, 0.115f, 0.14f, 0.55f));
         return m;
     }
 }

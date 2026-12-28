@@ -228,3 +228,17 @@ Demande : corriger la morsure qui dépassait la proie, plus de biomes, un décor
   (contreforts d'un arbre géant, montée des cimes). Repris avec le passage à la planète ronde.
 
 ![](captures/19-neuf-biomes.jpg)
+
+## Biomes spéciaux
+
+Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus loin que Spore.
+
+- **Terres de feu** : volcan à cratère, coulées et lacs de lave, colonne de cendres visible de loin, arbres calcinés.
+- **Champs de soufre** : sources brûlantes colorées, geysers qui grondent et tracent un cercle avant de jaillir.
+- **Forêt de cristal** : gerbes et arbres translucides qui s'éveillent à l'approche, dalles réfléchissantes, aurore.
+- **Terres foudroyées** : orage permanent, arbres fendus, fulgurites ; la foudre annonce son point de chute.
+- Au moins une région de chaque par planète, jamais au départ, plus fréquentes sur un monde étrange (`Speciaux.cs`).
+- Dangers dans `Dangers.cs` : ils ouvrent des plaies qui se referment seules. L'île de test n'en a pas.
+- **Reste** : fluidité non mesurée sur une vraie carte graphique ; aucun son.
+
+![](captures/20-biomes-speciaux.jpg)

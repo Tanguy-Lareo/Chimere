@@ -42,12 +42,13 @@ vec2 plaques(vec2 p) {
 vec3 braise(float t) {
 	vec3 c = mix(vec3(0.020, 0.014, 0.015), vec3(0.42, 0.030, 0.006), smoothstep(0.0, 0.36, t));
 	c = mix(c, vec3(1.75, 0.34, 0.030), smoothstep(0.28, 0.66, t));
-	return mix(c, vec3(3.0, 1.45, 0.30), smoothstep(0.66, 1.0, t));
+	return mix(c, vec3(2.7, 0.98, 0.13), smoothstep(0.70, 1.0, t));
 }
 
 void fragment() {
 	float q = UV2.x;
-	if (q > mix(3.2, 0.7, avance)) discard;
+	// La rive suit la distance exacte, pas les facettes du relief.
+	if (q > mix(0.45 + 0.7 * bruit2(UV * 0.8), 0.7, avance)) discard;
 	float loin = smoothstep(70.0, 260.0, length(vue));
 	vec2 p = UV;
 	p.x -= TIME * UV2.y;
@@ -57,13 +58,13 @@ void fragment() {
 	// Courants chauds : là, la croûte n'a pas le temps de se former.
 	float courant = fbm2(p * vec2(0.055, 0.15) + vec2(-TIME * 0.02, 3.0), 3);
 	float pouls = 0.5 + 0.5 * sin(TIME * 0.6 + a.y * 6.28);
-	float chaud = smoothstep(0.52, 0.72, courant + 0.10 * a.y);
-	float fente = smoothstep(0.17, 0.015, a.x) + 0.45 * smoothstep(0.09, 0.0, b.x) * smoothstep(0.75, 0.25, a.y);
+	float chaud = smoothstep(0.60, 0.80, courant + 0.10 * a.y);
+	float fente = smoothstep(0.115, 0.01, a.x) + 0.45 * smoothstep(0.09, 0.0, b.x) * smoothstep(0.75, 0.25, a.y);
 	float t = clamp(0.05 + 0.10 * a.y * pouls + 0.86 * fente, 0.0, 1.0);
-	t = mix(t, 0.74 + 0.24 * fente + 0.10 * (b.y - 0.5), chaud);
-	t = mix(t, 0.60, loin * 0.8);
+	t = mix(t, 0.60 + 0.26 * fente + 0.16 * (b.y - 0.5), chaud);
+	t = mix(t, 0.58, loin * 0.75);
 	// Liseré vif contre la rive, là où la croûte se déchire.
-	t = max(t, smoothstep(-1.1, -0.15, q) * (0.66 + 0.2 * bruit2(p * 1.7)) * (1.0 - 0.5 * loin));
+	t = max(t, smoothstep(-1.1, -0.15, q) * (0.52 + 0.3 * bruit2(p * 1.7)) * (1.0 - 0.5 * loin));
 	vec3 c = braise(clamp(t, 0.0, 1.0));
 	// Reflet terne du ciel sur les plaques froides.
 	c += brume_air * 0.10 * (0.5 + a.y) * (1.0 - smoothstep(0.1, 0.4, t));

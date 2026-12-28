@@ -9,5 +9,5 @@ void fragment() {
 	float x = abs(UV.x * 2.0 - 1.0);
 	float coeur = smoothstep(0.22, 0.05, x);
 	float halo = pow(1.0 - x, 3.0);
-	ALBEDO = (vec3(3.2, 3.4, 3.8) * coeur + teinte * halo * 0.75) * COLOR.a * force;
+	ALBEDO = (vec3(3.2, 3.4, 3.8) * coeur + teinte * halo * 1.25) * COLOR.a * force;
 }

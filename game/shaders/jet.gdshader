@@ -33,7 +33,7 @@ void vertex() {
 	vec3 pv = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
 	vec3 av = mat3(VIEW_MATRIX) * vit;
 	vec2 ax = normalize(av.xy + 1e-4);
-	float tl = taille * (0.5 + g.w) * visible_;
+	float tl = taille * (0.5 + g.w) * visible_ * mix(0.4, 1.0, smoothstep(0.05, 0.5, f));
 	vec2 q = ax * VERTEX.y * tl * (1.0 + 0.16 * length(vit)) + vec2(-ax.y, ax.x) * VERTEX.x * tl;
 	POSITION = PROJECTION_MATRIX * vec4(pv + vec3(q, 0.0), 1.0);
 }

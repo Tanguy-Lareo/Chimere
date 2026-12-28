@@ -544,7 +544,7 @@ public partial class Planete
         if (special > 0.05f) col = CouleurSpeciale(col, d, n1);
         col = Facettes.Nuance(col, nuance); col.A = 1;
         // Sol vitrifié du cristal, plaques fondues par la foudre.
-        if (special > 0.05f) col.A = 1f - 0.72f * w[(int)Zone.Cristal] - 0.6f * w[(int)Zone.Foudre] * Bruit.Lisse(0.50f, 0.8f, Bruit.Perlin(p / 11f, _g + 171) * 0.5f + 0.5f);
+        if (special > 0.05f) col.A = 1f - 0.45f * w[(int)Zone.Cristal] - 0.2f * w[(int)Zone.Foudre] * Bruit.Lisse(0.50f, 0.8f, Bruit.Perlin(p / 11f, _g + 171) * 0.5f + 0.5f);
         if (w[(int)Zone.Neige] > 0.9f && plat > 0.9992f && Mathf.Abs(alt - AltitudeLac) < 0.03f) col = Glace.Lerp(new Color(0.74f, 0.86f, 0.93f, 0.2f), n1 * 0.8f);
         return col;
     }

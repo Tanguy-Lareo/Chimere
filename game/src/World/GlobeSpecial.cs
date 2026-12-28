@@ -42,7 +42,7 @@ public partial class Globe
         {
             var q = _contrees[i]; var c = P.Contrees[i]; float d = Mathf.Acos(Mathf.Clamp(c.Plan.Dir.Dot(haut), -1, 1)) * _r;
             if (q.N != null) { if (d > PorteeContree * 1.15f) { q.N.QueueFree(); q.N = null; q.Geysers.Clear(); } continue; }
-            if (d > PorteeContree || q.EnCours || (c.Nappes.Count == 0 && c.Geysers.Count == 0)) continue;
+            if (d > PorteeContree || q.EnCours || c.Zone == Zone.Cristal) continue;
             if (tout) { var (l, b) = Nappes(c); PoseContree(q, c, l, b); continue; }
             q.EnCours = true;
             Task.Run(() => { var (l, b) = Nappes(c); _faits.Enqueue(() => { q.EnCours = false; if (!_fini && q.N == null) PoseContree(q, c, l, b); }); });
@@ -85,12 +85,17 @@ public partial class Globe
         if (eau.V.Count > 0) q.N.AddChild(new MeshInstance3D { Mesh = eau.Maillage(_bassin ??= Mat("bassin")), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         Transform3D Pied(Vector3 d, float alt) => new(Planete.Base(d), d * (_r + alt) - o);
 
+        if (c.Zone == Zone.Foudre)
+        {
+            // Plafond d'orage : une masse noire posée sur le pays, que les éclairs allument. Elle se voit de loin.
+            var t = Pied(c.Plan.Dir, 62f); var n = Panache(t, 34, 16f, 40f, 0.75f, 0f, 60f, 0.95f, new Color(0.055f, 0.06f, 0.085f), new Color(0.11f, 0.12f, 0.155f), default, 0, 115f, 0.6f, true); ((ShaderMaterial)n.MaterialOverride).SetShaderParameter("orage", 0.45f); q.N.AddChild(n);
+        }
         foreach (var v in c.Volcans)
         {
             if (!v.Actif) continue;
             var t = Pied(v.Plan.Dir, v.Plaine + v.H - 7f);
             // Colonne de cendres, éclairée par le cratère ; gerbes de lave ; braises.
-            q.N.AddChild(Panache(t, 44, v.H * 3.1f, v.R * 0.46f, 0.26f, 0.42f, 26f, 0.88f, new Color(0.15f, 0.115f, 0.11f), new Color(0.27f, 0.22f, 0.21f), new Color(1f, 0.30f, 0.07f, 1f)));
+            q.N.AddChild(Panache(t, 90, v.H * 3.1f, v.R * 0.42f, 0.20f, 0.42f, 26f, 1f, new Color(0.10f, 0.078f, 0.076f), new Color(0.20f, 0.165f, 0.16f), new Color(1f, 0.30f, 0.07f, 1f), 0, v.Rc * 0.35f, 0.35f, true));
             q.N.AddChild(Gerbe(t, 150, 17f, 0.17f, 0.42f, new Color(1f, 0.78f, 0.30f), new Color(0.75f, 0.10f, 0.02f), 2.6f, 7f).n);
         }
         foreach (var n in c.Nappes)
@@ -99,23 +104,23 @@ public partial class Globe
             var t = Pied(n.Plan.Dir, n.Niveau);
             if (n.Lave)
             {
-                q.N.AddChild(Panache(t, 10, 13f, n.Rayon * 0.6f, 0.7f, 0.5f, 9f, 0.30f, new Color(0.20f, 0.14f, 0.13f), new Color(0.24f, 0.19f, 0.18f), new Color(1f, 0.26f, 0.05f, 0.55f), 260f));
+                q.N.AddChild(Panache(t, 10, 13f, 3.2f + n.Rayon * 0.12f, 0.55f, 0.5f, 9f, 0.45f, new Color(0.20f, 0.14f, 0.13f), new Color(0.24f, 0.19f, 0.18f), new Color(1f, 0.26f, 0.05f, 0.5f), 260f, n.Rayon * 0.8f));
                 q.N.AddChild(Gerbe(t, 34, 3.4f, 0.30f, 0.17f, new Color(1f, 0.72f, 0.25f), new Color(0.8f, 0.12f, 0.02f), 2.4f, 3.1f + n.Rayon * 0.2f, 180f).n);
             }
-            else q.N.AddChild(Panache(t, 12, 6.5f, n.Rayon * 0.62f, 0.8f, 0.35f, 7f, 0.30f, new Color(0.88f, 0.87f, 0.78f), new Color(0.80f, 0.78f, 0.66f), default, 260f));
+            else q.N.AddChild(Panache(t, 14 + (int)n.Rayon, 5.0f, 1.7f + n.Rayon * 0.07f, 0.5f, 0.35f, 6f, 0.42f, new Color(0.88f, 0.87f, 0.78f), new Color(0.80f, 0.78f, 0.66f), default, 260f, n.Rayon * 0.85f));
         }
         foreach (var f in c.Fumerolles)
         {
             var t = Pied(f.Dir, P.Altitude(f.Dir) - 0.1f); var b = f.Sombre ? new Color(0.24f, 0.19f, 0.18f) : new Color(0.90f, 0.87f, 0.70f); var h = f.Sombre ? new Color(0.30f, 0.25f, 0.24f) : new Color(0.80f, 0.77f, 0.62f);
-            q.N.AddChild(Panache(t, 11, 11f * f.Force, 1.9f * f.Force, 0.20f, 0.55f, 5.5f, 0.42f, b, h, f.Sombre ? new Color(1f, 0.25f, 0.05f, 0.25f) : default, 300f));
+            q.N.AddChild(Panache(t, 16, 11f * f.Force, 1.9f * f.Force, 0.20f, 0.55f, 5.5f, 0.6f, b, h, f.Sombre ? new Color(1f, 0.25f, 0.05f, 0.25f) : default, 300f));
         }
         foreach (var g in c.Geysers)
         {
             float alt = P.Altitude(g.Dir); var t = Pied(g.Dir, alt - 0.05f); var n = new Node3D { Transform = t }; q.N.AddChild(n);
             var bouche = _bouches[g.Dir.GetHashCode() & 3] ??= Modeles.Bouche(g.Dir.GetHashCode() & 3, 1.05f, 0.95f).Maillage(_solide); n.AddChild(new MeshInstance3D { Mesh = bouche, VisibilityRangeEnd = 260f });
             var la = new Transform3D(Basis.Identity, Vector3.Up * 0.75f); var p = new GeyserPose { G = g, N = n };
-            var (jet, mj) = Gerbe(la, 230, g.Haut, 0.075f, 0.20f, new Color(0.96f, 0.98f, 0.96f, 0.95f), new Color(0.80f, 0.86f, 0.84f, 0.7f), 1f, 0f, 420f); p.Jet = mj; n.AddChild(jet);
-            var va = Panache(la, 30, g.Haut * 1.15f, g.Haut * 0.26f, 0.16f, 0.38f, 4.2f, 0.72f, new Color(0.95f, 0.95f, 0.90f), new Color(0.84f, 0.82f, 0.72f), default); p.Vapeur = (ShaderMaterial)va.MaterialOverride; p.Vapeur.SetShaderParameter("part", 0.1f); n.AddChild(va);
+            var (jet, mj) = Gerbe(la, 360, g.Haut, 0.080f, 0.34f, new Color(0.96f, 0.98f, 0.96f, 0.95f), new Color(0.80f, 0.86f, 0.84f, 0.7f), 1f, 0f, 420f); p.Jet = mj; n.AddChild(jet);
+            var va = Panache(la, 72, g.Haut * 1.15f, g.Haut * 0.26f, 0.26f, 0.38f, 4.2f, 0.95f, new Color(0.95f, 0.95f, 0.90f), new Color(0.84f, 0.82f, 0.72f), default); p.Vapeur = (ShaderMaterial)va.MaterialOverride; p.Vapeur.SetShaderParameter("part", 0.1f); n.AddChild(va);
             var (ce, mc) = Cercle(q.N.Position, g.Dir, g.Danger, 0f, new Color(1f, 0.62f, 0.26f)); p.Cercle = mc; q.N.AddChild(ce);
             q.Geysers.Add(p);
         }
@@ -126,12 +131,14 @@ public partial class Globe
     /// <summary>Disque posé sur le relief, qui annonce un danger. Position rendue par rapport à « origine ».</summary>
     public (MeshInstance3D n, ShaderMaterial m) Cercle(Vector3 origine, Vector3 dir, float rayon, float foudre, Color teinte)
     {
-        const int k = 26, rangs = 5; var pl = new Plan(dir, _r); var v = new List<Vector3>(); var uv = new List<Vector2>();
+        const int k = 26, rangs = 5; var pl = new Plan(dir, _r); var v = new List<Vector3>(); var uv = new List<Vector2>(); var uv2 = new List<Vector2>();
         var pts = new Vector3[rangs + 1, k];
         for (int j = 0; j <= rangs; j++) for (int i = 0; i < k; i++) { float a = i * Mathf.Tau / k; var d = pl.De(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * rayon * j / rangs); pts[j, i] = d * (_r + P.Altitude(d) + 0.07f) - origine; }
-        void S(int j, int i) { i %= k; float a = i * Mathf.Tau / k; v.Add(pts[j, i]); uv.Add(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * j / rangs); }
+        void S(int j, int i) { i %= k; float a = i * Mathf.Tau / k; v.Add(pts[j, i]); uv.Add(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * j / rangs); uv2.Add(Vector2.Zero); }
         for (int j = 0; j < rangs; j++) for (int i = 0; i < k; i++) { S(j, i); S(j + 1, i); S(j + 1, i + 1); if (j > 0) { S(j, i); S(j + 1, i + 1); S(j, i + 1); } }
-        var arr = new Godot.Collections.Array(); arr.Resize((int)Mesh.ArrayType.Max); arr[(int)Mesh.ArrayType.Vertex] = v.ToArray(); arr[(int)Mesh.ArrayType.TexUV] = uv.ToArray();
+        void J(int i, float h) { i %= k; float a = i * Mathf.Tau / k; v.Add(pts[rangs, i] + dir * h * 1.5f); uv.Add(new Vector2(Mathf.Cos(a), Mathf.Sin(a))); uv2.Add(new Vector2(h + 0.001f, 0)); }
+        for (int i = 0; i < k; i++) { J(i, 0); J(i, 1); J(i + 1, 1); J(i, 0); J(i + 1, 1); J(i + 1, 0); }
+        var arr = new Godot.Collections.Array(); arr.Resize((int)Mesh.ArrayType.Max); arr[(int)Mesh.ArrayType.Vertex] = v.ToArray(); arr[(int)Mesh.ArrayType.TexUV] = uv.ToArray(); arr[(int)Mesh.ArrayType.TexUV2] = uv2.ToArray();
         var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
         var m = Mat("cercle"); m.RenderPriority = 3; m.SetShaderParameter("foudre", foudre); var l = teinte.SrgbToLinear(); m.SetShaderParameter("teinte", new Vector3(l.R, l.G, l.B));
         return (new MeshInstance3D { Mesh = mesh, MaterialOverride = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, m);
@@ -144,11 +151,11 @@ public partial class Globe
         return mm;
     }
 
-    static MultiMeshInstance3D Panache(Transform3D t, int n, float hauteur, float largeur, float pied, float derive, float duree, float opacite, Color bas, Color haut, Color braise, float portee = 0)
+    static MultiMeshInstance3D Panache(Transform3D t, int n, float hauteur, float largeur, float pied, float derive, float duree, float opacite, Color bas, Color haut, Color braise, float portee = 0, float etale = 0, float dense = 1, bool loin = false)
     {
-        var m = Mat("panache"); m.RenderPriority = 5; m.SetShaderParameter("hauteur", hauteur); m.SetShaderParameter("largeur", largeur); m.SetShaderParameter("pied", pied); m.SetShaderParameter("derive", derive); m.SetShaderParameter("duree", duree);
-        m.SetShaderParameter("opacite", opacite); m.SetShaderParameter("bas", bas); m.SetShaderParameter("haut", haut); m.SetShaderParameter("braise", braise);
-        return new MultiMeshInstance3D { Multimesh = Essaim(n), MaterialOverride = m, Transform = t, VisibilityRangeEnd = portee, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(-hauteur, -2, -hauteur, 2 * hauteur, hauteur * 1.5f + 2, 2 * hauteur) };
+        var m = Mat(loin ? "colonne" : "panache"); m.RenderPriority = 5; m.SetShaderParameter("hauteur", hauteur); m.SetShaderParameter("largeur", largeur); m.SetShaderParameter("pied", pied); m.SetShaderParameter("derive", derive); m.SetShaderParameter("duree", duree);
+        m.SetShaderParameter("opacite", opacite); m.SetShaderParameter("bas", bas); m.SetShaderParameter("haut", haut); m.SetShaderParameter("braise", braise); m.SetShaderParameter("etale", etale); m.SetShaderParameter("dense", dense);
+        return new MultiMeshInstance3D { Multimesh = Essaim(n), MaterialOverride = m, Transform = t, VisibilityRangeEnd = portee, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(-hauteur - etale - largeur, -2 - largeur, -hauteur - etale - largeur, 2 * (hauteur + etale + largeur), hauteur * 1.5f + 2 + 2 * largeur, 2 * (hauteur + etale + largeur)) };
     }
 
     static (MultiMeshInstance3D n, ShaderMaterial m) Gerbe(Transform3D t, int n, float haut, float ouverture, float taille, Color teinte, Color fin, float eclat, float rafale, float portee = 0)

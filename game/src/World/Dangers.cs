@@ -193,10 +193,10 @@ public partial class Dangers : Node
     /// <summary>Éclair du nuage au sol, à cet endroit de la planète.</summary>
     public void Eclair(Vector3 cible, float force)
     {
-        var haut = cible.Normalized(); var b = Planete.Base(haut); float h = R(95, 130), dist = cible.DistanceTo(_g.VersPlanete(_m.Cam.GlobalPosition)); var de = haut * h + (b.X * R(-1, 1) + b.Z * R(-1, 1)) * 34f;
-        var f = new Ruban(_g.VersPlanete(_m.Cam.GlobalPosition) - cible); float ep = 0.30f + dist * 0.0055f;
-        var pts = Zigzag(f, de, Vector3.Zero, ep, 44, 0.055f);
-        for (int i = 0; i < 7; i++) { int k = _rng.Next(6, 36); var o = pts[k]; var bras = Zigzag(f, o, o + (-de.Normalized() * R(0.3f, 0.9f) + (b.X * R(-1, 1) + b.Z * R(-1, 1)) * 0.85f) * h * R(0.10f, 0.30f), ep * 0.45f, 14, 0.09f, 0); if (R(0, 1) < 0.5f) Zigzag(f, bras[7], bras[7] + (Alea() - haut * 0.6f) * h * 0.10f, ep * 0.25f, 8, 0.12f, 0); }
+        var haut = cible.Normalized(); var b = Planete.Base(haut); float h = R(105, 135), dist = cible.DistanceTo(_g.VersPlanete(_m.Cam.GlobalPosition)); var de = haut * h + (b.X * R(-1, 1) + b.Z * R(-1, 1)) * 34f;
+        var f = new Ruban(_g.VersPlanete(_m.Cam.GlobalPosition) - cible); float ep = 0.34f + dist * 0.0075f;
+        var pts = Zigzag(f, de, Vector3.Zero, ep, 60, 0.05f);
+        for (int i = 0; i < 13; i++) { int k = _rng.Next(6, 56); var o = pts[k]; var bras = Zigzag(f, o, o + (-de.Normalized() * R(0.3f, 0.9f) + (b.X * R(-1, 1) + b.Z * R(-1, 1)) * 0.85f) * h * R(0.08f, 0.30f) * (1.15f - k / 60f), ep * 0.42f, 14, 0.09f, 0); if (R(0, 1) < 0.5f) Zigzag(f, bras[7], bras[7] + (Alea() - haut * 0.6f) * h * 0.10f, ep * 0.25f, 8, 0.12f, 0); }
         var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/eclair.gdshader"), RenderPriority = 7 }; m.SetShaderParameter("force", 1f);
         var n = new MeshInstance3D { Mesh = f.Maillage(), MaterialOverride = m, Position = cible, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; _g.AddChild(n);
         _traits.Add(new Trait { N = n, M = m, Force = force * Mathf.Lerp(1f, 0.45f, Bruit.Lisse(60, 420, dist)), Dir = cible + haut * 60f });
@@ -250,7 +250,7 @@ public partial class Dangers : Node
         {
             f.Force = Mathf.MoveToward(f.Force, f.Pris ? 1f : 0f, dt * 2.5f); f.L.Visible = f.Force > 0.01f; if (!f.L.Visible) continue;
             f.L.Position = f.L.Position.Lerp(f.But, 1 - Mathf.Exp(-4f * dt)); f.L.LightColor = f.C with { A = 1 }; f.L.OmniRange = f.Portee;
-            f.L.LightEnergy = f.Force * (f.C.R > f.C.B ? 2.6f * (0.88f + 0.12f * Mathf.Sin(_t * 5.3f + f.But.X)) : 1.5f);
+            f.L.LightEnergy = f.Force * (f.C.R > f.C.B ? 2.0f * (0.88f + 0.12f * Mathf.Sin(_t * 5.3f + f.But.X)) : 1.1f); f.L.LightSpecular = f.C.R > f.C.B ? 0.5f : 0.12f;
         }
     }
 

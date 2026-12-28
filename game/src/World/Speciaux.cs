@@ -158,7 +158,7 @@ public partial class Planete
             if (p.DistanceTo(mieux) < R * 0.95f + rr || Coeur(c.Plan, p, rr, Zone.Feu) < 0.7f || Sentier(c.Plan.De(p)) < rr * 0.8f || c.Volcans.Any(o => o.Plan.Vers(c.Plan.De(p)).Length() < o.R + rr)) continue;
             c.Volcans.Add(new Volcan { Plan = new Plan(c.Plan.De(p), Rayon), R = rr, H = h, Rc = rr * 0.24f, Plaine = 4.8f, Graine = r.Next(1000) }); k++;
         }
-        var lac = new Nappe { Plan = v.Plan, Rayon = rc * 0.74f, Niveau = v.Plaine + H - 6.2f, Creux = 0.9f, Graine = r.Next(1000), Lave = true, Cratere = true };
+        var lac = new Nappe { Plan = v.Plan, Rayon = rc * 0.74f, Niveau = v.Plaine + H - 6.2f, Creux = 0.6f, Graine = r.Next(1000), Lave = true, Cratere = true };
         // Lacs au pied du cône, chacun nourri par une coulée ; puis quelques mares isolées.
         var az = new List<float>();
         for (int k = 0; k < 3; k++)
@@ -174,7 +174,7 @@ public partial class Planete
             }
             if (nl < -1e8f) continue;
             az.Add(az0);
-            var l = new Nappe { Plan = new Plan(v.Plan.De(lieu), Rayon), Rayon = rl, Creux = 1.1f, Graine = r.Next(1000), Lave = true };
+            var l = new Nappe { Plan = new Plan(v.Plan.De(lieu), Rayon), Rayon = rl, Creux = 0.6f, Graine = r.Next(1000), Lave = true };
             l.Niveau = Rivage(l, 0.45f); if (l.Niveau < 0.9f) continue;
             c.Nappes.Add(l); c.Coulees.Add(Trace(v, lac, l, lieu, r));
         }
@@ -182,7 +182,7 @@ public partial class Planete
         {
             float rl = Entre(r, 5.5f, 11f); var p = Polaire(Entre(r, 0, 6.28f), Entre(r, 24, 185)); var d = c.Plan.De(p);
             if (Sentier(d) < rl * 1.35f + 6f || Coeur(c.Plan, p, rl * 1.5f, Zone.Feu) < 0.75f || ProcheLave(c, d) < rl + 16f || c.Volcans.Any(o => o.Plan.Vers(d).Length() < o.R * 1.05f + rl)) continue;
-            var l = new Nappe { Plan = new Plan(d, Rayon), Rayon = rl, Creux = 0.9f, Graine = r.Next(1000), Lave = true }; l.Niveau = Rivage(l, 0.45f);
+            var l = new Nappe { Plan = new Plan(d, Rayon), Rayon = rl, Creux = 0.6f, Graine = r.Next(1000), Lave = true }; l.Niveau = Rivage(l, 0.45f);
             if (l.Niveau < 0.9f) continue;
             c.Nappes.Add(l); k++;
         }
@@ -236,7 +236,7 @@ public partial class Planete
         {
             var p = Polaire(Entre(r, 0, 6.28f), k < 3 ? Entre(r, 14, 70) : Entre(r, 20, 180)); var d = c.Plan.De(p);
             if (Sentier(d) < 8f || Coeur(c.Plan, p, 8, Zone.Soufre) < 0.75f || c.Geysers.Any(o => o.Dir.DistanceTo(d) * Rayon < 24f) || c.Nappes.Any(o => o.Ecart(o.Plan.Vers(d)) < 9f) || SocleSeul(d) < 0.9f) continue;
-            float per = Entre(r, 15, 27); c.Geysers.Add(new Geyser { Dir = d, Haut = Entre(r, 9, 17), Periode = per, Duree = Entre(r, 3.6f, 5.2f), Phase = Entre(r, 0, per) }); k++;
+            float per = Entre(r, 15, 27); c.Geysers.Add(new Geyser { Dir = d, Haut = Entre(r, 12, 21), Periode = per, Duree = Entre(r, 3.6f, 5.2f), Phase = Entre(r, 0, per) }); k++;
         }
         foreach (var g in c.Geysers) g.Altitude = SocleSeul(g.Dir) + 1.35f;
         for (int k = 0, e = 0; k < 8 && e < 60; e++)
@@ -316,9 +316,9 @@ public partial class Planete
             foreach (var n in c.Nappes) { float q = n.Ecart(n.Plan.Vers(d)); if (q < 9f) h = Mathf.Max(h, Mathf.Lerp(h, n.Niveau + (n.Lave ? 0.6f : 0.2f), Bruit.Lisse(9f, 3.4f, q))); }
             foreach (var l in c.Coulees) { float q = l.Ecart(l.Plan.Vers(d), out float s); if (q < 8f) h = Mathf.Max(h, Mathf.Lerp(h, s + 0.6f, Bruit.Lisse(8f, 3.2f, q))); }
             float haut = h;
-            foreach (var n in c.Nappes) { float q = n.Ecart(n.Plan.Vers(d)); if (q < 1.3f) h = Mathf.Min(h, Mathf.Lerp(haut, n.Niveau - n.Creux, Bruit.Lisse(1.3f, -2.2f, q))); }
+            foreach (var n in c.Nappes) { float q = n.Ecart(n.Plan.Vers(d)); if (q < 2.4f) h = Mathf.Min(h, Mathf.Lerp(haut, n.Niveau - n.Creux, Bruit.Lisse(2.4f, -1.2f, q))); }
             // Là où un sentier traverse, la croûte refroidie fait un pont.
-            foreach (var l in c.Coulees) { float q = l.Ecart(l.Plan.Vers(d), out float s); if (q < 1.3f) h = Mathf.Min(h, Mathf.Lerp(haut, s - 0.9f, Bruit.Lisse(1.3f, -2.0f, q) * Bruit.Lisse(3.2f, 6.2f, sentier))); }
+            foreach (var l in c.Coulees) { float q = l.Ecart(l.Plan.Vers(d), out float s); if (q < 2.4f) h = Mathf.Min(h, Mathf.Lerp(haut, s - 0.6f, Bruit.Lisse(2.4f, -1.0f, q) * Bruit.Lisse(3.2f, 6.2f, sentier))); }
         }
         return h;
     }
@@ -360,8 +360,8 @@ public partial class Planete
         foreach (var c in Contrees)
         {
             if (!c.Proche(d)) continue;
-            foreach (var n in c.Nappes) if (n.Ecart(n.Plan.Vers(d)) < 1.3f && n.Niveau > niveau) { niveau = n.Niveau; lave = n.Lave; }
-            foreach (var l in c.Coulees) if (l.Ecart(l.Plan.Vers(d), out float s) < 1.3f && s > niveau) { niveau = s; lave = true; }
+            foreach (var n in c.Nappes) if (n.Ecart(n.Plan.Vers(d)) < 0.6f && n.Niveau > niveau) { niveau = n.Niveau; lave = n.Lave; }
+            foreach (var l in c.Coulees) if (l.Ecart(l.Plan.Vers(d), out float s) < 0.6f && s > niveau) { niveau = s; lave = true; }
         }
         return niveau > -90f && Altitude(d) < niveau - 0.04f;
     }
@@ -377,7 +377,7 @@ public partial class Planete
 
     // ---------- Couleurs ----------
 
-    static readonly Color Suie = new(0.052f, 0.046f, 0.046f), Oxyde = new(0.27f, 0.125f, 0.085f), Rouille = new(0.42f, 0.20f, 0.09f), Ocre = new(0.76f, 0.45f, 0.13f), Jaune = new(0.82f, 0.71f, 0.28f), Sinter = new(0.84f, 0.82f, 0.74f);
+    static readonly Color Suie = new(0.052f, 0.046f, 0.046f), Oxyde = new(0.27f, 0.125f, 0.085f), Rouille = new(0.42f, 0.20f, 0.09f), Ocre = new(0.66f, 0.39f, 0.15f), Jaune = new(0.74f, 0.65f, 0.31f), Sinter = new(0.84f, 0.82f, 0.74f);
 
     /// <summary>Teintes dues aux volcans, à la lave et aux eaux chaudes.</summary>
     Color CouleurSpeciale(Color col, Vector3 d, float n1)

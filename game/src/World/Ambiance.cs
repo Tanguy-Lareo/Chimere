@@ -89,8 +89,8 @@ public partial class Ambiance : Node3D
     {
         if (force < 0.002f && _eclair < 0.002f) return;
         _eclair = force; var c = _climat; var froid = new Color(0.74f, 0.83f, 1f);
-        Env.AmbientLightEnergy = c.ForceAmbiante * (1 + 1.6f * force); Env.AmbientLightColor = c.Ambiante.Lerp(froid, 0.7f * force);
-        Soleil.LightEnergy = c.ForceSoleil * (1 + 0.8f * force); Env.FogLightColor = c.Brume.Lerp(froid, 0.42f * force);
+        Env.AmbientLightEnergy = c.ForceAmbiante * (1 + 0.8f * force); Env.AmbientLightColor = c.Ambiante.Lerp(froid, 0.7f * force);
+        Soleil.LightEnergy = c.ForceSoleil * (1 + 0.8f * force); Env.FogLightColor = c.Brume.Lerp(froid, 0.24f * force);
         RenderingServer.GlobalShaderParameterSet("eclair", new Vector4(dir.X, dir.Y, dir.Z, force));
     }
 

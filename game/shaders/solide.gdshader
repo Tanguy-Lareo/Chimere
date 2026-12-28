@@ -35,5 +35,11 @@ void fragment() {
 		float v = abs(bruit3(ici * 0.40) - 0.5);
 		float large = smoothstep(0.48, 0.66, bruit3(ici * 0.085 + 3.0));
 		EMISSION += (vec3(0.05, 0.34, 0.62) * smoothstep(0.018, 0.0, v) + vec3(0.010, 0.05, 0.12) * smoothstep(0.10, 0.0, v)) * large * UV.y;
+		// Dalles vitrifiées : le ciel et l'aurore s'y reflètent.
+		vec3 vm = -(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+		vec3 rm = reflect(vm, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
+		rm.y = abs(rm.y) + 0.02;
+		SPECULAR *= mix(1.0, 0.2, UV.y);
+		EMISSION += ciel(normalize(rm), 2) * (0.03 + 0.42 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0)) * UV.y;
 	}
 }

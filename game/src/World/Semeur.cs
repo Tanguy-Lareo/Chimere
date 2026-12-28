@@ -29,7 +29,7 @@ public class Catalogue
 {
     public readonly List<Modele> Tous = new();
     public int[] Morts, Chenes, Fruitiers, Acacias, Baobabs, Geants, Palmiers, PalmiersJungle, Sapins, Cactus, Champignons, ChampisMoyens, Rochers, Cailloux, Mesas, MesasPetites, Pics, Basaltes,
-        Cristaux, Termitieres, Coriaces, Carcasses, Cranes, Fougeres, GrandesFeuilles, Buissons, BuissonsSecs, Fleurs, Epis, FleursHautes, Nenuphars, Calcines, Bombes, BasaltesNoirs, Cheminees, Croutes, Blanchis, GrandsCristaux, CristauxMoyens, ArbresCristal, Eclats, Fendus, Paratonnerres, Fulgurites, Coraux, Bouquets, Herbe, HerbeLoin, HerbeHaute, Roseaux;
+        Cristaux, Termitieres, Coriaces, CoriacesSombres, Carcasses, Cranes, Fougeres, GrandesFeuilles, Buissons, BuissonsSecs, Fleurs, Epis, FleursHautes, Nenuphars, Calcines, Bombes, BasaltesNoirs, Cheminees, Croutes, Blanchis, GrandsCristaux, CristauxMoyens, ArbresCristal, Eclats, Fendus, Paratonnerres, Fulgurites, Coraux, Bouquets, Herbe, HerbeLoin, HerbeHaute, Roseaux;
     public Mesh Fruit;
     public Material Solide, Feuillage, Lueur;
 
@@ -76,6 +76,8 @@ public class Catalogue
         Carcasses = Ajoute(3, i => Dur(Modeles.Carcasse(1 + i, 0.8f + i * 0.4f), 200f));
         Cranes = Ajoute(3, i => Dur(Modeles.Crane(20 + i), 90f));
         Coriaces = Ajoute(3, i => Dur(Modeles.PlanteCoriace(70 + i), 130f));
+        // Variété des pays hostiles : feuilles presque noires, pointes rousses.
+        CoriacesSombres = Ajoute(3, i => { var f = Modeles.PlanteCoriace(170 + i); for (int k = 0; k < f.C.Count; k++) { float l = f.C[k].Luminance; f.C[k] = new Color(0.10f, 0.075f, 0.07f).Lerp(new Color(0.46f, 0.22f, 0.12f), Mathf.Clamp(l * 1.3f, 0, 1)) with { A = f.C[k].A }; } return Dur(f, 130f); });
 
         Fougeres = Ajoute(3, i => Vert(Modeles.Fougere(20 + i, new Color(0.26f, 0.46f, 0.15f)), 85f, false));
         GrandesFeuilles = Ajoute(3, i => Vert(Modeles.GrandesFeuilles(30 + i, new Color(0.27f, 0.50f, 0.16f)), 115f));
@@ -93,7 +95,7 @@ public class Catalogue
         Cheminees = Ajoute(5, i => De(Modeles.Cheminee(760 + i, 1.5f + i * 0.65f), 260f));
         Croutes = Ajoute(4, i => Dur(Modeles.Croute(780 + i), 90f, false));
         Blanchis = Ajoute(4, i => { var a = Modeles.Arbre(800 + i * 13, 6.5f + i * 1.1f, 0.30f + 0.05f * i, 0.1f, new Color(0.62f, 0.57f, 0.47f)); return new Modele { Bois = a.Bois, RayonTronc = a.RayonTronc, HauteurTronc = a.HauteurTronc }; });
-        Color[] cc = { new(0.34f, 0.70f, 0.96f), new(0.58f, 0.42f, 0.96f), new(0.30f, 0.86f, 0.90f), new(0.46f, 0.52f, 0.98f), new(0.72f, 0.40f, 0.90f), new(0.36f, 0.62f, 0.98f) }, cs = { new(0.62f, 0.44f, 0.98f), new(0.36f, 0.80f, 0.96f), new(0.50f, 0.56f, 0.98f), new(0.95f, 0.46f, 0.78f), new(0.40f, 0.66f, 0.98f), new(0.30f, 0.90f, 0.86f) };
+        Color[] cc = { new(0.26f, 0.55f, 0.80f), new(0.42f, 0.32f, 0.76f), new(0.22f, 0.68f, 0.72f), new(0.32f, 0.39f, 0.80f), new(0.50f, 0.30f, 0.68f), new(0.27f, 0.49f, 0.80f) }, cs = { new(0.46f, 0.33f, 0.78f), new(0.28f, 0.64f, 0.78f), new(0.37f, 0.42f, 0.80f), new(0.70f, 0.34f, 0.60f), new(0.30f, 0.52f, 0.80f), new(0.22f, 0.72f, 0.68f) };
         GrandsCristaux = Ajoute(6, i => { var m = De(Modeles.GrandCristal(820 + i, 7f + i * 2.0f, cc[i], cs[i]), 420f); m.Eclat = cristal; m.Foyer = cc[i]; return m; });
         CristauxMoyens = Ajoute(6, i => { var m = De(Modeles.GrandCristal(840 + i, 1.5f + i * 0.55f, cc[(i + 3) % 6], cs[(i + 3) % 6]), 230f); m.Eclat = cristal; return m; });
         ArbresCristal = Ajoute(6, i => { var m = De(Modeles.ArbreCristal(860 + i, 6f + i * 1.0f, cc[(i + 1) % 6], cs[(i + 1) % 6]), 330f); m.Eclat = cristal; return m; });
@@ -347,7 +349,7 @@ public class Semeur
         for (int i = 0; i < 3; i++)
         {
             var d = Point(out int k); var w = _ch.Poids(k); bool grand = i == 0; int q = Un(grand ? _c.Carcasses : _c.Cranes);
-            if (A(0, 1) > (w[2] * 0.6f + w[1] * 0.15f + w[5] * 0.25f + 0.22f * (w[(int)Zone.Feu] + w[(int)Zone.Soufre] + w[(int)Zone.Foudre])) * (grand ? 0.5f : 1f) || _ch.Alt[k] < 0.3f || !Libre(Sol(d), 2.5f)) continue;
+            if (A(0, 1) > (w[2] * 0.6f + w[1] * 0.15f + w[5] * 0.25f + 0.18f * (w[(int)Zone.Soufre] + w[(int)Zone.Foudre])) * (grand ? 0.5f : 1f) || _ch.Alt[k] < 0.3f || !Libre(Sol(d), 2.5f)) continue;
             var o = Sol(d); _s.Ajoute(q, new Transform3D(Tourne(_p.Normale(o, 1.5f), A(0, Mathf.Tau)), o - d * (grand ? 0.3f : 0.05f)), Colors.White); _s.Occupe.Add((o, 1.8f));
         }
         // Brume basse des pays humides.
@@ -372,7 +374,7 @@ public class Semeur
         Arbres(Zone.Soufre, 9, _c.Cheminees, 0.7f, 1.35f, 4.2f, 0.7f, 30f, 0.8f, 0.45f);
         Arbres(Zone.Soufre, 4, _c.Blanchis, 0.7f, 1.1f, 6f, 0.8f, 30f, 0.86f, 0.5f);
         // Le bois de cristal change de couleur par grandes nappes.
-        Color Nappe(Vector3 d) { float t = Bruit.Lisse(-0.28f, 0.28f, Bruit.Perlin(d * _p.Rayon / 58f, 91)); return new Color(0.62f, 1.06f, 1.02f).Lerp(new Color(1.18f, 0.74f, 1.04f), t); }
+        Color Nappe(Vector3 d) { float t = Bruit.Lisse(-0.28f, 0.28f, Bruit.Perlin(d * _p.Rayon / 58f, 91)); return new Color(0.62f, 1.04f, 1.0f).Lerp(new Color(1.06f, 0.72f, 1.0f), t); }
         Arbres(Zone.Cristal, 5, _c.GrandsCristaux, 0.75f, 1.35f, 8.5f, 0.6f, 40f, 0.74f, 0f, false, Nappe);
         Arbres(Zone.Cristal, 14, _c.ArbresCristal, 0.75f, 1.3f, 5.2f, 0.6f, 40f, 0.74f, 0.35f, false, Nappe);
         Arbres(Zone.Cristal, 18, _c.CristauxMoyens, 0.6f, 1.3f, 3f, 0.4f, 40f, 0.68f, 0.3f, false, Nappe);
@@ -414,8 +416,8 @@ public class Semeur
         // Plantes coriaces, comestibles : au désert et en savane.
         for (int i = 0; i < 9; i++)
         {
-            var d = Point(out int k); int q = Un(_c.Coriaces); float e = A(0.8f, 1.5f), tour = A(0, Mathf.Tau);
-            if (A(0, 1) > W(k, D) * 0.8f + W(k, S) * 0.35f + 0.22f * (W(k, (int)Zone.Feu) + W(k, (int)Zone.Foudre) + W(k, (int)Zone.Soufre)) || _ch.Alt[k] < 1f || !Libre(Sol(d), 2.2f)) continue;
+            var d = Point(out int k); float hostile = W(k, (int)Zone.Feu) + W(k, (int)Zone.Foudre) + W(k, (int)Zone.Soufre); int q = Un(hostile > 0.4f ? _c.CoriacesSombres : _c.Coriaces); float e = A(0.8f, 1.5f), tour = A(0, Mathf.Tau);
+            if (A(0, 1) > W(k, D) * 0.8f + W(k, S) * 0.35f + 0.18f * hostile || _ch.Alt[k] < 1f || !Libre(Sol(d), 2.2f)) continue;
             var o = Sol(d); _s.Vivres.Add(("plante_coriace", new Transform3D(Tourne(d, tour) * Basis.FromScale(Vector3.One * e), o - d * 0.03f), q)); _s.Occupe.Add((o, 0.8f));
         }
         Lots(_c.Fougeres, 260, 0.7f, 1.5f, 1, 0.5f, k => (W(k, J) + 0.5f * W(k, B)) * Sec(k));

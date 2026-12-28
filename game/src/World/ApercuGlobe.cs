@@ -129,7 +129,7 @@ public partial class ApercuGlobe : Node3D
             int reg = p.Poids(d, w, out _); int z = 0; for (int j = 1; j < w.Length; j++) if (w[j] > w[z]) z = j;
             var (m, part, haut) = jeux[(Zone)z]; double tir = r.NextDouble(), ech = 0.75 + 0.5 * r.NextDouble(), tour = r.NextDouble() * 6.28;
             float h = p.Hauteur(d); if (tir > part || w[z] < 0.6f || h < 0.8f || h > 26f || (connues != null && !connues.Contains(reg))) continue;
-            var mo = m[r.Next(m.Length)]; float hm = 1f; foreach (var v in mo.Bois.V) hm = Mathf.Max(hm, v.Y); foreach (var v in mo.Feuilles.V) hm = Mathf.Max(hm, v.Y);
+            var mo = m[r.Next(m.Length)]; float hm = 1f; foreach (var v in mo.Bois.V) hm = Mathf.Max(hm, v.Y); foreach (var v in mo.Feuilles.V) hm = Mathf.Max(hm, v.Y); if (Biomes.Special((Zone)z)) foreach (var v in mo.Lueur.V) hm = Mathf.Max(hm, v.Y);
             float s = haut * (float)ech / hm * 0.0085f;
             var t = new Transform3D(Planete.Base(d) * new Basis(Vector3.Up, (float)tour) * Basis.FromScale(Vector3.One * s), d * (1 + Accent(h, p.Rayon) - 0.002f));
             bois.Ajoute(mo.Bois, t); feuilles.Ajoute(mo.Feuilles, t); (Biomes.Special((Zone)z) ? lueurs : feuilles).Ajoute(mo.Lueur, t);

@@ -31,10 +31,10 @@ void fragment() {
 	float eveil = smoothstep(11.0, 2.5, length(monde - joueur));
 	float souffle = 0.86 + 0.14 * sin(TIME * 0.8 + (NODE_POSITION_WORLD.x + defile.x) * 0.23 + (NODE_POSITION_WORLD.z + defile.y) * 0.19);
 	ALBEDO = c * 0.30;
-	ROUGHNESS = 0.10;
-	SPECULAR = 0.75;
+	ROUGHNESS = 0.32;
+	SPECULAR = 0.45;
 	METALLIC = 0.0;
-	EMISSION = fond * mix(vec3(0.75), teint, 0.75) * (0.34 + 0.30 * face)
-		+ c * (0.10 + (0.55 + 0.75 * eveil) * lum * lum * souffle + (0.55 + 0.6 * eveil) * veine * lum)
-		+ mix(c, vec3(0.75, 0.88, 1.0), 0.35) * bord * (0.30 + 0.25 * eveil);
+	EMISSION = fond * mix(vec3(0.75), teint, 0.75) * (0.26 + 0.24 * face)
+		+ c * (0.05 + (0.38 + 0.42 * eveil) * lum * lum * souffle + (0.32 + 0.45 * eveil) * veine * lum)
+		+ mix(c, vec3(0.75, 0.88, 1.0), 0.35) * bord * (0.24 + 0.14 * eveil);
 }
