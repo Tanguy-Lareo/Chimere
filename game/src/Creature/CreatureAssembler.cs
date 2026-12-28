@@ -808,7 +808,7 @@ public static class CreatureAssembler
                 box = box == null ? b : box.Value.Merge(b);
             }
             if (box is not { } bb) continue;
-            float w = def.Weight * Mathf.Pow(c.Blueprint.ScaleOf(slot), 3);
+            float w = def.Weight * CreatureStats.Masse(c.Blueprint.ScaleOf(slot));
             mass += w; sum += w * bb.GetCenter().Z;
         }
         return mass > 0 ? sum / mass : 0f;

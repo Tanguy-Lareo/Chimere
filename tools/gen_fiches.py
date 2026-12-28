@@ -73,7 +73,10 @@ NAMES = {
     ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
 }
 TYPE_OF = {"cornes": "oreilles", "yeux2": "yeux", "yeux3": "yeux"}     # cornes et bois d'un animal : pièce du slot « oreilles », catégorie « corne »
-SCALE = {"cornes": (0.5, 2.0), "yeux": (0.6, 3.0), "yeux2": (0.6, 3.0), "yeux3": (0.6, 3.0), "oreilles": (0.6, 2.5), "accessoires": (0.5, 2.5)}
+# Bornes de la molette, volontairement larges : le joueur gonfle ou réduit chaque pièce comme il l'entend.
+SCALE = {"corps": (0.5, 2.0), "cou": (0.4, 2.5), "tete": (0.4, 3.0), "bouche": (0.5, 2.0), "avant": (0.5, 2.0), "arriere": (0.5, 2.0),
+         "queue": (0.4, 2.5), "dos": (0.4, 2.5), "cornes": (0.3, 3.0), "yeux": (0.4, 3.5), "yeux2": (0.4, 3.5), "yeux3": (0.4, 3.5),
+         "oreilles": (0.4, 3.0), "accessoires": (0.3, 3.0)}
 
 # animal -> type -> (poids kg, stats, capacités, extra)
 P = {

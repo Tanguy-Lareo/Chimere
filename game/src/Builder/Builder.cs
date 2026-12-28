@@ -150,7 +150,14 @@ public partial class Builder : Node3D
         Change("echelle:" + Selected, () => entry.Scale = scale);
     }
 
-    public void NudgeScale(int steps) => SetScale(Blueprint.ScaleOf(Selected) + steps * ScaleStep);
+    public void NudgeScale(int steps) => Cran(steps);
+
+    /// <summary>Un cran de molette : 7 % de la taille actuelle, pour gonfler ou réduire aussi vite à toutes les échelles.</summary>
+    void Cran(int steps)
+    {
+        float s = Blueprint.ScaleOf(Selected);
+        SetScale(s + Mathf.Sign(steps) * Mathf.Max(ScaleStep, Mathf.Snapped(s * 0.07f, ScaleStep)) * Mathf.Abs(steps));
+    }
 
     public void SetTint(float h, float s, float v)
     {
