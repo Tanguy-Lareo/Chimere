@@ -69,6 +69,22 @@ varan et dragon, `ecaille` couchée, `epais` faible ; bison, deux règles (bosse
   Le jeu protège du congé du cou tout ce qui est devant la charnière.
 - Les dents dépassent quand la gueule s'ouvre, pas quand elle est fermée.
 
+### Cornes, bois, sabots, oreilles (ajouts du cerf, du bouquetin et du bison)
+
+- Une corne est une pièce à part (type `cornes`, fiche de catégorie « corne », slot « oreilles »). On la dessine en place sur
+  l'animal, puis `Animal.cornes(...)` la ramène à son origine et affiche `siege=(…)` : le recopier dans `gen_fiches.py` à chaque
+  export qui le change. L'animal pur reçoit ses cornes en plus de ses oreilles.
+- Relevé en volume : la corne proche et la corne lointaine donnent deux vues du même point. À azimut -50°, le décalage à l'écran
+  vaut 0,77 × (vers l'avant) + 0,64 × (vers la gauche) : la différence donne l'écart latéral, la moyenne donne l'avancée.
+- `boudin` (corne, bois), `sabot`, `feuille` (oreille), `oeil_amande` (`fente=True` : pupille de chèvre), forme `"lame"`
+  (longues mèches à racine effilée : fraise, cape, barbe).
+- Naseau : le peindre avec `coupe` sur la truffe. Creusé, il se lit comme un trou ou un croc.
+- Ventre, bande du flanc : couleurs du tronc seul. Reprises par les cuisses, elles font des éclats sur les pattes.
+  Pour une limite nette sur de grandes facettes, donner un `fin` (0,03 à 0,05 m).
+- Garder un pli à la patte et une longueur suffisante : trop droite, le pied s'enfonce dans les bosses au banc.
+  Dans la planche, une `pose` trop écartée fait s'accroupir tout le corps.
+- Le haut de l'épaule (`Upper`) ne doit pas monter jusqu'à la ligne du dos : il la perce au galop.
+
 ## 6. Enregistrer l'animal
 
 1. `tools/blender/<animal>.py` avec `pieces()` et `animal(seulement)`.
