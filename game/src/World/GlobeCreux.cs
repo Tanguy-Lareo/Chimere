@@ -12,7 +12,7 @@ namespace Chimere.World;
 /// </summary>
 public partial class Globe
 {
-    const float PorteeCreux = 128f, PorteeBouche = 330f;
+    const float PorteeCreux = 240f, PorteeBouche = 330f;
     class Troncon { public int I, J; public bool Bouche, EnCours, Pret; public MeshInstance3D Roche, Terre; public StaticBody3D Corps; public Vector2 Milieu; }
     class Antre { public Massif M; public Entrailles E; public bool EnCours; public List<Troncon> T = new(); public Dictionary<Entree, MeshInstance3D> Rideaux = new(); }
     List<Antre> _antres; int _taille; Material _creux;
@@ -48,7 +48,7 @@ public partial class Globe
             var q = a.M.Plan.Vers(haut);
             // Du dehors, on voit un peu de la galerie par la bouche la plus proche ; de loin, un rideau noir suffit.
             var pres = a.M.Entrees.MinBy(e => e.P.DistanceTo(q)); var seuil = pres.G.P[Mathf.Min(pres.Fleur + 4, pres.G.P.Count - 1)]; float porte = pres.P.DistanceTo(q);
-            foreach (var e in a.M.Entrees) { if (!a.Rideaux.TryGetValue(e, out var ri)) a.Rideaux[e] = ri = Rideau(a.M, e); ri.Visible = !dessous && (e != pres || porte > 88f); }
+            foreach (var e in a.M.Entrees) { if (!a.Rideaux.TryGetValue(e, out var ri)) a.Rideaux[e] = ri = Rideau(a.M, e); ri.Visible = !dessous && (e != pres || porte > 45f); }
             if (tout)
             {
                 var l = a.T.Where(t => !t.Pret && !t.EnCours && Voulu(t, q)).ToArray(); var faits = new Entrailles.Piece[l.Length];
@@ -60,7 +60,7 @@ public partial class Globe
                 {
                     if (!Voulu(t, q, 1.15f)) { Retire(t); continue; }
                     // Du dehors, on ne montre que les bouches ; du dedans, ce qui est à portée de vue.
-                    bool vu = t.Roche != null && (dessous ? q.DistanceTo(t.Milieu) < 124f : t.Bouche || porte < 95f && seuil.DistanceTo(t.Milieu) < 64f); if (t.Roche != null && t.Roche.Visible != vu) t.Roche.Visible = vu;
+                    bool vu = t.Roche != null && (dessous || t.Bouche || porte < 45f || porte < 95f && seuil.DistanceTo(t.Milieu) < 64f); if (t.Roche != null && t.Roche.Visible != vu) t.Roche.Visible = vu;
                     if (t.Terre != null) { var om = Ombre(q.DistanceTo(t.Milieu) < 130f); if (t.Terre.CastShadow != om) t.Terre.CastShadow = om; }
                     continue;
                 }

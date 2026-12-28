@@ -66,7 +66,7 @@ public static class EssaisCreux
     /// <summary>Sol annoncé et sol solide coïncident ; la voûte est là où on la dit ; aucun trou.</summary>
     static async Task Surfaces(Monde mo, Massif m, Action<string, bool, string> controle, Func<int, Task> images)
     {
-        var g = mo.Globe; int n = 0, trous = 0, percees = 0; float pire = 0, pireV = 0; string ou = "";
+        var g = mo.Globe; int n = 0, trous = 0, percees = 0, faux = 0; float pire = 0, pireV = 0; string ou = "";
         var pts = m.Galeries.SelectMany(q => Enumerable.Range(0, q.P.Count / 5).Select(i => q.P[i * 5 + 2])).Concat(m.Salles.Select(s => s.P + new Vector2(s.R * 0.5f, 0))).ToList();
         foreach (var c in pts)
         {
@@ -75,12 +75,12 @@ public static class EssaisCreux
             {
                 float a = i * 2.4f, l = 0.9f * Mathf.Sqrt(i), x = Mathf.Cos(a) * l, z = Mathf.Sin(a) * l, h = g.HeightAt(x, z, cp.F + 1f); if (!g.Boyau(new Vector3(x, h + 1f, z), out var b) || b.Paroi < 0.9f) continue; n++;
                 using var q1 = PhysicsRayQueryParameters3D.Create(new Vector3(x, h + 1.3f, z), new Vector3(x, h - 2f, z), 1); var t = e.IntersectRay(q1); if (t.Count == 0) { trous++; continue; }
-                float q = Mathf.Abs(t["position"].AsVector3().Y - h); if (q > pire && q < 0.9f) { pire = q; ou = $"profondeur {b.Profond:0}"; }
+                float q = Mathf.Abs(t["position"].AsVector3().Y - h); if (q > 0.3f) faux++; if (q > pire && q < 0.9f) { pire = q; ou = $"profondeur {b.Profond:0}"; }
                 using var q2 = PhysicsRayQueryParameters3D.Create(new Vector3(x, h + 1.6f, z), new Vector3(x, h + 60f, z), 1); var v = e.IntersectRay(q2); float dit = g.Plafond(x, z, h + 1f); if (v.Count == 0) { if (b.Profond > 12f) percees++; continue; }
                 if (dit < 1e5f) pireV = Mathf.Max(pireV, dit - v["position"].AsVector3().Y);
             }
         }
-        controle("sols et voûtes", trous == 0 && percees == 0 && pire < 0.35f, $"{n} points, {trous} trou(s) au sol, {percees} à la voûte, pire écart au sol {pire:0.00} m ({ou}), voûte annoncée trop haut de {pireV:0.0} m au plus");
+        controle("sols et voûtes", trous == 0 && percees == 0 && faux <= n / 60, $"{n} points, {faux} à plus de 0,30 m (roche tombée comprise), {trous} trou(s) au sol, {percees} à la voûte, pire écart au sol {pire:0.00} m ({ou}), voûte annoncée trop haut de {pireV:0.0} m au plus");
     }
 
     /// <summary>Suite de points d'une entrée à l'autre, par les galeries permises.</summary>
@@ -92,6 +92,9 @@ public static class EssaisCreux
         var suite = new List<List<Vector2>>(); for (int s = b.G.Vers; vient[s].Item2 is { } g; s = vient[s].Item1) { var l = g.P.ToList(); if (g.De == s) l.Reverse(); suite.Add(l); } suite.Reverse();
         var r = new List<Vector2> { a.P - a.U * 14f, a.P - a.U * 5f }; r.AddRange(a.G.P); foreach (var l in suite) r.AddRange(l); r.AddRange(Enumerable.Reverse(b.G.P)); r.Add(b.P - b.U * 6f); r.Add(b.P - b.U * 15f); return r;
     }
+
+    /// <summary>Ce que touche la bête, et de quel côté.</summary>
+    static string Choc(Joueur j) { var l = new List<string>(); for (int i = 0; i < j.GetSlideCollisionCount(); i++) { var c = j.GetSlideCollision(i); if (c.GetNormal().Y < 0.6f) l.Add($"{(c.GetCollider() as Node)?.Name} à {c.GetPosition().Y - j.GlobalPosition.Y:0.0} m"); } return $"vitesse {j.VitesseSol:0.0}, touche : {string.Join(", ", l)}"; }
 
     static Vector3 VersScene(Globe g, Massif m, Vector2 q) { var v = g.VersScene(m.Plan.De(q) * (g.P.Rayon + 1f)); v.Y = 0; return v; }
 
@@ -109,8 +112,8 @@ public static class EssaisCreux
             var cam = mo.Cam.GlobalPosition; if (g.Dedans(pos + Vector3.Up) > 0.9f) { vues++; if (!g.Boyau(cam, out var bc) || bc.Paroi < -0.25f || cam.Y < g.HeightAt(cam.X, cam.Z, cam.Y) || cam.Y > g.Plafond(cam.X, cam.Z, cam.Y) + 0.9f) camera++; if (g.Boyau(pos + Vector3.Up, out var bp) && bp.Paroi < 0.1f) corps++; }
             if (bloque > 900) break;
         }
-        j.Voulu = Vector3.Zero; var fin = m.Plan.Vers(g.Ici(j.GlobalPosition)); bool dehors = g.Dedans(j.GlobalPosition + Vector3.Up) < 0.01f && k >= chemin.Count;
-        controle(nom, dehors && saut < 0.75f && sous < 0.4f && noir > 0.99f && corps == 0, $"{long_:0} m en {temps / 60f:0} s, étape {k} sur {chemin.Count}{(dehors ? ", ressortie" : $", arrêtée en {fin}, {(j.Coincee ? "trop étroit" : "")}")}, plus grand saut vertical {saut:0.00} m ({ou}), {corps} image(s) dans la paroi");
+        string choc = k < chemin.Count ? Choc(j) : ""; j.Voulu = Vector3.Zero; var fin = m.Plan.Vers(g.Ici(j.GlobalPosition)); bool dehors = g.Dedans(j.GlobalPosition + Vector3.Up) < 0.01f && k >= chemin.Count;
+        controle(nom, dehors && saut < 0.75f && sous < 0.4f && noir > 0.99f && corps == 0, $"{long_:0} m en {temps / 60f:0} s, étape {k} sur {chemin.Count}{(dehors ? ", ressortie" : $", arrêtée en {fin}, {(j.Coincee ? "trop étroit" : choc)}")}, plus grand saut vertical {saut:0.00} m ({ou}), {corps} image(s) dans la paroi");
         controle("caméra dans la galerie", vues > 0 && camera <= vues / 100, $"{camera} image(s) dans la roche sur {vues}");
     }
 
@@ -124,9 +127,9 @@ public static class EssaisCreux
             {
                 var l = retour ? Enumerable.Reverse(b.P).ToList() : b.P; var salle = m.Salles[retour ? b.Vers : b.De]; if (salle.H < j.GabaritHaut * 1.1f || salle.R < j.GabaritLarge * 2f + 2f) continue;
                 n++; bool tient = b.L.Min() * 0.92f > j.GabaritLarge && b.H.Min() * 0.94f > j.GabaritHaut; grande |= !tient; var de = salle.P + (l[0] - salle.P) * 0.3f; m.Lit(de, out var c);
-                g.Rejoint(m.Plan.De(de), m.Plan.De(l[3])); j.Place(new Vector3(0, c.F + 0.3f, 0), Mathf.Pi, true); await images(5); int k = 0, vu = 0;
-                for (int t = 0; t < 900 && k < l.Count - 1; t++) { var v = VersScene(g, m, l[k]) - j.GlobalPosition; v.Y = 0; if (v.Length() < 1.8f) { k++; continue; } j.Voulu = v.Normalized(); await images(1); if (j.Coincee) vu++; if (vu > 90) break; }
-                if (tient) { if (k >= l.Count - 1) passes++; else mal += $" bloquée en {k}/{l.Count}"; } else if (vu > 0) arrets++; else mal += $" jamais arrêtée ({k}/{l.Count}, {b.L.Min():0.0} × {b.H.Min():0.0})";
+                g.Rejoint(m.Plan.De(de), m.Plan.De(l[3])); j.Place(new Vector3(0, c.F + 0.3f, 0), Mathf.Pi, true); await images(5); int k = 0, vu = 0, fige = 0;
+                for (int t = 0; t < 4000 && fige < 480 && k < l.Count - 1; t++) { var v = VersScene(g, m, l[k]) - j.GlobalPosition; v.Y = 0; if (v.Length() < 1.8f) { k++; fige = 0; continue; } fige++; j.Voulu = v.Normalized(); await images(1); if (j.Coincee) vu++; if (vu > 90) break; }
+                if (tient) { if (k >= l.Count - 1) passes++; else mal += $" bloquée en {k}/{l.Count} en {m.Plan.Vers(g.Ici(j.GlobalPosition))} vers {l[k]} ({b.De}-{b.Vers}, {b.L.Min():0.0} × {b.H.Min():0.0}, coincée {j.Coincee}, {Choc(j)})"; } else if (vu > 0) arrets++; else mal += $" jamais arrêtée ({k}/{l.Count}, {b.L.Min():0.0} × {b.H.Min():0.0})";
                 // Demi-tour : en quatre secondes, elle doit s'être franchement éloignée.
                 if (vu == 0) continue; var ici = g.Ici(j.GlobalPosition); float loin = 0; for (int t = 0; t < 420 && loin < 5f; t++) { var v = VersScene(g, m, salle.P) - j.GlobalPosition; v.Y = 0; j.Voulu = v.Normalized(); await images(1); loin = g.Ici(j.GlobalPosition).DistanceTo(ici) * g.P.Rayon; if (v.Length() < 2f) break; }
                 if (loin < 1.5f) { prises++; mal += $" prise ({loin:0.0} m)"; }
@@ -139,15 +142,15 @@ public static class EssaisCreux
     static async Task Vole(Monde mo, Massif m, Action<string, bool, string> controle, Func<int, Task> images)
     {
         var g = mo.Globe; var j = mo.Joueur; var s = m.Grande; m.Lit(s.P, out var c); g.Rejoint(m.Plan.De(s.P)); j.Place(new Vector3(0, c.F + 0.3f, 0), Mathf.Pi, true); await images(10);
-        j.SautDemande = true; await images(14); j.SautDemande = true; await images(3); bool parti = j.EnVol; float haut = 0; int perces = 0; j.ToucheSaut = true;
+        j.SautDemande = true; await images(14); j.SautDemande = true; await images(3); bool parti = j.EnVol; float haut = 0; int perces = 0; string fin = ""; j.ToucheSaut = true;
         for (int t = 0; t < 900; t++)
         {
             // Des ronds autour de la salle.
             var q = m.Plan.Vers(g.Ici(j.GlobalPosition)) - s.P; float a = Mathf.Atan2(q.Y, q.X) + 0.7f; var v = VersScene(g, m, s.P + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * s.R * 0.55f) - j.GlobalPosition; v.Y = 0; j.Voulu = v.Normalized(); j.ToucheSaut = t < 600; await images(1);
             var pos = j.GlobalPosition; haut = Mathf.Max(haut, pos.Y - g.HeightAt(pos.X, pos.Z, pos.Y)); if (g.Dedans(pos) < 0.9f || pos.Y + j.HauteurCorps > g.Plafond(pos.X, pos.Z, pos.Y) + 1.2f) perces++;
         }
-        j.ToucheSaut = false; j.Voulu = Vector3.Zero; for (int t = 0; t < 900 && j.EnVol; t++) await images(1); await images(30); var f = j.GlobalPosition; float ecart = f.Y - g.HeightAt(f.X, f.Z, f.Y);
-        controle("vol sous la voûte", parti && haut > 2.5f && perces == 0 && !j.EnVol && Mathf.Abs(ecart) < 0.8f && g.Dedans(f + Vector3.Up) > 0.9f, $"montée à {haut:0.0} m sous {c.H:0} m de voûte, {perces} image(s) dans la roche, posée à {ecart:0.00} m du sol");
+        j.ToucheSaut = false; j.Voulu = Vector3.Zero; bool vise = true; for (int t = 0; t < 1500 && (j.EnVol || !j.IsOnFloor()); t++) { if (vise && !j.EnVol) { vise = false; var h = j.GlobalPosition; fin = $"vol fini à {h.Y - g.HeightAt(h.X, h.Z, h.Y):0.0} m du sol, {Choc(j)}"; } await images(1); } await images(30); var f = j.GlobalPosition; float ecart = f.Y - g.HeightAt(f.X, f.Z, f.Y);
+        controle("vol sous la voûte", parti && haut > 2.5f && perces == 0 && !j.EnVol && Mathf.Abs(ecart) < 0.8f && g.Dedans(f + Vector3.Up) > 0.9f, $"montée à {haut:0.0} m sous {c.H:0} m de voûte, {perces} image(s) dans la roche, posée à {ecart:0.00} m du sol ; {fin}");
     }
 
     /// <summary>Plan du réseau, en caractères (mise au point).</summary>

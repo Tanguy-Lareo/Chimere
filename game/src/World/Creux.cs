@@ -82,7 +82,7 @@ public class Massif
         float doux = Bruit.Lisse(0.05f, 0.45f, Bruit.Perlin(c * 2.2f + 7.7f, s * 2.2f, g + 2)), pied = Bruit.Lisse(1f, Mathf.Lerp(0.80f, 0.58f, doux), e), corps = Mathf.Clamp((0.93f - e) / 0.93f, 0, 1);
         float ar = 1f - Mathf.Abs(Bruit.Perlin(q.X / 47f, q.Y / 47f, g + 3)), fin = 1f - Mathf.Abs(Bruit.Perlin(q.X / 17f, q.Y / 17f, g + 4));
         float col = 0.80f + 0.20f * Mathf.Cos(u.X / A * 5.2f + (g % 7) * 0.4f);
-        return H * (0.31f * pied + 0.69f * Mathf.Pow(corps, 1.12f) * col * (0.40f + 0.60f * ar * ar * ar)) + (6.5f * fin * fin * fin - 2.6f) * Bruit.Lisse(0.05f, 0.45f, corps);
+        return H * (0.27f * pied + 0.73f * Mathf.Pow(corps, 1.3f) * col * (0.40f + 0.60f * ar * ar * ar)) + (6.5f * fin * fin * fin - 2.6f) * Bruit.Lisse(0.05f, 0.45f, corps);
     }
 
     // ---------- Le réseau ----------
