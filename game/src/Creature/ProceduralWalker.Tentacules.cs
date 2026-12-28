@@ -61,10 +61,16 @@ public partial class ProceduralWalker
             for (int i = 0; i < t.N; i++) b.U[i] /= b.L;
             somme.Y = 0; b.Vers = somme.LengthSquared() > 1e-6f ? somme.Normalized() : Vector3.Back;
             float g = t.Membre.Left ? 1f : -1f;
-            b.Phase = Mathf.PosMod(k * 0.382f, 1f); b.Sens = g * (b.Vers.Z > 0.5f ? 1f : -1f);
+            // Sur un autre corps, les bras avant s'écartent davantage : le premier passe à côté du cou, le second part de côté.
+            bool greffe = t.Membre.Front && _c.Blueprint.Def(Slots.Avant)?.Animal != _c.Blueprint.Def(Slots.Corps)?.Animal;
+            if (greffe)
+            {
+                float az = 1.85f * Mathf.Atan2(Mathf.Abs(b.Vers.X), b.Vers.Z); b.Vers = new Vector3(g * Mathf.Sin(az), 0, Mathf.Cos(az));
+            }
+            b.Phase = Mathf.PosMod(k * 0.382f, 1f); b.Sens = g * (greffe || b.Vers.Z > 0.5f ? 1f : -1f);
             // Appui : assez loin pour tirer, assez près pour que le bras y arrive avec du reste.
-            var pied = racine * t.Os[0].Position; float haut = Mathf.Max(0.05f, pied.Y), porte = 0.86f * b.L;
-            b.R = 0.60f * Mathf.Sqrt(Mathf.Max(0.04f * b.L * b.L, porte * porte - haut * haut)) * (0.92f + 0.16f * Mathf.PosMod(k * 0.618f, 1f));
+            var pied = racine * t.Os[0].Position; float haut = Mathf.Max(0.05f, pied.Y), porte = 0.86f * b.L, tendu = Mathf.Lerp(0.60f, 0.46f, Mathf.SmoothStep(0.27f, 0.40f, haut / b.L));
+            b.R = tendu * Mathf.Sqrt(Mathf.Max(0.04f * b.L * b.L, porte * porte - haut * haut)) * (0.92f + 0.16f * Mathf.PosMod(k * 0.618f, 1f));
             b.Place = new Vector3(pied.X, 0, pied.Z) + b.Vers * b.R;
             _brins.Add(b); k++;
         }
@@ -88,7 +94,8 @@ public partial class ProceduralWalker
         float allure = 0, porte = 0, y = xf.Origin.Y;
         foreach (var b in _brins)
         {
-            var h = xf * b.Place; var v = b.Connu ? (h - b.Avant) / dt : Vector3.Zero; v.Y = 0; if (v.Length() > 30f) v = Vector3.Zero;
+            var h = xf * b.Place; if (!b.Connu && !b.Leve) b.Appui = Ground(h, y);   // naissance, retour à terre : le bras est déjà posé chez lui
+            var v = b.Connu ? (h - b.Avant) / dt : Vector3.Zero; v.Y = 0; if (v.Length() > 30f) v = Vector3.Zero;
             b.Allure = b.Allure.Lerp(v, 1f - Mathf.Exp(-10f * dt)); b.Avant = h; b.Connu = true; allure += b.Allure.Length() / _brins.Count; porte += b.R / _brins.Count;
         }
         bool bouge = allure > 0.10f; const float Leve = 0.36f;
@@ -136,10 +143,11 @@ public partial class ProceduralWalker
         var plat = new Vector3(appui.X - p0.X, 0, appui.Z - p0.Z); float X = Mathf.Max(plat.Length(), 0.12f * b.L); var e = plat.LengthSquared() > 1e-6f ? plat.Normalized() : b.Vers;
         var cote = new Vector3(e.Z, 0, -e.X); float s = b.T.Membre.Scale, bosse = 0.22f * b.L * leve, tempo = _time * 1.1f + b.Phase * 6.28f;
         float H = p0.Y - pied, fin = 0.35f * b.L, x = 0, y = p0.Y, vie = _dt > 0 ? 1f : 0f;
+        float haute = Mathf.SmoothStep(0.27f, 0.40f, H / b.L);   // épaule haute : le bras part vers l'extérieur avant de tomber, au lieu de pendre
         float Haut(float q, float r)
         {
             float sol = q < X ? Mathf.Lerp(pied, appui.Y - bosse, q / X) : Mathf.Lerp(appui.Y - bosse, loin, Mathf.Min(1, (q - X) / fin)), t = Mathf.Max(0, 1 - q / X);
-            return sol + r + (H - r) * t * t + bosse * Mathf.Sin(Mathf.Clamp(q / X, 0, 1.6f) * 1.75f);
+            return sol + r + (H - r) * Mathf.Lerp(t * t, t * t * (3 - 2 * t), 0.8f * haute) + bosse * Mathf.Sin(Mathf.Clamp(q / X, 0, 1.6f) * 1.75f);
         }
         for (int i = 0; i < b.Long.Length; i++)
         {
@@ -149,7 +157,7 @@ public partial class ProceduralWalker
             // Le bras serpente un peu entre le corps et l'appui ; au-delà, la pointe s'enroule à plat.
             float u = b.U[i], w = Mathf.Max(0, (x + 0.5f * dx - X) / Mathf.Max(0.05f, b.L - X)), a = 0.30f * Mathf.Cos(Mathf.Pi * Mathf.Min(1.3f, x / X)) * Mathf.Sin(tempo * 0.6f + 1f) * (0.4f + 0.6f * vie);
             float bout = Mathf.SmoothStep(0.62f, 1f, u);
-            a += b.Sens * (0.5f * w + 3.9f * bout * bout) + vie * bout * 0.5f * Mathf.Sin(tempo * 1.4f - 4f * u);
+            a += b.Sens * (0.5f * w + 3.9f * bout * bout) + vie * (bout * 0.5f * Mathf.Sin(tempo * 1.4f - 4f * u) + 0.32f * Mathf.Min(1, 2.5f * w) * (1 - bout) * Mathf.Sin(tempo * 0.9f - 6f * u));
             d[i] = (e * Mathf.Cos(a) + cote * Mathf.Sin(a)) * dx + Vector3.Up * dy;
             x += w > 0 ? dx * 0.6f : dx; y += dy;
         }
