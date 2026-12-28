@@ -290,7 +290,12 @@ public static class CreatureAssembler
 
             float scale = bp.ScaleOf(slot);
             var inst = Place(c, def, scale, anchor, slot);
-            if (slot == Slots.Dos) BendBack(c, anchor, inst);
+            if (slot == Slots.Dos)
+            {
+                BendBack(c, anchor, inst);
+                foreach (var cote in new[] { "Aile_L", "Aile_R" })
+                    if (inst.FindChild(cote, true, false) is Node3D aile) c.Wings.Add((aile, aile.Basis, cote == "Aile_L"));
+            }
             // Colonne redressée : le cou en rattrape une part, la tête le reste, pour que le regard porte devant.
             if (slot == Slots.Cou) { c.Neck = inst; c.NeckBase = Level(c, 0.45f) * bp.RotOf(slot); ApplyRotation(inst, c.NeckBase); }
             if (slot == Slots.Tete) { c.Head = inst; c.HeadBase = Level(c, 0.55f) * bp.RotOf(slot); ApplyRotation(inst, c.HeadBase); }

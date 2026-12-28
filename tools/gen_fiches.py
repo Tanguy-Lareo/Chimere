@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison"}
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
 # Les extrémités (pieds, mains) sont taillées dans le modèle du membre : nœud « Foot ».
@@ -30,6 +30,8 @@ NAMES = {
     ("loup", "pied_avant"): ("pied", "Patte griffue avant de loup"), ("loup", "pied_arriere"): ("pied", "Patte griffue arrière de loup"),
     ("varan", "avant"): ("jambe", "Patte avant de varan"), ("varan", "arriere"): ("jambe", "Patte arrière de varan"),
     ("varan", "pied_avant"): ("pied", "Pied à longues griffes avant de varan"), ("varan", "pied_arriere"): ("pied", "Pied à longues griffes arrière de varan"),
+    ("dragon", "avant"): ("jambe", "Patte avant de dragon"), ("dragon", "arriere"): ("jambe", "Patte arrière de dragon"), ("dragon", "cornes"): ("corne", "Corne de dragon"),
+    ("dragon", "pied_avant"): ("pied", "Serre avant de dragon"), ("dragon", "pied_arriere"): ("pied", "Serre arrière de dragon"), ("dragon", "dos"): ("", "Ailes de dragon"),
     ("cerf", "avant"): ("jambe", "Jambe avant de cerf"), ("cerf", "arriere"): ("jambe", "Jambe arrière de cerf"), ("cerf", "cornes"): ("corne", "Bois de cerf"),
     ("cerf", "pied_avant"): ("pied", "Sabot fendu avant de cerf"), ("cerf", "pied_arriere"): ("pied", "Sabot fendu arrière de cerf"),
     ("bouquetin", "avant"): ("jambe", "Jambe avant de bouquetin"), ("bouquetin", "arriere"): ("jambe", "Jambe arrière de bouquetin"), ("bouquetin", "cornes"): ("corne", "Grande corne de bouquetin"),
@@ -130,6 +132,23 @@ P["varan"] = {
     "pied_avant": (0.8, {}, ["grimpe"], {}),
     "pied_arriere": (0.8, {"vitesse": 0.5}, [], {}),
     "queue": (9, {"nage": 2.5, "resistance": 1}, ["nage"], {}),
+}
+
+# Dragon : la bête la plus forte et la plus chère. Cuirasse, crocs, bond porté par les ailes ; il boit et mange sa part.
+P["dragon"] = {
+    "corps": (120, {"resistance": 5, "endurance": 2.5}, [], {}),
+    "cou": (16, {"portee": 2.5, "resistance": 1.5}, [], {}),
+    "tete": (11, {"resistance": 1.5}, [], {}),
+    "bouche": (4, {"resistance": 1.5}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.1, {}, ["vision_precise"], {}),
+    "oreilles": (0.2, {}, ["alerte"], {}),
+    "cornes": (1.5, {"resistance": 1.5}, [], {"siege": (0.0467, 0.0783, 0.0572)}),
+    "avant": (11, {"vitesse": 2.5, "resistance": 1, "portance": 110}, [], {}),
+    "arriere": (14, {"vitesse": 3, "saut": 2, "portance": 110}, [], {}),
+    "pied_avant": (1.5, {"resistance": 0.5}, ["grimpe"], {}),
+    "pied_arriere": (1.5, {"vitesse": 1}, [], {}),
+    "queue": (16, {"resistance": 1.5, "nage": 1}, [], {}),
+    "dos": (14, {"saut": 4, "endurance": 1}, [], {}),
 }
 
 # Cerf : grand coureur des bois, bond puissant, cou haut ; peu armé hors de ses bois, et craintif.

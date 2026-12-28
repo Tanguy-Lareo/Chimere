@@ -8,7 +8,7 @@ namespace Chimere.Dev;
 
 /// <summary>
 /// Filme une créature image par image pour juger l'animation. Usage :
-/// Film.tscn -- --creature=poney --action=marche|course|arret|virage|mange|boit|attaque --out=/dossier [--n=30] [--angle=80]
+/// Film.tscn -- --creature=poney --action=marche|course|arret|virage|mange|boit|attaque|saut --out=/dossier [--n=30] [--angle=80]
 /// À lancer avec --fixed-fps ; une image est enregistrée toutes les « --pas » images.
 /// </summary>
 public partial class Film : Node3D
@@ -75,6 +75,12 @@ public partial class Film : Node3D
         _c.Position += new Vector3(Mathf.Sin(_cap), 0, Mathf.Cos(_cap)) * _v * dt;
         int k = _i - _avant;
         if (_action is "mange" or "boit" && k > 0 && k < 75) _c.Walker.Reach(_c.Walker.GrazePoint(), _action == "boit" ? MouthUse.Boire : MouthUse.Brouter);
+        if (_action == "saut")   // bond sur place d'une seconde : pattes rentrées, ailes qui battent
+        {
+            float t = k * dt;
+            _c.Walker.Airborne = t > 0 && t < 1f;
+            _c.Position = _c.Position with { Y = _c.Walker.Airborne ? 4.9f * t * (1 - t) : 0f };
+        }
         if (_action == "attaque" && k > 0 && (k - 2) % 45 == 0) _c.Walker.Strike(null);
 
         var centre = _c.Position + new Vector3(0, _c.TopHeight * 0.48f, 0);

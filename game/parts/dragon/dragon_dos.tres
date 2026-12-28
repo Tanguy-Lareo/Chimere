@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/dragon/dragon_dos.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "dragon_dos"
+DisplayName = "Ailes de dragon"
+Animal = "dragon"
+Type = 9
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("dos")
+MinScale = 0.7
+MaxScale = 1.4
+Weight = 14.0
+Stats = {"saut": 4.0, "endurance": 1.0}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray()
+Posture = 0
