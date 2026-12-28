@@ -9,6 +9,7 @@ import math
 import numpy as np
 
 from atelier import *
+from oiseau import COUVERTURE, REMIGE, _hasard, _sur, plume
 
 A = "aigle"
 
@@ -49,12 +50,6 @@ def robe(p):
     return mix(c, MAUVE, 0.55 * pas(0.10, -0.02, p.y) * pas(0.44, 0.54, p.z))
 
 
-def _hasard(p):
-    """Tirage stable de 0 à 1 : deux plumes voisines n'ont pas le même ton."""
-    v = math.sin(p.x * 127.1 + p.y * 311.7 + p.z * 74.7) * 43758.5453
-    return v - math.floor(v)
-
-
 def _teinte(couleur, k=0.45, ecart=0.48):
     def f(p):
         c = tuple(x * (0.98 - ecart / 2 + ecart * _hasard(p)) for x in couleur(p)[:3])
@@ -66,47 +61,6 @@ def _plumes(ou, long, large, sens, couleur, k=0.45, ecart=0.48, **kw):
     d = dict(leve=0.07, epais=0.10, pas=(0.38, 0.66), droit=True, courbure=0.03, desordre=0.08, forme="meche", enfonce=0.004, nuance=0.13)
     d.update(kw)
     return Pelage(ou=ou, sens=sens, long=long, large=large, couleur=_teinte(couleur, k, ecart), **d)
-
-
-# ----------------------------------------------------------------------------- une plume d'aile ou de queue
-REMIGE = [(0.0, 0.40), (0.30, 0.85), (0.76, 1.0), (0.92, 0.62)]
-COUVERTURE = [(0.0, 0.55), (0.48, 1.0), (0.80, 0.70)]
-
-
-def plume(g, base, bout, W, face, c, dos=None, profil=REMIGE, epais=0.07, galbe=0.0, graine=0):
-    """Plume fermée à quatre pans autour du rachis, belle des deux côtés. face : direction regardée par le devant.
-
-    galbe : flèche de la plume vers l'arrière, en part de la longueur. dos : couleur de l'autre face."""
-    a, b = np.asarray(base, float), np.asarray(bout, float)
-    ax = b - a
-    L = np.linalg.norm(ax)
-    ax /= L
-    n = np.asarray(face, float)
-    n = n - ax * n.dot(ax)
-    n /= np.linalg.norm(n)
-    s = np.cross(ax, n)
-    dos = dos or mix(c, (0, 0, 0), 0.12)
-    k = 1 + 0.10 * math.sin(graine * 2.7 + 0.6)
-    c, dos = tuple(x * k for x in c), tuple(x * k for x in dos)
-    rows = []
-    for t, w in profil:
-        o = a + ax * L * t - n * galbe * L * 4 * t * (1 - t)
-        rows.append([g.vert(p, c) for p in (o + s * w * W / 2, o + n * epais * W, o - s * w * W / 2, o - n * epais * W)])
-    tip = g.vert(b, c)
-    tons = [mix(c, (1, 1, 1), 0.035), mix(c, (0, 0, 0), 0.13), mix(dos, (0, 0, 0), 0.13), mix(dos, (1, 1, 1), 0.02)]
-
-    def f(ids, j):
-        g.fc[len(g.f)] = tons[j]
-        g.face(ids, POIL)
-    r = rows[0]
-    f((r[0], r[1], r[2]), 1); f((r[0], r[2], r[3]), 2)
-    for p, q in zip(rows, rows[1:]):
-        for j in range(4):
-            m = (j + 1) % 4
-            f((p[j], q[m], p[m]), j)
-            f((p[j], q[j], q[m]), j)
-    for j in range(4):
-        f((rows[-1][j], tip, rows[-1][(j + 1) % 4]), j)
 
 
 # ----------------------------------------------------------------------------- tronc
@@ -142,7 +96,7 @@ def corps():
     v = tronc()
     m = fini(v, 260, 0.010, lambda p, n: mix(robe(p), SOMBRE, 0.25), doux=0.7, regul=0.0, nuance=0.12)
     r = _plumes(lambda p, n: 1.0 if p.z < 0.60 else 0.0, lambda p: 0.135 + 0.02 * pas(0.35, 0.50, p.z), 0.092,
-                lambda p: (0, -0.35 - 1.2 * pas(0.10, -0.08, p.y), -1.0), robe, k=0.66, leve=0.12, pas=(0.42, 0.72))
+                lambda p: (0, -0.55 - 1.1 * pas(0.10, -0.08, p.y), -1.0), robe, k=0.66, leve=0.07, pas=(0.42, 0.72))
     m.add(meches(v, r, nuage(v, 0.010), 3, ensemble()))
     return m
 
@@ -326,17 +280,6 @@ def queue():
 COUDE = (0.265, 0.020, 0.585)
 DOIGT = (0.610, 0.050, 0.590)
 DEVANT = (0.10, 1.0, 0.18)      # le dessous de l'aile, à demi ouverte, regarde devant
-
-
-def _sur(P, t):
-    """Point à la part t d'une ligne brisée."""
-    P = [np.asarray(p, float) for p in P]
-    d = [np.linalg.norm(b - a) for a, b in zip(P, P[1:])]
-    s = t * sum(d)
-    for a, b, l in zip(P, P[1:], d):
-        if s <= l or b is P[-1]:
-            return a + (b - a) * min(1.0, s / l)
-        s -= l
 
 
 def _rang(g, os_, bouts, n, long, W, dy, couleur, dos, profil=COUVERTURE, graine=0, t0=0.0, t1=1.0):
