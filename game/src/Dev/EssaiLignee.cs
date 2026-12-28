@@ -1,0 +1,89 @@
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Chimere.BuilderUi;
+using Chimere.Core;
+using Chimere.World;
+
+namespace Chimere;
+
+/// <summary>
+/// Essai d'une partie de bout en bout, sans affichage : « Builder.tscn -- --essai-lignee --lignees=dossier --carnets=dossier ».
+/// Naître avec un budget, gagner de l'ADN, apprendre des pièces, rentrer au nid, évoluer, mourir, sauvegarder, reprendre.
+/// </summary>
+public static class EssaiLignee
+{
+    static int _phase, _mal; static ParamPlanete _p;
+    static void V(string quoi, bool ok, string d = "") { if (!ok) _mal++; GD.Print($"[lignee] {(ok ? "OK   " : "ÉCHEC")} {quoi} {d}"); }
+    static async Task Images(Node n, int k) { for (int i = 0; i < k; i++) await n.ToSignal(n.GetTree(), SceneTree.SignalName.ProcessFrame); }
+
+    static string Vues => DisplayServer.GetName() == "headless" ? null : OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--vues="))?[7..];
+
+    /// <summary>Avec un affichage et « --vues=dossier » : une image ; le reste de l'essai se joue sans rien dessiner.</summary>
+    static async Task Vue(Node n, string nom, int avant = 8)
+    {
+        if (Vues == null) return; DirAccess.MakeDirRecursiveAbsolute(Vues);
+        RenderingServer.RenderLoopEnabled = true; await Images(n, avant); n.GetViewport().GetTexture().GetImage().SavePng($"{Vues}/{nom}.png"); RenderingServer.RenderLoopEnabled = false;
+    }
+
+    public static async Task Atelier(Builder b)
+    {
+        if (Vues != null) RenderingServer.RenderLoopEnabled = false;
+        var arbre = b.GetTree(); await Images(b, 5);
+        if (_phase == 0)
+        {
+            _phase = 1; _p = ParamPlanete.Hasard(7); Lignee.Oublie(_p); Prix();
+            var l = Lignee.Ouvre(_p); Session.Lignee = l; Session.Planete = _p.Copie(); Session.Current = l.Ancetre("poney"); arbre.ChangeSceneToFile("res://scenes/Builder.tscn"); return;
+        }
+        var L = Session.Lignee;
+        if (_phase == 1)
+        {
+            _phase = 2; V("ancêtre abordable", L.Permet(b.Blueprint), $"{Lignee.Valeur(b.Blueprint)} sur {L.Adn}");
+            string avant = b.Blueprint.ToJson(); b.PlacePart(Slots.Corps, "crocodile_corps"); V("pièce inconnue refusée", b.Blueprint.ToJson() == avant);
+            int r0 = L.Reste(b.Blueprint); b.RemovePart(Slots.Queue); int r1 = L.Reste(b.Blueprint); b.PlacePart(Slots.Queue, "poney_queue"); V("retirer rend l’ADN", r1 > r0 && L.Reste(b.Blueprint) == r0, $"{r0} -> {r1} -> {L.Reste(b.Blueprint)}");
+            for (int i = 0; i < 30; i++) b.AddDetail("acc_plaque"); V("budget jamais dépassé", L.Reste(b.Blueprint) >= 0 && b.Blueprint.DetailCount > 3, $"{b.Blueprint.DetailCount} détails, reste {L.Reste(b.Blueprint)}");
+            b.SelectSlot(Slots.Corps); b.SetScale(1.4f); V("agrandir coûte", L.Reste(b.Blueprint) >= 0, $"échelle {b.Blueprint.ScaleOf(Slots.Corps):0.00}");
+            foreach (var a in PartRegistry.Animals.Where(a => PartRegistry.Get(a + "_corps") != null).ToList()) { b.LoadPure(a); V($"naître {a}", b.Blueprint.IsPlayable && L.Permet(b.Blueprint) && b.Blueprint.Def(Slots.Corps)?.Animal == a, $"{Lignee.Valeur(b.Blueprint)} ADN, {b.Blueprint.Parts.Count} pièces"); }
+            b.LoadPure("crocodile"); b.Rename("Vasard"); b.SelectSlot(Slots.Arriere); await Vue(b, "naissance", 16); b.ChoisitMonde(); await Suite(arbre); return;
+        }
+        if (_phase == 3)
+        {
+            _phase = 4; V("retour à l’atelier avec sa créature", b.Blueprint.Name == "Vasard" && L.F.Generation == 1, $"génération {L.F.Generation}, reste {L.Reste(b.Blueprint)}");
+            var neuve = PartRegistry.All.FirstOrDefault(d => L.F.Apprises.Contains(d.Id)); string slot = Slots.Natural(neuve.Type); int n0 = b.Blueprint.Parts.Values.Count(e => e.Id == neuve.Id);
+            if (Slots.IsDetail(slot)) b.AddDetail(neuve.Id); else b.PlacePart(slot, neuve.Id);
+            V("pièce apprise posée", b.Blueprint.Parts.Values.Count(e => e.Id == neuve.Id) > n0, neuve.DisplayName); b.SelectSlot(Slots.Corps); await Vue(b, "evolution", 16); b.ChoisitMonde(); await Suite(arbre);
+        }
+    }
+
+    static void Prix()
+    {
+        foreach (var g in PartRegistry.All.Where(d => d.Model != null).GroupBy(d => d.Animal)) GD.Print($"[prix] {g.Key,-12} {g.Sum(Lignee.Prix),4}  {string.Join("  ", g.OrderByDescending(Lignee.Prix).Take(6).Select(d => $"{d.Id.Replace(g.Key + "_", "")} {Lignee.Prix(d)}"))}");
+    }
+
+    static async Task Suite(SceneTree arbre)
+    {
+        Monde m = null; for (int i = 0; i < 900; i++) { await arbre.ToSignal(arbre, SceneTree.SignalName.ProcessFrame); m = arbre.CurrentScene as Monde; if (m?.Aventure != null) break; }
+        if (m?.Aventure == null) { V("entrée dans le monde", false); arbre.Quit(1); return; }
+        await Images(m, 30); var a = m.Aventure; var L = a.L; var j = m.Joueur; var s = m.Survie; s.Insensible = true; m.Exploration.Carnet.Lieux.Clear();
+        if (_phase == 2)
+        {
+            _phase = 3; for (int i = 0; i < 240 && a.Foyer.Membres.Count == 0; i++) await Images(m, 1);
+            V("nid et famille", a.Distance < 14f && a.Foyer.Membres.Count > 0, $"à {a.Distance:0.0} m, {a.Foyer.Membres.Count} des siens");
+            await Images(m, 60); await Vue(m, "nid", 5); int d0 = L.Adn; m.Survie.Appelle(); await Images(m, 5); V("les siens suivent", m.Sauvages.Betes.Any(b => b.Allie && b.E == a.Foyer.E) && L.Adn == d0);
+            // Un lieu, une victoire, une alliance.
+            var l = m.Globe.P.Lieux.First(); m.Globe.Rejoint(l.Dir); j.Place(m.Globe.Coeur(l), 0); await Images(m, 40); V("lieu payé", L.Adn >= d0 + 20 && L.F.Apprises.Count >= 1, $"{d0} -> {L.Adn}, {string.Join(" ", L.F.Apprises)}"); d0 = L.Adn;
+            var nid = m.Sauvages.Nids.First(n => n != a.Foyer && n.E.Plan.Parts.Values.Any(e => !L.Connait(PartRegistry.Get(e.Id)))); m.Globe.Rejoint(nid.Dir); j.Place(Vector3.Zero, 0); var b0 = m.Sauvages.Nait(nid, new Vector3(3, 0, 0)); int su = L.F.Apprises.Count;
+            m.Sauvages.Blesse(b0, 9999, null); await Images(m, 3); await Vue(m, "victoire", 4); V("victoire payée et instructive", L.Adn > d0 && L.F.Apprises.Count > su, $"+{L.Adn - d0} ADN, « {m.Hud.DerniereNote} »"); d0 = L.Adn;
+            var ami = m.Sauvages.Nids.First(n => n != a.Foyer && n.E != nid.E); m.Globe.Rejoint(ami.Dir); j.Place(Vector3.Zero, 0); m.Sauvages.Nait(ami, new Vector3(4, 0, 0)); m.Sauvages.Liens[ami.E.Id] = 0.95f; for (int i = 0; i < 400 && L.F.Alliees.Count == 0; i++) { m.Survie.Appelle(); await Images(m, 1); }
+            V("alliance payée", L.F.Alliees.Count == 1 && L.Adn >= d0 + 25, $"+{L.Adn - d0} ADN"); int age = L.Age; L.Gagne(400); await Images(m, 2);
+            // Loin du nid, N indique le chemin ; mourir coûte.
+            a.Nid(); V("le nid se retrouve", m.Hud.DerniereNote.StartsWith("Ton nid est"), m.Hud.DerniereNote);
+            int r = L.Reste(Session.Current); s.Insensible = false; s.Blesse(99999, null); await Images(m, 3); V("mourir coûte", s.Mort && L.Reste(Session.Current) == r - r / 5, $"{r} -> {L.Reste(Session.Current)}"); m.Hud.Emet(); await Images(m, 10); s.Insensible = true;
+            V("renaître au nid", !s.Mort && a.Distance < 14f, $"à {a.Distance:0.0} m"); j.Place(m.Sauvages.Place(a.Foyer), 0); await Images(m, 20); int adn = L.Adn; a.Nid();
+            var relu = Lignee.Ouvre(_p); V("partie sauvegardée", relu.Adn == adn && relu.F.Alliees.Count == 1 && relu.F.Lieux.Count >= 1 && relu.F.Liens.Count >= 1, $"{relu.Adn} ADN, âge {relu.NomAge}"); return;
+        }
+        V("nouvelle génération", L.F.Generation == 2 && L.Age >= 2 && m.Sauvages.MaxAllies == L.MaxAllies, $"génération {L.F.Generation}, {L.NomAge}, vigueur {L.Vigueur:0.00}, vie {s.VieMax:0}");
+        L.Gagne(2000); j.Place(m.Sauvages.Place(a.Foyer), 0); m.Sauvages.Blesse(m.Sauvages.Nait(m.Sauvages.Nids.First(n => n != a.Foyer), new Vector3(3, 0, 0)), 9999, null); await Images(m, 3); await Images(m, 60); await Vue(m, "eveil", 4); V("fin de phase", L.F.Finie && L.Prochain == 0, L.NomAge);
+        GD.Print($"[lignee] terminé, {_mal} échec(s)"); arbre.Quit(_mal == 0 ? 0 : 1);
+    }
+}

@@ -79,7 +79,9 @@ public partial class Globe : Terrain
     /// <summary>Met une direction au sommet, une autre devant (vers -Z).</summary>
     void Oriente(Vector3 haut, Vector3 devant)
     {
-        var z = -(devant - haut * devant.Dot(haut)).Normalized();
+        var plat = devant - haut * devant.Dot(haut);
+        if (plat.LengthSquared() < 1e-6f) plat = Planete.Base(haut).Z;   // rien « devant » : n'importe quel cap convient
+        var z = -plat.Normalized();
         _q = new Basis(haut.Cross(z), haut, z).Inverse().Orthonormalized().GetRotationQuaternion();
         Pose();
     }
@@ -465,10 +467,10 @@ public partial class Globe : Terrain
     }
 
     /// <summary>Lieu non découvert dont on touche le cœur, s'il y en a un.</summary>
-    public Lieu Touche(Vector3 scene, float rayon)
+    public Lieu Touche(Vector3 scene, float rayon, HashSet<int> connus = null)
     {
         foreach (var l in P.Lieux)
-            if (!Decouverts.Contains(l.Id) && _lieux[l.Id].M != null && l.Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(90f / _r) && Coeur(l).DistanceTo(scene) < rayon + Mathf.Min(l.Emprise * 0.45f, 7f)) return l;
+            if (!(connus ?? Decouverts).Contains(l.Id) && _lieux[l.Id].M != null && l.Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(90f / _r) && Coeur(l).DistanceTo(scene) < rayon + Mathf.Min(l.Emprise * 0.45f, 7f)) return l;
         return null;
     }
 }

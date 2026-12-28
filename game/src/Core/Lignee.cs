@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Godot;
+using Chimere.World;
+
+namespace Chimere.Core;
+
+/// <summary>
+/// Une partie : la lignée du joueur sur une planète. L'ADN gagné en vivant forme un capital ; la créature « vaut » la somme
+/// de ses pièces et ne peut pas dépasser ce capital. Retirer une pièce rend donc tout son ADN : on peut toujours se raviser.
+/// </summary>
+public class Lignee
+{
+    public class Fiche
+    {
+        public string Creature { get; set; }
+        public int Adn { get; set; } = Depart;
+        public int Generation { get; set; }
+        public bool Finie { get; set; }
+        public int Repas { get; set; }
+        public int Victoires { get; set; }
+        public int Morts { get; set; }
+        /// <summary>Animal d'origine : toutes ses pièces sont connues d'emblée.</summary>
+        public string Origine { get; set; } = "";
+        public float[] Nid { get; set; }
+        public List<int> Lieux { get; set; } = new();
+        public List<int> Regions { get; set; } = new();
+        public List<string> Apprises { get; set; } = new();
+        public List<int> Especes { get; set; } = new();
+        public List<int> Alliees { get; set; } = new();
+        public Dictionary<int, float> Liens { get; set; } = new();
+        public DateTime Vue { get; set; }
+    }
+
+    /// <summary>De quoi naître : un animal simple, ou un premier mélange modeste.</summary>
+    public const int Depart = 130;
+    /// <summary>À partir de ce prix, une pièce doit d'abord être apprise d'une bête qui la porte, ou d'un lieu.</summary>
+    static int Rare(PartDef d) => d.Type switch { PartType.Corps => 27, PartType.MembreAvant or PartType.MembreArriere => 19, PartType.Bouche => 20, _ => 11 };
+    /// <summary>Capital d'ADN qui ouvre chaque âge.</summary>
+    public static readonly int[] Seuils = { 0, 220, 360, 560, 840, 1200 };
+    static readonly string[] Noms = { "Premiers pas", "La faim", "La griffe", "La meute", "Le règne", "L’éveil" };
+
+    public readonly Fiche F; public readonly ParamPlanete Planete;
+    public event Action Change;
+
+    Lignee(ParamPlanete p, Fiche f) { Planete = p; F = f; }
+
+    public int Adn => F.Adn;
+    public int Age { get { int a = 0; while (a + 1 < Seuils.Length && F.Adn >= Seuils[a + 1]) a++; return a; } }
+    public string NomAge => Noms[Age];
+    /// <summary>Prochain seuil, ou 0 au dernier âge.</summary>
+    public int Prochain => Age + 1 < Seuils.Length ? Seuils[Age + 1] : 0;
+    public int MaxAllies => Mathf.Min(1 + Age, 4);
+    /// <summary>Une lignée ancienne donne des bêtes plus robustes.</summary>
+    public float Vigueur => 1f + 0.08f * Age;
+
+    public CreatureBlueprint Creature => string.IsNullOrEmpty(F.Creature) ? null : CreatureBlueprint.FromJson(F.Creature);
+
+    // ---------- Prix ----------
+
+    /// <summary>Prix d'une pièce à taille normale : ce qu'elle apporte, quel que soit l'animal.</summary>
+    public static int Prix(PartDef d)
+    {
+        if (d == null || d.Model == null) return 0;
+        float p = d.Type switch { PartType.Corps => 14, PartType.Tete => 6, PartType.Bouche => 6, PartType.Cou => 3, PartType.MembreAvant or PartType.MembreArriere => 5, _ => 2 };
+        foreach (var (k, v) in d.Stats) p += k switch { StatKeys.Portance => v * 0.02f, StatKeys.Vitesse => v * 2.6f, StatKeys.Resistance => v * 2.4f, _ => v * 1.7f };
+        p += d.Capabilities.Length * 5;
+        if (d.Diet.Contains("proie")) p += 9;
+        if (d.Category == "corne") p += 6;
+        return Mathf.Max(1, Mathf.RoundToInt(p));
+    }
+
+    /// <summary>Prix d'une pièce posée : plus elle est grande, plus elle coûte.</summary>
+    public static int Prix(PartEntry e) => Mathf.RoundToInt(Prix(PartRegistry.Get(e.Id)) * Mathf.Lerp(1f, e.Scale, 0.8f));
+
+    public static int Valeur(CreatureBlueprint b) => b.Parts.Values.Sum(Prix);
+    public int Reste(CreatureBlueprint b) => F.Adn - Valeur(b);
+
+    public bool Connait(PartDef d) => d == null || Prix(d) < Rare(d) || d.Animal == F.Origine || F.Apprises.Contains(d.Id);
+    public bool Permet(CreatureBlueprint b) => Reste(b) >= 0 && b.Parts.Values.All(e => Connait(PartRegistry.Get(e.Id)));
+
+    // ---------- Gains ----------
+
+    public void Gagne(int adn) { if (adn <= 0) return; F.Adn += adn; Change?.Invoke(); }
+
+    /// <summary>Apprend jusqu'à n pièces portées par une bête, les plus chères d'abord. Rend celles qui sont nouvelles.</summary>
+    public List<PartDef> Apprend(CreatureBlueprint b, int n) => Retient(b.Parts.Values.Select(e => PartRegistry.Get(e.Id)), n);
+
+    /// <summary>Savoir trouvé dans un lieu : une pièce rare au hasard, la même pour ce lieu.</summary>
+    public PartDef Revele(int graine)
+    {
+        var l = PartRegistry.All.Where(d => !Connait(d)).OrderBy(d => d.Id, StringComparer.Ordinal).ToList(); if (l.Count == 0) return null;
+        return Retient(new[] { l[new Random(graine).Next(l.Count)] }, 1).FirstOrDefault();
+    }
+
+    List<PartDef> Retient(IEnumerable<PartDef> defs, int n)
+    {
+        var l = defs.Where(d => d != null && !Connait(d)).DistinctBy(d => d.Id).OrderByDescending(Prix).Take(n).ToList();
+        F.Apprises.AddRange(l.Select(d => d.Id)); return l;
+    }
+
+    /// <summary>Mourir coûte un cinquième de l'ADN que la créature n'a pas encore dépensé.</summary>
+    public int Meurt(CreatureBlueprint b) { int perte = Mathf.Max(0, Reste(b)) / 5; F.Adn -= perte; F.Morts++; Enregistre(); return perte; }
+
+    /// <summary>Une nouvelle génération naît avec ce corps.</summary>
+    public bool Evolue(CreatureBlueprint b)
+    {
+        if (!b.IsPlayable || !Permet(b)) return false;
+        F.Creature = b.ToJson(); F.Generation++; if (Planete.Arrivee is { } a) F.Nid ??= new[] { a.X, a.Y, a.Z }; Enregistre(); return true;
+    }
+
+    // ---------- Fichier ----------
+
+    static string Dossier => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--lignees=")) is { } a ? a[10..] : ProjectSettings.GlobalizePath("user://lignees");
+    static string Chemin(ParamPlanete p) => Path.Combine(Dossier, p.Cle + ".json");
+    public static bool Existe(ParamPlanete p) => File.Exists(Chemin(p));
+    public static void Oublie(ParamPlanete p) { if (Existe(p)) File.Delete(Chemin(p)); }
+
+    /// <summary>Reprend la lignée d'une planète, ou en commence une.</summary>
+    public static Lignee Ouvre(ParamPlanete p)
+    {
+        Fiche f = null;
+        try { if (Existe(p)) f = JsonSerializer.Deserialize<Fiche>(File.ReadAllText(Chemin(p))); }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        {
+            // Une partie abîmée est mise de côté, jamais écrasée.
+            GD.PushWarning($"lignée illisible, mise de côté : {Chemin(p)}"); try { File.Copy(Chemin(p), Chemin(p) + ".abime", true); } catch (IOException) { }
+        }
+        f ??= new Fiche(); f.Adn = Mathf.Max(f.Adn, 0); f.Apprises ??= new(); f.Especes ??= new(); f.Alliees ??= new(); f.Liens ??= new(); f.Lieux ??= new(); f.Regions ??= new(); f.Origine ??= "";
+        p = p.Copie(); if (f.Nid is { Length: 3 } n) p.Arrivee = new Vector3(n[0], n[1], n[2]).Normalized();   // on renaît toujours au même nid
+        return new Lignee(p, f);
+    }
+
+    public void Enregistre()
+    {
+        F.Vue = DateTime.UtcNow;
+        try
+        {
+            Directory.CreateDirectory(Dossier); var c = Chemin(Planete);
+            File.WriteAllText(c + ".tmp", JsonSerializer.Serialize(F, new JsonSerializerOptions { WriteIndented = true })); File.Move(c + ".tmp", c, true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.PushWarning($"lignée non enregistrée : {e.Message}"); }
+    }
+
+    // ---------- Première créature ----------
+
+    /// <summary>Un ancêtre jouable qui tient dans le capital de départ : la bête la plus simple, allégée de ce qui coûte trop.</summary>
+    public CreatureBlueprint Ancetre(string animal)
+    {
+        F.Origine = animal; var b = CreatureBlueprint.Pure(animal);
+        foreach (var k in b.Parts.Keys.ToList())
+        {
+            var d = PartRegistry.Get(b.Parts[k].Id); if (Connait(d)) continue;
+            // Pièce trop avancée : la plus chère des pièces communes de même genre la remplace.
+            var r = PartRegistry.All.Where(o => o.Type == d.Type && o.Model != null && Connait(o)).OrderByDescending(Prix).FirstOrDefault();
+            if (r != null) b.Parts[k].Id = r.Id; else if (!Slots.Required.Contains(k)) b.Parts.Remove(k);
+        }
+        foreach (var k in new[] { Slots.Oreilles, Slots.Dos, Slots.Queue, Slots.Yeux, Slots.PiedAvant }) if (Reste(b) < 0) b.Parts.Remove(k);
+        foreach (var e in b.Parts.Values) if (Reste(b) < 0) e.Scale = Mathf.Max(0.7f, PartRegistry.Get(e.Id).MinScale);
+        return b;
+    }
+}

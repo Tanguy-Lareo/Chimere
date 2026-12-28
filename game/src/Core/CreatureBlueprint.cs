@@ -258,4 +258,6 @@ public static class Session
     /// <summary>Planète choisie dans le générateur ; nulle : l'île de test.</summary>
     public static World.ParamPlanete Planete;
     public static CreatureBlueprint Current;
+    /// <summary>Partie en cours ; nulle : exploration libre et atelier sans limite.</summary>
+    public static Lignee Lignee;
 }

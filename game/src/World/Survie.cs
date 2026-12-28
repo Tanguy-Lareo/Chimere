@@ -53,7 +53,7 @@ public partial class Survie : Node
             _sobre = s.Has("sobre"); _capNage = s.Has("nage");
             SoifMax = 70f + s[StatKeys.ReserveEau] * 14f;
             EnduranceMax = 55f + _endu * 9f;
-            VieMax = Combat.Vie(s); Degats = Combat.Degats(_j.Bete.Blueprint, s);
+            float vigueur = _m.Globe != null ? Session.Lignee?.Vigueur ?? 1f : 1f; VieMax = Combat.Vie(s) * vigueur; Degats = Combat.Degats(_j.Bete.Blueprint, s) * vigueur;
         }
         else _regime.Add("herbe");
         Remplit();
@@ -97,7 +97,7 @@ public partial class Survie : Node
     {
         Mort = true; CauseMort = cause; Lache(); Repose();
         _j.Actif = false; _m.Hud.Invite("");
-        _m.Hud.MontreMort(cause);
+        _m.Hud.MontreMort(_m.Aventure == null ? cause : $"{cause} {_m.Aventure.Meurt()}".TrimEnd());
         Input.MouseMode = Input.MouseModeEnum.Visible;
     }
 

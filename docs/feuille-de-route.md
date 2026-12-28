@@ -44,6 +44,10 @@ Aller plus loin que les neuf biomes de base : volcans actifs et coulées de lave
 forêt de cristal, terres foudroyées, et d'autres surprises. De la variété et de vrais effets sur la survie,
 pas de simples changements de couleur.
 
+### Montagnes creuses
+
+Demande du 28 décembre 2026 : « un biome de montagne avec des cavernes et galeries pleines de champignons luminescents ». Hauts sommets battus par le vent dehors ; dedans, un réseau de galeries et de grandes salles où l'on entre à pied : champignons lumineux, lacs noirs, stalactites, colonnes, bêtes pâles. La lumière vient des champignons seuls. Plusieurs entrées, au moins une salle spectaculaire par massif, un lieu à découvrir au fond, et toujours un chemin pour ressortir. À lancer dès que les biomes volcaniques sont fusionnés, puisqu'ils touchent aux mêmes fichiers.
+
 ## Phases
 
 | Phase | Contenu | État |

@@ -45,7 +45,7 @@ public partial class Joueur : CharacterBody3D
     // Mesures de la créature, avec secours si elle est vide.
     public float HauteurCorps = 0.9f, Longueur = 1.8f, Largeur = 0.7f, Course = 5f, Marche = 2.3f, VitNage = 1.5f, Saut = 0.8f, Portee = 1.2f, Sommet = 1.4f;
     bool _grimpe;
-    float _rayon, _cap, _capAffiche, _tourMax, _vitesse, _enAir, _grimpeTemps, _cale;
+    float _rayon, _cap, _capAffiche, _tourMax, _vitesse, _enAir, _grimpeTemps, _surPlace, _tTemoin, _degage; Vector3 _temoin, _fuite; int _cote = 1;
     Vector3 _posAvant, _posApres;
     Terrain _ile;
     Node3D _visuel;
@@ -96,7 +96,7 @@ public partial class Joueur : CharacterBody3D
     public void Place(Vector3 p, float cap)
     {
         p.Y = Mathf.Max(_ile.HeightAt(p.X, p.Z), -HauteurCorps * 0.85f) + 0.05f;
-        GlobalPosition = p; _posAvant = _posApres = p;
+        GlobalPosition = p; _posAvant = _posApres = _temoin = p; _surPlace = _degage = 0;
         _cap = _capAffiche = cap; Velocity = Vector3.Zero; _vitesse = 0;
         _visuel.GlobalTransform = new Transform3D(new Basis(Vector3.Up, cap), p);
     }
@@ -117,7 +117,7 @@ public partial class Joueur : CharacterBody3D
     /// <summary>La planète a roulé sous la bête : tout ce qui est mémorisé dans la scène suit le même mouvement.</summary>
     public void Rebase(Transform3D t)
     {
-        GlobalPosition = t * GlobalPosition; Velocity = t.Basis * Velocity;
+        GlobalPosition = t * GlobalPosition; _temoin = t * _temoin; Velocity = t.Basis * Velocity;
         _posAvant = t * _posAvant; _posApres = t * _posApres;
         if (Vise is { } v) Vise = t * v;
         _visuel.GlobalPosition = t * _visuel.GlobalPosition;
@@ -223,9 +223,17 @@ public partial class Joueur : CharacterBody3D
                 vel.X = avant.X * 1.2f; vel.Z = avant.Z * 1.2f;
             }
         }
-        // Calée contre un petit obstacle (caillou, ressaut) : un léger coup de reins pour le franchir.
-        _cale = force > 0.5f && aligne > 0.5f && !Nage && !EnGrimpe && (IsOnFloor() || IsOnWall()) && VitesseSol < 0.3f ? _cale + dt : 0;
-        if (_cale > 0.3f) { vel.Y = 3.0f; _vitesse = Mathf.Max(_vitesse, 1.4f); vel.X = avant.X * _vitesse; vel.Z = avant.Z * _vitesse; _cale = -0.4f; }
+        // Calée contre un obstacle : on juge le chemin vraiment fait, car une bête coincée tremble sans avancer.
+        _tTemoin += dt;
+        if (_tTemoin > 0.35f) { float fait = new Vector2(pos.X - _temoin.X, pos.Z - _temoin.Z).Length(); _surPlace = force > 0.5f && !Nage && !EnGrimpe && !Retenu && _frappe < 0 && fait < 0.5f ? _surPlace + (fait < 0.13f ? _tTemoin : 0) : 0; _temoin = pos; _tTemoin = 0; }
+        if (_surPlace > 0.3f && _degage <= 0 && aligne > 0.5f && (IsOnFloor() || IsOnWall()))
+        {
+            // D'abord un coup de reins pour franchir, puis un pas de côté le long de la paroi, tantôt à gauche, tantôt à droite.
+            var fuite = avant;
+            if (_surPlace > 1.2f) { var n = IsOnWall() ? GetWallNormal() : -avant; n.Y = 0; n = n.LengthSquared() > 1e-4f ? n.Normalized() : -avant; fuite = (n.Cross(Vector3.Up) * _cote + n * 0.45f).Normalized(); if (_surPlace > 2.6f) { _cote = -_cote; _surPlace = 1.2f; } }
+            _vitesse = Mathf.Max(_vitesse, 1.6f); vel = fuite * _vitesse; vel.Y = 3.0f; _degage = 0.4f; _fuite = fuite;
+        }
+        else if (_degage > 0) { _degage -= dt; vel.X = _fuite.X * 1.6f; vel.Z = _fuite.Z * 1.6f; }
         SautDemande = false;
         _grimpeTemps -= dt;
 

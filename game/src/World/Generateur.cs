@@ -18,7 +18,7 @@ public partial class Generateur : Node3D
     ApercuGlobe _globe; Camera3D _cam; Control _ui; Calque _calque;
     Label _nom, _sous, _etat, _bilan, _survol; LineEdit _graine; VBoxContainer _biomes, _gardees;
     readonly List<(HSlider s, Label v, Func<float> lit, Action<float> ecrit, Func<float, string> dit)> _curseurs = new();
-    Button _explorer;
+    Button _explorer, _vivre;
     float _lacet = 0.6f, _tangage = 0.25f, _dist = 4.25f, _vLacet = 0.12f, _tCalme = 99, _tDemande = -1;
     bool _glisse, _bouge, _silence, _versArrivee; Vector2 _clic;
     string _captures; bool _essai;
@@ -135,9 +135,10 @@ void sky(){
         w.AddChild(Ui.Intertitre("Mondes gardés"));
         var def = new ScrollContainer { CustomMinimumSize = new Vector2(0, 104), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; w.AddChild(def);
         _gardees = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; _gardees.AddThemeConstantOverride("separation", 4); def.AddChild(_gardees);
-        _explorer = Ui.Bouton_("EXPLORER", 19); _explorer.AddThemeFontOverride("font", Ui.Capitales); _explorer.CustomMinimumSize = new Vector2(0, 50);
-        _explorer.AddThemeStyleboxOverride("normal", Ui.Plat(Ui.TurquoiseSombre, Ui.Turquoise)); _explorer.AddThemeStyleboxOverride("hover", Ui.Plat(Ui.TurquoiseSombre.Lightened(0.08f), Ui.TurquoiseVif)); _explorer.AddThemeColorOverride("font_color", Ui.TurquoiseVif);
-        _explorer.Pressed += Explore; w.AddChild(_explorer);
+        _vivre = Ui.Bouton_("", 19); _vivre.AddThemeFontOverride("font", Ui.Capitales); _vivre.CustomMinimumSize = new Vector2(0, 50); _vivre.TooltipText = "Une vraie partie : ADN, nid, évolution, alliances";
+        _vivre.AddThemeStyleboxOverride("normal", Ui.Plat(Ui.TurquoiseSombre, Ui.Turquoise)); _vivre.AddThemeStyleboxOverride("hover", Ui.Plat(Ui.TurquoiseSombre.Lightened(0.08f), Ui.TurquoiseVif)); _vivre.AddThemeColorOverride("font_color", Ui.TurquoiseVif);
+        _vivre.Pressed += Vit; w.AddChild(_vivre);
+        _explorer = Ui.Bouton_("Explorer librement", 14); _explorer.TooltipText = "Avec la créature de l’atelier, sans partie en cours"; _explorer.Pressed += Explore; w.AddChild(_explorer);
     }
 
     static string Mot(float x, params string[] m) => m[Mathf.Clamp((int)(x * m.Length), 0, m.Length - 1)];
@@ -158,7 +159,7 @@ void sky(){
         _silence = true;
         foreach (var (s, v, lit, _, dit) in _curseurs) { s.Value = lit(); v.Text = dit(lit()); }
         _graine.Text = _p.Graine.ToString(); _nom.Text = _p.Nom.ToUpperInvariant();
-        _silence = false;
+        _silence = false; Vivre();
     }
 
     void Graine(string t)
@@ -181,15 +182,17 @@ void sky(){
             var l = new HBoxContainer(); l.AddThemeConstantOverride("separation", 4); _gardees.AddChild(l);
             var b = Ui.Bouton_($"{f.Nom}   {f.Lieux.Count}/{f.TotalLieux} lieux", 13); b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; b.Alignment = HorizontalAlignment.Left; b.ClipText = true;
             var par = f.Param(); b.Pressed += () => { _p = par.Copie(); Affiche(); Demande(); }; l.AddChild(b);
-            var x = Ui.Bouton_("×", 13); x.TooltipText = "Oublier ce monde et ses découvertes"; int fois = 0;
-            x.Pressed += () => { if (fois++ == 0) { x.Text = "oublier ?"; return; } Carnet.Oublie(par); Garde(); }; l.AddChild(x);
+            var x = Ui.Bouton_("×", 13); x.TooltipText = "Oublier ce monde, ses découvertes et la lignée qui y vit"; int fois = 0;
+            x.Pressed += () => { if (fois++ == 0) { x.Text = "oublier ?"; return; } Carnet.Oublie(par); Lignee.Oublie(par); Garde(); Vivre(); }; l.AddChild(x);
         }
     }
 
     // ---------- Calcul ----------
 
     /// <summary>Aperçu grossier tout de suite, version fine quand les curseurs se taisent.</summary>
-    void Demande() { _nom.Text = _p.Nom.ToUpperInvariant(); _tDemande = 0.35f; _ = Calcule(26, false); }
+    void Vivre() => _vivre.Text = Lignee.Existe(_p) ? "REPRENDRE MA LIGNÉE" : "VIVRE ICI";
+
+    void Demande() { Vivre(); _nom.Text = _p.Nom.ToUpperInvariant(); _tDemande = 0.35f; _ = Calcule(26, false); }
 
     async Task Calcule(int maille, bool complet)
     {
@@ -226,10 +229,19 @@ void sky(){
 
     void Tourne(Vector3 d) { if (_tCalme < 4f) return; _lacet = Mathf.Atan2(d.X, d.Z) - 0.5f; _tangage = Mathf.Clamp(Mathf.Asin(d.Y) * 0.7f, -0.9f, 0.9f); }
 
+    /// <summary>Commence ou reprend la lignée de cette planète.</summary>
+    void Vit()
+    {
+        if (_globe.EnCalcul && _globe.P == null) return;
+        var l = Lignee.Ouvre(_p.Copie()); Session.Lignee = l; Session.Planete = l.Planete.Copie();
+        if (l.Creature is { IsPlayable: true } c) { Session.Current = c; GetTree().ChangeSceneToFile("res://scenes/World.tscn"); return; }
+        l.F.Generation = 0; Session.Current = l.Ancetre("poney"); Session.Current.Name = ""; GetTree().ChangeSceneToFile("res://scenes/Builder.tscn");
+    }
+
     void Explore()
     {
         if (_globe.EnCalcul && _globe.P == null) return;
-        Session.Planete = _p.Copie();
+        Session.Planete = _p.Copie(); Session.Lignee = null;
         GetTree().ChangeSceneToFile("res://scenes/World.tscn");
     }
 

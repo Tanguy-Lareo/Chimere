@@ -108,7 +108,9 @@ public class Essais
         foreach (var but in tour)
         {
             int t = 0, cale = 0; float detour = 0;
-            for (; t < 60 * 110; t++)
+            // Une bête lente a droit à son temps : n'est bloquée que celle qui n'arrive jamais.
+            int max = (int)(60 * (45 + (but - j.GlobalPosition).Length() / Mathf.Max(0.5f, j.Marche * 0.55f)));
+            for (; t < max; t++)
             {
                 var d = but - j.GlobalPosition; d.Y = 0;
                 if (d.Length() < 3f) break;
@@ -117,6 +119,7 @@ public class Essais
                 if (detour > 0) detour -= 1; else if (cale > 75) { detour = 70; cale = 0; }
                 j.Voulu = detour > 0 ? d.Normalized().Rotated(Vector3.Up, t / 400 % 2 == 0 ? 1.4f : -1.4f) : d.Normalized();
                 j.Sprint = false;
+                if (t is > 3000 and < 3300 && t % 6 == 0 && OS.GetCmdlineUserArgs().Contains("--trace")) { var cs = Enumerable.Range(0, j.GetSlideCollisionCount()).Select(i => j.GetSlideCollision(i)).Select(c => $"{(c.GetCollider() as Node)?.Name}{c.GetNormal():0.00}"); GD.Print($"[trace] {t} pos {j.GlobalPosition:0.00} v {j.Velocity:0.0} sol {j.VitesseSol:0.0} cap {j.Cap:0.0} voulu {Mathf.Atan2(j.Voulu.X, j.Voulu.Z):0.0} dét {detour} cale {cale} sol={j.IsOnFloor()} mur={j.IsOnWall()} {string.Join(' ', cs)}"); }
                 await Images(1);
                 var p = j.GlobalPosition;
                 sous = Mathf.Max(sous, ile.HeightAt(p.X, p.Z) - p.Y);
@@ -129,7 +132,7 @@ public class Essais
                         if (e > 0.12f) piedsHauts++;
                     }
             }
-            if (t >= 60 * 110) { bloque = true; GD.Print($"[essai]   bloqué vers {but} à {j.GlobalPosition} pente={ile.NormalAt(j.GlobalPosition.X, j.GlobalPosition.Z)} sol={ile.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z):0.00} cap={j.Cap:0.0} mur={j.IsOnWall()} au sol={j.IsOnFloor()} contact={(j.GetSlideCollisionCount() > 0 ? j.GetSlideCollision(0).GetNormal().ToString() + (j.GetSlideCollision(0).GetCollider() as Node)?.Name : "-")}"); j.Place(but, 0); }
+            if (t >= max) { bloque = true; GD.Print($"[essai]   bloqué vers {but} à {j.GlobalPosition} pente={ile.NormalAt(j.GlobalPosition.X, j.GlobalPosition.Z)} sol={ile.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z):0.00} cap={j.Cap:0.0} mur={j.IsOnWall()} au sol={j.IsOnFloor()} contact={(j.GetSlideCollisionCount() > 0 ? j.GetSlideCollision(0).GetNormal().ToString() + (j.GetSlideCollision(0).GetCollider() as Node)?.Name : "-")}"); j.Place(but, 0); }
         }
         j.Voulu = Vector3.Zero;
         Controle("tour de l'île sans blocage", !bloque);

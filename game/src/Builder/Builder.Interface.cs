@@ -94,6 +94,7 @@ public partial class Builder
         _bar.AddThemeStyleboxOverride("panel", Ui.Plat(Ui.Fond, Ui.Bord, 4, 12));
         _ui.AddChild(_bar);
         BuildBar();
+        BuildLignee();
         UpdateLayout();
     }
 
@@ -111,10 +112,11 @@ public partial class Builder
         Stage.FreeArea = new Rect2(freeX, 0, freeW, barTop - 36f);   // au-dessus de la ligne d'aide
         _hint.Position = new Vector2(freeX + 10, barTop - 34); _hint.Size = new Vector2(freeW - 20, 22);
         _hint.Visible = freeW > 900;
+        PlaceLignee(freeX, freeW);
         if (_toast.Visible)
         {
             _toast.ResetSize();
-            _toast.Position = new Vector2(freeX + (freeW - _toast.Size.X) * 0.5f, Marge + 4);
+            _toast.Position = new Vector2(freeX + (freeW - _toast.Size.X) * 0.5f, Marge + 4 + (_bandeau != null ? _bandeau.Size.Y + 8 : 0));
         }
     }
 
@@ -143,7 +145,8 @@ public partial class Builder
         _left.AddChild(box);
         box.AddChild(Ui.Titre("Pièces"));
 
-        box.AddChild(Ui.Intertitre("Créature entière"));
+        bool entiere = L == null || Naissance;
+        if (entiere) box.AddChild(Ui.Intertitre(L == null ? "Créature entière" : "Origine de la lignée"));
         var animals = PartRegistry.Animals.ToList();
         var grid = new GridContainer { Columns = 3 };
         grid.AddThemeConstantOverride("h_separation", 5); grid.AddThemeConstantOverride("v_separation", 5);
@@ -157,7 +160,7 @@ public partial class Builder
             b.Pressed += () => LoadPure(animal);
             grid.AddChild(b);
         }
-        box.AddChild(grid);
+        if (entiere) box.AddChild(grid);
         if (animals.Count == 0)
             box.AddChild(Wrapped("Aucune pièce valide dans res://parts. Vérifie les fiches (.tres) et les modèles (.glb).", Ui.Rouge.Lightened(0.2f)));
         var hasard = Ui.Bouton_("Au hasard", 13);
@@ -166,9 +169,9 @@ public partial class Builder
         hasard.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         hasard.Disabled = animals.Count == 0;
         hasard.Pressed += () => RandomChimera();
-        grid.AddChild(hasard);
+        if (L == null) grid.AddChild(hasard);
 
-        box.AddChild(new HSeparator());
+        if (entiere) box.AddChild(new HSeparator());
         box.AddChild(Ui.Intertitre("Emplacements"));
         var slots = new GridContainer { Columns = 3 };
         slots.AddThemeConstantOverride("h_separation", 5); slots.AddThemeConstantOverride("v_separation", 5);
@@ -318,7 +321,7 @@ public partial class Builder
 
     void RefreshPieces()
     {
-        string sig = $"{Selected}|{(Selected != null && Blueprint.Parts.TryGetValue(Selected, out var e) ? e.Id : "")}|{PartRegistry.All.Count}";
+        string sig = $"{Selected}|{(Selected != null && Blueprint.Parts.TryGetValue(Selected, out var e) ? e.Id : "")}|{PartRegistry.All.Count}|{(L != null ? L.Reste(Blueprint) + L.F.Origine : "")}";
         if (sig == _piecesSignature) return;
         _piecesSignature = sig;
         foreach (var child in _piecesBox.GetChildren()) { _piecesBox.RemoveChild(child); child.QueueFree(); }
@@ -434,6 +437,7 @@ public partial class Builder
             b.Picture = tex;
             _thumbs.Request(def, t => { if (IsInstanceValid(tex)) tex.Texture = t; });
         }
+        Etiquette(b, def, current);
         box.AddChild(b);
         if (caption)
         {
@@ -742,10 +746,10 @@ public partial class Builder
 
         var missing = Blueprint.Missing();
         bool ok = missing.Count == 0;
-        _exploreButton.Disabled = !ok; _walkButton.Disabled = !ok; _ileButton.Disabled = !ok;
+        _exploreButton.Disabled = !ok; _walkButton.Disabled = !ok; _ileButton.Disabled = !ok && L == null;
         _walkButton.TooltipText = ok ? "Piste d'essai : plat, course, bosses, pentes, marches, virage, avec un bilan chiffré" : "";
         _exploreReason.Text = ok ? "" : "Manque : " + string.Join(", ", missing.Select(m => ShortLabel(m).ToLowerInvariant()));
-        _exploreButton.TooltipText = ok ? "Partir sur l'île avec cette créature" : _exploreReason.Text;
+        _exploreButton.TooltipText = ok ? "Choisir ou créer une planète" : _exploreReason.Text;
         _exploreReason.TooltipText = _exploreReason.Text;
     }
 
@@ -755,5 +759,6 @@ public partial class Builder
         RefreshLeft();
         RefreshRight();
         RefreshBottom();
+        RefreshLignee();
     }
 }

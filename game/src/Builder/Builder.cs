@@ -54,6 +54,7 @@ public partial class Builder : Node3D
         SnapshotPrevious();
         RefreshAll();
 
+        if (OS.GetCmdlineUserArgs().Contains("--essai-lignee")) { _ = EssaiLignee.Atelier(this); return; }
         var shot = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shot="));
         var gestes = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--gestes="));
         if (gestes != null) AddChild(new BuilderShot { Builder = this, OutDir = gestes["--gestes=".Length..], Gestes = true });
@@ -175,6 +176,11 @@ public partial class Builder : Node3D
 
     public void LoadPure(string animal)
     {
+        if (L != null)
+        {
+            if (!Naissance) return;
+            string nom = Blueprint.Name; var a = L.Ancetre(animal); a.Name = nom; SetBlueprint(a); return;
+        }
         var bp = CreatureBlueprint.Pure(animal);
         bp.Name = Ui.Animal(animal);
         SetBlueprint(bp);
@@ -234,6 +240,7 @@ public partial class Builder : Node3D
     /// <summary>Choix du monde : le générateur de planètes.</summary>
     public void ChoisitMonde()
     {
+        if (L != null) { Renait(); return; }
         if (!Blueprint.IsPlayable) return;
         Session.Current = Blueprint.Clone();
         GetTree().ChangeSceneToFile("res://scenes/Generateur.tscn");
@@ -242,6 +249,7 @@ public partial class Builder : Node3D
     /// <summary>L'île de test, petite et toujours la même.</summary>
     public void Explore()
     {
+        if (L != null) { Renonce(); return; }
         if (!Blueprint.IsPlayable) return;
         const string world = "res://scenes/World.tscn";
         if (!ResourceLoader.Exists(world)) { Toast("Le monde n'est pas encore disponible.", true); return; }
@@ -258,7 +266,13 @@ public partial class Builder : Node3D
     {
         if (op == null || op != _lastOp) SnapshotPrevious();
         _lastOp = op;
+        var avant = L != null ? Blueprint.Clone() : null;
         mutate();
+        if (avant != null && !Accepte(avant))
+        {
+            Blueprint = avant; if (Selected != null && Slots.IsDetail(Selected) && !avant.Parts.ContainsKey(Selected)) Selected = avant.DetailKeys(Slots.Base(Selected)).FirstOrDefault() ?? Slots.Base(Selected);
+            RefreshAll(); return;
+        }
         _bouge = true;
         Rebuild(false);
         RefreshAll();

@@ -45,7 +45,7 @@ public partial class Sauvages : Node3D
     public event Action<Espece> Alliance;
     public bool Actives = true;
 
-    const float Naissance = 125f, Oubli = 185f, PorteeNid = 210f; const int MaxBetes = 11, MaxAllies = 3;
+    const float Naissance = 125f, Oubli = 185f, PorteeNid = 210f; const int MaxBetes = 11; public int MaxAllies = 3;
     Monde _m; Globe _g; Joueur _j; readonly Random _r = new(77); Regime _regimeJoueur; float _tNids, _tNaissance;
     readonly Dictionary<int, Stack<(Creature c, AnimatableBody3D k)>> _reserve = new();
     Material _matNid;
@@ -78,6 +78,14 @@ public partial class Sauvages : Node3D
             var esp = ici.FirstOrDefault(e => e.Regime == reg) ?? ici[0];
             Nids.Add(new Nid { Id = Nids.Count, Dir = d, E = esp, Effectif = esp.Min + graine % (esp.Max - esp.Min + 1) });
         }
+    }
+
+    /// <summary>Le nid du joueur : les siens y vivent, amis d'emblée.</summary>
+    public Nid FondeFoyer(Vector3 dir, CreatureBlueprint plan, int effectif)
+    {
+        var st = CreatureStats.Compute(plan); var p = _g.P;
+        var e = new Espece { Id = 100000, Nom = string.IsNullOrWhiteSpace(plan.Name) ? "tien" : plan.Name, Plan = plan.Clone(), Stats = st, Regime = Combat.Regime(st), Humeur = Humeur.Fiere, Pays = p.RegionAt(dir).Zone, Min = 1, Max = 3, Vie = Combat.Vie(st), Degats = Combat.Degats(plan, st) };
+        var n = new Nid { Id = 100000, Dir = dir, E = e, Effectif = effectif }; Liens[e.Id] = 1f; Nids.RemoveAll(o => o.Dir.DistanceTo(dir) * p.Rayon < 45f); Nids.Insert(0, n); return n;
     }
 
     public Vector3 Place(Nid n) { var v = _g.VersScene(n.Dir * (_g.P.Rayon + 0.02f)); v.Y = _g.HeightAt(v.X, v.Z); return v; }
