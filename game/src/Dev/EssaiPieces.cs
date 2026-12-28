@@ -72,6 +72,11 @@ public static class EssaiPieces
         b.SetSkin("naturelle"); V("robes rendues", b.Blueprint.Skin == "naturelle"); await Vue(b, "12-rendue"); DirAccess.RemoveAbsolute(CreatureBlueprint.PathFor(vieux.Name));
         b.LoadPure("requin"); b.SelectSlot(Slots.PiedAvant); b.SelectSlot(Slots.Queue); b.Stage.SetView(60, 8); await Images(b, 3); await Vue(b, "13-requin");
         V("bête de l'eau", b.Creature.Aquatique && b.Blueprint.IsPlayable); b.SelectSlot(Slots.Avant); await Vue(b, "14-requin-membres");
+        if (Vues != null)
+        {
+            var t = b.GetNode<PartThumbnailer>("Vignettes"); int avant = t.Relues; PartThumbnailer.Oublie(); b.SelectSlot(null); b.Filtre("", Milieu.Terre); ulong t0 = Time.GetTicksMsec(); int n = 0; b.GetViewport().Disable3D = true;
+            while (n++ < 600 && t.Relues < avant + 9) await Images(b, 1); b.GetViewport().Disable3D = false; V("vignettes relues sur le disque", t.Relues >= avant + 9, $"{t.Relues - avant} en {n} images"); b.Filtre("");
+        }
         GD.Print($"[pieces] pire image pour une bête en vignette : {b.GetNode<PartThumbnailer>("Vignettes").Pire:0} ms");
     }
 }
