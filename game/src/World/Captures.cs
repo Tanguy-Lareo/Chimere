@@ -223,6 +223,12 @@ public class Captures
             GD.Print($"[capture] {Time.GetTicksMsec() / 1000} s, {_m.Visiteurs.Ou}"); await Images(8);
             var o = n.Membres[0].Pos - _m.Joueur.GlobalPosition; _m.Cam.Cadre(_m.Joueur, g); _m.Cam.Lacet = Mathf.Atan2(o.X, o.Z) + Mathf.Pi + 0.12f; _m.Cam.Tangage = -0.36f; _m.Ambiance.Suit(g, Vector3.Zero, 0, true); await Images(3); RenderingServer.RenderLoopEnabled = true; await Images(6); Enregistre("visiteur");
         }
+        if (Voulue("flotte"))   // en surface : nage lente, vue de côté, puis au repos
+        {
+            g.Rejoint(p.EauLibre(p.Depart, 6f)); var j = _m.Joueur; j.Place(Vector3.Zero, 0.6f); RenderingServer.RenderLoopEnabled = false; _m.Survie.Insensible = true;
+            _m.Cam.Cadre(j, g); _m.Cam.Lacet = 0.6f + 1.45f; _m.Cam.Tangage = 0.12f; _m.Ambiance.Suit(g, Vector3.Zero, 0, true); await Images(60);
+            j.Voulu = new Vector3(Mathf.Sin(0.6f), 0, Mathf.Cos(0.6f)); await Images(40); RenderingServer.RenderLoopEnabled = true; await Images(6); Enregistre("flotte-nage"); j.Voulu = Vector3.Zero; await Images(40); Enregistre("flotte-repos");
+        }
         // Sous la surface : entre deux eaux, puis au ras du fond.
         foreach (var (nom, zone, bas) in new[] { ("fonds", Zone.Mer, 0.35f), ("fonds-bas", Zone.Mer, 0.8f), ("fonds-lagon", Zone.Lagon, 0.6f) })
         {

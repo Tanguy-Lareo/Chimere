@@ -6,7 +6,6 @@ haut de 0,14 à la base. Oiseau lisse : grands plans taillés, presque pas de pl
 from atelier import *
 from oiseau import *
 from atelier import _alea
-from oiseau import _sur
 
 A = "toucan"
 
@@ -290,45 +289,9 @@ def queue():
 
 
 # ----------------------------------------------------------------------------- ailes
-def _de(k):
-    """Tirage fixe de 0 à 1 pour le rang k."""
-    return (math.sin(12.9898 * k + 4.1) * 43758.5453) % 1.0
-
-
-def nappe(g, os_, bouts, rayon, rangs, n, graine, a=0.35, b=0.85):
-    """Couvertures fondues en une nappe à grands plans, posée sur le dos de l'aile, de l'os vers le bout des rémiges.
-
-    Repliée, l'aile resserre ses plumes en rayures : la nappe reste unie et fait l'épaule lisse de l'artwork.
-    rangs : [(part de la corde, relief au-dessus de l'os)] ; le dernier bord est festonné, en larges bouts de plumes."""
-    T = []
-    for i in range(n + 1):
-        t = i / n
-        o, e = _sur(os_, t), _sur(bouts, t)
-        d, u = e - o, np.asarray(os_[-1], float) - np.asarray(os_[0], float)
-        m = np.cross(d, u)
-        m /= np.linalg.norm(m) * (1 if m[1] < 0 else -1)
-        l = []
-        for k, (w, r) in enumerate(rangs):
-            fin = k == len(rangs) - 1
-            w += 0.10 * (i % 2) if fin else 0.05 * _de(graine + 7 * i + k) if 0 < k else 0.0
-            l.append(o + d * w + m * r * rayon + (u / n * 0.22 * (_de(graine + 3 * i + 11 * k) - 0.5) if 0 < i < n else 0))
-        T.append((l, [p - m * (0.0 if k in (0, len(rangs) - 1) else 0.006) for k, p in enumerate(l)]))
-    H = [[g.vert(p, NOIR_P) for p in h] for h, _ in T]
-    B = [[h[k] if k in (0, len(rangs) - 1) else g.vert(p, NOIR_P) for k, p in enumerate(b_)] for h, (_, b_) in zip(H, T)]
-
-    def f(ids, c):
-        g.fc[len(g.f)] = c
-        g.face(ids, PLUME)
-    for i in range(n):
-        for k in range(len(rangs) - 1):
-            for S, sens in ((H, 1), (B, -1)):
-                p, q, r, s_ = S[i][k], S[i + 1][k], S[i + 1][k + 1], S[i][k + 1]
-                for h, tri in enumerate(((p, q, r), (p, r, s_)) if (i + k) % 2 else ((p, q, s_), (q, r, s_))):
-                    f(tri[::sens], mix(NOIR_P, ARDOISE, (a + (b - a) * _de(graine + 5 * i + 13 * k + h)) * (1.0 - 0.5 * k / len(rangs))))
-
-
 def ailes():
     """Ailes courtes et rondes, larges plumes lisses sans motif."""
+    uni = lambda a, b: (lambda q, h: mix(NOIR_P, ARDOISE, (a + (b - a) * h) * (1.0 - 0.4 * q)))
     t_ = lambda a, b: (lambda t, i: mix(NOIR_P, ARDOISE, a + b * (i % 2)))
     bras_ = [(0.050, 0.015, 0.418, 0.024), AILE + (0.036,), (0.126, 0.014, 0.455, 0.036), (0.182, 0.016, 0.484, 0.032), (0.238, 0.024, 0.520, 0.030), MAIN + (0.032,), (0.308, 0.035, 0.544, 0.014)]
     main_ = [(0.262, 0.033, 0.537, 0.020), MAIN + (0.033,), (0.366, 0.014, 0.508, 0.025), (0.415, -0.006, 0.460, 0.014), (0.462, -0.028, 0.400, 0.001)]
@@ -338,8 +301,8 @@ def ailes():
                 dict(sec=t_(0.10, 0.12), pri=t_(0.02, 0.12), dessus=t_(0.18, 0.06), peau=lambda t, j, p: mix(NOIR_P, ARDOISE, 0.75 if j in (0, 1, 7) else 0.30)),
                 [(0.60, 0.50, t_(0.10, 0.25), t_(0.10, 0.25), 1), (0.32, 0.28, t_(0.25, 0.30), t_(0.25, 0.30), 1), (0.72, 0.60, t_(0.24, 0.08), t_(0.20, 0.08), -1)],
                 [(0.352, -0.134, 0.214), (0.402, -0.138, 0.216), (0.448, -0.136, 0.232)], k=0.75, n_sec=6, profil=REMIGE, charniere=(4, 45))
-    nappe(B, [q[:3] for q in bras_[1:6]], sec, 0.036, [(-0.07, -0.25), (-0.09, 0.45), (0.02, 1.20), (0.24, 1.40), (0.48, 1.20), (0.74, 0.95)], 5, 1)
-    nappe(M, [q[:3] for q in main_[1:4]], pri[:5], 0.030, [(-0.06, -0.25), (-0.08, 0.45), (0.04, 1.25), (0.30, 1.35), (0.70, 1.0)], 4, 60, 0.25, 0.70)
+    nappe(B, [q[:3] for q in bras_[1:6]], sec, 0.036, [(-0.07, -0.25), (-0.09, 0.45), (0.02, 1.20), (0.24, 1.40), (0.48, 1.20), (0.74, 0.95)], 5, 1, uni(0.35, 0.85))
+    nappe(M, [q[:3] for q in main_[1:4]], pri[:5], 0.030, [(-0.06, -0.25), (-0.08, 0.45), (0.04, 1.25), (0.30, 1.35), (0.70, 1.0)], 4, 60, uni(0.25, 0.70))
     return B, M
 
 

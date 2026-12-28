@@ -175,9 +175,13 @@ public partial class Creature : Node3D
     public IEnumerable<MeshInstance3D> Meshes() =>
         FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Where(m => m != Living?.Mesh);
 
+    bool? _poche;
+    /// <summary>Une poche pend sous la mandibule : elle buterait contre le cou. La mandibule s'ouvre moins et la tête se relève d'autant.</summary>
+    public bool Poche => _poche ??= Jaw?.FindChild("Poche*", true, false) != null;
+
     /// <summary>Ouverture de la mâchoire, 0 à 1.</summary>
     public void SetJaw(float open)
     {
-        if (Jaw != null) Jaw.Rotation = new Vector3(Mathf.DegToRad(28f) * Mathf.Clamp(open, 0, 1.2f), 0, 0);
+        if (Jaw != null) Jaw.Rotation = new Vector3(Mathf.DegToRad(Poche ? 15f : 28f) * Mathf.Clamp(open, 0, 1.2f), 0, 0);
     }
 }

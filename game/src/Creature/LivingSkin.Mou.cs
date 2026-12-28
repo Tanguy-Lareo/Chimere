@@ -40,8 +40,8 @@ public partial class LivingSkin
                 if (GroupOf(m.GetParent()) is not { } hote) continue;
                 var xf = Rel(m); var pts = Surface.Flesh(m.Mesh).Select(v => xf * v).ToArray(); if (pts.Length == 0) continue;
                 var c = new Chair { At = xf.Origin, Os = _bones.Count, N = poche ? 1 : 2, Poche = poche };
-                // La poche pend droit sous sa couture ; le barbillon va de sa racine à son point le plus éloigné.
-                var bout = pts.MaxBy(p => p.DistanceSquaredTo(c.At)) - c.At; c.Dir = poche ? -xf.Basis.Y.Normalized() : bout.Normalized();
+                // La poche pend de sa couture vers son milieu ; le barbillon va de sa racine à son point le plus éloigné.
+                var bout = pts.MaxBy(p => p.DistanceSquaredTo(c.At)) - c.At; c.Dir = (poche ? pts.Aggregate((a, b) => a + b) / pts.Length - c.At : bout).Normalized();
                 c.L = Mathf.Max(0.02f, pts.Max(p => (p - c.At).Dot(c.Dir)));
                 var mix = new Mix(); Weigh(hote, c.At, mix); c.Hote = Enumerable.Range(0, mix.N).Select(i => (mix.I[i], mix.W[i])).ToArray();
                 for (int i = 0; i < c.N; i++) _bones.Add(new Bone { Node = m, BindInv = xf.AffineInverse() });
@@ -64,7 +64,7 @@ public partial class LivingSkin
     void Ballotte()
     {
         float dt = Mathf.Min(Dt, 0.05f); Dt = 0f; if (_chairs.Count == 0) return;
-        var g = _c.GlobalTransform; var inv = g.AffineInverse(); float ech = g.Basis.Y.Length();
+        var g = _c.IsInsideTree() ? _c.GlobalTransform : _c.Transform; var inv = g.AffineInverse(); float ech = g.Basis.Y.Length();
         foreach (var c in _chairs)
         {
             Vector3 x = Vector3.Zero, y = Vector3.Zero, z = Vector3.Zero, o = Vector3.Zero;

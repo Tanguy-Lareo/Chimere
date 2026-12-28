@@ -9,7 +9,7 @@ namespace Chimere.Dev;
 /// <summary>Épreuve des chairs molles : elles balancent à la marche, traînent à l'arrêt, puis se calment ; jamais déboîtées, à toute taille.</summary>
 public static class EssaiChairs
 {
-    static readonly string[] Betes = { "casoar", "casoar+cou@0.4", "casoar+cou@2.5", "loup+cou:casoar", "vautour+cou:casoar" };
+    static readonly string[] Betes = { "casoar", "casoar+cou@0.4", "casoar+cou@2.5", "loup+cou:casoar", "vautour+cou:casoar", "pelican", "pelican+tete@2.5", "loup+tete:pelican+bouche:pelican" };
 
     public static void Passe(Node parent, Action<string, bool> verdict)
     {
@@ -29,7 +29,7 @@ public static class EssaiChairs
                 }
             }
             verdict($"{nom} : {avant.Length} chairs, balance de {Mathf.RadToDeg(marche):0}° en marche, {Mathf.RadToDeg(arret):0}° à l'arrêt, {Mathf.RadToDeg(calme):0}° au calme, étirée de {long_ * 100:0} %",
-                avant.Length > 0 && marche > 0.03f && arret > 0.05f && calme < 0.30f && pire < 1.3f && long_ < 0.05f);
+                avant.Length > 0 && marche > 0.03f && arret > 0.05f && calme < 0.30f && pire < 1.3f && long_ < (c.Poche ? 0.46f : 0.05f));   // une poche tire sur sa couture, un barbillon ne s'allonge pas
             c.QueueFree();
         }
     }
