@@ -55,7 +55,7 @@ public static class EssaisCreux
         foreach (var m in p.Massifs) for (int i = 0; i < 4000; i++) dirs.Add(m.Plan.De(new Vector2(Mathf.Cos(i * 2.4f), Mathf.Sin(i * 2.4f)) * m.A * 1.15f * Mathf.Sqrt(i / 4000f)));
         foreach (var d in dirs)
         {
-            float h = p.Altitude(d); var m = p.MassifPres(d, out var q); if (m != null && m.EntreePres(q, 0f) != null) { bouches++; continue; }
+            float h = p.Marche(d); var m = p.MassifPres(d, out var q); if (m != null && m.EntreePres(q, 0f) != null) { bouches++; continue; }
             foreach (float y in new[] { -0.34f, 0f, 0.4f, 3f, 30f }) { n++; if (p.Altitude(d, h + y) != h || p.Voute(d, h + y) < 1e5f) ecarts++; }
         }
         // Et vu de la scène, là où marche le joueur.
@@ -126,7 +126,7 @@ public static class EssaisCreux
             foreach (bool retour in new[] { false, true })
             {
                 var l = retour ? Enumerable.Reverse(b.P).ToList() : b.P; var salle = m.Salles[retour ? b.Vers : b.De]; if (salle.H < j.GabaritHaut * 1.1f || salle.R < j.GabaritLarge * 2f + 2f) continue;
-                n++; bool tient = b.L.Min() * 0.92f > j.GabaritLarge && b.H.Min() * 0.94f > j.GabaritHaut; grande |= !tient; var de = salle.P + (l[0] - salle.P) * 0.3f; m.Lit(de, out var c);
+                n++; bool tient = b.L.Min() * 0.92f > j.GabaritLarge && b.H.Min() * 0.94f > j.GabaritHaut; grande |= !tient; var de = salle.P + (l[0] - salle.P) * (salle.Majeure ? 0.7f : 0.3f); m.Lit(de, out var c);
                 g.Rejoint(m.Plan.De(de), m.Plan.De(l[3])); j.Place(new Vector3(0, c.F + 0.3f, 0), Mathf.Pi, true); await images(5); int k = 0, vu = 0, fige = 0;
                 for (int t = 0; t < 4000 && fige < 480 && k < l.Count - 1; t++) { var v = VersScene(g, m, l[k]) - j.GlobalPosition; v.Y = 0; if (v.Length() < 1.8f) { k++; fige = 0; continue; } fige++; j.Voulu = v.Normalized(); await images(1); if (j.Coincee) vu++; if (vu > 90) break; }
                 if (tient) { if (k >= l.Count - 1) passes++; else mal += $" bloquée en {k}/{l.Count} en {m.Plan.Vers(g.Ici(j.GlobalPosition))} vers {l[k]} ({b.De}-{b.Vers}, {b.L.Min():0.0} × {b.H.Min():0.0}, coincée {j.Coincee}, {Choc(j)})"; } else if (vu > 0) arrets++; else mal += $" jamais arrêtée ({k}/{l.Count}, {b.L.Min():0.0} × {b.H.Min():0.0})";

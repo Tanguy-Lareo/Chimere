@@ -36,6 +36,10 @@ public static class SoftNormals
     public static readonly Mesh.ArrayFormat RestFormat = (Mesh.ArrayFormat)(((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift)
         | ((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift));
 
+    /// <summary>Nom sous lequel un maillage se retrouve d'un assemblage à l'autre : son fichier, ou celui qu'on lui a donné après l'avoir déformé.</summary>
+    public static string Cle(Mesh m) => m.ResourcePath is { Length: > 0 } f ? f : m.HasMeta("cle") ? m.GetMeta("cle").AsString() : "";
+    public static Mesh Nomme(Mesh m, string cle) { m.SetMeta("cle", cle); return m; }
+
     public static void Apply(IEnumerable<MeshInstance3D> meshes)
     {
         // Lecture et écriture des maillages ici ; le calcul, indépendant pour chacun, est réparti sur les cœurs.
@@ -44,7 +48,7 @@ public static class SoftNormals
         foreach (var mi in meshes)
         {
             if (mi.Mesh == null) continue;
-            string path = mi.Mesh.ResourcePath;   // vide pour un raccord ou un corps plié : maillage unique
+            string path = Cle(mi.Mesh);   // vide pour un raccord ou un corps plié : maillage unique
             if (!string.IsNullOrEmpty(path))
             {
                 twins.Add((mi, path));
@@ -81,7 +85,7 @@ public static class SoftNormals
                 else res.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
                 res.SurfaceSetMaterial(s, src.SurfaceGetMaterial(s));
             }
-            if (!string.IsNullOrEmpty(src.ResourcePath)) _cache[src.ResourcePath] = res;
+            if (Cle(src) is { Length: > 0 } cle) _cache[cle] = res;
             mi.Mesh = res;
         }
         foreach (var (mi, path) in twins) mi.Mesh = _cache[path];

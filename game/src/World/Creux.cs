@@ -351,11 +351,11 @@ public partial class Planete
 
     /// <summary>
     /// Sol de l'étage où se trouve une altitude donnée : dehors, celui de la montagne ; dedans, celui de la galerie.
-    /// Loin des galeries, c'est exactement <see cref="Altitude"/>.
+    /// Loin des galeries, c'est exactement <see cref="Marche"/>.
     /// </summary>
     public float Altitude(Vector3 d, float alt)
     {
-        float h = Altitude(d); var m = MassifPres(d, out var q);
+        float h = Marche(d); var m = MassifPres(d, out var q);
         if (m == null || !m.Lit(q, out var c) || c.W < -3f) return h;
         return Etage(h, alt, c, out float sol) ? sol : h;
     }

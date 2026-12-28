@@ -43,17 +43,18 @@ public class Essais
                     if (elan == 0) j.Voulu = Vector3.Zero;
                     var p = j.GlobalPosition; g.Pos = p + new Vector3(0.15f, 0, recul + j.Longueur * 0.5f); g.Pos.Y = ile.HeightAt(g.Pos.X, g.Pos.Z); g.Cap = 0;
                     s.Attaque();
+                    bool pied = j.Bete.Walker.Attack == Creatures.AttackKind.Patte;   // on mesure le pied, puis on attend que la gueule ramasse
                     float ecart = 99, suite = 0; Vector3 coup = default;
-                    for (int q = 0; q < 60; q++)
+                    for (int q = 0; q < (pied ? 130 : 60); q++)
                     {
                         await Images(1);
-                        var m = j.Bete.Walker.Mouth;
+                        var m = pied ? j.Bete.Legs.Select(l => l.Tip.GlobalPosition).MinBy(b => b.DistanceTo(g.Pos)) : j.Bete.Walker.Mouth; if (pied && q > 20) j.Voulu = Vector3.Zero;
                         if (g.Carcasse <= 0) ecart = Mathf.Min(ecart, new Vector2(m.X - g.Pos.X, m.Z - g.Pos.Z).Length());
                         else { if (coup == default) coup = j.GlobalPosition; if (j.Bete.Walker.Striking) suite = Mathf.Max(suite, j.GlobalPosition.DistanceTo(coup)); }
                     }
                     n++; if (g.Carcasse > 0) touche++; if (g.Tenue) tenues++;
                     pireEcart = Mathf.Max(pireEcart, ecart); pireSuite = Mathf.Max(pireSuite, suite);
-                    GD.Print($"[charge] élan {elan:0.0} recul {recul:0.0} : touchée={g.Carcasse > 0} tenue={g.Tenue} écart gueule {ecart:0.00} m, avance après le coup {suite:0.00} m");
+                    GD.Print($"[charge] élan {elan:0.0} recul {recul:0.0} : touchée={g.Carcasse > 0} tenue={g.Tenue} écart {(pied ? "pied" : "gueule")} {ecart:0.00} m, avance après le coup {suite:0.00} m");
                     // La proie posée puis mangée.
                     j.Voulu = Vector3.Zero; j.Sprint = false; await Images(20);
                     if (g.Tenue && k == 0) { float f = s.Faim; s.Agit = true; await Images(130); s.Agit = false; if (s.Faim < f + 5) { _echecs++; GD.Print($"[charge] ÉCHEC repas : faim {f:0} -> {s.Faim:0} « {s.Invite} »"); } }
@@ -93,7 +94,7 @@ public class Essais
         // 2. Course sur le plat, à fond.
         j.Place(new Vector3(4, 0, 12), 0); j.Voulu = Vector3.Back; j.Sprint = true;
         float vmax = 0; for (int i = 0; i < 150; i++) { await Images(1); vmax = Mathf.Max(vmax, j.VitesseSol); }
-        Controle("vitesse de course", vmax > j.Course * 0.85f, $"{vmax:0.0} / {j.Course:0.0} m/s");
+        Controle("vitesse de course", vmax > j.CourseTerre * 0.85f, $"{vmax:0.0} / {j.CourseTerre:0.0} m/s");
 
         // 3. Saut.
         j.Voulu = Vector3.Zero; j.Place(new Vector3(4, 0, 12), 0); await Images(20);
@@ -179,6 +180,7 @@ public class Essais
                     Controle(aliment, s.Faim > 45 == permis, $"permis={permis} faim={s.Faim:0} « {inv} »");
                 }
             }
+            j.Place(new Vector3(4, 0, 12), 0); await Images(5);   // au sec : une bête marine boit par la peau tant qu'elle nage
             s.Soif = 0.01f; await Images(10);
             Controle("mort de soif", s.Mort, s.CauseMort);
             _m.Hud.Emet();

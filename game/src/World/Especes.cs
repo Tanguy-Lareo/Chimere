@@ -59,7 +59,7 @@ public static class Especes
         ["sanglier"] = new[] { Zone.Bosquet, Zone.Marais, Zone.Champignons, Zone.Foudre }, ["bouquetin"] = new[] { Zone.Neige, Zone.Desert, Zone.Feu, Zone.Foudre, Zone.Montagne }, ["gorille"] = new[] { Zone.Jungle, Zone.Champignons },
         ["varan"] = new[] { Zone.Desert, Zone.Lagon, Zone.Jungle, Zone.Feu, Zone.Soufre }, ["dragon"] = new[] { Zone.Feu }, ["requin"] = new[] { Zone.Mer }, ["aigle"] = new[] { Zone.Neige, Zone.Desert, Zone.Prairie, Zone.Savane, Zone.Montagne },
         ["corbeau"] = new[] { Zone.Bosquet, Zone.Foudre, Zone.Champignons, Zone.Montagne }, ["vautour"] = new[] { Zone.Desert, Zone.Savane, Zone.Feu, Zone.Soufre },
-        ["faucon"] = new[] { Zone.Neige, Zone.Savane, Zone.Foudre, Zone.Montagne }, ["serpentaire"] = new[] { Zone.Savane, Zone.Prairie, Zone.Desert },
+        ["faucon"] = new[] { Zone.Neige, Zone.Savane, Zone.Foudre, Zone.Montagne }, ["serpentaire"] = new[] { Zone.Savane, Zone.Prairie, Zone.Desert }, ["casoar"] = new[] { Zone.Jungle, Zone.Bosquet, Zone.Marais },
         ["effraie"] = new[] { Zone.Bosquet, Zone.Prairie, Zone.Cristal },
         ["roussette"] = new[] { Zone.Jungle, Zone.Champignons, Zone.Foudre, Zone.Montagne },
         ["raie"] = new[] { Zone.Mer }, ["hippocampe"] = new[] { Zone.Mer }, ["orque"] = new[] { Zone.Mer }, ["tortue"] = new[] { Zone.Mer }, ["poulpe"] = new[] { Zone.Mer }, ["murene"] = new[] { Zone.Mer },

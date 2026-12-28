@@ -36,7 +36,7 @@ public static class Catalogue
     /// Bêtes qui ne sont pas de ce monde : aucune espèce sauvage n'en descend, et une lignée n'en apprend les pièces que du
     /// Moissonneur. Jusque-là, l'atelier ne les montre pas. L'atelier libre, lui, n'a pas de secret. À compléter à chaque alien.
     /// </summary>
-    static readonly HashSet<string> _ailleurs = new() { "coureur" };
+    static readonly HashSet<string> _ailleurs = new() { "coureur", "blinde" };
     public static bool DAilleurs(string animal) => _ailleurs.Contains(animal);
 
     public static bool Vit(string animal, Milieu voulu) => voulu == Milieu.Aucun || (MilieuDe(animal) & voulu) != 0;

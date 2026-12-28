@@ -108,7 +108,7 @@ public partial class ProceduralWalker
         int n = _filePas.Length;
         var racine = PartValidator.RelativeTransform((Node3D)_file[0].GetParent(), _c);
         var porte = racine.Basis.Orthonormalized().GetRotationQuaternion();
-        bool pose = _c.Living.Mesh != null; float love = pose && _serpent ? Mathf.SmoothStep(0, 1, _love) : 0, calme = 1f - 0.45f * love;
+        float love = _serpent ? Mathf.SmoothStep(0, 1, _love) : 0, calme = 1f - 0.45f * love;
         float maintenant = _trace.Count > 0 ? _trace[^1].cap : 0, incline = _trace.Count > 0 ? _trace[^1].tangage : 0;
         float tronc = _pitch + _lifePitch, sol = Swimming ? 0f : Airborne ? 0f : 1f, oy = xf.Origin.Y;
         Relief(xf, dt);
