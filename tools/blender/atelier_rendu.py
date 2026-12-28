@@ -1,6 +1,6 @@
 """Rendu de contrôle d'un modèle définitif, sans passer par le jeu (Cycles sur processeur, une dizaine de secondes par vue).
 
-    blender -b --python tools/blender/atelier_rendu.py -- loup trois,profil,tete --out=/dossier [--pieces=tete,bouche] [--gris]
+    blender -b --python tools/blender/atelier_rendu.py -- loup trois,profil,tete --out=/dossier [--pieces=tete,bouche] [--gris] [--echelle=1.3]
 
 Vues : trois (l'angle de l'artwork), profil, face, dos, tete, teteprofil, teteface, pattes. --gris : matière unie, pour juger la forme.
 """
@@ -113,8 +113,10 @@ def main():
                 bpy.context.scene.collection.objects.link(bpy.data.objects.new(p.pid + n["name"], me))
     print("[rendu] animal entier : %d triangles" % total)
     cam, cle = scene((100, 100), "gris" in opts)
+    e = float(opts.get("echelle", 1))                  # hauteur de l'animal, le loup valant 1
     for v in vues:
-        viser(cam, cle, *VUES[v])
+        az, el, ce, large, px = VUES[v]
+        viser(cam, cle, az, el, [k * e for k in ce], large * e, px)
         r = bpy.context.scene.render
         r.resolution_x, r.resolution_y = VUES[v][4]
         bpy.context.scene.render.filepath = os.path.join(out, "%s_%s%s.png" % (nom, v, "_gris" if "gris" in opts else ""))

@@ -186,7 +186,7 @@ public class EssaisPlanete
         // Lâcher les commandes : elle descend et se pose seule, sans choc ni passage sous le sol.
         j.Voulu = Vector3.Zero; int n = 0; float pire = 0; while (j.EnVol && n < 3000) { await Images(5); n += 5; if (j.Altitude < 1.5f) pire = Mathf.Min(pire, j.Velocity.Y); }
         await Images(40); float ecart = j.GlobalPosition.Y - g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z);
-        Controle("atterrissage", !j.EnVol && pire > -2.6f && ecart > -0.4f && (ecart < 1.5f || j.Nage), $"posée en {n / 60f:0} s, à {-pire:0.0} m/s, {(j.Nage ? "à l'eau" : $"{ecart:0.0} m du sol")}");
+        Controle("atterrissage", !j.EnVol && pire > -2.6f && ecart > -0.4f && (j.IsOnFloor() || j.Nage), $"posée en {n / 60f:0} s, à {-pire:0.0} m/s, {(j.Nage ? "à l'eau" : $"{ecart:0.0} m du sol")}");
     }
 
     /// <summary>« --vie » : la vie sauvage. Régimes, naissance, fuite, chasse, défense, combat, charogne, alliance, coût.</summary>

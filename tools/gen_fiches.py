@@ -13,7 +13,8 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier"}
+ANIMAL_DE = {"ours": "d’ours"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
 # Les extrémités (pieds, mains) sont taillées dans le modèle du membre : nœud « Foot ».
@@ -38,6 +39,12 @@ NAMES = {
     ("bouquetin", "pied_avant"): ("pied", "Sabot grimpeur avant de bouquetin"), ("bouquetin", "pied_arriere"): ("pied", "Sabot grimpeur arrière de bouquetin"),
     ("bison", "avant"): ("jambe", "Jambe avant de bison"), ("bison", "arriere"): ("jambe", "Jambe arrière de bison"), ("bison", "cornes"): ("corne", "Corne de bison"),
     ("bison", "pied_avant"): ("pied", "Sabot lourd avant de bison"), ("bison", "pied_arriere"): ("pied", "Sabot lourd arrière de bison"),
+    ("lion", "avant"): ("jambe", "Patte avant de lion"), ("lion", "arriere"): ("jambe", "Patte arrière de lion"),
+    ("lion", "pied_avant"): ("pied", "Patte de velours avant de lion"), ("lion", "pied_arriere"): ("pied", "Patte de velours arrière de lion"),
+    ("ours", "avant"): ("jambe", "Patte avant d’ours"), ("ours", "arriere"): ("jambe", "Patte arrière d’ours"),
+    ("ours", "pied_avant"): ("pied", "Longues griffes avant d’ours"), ("ours", "pied_arriere"): ("pied", "Pied griffu arrière d’ours"),
+    ("sanglier", "avant"): ("jambe", "Patte avant de sanglier"), ("sanglier", "arriere"): ("jambe", "Patte arrière de sanglier"),
+    ("sanglier", "pied_avant"): ("pied", "Onglons avant de sanglier"), ("sanglier", "pied_arriere"): ("pied", "Onglons arrière de sanglier"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
 }
@@ -199,6 +206,51 @@ P["bison"] = {
     "queue": (1.5, {}, [], {}),
 }
 
+# Lion : tueur puissant et bondissant, vite essoufflé ; il se nourrit de proies seules.
+P["lion"] = {
+    "corps": (95, {"resistance": 3, "vitesse": 1.5}, [], {}),
+    "cou": (16, {"resistance": 2}, [], {}),
+    "tete": (14, {"resistance": 1}, [], {}),
+    "bouche": (4, {"resistance": 1}, [], {"diet": ["proie"]}),
+    "yeux": (0.1, {}, ["vision_precise"], {}),
+    "oreilles": (0.1, {}, [], {}),
+    "avant": (9, {"vitesse": 2, "resistance": 1, "portance": 85}, [], {}),
+    "arriere": (12, {"vitesse": 3, "saut": 4, "portance": 85}, [], {}),
+    "pied_avant": (1.2, {"resistance": 0.5}, [], {}),
+    "pied_arriere": (1.2, {"vitesse": 1}, [], {}),
+    "queue": (2, {"saut": 0.5}, [], {}),
+}
+
+# Ours : masse et force, mange de tout, pêche et grimpe ; lourd et peu rapide.
+P["ours"] = {
+    "corps": (140, {"resistance": 5, "endurance": 1.5}, [], {}),
+    "cou": (28, {"resistance": 1.5}, [], {}),
+    "tete": (22, {"resistance": 1.5}, [], {}),
+    "bouche": (5, {}, [], {"diet": ["proie", "poisson", "fruit"]}),
+    "yeux": (0.1, {}, [], {}),
+    "oreilles": (0.2, {}, ["alerte"], {}),
+    "avant": (18, {"vitesse": 1.5, "resistance": 1, "nage": 0.5, "portance": 130}, ["grimpe"], {}),
+    "arriere": (22, {"vitesse": 2, "nage": 0.5, "portance": 130}, [], {}),
+    "pied_avant": (3, {"resistance": 1}, [], {}),
+    "pied_arriere": (3, {"resistance": 0.5}, [], {}),
+    "queue": (0.5, {}, [], {}),
+}
+
+# Sanglier : bélier trapu, fonce et encaisse, fouille le sol ; mange presque tout.
+P["sanglier"] = {
+    "corps": (62, {"resistance": 4, "endurance": 2, "vitesse": 0.5}, [], {}),
+    "cou": (12, {"resistance": 2}, [], {}),
+    "tete": (14, {"resistance": 2.5}, [], {}),
+    "bouche": (3, {"resistance": 1}, [], {"diet": ["fruit", "plante_coriace", "proie"]}),
+    "yeux": (0.1, {}, [], {}),
+    "oreilles": (0.2, {}, ["alerte"], {}),
+    "avant": (4, {"vitesse": 2, "endurance": 0.5, "portance": 55}, [], {}),
+    "arriere": (6, {"vitesse": 2.5, "saut": 1, "portance": 55}, [], {}),
+    "pied_avant": (0.5, {"vitesse": 0.5}, [], {}),
+    "pied_arriere": (0.5, {"vitesse": 0.5}, [], {}),
+    "queue": (0.4, {}, [], {}),
+}
+
 # Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.
 ORNEMENTS = {
     "corne_belier": ("oreilles", "Corne de bélier", 2.2, {"resistance": 1.5}, "corne"),
@@ -255,7 +307,8 @@ def main():
             if not has_model and not empty:
                 print(f"  (pas de modèle pour {pid}, fiche ignorée)")
                 continue
-            category, name = NAMES.get((animal, t), ("oreille" if t == "oreilles" else "", f"{TYPE_LABEL.get(t, t)} de {ANIMAL_LABEL[animal]}"))
+            de = ANIMAL_DE.get(animal, "de " + ANIMAL_LABEL[animal])
+            category, name = NAMES.get((animal, t), ("oreille" if t == "oreilles" else "", f"{TYPE_LABEL.get(t, t)} {de}"))
             fiche(os.path.join(ROOT, animal, pid + ".tres"), pid, "Aucune queue" if empty else name, animal, TYPE_OF.get(t, t),
                   f"res://parts/{animal}/{model}.glb" if has_model else None, SCALE.get(t, (0.7, 1.4)), weight, stats, caps,
                   extra.get("diet", []), extra.get("posture", 0), category, extra.get("siege"), extra.get("voilure", 0))

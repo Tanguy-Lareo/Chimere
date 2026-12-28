@@ -161,31 +161,38 @@ def tete():
 
     def sourcil(p):
         q = Vector((abs(p.x), p.y, p.z))
-        a, b = (q.x - 0.0295) * 0.90 - (q.z - 0.8865) * 0.44, (q.x - 0.0295) * 0.44 + (q.z - 0.8865) * 0.90
-        goutte = 0.0105 * (1.0 - math.hypot(a / 0.0085, b / 0.0185))
+        a, b = (q.x - 0.0300) * 0.90 - (q.z - 0.8860) * 0.44, (q.x - 0.0300) * 0.44 + (q.z - 0.8860) * 0.90
+        goutte = 0.0105 * (1.0 - math.hypot(a / 0.0090, b / 0.0170))
         ligne = min((q - (u + (v_ - u) * max(0.0, min(1.0, (q - u).dot(v_ - u) / (v_ - u).length_squared)))).length for u, v_ in zip(paup, paup[1:]))
-        return max(goutte, 0.0040 - ligne) if q.y > 0.565 else -0.01
+        return max(goutte, 0.0056 - ligne) if q.y > 0.565 else -0.01
     raie = lambda p: 0.006 + 0.10 * max(0.0, p.z - 0.875) - abs(p.x)
     bandeau = lambda p: min(p.z - (0.853 + 0.10 * (0.57 - p.y)), 0.884 + 0.16 * (0.57 - p.y) - p.z, 0.576 - p.y)
 
-    def face(p, n):
+    # cerne gris sous l'œil, en crochet vers la joue ; joue claire dessous
+    cerne = lambda p: 1.0 - math.hypot((p.y - 0.588 + 0.5 * (p.z - 0.840)) / 0.026, (p.z - 0.840) / 0.0125) if abs(p.x) > 0.035 else -1.0
+
+    def zone(p, n):
         if p.y > 0.702 and p.z > 0.744 and abs(p.x) < 0.027:
-            return TRUFFE                                                        # sous la truffe rapportée
+            return "truffe"                                                      # sous la truffe rapportée
         if p.z < lev(p.y) + 0.0028 and (p.y > 0.570 or n.z < -0.5) or n.z < -0.93 and p.y > 0.55 and p.z < 0.76:
-            return NOIR
+            return "noir"
         if sourcil(p) > 0:
-            return mix(CREME, GRIS, 0.30) if p.x < 0.040 and p.z > 0.8825 else mix(GRIS, SABLE, 0.75)
+            return "sourcil"
         if dos_nez(p) > 0 and p.z < 0.874:
-            return mix(FAUVE, GRIS, 0.45)
+            return "nez"
         if masque(p) > 0:
-            if bandeau(p) > 0:
-                return mix(DOS, NOIR, 0.30)
-            if raie(p) > 0:
-                return mix(DOS, NOIR, 0.28)
-            return mix(GRIS, DOS, 0.35 + 0.45 * pas(0.90, 0.95, p.z))
-        return mix(mix(CLAIR, SABLE, 0.45 * pas(0.79, 0.832, p.z)), GRIS, 0.75 * pas(0.600, 0.575, p.y) * pas(0.806, 0.828, p.z))
-    m = fini(v, 640, 0.0040, face, doux=0.5, nuance=0.07, regul=0.2,
-             limites=[lambda p: p.z - lev(p.y) - 0.0028, (masque, 0.2, 0.02), dos_nez, (bandeau, 0.15, 0.022), raie, (sourcil, 0.12, 0.0075)])
+            return "bandeau" if bandeau(p) > 0 else "raie" if raie(p) > 0 else "masque"
+        return "cerne" if cerne(p) > 0 else "joue"
+
+    def face(p, n):
+        z = zone(p, n)
+        if z == "masque":
+            return mix(GRIS, DOS, 0.25 + 0.45 * pas(0.90, 0.95, p.z) + 0.25 * _al(p, 6))
+        if z == "joue":
+            return mix(mix(CLAIR, SABLE, 0.45 * pas(0.79, 0.832, p.z)), GRIS, 0.75 * pas(0.600, 0.575, p.y) * pas(0.806, 0.828, p.z))
+        return {"truffe": TRUFFE, "noir": NOIR, "sourcil": mix(CREME, GRIS, 0.22), "nez": mix(FAUVE, GRIS, 0.45),
+                "bandeau": mix(DOS, NOIR, 0.30), "raie": mix(DOS, NOIR, 0.28), "cerne": mix(GRIS, DOS, 0.35)}[z]
+    m = taille(v, 130, 0.0040, face, zone, nuance=0.10, compact=0.20, doux=0.4)
     # truffe
     t = Volume()
     t.ell((0, 0.7215, 0.7600), (0.0278, 0.0245, 0.0225), k=0)
@@ -213,6 +220,13 @@ def tete():
             ((0.578, 0.778), (0.522, 0.700), 0.044, CREME, 0.082), ((0.590, 0.768), (0.552, 0.702), 0.036, CREME, 0.062)]
     for cote in (1, -1):
         m.add(touffe(v, [((0.09 * cote, a[0], a[1]), ((x[0] if x else 0.136 if b[1] > 0.735 else 0.118) * cote, b[0], b[1]), w, c) for a, b, w, c, *x in rang], graine=8 + cote, leve=0.05, epais=0.13, colle=0.0, enfonce=0.012))
+    L = []
+    for a, b, w, c in (((0.022, 0.588, 0.898), (0.030, 0.490, 0.950), 0.032, GRIS), ((0.044, 0.572, 0.905), (0.058, 0.480, 0.930), 0.034, mix(GRIS, DOS, 0.4)),
+                       ((0.066, 0.565, 0.890), (0.092, 0.470, 0.915), 0.034, GRIS), ((0.072, 0.560, 0.868), (0.104, 0.455, 0.872), 0.034, mix(DOS, NOIR, 0.15)),
+                       ((0.070, 0.575, 0.838), (0.098, 0.480, 0.838), 0.032, mix(GRIS, CREME, 0.3)), ((0.062, 0.600, 0.812), (0.092, 0.505, 0.790), 0.034, mix(CLAIR, SABLE, 0.5))):
+        for s in (1, -1):
+            L.append(((s * a[0], a[1], a[2]), (s * b[0], b[1], b[2]), w, (mix(c, NOIR, 0.22), mix(c, CREME, 0.15))))
+    m.add(touffe(v, L, graine=12, forme="lame", epais=0.14, deux_tons=0.15, enfonce=0.005))
     pts = nuage(v, 0.0065)
     nuque = Pelage(ou=lambda p, n: 1.0 if p.y < 0.50 and p.z > 0.90 else 0.0, sens=(0, -1, -0.5), long=0.110, large=0.075, leve=0.08, epais=0.14, droit=True, courbure=0.04,
                    couleur=lambda p: mix(GRIS, DOS, 0.4 + 0.4 * _al(p, 4)))
@@ -283,12 +297,12 @@ def yeux():
 
 def oreilles():
     """Cornet : dos à trois pans, bord épais, intérieur creux. Chaque section : 6 points dehors, 4 dedans."""
-    b, bout = np.array((0.058, 0.486, 0.893)), np.array((0.090, 0.520, 1.056))
+    b, bout = np.array((0.058, 0.486, 0.893)), np.array((0.094, 0.518, 1.034))
     ouvre = np.array((0.34, 0.94, 0.0))                       # l'ouverture regarde devant et un peu dehors
     ouvre /= np.linalg.norm(ouvre)
     cote = np.array((ouvre[1], -ouvre[0], 0.0))               # vers l'extérieur de la tête
     secs = []
-    for t, w, pr, e in ((-0.20, 0.028, 0.026, 0.0070), (0.0, 0.060, 0.044, 0.0095), (0.24, 0.066, 0.044, 0.0095), (0.50, 0.057, 0.036, 0.0090), (0.72, 0.0365, 0.021, 0.0070), (0.89, 0.0230, 0.012, 0.0055), (0.965, 0.0125, 0.006, 0.0035), (1.0, 0.003, 0.002, 0.0010)):
+    for t, w, pr, e in ((-0.20, 0.028, 0.026, 0.0070), (0.0, 0.064, 0.046, 0.0095), (0.24, 0.072, 0.046, 0.0095), (0.50, 0.064, 0.038, 0.0090), (0.72, 0.0470, 0.025, 0.0075), (0.89, 0.0290, 0.014, 0.0060), (0.965, 0.0175, 0.008, 0.0040), (1.0, 0.0070, 0.003, 0.0015)):
         c = b + (bout - b) * t + ouvre * (0.004 - 0.010 * math.sin(math.pi * max(t, 0.0))) + cote * ((-0.022 if t < 0 else 0.0) + 0.012 * math.sin(math.pi * max(t, 0.0)) - 0.010 * t * t)
         P = lambda u, d: tuple(c + cote * u * w + ouvre * d)
         secs.append([P(1.0, 0.0), P(0.80, -pr * 0.62), P(0.30, -pr), P(-0.30, -pr), P(-0.80, -pr * 0.62), P(-1.0, 0.0),
