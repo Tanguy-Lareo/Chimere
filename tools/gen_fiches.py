@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue"}
 ANIMAL_DE = {"ours": "d’ours"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
@@ -59,6 +59,8 @@ NAMES = {
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
     ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
+    ("orque", "avant"): ("nageoire", "Nageoire pectorale d’orque"),
+    ("tortue", "avant"): ("nageoire", "Battoir avant de tortue"), ("tortue", "arriere"): ("nageoire", "Battoir arrière de tortue"),
     ("corbeau", "arriere"): ("jambe", "Patte de corbeau"), ("corbeau", "pied_arriere"): ("pied", "Griffes de corbeau"), ("corbeau", "dos"): ("", "Ailes de corbeau"), ("corbeau", "bouche"): ("", "Bec de corbeau"),
     ("vautour", "arriere"): ("jambe", "Patte à culotte de vautour"), ("vautour", "pied_arriere"): ("pied", "Serre de vautour"), ("vautour", "dos"): ("", "Ailes de vautour"), ("vautour", "bouche"): ("", "Bec de vautour"),
 }
@@ -382,6 +384,30 @@ P["hippocampe"] = {
     "avant": (0.4, {"nage": 1.5, "portance": 0}, [], {}),
     "queue": (6, {"resistance": 1, "endurance": 1}, ["saisie"], {}),
     "dos": (0.6, {"nage": 2.5}, [], {}),
+}
+
+# Orque : moins vive que le requin, plus lourde et plus dure ; elle respire à la surface. Pas de membres arrière.
+P["orque"] = {
+    "corps": (150, {"nage": 1, "resistance": 4.5, "endurance": 3}, [], {}),
+    "cou": (30, {"nage": 0.5, "resistance": 1.5}, [], {}),
+    "tete": (35, {"nage": 0.5, "resistance": 2}, [], {}),
+    "bouche": (12, {"resistance": 1}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble"], {}),
+    "avant": (9, {"nage": 1, "resistance": 0.5, "portance": 0}, [], {}),
+    "queue": (28, {"nage": 3, "vitesse": 1, "resistance": 1}, ["nage"], {}),
+    "dos": (6, {"nage": 0.5, "resistance": 1}, [], {}),
+}
+
+# Tortue marine : lente, cuirassée, endurante ; elle broute, happe un poisson, et remonte respirer.
+P["tortue"] = {
+    "corps": (95, {"nage": 0.5, "resistance": 8, "endurance": 4, "reserve_eau": 1}, [], {}),
+    "cou": (6, {"portee": 1, "resistance": 1}, [], {}),
+    "tete": (7, {"resistance": 2.5}, [], {}),
+    "bouche": (2, {"resistance": 1}, [], {"diet": ["herbe", "poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble"], {}),
+    "avant": (6, {"nage": 1.5, "resistance": 0.5, "portance": 0}, ["nage"], {}),
+    "arriere": (3, {"nage": 1, "resistance": 0.5, "portance": 0}, [], {}),
+    "queue": (0.6, {"resistance": 0.5}, [], {}),
 }
 
 # Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.

@@ -129,7 +129,9 @@ _inf = _c((0.45, 0.655), (0.600, 0.640), (0.638, 0.631), (0.70, 0.622), (0.775, 
 
 
 def crane():
-    v = fuseau(haut, bas, large, milieu, 0.46, 1.088, _c((0.40, 0.90), (0.46, 0.91), (0.530, 1.0), (1.055, 1.0), (1.088, 0.62), (1.2, 0.6)), carre=2.15)
+    # La nuque et la gorge se resserrent en col derrière la tête : noyé dans le tronc du requin, il s'emmanche sur un cou de loup.
+    v = fuseau(col_de_nuque(haut, (0.53, 0), (0.45, 0.955), (0.36, 0.865), (0.26, 0.800)), col_de_nuque(bas, (0.53, 0), (0.45, 0.452), (0.36, 0.458), (0.26, 0.475)),
+               col_de_nuque(large, (0.53, 0), (0.45, 0.202), (0.36, 0.168), (0.26, 0.145)), col_de_nuque(milieu, (0.53, 0), (0.45, 0.705), (0.36, 0.665), (0.26, 0.640)), 0.260, 1.088, _c((0.1, 1.0), (1.055, 1.0), (1.088, 0.62), (1.2, 0.6)), carre=2.15)
     sup = np.vectorize(_sup)
     v.tranche(lambda p: p[..., 2] - sup(np.clip(p[..., 1], 0.5, 1.09)), k=0.004)
     v.cut_ell((0.0, 0.76, 0.655), (0.110, 0.130, 0.045), k=0.012)                                          # voûte de la gueule
@@ -215,7 +217,7 @@ PECTO = [((0.130, 0.300, 0.590), (0.130, -0.060, 0.590), 0.085), ((0.300, 0.285,
 
 def avant():
     c = lambda a, b: lambda p, n, u, v: _peau_n(p, n, u, a + (b - a) * v)
-    return voile(rentre(entre(PECTO, 0, 0.52), True), 5, c(0, 0.52), graine=4), voile(rentre(entre(PECTO, 0.42, 1.0)), 6, c(0.42, 1.0), graine=9)
+    return voile(rentre(entre(PECTO, 0, 0.52), True, k=0.015), 5, c(0, 0.52), graine=4), voile(rentre(entre(PECTO, 0.42, 1.0), k=0.015), 6, c(0.42, 1.0), graine=9)
 
 
 PELV = [((0.055, -0.340, 0.553), (0.055, -0.465, 0.548), 0.038), ((0.120, -0.385, 0.508), (0.122, -0.508, 0.494), 0.028), ((0.172, -0.490, 0.456), (0.170, -0.540, 0.452), 0.006)]

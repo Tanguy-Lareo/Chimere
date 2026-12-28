@@ -211,7 +211,7 @@ public class EssaisPlanete
             for (int i = 0; i < 80 && !bond; i++) await Images(4);
             for (int i = 0; i < 30; i++) { await Images(2); haut = Mathf.Max(haut, j.GlobalPosition.Y); }
             j.Bond -= Oui; j.Sprint = j.ToucheSaut = false; await Images(60);
-            Controle("bond", bond && haut > 0.4f && j.Nage, $"{haut:0.0} m au-dessus de l'eau, de retour à l'eau : {j.Nage}");
+            Controle("bond", j.VitNage > 2.2f ? bond && haut > 0.4f && j.Nage : !bond && j.Nage, j.VitNage <= 2.2f ? $"trop lente pour bondir ({j.VitNage:0.0} m/s)" : $"{haut:0.0} m au-dessus de l'eau, de retour à l'eau : {j.Nage}");
         }
         else
         {
