@@ -20,8 +20,8 @@ public partial class CameraSuivi : Camera3D
     {
         Cible = j; Sol = sol;
         Fov = 58; Near = 0.08f; Far = 1400f;
-        float gabarit = Mathf.Max(j.Longueur, j.Sommet * 1.15f);
-        Distance = _dist = Mathf.Clamp(gabarit * 1.3f + 1.6f, 3.2f, 9f);
+        float gabarit = Mathf.Max(Mathf.Max(j.Longueur, j.Largeur * 0.8f), j.Sommet * 1.15f);
+        Distance = _dist = Mathf.Clamp(gabarit * 1.3f + 1.6f, 3.2f, 18f);
         _distMin = Mathf.Max(1.4f, gabarit * 0.8f); _distMax = Distance * 2.4f;
         _init = false;
     }

@@ -279,7 +279,7 @@ public partial class ProceduralWalker
         {
             PoseHead(_pitch + _lifePitch, _goalN, _goalH, 0);
             var at = PartValidator.RelativeTransform(root, _c).Origin;
-            _goalN = Mathf.Clamp(_goalN + PitchTo(Flat(MouthPoint() - at), Flat(target - at)) * 0.7f, -0.9f, _c.Neck != null ? 1.75f : 0.75f);
+            _goalN = Mathf.Clamp(_goalN + PitchTo(Flat(MouthPoint() - at), Flat(target - at)) * 0.7f, -0.9f, Mathf.Min(_couMax, _c.Neck != null ? 1.75f : 0.75f));
             if (_c.Neck == null) continue;
             PoseHead(_pitch + _lifePitch, _goalN, _goalH, 0);
             at = PartValidator.RelativeTransform(_c.Head, _c).Origin;
@@ -306,7 +306,7 @@ public partial class ProceduralWalker
         float tilt = pair ? 0.55f : 0.26f, now = Bowing;
         // Ce qu'une unité de flexion fait descendre la base du cou.
         float perBow = Mathf.Max(0.05f, 0.20f * _legLen + tilt * Mathf.Max(0f, at.Z - _hips.Z - _bodyZ));
-        float high = at.Y + now * perBow - ground, most = _c.Aquatique ? 0.65f : _c.Neck != null ? 1.75f : 0.9f;   // marin dressé : le museau ne rentre pas dans le ventre
+        float high = at.Y + now * perBow - ground, most = Mathf.Min(_couMax, _c.Aquatique ? 0.65f : _c.Neck != null ? 1.75f : 0.9f);   // marin dressé : le museau ne rentre pas dans le ventre
         PoseHead(_pitch + _lifePitch, _goalN, _goalH, 0);
         float len = Flat(MouthPoint() - at).Length();
         // Tête tendue seulement s'il manque de la longueur.

@@ -127,7 +127,7 @@ public partial class ProceduralWalker : Node
             f.HomeLocal.Z += f.Leg.BendSign * 0.5f * Mathf.Min(0.3f * full, 0.5f * Mathf.Sqrt(full * full - dist * dist));
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
-        SetupLife(); BorneFlexion();
+        SetupLife(); BorneFlexion(); BorneCou();
         PrepareTentacules();
     }
 

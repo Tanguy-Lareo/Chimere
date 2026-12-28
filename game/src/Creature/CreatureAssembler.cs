@@ -63,12 +63,14 @@ public static class CreatureAssembler
             AttachChildren(c, bp, body);
             MatchLimbs(c, bp);
             ProceduralWalker.AttacheBas(c);
+            ProceduralWalker.SortLeCou(c);
         }
         c.Anchors.Insert(0, new AnchorInfo { Slot = Slots.Corps, Node = c.BodyPivot, Occupied = bodyDef != null });
 
         RememberRest(c);
         PlaceDetails(c, bp);
         Ailes.Plie(c);
+        ProceduralWalker.Ecarquille(c);
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
         if (!fuse) SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
         if (peau != null && !bp.Peinture.Vide) peau += "/" + bp.Peinture.Empreinte;   // même corps, autre peinture : autre peau

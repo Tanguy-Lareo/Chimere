@@ -137,7 +137,7 @@ public partial class ProceduralWalker
     }
 
     /// <summary>La posture en une ligne, pour le banc : tangage, hauteur, et pour chaque paire la hanche, la patte et l'écart du pied.</summary>
-    public string Bilan() => $"tangage {Mathf.RadToDeg(PosturePitch):0}°, hauteur {RestHeight:0.00}, ventre {(_belly.Count > 0 ? RestHeight + _belly.Min(p => (new Basis(Vector3.Right, PosturePitch) * p).Y) : 9):0.00}, flexion {_flexionMax:0.0}"
+    public string Bilan() => $"tangage {Mathf.RadToDeg(PosturePitch):0}°, hauteur {RestHeight:0.00}, ventre {(_belly.Count > 0 ? RestHeight + _belly.Min(p => (new Basis(Vector3.Right, PosturePitch) * p).Y) : 9):0.00}, flexion {_flexionMax:0.0}, cou {_couMax:0.0}"
         + string.Concat(_feet.Where(f => f.Leg.Left).Select(f => $", {(f.Leg.Front ? "avant" : "arrière")} hanche {RestHip(f.Leg):0.00} patte {f.Leg.RestDrop:0.00} place {f.HomeLocal.X - _hips.X:0.00}/{f.HomeLocal.Z - (PartValidator.RelativeTransform(f.Leg.Root, _c) * f.Leg.Upper.Position).Z:0.00}{(f.Leg.Ecartee ? " écartée" : "")}"))
         + (_affale ? ", affalée" : "") + (_demesure ? ", démesurée" : "") + (_inegal ? ", inégale" : "") + (_c.Basse ? ", attache basse" : "");
 
@@ -206,5 +206,101 @@ public partial class ProceduralWalker
         }
         leg.Pli = _dt > 0 ? q : null;
         return q;
+    }
+
+    // ------------------------------------------------------------------ assemblage
+
+    static List<Vector3> Points(Creature c, Node3D piece)
+    {
+        var l = new List<Vector3>();
+        foreach (var m in SeamFuser.OwnMeshes(piece)) { var t = PartValidator.RelativeTransform(m, c.BodyPivot); l.AddRange(m.Mesh.GetFaces().Distinct().Select(v => t * v)); }
+        return l;
+    }
+
+    /// <summary>Distance le long d'un rayon jusqu'au triangle, ou -1.</summary>
+    static float Perce(Vector3 o, Vector3 d, Vector3 a, Vector3 b, Vector3 c)
+    {
+        Vector3 e1 = b - a, e2 = c - a, h = d.Cross(e2); float det = e1.Dot(h); if (Mathf.Abs(det) < 1e-9f) return -1f;
+        var s = o - a; float u = s.Dot(h) / det; if (u < 0 || u > 1) return -1f;
+        var q = s.Cross(e1); float v = d.Dot(q) / det; return v < 0 || u + v > 1 ? -1f : e2.Dot(q) / det;
+    }
+
+    /// <summary>
+    /// Épaules géantes, ou petite tête sur un corps énorme : le cou, planté dans la masse, s'y noierait avec la tête. Il avance le long de
+    /// son axe jusqu'à sortir des bras comme il sortait du poitrail, et assez pour que la tête se voie.
+    /// </summary>
+    internal static void SortLeCou(Creature c)
+    {
+        var b = c.Blueprint; float corpsT = b.ScaleOf(Slots.Corps);
+        var cou = c.Neck ?? c.Head; if (cou == null || !c.Parts.TryGetValue(Slots.Corps, out var corps)) return;
+        if (!Depareillee(c) && Mathf.Min(b.ScaleOf(Slots.Tete), c.Neck == null ? 9f : b.ScaleOf(Slots.Cou)) > 0.75f * corpsT) return;
+        var racine = PartValidator.RelativeTransform(cou, c.BodyPivot).Origin; var pts = Points(c, cou); if (pts.Count == 0) return;
+        var vers = c.Neck != null && c.Head != null ? PartValidator.RelativeTransform(c.Head, c.BodyPivot).Origin - racine : pts.Aggregate(Vector3.Zero, (x, y) => x + y) / pts.Count - racine;
+        if (vers.LengthSquared() < 1e-5f) return; float longueur = vers.Length(); vers /= longueur;
+        // Rayon du cou à sa sortie, puis jusqu'où corps et bras montent dans ce tube.
+        float R(Vector3 p) { var d = p - racine; return (d - vers * d.Dot(vers)).Length(); }
+        var tour = pts.Where(p => (p - racine).Dot(vers) is var s && s > 0 && s < 0.6f * longueur).Select(R).OrderBy(r => r).ToList(); if (tour.Count == 0) return;
+        float rayon = 0.6f * tour[tour.Count * 3 / 4]; var cote = vers.Cross(Vector3.Right).Normalized();
+        var rayons = new[] { Vector3.Zero, Vector3.Right * rayon, Vector3.Left * rayon, cote * rayon, -cote * rayon };
+        float Monte(Node3D piece, Transform3D pose)
+        {
+            float loin = 0;
+            foreach (var m in SeamFuser.OwnMeshes(piece))
+            {
+                var t = pose * PartValidator.RelativeTransform(m, c.BodyPivot); var f = m.Mesh.GetFaces().Select(v => t * v).ToArray();
+                for (int i = 0; i + 2 < f.Length; i += 3) foreach (var r in rayons) loin = Mathf.Max(loin, Perce(racine + r, vers, f[i], f[i + 1], f[i + 2]));
+            }
+            return loin;
+        }
+        float poitrail = Monte(corps, Transform3D.Identity), bras = 0f; bool geants = b.ScaleOf(Slots.Avant) >= 1.3f * corpsT;
+        foreach (var l in c.Legs.Concat(c.Arms).Where(l => l.Front && !l.Souple))
+        {
+            // Un bras géant se tient genou haut : on le compte aussi dans cette pose, tourné vers l'avant autour de l'épaule.
+            var h = PartValidator.RelativeTransform(l.Upper, c.BodyPivot).Origin;
+            foreach (float a in geants && c.Legs.Contains(l) ? new[] { 0f, -0.7f, -1.4f } : new[] { 0f }) { var tourne = new Basis(Vector3.Right, a); bras = Mathf.Max(bras, Monte(l.Upper, new Transform3D(tourne, h - tourne * h))); }
+        }
+        float sort = Mathf.Max(bras - poitrail, Mathf.Max(bras, poitrail) - 0.35f * longueur);
+        if (sort < 0.03f) return;
+        cou.Position += PartValidator.RelativeTransform(cou.GetParent<Node3D>(), c.BodyPivot).Basis.Inverse() * (vers * Mathf.Min(sort, 3f * longueur));
+    }
+
+    /// <summary>
+    /// Avant la soudure : deux mains géantes qui se croisent sous la bête seraient fondues en une seule chair. Les membres s'ouvrent, comme
+    /// un mannequin, jusqu'à ne plus se toucher ; la marche les ramène ensuite à leur place.
+    /// </summary>
+    internal static void Ecarquille(Creature c)
+    {
+        if (!Depareillee(c)) return;
+        var paires = c.Legs.Concat(c.Arms).Where(l => !l.Souple).GroupBy(l => l.Front).Select(g => g.ToList()).ToList();
+        Aabb Boite(Node3D n) { Aabb? b = null; foreach (var p in SeamFuser.OwnMeshes(n).SelectMany(m => { var t = PartValidator.RelativeTransform(m, c.BodyPivot); return m.Mesh.GetFaces().Select(v => t * v); })) b = b?.Expand(p) ?? new Aabb(p, Vector3.Zero); return b ?? new Aabb(); }
+        Aabb Bas(LegRig l) { var b = Boite(l.Lower); foreach (var pied in l.Foot.GetChildren().OfType<Node3D>().Where(n => n.HasMeta("part_id"))) b = b.Merge(Boite(pied)); return b; }
+        void Tourne(List<LegRig> p, Vector3 axe, float a) { foreach (var l in p) l.Upper.Basis = new Basis(axe, a) * l.Upper.Basis; }
+        const float pas = 0.09f;
+        foreach (var p in paires)
+        {
+            if (p.FirstOrDefault(l => l.Left) is not { } g || p.Count < 2) continue;
+            for (int i = 0; i < 9 && Bas(g).Position.X < 0.015f; i++) Tourne(p, Vector3.Back, pas);
+        }
+        if (paires.Count < 2) return;
+        var av = paires.First(p => p[0].Front); var ar = paires.First(p => !p[0].Front);
+        for (int i = 0; i < 6 && Bas(av[0]).Grow(0.01f).Intersects(Bas(ar[0])); i++) { Tourne(av, Vector3.Right, -pas); Tourne(ar, Vector3.Right, pas); }
+    }
+
+    float _couMax = 1.75f;   // jusqu'où l'encolure plonge sans que la gueule entre dans le poitrail
+
+    void BorneCou()
+    {
+        _couMax = 1.75f; if (!_libre || _c.Head == null || !_c.Parts.TryGetValue(Slots.Corps, out var corps)) return;
+        var pose = new Transform3D(new Basis(Vector3.Right, PosturePitch), new Vector3(0, RestHeight, _bodyZ)); var pts = Points(_c, corps).Select(p => pose * p).ToList();
+        if (pts.Count == 0) return; float bande = Mathf.Max(0.05f, 0.12f * (pts.Max(p => p.Y) - pts.Min(p => p.Y)));
+        // Dedans : du corps devant la gueule, et du corps au-dessous d'elle.
+        bool Dedans(Vector3 m) => pts.Any(p => Mathf.Abs(p.Y - m.Y) < bande && p.Z > m.Z - 0.02f) && pts.Any(p => Mathf.Abs(p.Z - m.Z) < bande && p.Y < m.Y);
+        _c.BodyPivot.Transform = pose;
+        for (float a = 0f; a <= 1.75f; a += 0.1f)
+        {
+            PoseHead(PosturePitch, a, 0, 0);
+            if (Dedans(MouthPoint())) { _couMax = a < 0.3f ? 1.75f : a - 0.1f; break; }
+        }
+        PoseHead(PosturePitch, 0, 0, 0);
     }
 }

@@ -112,7 +112,7 @@ public partial class Joueur : CharacterBody3D
         _visuel.TopLevel = true;
         AddChild(_visuel);
 
-        _rayon = Mathf.Clamp(Mathf.Max(Largeur * 0.5f, Longueur * 0.17f), 0.28f, 0.85f);
+        _rayon = Mathf.Clamp(Mathf.Max(Largeur * 0.5f, Longueur * 0.17f), 0.28f, Mathf.Clamp(0.5f * HauteurCorps, 0.85f, 1.4f));
         float haut = Mathf.Max(_rayon * 2f + 0.02f, HauteurCorps + _rayon * 0.6f);
         AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = _rayon, Height = haut }, Position = new Vector3(0, haut * 0.5f, 0) });
         FloorMaxAngle = Mathf.DegToRad(_grimpe ? 64f : 47f);
