@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/casoar/casoar_bouche.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "casoar_bouche"
+DisplayName = "Bec de casoar"
+Animal = "casoar"
+Type = 3
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("bouche")
+MinScale = 0.5
+MaxScale = 2.0
+Weight = 0.4
+Stats = {"resistance": 0.5}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray("fruit", "proie")
+Posture = 0
