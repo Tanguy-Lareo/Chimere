@@ -412,7 +412,9 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Garde-fou** : `parts/silhouettes.json` garde place, taille et sens de chaque pièce des animaux d'origine ; l'E2E échoue si l'une bouge. Après un modèle refait exprès : `E2E.tscn -- --silhouettes`.
 - **Cellule** : elle a ses sons, sourds et liquides, sans musique ([écouter](sons-cellule.ogg)). La voix des bêtes suit la taille de la tête et du corps.
 - **Banc** : `--suite --part=2/3` coupe la suite en morceaux à lancer côte à côte.
+- **Pieds larges** : deux pieds qui se touchaient étaient soudés par la peau. La paire s’écarte maintenant avant la soudure, au milieu comme à l’avant et à l’arrière.
 
+![](captures/74-centaure.jpg)
 ![](captures/72-six-pattes-melange.jpg)
 
 ## 28. Murène

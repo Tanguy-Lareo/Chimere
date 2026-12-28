@@ -28,6 +28,8 @@ public class LegRig
     /// <summary>Ouverture vers l'extérieur d'une patte démesurée (radians), ajoutée au choix du joueur.</summary>
     internal float Ouvre;
     internal bool Ecartee;
+    /// <summary>De combien le pied du milieu doit s'écarter pour ne pas toucher celui d'en face (m).</summary>
+    internal float Voie;
     internal float Lacet => Yaw + Ouvre;
     /// <summary>Hanche → point de contact au repos, orientation comprise (unités du modèle).</summary>
     public Vector3 RestReach => Aim * (Knee + Ankle) + new Basis(Vector3.Up, Yaw) * TipOffset;

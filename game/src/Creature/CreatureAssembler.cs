@@ -72,6 +72,7 @@ public static partial class CreatureAssembler
         RememberRest(c);
         PlaceDetails(c, bp);
         Ailes.Plie(c);
+        Degage(c, bp);
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
         if (!fuse) SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
         if (peau != null && !bp.Peinture.Vide) peau += "/" + bp.Peinture.Empreinte;   // même corps, autre peinture : autre peau
