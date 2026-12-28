@@ -134,6 +134,12 @@ Singes (chimpanzé, gorille) :
 - Une pièce à plusieurs nœuds posée sur une tête passe par `veilleur.en_place`, qui affiche aussi son `siege`.
 - Ouvert, un volet montre la même face que fermé. Ce qui doit surprendre se cache dessous : des lames de chair, qui paraissent entre les volets.
 
+### Se hérisser (menace)
+
+- Rien à modeler : toute mèche de `POIL` et toute tuile se dresse toute seule quand la bête menace (`LivingSkin.Herisse.cs`). La mèche pivote de sa racine (alpha 0) à sa pointe (alpha 1), la tuile tient par l'avant.
+- Les gestes viennent des pièces portées (`ProceduralWalker.Menace.cs`) : collerette, tuiles, ailes, crins, crocs, cornes, sabots, tentacules. Une pièce nouvelle n'a rien à déclarer.
+- Voir : `Film.tscn -- --creature=lion --action=menace`. Effet en jeu : `World.tscn -- --planete=7 --essai --vie --volet=menace`.
+
 ### Marins (requin, orque, tortue)
 
 - `fuseau` : tête, cou et corps taillés dans les mêmes courbes (dessus, dessous, largeur) ; ils se raccordent sans marche.
