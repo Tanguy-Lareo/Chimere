@@ -39,7 +39,7 @@ public partial class Builder
         }
         _beteEntiere = Case(L == null ? "Bête entière" : "Origine", () => SelectSlot(null)); _beteEntiere.Icon = null; _beteEntiere.Alignment = HorizontalAlignment.Center;
         if (!ChoixBete) _beteEntiere.Text = "Tout";
-        foreach (var slot in new[] { Slots.Corps, Slots.Cou, Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Oreilles, Corne, Slots.Accessoires, Slots.Avant, Slots.PiedAvant, Slots.Dos, Slots.Arriere, Slots.PiedArriere, Slots.Queue })
+        foreach (var slot in new[] { Slots.Corps, Slots.Cou, Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Oreilles, Corne, Slots.Accessoires, Slots.Avant, Slots.PiedAvant, Slots.Dos, Slots.Arriere, Slots.PiedArriere, Slots.Queue, Slots.Milieu, Slots.PiedMilieu })
         {
             string s = slot;
             if (s == Corne) { _cornes = Case("Cornes", ChoisitCornes); continue; }
@@ -116,6 +116,7 @@ public partial class Builder
             var def = Blueprint.Def(slot); bool required = Array.IndexOf(Slots.Required, slot) >= 0, sansPied = SansExtremite(slot);
             b.Icon = def != null && !sansPied ? _dotFull : required ? _dotMissing : _dotEmpty; b.Disabled = sansPied;
             b.SetPressedNoSignal(slot == Selected);
+            if (slot is Slots.Milieu or Slots.PiedMilieu) b.Visible = PartRegistry.OuvreMilieu(Blueprint.Def(Slots.Corps));   // ni oiseaux, ni nageurs
             b.TooltipText = sansPied ? "Une nageoire n'a ni pied ni main" : Slots.Label(slot) + " : " + (def != null ? $"{def.DisplayName} ({Pct(Blueprint.ScaleOf(slot))})" : required ? "manquant (obligatoire)" : "libre");
         }
         Compte(_cornes, "Cornes", Blueprint.DetailKeys(Slots.Oreilles).Count(k => Blueprint.Def(k)?.Category == Corne), Slots.Base(Selected) == Slots.Oreilles && _sorte == Corne);

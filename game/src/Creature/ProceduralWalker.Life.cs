@@ -169,7 +169,7 @@ public partial class ProceduralWalker
             float s = f.Leg.Left ? 1f : -1f, up = f.Stepping ? Mathf.Sin(Mathf.Clamp(f.T, 0, 1) * Mathf.Pi) : 0f;
             f.Ahead = Mathf.Clamp(d.Z / _legLen, -0.8f, 0.8f);
             if (f.Leg.Front) { zf += s * f.Ahead; rf += s * up; meanF += f.Ahead; upF += up; nf++; }
-            else { zh += s * f.Ahead; rh += s * up; meanH += f.Ahead; upH += up; nh++; }
+            else if (f.Leg.Hind) { zh += s * f.Ahead; rh += s * up; meanH += f.Ahead; upH += up; nh++; }
             side += up * f.HomeLocal.X;
         }
         if (nf > 0) { meanF /= nf; upF /= nf; }

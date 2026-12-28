@@ -77,7 +77,7 @@ public sealed class Gabarit
         foreach (var l in c.Legs.Concat(c.Arms))
         {
             var pts = new[] { Rel(l.Upper).Origin, Rel(l.Lower).Origin, Rel(l.Foot).Origin, Rel(l.Tip).Origin };
-            string cle = (l.Front ? Slots.Avant : Slots.Arriere), pied = Slots.FootOf(cle), cote = l.Left ? "" : "_R";
+            string cle = Slots.Membres[l.Rang], pied = Slots.FootOf(cle), cote = l.Left ? "" : "_R";
             Membres[cle + cote] = pts; Membres[pied + cote] = pts;
         }
         foreach (var (cle, piece) in c.Parts) if (Slots.Base(cle.EndsWith("_R") ? cle[..^2] : cle) == Slots.Yeux) Yeux.Add(Rel(piece).Origin);

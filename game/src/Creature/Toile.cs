@@ -91,7 +91,7 @@ public sealed class Toile
         var zone = _pieces.Select(r => r.Slot switch
         {
             Slots.Corps => Motifs.Zone.Corps, Slots.Cou => Motifs.Zone.Cou, Slots.Tete or Slots.Bouche => Motifs.Zone.Tete, Slots.Queue => Motifs.Zone.Queue, Slots.Dos => Motifs.Zone.Dos,
-            Slots.Avant or Slots.Arriere or Slots.PiedAvant or Slots.PiedArriere => Motifs.Zone.Membre, _ => Motifs.Zone.Detail,
+            Slots.Avant or Slots.Milieu or Slots.Arriere or Slots.PiedAvant or Slots.PiedMilieu or Slots.PiedArriere => Motifs.Zone.Membre, _ => Motifs.Zone.Detail,
         }).ToArray();
         var haut = new float[_lieu.Length];
         Parallel.For(0, F.Length, k => { for (int o = F[k].Debut; o < F[k].Fin; o++) (_lieu[o].S, haut[o]) = G.Long(_lieu[o].Q, zone[F[k].Piece] == Motifs.Zone.Queue); int c = Points + k; (_lieu[c].S, haut[c]) = G.Long(_lieu[c].Q, zone[F[k].Piece] == Motifs.Zone.Queue); });

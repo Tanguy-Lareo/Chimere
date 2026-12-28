@@ -56,7 +56,9 @@ public partial class DevE2E : Node
             Check("retour au builder", builder != null);
             Check("le builder a rechargé la créature", builder != null && builder.Blueprint.ToJson() == before);
             Shot("3-retour");
+            if (builder != null) MilieuAuBuilder(builder);
             PiecesSeparees();
+            PaireDuMilieu();
             Finish();
         }
 
@@ -80,6 +82,42 @@ public partial class DevE2E : Node
                     Check($"{animal} : « {slot} » est une pièce à part", reste.SetEquals(attendu));
                 }
             }
+        }
+
+        /// <summary>L'emplacement du milieu se remplit comme les autres : le membre vient avec son pied, se porte, et repart avec lui.</summary>
+        void MilieuAuBuilder(BuilderUi.Builder b)
+        {
+            b.LoadPure("loup"); b.SelectSlot(Slots.Milieu); b.PlacePart("ours_arriere");
+            Check("milieu : une patte posée vient avec son pied", b.Blueprint.Def(Slots.PiedMilieu)?.Id == "ours_pied_arriere" && b.Blueprint.IsGrounded(Slots.Milieu));
+            b.SetGrounded(Slots.PiedMilieu, false);
+            Check("milieu : la case « Posé au sol » le concerne", !b.Blueprint.IsGrounded(Slots.Milieu));
+            b.RemovePart(Slots.Milieu);
+            Check("milieu : retirer la patte retire son pied", !b.Blueprint.Parts.ContainsKey(Slots.PiedMilieu));
+        }
+
+        /// <summary>Paire du milieu : quels corps l'ouvrent, quel rôle elle prend, et ce qu'en gardent les sauvegardes.</summary>
+        void PaireDuMilieu()
+        {
+            foreach (var animal in PartRegistry.Animals)
+            {
+                var pur = CreatureBlueprint.Pure(animal); bool quatre = pur.IsGrounded(Slots.Arriere) && pur.Def(Slots.Avant) is { Category: "jambe" or "bras" };
+                var bp = CreatureBlueprint.Pure(animal); bp.Parts[Slots.Milieu] = new PartEntry { Id = "loup_arriere" }; bp.Parts[Slots.PiedMilieu] = new PartEntry { Id = "loup_pied_arriere" };
+                var la = Presentes(bp); bool pese = CreatureStats.Compute(bp).Weight > CreatureStats.Compute(pur).Weight;
+                Check($"{animal} : le milieu est {(quatre ? "ouvert" : "fermé")}", la.Contains(Slots.Milieu) == quatre && la.Contains(Slots.PiedMilieu) == quatre && pese == quatre);
+            }
+            (int sol, int portes, int medianes, bool avant) Roles(System.Action<CreatureBlueprint> regle)
+            {
+                var bp = Exemples.Get("loup+milieu:ours"); regle(bp); var c = Creatures.CreatureAssembler.Build(bp, animated: false, fuse: false);
+                var r = (c.Legs.Count, c.Arms.Count, c.Legs.Count(l => l.Mediane), c.Legs.Any(l => l.Rang == 1 && l.Front)); c.Free(); return r;
+            }
+            Check("trois paires au sol : celle du milieu suit", Roles(_ => { }) == (6, 0, 2, false));
+            Check("milieu porté : il reste un quadrupède", Roles(b => b.Parts[Slots.Milieu].Grounded = false) == (4, 2, 0, false));
+            Check("bras devant : le milieu mène la marche", Roles(b => b.Parts[Slots.Avant].Grounded = false) == (4, 2, 0, true));
+            Check("sans pattes arrière : le milieu les remplace", Roles(b => b.Parts.Remove(Slots.Arriere)) == (4, 0, 0, false));
+            Check("milieu seul : un bipède", Roles(b => { b.Parts.Remove(Slots.Arriere); b.Parts.Remove(Slots.Avant); }) == (2, 0, 0, false));
+            var six = Exemples.Get("loup+milieu:ours"); var relu = CreatureBlueprint.FromJson(six.ToJson());
+            Check("la paire du milieu survit à la sauvegarde", relu.ToJson() == six.ToJson() && relu.IsGrounded(Slots.Milieu));
+            Check("une bête sans milieu s'écrit comme avant", !CreatureBlueprint.Pure("loup").ToJson().Contains("milieu"));
         }
 
         static HashSet<string> Presentes(CreatureBlueprint bp)
