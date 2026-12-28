@@ -11,7 +11,7 @@ public static class Exemples
     public static readonly string[] Noms =
     {
         "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "gorille", "bison", "aigle", "crocodile_dresse", "poney_dresse", "singe_dresse",
-        "dos_voute", "gueule_basse", "cyclope", "pattes_ecartees", "cornu", "herisse", "loup_garou", "poney_loup",
+        "dos_voute", "gueule_basse", "cyclope", "pattes_ecartees", "cornu", "herisse", "loup_garou", "poney_loup", "gorille_dresse",
     };
 
     /// <summary>Un mélange dit en une ligne : « cerf+tete:bison+pattes:lion ». « tete » emmène gueule, yeux, oreilles et cornes ;
@@ -59,6 +59,11 @@ public static class Exemples
                 break;
             case "singe_dresse":
                 b = CreatureBlueprint.Pure("chimpanze");
+                b.Spine = new[] { 16f, 14f, 10f, 6f };
+                b.Parts[Slots.Avant].Grounded = false;
+                break;
+            case "gorille_dresse":   // le ventre le plus lourd sur les jambes les plus courtes
+                b = CreatureBlueprint.Pure("gorille");
                 b.Spine = new[] { 16f, 14f, 10f, 6f };
                 b.Parts[Slots.Avant].Grounded = false;
                 break;
