@@ -21,6 +21,8 @@ public class Animal
     public float Prise;
     /// <summary>Biome où cette proie vit et reparaît.</summary>
     public Zone Pays;
+    /// <summary>Poisson : profondeur où il nage (m sous la surface). En eau peu profonde, il reste à fleur.</summary>
+    public float Prof = 0.17f;
     /// <summary>Prise dans la gueule du joueur : elle suit la mâchoire.</summary>
     public bool Tenue;
 }
@@ -60,6 +62,7 @@ public partial class Faune : Node3D
         for (int i = 0; i < (_nomade ? 9 : 16); i++) Ajoute("poisson", poisson, R(0.8f, 1.35f), voit ? lueur : null, Zone.Marais);
         var vif = Poisson(new Color(0.80f, 0.52f, 0.26f)).Maillage(solide);
         for (int i = 0; i < (_nomade ? 9 : 16); i++) Ajoute("poisson", vif, R(0.8f, 1.35f), voit ? lueur : null, Zone.Lagon);
+        if (_nomade) PeupleLarge(solide);
     }
 
     void Ajoute(string aliment, Mesh mesh, float ech, Material lueur, Zone pays)
@@ -75,7 +78,7 @@ public partial class Faune : Node3D
     bool Habitable(Animal a, float x, float z)
     {
         float h = _ile.Emerge(x, z);
-        if (a.Aliment == "poisson") return h < -0.75f && (_nomade ? h > -7f : _ile.Mer(x, z) < 0.12f);
+        if (a.Aliment == "poisson") return h < -0.75f && (_nomade ? h < -a.Prof - 0.3f || h > -7f : _ile.Mer(x, z) < 0.12f);
         return h > 0.35f && !_ile.Mortel(x, z) && _ile.Mer(x, z) < 0.05f && _ile.NormalAt(x, z).Y > 0.8f;
     }
 
@@ -103,6 +106,7 @@ public partial class Faune : Node3D
         for (int i = 0; i < 24; i++)
         {
             float c = R(0, Mathf.Tau), d = R(32, 105), x = j.X + Mathf.Cos(c) * d, z = j.Z + Mathf.Sin(c) * d;
+            if (a.Aliment == "poisson") Etage(a, x, z);
             if (!Habitable(a, x, z)) continue;
             var zone = _ile.ZoneAt(x, z);
             if (a.Aliment == "proie") { if (!_pelages.TryGetValue(zone, out var m)) continue; ((MeshInstance3D)a.Noeud).Mesh = m; }
@@ -121,7 +125,7 @@ public partial class Faune : Node3D
     /// <summary>Le coup porte : la bête tombe et reste là un moment. Les autres détalent.</summary>
     public void Tue(Animal a, Vector3 choc)
     {
-        a.Carcasse = 75f; a.Vitesse = 0; a.Choc = new Vector3(choc.X, 0, choc.Z) * 2.2f + Vector3.Up * (a.Aliment == "poisson" ? 0.4f : 2.1f);
+        a.Carcasse = 75f; a.Vitesse = 0; a.Choc = new Vector3(choc.X, 0, choc.Z) * 2.2f + Vector3.Up * (a.Aliment != "poisson" ? 2.1f : a.Prof > 1f ? 0f : 0.4f);
         foreach (var o in Betes) if (o != a && o.Pos.DistanceTo(a.Pos) < 16f) o.Peur = 3.5f;
     }
 
@@ -159,9 +163,11 @@ public partial class Faune : Node3D
         {
             var p = a.Pos + a.Choc * dt; a.Choc.Y -= 11f * dt;
             if (!Habitable(a, p.X, p.Z)) { p.X = a.Pos.X; p.Z = a.Pos.Z; }
-            if (a.Choc.Y < 0 && p.Y <= sol) { p.Y = sol; a.Choc = Vector3.Zero; }
+            if (poisson && a.Prof > 1f) { p.Y = a.Pos.Y; a.Choc = (a.Choc * Mathf.Exp(-3f * dt)) with { Y = 0 }; if (a.Choc.LengthSquared() < 0.01f) a.Choc = Vector3.Zero; }
+            else if (a.Choc.Y < 0 && p.Y <= sol) { p.Y = sol; a.Choc = Vector3.Zero; }
             a.Pos = p;
         }
+        else if (poisson && a.Prof > 1f) a.Pos.Y = Mathf.MoveToward(a.Pos.Y, sol, 0.22f * dt);   // en eau profonde, elle remonte lentement
         else a.Pos.Y = Mathf.Lerp(a.Pos.Y, sol, 1f - Mathf.Exp(-8f * dt));
         float couche = Mathf.SmoothStep(0f, 0.32f, age) * (poisson ? 2.8f : 1.5f);
         a.Noeud.Transform = new Transform3D(new Basis(Vector3.Up, a.Cap) * new Basis(Vector3.Back, couche), a.Pos).ScaledLocal(Vector3.One * a.Ech);
@@ -177,7 +183,7 @@ public partial class Faune : Node3D
             if (a.Carcasse > 0) { Git(a, dt); continue; }
             bool poisson = a.Aliment == "poisson";
             var d = new Vector2(a.Pos.X - j.X, a.Pos.Z - j.Z);
-            float dist = d.Length();
+            float dist = d.Length(); if (poisson && _m.Joueur.Plonge) dist = new Vector2(dist, a.Pos.Y - j.Y - _m.Joueur.HauteurCorps * 0.6f).Length();
             // La lueur traverse le décor : on ne l'allume que lorsque la bête a les pattes dans l'eau.
             if (a.Noeud.GetChildCount() > 0) ((Node3D)a.Noeud.GetChild(0)).Visible = dist < 32f && _m.Joueur.ProfondeurEau > 0.1f;
             if (_nomade && dist > 150f) { Installe(a, j); continue; }
@@ -216,7 +222,8 @@ public partial class Faune : Node3D
             a.Phase += dt * (1f + a.Vitesse * (poisson ? 3f : 1.6f));
 
             float y, tang = 0, lacet = 0;
-            if (poisson) { y = _ile.Eau(a.Pos.X, a.Pos.Z) - 0.17f * a.Ech + Mathf.Sin(a.Phase * 0.5f) * 0.04f; lacet = Mathf.Sin(a.Phase * 2f) * 0.22f; }
+            if (poisson && a.Prof > 0.5f) { y = Nage(a, d, dt, out tang); lacet = Mathf.Sin(a.Phase * 2f) * 0.22f; }
+            else if (poisson) { y = _ile.Eau(a.Pos.X, a.Pos.Z) - 0.17f * a.Ech + Mathf.Sin(a.Phase * 0.5f) * 0.04f; lacet = Mathf.Sin(a.Phase * 2f) * 0.22f; }
             else
             {
                 float bond = a.Vitesse > 0.2f ? Mathf.Abs(Mathf.Sin(a.Phase * 1.5f)) : 0;

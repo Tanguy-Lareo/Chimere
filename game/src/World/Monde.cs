@@ -22,6 +22,7 @@ public partial class Monde : Node3D
     public CameraSuivi Cam;
     public Hud Hud;
     public Faune Faune;
+    public Bancs Bancs;
     public Sauvages Sauvages;
     public Survie Survie;
     public Exploration Exploration;
@@ -96,6 +97,7 @@ public partial class Monde : Node3D
             Survie.Prepare(this);
         }
 
+        if (Globe != null) { Bancs = new Bancs(); AddChild(Bancs); Bancs.Peuple(this); }
         if (Globe != null) { Dangers = new Dangers { Name = "Dangers" }; AddChild(Dangers); Dangers.Prepare(this); }
         if (Globe != null) { Exploration = new Exploration { Name = "Exploration" }; AddChild(Exploration); Exploration.Prepare(this); }
         Hud.Monde(Globe?.P.Param.Nom);
@@ -242,7 +244,7 @@ public partial class Monde : Node3D
         if (_dossierCaptures == null) Ambiance.Suit(Sol, Joueur.GlobalPosition, dt);
         Ambiance.Immerge(Sol, Cam, dt);
         if (Joueur.Bete?.Walker is { } souffle) Ambiance.Souffle(Sol, souffle.Mouth, Joueur.Plonge && Joueur.Fond > 0.3f && Joueur.Bete.Branchies != true, Survie == null ? 1f : Survie.Souffle / Mathf.Max(1f, Survie.SouffleMax), dt);
-        Dangers?.Suit(dt);
+        Dangers?.Suit(dt); Bancs?.Suit(dt);
         Hud.Vignette(0.16f + 0.42f * Bruit.Lisse(0.6f, 1f, Ambiance.Lourdeur));
         _tLarge -= dt;
 
