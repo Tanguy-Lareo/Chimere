@@ -123,7 +123,7 @@ public partial class ProceduralWalker
             float suivi = _trace.Count > 0 ? Mathf.Clamp(_trace[j].cap - maintenant, -2.6f, 2.6f) : 0;
             tour += love * Boucle[Mathf.Min(Boucle.Length - 1, i * Boucle.Length / n)];
             float cap = suivi + tour + (dt > 0 ? Onde(s) * calme : 0);
-            if (!float.IsNaN(avant)) cap = avant + Mathf.Clamp(cap - avant, -0.75f, 0.75f);
+            if (!float.IsNaN(avant)) cap = avant + Mathf.Clamp(cap - avant, -0.62f, 0.62f);
             avant = cap; s += 0.5f * l;
             // Dans l'eau, la queue repasse où le corps est passé ; à terre, elle descend jusqu'au sol, puis le suit.
             float libre = tronc * (1f - u) * (1f - u) + (_trace.Count > 0 ? incline - _trace[j].tangage : 0) - (Airborne ? 0.25f * u : 0), e = libre;

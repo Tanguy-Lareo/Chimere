@@ -15,19 +15,19 @@ from atelier import _alea, _unit
 
 A = "murene"
 
-DOS = srgb("#70665d")          # dessus gris violacé
-FLANC = srgb("#756248")
+DOS = srgb("#695c4e")          # dessus gris violacé
+FLANC = srgb("#70614c")
 SOMBRE = srgb("#4d4236")
 VENTRE = srgb("#64533a")
 JOUE = srgb("#8d7049")
-OR = srgb("#cb9d4c")           # mouchetures
+OR = srgb("#d3a44f")           # mouchetures
 OCRE = srgb("#a87a44")
 PALE = srgb("#cbab72")
 VIOLET = srgb("#83766f")
 VOILE = srgb("#5e5042")
 LISERE = srgb("#b09c82")
 NOIR = srgb("#14100e")
-GUEULE = srgb("#33211d")
+GUEULE = srgb("#281c1a")
 GENCIVE = srgb("#5a4038")
 DENT = srgb("#e6dcc8")
 
@@ -35,8 +35,8 @@ COU, TETE, QUEUE, CORPS, DOS_A = (0, 0.317, 0.198), (0, 0.458, 0.198), (0, -0.27
 EPAULE, COUDE = (0.094, 0.200, 0.152), (0.106, 0.184, 0.156)
 HANCHE = (0.060, -0.200, 0.150)
 MACHOIRE = (0, 0.462, 0.166)
-OEIL = (0.0655, 0.590, 0.247)
-OREILLE = (0.066, 0.458, 0.316)
+OEIL = (0.0715, 0.590, 0.256)
+OREILLE = (0.070, 0.458, 0.336)
 NQ, PAS = 9, 0.150             # os de la queue et leur longueur
 BOUT = QUEUE[1] - NQ * PAS
 
@@ -46,12 +46,12 @@ def _c(*pts):
     return lambda q: float(courbe_douce(x, y, np.array([q]))[0])
 
 
-haut = _c((-1.620, 0.206), (-1.540, 0.232), (-1.400, 0.266), (-1.200, 0.295), (-0.900, 0.308), (-0.550, 0.314), (-0.270, 0.317), (-0.066, 0.322), (0.083, 0.335), (0.247, 0.346), (0.364, 0.352), (0.458, 0.338),
-          (0.539, 0.312), (0.610, 0.283), (0.680, 0.262), (0.721, 0.247), (0.741, 0.231), (0.752, 0.200), (0.800, 0.198))
-bas = _c((-1.620, 0.196), (-1.540, 0.168), (-1.400, 0.134), (-1.200, 0.103), (-0.900, 0.088), (-0.550, 0.082), (-0.270, 0.079), (-0.066, 0.074), (0.040, 0.062), (0.177, 0.046), (0.294, 0.030), (0.399, 0.030),
-         (0.481, 0.048), (0.575, 0.078), (0.656, 0.104), (0.709, 0.120), (0.736, 0.137), (0.745, 0.152), (0.800, 0.155))
-large = _c((-1.620, 0.004), (-1.540, 0.019), (-1.400, 0.041), (-1.200, 0.061), (-0.900, 0.077), (-0.550, 0.087), (-0.270, 0.092), (-0.066, 0.096), (0.060, 0.103), (0.200, 0.110), (0.317, 0.118), (0.411, 0.115),
-           (0.493, 0.099), (0.575, 0.078), (0.645, 0.061), (0.697, 0.048), (0.729, 0.036), (0.748, 0.018), (0.800, 0.018))
+haut = _c((-1.620, 0.206), (-1.540, 0.232), (-1.400, 0.266), (-1.200, 0.295), (-0.900, 0.308), (-0.550, 0.314), (-0.270, 0.317), (-0.066, 0.322), (0.083, 0.328), (0.247, 0.350), (0.364, 0.368), (0.458, 0.362),
+          (0.539, 0.337), (0.610, 0.303), (0.680, 0.272), (0.718, 0.254), (0.740, 0.234), (0.752, 0.204), (0.800, 0.198))
+bas = _c((-1.620, 0.196), (-1.540, 0.168), (-1.400, 0.134), (-1.200, 0.103), (-0.900, 0.088), (-0.550, 0.082), (-0.270, 0.079), (-0.066, 0.078), (0.040, 0.068), (0.177, 0.040), (0.294, 0.018), (0.399, 0.014),
+         (0.481, 0.036), (0.575, 0.072), (0.656, 0.102), (0.709, 0.120), (0.736, 0.137), (0.745, 0.152), (0.800, 0.155))
+large = _c((-1.620, 0.004), (-1.540, 0.019), (-1.400, 0.041), (-1.200, 0.061), (-0.900, 0.077), (-0.550, 0.087), (-0.270, 0.092), (-0.066, 0.096), (0.060, 0.099), (0.200, 0.110), (0.317, 0.127), (0.411, 0.123),
+           (0.493, 0.104), (0.575, 0.081), (0.645, 0.063), (0.697, 0.049), (0.729, 0.036), (0.748, 0.018), (0.800, 0.018))
 milieu = _c((-1.620, 0.201), (-0.900, 0.198), (-0.270, 0.197), (0.060, 0.190), (0.270, 0.178), (0.411, 0.180), (0.551, 0.192), (0.750, 0.190), (0.800, 0.190))
 
 
@@ -76,9 +76,9 @@ def robe(p, n=None):
     c = mix(FLANC, DOS, pas(0.45, 0.85, h))
     c = mix(c, VENTRE, pas(-0.35, -0.80, h))
     c = mix(c, JOUE, 0.75 * pas(0.20, 0.42, y) * pas(-0.8, -0.2, h) * pas(0.95, 0.55, h))
-    c = mix(c, PALE, 0.30 * pas(0.215, 0.245, y) * pas(0.36, 0.28, y) * pas(-0.7, -0.2, h) * pas(0.8, 0.4, h))      # joue claire devant le pli des ouïes
-    c = mix(c, VIOLET, 0.75 * pas(0.27, 0.50, y) * pas(0.35, 0.70, h))
-    c = mix(c, OCRE, max(0.0, 0.55 * _al(p, 11)) * (0.4 + 0.6 * _avant_(y)) * pas(-0.9, -0.3, h) * pas(0.95, 0.6, h))
+    c = mix(c, PALE, 0.42 * pas(0.215, 0.245, y) * pas(0.36, 0.28, y) * pas(-0.7, -0.2, h) * pas(0.8, 0.4, h))      # joue claire devant le pli des ouïes
+    c = mix(c, VIOLET, 0.42 * pas(0.27, 0.50, y) * pas(0.35, 0.70, h))
+    c = mix(c, OCRE, max(0.0, 0.38 * _al(p, 11)) * (0.4 + 0.6 * _avant_(y)) * pas(-0.9, -0.3, h) * pas(0.95, 0.6, h))
     return mix(c, SOMBRE, 0.55 * (1 - _avant_(y)) + 0.30 * _al(p, 3))
 
 
@@ -130,7 +130,7 @@ def tube(ys, ks=None, grain=3):
             g.face((j, i, c) if inv else (i, j, c), ROBE)
     if sum(g.v[a].dot(g.v[b].cross(g.v[c])) for (a, b, c), _ in g.f) < 0:
         g.f = [((a, c, b), m) for (a, b, c), m in g.f]
-    return cuirasse_(peindre(g, robe, 0.13, grain))
+    return cuirasse_(peindre(g, robe, 0.09, grain))
 
 
 def crete(y):
@@ -139,7 +139,7 @@ def crete(y):
     return f * (1 + 0.10 * math.sin(11.0 * y + 0.7) + 0.05 * math.sin(23 * y))
 
 
-_voile_h = _c((-1.62, 0.002), (-1.56, 0.022), (-1.45, 0.046), (-1.25, 0.062), (-0.90, 0.069), (-0.40, 0.068), (-0.05, 0.064), (0.10, 0.060), (0.18, 0.052), (0.25, 0.038), (0.317, 0.018), (0.362, 0.000), (0.5, 0.0))
+_voile_h = _c((-1.62, 0.002), (-1.56, 0.022), (-1.45, 0.046), (-1.25, 0.062), (-0.90, 0.069), (-0.40, 0.074), (-0.05, 0.084), (0.10, 0.090), (0.18, 0.082), (0.25, 0.060), (0.317, 0.022), (0.362, 0.000), (0.5, 0.0))
 
 
 def ruban(y0, y1, n, grain=5):
@@ -246,17 +246,17 @@ def _tache(p, n, rng):
     av = _avant_(y)
     amas = 0.5 + 0.5 * _al(p * np.array((1, 0.8, 0.8)), 11)
     pen = rng.normal(0.95, 0.35)
-    if rng.random() < 0.20:
-        return mix(robe(p), srgb("#2d261f"), 0.42), rng.uniform(0.025, 0.055), rng.uniform(0.010, 0.020), pen
+    if rng.random() < 0.16:
+        return mix(robe(p), srgb("#2d261f"), 0.42), rng.uniform(0.024, 0.052), rng.uniform(0.007, 0.014), pen
     if h > 0.72:
-        if rng.random() > 0.55:
+        if rng.random() > 0.75:
             return None
         return mix(robe(p), mix(VIOLET, PALE, 0.4 * av), rng.uniform(0.30, 0.65)), rng.uniform(0.018, 0.04), rng.uniform(0.005, 0.010), rng.normal(0.3, 0.4)
-    dense = (0.60 + 0.80 * amas) * (0.55 + 0.45 * av) * (0.35 + 0.65 * pas(-0.95, -0.45, h))
+    dense = (0.22 + 1.55 * amas) * (0.55 + 0.45 * av) * (0.35 + 0.65 * pas(-0.95, -0.45, h))
     if rng.random() > dense:
         return None
-    vif = rng.uniform(0.40, 1.0) * (0.45 + 0.55 * av) * (0.6 + 0.4 * pas(-0.9, -0.4, h))
-    return mix(robe(p), OR if rng.random() < 0.6 else OCRE, vif), rng.uniform(0.018, 0.050), rng.uniform(0.007, 0.016), pen
+    vif = rng.uniform(0.55, 1.0) * (0.45 + 0.55 * av) * (0.6 + 0.4 * pas(-0.9, -0.4, h))
+    return mix(robe(p), OR if rng.random() < 0.6 else OCRE, vif), rng.uniform(0.020, 0.058), rng.uniform(0.0055, 0.0135), pen
 
 
 def _anneaux(y0, y1, p):
@@ -274,14 +274,13 @@ def sur(y, t, h=0.0):
 
 
 def ouie():
-    """Pli arqué derrière la joue, et la petite ouverture des branchies au-dessus de la pectorale."""
+    """Pli arqué des ouïes, derrière la joue."""
     g = Geo()
     arc = [(0.268, 0.17), (0.250, 0.27), (0.236, 0.38), (0.229, 0.50), (0.230, 0.61), (0.241, 0.72)]
     P = [(y + (y1 - y) * k, t + (t1 - t) * k) for (y, t), (y1, t1) in zip(arc, arc[1:]) for k in (0.0, 0.5)] + [arc[-1]]
     n = len(P)
     g.add(lisere([sur(y, t, 0.0006) for y, t in P], [0.0004 + 0.0015 * math.sin(math.pi * (i + 0.3) / n) for i in range(n)], mix(SOMBRE, NOIR, 0.35), n=4))
     g.add(lisere([sur(y + 0.0050, t, 0.0006) for y, t in P], [0.0002 + 0.0014 * math.sin(math.pi * (i + 0.3) / n) for i in range(n)], mix(JOUE, PALE, 0.35), n=4))
-    g.add(teinter(masse(tuple(sur(0.232, 0.545, -0.003)), (0.0065, 0.0095, 0.0125)), NOIR))
     return g.both()
 
 
@@ -290,14 +289,14 @@ def corps():
     m = tube(ys, [0.90] + [1.0] * (len(ys) - 2) + [0.90])
     dedans = lambda p: -0.272 < p[1] < 0.319
     m.add(ouie())
-    return m.add(mouchetures(m, 900, _tache, 3, garde=dedans), pose(ruban(-0.270, 0.317, 12)))
+    return m.add(mouchetures(m, 1150, _tache, 3, garde=dedans), pose(ruban(-0.270, 0.317, 12)))
 
 
 def cou():
     ys = [0.262, 0.312, 0.385, 0.463, 0.510]
     m = tube(ys, [0.90, 1.0, 1.0, 1.0, 0.90], 4)
     dedans = lambda p: 0.315 < p[1] < 0.460
-    m.add(mouchetures(m, 260, _tache, 4, garde=dedans), pose(ruban(0.317, 0.362, 2)))
+    m.add(mouchetures(m, 330, _tache, 4, garde=dedans), pose(ruban(0.317, 0.362, 2)))
     return m
 
 
@@ -325,7 +324,7 @@ def crane():
 
 
 def _bouche(p, n):
-    return p.y > 0.452 and n.z < -0.35 and p.z < _sup(p.y) + 0.035
+    return p.y > 0.452 and n.z < -0.35 and p.z < _sup(p.y) + 0.035 and abs(p.x) < 0.84 * large(p.y)
 
 
 def _zone_t(p, n):
@@ -340,11 +339,11 @@ def tete():
     m = taille(v, 74, 0.0062, lambda p, n: GUEULE if _bouche(p, n) else robe(p, n), _zone_t, nuance=0.12, compact=0.06, doux=0.3, tol=0.10)
     cuirasse_(m, 0.45)
     ok = lambda p: p[1] > 0.460 and (p[2] > _sup(p[1]) + 0.008) and math.dist(p[1:], OEIL[1:]) > 0.030 and math.dist(p[1:], (0.722, 0.222)) > 0.016
-    m.add(mouchetures(m, 380, _tache_t, 7, garde=ok))
+    m.add(mouchetures(m, 470, _tache_t, 7, garde=ok))
     g = Geo()
     # crocs : effilés, espacés, inclinés vers la gorge
     d, P = arcade(v, 0.746, _sup, 0.004, 24, y0=0.48, xs1=0.12, nez=((0, 1), (0.05, 0.05), (0.02, 0.036), (0.006, 0.020), (0, 0.0)))
-    for i, L in ((6, 0.010), (10, 0.012), (14, 0.016), (18, 0.025), (22, 0.023)):
+    for i, L in ((5, 0.011), (8, 0.014), (11, 0.017), (14, 0.022), (17, 0.026), (20, 0.031), (23, 0.026)):
         p = d[i][0]
         g.add(croc(p * (0.86, 1, 1) + (0, -0.003, 0.005), L, -1))
     g.add(lisere([tuple(q * (0.985, 1, 1)) for q in P[::6]] + [tuple(P[-1])], 0.0050, mix(GENCIVE, VIOLET, 0.40), n=4))
@@ -361,7 +360,7 @@ def tete():
     pli = [v.poser((0.12, y, z)) for y, z in ((0.462, 0.171), (0.440, 0.168), (0.415, 0.171), (0.390, 0.178), (0.365, 0.187), (0.335, 0.192))]
     g.add(lisere([np.asarray(p) + np.asarray(n) * 0.0012 for p, n in pli], [0.0012, 0.0021, 0.0023, 0.0021, 0.0016, 0.0006], mix(SOMBRE, NOIR, 0.45), n=4))
     m.add(g.both())
-    m.add(teinter(masse((0, 0.462, 0.160), (0.096, 0.072, 0.074)), GUEULE))
+    m.add(teinter(masse((0, 0.462, 0.160), (0.088, 0.066, 0.070)), GUEULE))
     return m
 
 
@@ -386,20 +385,20 @@ def croc(p, L, sens):
 
 
 def bouche():
-    w = _c((0.294, 0.080), (0.411, 0.104), (0.493, 0.094), (0.575, 0.0745), (0.645, 0.0575), (0.692, 0.050), (0.717, 0.041), (0.737, 0.022), (0.800, 0.018))
-    b = _c((0.294, 0.080), (0.411, 0.043), (0.493, 0.052), (0.575, 0.078), (0.656, 0.103), (0.703, 0.107), (0.727, 0.119), (0.738, 0.137), (0.800, 0.15))
-    v = fuseau(lambda y: 0.215, b, w, lambda y: 0.170, 0.375, 0.742, _c((0.29, 0.86), (0.37, 0.88), (0.458, 0.965), (0.516, 1.0), (0.80, 1.0)), carre=2.4)
+    w = _c((0.294, 0.084), (0.411, 0.111), (0.493, 0.099), (0.575, 0.0745), (0.645, 0.0575), (0.692, 0.050), (0.717, 0.043), (0.737, 0.028), (0.800, 0.020))
+    b = _c((0.294, 0.080), (0.411, 0.028), (0.493, 0.040), (0.575, 0.068), (0.656, 0.090), (0.688, 0.096), (0.714, 0.106), (0.731, 0.121), (0.739, 0.141), (0.800, 0.15))
+    v = fuseau(lambda y: 0.215, b, w, lambda y: 0.170, 0.375, 0.742, _c((0.29, 0.86), (0.37, 0.88), (0.458, 0.965), (0.516, 1.0), (0.80, 1.0)), carre=2.1)
     inf = np.vectorize(_inf)
     v.tranche(lambda p: inf(np.clip(p[..., 1], 0.40, 0.76)) - p[..., 2], k=0.004)
     v.cut_ell((0, 0.585, 0.180), (0.052, 0.138, 0.036), k=0.008)
-    dedans = lambda p, n: n.z > 0.40 and p.z > 0.130
-    m = taille(v, 44, 0.0062, lambda p, n: GUEULE if dedans(p, n) else robe((p.x, p.y, min(p.z, 0.168)), n), lambda p, n: "gueule" if dedans(p, n) else "peau", nuance=0.10, compact=0.08, doux=0.3)
+    dedans = lambda p, n: n.z > 0.40 and p.z > 0.130 and p.y < 0.722 and abs(p.x) < 0.84 * w(p.y)
+    m = taille(v, 62, 0.0062, lambda p, n: GUEULE if dedans(p, n) else robe((p.x, p.y, min(p.z, 0.168)), n), lambda p, n: "gueule" if dedans(p, n) else "peau", nuance=0.10, compact=0.08, doux=0.3)
     cuirasse_(m, 0.45)
     ok = lambda p: p[1] > 0.455 and p[2] < 0.163
-    m.add(mouchetures(m, 170, _tache_t, 9, garde=ok))
+    m.add(mouchetures(m, 210, _tache_t, 9, garde=ok))
     g = Geo()
     d, P = arcade(v, 0.739, _inf, -0.004, 24, y0=0.48, xs1=0.12, nez=((0, 1), (0.05, 0.048), (0.02, 0.034), (0.006, 0.018), (0, 0.0)))
-    for i, L in ((9, 0.012), (13, 0.016), (16, 0.015), (19, 0.024), (22, 0.021)):
+    for i, L in ((7, 0.012), (10, 0.016), (13, 0.022), (16, 0.019), (19, 0.031), (22, 0.026)):
         p = d[i][0]
         g.add(croc(p * (0.84, 1, 1) + (0, -0.004, -0.004), L, 1))
     g.add(lisere([tuple(q * (0.985, 1, 1)) for q in P[::6]] + [tuple(P[-1])], 0.0060, mix(GENCIVE, VIOLET, 0.40), n=4))
@@ -409,12 +408,12 @@ def bouche():
 
 def yeux():
     rond = lambda r: [(r * math.cos(math.tau * j / 10), r * math.sin(math.tau * j / 10)) for j in range(10)]
-    return oeil(0.0225, rond(0.0245), rond(0.0205), srgb("#dda53c"), srgb("#b0701e"), srgb("#4e4034"), prof=0.0030, pupille=19, cote=16)
+    return oeil(0.0250, rond(0.0272), rond(0.0230), srgb("#dda53c"), srgb("#b0701e"), srgb("#4e4034"), prof=0.0030, pupille=19, cote=16)
 
 
 # ----------------------------------------------------------------------------- pectorale
 def _peau_n(p, n, u, v):
-    return LISERE if u < 0.05 and v > 0.25 else mix(srgb("#5a5147"), srgb("#443d35"), 0.5 + 0.5 * _al(p, 2))
+    return LISERE if u < 0.05 and v > 0.25 else mix(srgb("#645a4e"), srgb("#4c443b"), 0.5 + 0.5 * _al(p, 2))
 
 
 PECTO = [((0.092, 0.222, 0.186), (0.090, 0.196, 0.118), 0.016), ((0.116, 0.196, 0.200), (0.113, 0.156, 0.126), 0.011), ((0.138, 0.146, 0.216), (0.135, 0.102, 0.156), 0.007),

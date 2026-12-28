@@ -172,6 +172,17 @@ Singes (chimpanzé, gorille) :
   Nervures : `toit`, deux pans posés sur l'arête, quatre triangles.
 - Dans l'eau, la queue d'un marin garde la forme modelée ; elle ne se relève qu'échouée.
 
+### Corps qui ondule (murène, futur serpent)
+
+- Queue souple : pièce `queue` avec un seul maillage `Seg1` et une file de nœuds vides emboîtés, `Seg2`, `Seg3`… jusqu'à la pointe (`Seg6` au moins), modelée droite.
+  Le jeu y passe les os, sans soudure ni marche ; l'animal s'ajoute à `QUEUES_SOUPLES` dans `verify_glb.py`. `ProceduralWalker.Ondule.cs` fait le reste :
+  trace de la tête, onde (fixe dans le monde à terre, fuyante dans l'eau), corps lové au repos, détente à l'attaque. Rien n'y est propre à la murène :
+  un serpent n'a qu'à ne pas avoir de `avant`. Sur une bête à pattes, la queue descend au sol et suit.
+- Racine de queue et bout de cou s'accordent seuls à la pièce voisine, même gonflée (`Raccorde`, `Effile`).
+- Tronc, cou et queue : mêmes courbes `haut`, `bas`, `large`, en `cuirasse_` (alpha 0,8 ou 0,7), pour que rien ne marque leur limite.
+- `murene.mouchetures` : taches rognées au bord des facettes, à 1,2 mm de la peau ; plus haut, elles flottent près des soudures.
+- Planche : clé `gueule` (degrés) pour ouvrir la mâchoire comme sur l'artwork. `flotte` prend le corps lové.
+
 ### Bras souples (poulpe)
 
 - Un faisceau de bras est une pièce `avant` ou `arriere`, catégorie « tentacule » dans `NAMES`, animal ajouté à `TENTACULES` dans `verify_glb.py`. Aucun pied à

@@ -202,7 +202,8 @@ public partial class ProceduralWalker : Node
         // Le ventre ne doit pas traverser le sol.
         if (c.Parts.TryGetValue(Slots.Corps, out var body))
         {
-            float low = 0f;
+            bool rampe = c.Legs.Count == 0 && c.QueueSouple;   // un petit corps redescend aussi jusqu'au sol
+            float low = rampe ? float.MaxValue : 0f;
             _belly.Clear();
             var under = new Dictionary<int, Vector3>();
             var rot = new Transform3D(new Basis(Vector3.Right, pitch), Vector3.Zero);
@@ -219,7 +220,14 @@ public partial class ProceduralWalker : Node
                         if (!under.TryGetValue(bin, out var q) || p.Y < q.Y) under[bin] = p;
                     }
             }
-            height = Mathf.Max(height, (_demesure ? 0.09f : 0.02f) - low);
+            // Sans pattes, la tête repose au sol comme le tronc : plus grosse que lui, c'est elle qui le soulève.
+            if (rampe)
+            {
+                foreach (var cle in new[] { Slots.Cou, Slots.Tete, Slots.Bouche })
+                    if (c.Parts.TryGetValue(cle, out var piece)) foreach (var m in SeamFuser.OwnMeshes(piece)) { var t = rot * PartValidator.RelativeTransform(m, c.BodyPivot); low = Mathf.Min(low, Surface.Flesh(m.Mesh).Select(v => (t * v).Y).DefaultIfEmpty(0).Min()); }
+                height = 0.013f - low;
+            }
+            else height = Mathf.Max(height, (_demesure ? 0.09f : 0.02f) - low);
             // Corps bas sur pattes : on surveillera ces points sous le ventre pendant la marche.
             if (height + low < 0.45f) foreach (var p in under.Values) _belly.Add(rot.Inverse() * p);
         }
