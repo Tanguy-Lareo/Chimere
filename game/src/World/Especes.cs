@@ -77,7 +77,7 @@ public static class Especes
     public static List<Espece> Genere(ParamPlanete p)
     {
         var r = new Random(p.Graine * 17 + 4001); var res = new List<Espece>();
-        var animaux = PartRegistry.Animals.Where(a => a.Length > 0).OrderBy(a => a, StringComparer.Ordinal).ToList();
+        var animaux = PartRegistry.Animals.Where(a => a.Length > 0 && !Core.Catalogue.DAilleurs(a)).OrderBy(a => a, StringComparer.Ordinal).ToList();
         // Le marin viendra avec son propre milieu ; le dragon hante les terres de feu.
         // Une bête à nageoires vit en mer, et nulle part ailleurs.
         bool Marin(string a) => Pays.TryGetValue(a, out var z) ? z.Contains(Zone.Mer) : PartRegistry.All.Any(d => d.Animal == a && d.Nageoire);

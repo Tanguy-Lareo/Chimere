@@ -120,12 +120,12 @@ public class CreatureBlueprint
         foreach (var slot in Slots.All)
         {
             if (slot == Slots.Accessoires) continue;
-            var def = PartRegistry.All.FirstOrDefault(d => d.Animal == animal && Slots.Natural(d.Type) == slot && d.Category != "corne");
-            if (def != null) bp.Parts[slot] = new PartEntry { Id = def.Id, Scale = 1f };
+            var def = PartRegistry.All.FirstOrDefault(d => d.Animal == animal && Slots.Natural(d.Type) == slot && d.Category != "corne" && d.Siege == Vector3.Zero);
+            if (def != null) bp.Parts[slot] = new PartEntry { Id = def.Id, Scale = 1f, Grounded = !def.Atrophie };
         }
-        // Ses cornes ou ses bois s'ajoutent à ses oreilles (« oreilles#2 »), à leur place sur sa tête.
-        foreach (var c in PartRegistry.All.Where(d => d.Animal == animal && d.Category == "corne"))
-            bp.Parts[bp.FreeKey(Slots.Oreilles)] = new PartEntry { Id = c.Id, Scale = 1f, Host = Slots.Tete, Pos = c.Siege };
+        // Ses cornes ou ses bois s'ajoutent à ses oreilles (« oreilles#2 »), ses yeux de plus à ses yeux, à leur place sur sa tête.
+        foreach (var c in PartRegistry.All.Where(d => d.Animal == animal && (d.Category == "corne" || d.Siege != Vector3.Zero)))
+            bp.Parts[bp.FreeKey(Slots.Natural(c.Type))] = new PartEntry { Id = c.Id, Scale = 1f, Host = Slots.Tete, Pos = c.Siege };
         return bp;
     }
 

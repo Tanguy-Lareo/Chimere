@@ -10,6 +10,8 @@ public class LegRig
 {
     public Node3D Root, Upper, Lower, Foot, Tip;
     public bool Front, Left;
+    /// <summary>Petit bras porté replié, tel qu'il est modelé, au lieu de pendre.</summary>
+    public bool Replie;
     public Vector3 Knee, Ankle, TipOffset;   // décalages de repos (unités du modèle)
     public float Scale = 1f;                 // échelle monde de la pièce
     public float Mirror = 1f;                // -1 pour le côté droit

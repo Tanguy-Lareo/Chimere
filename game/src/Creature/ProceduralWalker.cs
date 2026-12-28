@@ -582,7 +582,8 @@ public partial class ProceduralWalker : Node
             float fold = arm.Front ? 0.16f : -0.08f;
             // L'orientation réglée au builder tourne le bras entier : le long du corps, tendu devant, levé.
             var reach = arm.Aim * new Vector3(0, -(len * (0.94f - 0.06f * gait) + tipDrop), len * fold + ride);
-            if (_clawW > 0 && arm.Front && arm.Left == (_strikeArm % 2 == 0))
+            if (arm.Replie) reach = arm.RestReach * arm.Scale + new Vector3(0, 0, ride * 0.5f);
+            if (_clawW > 0 && arm.Front && !arm.Replie && arm.Left == (_strikeArm % 2 == 0))
             {
                 // Coup de griffes : la main arme en arrière et en haut, puis fauche devant.
                 float s = Mathf.SmoothStep(Windup - 0.02f, Impact, _strikeT);

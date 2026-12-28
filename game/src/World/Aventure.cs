@@ -48,6 +48,8 @@ public partial class Aventure : Node
 
     /// <summary>Don venu d'ailleurs que de la vie ordinaire.</summary>
     public void Recoit(int adn, string quoi) => Gagne(adn, quoi);
+    /// <summary>Trace du Moissonneur : un peu d'ADN, et des pièces que rien ne porte sur ce monde.</summary>
+    public void Contact(int adn, string quoi, int pieces, Random r) => Gagne(adn, Suite(quoi, L.Contact(pieces, r)));
 
     void Gagne(int adn, string quoi)
     {
