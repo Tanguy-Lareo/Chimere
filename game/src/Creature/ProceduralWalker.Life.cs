@@ -528,7 +528,7 @@ public partial class ProceduralWalker
     {
         float goal;
         if (Swimming) goal = 0.6f;
-        else if (Airborne) goal = !Flying ? 0.5f : _eventail ? 0.12f : f.Leg.Front ? 0.5f : 1.0f + 0.9f * _dive;
+        else if (Airborne) goal = !Flying ? 0.5f : _eventail ? Mathf.Lerp(0.12f, 2.3f, Echasse(f.Leg, _c.BodyLength)) : f.Leg.Front ? 0.5f : 1.0f + 0.9f * _dive;
         else if (f.Stepping)
         {
             float t = Mathf.Clamp(f.T, 0, 1), quick = Mathf.Clamp((f.From - f.To).Length() / (0.35f * _legLen), 0, 1);

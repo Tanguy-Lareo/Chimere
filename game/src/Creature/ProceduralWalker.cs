@@ -439,6 +439,8 @@ public partial class ProceduralWalker : Node
                 float haut = _eventail ? -0.46f : 0.36f, loin = _eventail ? 0.10f : 0.35f;
                 local.Y = RestHeight - len * (Flying ? f.Leg.Front ? 0.62f : 0.48f - haut * _dive : 0.8f);
                 local.Z += (f.Leg.Front ? Flying ? -0.1f : 0.2f : Flying ? -0.72f - loin * _dive : -0.2f) * len;
+                // Des échasses ne se replient pas : le genou crèverait le dos. Elles traînent, tendues, sous la queue.
+                if (_eventail && Flying && !f.Leg.Front) local = local.Lerp(new Vector3(local.X, RestHeight - 0.62f * len, f.HomeLocal.Z - 1.45f * len), Echasse(f.Leg, _c.BodyLength));
             }
             var target = xf * local;
             // Un oiseau tient ses serres à leur place : retardées dans le monde, elles traîneraient à l'horizontale, dans la queue.

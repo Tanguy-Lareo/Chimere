@@ -15,6 +15,8 @@ public partial class ProceduralWalker
     public float Battement => _wingBeat; public float Poussee => _wingPush;
     float _wingPli, _etire = -1f, _etireDans = 6f, _dive;
     bool _aBouge, _eventail; float _queuePente;
+    /// <summary>0 : pattes courtes d'oiseau, serrées sous le ventre en vol ; 1 : échasses, qui traînent tendues derrière lui.</summary>
+    static float Echasse(LegRig l, float corps) => Mathf.SmoothStep(0.42f, 0.56f, l.RestDrop / Mathf.Max(0.05f, corps));
     /// <summary>Battement arrêté à cette phase (planches de jugement) ; NaN : il bat.</summary>
     public float PhaseFigee = float.NaN;
 
@@ -28,7 +30,8 @@ public partial class ProceduralWalker
         if (_c.Wings.Count > 0 && _c.TailSegments.Count > 1 && _c.TailSegments[1] is MeshInstance3D { Mesh: not null } m)
         {
             var b = m.GetAabb().Size;
-            _eventail = b.X > 0.65f * new Vector2(b.Y, b.Z).Length();
+            // Celle d'un oiseau aussi, même longue et étroite (serpentaire).
+            _eventail = b.X > 0.65f * new Vector2(b.Y, b.Z).Length() || _c.Parts.TryGetValue(Slots.Queue, out var q) && Ailes.Oiseau(PartRegistry.Get(q.GetMeta("part_id", "").AsString())?.Animal ?? "");
             var d = PartValidator.RelativeTransform(m, _c.BodyPivot) * m.GetAabb().GetCenter() - PartValidator.RelativeTransform(_c.TailSegments[0], _c.BodyPivot).Origin;
             _queuePente = Mathf.Atan2(-d.Y, Mathf.Max(0.01f, -d.Z));
         }

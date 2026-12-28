@@ -25,10 +25,11 @@ REMIGE = [(0.0, 0.40), (0.30, 0.85), (0.76, 1.0), (0.92, 0.62)]
 COUVERTURE = [(0.0, 0.55), (0.48, 1.0), (0.80, 0.70)]
 
 
-def plume(g, base, bout, W, face, c, dos=None, profil=REMIGE, epais=0.07, galbe=0.0, graine=0, barre=None):
+def plume(g, base, bout, W, face, c, dos=None, profil=REMIGE, epais=0.07, galbe=0.0, graine=0, barre=None, fleche=0.0):
     """Plume fermée à quatre pans autour du rachis, belle des deux côtés. face : direction regardée par le devant.
 
-    galbe : flèche de la plume vers l'arrière, en part de la longueur. dos : couleur de l'autre face. barre : couleurs (devant, dos) d'un tronçon sur deux."""
+    galbe : flèche de la plume vers l'arrière, en part de la longueur. fleche : la même vers le haut (m), plume en sabre. dos : couleur de l'autre face. barre : couleurs (devant, dos) d'un tronçon sur deux,
+    ou fonction du rang du tronçon qui les renvoie (None : la couleur de base)."""
     a, b = np.asarray(base, float), np.asarray(bout, float)
     ax = b - a
     L = np.linalg.norm(ax)
@@ -42,7 +43,7 @@ def plume(g, base, bout, W, face, c, dos=None, profil=REMIGE, epais=0.07, galbe=
     c, dos = tuple(x * k for x in c), tuple(x * k for x in dos)
     rows = []
     for t, w in profil:
-        o = a + ax * L * t - n * galbe * L * 4 * t * (1 - t)
+        o = a + ax * L * t - n * galbe * L * 4 * t * (1 - t) + np.array((0, 0, fleche * 4 * t * (1 - t)))
         rows.append([g.vert(p, c) for p in (o + s * w * W / 2, o + n * epais * W, o - s * w * W / 2, o - n * epais * W)])
     tip = g.vert(b, c)
     tons = [mix(c, (1, 1, 1), 0.035), mix(c, (0, 0, 0), 0.13), mix(dos, (0, 0, 0), 0.13), mix(dos, (1, 1, 1), 0.02)]
@@ -55,8 +56,9 @@ def plume(g, base, bout, W, face, c, dos=None, profil=REMIGE, epais=0.07, galbe=
     francs = tons
     for i, (p, q) in enumerate(zip(rows, rows[1:])):
         if barre:
-            d, e = (tuple(x * k for x in b) for b in barre)
-            tons = [mix(d, (1, 1, 1), 0.035), mix(d, (0, 0, 0), 0.13), mix(e, (0, 0, 0), 0.13), mix(e, (1, 1, 1), 0.02)] if i % 2 else francs
+            bande = barre(i) if callable(barre) else barre if i % 2 else None
+            d, e = (tuple(x * k for x in b) for b in bande or (c, dos))
+            tons = [mix(d, (1, 1, 1), 0.035), mix(d, (0, 0, 0), 0.13), mix(e, (0, 0, 0), 0.13), mix(e, (1, 1, 1), 0.02)] if bande else francs
         for j in range(4):
             m = (j + 1) % 4
             f((p[j], q[m], p[m]), j)
