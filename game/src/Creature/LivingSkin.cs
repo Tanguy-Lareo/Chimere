@@ -168,6 +168,7 @@ public class LivingSkin
         }
         foreach (var leg in c.Legs.Concat(c.Arms).Concat(c.Fins))
         {
+            if (leg.Souple) { foreach (var b in leg.Bras) Enfile(b); continue; }
             Group u = Segment(leg.Upper), l = Segment(leg.Lower), f = Segment(leg.Foot);
             Vector3 hip = Rel(leg.Upper).Origin, knee = Rel(leg.Lower).Origin, ankle = Rel(leg.Foot).Origin;
             Vector3 d1 = (knee - hip).Normalized(), d2 = (ankle - knee).Normalized();
@@ -305,6 +306,34 @@ public class LivingSkin
         int b = _bones.Count;
         _bones.Add(new Bone { Node = node, BindInv = Rel(node).AffineInverse() });
         return _groups[node] = new Group { Base = (_, w, m) => m.Add(b, w), Rigid = true };
+    }
+
+    /// <summary>Bras souple : une file d'os sous un seul maillage. Chaque sommet suit les deux os les plus proches le long du bras, enroulements compris.</summary>
+    void Enfile(Tentacule t)
+    {
+        int n = t.N, b0 = _bones.Count; const int Fin = 5;
+        var j = t.Os.Select(o => Rel(o).Origin).ToArray();
+        for (int i = 0; i < n; i++) _bones.Add(new Bone { Node = t.Os[i], BindInv = Rel(t.Os[i]).AffineInverse() });
+        var axe = new Vector3[n * Fin + 1];
+        for (int i = 0; i < axe.Length; i++)
+        {
+            int k = Mathf.Min(i / Fin, n - 1);
+            axe[i] = j[k].CubicInterpolate(j[k + 1], k > 0 ? j[k - 1] : 2 * j[0] - j[1], k + 2 <= n ? j[k + 2] : 2 * j[n] - j[n - 1], (float)(i - k * Fin) / Fin);
+        }
+        float Ou(Vector3 x)
+        {
+            float mieux = float.MaxValue, u = 0;
+            for (int i = 0; i + 1 < axe.Length; i++)
+            {
+                var d = axe[i + 1] - axe[i]; float f = Mathf.Clamp((x - axe[i]).Dot(d) / Mathf.Max(1e-9f, d.LengthSquared()), 0, 1), e = x.DistanceSquaredTo(axe[i] + d * f);
+                if (e < mieux) { mieux = e; u = (i + f) / Fin; }
+            }
+            return u;
+        }
+        var g = new Group { Base = (x, w, m) => Along(Ou(x) - 0.5f, n, b0, w, m) };
+        _groups[t.Chair] = g; foreach (var o in t.Os) _groups[o] = g;
+        var dir = (j[1] - j[0]).Normalized(); float r = Radius(t.Chair, j[0], dir, -0.05f, 0.08f);
+        Link(_body, g, j[0], dir, 0.6f * r, -0.4f * r, 0.9f * r, r * 1.05f, r * 1.7f);
     }
 
     static void Link(Group parent, Group child, Vector3 at, Vector3 axis, float soft, float lo, float hi, float r1 = float.MaxValue, float r2 = float.MaxValue)

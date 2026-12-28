@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/poulpe/poulpe_corps.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "poulpe_corps"
+DisplayName = "Ombrelle de poulpe"
+Animal = "poulpe"
+Type = 0
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("corps")
+MinScale = 0.7
+MaxScale = 1.4
+Weight = 6.0
+Stats = {"nage": 2.0, "endurance": 2.0}
+Capabilities = PackedStringArray("branchies", "nage")
+Diet = PackedStringArray()
+Posture = 0

@@ -61,7 +61,7 @@ public static class Especes
         ["corbeau"] = new[] { Zone.Bosquet, Zone.Foudre, Zone.Champignons }, ["vautour"] = new[] { Zone.Desert, Zone.Savane, Zone.Feu, Zone.Soufre },
         ["effraie"] = new[] { Zone.Bosquet, Zone.Prairie, Zone.Cristal },
         ["roussette"] = new[] { Zone.Jungle, Zone.Champignons, Zone.Foudre },
-        ["raie"] = new[] { Zone.Mer }, ["hippocampe"] = new[] { Zone.Mer }, ["orque"] = new[] { Zone.Mer }, ["tortue"] = new[] { Zone.Mer },
+        ["raie"] = new[] { Zone.Mer }, ["hippocampe"] = new[] { Zone.Mer }, ["orque"] = new[] { Zone.Mer }, ["tortue"] = new[] { Zone.Mer }, ["poulpe"] = new[] { Zone.Mer },
         ["toucan"] = new[] { Zone.Jungle, Zone.Lagon },
     };
     static readonly string[] Cornes = { "corne_belier", "corne_bois", "corne_bouc", "corne_rhino", "corne_spirale", "corne_taureau" };

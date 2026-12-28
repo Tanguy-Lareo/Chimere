@@ -8,6 +8,7 @@ Ton : sombre et hostile, pas mignon.
 - [Feuille de route](docs/feuille-de-route.md)
 - [Mode cellule](docs/mode-cellule.md)
 - [Guide des modèles 3D](docs/guide-modeles.md)
+- [Les sons](docs/sons.md)
 - [Journal d'avancement](docs/journal.md)
 - Concept arts : `docs/concept-art/`
 

@@ -96,12 +96,33 @@ public static class CreatureAssembler
     static void MatchLimbs(Creature c, CreatureBlueprint bp)
     {
         var f = c.Legs.FirstOrDefault(l => l.Front); var h = c.Legs.FirstOrDefault(l => !l.Front);
+        if (c.Legs.Any(l => l.Souple)) { Assouplis(c, f, h); return; }
         if (f == null || h == null || bp.Def(Slots.Avant).Animal == bp.Def(Slots.Arriere).Animal) return;
         float Hip(LegRig l) => (PartValidator.RelativeTransform(l.Root, c.BodyPivot) * l.Upper.Position).Y;
         float Drop(LegRig l) => Mathf.Max(0.05f, -(l.Knee + l.Ankle + l.TipOffset).Y);
         float need = Mathf.Max(0.05f, Drop(h) + Mathf.Clamp(Hip(f) - Hip(h), -0.15f, 0.15f));
         float k = Mathf.Clamp(Mathf.Pow(Drop(f) / need, 0.32f), 0.7f, 1.43f);
         foreach (var l in c.Legs) l.Root.Basis = l.Root.Basis.Scaled(Vector3.One * (l.Front ? 1f / k : k));
+    }
+
+    /// <summary>Des bras souples portent le tronc à la hauteur que demande l'autre paire de pattes ; seuls, ils le tiennent bas.</summary>
+    static void Assouplis(Creature c, LegRig f, LegRig h)
+    {
+        Transform3D Rel(LegRig l) => PartValidator.RelativeTransform(l.Root, c.BodyPivot);
+        var ferme = f is { Souple: false } ? f : h is { Souple: false } ? h : null;
+        foreach (var l in c.Legs.Where(l => l.Souple))
+        {
+            float s = Mathf.Abs(Rel(l).Basis.Scale.Y), haut = 0.23f * l.Bras.Max(b => b.Pas.Sum(p => p.Length()));
+            if (ferme != null)
+            {
+                var r = Rel(ferme);
+                float sol = (r * ferme.Upper.Position).Y - Mathf.Max(0.05f, -(ferme.Knee + ferme.Ankle + ferme.TipOffset).Y) * Mathf.Abs(r.Basis.Scale.Y);
+                haut = Mathf.Clamp(((Rel(l) * l.Upper.Position).Y - sol) / s, 0.6f * haut, 3.1f * haut);
+            }
+            // Genou imaginaire bien plié : un bras a de la réserve, le corps passe marches et côtes sans décoller ses appuis.
+            float vers = l.Front ? 1f : -1f, pli = 0.65f * haut * vers;
+            l.Lower.Position = l.Knee = new Vector3(0, -0.5f * haut, pli); l.Foot.Position = l.Ankle = new Vector3(0, -0.5f * haut, 0.12f * vers - pli); l.BendSign = vers;
+        }
     }
 
     static readonly System.Collections.Generic.Dictionary<string, float> _sections = new();
@@ -422,7 +443,7 @@ public static class CreatureAssembler
         float t = Thickness(inst);
         c.Joints.Add((inst, t * JointScale(slot)));
         if (parentPiece != null) c.SeamPairs.Add((inst, parentPiece, Mathf.Clamp(0.5f * t * ws, 0.04f, 0.26f)));
-        if (Slots.IsLeg(slot))
+        if (Slots.IsLeg(slot) && c.Blueprint.Def(slot)?.Tentacule != true)
         {
             var lower = inst.FindChild("Lower", true, false) as Node3D;
             var foot = lower?.FindChild("Foot", false, false) as Node3D;
@@ -562,7 +583,7 @@ public static class CreatureAssembler
     {
         string slot = Slots.FootOf(legSlot);
         var def = bp.Def(slot);
-        bool nageoire = bp.Def(legSlot).Nageoire, has = !nageoire && def != null && def.Accepts(slot) && def.Model != null;   // une nageoire n'a pas de pied
+        bool souple = bp.Def(legSlot).Tentacule, nageoire = bp.Def(legSlot).Nageoire, has = !souple && !nageoire && def != null && def.Accepts(slot) && def.Model != null;   // ni nageoire ni bras souple n'a de pied
         bool grounded = bp.IsGrounded(legSlot);
         float scale = bp.ScaleOf(slot);
         var info = new AnchorInfo { Slot = slot, Occupied = has };
@@ -570,10 +591,12 @@ public static class CreatureAssembler
         {
             if (leg == null) continue;
             if (bp.Def(legSlot).Nageoire) Prolonge(leg);
+            if (souple) Charpente(leg);
             var foot = leg.FindChild("Foot", true, false) as Node3D;
             var tip = foot?.FindChild("FootTip", false, false) as Node3D;
             if (tip == null) continue;
             StripFoot(foot);
+            if (souple) { AddLeg(c, leg, legSlot == Slots.Avant, left, grounded, bp.Parts[legSlot].Rot); Enfile((grounded ? c.Legs : c.Arms)[^1]); continue; }
             if (left) info.Node = foot; else info.MirrorNode = foot;
             tip.Position = Vector3.Zero;
             if (has)
@@ -608,6 +631,37 @@ public static class CreatureAssembler
         var bout = new Vector3(0, -0.1f, 0); float loin = 0;
         if (bas is MeshInstance3D { Mesh: not null } m) foreach (var v in m.Mesh.GetFaces()) if (v.Length() > loin) { loin = v.Length(); bout = v; }
         var pied = new Node3D { Name = "Foot", Position = bout }; bas.AddChild(pied); pied.AddChild(new Node3D { Name = "FootTip" });
+    }
+
+    /// <summary>Un faisceau de bras n'a ni genou ni pied : on lui en donne d'imaginaires, qui portent le corps dans la marche commune.</summary>
+    static void Charpente(Node3D root)
+    {
+        if (root.FindChild("Upper", true, false) != null) return;
+        Vector3 pied = Vector3.Zero, bout = Vector3.Zero; int n = 0;
+        for (; root.FindChild($"Os{n + 1}_0", true, false) is Node3D os; n++) { pied += os.Position; bout += (root.FindChild($"Os{n + 1}_4", true, false) as Node3D)?.Position ?? Vector3.Down; }
+        if (n == 0) return;
+        // L'appui part du côté où vont les bras.
+        float vers = Mathf.Sign(bout.Z == 0 ? 1 : bout.Z);
+        var haut = new Node3D { Name = "Upper", Position = pied / n }; var bas = new Node3D { Name = "Lower", Position = new Vector3(0, -0.2f, 0) };
+        var foot = new Node3D { Name = "Foot", Position = new Vector3(0, -0.2f, 0.12f * vers) };
+        root.AddChild(haut); haut.AddChild(bas); bas.AddChild(foot); foot.AddChild(new Node3D { Name = "FootTip" });
+    }
+
+    /// <summary>Relève les chaînes d'os des bras d'un faisceau.</summary>
+    static void Enfile(LegRig l)
+    {
+        for (int k = 1; l.Root.FindChild($"Bras{k}", true, false) is MeshInstance3D chair; k++)
+        {
+            var os = new List<Node3D>();
+            while (l.Root.FindChild($"Os{k}_{os.Count}", true, false) is Node3D o) os.Add(o);
+            if (os.Count < 5) continue;
+            var t = new Tentacule { Membre = l, Chair = chair, Os = os.ToArray(), Pas = os.Skip(1).Select(o => o.Position).ToArray(), Rayon = new float[os.Count] };
+            // Rayon à chaque articulation : écart des sommets voisins à l'axe du bras.
+            var ou = os.Select(o => PartValidator.RelativeTransform(o, l.Root).Origin - chair.Position).ToArray(); var d = os.Select(_ => new List<float>()).ToArray();
+            foreach (var v in Surface.Flesh(chair.Mesh)) { int m = 0; for (int i = 1; i < ou.Length; i++) if (v.DistanceSquaredTo(ou[i]) < v.DistanceSquaredTo(ou[m])) m = i; var axe = (ou[Mathf.Min(m + 1, ou.Length - 1)] - ou[Mathf.Max(m - 1, 0)]).Normalized(); d[m].Add((v - ou[m]).Cross(axe).Length()); }
+            for (int i = 0; i < d.Length; i++) { d[i].Sort(); t.Rayon[i] = d[i].Count > 0 ? d[i][d[i].Count / 2] : i > 0 ? t.Rayon[i - 1] : 0.05f; }
+            l.Bras.Add(t);
+        }
     }
 
     static void AddLeg(Creature c, Node3D root, bool front, bool left, bool grounded, Vector3 rot)
@@ -706,7 +760,7 @@ public static class CreatureAssembler
         c.MouthHeight = mouthRef != null ? PartValidator.RelativeTransform(mouthRef, c).Origin.Y : c.StandHeight;
         c.LegLength = c.Legs.Count > 0 ? c.Legs.Average(l => l.RestDrop) : 0.5f;
         var arms = c.Legs.Concat(c.Arms).Where(l => l.Front).ToList();
-        c.ArmLength = arms.Count > 0 ? arms.Average(l => l.Length) : 0f;
+        c.ArmLength = arms.Count > 0 ? arms.Average(l => l.Allonge) : 0f;
         MeasureBalance(c);
     }
 

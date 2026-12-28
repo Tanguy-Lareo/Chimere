@@ -122,6 +122,7 @@ public partial class ProceduralWalker : Node
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
         SetupLife();
+        PrepareTentacules();
     }
 
     float RestHip(LegRig l) => (PartValidator.RelativeTransform(l.Root, _c) * l.Upper.Position).Y;
@@ -241,6 +242,7 @@ public partial class ProceduralWalker : Node
         _dt = 0;
         foreach (var f in _feet) SolveLeg(f.Leg, f.HomeLocal);
         SolveArms(0f, 0f);
+        PoseTentacules();
         _c.Living.Commit();
     }
 
@@ -251,6 +253,7 @@ public partial class ProceduralWalker : Node
         _lastPos = t * _lastPos; _lastOy = _lastPos.Y; Velocity = t.Basis * Velocity;
         _reachAt = t * _reachAt;
         if (_strikeAt is { } s) _strikeAt = t * s;
+        foreach (var b in _brins) { b.Appui = t * b.Appui; b.De = t * b.De; b.A = t * b.A; b.Avant = t * b.Avant; b.Allure = t.Basis * b.Allure; for (int i = 0; i < b.D.Length; i++) { b.D[i] = t.Basis * b.D[i]; b.V[i] = t.Basis * b.V[i]; } }
     }
 
     public override void _Process(double delta)
@@ -285,6 +288,7 @@ public partial class ProceduralWalker : Node
         foreach (var f in _feet) SolveLeg(f.Leg, inv * f.Pos, FootPitch(f, dt), f.Toe, f.Tilt.Step(f.Stepping && f.T < 0.6f ? 0f : f.Slope, 30f, dt));
         SolveArms(speed, dt);
         UpdateSecondary(dt, speed);
+        UpdateTentacules(xf, dt, speed);
         _c.Living.Commit();
         _c.UpdateJoints();
     }

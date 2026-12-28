@@ -348,3 +348,15 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Ensuite** : une paire de pattes au milieu du corps, pour toutes les bêtes, puis l'alien blindé à six pattes.
 
 ![](captures/60-coureur.jpg)
+
+## 22. Les premiers sons, le poulpe
+
+- **Sons** : 665 fichiers, tous fabriqués par le projet (`tools/son/`). Voix de 23 familles, pas selon le sol et le pied, bruits
+  de corps, ambiances par biome, tonnerre, lave et geysers. Une chimère a une seule voix, greffée à partir de deux animaux. Cinq
+  volumes dans la pause. Détails dans `sons.md` ; montage d'écoute dans `sons-apercu.ogg`. **Réglés sans être entendus** : à
+  valider à l'oreille.
+- **Poulpe** : huit bras souples de onze tronçons, qui se greffent par paires sur n'importe quel corps. Il nage par à-coups,
+  rampe, frappe en couronne (`ProceduralWalker.Tentacules.cs`).
+
+![](captures/57-poulpe.jpg)
+![](captures/57-poulpe-gestes.jpg)
