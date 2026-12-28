@@ -506,3 +506,8 @@ Demande : parmi les lieux à voir, « inventer des formations naturelles comme l
 
 ![](captures/78-menaces.jpg)
 ![](captures/78-pelican.jpg)
+
+- **Mer transparente au ras de l'eau** : la nappe d'eau fait le tour du globe, et le dessous de la mer des antipodes se dessinait
+  par-dessus la surface proche partout où aucun fond ne le cachait. Il est maintenant écarté tant que la caméra est hors de l'eau.
+
+![](captures/78-pelican-eau.jpg)
