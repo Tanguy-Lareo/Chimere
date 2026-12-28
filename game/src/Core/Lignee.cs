@@ -66,7 +66,14 @@ public class Lignee
     /// <summary>Ce que la cellule emporte sur la terre ferme : un peu d'ADN, un trait, et l'animal le plus proche de son régime.</summary>
     public const int DonMax = 60;
     public void Herite(Cellule.Heritage h) { if (h == null || F.Generation > 0 || F.Trait != "") return; F.Trait = h.Trait; F.Adn += Mathf.Clamp(h.Adn, 0, DonMax); }
-    public static string AnimalDe(Cellule.Heritage h) => h?.Regime switch { "Chair" => "loup", "Deux" => "chimpanze", _ => "poney" };
+    public static string AnimalDe(Cellule.Heritage h) => (h?.Milieu, h?.Regime) switch
+    {
+        ("eau", "Chair") => Existe("requin", "orque"), ("eau", "Deux") => Existe("orque", "tortue", "requin"), ("eau", _) => Existe("tortue", "raie", "requin"),
+        ("air", "Chair") => Existe("aigle"), ("air", "Deux") => Existe("corbeau", "aigle"), ("air", _) => Existe("toucan", "roussette", "aigle"),
+        (_, "Chair") => "loup", (_, "Deux") => "chimpanze", _ => "poney",
+    };
+    /// <summary>Le premier de ces animaux que le bestiaire connaît.</summary>
+    static string Existe(params string[] noms) => noms.FirstOrDefault(n => PartRegistry.Animals.Contains(n)) ?? "poney";
     public bool A(string trait) => F.Trait == trait;
 
     public CreatureBlueprint Creature => string.IsNullOrEmpty(F.Creature) ? null : CreatureBlueprint.FromJson(F.Creature);

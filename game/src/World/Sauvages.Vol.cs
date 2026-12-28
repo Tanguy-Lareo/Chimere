@@ -22,8 +22,9 @@ public partial class Sauvages
     const float Atteinte = 2.4f;
 
     /// <summary>Le joueur est hors d'atteinte de cette bête : trop haut pour celles qui marchent, ou sous l'eau.</summary>
-    bool HorsPortee(Sauvage s) => _j.Plonge && _j.Fond > 1f || _j.EnVol && _j.Altitude > 3.2f && !s.Ailee;
-    static bool TropHaut(Sauvage s, Sauvage proie) => proie.EnVol && !s.Ailee && proie.Pos.Y - s.Pos.Y > Atteinte;
+    bool HorsPortee(Sauvage s) => s.Marine ? !_j.Nage : _j.Aquatique && !_j.Echouee || _j.Plonge && _j.Fond > 1f || _j.EnVol && _j.Altitude > 3.2f && !s.Ailee;
+    /// <summary>Hors d'atteinte : dans les airs, sous l'eau, ou à pied sec pour une bête marine.</summary>
+    bool TropHaut(Sauvage s, Sauvage proie) => s.Marine ? !proie.Marine && _g.Emerge(proie.Pos.X, proie.Pos.Z) > -1.2f : proie.Marine || proie.EnVol && !s.Ailee && proie.Pos.Y - s.Pos.Y > Atteinte;
 
     /// <summary>Hauteur de vol voulue selon ce que fait la bête ; règle aussi sa route quand elle plane.</summary>
     void Envole(Sauvage s, ref Vector3 voulu, ref float allure, float dt)
@@ -45,7 +46,7 @@ public partial class Sauvages
                 // Elle approche de haut, pique, frappe, puis reprend de l'altitude avant d'y revenir.
                 if (s.TCoup > 0.5f && s.EnVol) { h = dessus + 5.5f; voulu = new Vector3(Mathf.Sin(s.Cap + 0.5f * s.Sens), 0, Mathf.Cos(s.Cap + 0.5f * s.Sens)); allure = v * 0.7f; }
                 else if (loin > 13f || dessus > 2f && s.EnVol == false) { h = dessus + 9f; allure = v * 0.8f; }
-                else { h = s.EnVol ? Mathf.Max(dessus, 0.35f) : dessus; if (s.EnVol) allure = Mathf.Max(allure, loin > 3f ? v : 1.5f); }
+                else { h = s.EnVol ? Mathf.Max(dessus, 0.35f) : dessus; if (s.EnVol) allure = Mathf.Max(allure, loin > 3f ? v : 2.5f); }
                 break;
             case Etat.Suit:
                 float dj = Plat(_j.GlobalPosition, s.Pos);
@@ -88,7 +89,7 @@ public partial class Sauvages
     }
 
     /// <summary>Tangage et roulis autour du milieu du corps.</summary>
-    static void Oriente(Sauvage s)
+    internal void Oriente(Sauvage s)
     {
         var cap = new Basis(Vector3.Up, s.Cap); var pose = cap * new Basis(Vector3.Right, s.Tangage) * new Basis(Vector3.Back, s.Roulis); var milieu = Vector3.Up * s.C.StandHeight;
         s.C.GlobalTransform = new Transform3D(pose, s.Pos + cap * milieu - pose * milieu); s.Corps.GlobalTransform = new Transform3D(cap, s.Pos);
