@@ -62,6 +62,8 @@ public static class Especes
         ["roussette"] = new[] { Zone.Jungle, Zone.Champignons, Zone.Foudre },
         ["raie"] = new[] { Zone.Mer }, ["hippocampe"] = new[] { Zone.Mer },
     };
+    /// <summary>Venus d'ailleurs : au builder seulement, jamais dans la faune d'une planète.</summary>
+    static readonly HashSet<string> Ailleurs = new() { "coureur" };
     static readonly string[] Cornes = { "corne_belier", "corne_bois", "corne_bouc", "corne_rhino", "corne_spirale", "corne_taureau" };
 
     static string Lieu(Zone z) => z switch
@@ -75,7 +77,7 @@ public static class Especes
     public static List<Espece> Genere(ParamPlanete p)
     {
         var r = new Random(p.Graine * 17 + 4001); var res = new List<Espece>();
-        var animaux = PartRegistry.Animals.Where(a => a.Length > 0).OrderBy(a => a, StringComparer.Ordinal).ToList();
+        var animaux = PartRegistry.Animals.Where(a => a.Length > 0 && !Ailleurs.Contains(a)).OrderBy(a => a, StringComparer.Ordinal).ToList();
         // Le marin viendra avec son propre milieu ; le dragon hante les terres de feu.
         // Une bête à nageoires vit en mer, et nulle part ailleurs.
         bool Marin(string a) => Pays.TryGetValue(a, out var z) ? z.Contains(Zone.Mer) : PartRegistry.All.Any(d => d.Animal == a && d.Nageoire);

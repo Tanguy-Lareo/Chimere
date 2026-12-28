@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "coureur": "coureur d’ailleurs"}
 ANIMAL_DE = {"ours": "d’ours"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
@@ -58,12 +58,15 @@ NAMES = {
     ("hippocampe", "avant"): ("nageoire", "Nageoire pectorale d’hippocampe"), ("hippocampe", "dos"): ("", "Dorsale d’hippocampe"), ("hippocampe", "queue"): ("", "Queue préhensile d’hippocampe"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
+    ("coureur", "avant"): ("bras", "Bras atrophié du coureur"), ("coureur", "arriere"): ("jambe", "Échasse du coureur"), ("coureur", "pied_avant"): ("main", "Crochet du coureur"), ("coureur", "pied_arriere"): ("pied", "Serre du coureur"),
+    ("coureur", "corps"): ("", "Corps du coureur"), ("coureur", "cou"): ("", "Cou du coureur"), ("coureur", "tete"): ("", "Tête du coureur"), ("coureur", "bouche"): ("", "Mâchoire du coureur"), ("coureur", "queue"): ("", "Queue du coureur"),
+    ("coureur", "yeux"): ("", "Grand œil du coureur"), ("coureur", "yeux2"): ("", "Œil médian du coureur"), ("coureur", "yeux3"): ("", "Œil de museau du coureur"), ("coureur", "oreilles"): ("oreille", "Lame de nuque du coureur"), ("coureur", "cornes"): ("corne", "Lame de front du coureur"),
     ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
     ("corbeau", "arriere"): ("jambe", "Patte de corbeau"), ("corbeau", "pied_arriere"): ("pied", "Griffes de corbeau"), ("corbeau", "dos"): ("", "Ailes de corbeau"), ("corbeau", "bouche"): ("", "Bec de corbeau"),
     ("vautour", "arriere"): ("jambe", "Patte à culotte de vautour"), ("vautour", "pied_arriere"): ("pied", "Serre de vautour"), ("vautour", "dos"): ("", "Ailes de vautour"), ("vautour", "bouche"): ("", "Bec de vautour"),
 }
-TYPE_OF = {"cornes": "oreilles"}     # cornes et bois d'un animal : pièce du slot « oreilles », catégorie « corne »
-SCALE = {"cornes": (0.5, 2.0), "yeux": (0.6, 3.0), "oreilles": (0.6, 2.5), "accessoires": (0.5, 2.5)}
+TYPE_OF = {"cornes": "oreilles", "yeux2": "yeux", "yeux3": "yeux"}     # cornes et bois d'un animal : pièce du slot « oreilles », catégorie « corne »
+SCALE = {"cornes": (0.5, 2.0), "yeux": (0.6, 3.0), "yeux2": (0.6, 3.0), "yeux3": (0.6, 3.0), "oreilles": (0.6, 2.5), "accessoires": (0.5, 2.5)}
 
 # animal -> type -> (poids kg, stats, capacités, extra)
 P = {
@@ -346,6 +349,24 @@ P["gorille"] = {
     "pied_avant": (1.5, {"resistance": 1}, ["saisie"], {}),
     "pied_arriere": (1.2, {}, [], {}),
     "queue": (0, {}, [], {"empty": True}),
+}
+
+# Coureur d'ailleurs (artwork 15) : bipède de course qui voit partout à la fois. Fragile ; ses bras ne portent rien (portance 0).
+P["coureur"] = {
+    "corps": (44, {"endurance": 3.5, "vitesse": 2, "resistance": 1}, [], {}),
+    "cou": (6, {"portee": 2}, [], {}),
+    "tete": (5, {"resistance": 0.5}, [], {}),
+    "bouche": (1.5, {"resistance": 0.5}, [], {"diet": ["proie"]}),
+    "yeux": (0.1, {}, ["vision_large"], {}),
+    "yeux2": (0.1, {}, ["vision_precise"], {"siege": (0.0585, 0.0356, 0.1898)}),
+    "yeux3": (0.1, {}, ["eau_trouble"], {"siege": (0.0486, 0.0085, 0.2757)}),
+    "oreilles": (0.2, {}, ["alerte"], {}),
+    "cornes": (0.4, {"resistance": 0.5}, [], {"siege": (0.0000, 0.1086, 0.0798)}),
+    "avant": (1.5, {"portance": 0}, [], {}),
+    "arriere": (9, {"vitesse": 4.5, "saut": 4.5, "portance": 60}, [], {}),
+    "pied_avant": (0.3, {"resistance": 0.5}, [], {}),
+    "pied_arriere": (1.2, {"vitesse": 1.5}, [], {}),
+    "queue": (4, {"vitesse": 0.5, "endurance": 0.5}, [], {}),
 }
 
 # Marins (artwork 13) : aucun pied, des nageoires qui ne portent rien à terre. Pas d'oreilles.
