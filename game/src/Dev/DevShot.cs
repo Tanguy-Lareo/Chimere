@@ -89,9 +89,9 @@ public partial class DevShot : Node3D
         {
             // Lumière des artworks : fond gris chaud, clé chaude haute côté museau, ciel doux.
             env.FogEnabled = false; env.TonemapMode = Environment.ToneMapper.Linear;
-            env.BackgroundColor = new Color(0.36f, 0.35f, 0.34f); env.AmbientLightColor = new Color(0.80f, 0.80f, 0.86f); env.AmbientLightEnergy = 0.62f;
+            env.BackgroundColor = new Color(0.36f, 0.35f, 0.34f); env.AmbientLightColor = new Color(0.84f, 0.83f, 0.84f); env.AmbientLightEnergy = 0.45f;
             env.SsaoEnabled = true; env.SsaoRadius = 0.12f; env.SsaoIntensity = 2.2f;
-            sun.LightEnergy = 1.15f; sun.LightColor = new Color(1f, 0.92f, 0.80f); sun.RotationDegrees = new Vector3(-50, -28, 0);
+            sun.LightEnergy = 1.1f; sun.LightColor = new Color(1f, 0.94f, 0.86f); sun.ShadowNormalBias = 3f; sun.RotationDegrees = new Vector3(-50, -28, 0);
         }
 
         var bps = new List<CreatureBlueprint>();

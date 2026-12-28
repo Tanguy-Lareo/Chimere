@@ -49,15 +49,18 @@ public class LivingSkin
     class Joint
     {
         public Group Parent, Child;
-        public Vector3 At, Axis;
+        public Vector3 At, Axis, Fore;
+        public float F0, F1;
         public float Soft;   // rayon du congé (m)
         public float Lo, Hi, R1 = float.MaxValue, R2 = float.MaxValue;
         public float Share(Vector3 x, bool child)
         {
             var d = x - At; float t = d.Dot(Axis);
             float ax = Mathf.SmoothStep(Lo, Hi, t);
-            if (R1 == float.MaxValue || ax <= 0 || (child && t >= Hi)) return ax;
-            return ax * (1f - Mathf.SmoothStep(R1, R2, (d - Axis * t).Length()));
+            if (R1 == float.MaxValue || (ax <= 0 && F1 <= F0) || (child && t >= Hi)) return ax;
+            // Tout ce qui est devant la charnière de la gueule est tenu par le crâne : les lèvres restent jointes.
+            float side = 1f - Mathf.SmoothStep(R1, R2, (d - Axis * t).Length());
+            return F1 > F0 ? Mathf.Max(ax * side, Mathf.SmoothStep(F0, F1, d.Dot(Fore)) * (child ? 1f : side)) : ax * side;
         }
     }
 
@@ -136,6 +139,11 @@ public class LivingSkin
             var dir = _neckNode != null ? (at - _neckBind.Origin).Normalized() : (Rel(c.Head).Basis.Z).Normalized();
             float r = Radius(c.Head, at, dir, -0.1f, 0.12f);
             Link(up, head, at, dir, 0.45f * r, -0.55f * r, 0.35f * r, r * 1.1f, r * 1.8f);
+            if (c.Jaw != null)
+            {
+                var j = head.Up; j.Fore = Rel(c.Head).Basis.Z.Normalized();
+                j.F1 = (Rel(c.Jaw).Origin - at).Dot(j.Fore) + 0.1f * r; j.F0 = j.F1 - 0.6f * r;
+            }
             if (c.Parts.TryGetValue(Slots.Bouche, out var mouth)) _groups[mouth] = head;
             if (c.Jaw != null) Segment(c.Jaw);
         }
@@ -239,7 +247,7 @@ public class LivingSkin
         foreach (var m in SeamFuser.OwnMeshes(piece))
         {
             var xf = Rel(m);
-            foreach (var v in m.Mesh.GetFaces())
+            foreach (var v in Surface.Flesh(m.Mesh))
             {
                 var d = xf * v - at; float t = d.Dot(dir);
                 if (t >= lo && t <= hi) r.Add((d - dir * t).Length());
@@ -343,11 +351,16 @@ public class LivingSkin
                 m.Layers = 0;   // reste là pour la sélection et les mesures, mais n'est plus dessiné
             }
 
+        Vector3 hinge = _c.Jaw != null ? Rel(_c.Jaw).Origin : default, fore = _c.Head != null ? Rel(_c.Head).Basis.Z.Normalized() : default;
         var weld = SkinWelder.Weld(shells, (a, b) =>
         {
             float r = Fillet(owners[a].g, owners[b].g);
             // Cheville : congé court, sinon il avale les doigts.
             return IsFoot(owners[a].key) || IsFoot(owners[b].key) ? Mathf.Min(r, 0.035f) : r;
+        }, _c.Jaw == null || _c.Head == null ? null : (a, p) =>
+        {
+            // Le congé du cou ne remonte pas dans la gueule : il décollerait les lèvres.
+            return owners[a].key == Slots.Tete && (p - hinge).Dot(fore) > -0.01f;
         });
         Welded = weld != null;
         if (weld != null)

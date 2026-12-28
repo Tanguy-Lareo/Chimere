@@ -320,7 +320,7 @@ class Pelage:
     """
 
     def __init__(self, ou, sens, long, large, couleur, leve=0.10, epais=0.28, pas=(0.42, 0.75), forme="meche",
-                 courbure=0.10, desordre=0.18, nuance=0.10, enfonce=0.010, colle=0.65):
+                 courbure=0.10, desordre=0.18, nuance=0.15, enfonce=0.010, colle=0.65):
         self.__dict__.update({k: v for k, v in locals().items() if k != "self"})
 
 
@@ -334,16 +334,20 @@ FORMES = {
 
 
 def meche(vol, racine, sens, L, W, leve=0.1, epais=0.28, forme="meche", courbure=0.0, enfonce=0.01, colle=0.65,
-          c0=(1, 1, 1), c1=None, mat=POIL, n=None):
+          c0=(1, 1, 1), c1=None, mat=POIL, n=None, droit=False, deux_tons=0.11):
     """Une mèche posée sur le volume : dessus à deux pans, dessous fermé, racine enfoncée dans la peau.
 
-    colle : part de la longueur qui épouse la peau ; au-delà la pointe file tout droit et dépasse de la silhouette."""
+    colle : part de la longueur qui épouse la peau ; au-delà la pointe file tout droit et dépasse de la silhouette.
+    droit : la mèche va tout droit de la racine à la pointe demandée, sans suivre la peau (touffes placées à la main).
+    deux_tons : écart de clarté entre les deux pans du dessus, comme peint ; le dessous est toujours dans l'ombre."""
     prof = FORMES[forme]
     c1 = c0 if c1 is None else c1
     racine = np.asarray(racine, float)
     if n is None:
         n = vol.grad(racine[None])[0]
-    d = _unit(np.asarray(sens, float) - n * np.dot(sens, n))
+    d = _unit(np.asarray(sens, float) - (0 if droit else n * np.dot(sens, n)))
+    if droit:
+        n = _unit(n - d * np.dot(n, d))
     s0 = np.cross(d, n)
     ts = [p[0] for p in prof] + [1.0]
     pts, nor = [], []
@@ -351,7 +355,9 @@ def meche(vol, racine, sens, L, W, leve=0.1, epais=0.28, forme="meche", courbure
     for t in ts:
         dt = t - prev
         q = q + d * L * dt + s0 * courbure * L * (t * t - prev * prev)
-        if t <= colle or t < 0.5:
+        if droit:
+            nn = n
+        elif t <= colle or t < 0.5:
             e = vol.d(q[None])[0]
             nn = vol.grad(q[None])[0]
             q = q - nn * np.clip(e, -0.3 * L, 0.3 * L)
@@ -372,19 +378,21 @@ def meche(vol, racine, sens, L, W, leve=0.1, epais=0.28, forme="meche", courbure
         rows.append([g.vert(p, c0) for p in (c + s * w - nn * w * 0.25, c + nn * epais * W * r, c - s * w - nn * w * 0.25)])
     tip = g.vert(pts[-1] + nor[-1] * leve * L, c1)
 
-    def f(ids, k):
-        g.fc[len(g.f)] = [mix(c0, c1, a) + (a,) for a in k]
+    ton = (1 + deux_tons, 1 - deux_tons, 0.55)
+
+    def f(ids, k, pan=2):
+        g.fc[len(g.f)] = [tuple(min(1.0, x * ton[pan]) for x in mix(c0, c1, a)) + (a,) for a in k]
         g.face(ids, mat)
     a, u = rows[0], ts[0]
     f((a[0], a[2], a[1]), (u, u, u))
     for i in range(len(rows) - 1):
         a, b, u, v = rows[i], rows[i + 1], ts[i], ts[i + 1]
         for j, k in ((0, 1), (1, 2), (2, 0)):
-            f((a[j], a[k], b[k]), (u, u, v))
-            f((a[j], b[k], b[j]), (u, v, v))
+            f((a[j], a[k], b[k]), (u, u, v), j)
+            f((a[j], b[k], b[j]), (u, v, v), j)
     a, u = rows[-1], ts[-2]
     for j, k in ((0, 1), (1, 2), (2, 0)):
-        f((a[j], a[k], tip), (u, u, 1.0))
+        f((a[j], a[k], tip), (u, u, 1.0), j)
     return g
 
 
@@ -428,10 +436,10 @@ def meches(vol, regle, points, graine=1):
         L *= 1 + rng.uniform(-0.22, 0.22)
         W *= 1 + rng.uniform(-0.15, 0.18)
         c = val(regle.couleur, q)
-        c0, c1 = c if isinstance(c[0], tuple) else (mix((0, 0, 0), c, 0.80), c)
+        c0, c1 = c if isinstance(c[0], tuple) else (mix((0, 0, 0), c, 0.52), c)
         e = 1 + rng.uniform(-regle.nuance, regle.nuance)
         c0, c1 = (tuple(min(1.0, x * e) for x in k) for k in (c0, c1))
-        g.add(meche(vol, p, d, L, W, leve=val(regle.leve, q) * (1 + rng.uniform(-0.35, 0.45)), epais=regle.epais, forme=regle.forme,
+        g.add(meche(vol, p, d, L, W, leve=val(regle.leve, q) * (1 + rng.uniform(-0.35, 0.30)), epais=regle.epais, forme=regle.forme,
                     courbure=rng.normal(0, regle.courbure), enfonce=regle.enfonce, colle=regle.colle, c0=c0, c1=c1, n=n))
     return g
 
@@ -445,10 +453,10 @@ def touffe(vol, liste, graine=1, desordre=0.05, **kw):
     for a, b, W, c in liste:
         p, n = vol.poser(a)
         d = np.asarray(b, float) - p
-        c0, c1 = c if isinstance(c[0], tuple) else (mix((0, 0, 0), c, 0.82), c)
+        c0, c1 = c if isinstance(c[0], tuple) else (mix((0, 0, 0), c, 0.58), c)
         e = 1 + rng.uniform(-desordre, desordre)
         c0, c1 = (tuple(min(1.0, x * e) for x in k) for k in (c0, c1))
-        g.add(meche(vol, p, d, float(np.linalg.norm(d)), W, n=n, c0=c0, c1=c1, courbure=rng.normal(0, desordre), **kw))
+        g.add(meche(vol, p, d, float(np.linalg.norm(d)), W, n=n, c0=c0, c1=c1, droit=True, courbure=rng.normal(0, desordre), **kw))
     return g
 
 
@@ -522,6 +530,14 @@ def griffe(base, bout, r, plat=0.62, col=None, pointe=None, courbe_=0.25, haut=(
     for k in range(5):
         g.face((rows[-1][k], rows[-1][(k + 1) % 5], tip), DUR)
         g.face((rows[0][(k + 1) % 5], rows[0][k], c0), DUR)
+    return g
+
+
+def pose(g):
+    """Marque une pièce de Robe rapportée (truffe, corne tendre) : le jeu la pose sur la chair sans la souder (alpha 0,1)."""
+    for k in range(len(g.f)):
+        c = g.fc[k]
+        g.fc[k] = [tuple(q[:3]) + (0.1,) for q in c] if isinstance(c, list) else tuple(c[:3]) + (0.1,)
     return g
 
 

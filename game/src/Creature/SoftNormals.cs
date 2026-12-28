@@ -13,7 +13,7 @@ namespace Chimere.Creatures;
 public static class SoftNormals
 {
     /// <summary>0 = facettes taillées net, 1 = surface entièrement lisse.</summary>
-    public static float Skin = 0.93f, Hard = 0.60f, Robe = 0.34f, Poil = 0.22f;
+    public static float Skin = 0.93f, Hard = 0.60f, Robe = 0.22f, Poil = 0.15f;
     const float CosFold = 0.42f;   // ≈ 65°
 
     static readonly Dictionary<string, ArrayMesh> _cache = new();

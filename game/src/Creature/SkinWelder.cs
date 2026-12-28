@@ -38,7 +38,7 @@ public static class SkinWelder
     static Vector3I Key(Vector3 p) => new(Mathf.RoundToInt(p.X * 20000f), Mathf.RoundToInt(p.Y * 20000f), Mathf.RoundToInt(p.Z * 20000f));
 
     /// <param name="radius">Rayon du congé entre deux étiquettes ; 0 si elles ne doivent pas se toucher.</param>
-    public static Result Weld(List<Shell> shells, Func<int, int, float> radius)
+    public static Result Weld(List<Shell> shells, Func<int, int, float> radius, Func<int, Vector3, bool> keep = null)
     {
         var tris = Union(shells);
         if (tris == null) return null;
@@ -71,7 +71,7 @@ public static class SkinWelder
             if (v[0] != v[1] && v[1] != v[2] && v[0] != v[2]) r.T.Add((v[0], v[1], v[2], from));
         }
         var edge = shells.GroupBy(s => s.Tag).ToDictionary(g => g.Key, g => g.Average(s => s.Edge));
-        Blend(r, radius, edge, flat);
+        Blend(r, radius, edge, flat, keep);
         return r;
     }
 
@@ -137,7 +137,7 @@ public static class SkinWelder
 
     static long E(int a, int b) => a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
 
-    static void Blend(Result r, Func<int, int, float> radius, Dictionary<int, float> edge, Dictionary<int, bool> flat)
+    static void Blend(Result r, Func<int, int, float> radius, Dictionary<int, float> edge, Dictionary<int, bool> flat, Func<int, Vector3, bool> keep)
     {
         // Jonctions : arêtes entre deux triangles de pièces différentes.
         var first = new Dictionary<long, int>();
@@ -151,7 +151,7 @@ public static class SkinWelder
                 {
                     int o = first[E(x, y)];
                     if (o == tag) continue;
-                    float k = Mathf.Max(radius(o, tag), 0.012f), l = Mathf.Clamp(Mathf.Min(0.5f * (edge[o] + edge[tag]), 0.62f * k), 0.014f, 0.07f);
+                    float k = Mathf.Max(radius(o, tag), 0.012f), l = Mathf.Clamp(Mathf.Min(0.5f * (edge[o] + edge[tag]), (flat[o] && flat[tag] ? 0.95f : 0.62f) * k), 0.014f, 0.07f);
                     foreach (int v in new[] { x, y }) { r.D[v] = 0; rad[v] = Mathf.Max(rad[v], k); size[v] = size[v] == 0 ? l : Mathf.Min(size[v], l); }
                 }
             }
@@ -164,6 +164,7 @@ public static class SkinWelder
             if (d > r.D[v] + 1e-6f || d > 1.4f) continue;
             foreach (int o in near.Of(v))
             {
+                if (keep != null && keep(r.Own[o], r.P[o])) continue;   // forme à ne pas refondre (bord des lèvres)
                 float nd = d + r.P[v].DistanceTo(r.P[o]) / rad[v];
                 if (nd < r.D[o] - 1e-5f) { r.D[o] = nd; rad[o] = rad[v]; size[o] = size[v]; queue.Enqueue(o, nd); }
             }
