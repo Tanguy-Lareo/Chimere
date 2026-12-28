@@ -10,6 +10,8 @@ public struct Climat
     /// <summary>Part du ciel couverte de nuages, 0 à 1.</summary>
     public float Couvert;
     public float ForceSoleil, ForceAmbiante, Densite, Saturation, Exposition;
+    /// <summary>Étoiles et voiles d'aurore dans un ciel sombre, 0 à 1.</summary>
+    public float Aurore;
 
     static Color M(Color a, Color b, float p) => new(a.R + b.R * p, a.G + b.G * p, a.B + b.B * p);
 
@@ -19,7 +21,7 @@ public struct Climat
         CielHaut = M(CielHaut, c.CielHaut, p); CielBas = M(CielBas, c.CielBas, p); NuageClair = M(NuageClair, c.NuageClair, p); NuageSombre = M(NuageSombre, c.NuageSombre, p);
         Astre = M(Astre, c.Astre, p); Brume = M(Brume, c.Brume, p); Soleil = M(Soleil, c.Soleil, p); Ambiante = M(Ambiante, c.Ambiante, p);
         Couvert += c.Couvert * p; ForceSoleil += c.ForceSoleil * p; ForceAmbiante += c.ForceAmbiante * p;
-        Densite += c.Densite * p; Saturation += c.Saturation * p; Exposition += c.Exposition * p;
+        Densite += c.Densite * p; Saturation += c.Saturation * p; Exposition += c.Exposition * p; Aurore += c.Aurore * p;
     }
 
     public static Climat Fondu(in Climat a, in Climat b, float t)
@@ -144,9 +146,56 @@ public static class Biomes
             Climat = new() { CielHaut = C(0.30f, 0.38f, 0.50f), CielBas = C(0.66f, 0.60f, 0.62f), NuageClair = C(0.74f, 0.68f, 0.68f), NuageSombre = C(0.36f, 0.40f, 0.48f), Astre = C(1f, 0.78f, 0.66f), Brume = C(0.44f, 0.47f, 0.53f),
                 Soleil = C(1f, 0.84f, 0.72f), Ambiante = C(0.54f, 0.62f, 0.72f), Couvert = 0.68f, ForceSoleil = 1.8f, ForceAmbiante = 1.2f, Densite = 0.0068f, Saturation = 1.0f, Exposition = 1.02f },
         },
+        // La mer garde sa place dans l'énumération ; son poids reste toujours nul (la submersion se lit avec Mer()).
+        new() { Zone = Zone.Mer, Nom = "La mer" },
+
+        // ---------- Biomes spéciaux : seulement sur les planètes, voir Speciaux.cs ----------
+        new()
+        {
+            Zone = Zone.Feu, Nom = "Les terres de feu",
+            Sol1 = C(0.115f, 0.108f, 0.112f), Sol2 = C(0.185f, 0.170f, 0.165f), Tache = C(0.215f, 0.135f, 0.105f), Greve = C(0.10f, 0.10f, 0.105f), Roche = C(0.135f, 0.125f, 0.13f),
+            Herbe1 = C(0.16f, 0.13f, 0.11f), Herbe2 = C(0.24f, 0.17f, 0.12f), HerbeTache = C(0.30f, 0.14f, 0.07f), Rase = 0.02f, Haute = 0.05f,
+            Eau = C(0.05f, 0.09f, 0.10f), Trouble = 2.2f, Soif = 2.1f, Repos = 0.8f, Pelage = C(0.20f, 0.15f, 0.13f),
+            Climat = new() { CielHaut = C(0.155f, 0.125f, 0.135f), CielBas = C(0.62f, 0.29f, 0.15f), NuageClair = C(0.40f, 0.24f, 0.19f), NuageSombre = C(0.115f, 0.095f, 0.10f), Astre = C(1f, 0.48f, 0.20f), Brume = C(0.285f, 0.185f, 0.155f),
+                Soleil = C(1f, 0.66f, 0.44f), Ambiante = C(0.54f, 0.46f, 0.46f), Couvert = 0.88f, ForceSoleil = 1.5f, ForceAmbiante = 1.7f, Densite = 0.0040f, Saturation = 1.02f, Exposition = 1.12f },
+        },
+        new()
+        {
+            Zone = Zone.Soufre, Nom = "Les champs de soufre",
+            Sol1 = C(0.70f, 0.60f, 0.27f), Sol2 = C(0.72f, 0.69f, 0.56f), Tache = C(0.55f, 0.36f, 0.17f), Greve = C(0.60f, 0.56f, 0.42f), Roche = C(0.42f, 0.38f, 0.30f),
+            Herbe1 = C(0.42f, 0.36f, 0.20f), Herbe2 = C(0.55f, 0.47f, 0.24f), HerbeTache = C(0.40f, 0.26f, 0.14f), Rase = 0.015f, Haute = 0.05f,
+            Eau = C(0.12f, 0.36f, 0.36f), Trouble = 1.4f, Soif = 1.5f, Repos = 0.75f, Pelage = C(0.62f, 0.54f, 0.34f),
+            Climat = new() { CielHaut = C(0.40f, 0.43f, 0.40f), CielBas = C(0.76f, 0.69f, 0.46f), NuageClair = C(0.74f, 0.70f, 0.55f), NuageSombre = C(0.38f, 0.375f, 0.33f), Astre = C(1f, 0.92f, 0.60f), Brume = C(0.60f, 0.57f, 0.41f),
+                Soleil = C(1f, 0.92f, 0.70f), Ambiante = C(0.62f, 0.63f, 0.56f), Couvert = 0.78f, ForceSoleil = 1.8f, ForceAmbiante = 1.05f, Densite = 0.0052f, Saturation = 1.0f, Exposition = 0.95f },
+        },
+        new()
+        {
+            Zone = Zone.Cristal, Nom = "La forêt de cristal",
+            Sol1 = C(0.125f, 0.130f, 0.185f), Sol2 = C(0.185f, 0.180f, 0.265f), Tache = C(0.16f, 0.21f, 0.27f), Greve = C(0.20f, 0.21f, 0.28f), Roche = C(0.17f, 0.17f, 0.24f),
+            Herbe1 = C(0.20f, 0.26f, 0.36f), Herbe2 = C(0.30f, 0.30f, 0.46f), HerbeTache = C(0.22f, 0.36f, 0.42f), Rase = 0f, Haute = 0f,
+            Eau = C(0.06f, 0.16f, 0.30f), Trouble = 0.7f, Faim = 1.35f, Repos = 1.7f, Pelage = C(0.42f, 0.44f, 0.60f),
+            Climat = new() { CielHaut = C(0.075f, 0.085f, 0.20f), CielBas = C(0.30f, 0.29f, 0.50f), NuageClair = C(0.34f, 0.34f, 0.54f), NuageSombre = C(0.12f, 0.13f, 0.24f), Astre = C(0.72f, 0.80f, 1f), Brume = C(0.17f, 0.18f, 0.33f),
+                Soleil = C(0.74f, 0.82f, 1f), Ambiante = C(0.44f, 0.48f, 0.74f), Couvert = 0.30f, ForceSoleil = 1.2f, ForceAmbiante = 1.6f, Densite = 0.0050f, Saturation = 1.06f, Exposition = 1.14f, Aurore = 1f },
+        },
+        new()
+        {
+            Zone = Zone.Foudre, Nom = "Les terres foudroyées",
+            Sol1 = C(0.080f, 0.083f, 0.096f), Sol2 = C(0.120f, 0.122f, 0.138f), Tache = C(0.145f, 0.138f, 0.140f), Greve = C(0.14f, 0.145f, 0.16f), Roche = C(0.16f, 0.165f, 0.185f),
+            Herbe1 = C(0.17f, 0.165f, 0.15f), Herbe2 = C(0.27f, 0.25f, 0.21f), HerbeTache = C(0.13f, 0.13f, 0.14f), Rase = 0.20f, Haute = 0.30f,
+            Eau = C(0.05f, 0.07f, 0.09f), Trouble = 2.2f, Repos = 0.8f, Pelage = C(0.26f, 0.27f, 0.31f),
+            Climat = new() { CielHaut = C(0.135f, 0.15f, 0.195f), CielBas = C(0.30f, 0.325f, 0.39f), NuageClair = C(0.21f, 0.225f, 0.28f), NuageSombre = C(0.070f, 0.075f, 0.10f), Astre = C(0.60f, 0.70f, 0.95f), Brume = C(0.195f, 0.21f, 0.255f),
+                Soleil = C(0.78f, 0.85f, 1f), Ambiante = C(0.40f, 0.44f, 0.55f), Couvert = 1f, ForceSoleil = 1.05f, ForceAmbiante = 1.7f, Densite = 0.0058f, Saturation = 0.92f, Exposition = 1.18f },
+        },
     };
 
+    /// <summary>Cases des tableaux de poids, indexés par <see cref="Zone"/> (la case de la mer reste vide).</summary>
     public static readonly int Nb = Tous.Length;
+    /// <summary>Les neuf premiers biomes : ceux de l'île, et la base de toute planète.</summary>
+    public const int NbBase = 9;
+    public static readonly Zone[] Speciaux = { Zone.Feu, Zone.Soufre, Zone.Cristal, Zone.Foudre };
+    public static bool Special(Zone z) => z > Zone.Mer;
+    /// <summary>Tous les biomes de terre, sans la mer.</summary>
+    public static readonly Zone[] Terres = Array.FindAll(Enum.GetValues<Zone>(), z => z != Zone.Mer);
     public static readonly Color EauMer = new(0.07f, 0.30f, 0.42f);
     public static Biome De(Zone z) => z == Zone.Mer ? null : Tous[(int)z];
     public static string Nom(Zone z) => De(z)?.Nom ?? "La mer";

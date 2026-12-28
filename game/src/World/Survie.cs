@@ -22,6 +22,16 @@ public partial class Survie : Node
     public bool Mort { get; private set; }
     public string Invite { get; private set; } = "";
     public string CauseMort { get; private set; } = "";
+    /// <summary>Part de vie perdue, de 0 à 100 : l'écran s'en ressent.</summary>
+    public float Plaies => VieMax > 0 ? 100f * Mathf.Clamp(1f - Vie / VieMax, 0, 1) : 0;
+
+    /// <summary>Une atteinte du monde (lave, geyser, foudre), en centièmes de la vie : elle brûle et coupe le souffle.</summary>
+    public void Blesse(float points, string cause)
+    {
+        if (Mort || Insensible) return;
+        Vie -= points / 100f * VieMax; _tBlesse = 0; Endurance = Mathf.Max(0.02f, Endurance - points * 0.5f); Repose();
+        if (Vie <= 0) { Vie = 0; Meurt(cause); }
+    }
 
     Monde _m;
     Joueur _j;

@@ -26,7 +26,7 @@ public static class Recette
             var t = Stopwatch.StartNew(); var p = new Planete(par); double ms = t.Elapsed.TotalMilliseconds; somme += ms;
             var mal = Controle(p); defauts += mal.Count;
             var parts = Parts(p, out float mer);
-            GD.Print($"[recette] {(mal.Count == 0 ? "OK   " : "ÉCHEC")} graine {g} « {par.Nom} » r={par.Rayon:0} eau={par.Eau:0.00} chaud={par.Temperature:0.00} humide={par.Humidite:0.00} relief={par.Relief:0.00} : {ms:0} ms, {p.Regions.Count} régions, {p.Lieux.Count} lieux de {p.Lieux.Select(l => l.Genre).Distinct().Count()} genres, mer {mer * 100:0} %, plus rare {Biomes.Nom((Zone)Array.IndexOf(parts, parts.Min()))} {parts.Min() * 100:0.0} %{string.Concat(mal.Select(m => "\n           - " + m))}");
+            GD.Print($"[recette] {(mal.Count == 0 ? "OK   " : "ÉCHEC")} graine {g} « {par.Nom} » r={par.Rayon:0} eau={par.Eau:0.00} chaud={par.Temperature:0.00} humide={par.Humidite:0.00} relief={par.Relief:0.00} : {ms:0} ms, {p.Regions.Count} régions, {p.Lieux.Count} lieux de {p.Lieux.Select(l => l.Genre).Distinct().Count()} genres, mer {mer * 100:0} %, plus rare {Biomes.Nom(Biomes.Terres.MinBy(z => parts[(int)z]))} {Biomes.Terres.Min(z => parts[(int)z]) * 100:0.0} %, spéciaux {string.Join("+", Biomes.Speciaux.Select(z => p.Contrees.Count(c => c.Zone == z)))}{string.Concat(mal.Select(m => "\n           - " + m))}");
         }
         GD.Print($"[recette] {a - de + 1} planètes, {defauts} défaut(s), {somme / (a - de + 1):0} ms en moyenne");
         return defauts;
@@ -36,9 +36,9 @@ public static class Recette
 
     static float[] Parts(Planete p, out float mer)
     {
-        const int n = 6000; var c = new int[Biomes.Nb + 1];
+        const int n = 6000; var c = new int[Biomes.Nb];
         Parallel.For(0, n, i => System.Threading.Interlocked.Increment(ref c[(int)ZoneBrute(p, Dir(i, n))]));
-        mer = c[^1] / (float)n; return c.Take(Biomes.Nb).Select(x => x / (float)n).ToArray();
+        mer = c[(int)Zone.Mer] / (float)n; return c.Select(x => x / (float)n).ToArray();
     }
     // Sans demander les parcelles : la planète entière serait calculée.
     static Zone ZoneBrute(Planete p, Vector3 d)
@@ -51,7 +51,8 @@ public static class Recette
     {
         var mal = new List<string>(); void V(bool ok, string m) { if (!ok) mal.Add(m); }
         var parts = Parts(p, out float mer);
-        for (int i = 0; i < Biomes.Nb; i++) V(parts[i] > 0.004f, $"{Biomes.Nom((Zone)i)} presque absent ({parts[i] * 100:0.0} %)");
+        foreach (var z in Biomes.Terres) V(parts[(int)z] > 0.004f, $"{Biomes.Nom(z)} presque absent ({parts[(int)z] * 100:0.0} %)");
+        Speciaux(p, V);
         float voulu = Mathf.Lerp(0.04f, 0.72f, p.Param.Eau);
         V(Mathf.Abs(mer - voulu) < 0.2f, $"mer {mer:0.00} pour {voulu:0.00} demandé");
 
@@ -86,6 +87,37 @@ public static class Recette
         foreach (var l in p.Lieux.GroupBy(l => l.Genre).Select(g => g.ElementAt(p.Param.Graine % g.Count()))) if (Mysteres.Construit(l.Genre, l.Graine, p.Regions[l.Region].Zone).Emprise is var e && e > l.Emprise + 0.5f) mal.Add($"{l.Genre} : emprise {e:0.0} m pour {l.Emprise:0} m prévus");
         int mur = p.Lieux.Count(l => !Accessible(p, l)); V(mur <= p.Lieux.Count / 12, $"{mur} lieux enclavés sur {p.Lieux.Count}");
         return mal;
+    }
+
+    /// <summary>Biomes spéciaux : tous présents, loin du départ, volcans gravissables, sentiers sûrs.</summary>
+    static void Speciaux(Planete p, Action<bool, string> V)
+    {
+        foreach (var z in Biomes.Speciaux) V(p.Contrees.Any(c => c.Zone == z), $"aucune région : {Biomes.Nom(z)}");
+        V(!Biomes.Special(p.RegionAt(p.Depart).Zone), "départ dans un biome spécial");
+        V(p.Danger(p.Depart) > 60f, $"danger à {p.Danger(p.Depart):0} m du départ");
+        for (int i = 0; i < 160; i++) { float a = i * 2.4f, l = 150f * Mathf.Sqrt(i / 160f); var d = new Plan(p.Depart, p.Rayon).De(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * l); if (p.Danger(d) < 0) { V(false, $"danger à {l:0} m du départ"); break; } }
+        foreach (var c in p.Contrees)
+        {
+            string nom = p.Regions[c.Region].Nom;
+            if (c.Zone == Zone.Soufre) V(c.Nappes.Count >= 2 && c.Geysers.Count >= 3, $"{nom} : {c.Nappes.Count} bassins et {c.Geysers.Count} geysers");
+            if (c.Zone != Zone.Feu) continue;
+            V(c.Volcans.Count > 0 && c.Nappes.Any(n => n.Cratere) && c.Coulees.Count > 0, $"{nom} : {c.Volcans.Count} cônes, {c.Coulees.Count} coulées");
+            var v = c.Volcans[0]; int monte = 0, sort = 0;
+            for (int k = 0; k < 36; k++)
+            {
+                Vector2 u = new(Mathf.Cos(k * 0.1745f), Mathf.Sin(k * 0.1745f));
+                bool Va(float de, float a) { float h = p.Altitude(v.Plan.De(u * de)), pas = a > de ? 2f : -2f; for (float s = de; pas > 0 ? s <= a : s >= a; s += pas) { var d = v.Plan.De(u * s); float n = p.Altitude(d); if (n - h > 2.1f || n < -0.5f || p.DistanceLave(d) < 0.8f) return false; h = n; } return true; }
+                if (Va(v.R * 1.05f, v.Rc * 1.15f)) monte++; if (Va(v.Rc * 0.92f, v.Rc * 1.4f)) sort++;
+            }
+            V(monte >= 3, $"{nom} : volcan gravissable par {monte} côté(s) sur 36"); V(sort >= 3, $"{nom} : cratère sans issue ({sort} sur 36)");
+        }
+        // Un sentier ne traverse jamais ni lave, ni eau bouillante, ni geyser.
+        foreach (var c in p.Contrees)
+        {
+            int mal = 0, vus = 0;
+            for (int i = 0; i < 2600; i++) { float a = i * 2.4f, l = 210f * Mathf.Sqrt(i / 2600f); var d = c.Plan.De(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * l); if (p.Sentier(d) > 1.6f) continue; vus++; if (p.Brulant(d, out _, out _) || c.Geysers.Any(g => g.Dir.DistanceTo(d) * p.Rayon < g.Danger)) mal++; }
+            V(mal == 0, $"{p.Regions[c.Region].Nom} : sentier brûlant en {mal} points sur {vus}");
+        }
     }
 
     /// <summary>Peut-on s'éloigner de 60 m du lieu sans pente infranchissable, dans au moins deux directions sur douze ?</summary>

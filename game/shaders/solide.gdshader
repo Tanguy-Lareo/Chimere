@@ -26,4 +26,20 @@ void fragment() {
 	// Glace et cristaux : l'alpha du sommet porte la matité.
 	ROUGHNESS = mix(0.16, ROUGHNESS, COLOR.a);
 	SPECULAR = mix(0.55, SPECULAR, COLOR.a);
+	// Lueurs du sol des biomes spéciaux : rougeoiement au bord de la lave, veines sous le verre du cristal.
+	if (UV.x > 0.004) {
+		float f = UV.x * (0.86 + 0.14 * sin(TIME * 1.3 + ici.x * 0.21 + ici.z * 0.17));
+		EMISSION = vec3(1.0, 0.20, 0.028) * f * f * (0.35 + 1.1 * g);
+	}
+	if (UV.y > 0.01) {
+		float v = abs(bruit3(ici * 0.40) - 0.5);
+		float large = smoothstep(0.48, 0.66, bruit3(ici * 0.085 + 3.0));
+		EMISSION += (vec3(0.05, 0.34, 0.62) * smoothstep(0.018, 0.0, v) + vec3(0.010, 0.05, 0.12) * smoothstep(0.10, 0.0, v)) * large * UV.y;
+		// Dalles vitrifiées : le ciel et l'aurore s'y reflètent.
+		vec3 vm = -(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+		vec3 rm = reflect(vm, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
+		rm.y = abs(rm.y) + 0.02;
+		SPECULAR *= mix(1.0, 0.2, UV.y);
+		EMISSION += ciel(normalize(rm), 2) * (0.03 + 0.42 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0)) * UV.y;
+	}
 }

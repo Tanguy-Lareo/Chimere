@@ -14,6 +14,8 @@ public class Facettes
     public readonly List<Vector3> V = new();
     public readonly List<Vector3> N = new();
     public readonly List<Color> C = new();
+    /// <summary>Lueurs du sol (rougeoiement, veines) ; vide pour tout le reste du décor.</summary>
+    public readonly List<Vector2> U = new();
 
     public int Triangles => V.Count / 3;
 
@@ -58,6 +60,7 @@ public class Facettes
         arr[(int)Mesh.ArrayType.Vertex] = V.ToArray();
         arr[(int)Mesh.ArrayType.Normal] = N.ToArray();
         arr[(int)Mesh.ArrayType.Color] = C.ToArray();
+        if (U.Count == V.Count) arr[(int)Mesh.ArrayType.TexUV] = U.ToArray();
         m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
         if (mat != null) m.SurfaceSetMaterial(0, mat);
         return m;

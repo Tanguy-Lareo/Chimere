@@ -275,3 +275,17 @@ Demande : conceptualiser le mode cellule d'après l'artwork 17.
 ![](captures/24-cellule-artwork-comparaison.jpg)
 ![](captures/25-cellule-jeu.jpg)
 ![](captures/26-ecran-titre.jpg)
+
+## 17. Biomes spéciaux
+
+Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus loin que Spore.
+
+- **Terres de feu** : volcan à cratère, coulées et lacs de lave, colonne de cendres visible de loin, arbres calcinés.
+- **Champs de soufre** : sources brûlantes colorées, geysers qui grondent et tracent un cercle avant de jaillir.
+- **Forêt de cristal** : gerbes et arbres translucides qui s'éveillent à l'approche, dalles réfléchissantes, aurore.
+- **Terres foudroyées** : orage permanent, arbres fendus, fulgurites ; la foudre annonce son point de chute.
+- Au moins une région de chaque par planète, jamais au départ, plus fréquentes sur un monde étrange (`Speciaux.cs`).
+- Dangers dans `Dangers.cs` : ils ouvrent des plaies qui se referment seules. L'île de test n'en a pas.
+- **Reste** : fluidité non mesurée sur une vraie carte graphique ; aucun son.
+
+![](captures/27-biomes-speciaux.jpg)

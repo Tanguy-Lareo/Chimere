@@ -38,7 +38,8 @@ côte, critiqué, puis repris. Il n'entre dans le jeu que lorsqu'il soutient la 
 
 Ajout du même jour : **remettre au niveau les quatre premiers animaux** (poney, crocodile, dromadaire, chimpanzé). À côté des
 nouveaux modèles, ils paraissent « beaucoup plus fades ». Même méthode que les définitifs : sculpture d'après artwork, comparaison
-côte à côte. Artworks proposés par l'utilisateur, au format des planches 09 à 11.
+côte à côte. Artwork reçu, qui fait foi : `docs/concept-art/18-bestiaire-premiers-animaux.png` (les planches 01 à 08 ne comptent plus
+pour ces quatre animaux).
 
 L'ordre peut changer pour des raisons pratiques ; plusieurs chantiers avancent en parallèle.
 
