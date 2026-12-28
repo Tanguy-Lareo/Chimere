@@ -126,6 +126,14 @@ Singes (chimpanzé, gorille) :
 - Le corps, dessous, est complet et peint : la carapace s'enlève.
 - `blinde.PROFIL` décrit cou, tronc et queue d'un seul trait ; `peau(y, u)` en donne un point, `tuile` y pose une tuile.
 
+### Volets et antennes (veilleur)
+
+- Volet mobile : un maillage `Volet1`, `Volet2`… posé sur sa charnière, et sous lui deux nœuds vides, `Ferme1` et `Ouvert1`. Le jeu le tourne de la première
+  direction vers la seconde : aucun angle à écrire. Sur une tête ou une bouche, c'est une porte : elle s'écarte aussi pour manger. Ailleurs, elle s'ouvre à la menace et au coup.
+- Antenne : un bras souple comme celui du poulpe (`Bras1` et sa chaîne `Os1_0`…), sur une pièce posée (`cornes`). Elle garde sa pose modelée et ondule.
+- Une pièce à plusieurs nœuds posée sur une tête passe par `veilleur.en_place`, qui affiche aussi son `siege`.
+- Ouvert, un volet montre la même face que fermé. Ce qui doit surprendre se cache dessous : des lames de chair, qui paraissent entre les volets.
+
 ### Marins (requin, orque, tortue)
 
 - `fuseau` : tête, cou et corps taillés dans les mêmes courbes (dessus, dessous, largeur) ; ils se raccordent sans marche.

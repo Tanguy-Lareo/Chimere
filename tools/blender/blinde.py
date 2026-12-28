@@ -314,14 +314,14 @@ def patte(H, K, C, gros, x1, x2):
         r = mix(r, VERT, 0.55 * pas(0.36, 0.44, c.z + 0.02 * _alea(c, 6)))
         return mix(r, OS_S, 0.45 * pas(-0.2, -0.9, n.z))
     haut = filets(fend(colore(fut([sur(h_, k_, -0.05), sur(h_, k_, 0.28), sur(h_, k_, 0.62), sur(h_, k_, 0.92), sur(h_, k_, 1.06)], PANS,
-                                  [(0.070 * gros, 0.060 * gros), (0.088 * gros, 0.078 * gros), (0.082 * gros, 0.072 * gros), (0.064 * gros, 0.060 * gros), (0.042 * gros, 0.040 * gros)], (0, 1, 0.5)), 6, ch, 0.10), 0.130))
+                                  [(0.084 * gros, 0.068 * gros), (0.112 * gros, 0.092 * gros), (0.106 * gros, 0.090 * gros), (0.082 * gros, 0.074 * gros), (0.050 * gros, 0.046 * gros)], (0, 1, 0.5)), 6, ch, 0.10), 0.180))
 
     def cb(i, j, n, c):                                                          # avant-bras : ardoise verte, plaques de rouille
         r = mix(VERT, BLEU, 0.35) if j in (0, 1) else mix(OS, VERT, 0.35) if j == 5 else mix(BLEU_S, VERT, 0.4)
         return mix(r, ROUILLE, 0.65 * pas(0.05, 0.45, _alea(Vector((round(c.y, 2), i, j)), 12))) if i in (1, 2) else mix(r, ROUILLE, 0.35)
     bas_ = filets(fend(colore(fut([sur(k_, c_, -0.10), sur(k_, c_, 0.10), sur(k_, c_, 0.42), sur(k_, c_, 0.80), sur(k_, c_, 1.02)], PANS,
-                                  [(0.040 * gros, 0.040 * gros), (0.066 * gros, 0.062 * gros), (0.066 * gros, 0.061 * gros), (0.058 * gros, 0.053 * gros), (0.044 * gros, 0.043 * gros)], (0, 1, 0.6)), 6, cb, 0.12), 0.130))
-    return haut, bas_, main(c_, gros)
+                                  [(0.048 * gros, 0.046 * gros), (0.086 * gros, 0.078 * gros), (0.086 * gros, 0.077 * gros), (0.074 * gros, 0.068 * gros), (0.056 * gros, 0.054 * gros)], (0, 1, 0.6)), 6, cb, 0.10), 0.180))
+    return haut, bas_, main(c_, gros * 1.12)
 
 
 def main(c, gros):
