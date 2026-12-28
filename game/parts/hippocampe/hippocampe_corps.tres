@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1")
 Id = "hippocampe_corps"
-DisplayName = "Corps de hippocampe"
+DisplayName = "Corps d’hippocampe"
 Animal = "hippocampe"
 Type = 0
 Model = ExtResource("2")

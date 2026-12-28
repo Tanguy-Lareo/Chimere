@@ -154,6 +154,9 @@ Singes (chimpanzé, gorille) :
   collerette : `Collerette.cs` la remonte et l'élargit sur un corps étranger. Au repos, l'aile emplumée avance de `Ailes.Avance` ; ne pas compenser dans le modèle.
 - Rémiges barrées : `barre=(devant, dos)` dans les couleurs de `aile` et dans `eventail`. Détail plus fin que les facettes (larme de l'effraie) : un `boudin`
   aplati posé 3 mm au-dessus de la peau ; une `limite` de couleur étroite se coupe en îlots.
+- Barres d'un plumage (ventre du faucon) : `barres` dans `faucon.py`, arcs de quatre triangles posés 8 à 10 mm au-dessus de la peau, en rangs décalés. Semées comme des mèches, elles deviennent des taches de léopard.
+- Oiseau dessiné en vol : le modeler posé, et mettre `vol=<phase>` dans `planche_modele.py` ; les vues « trois » et « tete » sont prises en vol, battement figé.
+- Ailes étrangères : le jeu les agrandit selon la longueur du tronc porteur (`CreatureAssembler.MatchWings`) ; ne pas grossir le modèle pour cela.
 - Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
 
 ### Marins (raie, hippocampe)
@@ -168,6 +171,18 @@ Singes (chimpanzé, gorille) :
   soudure fond les anneaux ; avec toute autre pièce il reste normal. L'anneau de recouvrement fait 96 % de son voisin, pas moins : l'encolure se pincerait.
   Nervures : `toit`, deux pans posés sur l'arête, quatre triangles.
 - Dans l'eau, la queue d'un marin garde la forme modelée ; elle ne se relève qu'échouée.
+
+### Bras souples (poulpe)
+
+- Un faisceau de bras est une pièce `avant` ou `arriere`, catégorie « tentacule » dans `NAMES`, animal ajouté à `TENTACULES` dans `verify_glb.py`. Aucun pied à
+  greffer. Il se pose sur n'importe quel corps : `loup+avant:poulpe`.
+- Un bras = un maillage fermé `Bras1`, `Bras2`… et, à côté de lui (pas dessous), sa chaîne de nœuds vides `Os1_0`, `Os1_1`… du bord du corps à la pointe (au moins 5).
+  Tronçons plus courts vers la pointe, qui s'enroule. Le maillage commence dans le corps, avant `Os1_0`. Le modeler dans la pose de l'artwork : le jeu le déplie.
+- Ventouses en `pose()` : elles suivent la peau du bras sans être soudées.
+- L'assembleur ajoute des pattes imaginaires (`Charpente`) qui portent le corps dans la marche commune ; `LivingSkin.Enfile` passe les os ;
+  `ProceduralWalker.Tentacules.cs` fait le mouvement. Le banc juge les pattes imaginaires, pas les bras : regarder les films.
+- Une bête posée sur ses seuls bras et qui a des branchies est « aquatique ». Sans branchies, elle marche à terre.
+- Planche : `flotte` montre la pose modelée ; sans lui, les bras sont étalés au sol.
 
 ### Tête à grandes mèches (dromadaire)
 

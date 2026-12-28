@@ -42,6 +42,8 @@ global uniform float couvert;
 // Biomes spéciaux : étoiles et aurore (0 à 1) ; éclair en cours (direction, force).
 global uniform float aurore;
 global uniform vec4 eclair;
+// Caméra sous l'eau : couleur du lointain (linéaire) et extinction par mètre ; nul à l'air libre.
+global uniform vec4 dans_eau;
 
 // Planète : chemin parcouru dans le plan (m), rayon (0 = monde plat), lunes (direction, cosinus du rayon apparent).
 global uniform vec2 defile;

@@ -1,6 +1,9 @@
 // Peau unique de la créature : teinte + motif procédural, modulé par la couleur de sommet.
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/caustiques.gdshaderinc"
+global uniform vec2 defile;
+global uniform float rayon_planete;
 #include "peinture.gdshaderinc"
 
 uniform vec3 tint : source_color = vec3(0.3, 0.27, 0.22);
@@ -188,5 +191,8 @@ void fragment() {
 	ALBEDO = mix(col, pinceau.rgb, pinceau.a);
 	vec3 nw = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float bord = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0) * smoothstep(-0.2, 0.7, nw.y);
-	EMISSION = vec3(0.62, 0.70, 0.78) * bord * lisere * tranche + vec3(0.25, 0.85, 0.8) * highlight * 0.35 + pt.rgb * corps.x * pt.a * 0.85;
+	vec3 ou = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float prof = rayon_planete < 1.0 ? -ou.y : rayon_planete - length(ou + vec3(0.0, rayon_planete, 0.0));
+	EMISSION = col * vec3(0.85, 1.05, 0.98) * caustiques(ou.xz + defile, prof) * max(nw.y, 0.0) * 1.8;
+	EMISSION += vec3(0.62, 0.70, 0.78) * bord * lisere * tranche + vec3(0.25, 0.85, 0.8) * highlight * 0.35 + pt.rgb * corps.x * pt.a * 0.85;
 }

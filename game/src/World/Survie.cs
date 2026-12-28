@@ -223,7 +223,7 @@ public partial class Survie : Node
             foreach (var a in _m.Faune.Betes)
             {
                 if (a.Absent > 0) continue;
-                float d = new Vector2(a.Pos.X - p.X, a.Pos.Z - p.Z).Length();
+                float d = Ecart(a, p);
                 if (a.Carcasse <= 0)
                 {
                     // Vivante : il faut d'abord l'abattre.
@@ -246,14 +246,14 @@ public partial class Survie : Node
         var av = new Vector3(Mathf.Sin(_j.Cap), 0, Mathf.Cos(_j.Cap)) * (_j.Longueur * 0.55f + 0.3f);
         foreach (var q in new[] { p, p + av })
             if (_m.Sol.HeightAt(q.X, q.Z) < _m.Sol.Eau(q.X, q.Z) - 0.05f) { if (_m.Sol.EauDouce(q.X, q.Z)) boire = true; else sale = true; }
-        bool herbe = Biomes.De(zone)?.Broute == true && _m.Sol.HeightAt(p.X, p.Z) > 0.2f && !_j.Nage;
+        bool herbe = Biomes.De(zone)?.Broute == true && _m.Sol.HeightAt(p.X, p.Z) > 0.2f && !_j.Nage || HerbeMarine;
 
         if (_genre is Genre.Fixe or Genre.Bete) Invite = $"E   manger {Nom(_fixe?.Aliment ?? _bete.Aliment)}";
         else if (_genre == Genre.Carcasse) Invite = $"E   manger la carcasse  ({_carcasse.Viande} bouchée{(_carcasse.Viande > 1 ? "s" : "")})";
         else if (chasse != null) Invite = $"Clic gauche   attaquer {Nom(chasse.Aliment)}";
         else if (boire && Soif < SoifMax * 0.97f) { _genre = Genre.Eau; Invite = "E   boire"; }
         else if (refus != null) { _genre = Genre.Refus; Invite = refus; }
-        else if (herbe && _regime.Contains("herbe") && Faim < FaimMax * 0.9f) { _genre = Genre.Herbe; Invite = "E   brouter"; }
+        else if (herbe && _regime.Contains("herbe") && Faim < FaimMax * 0.9f) { _genre = Genre.Herbe; Invite = _j.Nage ? "E   brouter l’herbe marine" : "E   brouter"; }
         else if (sale && !boire && Soif < SoifMax * 0.6f) { _genre = Genre.Refus; Invite = "Eau salée"; }
         else Invite = "";
         _m.Hud.Invite(Invite);
@@ -285,7 +285,9 @@ public partial class Survie : Node
         if (!Agit || _j.VitesseSol > 0.6f || _genre == Genre.Fixe || _genre == Genre.Bete || _genre == Genre.Carcasse) return;
         bool boit = _genre == Genre.Eau, broute = _genre == Genre.Herbe;
         w?.Reach(w.GrazePoint(boit ? _m.Sol.Eau(_j.GlobalPosition.X, _j.GlobalPosition.Z) : null), boit ? MouthUse.Boire : broute ? MouthUse.Brouter : MouthUse.Flairer);
-        if (w is { MouthThere: false }) return;
+        _tBroute = _j.Plonge && broute ? _tBroute + dt : 0;
+        if (w is { MouthThere: false } && _tBroute < 0.8f) return;
+        if (_tBroute > 0) w?.Chew(0.4f);
         if (boit) Soif = Mathf.Min(SoifMax, Soif + 24f * dt);
         if (broute) Faim = Mathf.Min(FaimMax, Faim + 6f * dt);
     }
@@ -359,7 +361,7 @@ public partial class Survie : Node
                 if (a.Absent > 0 || a.Carcasse > 0) continue;
                 var d = new Vector2(a.Pos.X - p.X, a.Pos.Z - p.Z);
                 float ecart = Mathf.Abs(Mathf.AngleDifference(_j.Cap, Mathf.Atan2(d.X, d.Y)));
-                if (d.Length() > Elan + 0.2f || (ecart > 1.3f && d.Length() > 1.2f)) continue;
+                if (Mathf.Max(d.Length(), Ecart(a, p)) > Elan + 0.2f || (ecart > 1.3f && d.Length() > 1.2f)) continue;
                 float note = d.Length() + ecart * 0.8f;
                 if (note < mieux) { mieux = note; _gibier = a; }
             }
@@ -384,6 +386,7 @@ public partial class Survie : Node
         var p = _j.GlobalPosition; var m = _j.Bete.Walker.Mouth;
         float corps = new Vector2(a.Pos.X - p.X, a.Pos.Z - p.Z).Length(), gueule = new Vector2(a.Pos.X - m.X, a.Pos.Z - m.Z).Length();
         if (gueule > 0.8f && corps > 0.55f + _j.Longueur * 0.5f) return;
+        if (_j.Plonge && Mathf.Abs(a.Pos.Y - m.Y) > 1.1f + _j.Longueur * 0.25f) return;
         var sens = a.Pos - p; sens.Y = 0;
         _m.Faune.Tue(a, sens.LengthSquared() > 0.01f ? sens.Normalized() : new Vector3(Mathf.Sin(_j.Cap), 0, Mathf.Cos(_j.Cap)));
         // Une mâchoire garde ce qu'elle a mordu ; cornes et griffes projettent.

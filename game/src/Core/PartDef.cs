@@ -32,6 +32,9 @@ public partial class PartDef : Resource
     /// <summary>Membre qui nage au lieu de marcher : jamais posé au sol, sans extrémité.</summary>
     public bool Nageoire => Category == "nageoire";
 
+    /// <summary>Faisceau de bras souples : il se pose au sol, rampe et saisit, sans genou ni extrémité à greffer.</summary>
+    public bool Tentacule => Category == "tentacule";
+
     /// <summary>Petit bras qui ne porte rien (« bras » sans portance) : replié contre le corps, jamais posé au sol sur l'animal pur.</summary>
     public bool Atrophie => Category == "bras" && (!Stats.TryGetValue(StatKeys.Portance, out float p) || p <= 0);
 

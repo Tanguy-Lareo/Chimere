@@ -11,6 +11,8 @@ uniform float part = 1.0;
 uniform float force = 1.0;       // > 1 : lumineux
 uniform float etire = 0.0;       // > 0 : traits de pluie, de cette longueur (m)
 uniform float scintille = 0.0;
+uniform bool eau = false;           // neige marine : rien au-dessus de la surface
+global uniform float rayon_planete;
 varying float fondu;
 
 void vertex() {
@@ -22,6 +24,7 @@ void vertex() {
 	vec3 r = mod(p - cam - vec3(defile.x, 0.0, defile.y), boite) - boite * 0.5;
 	vec3 u = abs(r) / (boite * 0.5);
 	fondu = smoothstep(1.0, 0.7, max(u.x, max(u.y, u.z))) * smoothstep(1.2, 4.0, length(r)) * step(INSTANCE_CUSTOM.w, part);
+	if (eau) fondu *= step(length(cam + r + vec3(0.0, rayon_planete, 0.0)) - rayon_planete, -0.15);
 	float a = t * 1.3 + g.x * 60.0;
 	vec2 q = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * VERTEX.xy * taille * (0.5 + 0.9 * g.y) * step(0.001, fondu);
 	if (etire > 0.0) {
