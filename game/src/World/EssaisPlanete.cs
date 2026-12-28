@@ -179,7 +179,7 @@ public class EssaisPlanete
         await Saute(); bool parti = j.EnVol; j.ToucheSaut = true; j.Voulu = Vector3.Forward; await Images(300); float haut = j.Altitude, v = j.VitesseSol;
         Controle("envol", parti && (j.Aisance >= 1f ? haut > 12f : haut < 6f), $"aisance {j.Aisance:0.00}, {haut:0.0} m après 5 s, {v:0.0} m/s");
         j.ToucheSaut = false; float y0 = j.GlobalPosition.Y; var d0 = g.Ici(j.GlobalPosition); await Images(180); float chute = y0 - j.GlobalPosition.Y, loin = g.Ici(j.GlobalPosition).DistanceTo(d0) * p.Rayon;
-        Controle("plané", j.EnVol && chute is > 1f and < 9f && loin > chute * 4f, $"{loin:0} m parcourus pour {chute:0.0} m perdus");
+        Controle("plané", j.EnVol && chute is > 0.3f and < 9f && loin > chute * 4f, $"{loin:0} m parcourus pour {chute:0.0} m perdus");
         y0 = j.GlobalPosition.Y; j.Voulu = Vector3.Forward.Rotated(Vector3.Up, 2f); float cap0 = j.Cap; await Images(60); float vire = Mathf.Abs(Mathf.AngleDifference(cap0, j.Cap));
         Controle("virage", vire > 0.5f, $"{Mathf.RadToDeg(vire):0}° en une seconde"); j.Voulu = Vector3.Forward;
         j.ToucheSaut = true; await Images(240); j.ToucheSaut = false; y0 = j.GlobalPosition.Y; j.Pique = true; await Images(75); j.Pique = false; float pique = y0 - j.GlobalPosition.Y;

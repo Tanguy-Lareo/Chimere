@@ -62,6 +62,19 @@ void fragment() {
 
 	vec3 vue = normalize(VERTEX);                                   // caméra → surface, repère vue
 	vec3 nv = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	// Vue de dessous : une fenêtre sur le ciel à l'aplomb (réfraction), un miroir sombre et moiré au-delà.
+	vec3 vm = normalize((INV_VIEW_MATRIX * vec4(vue, 0.0)).xyz);
+	if (dot(vm, radiale) > 0.0) {
+		vec3 nd = normalize(radiale + vec3(-pente.x, 0.0, -pente.y) * (0.10 + force * 1.6));
+		float c = dot(vm, nd);
+		vec3 dehors = normalize(vm + (vm - nd * c) * 0.33 * smoothstep(1.0, 0.7, c));
+		dehors.y = abs(dehors.y) + 0.02;
+		float moire = pow(clamp(0.5 + 0.55 * (pente.x + pente.y), 0.0, 1.0), 3.0);
+		vec3 miroir = teinte * (0.42 + 0.9 * moire * smoothstep(0.05, 0.6, c));
+		ALBEDO = mix(miroir, ciel(dehors, 3) * vec3(0.72, 0.98, 0.98) * (0.85 + 0.5 * moire), smoothstep(0.58, 0.76, c));
+		ALPHA = 1.0;
+		return;
+	}
 	vec3 r = reflect(vue, nv);
 	vec3 rm = normalize((INV_VIEW_MATRIX * vec4(r, 0.0)).xyz);
 	rm.y = abs(rm.y) + 0.004;

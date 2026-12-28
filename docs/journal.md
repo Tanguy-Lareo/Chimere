@@ -289,3 +289,19 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Reste** : fluidité non mesurée sur une vraie carte graphique ; aucun son.
 
 ![](captures/27-biomes-speciaux.jpg)
+
+## 18. Bestiaire complet, vol, nage, mélanges
+
+- **Bestiaire des artworks 09 à 11 terminé** : loup, varan, bouquetin, aigle, cerf, ours, rhinocéros, sanglier, dragon, lion,
+  gorille, bison. Chimpanzé refait d'après l'artwork 18 ; poney, dromadaire et crocodile suivent.
+- **Mélanges** : toutes les pièces se détachent et se greffent. Entre deux animaux, les couleurs se fondent mèche par mèche
+  autour du raccord (`Robes.cs`). La galerie `scenes/Melanges.tscn` sert de contrôle après chaque nouvel animal.
+- **Vol** : une aile porte un certain poids (`Voilure`). Assez légère, la bête s'envole ; trop lourde, elle plane.
+- **Nage** : Ctrl plonge, Espace remonte, avancer suit le regard. Le souffle est compté, sauf avec des branchies. Une bête à
+  nageoires et sans pattes vit dans l'eau, bondit hors des vagues et échoue à terre (`ProceduralWalker.Nage.cs`).
+- **Corrigé** : une bête sauvage qui naissait laissait son corps solide au centre du monde, là où se tient le joueur.
+- **Reste** : ailes repliées en marche, monde sous-marin à peupler, animaux marins et oiseaux en cours.
+
+![](captures/28-melanges.jpg)
+![](captures/40-gorille.jpg)
+![](captures/44-aigle.jpg)
