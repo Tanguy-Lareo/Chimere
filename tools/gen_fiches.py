@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "poulpe": "poulpe"}
 ANIMAL_DE = {"ours": "d’ours", "hippocampe": "d’hippocampe"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
@@ -58,6 +58,7 @@ NAMES = {
     ("hippocampe", "avant"): ("nageoire", "Nageoire pectorale d’hippocampe"), ("hippocampe", "dos"): ("", "Dorsale d’hippocampe"), ("hippocampe", "queue"): ("", "Queue préhensile d’hippocampe"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
+    ("poulpe", "avant"): ("tentacule", "Bras avant de poulpe"), ("poulpe", "arriere"): ("tentacule", "Bras arrière de poulpe"), ("poulpe", "tete"): ("", "Tête et manteau de poulpe"), ("poulpe", "bouche"): ("", "Bec de poulpe"), ("poulpe", "corps"): ("", "Ombrelle de poulpe"),
     ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
     ("corbeau", "arriere"): ("jambe", "Patte de corbeau"), ("corbeau", "pied_arriere"): ("pied", "Griffes de corbeau"), ("corbeau", "dos"): ("", "Ailes de corbeau"), ("corbeau", "bouche"): ("", "Bec de corbeau"),
     ("vautour", "arriere"): ("jambe", "Patte à culotte de vautour"), ("vautour", "pied_arriere"): ("pied", "Serre de vautour"), ("vautour", "dos"): ("", "Ailes de vautour"), ("vautour", "bouche"): ("", "Bec de vautour"),
@@ -382,6 +383,16 @@ P["hippocampe"] = {
     "avant": (0.4, {"nage": 1.5, "portance": 0}, [], {}),
     "queue": (6, {"resistance": 1, "endurance": 1}, ["saisie"], {}),
     "dos": (0.6, {"nage": 2.5}, [], {}),
+}
+
+# Poulpe : tout en bras. Il respire dans l'eau, rampe à terre, saisit, et rompt le combat plutôt qu'il n'encaisse.
+P["poulpe"] = {
+    "corps": (6, {"nage": 2, "endurance": 2}, ["branchies", "nage"], {}),
+    "tete": (14, {"nage": 1.5, "endurance": 1}, [], {}),
+    "bouche": (0.4, {"resistance": 0.5}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.1, {}, ["vision_precise", "eau_trouble"], {}),
+    "avant": (5, {"nage": 1.5, "portee": 2.5, "portance": 60}, ["saisie"], {}),
+    "arriere": (5, {"nage": 2, "saut": 1, "portance": 60}, ["grimpe"], {}),
 }
 
 # Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.

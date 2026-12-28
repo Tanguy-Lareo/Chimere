@@ -32,6 +32,9 @@ public partial class PartDef : Resource
     /// <summary>Membre qui nage au lieu de marcher : jamais posé au sol, sans extrémité.</summary>
     public bool Nageoire => Category == "nageoire";
 
+    /// <summary>Faisceau de bras souples : il se pose au sol, rampe et saisit, sans genou ni extrémité à greffer.</summary>
+    public bool Tentacule => Category == "tentacule";
+
     /// <summary>Poids que cette paire d'ailes soulève en vol (kg, à l'échelle 1) ; 0 : ce ne sont pas des ailes.</summary>
     [Export] public float Voilure { get; set; }
 

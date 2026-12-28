@@ -164,7 +164,7 @@ public partial class DevShot : Node3D
             c.Walker.Regard = Mathf.DegToRad(_regard);
             if (bumpy) c.Walker.GroundProbe = p => Bumps(p.X, p.Z);
             // En pleine eau : ailes posées et nage, sinon figée dans sa forme modelée (un marin garde alors la queue de l'artwork).
-            if (_flotte > 0) { if (_nageoires != null) c.Walker.Swimming = true; else c.Walker.Animated = false; }
+            if (_flotte > 0) { if (_nageoires != null) c.Walker.Swimming = true; else { c.Walker.Animated = false; if (c.Tentacules.Any()) { c.Walker.Swimming = true; c.Walker.ApplyRestPose(); } } }
             _creatures.Add(c);
             _speeds.Add(_move ? c.WalkSpeed * _speedMul : _marche);
             GD.Print($"[{i}] {bps[i].Name} corps={bps[i].Def("corps")?.Id} h={c.StandHeight:0.00} équilibre={c.Balance:0.00}/{c.BalanceMargin:0.00} tangage={Mathf.RadToDeg(c.Walker.PosturePitch):0}° pattes={c.LegLength:0.00} bouche={c.MouthHeight:0.00} course={c.RunSpeed:0.0} poids={c.Stats.Weight:0}/{c.Stats.Portance:0}");
