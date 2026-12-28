@@ -195,6 +195,7 @@ public class LivingSkin
             _riders.Add(new Rider { Node = mount, Bind = bind, Host = host, HostBind = Rel(host), Mix = Enumerable.Range(0, mix.N).Select(i => (mix.I[i], mix.W[i])).ToArray() });
         }
         if (!draw) return;
+        Reperes = new Gabarit(c, BackLength);
         if (peau != null && _peaux.TryGetValue(peau, out var deja)) { Partage(deja); return; }
         _cle = peau; Lis();
         if (differe) return;
@@ -205,7 +206,7 @@ public class LivingSkin
     public bool ACalculer => _lus != null;
 
     /// <summary>Peau déjà soudée d'une créature identique : la souder prend l'essentiel du temps d'assemblage.</summary>
-    record Peau(Mesh Maillage, Skin Os, (string key, bool hard)[] Surfaces, bool Soudee, Material Chair);
+    record Peau(Mesh Maillage, Skin Os, (string key, bool hard)[] Surfaces, bool Soudee, Material Chair, ImageTexture Teinte, ImageTexture Enduit, bool Corne);
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Peau> _peaux = new();
     /// <summary>Oublie les peaux partagées (changement de monde).</summary>
     public static void VidePeaux() => _peaux.Clear();
@@ -216,7 +217,68 @@ public class LivingSkin
         Surfaces.AddRange(q.Surfaces); Welded = q.Soudee; Montre(q.Maillage, q.Os);
         // Chaque bête garde sa propre matière : elle seule se mouille ou rougit.
         for (int i = 0; i < Surfaces.Count; i++) if (q.Maillage.SurfaceGetMaterial(i) == q.Chair) Mesh.SetSurfaceOverrideMaterial(i, _c.SkinMaterial);
+        (_teinte, _enduit) = (q.Teinte, q.Enduit); Enduit(q.Corne);
     }
+
+    // ------------------------------------------------------------------ peinture
+
+    /// <summary>Repères de peinture, relevés sur la pose d'assemblage.</summary>
+    public Gabarit Reperes { get; }
+    Toile _toile; ImageTexture _teinte, _enduit;
+    /// <summary>Vrai dans l'atelier : la toile est gardée après l'assemblage, prête à être repeinte.</summary>
+    public static bool GardeToile;
+
+    /// <summary>La peau vue par le peintre ; relue sur le maillage si l'assemblage ne l'a pas gardée.</summary>
+    public Toile Toile
+    {
+        get
+        {
+            if (_toile != null || Mesh == null) return _toile;
+            var l = new List<Toile.Etoffe>();
+            for (int i = 0; i < Surfaces.Count; i++)
+            {
+                var a = Mesh.Mesh.SurfaceGetArrays(i);
+                l.Add(new Toile.Etoffe(Surfaces[i].key, Surfaces[i].hard, a[(int)Godot.Mesh.ArrayType.Vertex].AsVector3Array(), a[(int)Godot.Mesh.ArrayType.Color].AsColorArray(), a[(int)Godot.Mesh.ArrayType.Custom0].AsFloat32Array(),
+                    a[(int)Godot.Mesh.ArrayType.Custom1].AsFloat32Array(), a[(int)Godot.Mesh.ArrayType.Bones].AsInt32Array(), a[(int)Godot.Mesh.ArrayType.Weights].AsFloat32Array()));
+            }
+            Reperes.Prepare(_c.Blueprint.Peinture); _toile = new Toile(Reperes, l); _toile.Peint(_c.Blueprint.Peinture); return _toile;
+        }
+    }
+
+    /// <summary>Refait la peinture sans toucher au maillage. « apercu » : couche pas encore posée.</summary>
+    public void Repeint(Peinture p, Couche apercu = null)
+    {
+        if (Toile is not { } t) return;
+        Reperes.Prepare(p); t.Peint(p, apercu); Montre(t, t.CorneTouchee(p) || apercu != null && (apercu.Sur & Matieres.Corne) != 0);
+    }
+
+    /// <summary>Montre le coup de pinceau en cours.</summary>
+    public void Repeint(Toile.Geste g) { _toile.Peint(g); Montre(_toile, (g.C.Sur & Matieres.Corne) != 0 || _corne != null); }
+
+    void Montre(Toile t, bool corne) { t.Images(ref _teinte, ref _enduit); Enduit(corne); }
+
+    ShaderMaterial _corne;
+    /// <summary>Matières qui portent la peinture : la chair, et la corne si elle est peinte.</summary>
+    public IEnumerable<ShaderMaterial> Peintes => _corne == null ? new[] { _c.SkinMaterial } : new[] { _c.SkinMaterial, _corne };
+
+    /// <summary>Corne prête à recevoir la peinture et le trait du pinceau, même encore nue.</summary>
+    public void PrepareCorne() => Enduit(true);
+
+    void Enduit(bool corne)
+    {
+        if (corne && _corne == null && Mesh != null)
+        {
+            _corne = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/dur.gdshader") };
+            for (int i = 0; i < Surfaces.Count; i++) if (Surfaces[i].hard) Mesh.SetSurfaceOverrideMaterial(i, _corne);
+        }
+        foreach (var m in Peintes) Colle(m);
+    }
+
+    /// <summary>Donne à une matière la peinture de cette créature.</summary>
+    public void Colle(ShaderMaterial m) { if (m == null || _teinte == null) return; m.SetShaderParameter("peinture", _teinte); m.SetShaderParameter("enduit", _enduit); m.SetShaderParameter("peint", true); }
+
+    /// <summary>Os de la peau par rapport au repos, tels qu'ils sont posés à cet instant.</summary>
+    public Transform3D[] Pose() => _bones.Select(b => b.Now).ToArray();
 
     static bool IsUnder(Node n, Node piece)
     {
@@ -364,6 +426,7 @@ public class LivingSkin
                 }
                 m.Layers = 0;   // reste là pour la sélection et les mesures, mais n'est plus dessiné
             }
+        if (!_c.Blueprint.Peinture.Vide) Reperes.Prepare(_c.Blueprint.Peinture);
         _gueule = _c.Jaw != null && _c.Head != null;
         if (_gueule) { _hinge = Rel(_c.Jaw).Origin; _fore = Rel(_c.Head).Basis.Z.Normalized(); }
     }
@@ -452,6 +515,15 @@ public class LivingSkin
         Parallel.ForEach(parts, Compute);
         _tissus = parts.GroupBy(p => (p.Key, p.Hard)).Select(g => new Tissu(g.Key, g.First().Mat, g.SelectMany(p => p.P).ToArray(), g.SelectMany(p => p.N).ToArray(),
             g.SelectMany(p => p.C).ToArray(), g.SelectMany(p => p.U ?? new Vector2[p.P.Length]).ToArray(), g.SelectMany(p => p.U2 ?? new Vector2[p.P.Length]).ToArray(), g.SelectMany(p => p.OB).ToArray(), g.SelectMany(p => p.OW).ToArray(), g.SelectMany(p => p.OP).ToArray(), g.SelectMany(p => p.OF).ToArray())).ToList();
+        Toiles();
+    }
+
+    /// <summary>Range les facettes dans la toile et, si la bête est peinte, calcule sa peinture : après le mélange des robes, qu'elle recouvre.</summary>
+    void Toiles()
+    {
+        var l = _tissus.Select(t => new Toile.Etoffe(t.Cle.key, t.Cle.hard, t.P, t.C, t.OP, t.OF, t.OB, t.OW)).ToList();
+        Toile.Numerote(l); var p = _c.Blueprint.Peinture; if (p.Vide) return;
+        _toile = new Toile(Reperes, l); _toile.Peint(p);
     }
 
     /// <summary>Dernier temps, sur le fil du jeu : confie la peau au moteur et l'attache au squelette.</summary>
@@ -478,7 +550,9 @@ public class LivingSkin
             Surfaces.Add(t.Cle);
         }
         Montre(mesh, null);
-        if (_cle != null) _peaux[_cle] = new Peau(Mesh.Mesh, Mesh.Skin, Surfaces.ToArray(), Welded, _c.SkinMaterial);
+        bool corne = false;
+        if (_toile != null) { Montre(_toile, corne = _toile.CorneTouchee(_c.Blueprint.Peinture)); if (!GardeToile) _toile = null; }
+        if (_cle != null) _peaux[_cle] = new Peau(Mesh.Mesh, Mesh.Skin, Surfaces.ToArray(), Welded, _c.SkinMaterial, _teinte, _enduit, corne);
     }
 
     void Montre(Mesh mesh, Skin os)

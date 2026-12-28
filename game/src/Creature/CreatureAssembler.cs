@@ -29,7 +29,7 @@ public static class CreatureAssembler
         _ => "cuir",
     };
 
-    /// <summary>Peau d'un animal pur. Les modèles définitifs (artworks 09 à 11 et 18) portent leurs propres couleurs.</summary>
+    /// <summary>Peau d'un animal pur : tous portent maintenant leurs propres couleurs, d'après les artworks.</summary>
     public static string SkinOfAnimal(string animal) => "naturelle";
 
     /// <summary>Teinte naturelle d'une peau (teinte, saturation, valeur).</summary>
@@ -70,7 +70,9 @@ public static class CreatureAssembler
         Ailes.Plie(c);
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
         if (!fuse) SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
+        if (peau != null && !bp.Peinture.Vide) peau += "/" + bp.Peinture.Empreinte;   // même corps, autre peinture : autre peau
         c.Living = new LivingSkin(c, fuse, fuse ? peau : null, differe);
+        if (!fuse) Apercu.Peins(c, c.Living.BackLength);
         return c.Living.ACalculer ? c : Acheve(c, animated);
     }
 

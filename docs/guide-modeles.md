@@ -125,6 +125,15 @@ Singes (chimpanzé, gorille) :
 - Juger une aile : `Film.tscn` avec `--action=marche`, `mange`, `vol`, `plane`, `etire`, et sur un quadrupède (`loup+dos:aigle`).
 - Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
 
+### Tête à grandes mèches (dromadaire)
+
+- Relief dessiné point par point (narine ourlée, paupières, cils, sillon) : `dromadaire.bandes`, posé sur la maille elle-même par `_sur` (lancer de rayon).
+  Une limite peinte sur les facettes donne une fente dentelée. Toujours fermer le volume : l'export recalcule les normales, une nappe
+  ouverte perd une facette sur deux en jeu (l'aperçu Blender ne le montre pas).
+- Détacher la mâchoire du cou : `dromadaire.ganache`, coque en matière `Poil` en surplomb, chant noir, peau du cou presque noire dessous. Taillée
+  dans la `Robe`, l'arête fond dans le congé de soudure. L'arrêter avant la commissure, sinon elle fait un moignon gueule ouverte.
+- Grandes mèches : `dromadaire.pointe`, deux pans d'un seul ton et un cerne noir ; chaque rang est surélevé d'un centimètre et demi sur le précédent.
+
 ### Pattes et crins (poney)
 
 Membres : le pli du genou est borné en vitesse. Un haut de patte trop court face au bas (25 cm pour 49) laisse le pied racler les bosses ; une

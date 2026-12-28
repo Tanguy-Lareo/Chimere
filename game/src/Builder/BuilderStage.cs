@@ -22,7 +22,10 @@ public partial class BuilderStage : Node3D
     /// <summary>Zone de l'écran laissée libre par l'interface (pixels du viewport 2D).</summary>
     public Rect2 FreeArea = new(340, 0, 920, 790);
 
-    Node3D _socle;
+    Node3D _socle, _sol;
+    /// <summary>Atelier de peinture : la vue peut passer sous la bête. Le socle s'efface alors, pour laisser voir le ventre.</summary>
+    public bool Dessous { get => _dessous; set { _dessous = value; if (!value) _pitchGoal = Mathf.Max(_pitchGoal, Mathf.DegToRad(-4f)); } }
+    bool _dessous;
     float _socleScale = 1f, _socleGoal = 1f;
     Creature _creature;
 
@@ -99,7 +102,7 @@ public partial class BuilderStage : Node3D
                 Tri(st, G(r, s), G(r + 1, s + 1), G(r + 1, s));
                 if (r > 0) Tri(st, G(r, s), G(r, s + 1), G(r + 1, s + 1));
             }
-        AddMesh(st, sol, this);
+        _sol = AddMesh(st, sol, this);
 
         // Socle : deux dalles de pierre taillée, bords irréguliers. Rayon unité, mis à l'échelle selon la créature.
         _socle = new Node3D { Name = "Socle" };
@@ -247,7 +250,7 @@ public partial class BuilderStage : Node3D
     public void Orbit(Vector2 pixels)
     {
         _yawGoal -= pixels.X * 0.0075f;
-        _pitchGoal = Mathf.Clamp(_pitchGoal + pixels.Y * 0.006f, Mathf.DegToRad(-4f), Mathf.DegToRad(62f));
+        _pitchGoal = Mathf.Clamp(_pitchGoal + pixels.Y * 0.006f, Mathf.DegToRad(_dessous ? -55f : -4f), Mathf.DegToRad(_dessous ? 80f : 62f));
     }
 
     public void Zoom(int steps) => _zoomGoal = Mathf.Clamp(_zoomGoal * Mathf.Pow(0.9f, steps), 0.45f, 1.9f);
@@ -285,6 +288,7 @@ public partial class BuilderStage : Node3D
         var dir = new Vector3(Mathf.Sin(_yaw) * Mathf.Cos(_pitch), Mathf.Sin(_pitch), Mathf.Cos(_yaw) * Mathf.Cos(_pitch));
         Camera.Position = _target + dir * d;
         Camera.LookAt(_target, Vector3.Up);
+        if (_socle != null) _socle.Visible = _sol.Visible = Camera.Position.Y > 0.02f || !_dessous && _pitch > Mathf.DegToRad(-5f);
         // Décale la vue pour centrer la créature dans la zone libre plutôt que dans la fenêtre.
         var c = FreeArea.GetCenter();
         Camera.HOffset = -(c.X - vp.X * 0.5f) / (vp.X * 0.5f) * tanH * d;

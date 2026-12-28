@@ -397,7 +397,7 @@ public partial class Sauvages : Node3D
                 // La détente : quelques secondes au-dessus de sa vitesse de course, pour les bêtes qui chassent.
                 if (!affut && s.E.Regime == Regime.Carnivore && s.Souffle > 0.6f) allure = Mathf.Max(allure, Mathf.Clamp(s.Course * 1.45f, 4.5f, s.Joueur ? Mathf.Max(4.5f, _j.Course * 1.08f) : 8.5f));
                 if (d < portee + 0.5f) allure = Mathf.Min(allure, Mathf.Max(0, (d - portee * 0.75f) * 5f) + (s.Joueur ? _j.VitesseSol : s.Bete?.Vitesse ?? s.Proie?.Vitesse ?? 0) * 0.95f);
-                if (d < portee + 0.25f && s.TCoup <= 0 && Mathf.Abs(Mathf.AngleDifference(s.Cap, Mathf.Atan2(voulu.X, voulu.Z))) < 0.6f && Mathf.Abs(c.Y - s.Pos.Y) < Atteinte && w.Strike(c + Vector3.Up * 0.3f)) { s.TCoup = R(1.5f, 2.3f); s.Etat = Etat.Attaque; }
+                if (d < portee + 0.25f && s.TCoup <= 0 && (s.EnVol || Mathf.Abs(Mathf.AngleDifference(s.Cap, Mathf.Atan2(voulu.X, voulu.Z))) < 0.6f) && Mathf.Abs(c.Y - s.Pos.Y) < Atteinte && w.Strike(c + Vector3.Up * 0.3f)) { s.TCoup = R(1.5f, 2.3f); s.Etat = Etat.Attaque; }
                 if (w.Striking) { w.Aim(c + Vector3.Up * 0.3f); }
                 break;
             case Etat.Suit:

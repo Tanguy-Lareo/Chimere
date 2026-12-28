@@ -26,7 +26,7 @@ public class EssaisPlanete
         if (_m.Survie != null) _m.Survie.Insensible = true;
         await Images(20);
         float h0 = j.GlobalPosition.Y - g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z);
-        Controle("posé au départ", Mathf.Abs(h0) < 0.35f && j.ProfondeurEau < 0.1f, $"écart {h0:0.00} m");
+        Controle("posé au départ", _m.Joueur.Aquatique ? _m.Joueur.ProfondeurEau > 1f : Mathf.Abs(h0) < 0.35f && j.ProfondeurEau < 0.1f, $"écart {h0:0.00} m");
 
         bool vie = OS.GetCmdlineUserArgs().Contains("--vie");
         if (vie) await Vie(); else { if (_m.Sauvages != null) _m.Sauvages.Actives = false; 
