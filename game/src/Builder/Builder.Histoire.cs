@@ -34,6 +34,7 @@ public partial class Builder
         if (de.Count == 0 || EnCours != Geste.Aucun || _geste != null) return;
         var bp = de[^1]; de.RemoveAt(de.Count - 1); vers.Add(Blueprint.Clone()); if (_nomSaisi) bp.Name = Blueprint.Name;
         bool memeCorps = Corps(bp) == Corps(Blueprint); if (!memeCorps) SnapshotPrevious();
+        Son.SonsInterface.Change(Son.SonsInterface.Pieces(Blueprint), bp);
         Blueprint = bp; _lastOp = null; _couche = -1;
         if (Selected != null && !bp.Parts.ContainsKey(Selected)) Selected = Slots.Base(Selected);
         if (memeCorps) { Creature.Blueprint = bp; ApplySkin(); Repeint(); } else Rebuild(false);
