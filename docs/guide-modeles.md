@@ -181,6 +181,9 @@ Singes (chimpanzé, gorille) :
 - Ventouses en `pose()` : elles suivent la peau du bras sans être soudées.
 - L'assembleur ajoute des pattes imaginaires (`Charpente`) qui portent le corps dans la marche commune ; `LivingSkin.Enfile` passe les os ;
   `ProceduralWalker.Tentacules.cs` fait le mouvement. Le banc juge les pattes imaginaires, pas les bras : regarder les films.
+- Sous une épaule haute, l'assembleur allonge les bras (`Etire`, jusqu'à 2,4 fois) pour que près de la moitié s'étale au sol. Modeler chaque ventouse en
+  volume séparé du bras : elle s'espace sans s'étirer.
+- Tête dont la bouche pend dessous (`Pendant`) : sur un cou étranger, `Coiffe` replie la bouche vers l'avant et relève l'arrière du crâne.
 - Une bête posée sur ses seuls bras et qui a des branchies est « aquatique ». Sans branchies, elle marche à terre.
 - Planche : `flotte` montre la pose modelée ; sans lui, les bras sont étalés au sol.
 
