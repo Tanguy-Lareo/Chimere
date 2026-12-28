@@ -109,7 +109,7 @@ void sky(){
         var autre = Ui.Bouton_("Autre planète", 16); autre.CustomMinimumSize = new Vector2(0, 40); autre.Pressed += Autre; v.AddChild(autre);
         var deux = new HBoxContainer(); deux.AddThemeConstantOverride("separation", 8); v.AddChild(deux);
         var garder = Ui.Bouton_("Garder", 14); garder.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; garder.TooltipText = "Ajoute ce monde à la liste de droite."; garder.Pressed += () => { var c = new Carnet(_p); c.F.TotalLieux = _globe.P?.Lieux.Count ?? c.F.TotalLieux; c.Enregistre(); Garde(); }; deux.AddChild(garder);
-        var retour = Ui.Bouton_("Retour au builder", 14); retour.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; retour.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/Builder.tscn"); deux.AddChild(retour);
+        var retour = Ui.Bouton_("Écran titre", 14); retour.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; retour.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/Titre.tscn"); deux.AddChild(retour);
 
         // Au centre : le globe, et une aide.
         var mil = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.End, MouseFilter = Control.MouseFilterEnum.Ignore }; rang.AddChild(mil);
@@ -235,7 +235,7 @@ void sky(){
         if (_globe.EnCalcul && _globe.P == null) return;
         var l = Lignee.Ouvre(_p.Copie()); Session.Lignee = l; Session.Planete = l.Planete.Copie();
         if (l.Creature is { IsPlayable: true } c) { Session.Current = c; GetTree().ChangeSceneToFile("res://scenes/World.tscn"); return; }
-        l.F.Generation = 0; Session.Current = l.Ancetre("poney"); Session.Current.Name = ""; GetTree().ChangeSceneToFile("res://scenes/Builder.tscn");
+        l.F.Generation = 0; l.Herite(Session.Heritage); Session.Current = l.Ancetre(Lignee.AnimalDe(Session.Heritage)); Session.Current.Name = ""; GetTree().ChangeSceneToFile("res://scenes/Builder.tscn");
     }
 
     void Explore()

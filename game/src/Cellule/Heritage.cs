@@ -24,8 +24,8 @@ public class Heritage
 
     static readonly (Organite O, string Nom, string Effet)[] Traits =
     {
-        (Organite.Flagelle, "Véloce", "+10 % de vitesse"), (Organite.Cils, "Agile", "virages plus vifs"), (Organite.Tache, "Clairvoyante", "repère les bêtes de plus loin"), (Organite.Piquant, "Hérissée", "blesse qui la mord"),
-        (Organite.Toxine, "Venimeuse", "sa chair empoisonne"), (Organite.Paroi, "Cuirassée", "+15 % de résistance"), (Organite.Chloroplaste, "Solaire", "la faim vient moins vite en plein jour"),
+        (Organite.Flagelle, "Véloce", "+10 % de vitesse"), (Organite.Cils, "Agile", "virages plus vifs"), (Organite.Tache, "Clairvoyante", "son cri d’appel porte plus loin"), (Organite.Piquant, "Hérissée", "blesse qui la mord"),
+        (Organite.Toxine, "Venimeuse", "sa morsure empoisonne"), (Organite.Paroi, "Cuirassée", "+15 % de résistance"), (Organite.Chloroplaste, "Solaire", "la faim vient moins vite"),
     };
 
     /// <summary>Le trait vient des organites où la lignée a mis le plus d'ADN, rapporté au nombre que l'on peut en poser.</summary>

@@ -33,6 +33,10 @@ public class Lignee
         public List<int> Alliees { get; set; } = new();
         public Dictionary<int, float> Liens { get; set; } = new();
         public DateTime Vue { get; set; }
+        /// <summary>Réglages de la planète, pour retrouver la partie depuis l'écran titre.</summary>
+        public double[] Monde { get; set; }
+        /// <summary>Trait légué par la phase cellule ; vide si la lignée a commencé sur la terre ferme.</summary>
+        public string Trait { get; set; } = "";
     }
 
     /// <summary>De quoi naître : un animal simple, ou un premier mélange modeste.</summary>
@@ -56,6 +60,14 @@ public class Lignee
     public int MaxAllies => Mathf.Min(1 + Age, 4);
     /// <summary>Une lignée ancienne donne des bêtes plus robustes.</summary>
     public float Vigueur => 1f + 0.08f * Age;
+
+    // ---------- Héritage de la cellule ----------
+
+    /// <summary>Ce que la cellule emporte sur la terre ferme : un peu d'ADN, un trait, et l'animal le plus proche de son régime.</summary>
+    public const int DonMax = 60;
+    public void Herite(Cellule.Heritage h) { if (h == null || F.Generation > 0 || F.Trait != "") return; F.Trait = h.Trait; F.Adn += Mathf.Clamp(h.Adn, 0, DonMax); }
+    public static string AnimalDe(Cellule.Heritage h) => h?.Regime switch { "Chair" => "loup", "Deux" => "chimpanze", _ => "poney" };
+    public bool A(string trait) => F.Trait == trait;
 
     public CreatureBlueprint Creature => string.IsNullOrEmpty(F.Creature) ? null : CreatureBlueprint.FromJson(F.Creature);
 
@@ -134,9 +146,23 @@ public class Lignee
         return new Lignee(p, f);
     }
 
+    /// <summary>Parties déjà nées, la plus récente d'abord.</summary>
+    public static List<Lignee> Toutes()
+    {
+        var l = new List<Lignee>(); if (!Directory.Exists(Dossier)) return l;
+        foreach (var c in Directory.GetFiles(Dossier, "*.json"))
+            try
+            {
+                var f = JsonSerializer.Deserialize<Fiche>(File.ReadAllText(c)); if (f?.Monde is not { Length: 7 } m || f.Generation == 0) continue;
+                l.Add(Ouvre(new ParamPlanete { Graine = (int)m[0], Rayon = (float)m[1], Eau = (float)m[2], Temperature = (float)m[3], Humidite = (float)m[4], Relief = (float)m[5], Etrangete = (float)m[6] }));
+            }
+            catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { GD.PushWarning($"lignée illisible : {c}"); }
+        return l.Where(x => x.Creature is { IsPlayable: true }).OrderByDescending(x => x.F.Vue).ToList();
+    }
+
     public void Enregistre()
     {
-        F.Vue = DateTime.UtcNow;
+        F.Vue = DateTime.UtcNow; var m = Planete; F.Monde = new double[] { m.Graine, m.Rayon, m.Eau, m.Temperature, m.Humidite, m.Relief, m.Etrangete };
         try
         {
             Directory.CreateDirectory(Dossier); var c = Chemin(Planete);

@@ -66,9 +66,10 @@ public partial class PhaseCellule : Node3D
     void Conclut(Heritage h, string milieu)
     {
         h.Milieu = milieu; h.Enregistre();
-        Ui.Epilogue(milieu, h, () => GetTree().ChangeSceneToFile("res://scenes/Builder.tscn"), Recommence, () => GetTree().Quit());
+        Ui.Epilogue(milieu, h, () => { Core.Session.Heritage = h; Core.Session.Planete = null; Core.Session.Lignee = null; GetTree().ChangeSceneToFile("res://scenes/Generateur.tscn"); }, Recommence, VersTitre);
     }
 
+    void VersTitre() => GetTree().ChangeSceneToFile("res://scenes/Titre.tscn");
     void Recommence() { Eau.Pose(0); Eco.Commence(PlanDe(Regime.Algues)); _pause = true; Ui.Debut(x => Lance(x)); }
 
     public override void _UnhandledInput(InputEvent e)
@@ -79,7 +80,7 @@ public partial class PhaseCellule : Node3D
         if (e is not InputEventKey { Pressed: true, Echo: false } k) return;
         if (k.PhysicalKeycode == Key.O && Eco.Vivant && !Eco.EnPassage && (_organites || !_pause)) Bascule();
         else if (k.PhysicalKeycode == Key.Space && !_pause) _elanDemande = true;
-        else if (k.PhysicalKeycode == Key.Escape) { if (_organites) Bascule(); else if (!_pause && Eco.Vivant) { _pause = true; Ui.Pause(Reprend, Recommence, () => GetTree().Quit()); } else if (_pause && Eco.Vivant && Eco.Temps > 0 && !Eco.Fini) Reprend(); }
+        else if (k.PhysicalKeycode == Key.Escape) { if (_organites) Bascule(); else if (!_pause && Eco.Vivant) { _pause = true; Ui.Pause(Reprend, Recommence, VersTitre); } else if (_pause && Eco.Vivant && Eco.Temps > 0 && !Eco.Fini) Reprend(); }
     }
 
     void Reprend() { Ui.Ferme(); _pause = false; }

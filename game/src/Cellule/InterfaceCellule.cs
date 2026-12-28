@@ -135,13 +135,13 @@ public partial class InterfaceCellule : CanvasLayer
     {
         var v = Voile(out var col, 0.66f, 620); col.AddChild(Ligne("TA MEMBRANE S’OUVRE", 40, 9, Ivoire)); col.AddChild(Ligne(cause, 21, 1, new Color(0.90f, 0.62f, 0.52f)));
         col.AddChild(Ligne(perdu > 0 ? tueur ? $"Elle emporte {perdu} points d’ADN. Mange-la, et ils te reviendront." : $"{perdu} points d’ADN se dispersent." : "Il ne reste rien de toi, sauf une cellule fille.", 18, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
-        Bouton(col, "Renaître dans une cellule fille", renaitre).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Quitter", quitter); Ouvre(v);
+        Bouton(col, "Renaître dans une cellule fille", renaitre).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Écran titre", quitter); Ouvre(v);
     }
 
     public void Pause(Action reprendre, Action recommencer, Action quitter)
     {
         var v = Voile(out var col, 0.66f, 420); col.AddChild(Ligne("PAUSE", 40, 12, Ivoire)); col.AddChild(Ligne("Dehors, rien ne s’arrête vraiment.", 19, 1, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
-        Bouton(col, "Reprendre", reprendre).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Recommencer", recommencer); Bouton(col, "Quitter", quitter); Ouvre(v);
+        Bouton(col, "Reprendre", reprendre).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Recommencer", recommencer); Bouton(col, "Écran titre", quitter); Ouvre(v);
     }
 
     public void Fin(Heritage h, Action<string> choisi)
@@ -156,7 +156,8 @@ public partial class InterfaceCellule : CanvasLayer
     {
         var v = Voile(out var col, 0.78f, 640); col.AddChild(Ligne(milieu switch { "eau" => "TU RESTES DANS L’EAU", "air" => "TU PRENDS L’AIR", _ => "TU GAGNES LA TERRE" }, 42, 9, Ivoire));
         col.AddChild(Ligne($"Lignée enregistrée : {h.Adn} points d’ADN, régime {h.NomRegime}, {h.Trait.ToLowerInvariant()}. {h.Morts} mort(s), {Mathf.FloorToInt(h.Duree / 60)} min {(int)h.Duree % 60:00}.", 18, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
-        Bouton(col, "Créer la créature", builder).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Recommencer", recommencer); Bouton(col, "Quitter", quitter); Ouvre(v);
+        if (milieu != "terre") col.AddChild(Ligne("L’eau et l’air ne sont pas encore habités : ta lignée passera d’abord par la terre.", 16, 0, new Color(0.92f, 0.74f, 0.48f)));
+        Bouton(col, "Choisir un monde", builder).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Recommencer", recommencer); Bouton(col, "Écran titre", quitter); Ouvre(v);
     }
 
     // ---------- Écran d'organites ----------

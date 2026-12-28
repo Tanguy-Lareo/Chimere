@@ -54,6 +54,7 @@ public partial class Survie : Node
             SoifMax = 70f + s[StatKeys.ReserveEau] * 14f;
             EnduranceMax = 55f + _endu * 9f;
             float vigueur = _m.Globe != null ? Session.Lignee?.Vigueur ?? 1f : 1f; VieMax = Combat.Vie(s) * vigueur; Degats = Combat.Degats(_j.Bete.Blueprint, s) * vigueur;
+            if (Trait("Cuirassée")) VieMax *= 1.15f; if (Trait("Venimeuse")) Degats *= 1.15f;
         }
         else _regime.Add("herbe");
         Remplit();
@@ -120,7 +121,7 @@ public partial class Survie : Node
         var zone = _m.Sol.ZoneAt(p.X, p.Z);
         var pays = Biomes.De(zone);
         bool effort = _j.EnSprint && _j.VitesseSol > 1f;
-        Faim -= dt * 100f / 480f * (effort ? 1.9f : 1f) * (pays?.Faim ?? 1f) / (1f + 0.07f * _resistance);
+        Faim -= dt * 100f / 480f * (effort ? 1.9f : 1f) * (pays?.Faim ?? 1f) * (Trait("Solaire") ? 0.8f : 1f) / (1f + 0.07f * _resistance);
         Soif -= dt * 100f / 380f * (effort ? 1.7f : 1f) * (_sobre ? 1f : pays?.Soif ?? 1f);
 
         // Endurance.
@@ -144,6 +145,9 @@ public partial class Survie : Node
         Action(dt);
     }
 
+    /// <summary>Trait légué par la cellule : il ne joue que pendant une partie.</summary>
+    public bool Trait(string nom) => _m.Globe != null && Session.Lignee?.A(nom) == true;
+
     /// <summary>Un coup reçu.</summary>
     public void Blesse(float degats, Sauvage par)
     {
@@ -158,7 +162,7 @@ public partial class Survie : Node
     {
         if (Mort || _tAppel > 0 || _m.Sauvages == null || _j.Bete == null || _j.Bete.Walker.Striking) return;
         _tAppel = 1.5f; _j.Bete.Walker.Chew(0.8f);
-        var e = _m.Sauvages.Appelle(13f, _j.VitesseSol < 0.4f ? 0.17f : 0.09f); if (e == null) return;
+        var e = _m.Sauvages.Appelle(Trait("Clairvoyante") ? 20f : 13f, _j.VitesseSol < 0.4f ? 0.17f : 0.09f); if (e == null) return;
         float l = _m.Sauvages.Lien(e); if (l < 1f) _m.Hud.Note(l < 0.4f ? $"Le {e.Nom} t’écoute." : l < 0.75f ? $"Le {e.Nom} te répond." : $"Le {e.Nom} s’approche de toi.");
     }
 

@@ -492,7 +492,7 @@ public partial class Sauvages : Node3D
     void Porte(Sauvage s)
     {
         if (!s.Vivante) return;
-        if (s.Joueur) { if (Plat(s.Pos, _j.GlobalPosition) < Portee(s) + 0.7f) _m.Survie?.Blesse(s.E.Degats * R(0.85f, 1.15f), s); }
+        if (s.Joueur) { if (Plat(s.Pos, _j.GlobalPosition) < Portee(s) + 0.7f) { _m.Survie?.Blesse(s.E.Degats * R(0.85f, 1.15f), s); if (_m.Survie?.Trait("Hérissée") == true) Blesse(s, s.E.Vie * 0.08f, null); } }
         else if (s.Bete is { Vivante: true } b) { if (Plat(s.Pos, b.Pos) < Portee(s) + 0.8f) Blesse(b, s.E.Degats * R(0.9f, 1.2f), s); }
         else if (s.Proie is { Carcasse: <= 0, Absent: <= 0 } a && Plat(s.Pos, a.Pos) < Portee(s) + 0.9f)
         { var c = a.Pos - s.Pos; c.Y = 0; _m.Faune.Tue(a, c.Normalized()); _m.Faune.Mange(a); s.Faim = Mathf.Max(0, s.Faim - 0.45f); s.C.Walker.Chew(2.2f); Oublie(s); Passe(s, Etat.Repos, 3.5f); }
