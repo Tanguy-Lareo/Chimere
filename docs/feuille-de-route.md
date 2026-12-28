@@ -68,10 +68,20 @@ rares : un vaisseau inconnu qui passe et enlève une bête, des apparitions, des
 | Terrestre (définitif) | aigle, gorille, varan, bouquetin, cerf, ours, rhinocéros, sanglier, dragon, lion, loup, bison | `concept-art/09` à `11` |
 | Aviaire (définitif) | corbeau, effraie, faucon pèlerin, vautour, toucan, chauve-souris (roussette) | `concept-art/12` |
 | Marin (définitif) | requin blanc, orque, tortue marine, raie manta, poulpe, hippocampe | `concept-art/13` |
+| Marin 2 | phoque, narval, requin-marteau, murène, homard, rascasse volante | `concept-art/14` |
+| Aliens | dix créatures inventées, voir la liste ci-dessous | `concept-art/15` |
+| Aviaire 2 | pélican, flamant rose, serpentaire (messager sagittaire), casoar, ara rouge, albatros | `concept-art/16` |
 | Packs suivants | dinosaures, puis science-fiction | voir `spec-poc.md` §10 |
 
 **Pack science-fiction.** Prédateurs et aliens : carapaces, mâchoires multiples, griffes, dards, silhouettes
 inquiétantes. Designs originaux, dans l'esprit du genre ; aucun personnage ni créature sous licence.
+
+**Aliens de la planche 15.** De gauche à droite, en haut : échassier à long bec et bois plats ; blindé à écailles
+et six pattes ; planeur à ailes de peau et double queue ; coureur bipède à plusieurs yeux ; poisson à fanons et
+collerette. En bas : trapu à bouclier frontal et tiges sensorielles ; marcheur à six pattes et sac translucide
+sur le dos ; grimpeur à ventouses et queue enroulée ; ver annelé à gueule en étoile, six à huit pattes ; méduse
+volante à voile et longs filaments. Ils appellent des corps à **six pattes ou plus**, des yeux multiples, des
+matières **translucides** et une créature **sans pattes ni tête distincte**.
 
 ### Ce que les nouveaux lots demandent
 
