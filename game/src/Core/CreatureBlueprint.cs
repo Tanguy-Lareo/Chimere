@@ -121,7 +121,7 @@ public class CreatureBlueprint
         foreach (var slot in Slots.All)
         {
             if (slot == Slots.Accessoires) continue;
-            var def = PartRegistry.All.FirstOrDefault(d => d.Animal == animal && Slots.Natural(d.Type) == slot && d.Category != "corne" && d.Siege == Vector3.Zero);
+            var def = PartRegistry.All.FirstOrDefault(d => d.Animal == animal && (Slots.Natural(d.Type) == slot || d.AuMilieu && slot == (Slots.IsFoot(Slots.Natural(d.Type)) ? Slots.PiedMilieu : Slots.Milieu)) && d.Category != "corne" && d.Siege == Vector3.Zero);
             if (def != null) bp.Parts[slot] = new PartEntry { Id = def.Id, Scale = 1f, Grounded = !def.Atrophie };
         }
         // Ses cornes ou ses bois s'ajoutent à ses oreilles (« oreilles#2 »), ses yeux de plus à ses yeux, à leur place sur sa tête.

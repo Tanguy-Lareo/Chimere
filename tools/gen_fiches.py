@@ -13,8 +13,8 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène"}
-ANIMAL_DE = {"ours": "d’ours", "hippocampe": "d’hippocampe"}      # élision
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "blinde": "blindé", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène"}
+ANIMAL_DE = {"ours": "d’ours", "blinde": "du blindé", "hippocampe": "d’hippocampe"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
 # Les extrémités (pieds, mains) sont taillées dans le modèle du membre : nœud « Foot ».
@@ -61,6 +61,9 @@ NAMES = {
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
     ("murene", "avant"): ("nageoire", "Nageoire pectorale de murène"), ("murene", "queue"): ("", "Queue ondulante de murène"), ("murene", "corps"): ("", "Tronc de murène"),
     ("poulpe", "avant"): ("tentacule", "Bras avant de poulpe"), ("poulpe", "arriere"): ("tentacule", "Bras arrière de poulpe"), ("poulpe", "tete"): ("", "Tête et manteau de poulpe"), ("poulpe", "bouche"): ("", "Bec de poulpe"), ("poulpe", "corps"): ("", "Ombrelle de poulpe"),
+    ("blinde", "avant"): ("jambe", "Patte fouisseuse du blindé"), ("blinde", "arriere"): ("jambe", "Patte arrière du blindé"), ("blinde", "pied_avant"): ("pied", "Griffes avant du blindé"), ("blinde", "pied_arriere"): ("pied", "Griffes arrière du blindé"),
+    ("blinde", "corps"): ("", "Corps du blindé"), ("blinde", "cou"): ("", "Cou du blindé"), ("blinde", "tete"): ("", "Tête du blindé"), ("blinde", "bouche"): ("", "Mâchoire du blindé"), ("blinde", "queue"): ("", "Queue à tuiles du blindé"),
+    ("blinde", "yeux"): ("", "Œil de braise du blindé"), ("blinde", "dos"): ("carapace", "Carapace de tuiles"), ("blinde", "cornes"): ("corne", "Casque du blindé"), ("blinde", "plaque"): ("corne", "Tuile du blindé"),
     ("coureur", "avant"): ("bras", "Bras atrophié du coureur"), ("coureur", "arriere"): ("jambe", "Échasse du coureur"), ("coureur", "pied_avant"): ("main", "Crochet du coureur"), ("coureur", "pied_arriere"): ("pied", "Serre du coureur"),
     ("coureur", "corps"): ("", "Corps du coureur"), ("coureur", "cou"): ("", "Cou du coureur"), ("coureur", "tete"): ("", "Tête du coureur"), ("coureur", "bouche"): ("", "Mâchoire du coureur"), ("coureur", "queue"): ("", "Queue du coureur"),
     ("coureur", "yeux"): ("", "Grand œil du coureur"), ("coureur", "yeux2"): ("", "Œil médian du coureur"), ("coureur", "yeux3"): ("", "Œil de museau du coureur"), ("coureur", "oreilles"): ("oreille", "Lame de nuque du coureur"), ("coureur", "cornes"): ("corne", "Lame de front du coureur"),
@@ -74,10 +77,10 @@ NAMES = {
     ("effraie", "arriere"): ("jambe", "Patte d’effraie"), ("effraie", "pied_arriere"): ("pied", "Serre d’effraie"), ("effraie", "dos"): ("", "Ailes d’effraie"), ("effraie", "bouche"): ("", "Bec d’effraie"),
     ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
 }
-TYPE_OF = {"cornes": "oreilles", "yeux2": "yeux", "yeux3": "yeux"}     # cornes et bois d'un animal : pièce du slot « oreilles », catégorie « corne »
+TYPE_OF = {"cornes": "oreilles", "plaque": "oreilles", "yeux2": "yeux", "yeux3": "yeux"}     # cornes et bois d'un animal : pièce du slot « oreilles », catégorie « corne »
 # Bornes de la molette, volontairement larges : le joueur gonfle ou réduit chaque pièce comme il l'entend.
 SCALE = {"corps": (0.5, 2.0), "cou": (0.4, 2.5), "tete": (0.4, 3.0), "bouche": (0.5, 2.0), "avant": (0.5, 2.0), "arriere": (0.5, 2.0),
-         "queue": (0.4, 2.5), "dos": (0.4, 2.5), "cornes": (0.3, 3.0), "yeux": (0.4, 3.5), "yeux2": (0.4, 3.5), "yeux3": (0.4, 3.5),
+         "queue": (0.4, 2.5), "dos": (0.4, 2.5), "cornes": (0.3, 3.0), "plaque": (0.3, 3.0), "yeux": (0.4, 3.5), "yeux2": (0.4, 3.5), "yeux3": (0.4, 3.5),
          "oreilles": (0.4, 3.0), "accessoires": (0.3, 3.0)}
 
 # animal -> type -> (poids kg, stats, capacités, extra)
@@ -415,6 +418,23 @@ P["gorille"] = {
     "queue": (0, {}, [], {"empty": True}),
 }
 
+# Blindé d'ailleurs (artwork 15) : six pattes, tout en armure ; lent, porteur, presque impossible à entamer.
+P["blinde"] = {
+    "corps": (120, {"endurance": 4, "resistance": 2.5}, [], {}),
+    "cou": (10, {"resistance": 1}, [], {}),
+    "tete": (12, {"resistance": 1.5}, [], {}),
+    "bouche": (3, {"resistance": 0.5}, [], {"diet": ["proie", "charogne"]}),
+    "yeux": (0.1, {}, ["vision_precise"], {}),
+    "cornes": (6, {"resistance": 1.5}, [], {"siege": (0.0, 0.0856, 0.0730)}),
+    "plaque": (1.5, {"resistance": 0.5}, [], {"siege": (0.1528, -0.0408, -0.0059)}),
+    "avant": (12, {"vitesse": 1.5, "resistance": 1, "portance": 170}, [], {"milieu": True}),
+    "arriere": (13, {"vitesse": 1.5, "saut": 1, "resistance": 1, "portance": 170}, [], {}),
+    "pied_avant": (1.5, {"resistance": 1}, ["fouille"], {"milieu": True}),
+    "pied_arriere": (1.5, {"resistance": 0.5}, [], {}),
+    "queue": (14, {"resistance": 1.5, "endurance": 0.5}, [], {}),
+    "dos": (55, {"resistance": 5}, [], {}),
+}
+
 # Coureur d'ailleurs (artwork 15) : bipède de course qui voit partout à la fois. Fragile ; ses bras ne portent rien (portance 0).
 P["coureur"] = {
     "corps": (44, {"endurance": 3.5, "vitesse": 2, "resistance": 1}, [], {}),
@@ -535,7 +555,7 @@ def psa(items):
     return "PackedStringArray(" + ", ".join(f'"{i}"' for i in items) + ")"
 
 
-def fiche(path, pid, name, animal, t, glb, scale, weight, stats, caps=(), diet=(), posture=0, category="", siege=None, voilure=0):
+def fiche(path, pid, name, animal, t, glb, scale, weight, stats, caps=(), diet=(), posture=0, category="", siege=None, voilure=0, milieu=False):
     """Écrit une fiche .tres ; glb : chemin res:// du modèle, ou None."""
     lines = [f'[gd_resource type="Resource" script_class="PartDef" load_steps={3 if glb else 2} format=3]\n',
              '[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]']
@@ -554,6 +574,8 @@ def fiche(path, pid, name, animal, t, glb, scale, weight, stats, caps=(), diet=(
         lines.append("Siege = Vector3(%s)" % ", ".join(str(v) for v in siege))
     if voilure:
         lines.append(f"Voilure = {float(voilure)}")     # kg soulevés en vol
+    if milieu:
+        lines.append("AuMilieu = true")     # animal à six pattes
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 
@@ -574,7 +596,7 @@ def main():
             category, name = NAMES.get((animal, t), ("oreille" if t == "oreilles" else "", f"{TYPE_LABEL.get(t, t)} {de}"))
             fiche(os.path.join(ROOT, animal, pid + ".tres"), pid, "Aucune queue" if empty else name, animal, TYPE_OF.get(t, t),
                   f"res://parts/{animal}/{model}.glb" if has_model else None, SCALE.get(t, (0.7, 1.4)), weight, stats, caps,
-                  extra.get("diet", []), extra.get("posture", 0), category, extra.get("siege"), extra.get("voilure", 0))
+                  extra.get("diet", []), extra.get("posture", 0), category, extra.get("siege"), extra.get("voilure", 0), extra.get("milieu", False))
             n += 1
     for pid, (t, name, weight, stats, category) in ORNEMENTS.items():
         fiche(os.path.join(ROOT, "ornements", pid + ".tres"), pid, name, "", t, f"res://parts/ornements/{pid}.glb", SCALE[t], weight, stats,
