@@ -219,6 +219,7 @@ public partial class LivingSkin
             if (g.Rigid && mix.N == 1) continue;
             _riders.Add(new Rider { Node = mount, Bind = bind, Host = host, HostBind = Rel(host), Mix = Enumerable.Range(0, mix.N).Select(i => (mix.I[i], mix.W[i])).ToArray() });
         }
+        Pendent();
         foreach (var v in c.Volets) Segment(v.Node);
         foreach (var a in c.Antennes) Enfile(a.Chair, a.Os, libre: true);
         if (!draw) { Assouplit(); return; }
@@ -906,6 +907,7 @@ public partial class LivingSkin
         }
         if (_riders.Count > 0)
             for (int i = first; i < _bones.Count; i++) _bones[i].Now = Rel(_bones[i].Node) * _bones[i].BindInv;
+        Ballotte();
         for (int i = 0; i < _bones.Count; i++)
         {
             var b = _bones[i];

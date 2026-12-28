@@ -23,7 +23,7 @@ static class EssaisMenace
         controle("menacer : prix et recharge", un && !deux && trois && !vide && cout > 10 && ouvert > 0.9f && w.Garde < 0.1f, $"coût {cout:0} sur {s.EnduranceMax:0}, garde {ouvert:0.00}, montre {w.Parades}, effroi {s.Effroi:0.00}");
         if (troupeau != null && troupeau.Membres.FirstOrDefault(b => b.Vivante) is { } proie)
         {
-            await Repos(); Pose(proie, 9f); proie.Etat = Etat.Mange; proie.T = 20; await images(2); bool lancee = s.Menace(), fuit = false; for (int i = 0; i < 90; i++) { await images(1); fuit |= proie.Etat == Etat.Fuit; }
+            await Repos(); Pose(proie, 9f); proie.Etat = Etat.Mange; proie.T = 20; proie.Pense = 1f; await images(2); bool lancee = s.Menace(), fuit = false; for (int i = 0; i < 90; i++) { await images(1); fuit |= proie.Etat == Etat.Fuit; }
             controle("la craintive détale", fuit && s.DernierEffet.Fuient > 0, $"{proie.E.Nom}, {proie.Etat}, à {proie.Pos.DistanceTo(j.GlobalPosition):0} m ; menace lancée {lancee}, {s.DernierEffet} ; « {m.Hud.DerniereNote} »");
         }
         // Une territoriale : une grosse tête la fait reculer, une bête diminuée la fait riposter.

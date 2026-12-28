@@ -175,6 +175,43 @@ def aile(bras_, main_, sec, pri, larges, couleurs, etages, jonction, k=1.0, n_se
     return B, M
 
 
+def _de(k):
+    """Tirage fixe de 0 à 1 pour le rang k."""
+    return (math.sin(12.9898 * k + 4.1) * 43758.5453) % 1.0
+
+
+def nappe(g, os_, bouts, rayon, rangs, n, graine, couleur, feston=0.10):
+    """Couvertures fondues en une nappe à grands plans, posée sur le dos de l'aile, de l'os vers le bout des rémiges.
+
+    Repliée, l'aile resserre ses plumes en rayures : la nappe reste unie et fait l'épaule lisse de l'artwork.
+    rangs : [(part de la corde, relief au-dessus de l'os)] ; couleur(part de la nappe, tirage de 0 à 1) ; le dernier bord est festonné, en larges bouts de plumes."""
+    T = []
+    for i in range(n + 1):
+        t = i / n
+        o, e = _sur(os_, t), _sur(bouts, t)
+        d, u = e - o, np.asarray(os_[-1], float) - np.asarray(os_[0], float)
+        m = np.cross(d, u)
+        m /= np.linalg.norm(m) * (1 if m[1] < 0 else -1)
+        l = []
+        for k, (w, r) in enumerate(rangs):
+            fin = k == len(rangs) - 1
+            w += feston * (i % 2) if fin else 0.05 * _de(graine + 7 * i + k) if 0 < k else 0.0
+            l.append(o + d * w + m * r * rayon + (u / n * 0.22 * (_de(graine + 3 * i + 11 * k) - 0.5) if 0 < i < n else 0))
+        T.append((l, [p - m * (0.0 if k in (0, len(rangs) - 1) else 0.006) for k, p in enumerate(l)]))
+    H = [[g.vert(p, couleur(0.5, 0.5)) for p in h] for h, _ in T]
+    B = [[h[k] if k in (0, len(rangs) - 1) else g.vert(p, couleur(0.5, 0.5)) for k, p in enumerate(b_)] for h, (_, b_) in zip(H, T)]
+
+    def f(ids, c):
+        g.fc[len(g.f)] = c
+        g.face(ids, PLUME)
+    for i in range(n):
+        for k in range(len(rangs) - 1):
+            for S, sens in ((H, 1), (B, -1)):
+                p, q, r, s_ = S[i][k], S[i + 1][k], S[i + 1][k + 1], S[i][k + 1]
+                for h, tri in enumerate(((p, q, r), (p, r, s_)) if (i + k) % 2 else ((p, q, s_), (q, r, s_))):
+                    f(tri[::sens], couleur(k / (len(rangs) - 1), _de(graine + 5 * i + 13 * k + h)))
+
+
 # ----------------------------------------------------------------------------- queue
 def eventail(segs, base, bout, ouvre, W, couleur, couvre, n=12, k=1.0, creux=0.03, tombe=0.0, barre=None):
     """Rectrices en éventail de base (y, z) à bout (y, z), demi-largeur « ouvre » au bout, bords abaissés de « tombe » ; puis leurs couvertures.

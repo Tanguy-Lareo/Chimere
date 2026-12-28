@@ -413,6 +413,7 @@ public partial class ProceduralWalker
         if (!Striking && !reaching) GesteMenace(ref neck, ref head, ref bow, ref lunge, ref jaw, ref yaw);
         float fast = Striking ? om : 7f;
         if (_becDessous) { neck *= 0.35f; head *= 0.35f; }   // la tête porte le manteau : elle hoche à peine
+        if (_c.Poche) head -= 0.26f * Mathf.Clamp(jaw, 0f, 1.2f);
         _neckP.Step(neck, om, dt); _headP.Step(head, om, dt); _aimYaw.Step(yaw, fast, dt);
         _bowS.Step(bow, Striking ? 14f : 6f, dt); _lunge.Step(lunge * Mathf.Max(_serpent ? 0.45f * _fileL : _legLen, 0.32f * _c.Living.BackLength), Striking ? om : 9f, dt);
         if (_serpent && _c.Branchies && !reaching && !Striking && !Holding) jaw = Mathf.Max(jaw, 0.30f + 0.22f * Mathf.Sin(_breath * 0.9f));   // elle respire en bâillant
