@@ -225,7 +225,7 @@ public partial class LivingSkin
     public bool ACalculer => _lus != null;
 
     /// <summary>Peau déjà soudée d'une créature identique : la souder prend l'essentiel du temps d'assemblage.</summary>
-    record Peau(Mesh Maillage, Skin Os, (string key, bool hard)[] Surfaces, bool Soudee, Material Chair, ImageTexture Teinte, ImageTexture Enduit, bool Corne);
+    record Peau(Mesh Maillage, Skin Os, (string key, bool hard)[] Surfaces, bool Soudee, Material Chair, ImageTexture Teinte, ImageTexture Enduit, bool Corne, float Relief);
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Peau> _peaux = new();
     /// <summary>Oublie les peaux partagées (changement de monde).</summary>
     public static void VidePeaux() => _peaux.Clear();
@@ -236,7 +236,7 @@ public partial class LivingSkin
         Surfaces.AddRange(q.Surfaces); Welded = q.Soudee; Montre(q.Maillage, q.Os);
         // Chaque bête garde sa propre matière : elle seule se mouille ou rougit.
         for (int i = 0; i < Surfaces.Count; i++) if (q.Maillage.SurfaceGetMaterial(i) == q.Chair) Mesh.SetSurfaceOverrideMaterial(i, _c.SkinMaterial);
-        (_teinte, _enduit) = (q.Teinte, q.Enduit); Enduit(q.Corne);
+        (_teinte, _enduit) = (q.Teinte, q.Enduit); Relief = q.Relief; Enduit(q.Corne);
     }
 
     // ------------------------------------------------------------------ peinture
@@ -593,6 +593,7 @@ public partial class LivingSkin
             for (int i = 0; i < shells.Count; i++) parts.Add(new Part { Key = owners[i].key, G = owners[i].g, Kind = shells[i].Flat ? SoftNormals.Matter.Robe : SoftNormals.Matter.Peau, Mat = _c.SkinMaterial, P = shells[i].P, C = shells[i].C });
             Plant(tufts, null, null, owners);
         }
+        Parallel.ForEach(tufts, Prepare); MesureRelief(tufts);
         parts.AddRange(tufts);
         if (weld != null) Robes.Mele(parts.Where(p => p.Kind is SoftNormals.Matter.Robe or SoftNormals.Matter.Poil).Select(p => new Robes.Pan(p.Key, _animaux.GetValueOrDefault(p.Key), p.Kind == SoftNormals.Matter.Poil, p.P, p.C, p.Vert)).ToList());
         Parallel.ForEach(parts, Compute);
@@ -635,7 +636,7 @@ public partial class LivingSkin
         Montre(mesh, null);
         bool corne = false;
         if (_toile != null) { Montre(_toile, corne = _toile.CorneTouchee(_c.Blueprint.Peinture)); if (!GardeToile) _toile = null; }
-        if (_cle != null) _peaux[_cle] = new Peau(Mesh.Mesh, Mesh.Skin, Surfaces.ToArray(), Welded, _c.SkinMaterial, _teinte, _enduit, corne);
+        if (_cle != null) _peaux[_cle] = new Peau(Mesh.Mesh, Mesh.Skin, Surfaces.ToArray(), Welded, _c.SkinMaterial, _teinte, _enduit, corne, Relief);
     }
 
     void Montre(Mesh mesh, Skin os)
