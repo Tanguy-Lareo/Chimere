@@ -214,6 +214,22 @@ public class Captures
             await Images(50); if (reg == Regime.Carnivore) { var f = n.Membres[0]; f.Pos = new Vector3(-0.6f, 0, -4.2f); f.Joueur = true; f.Etat = Etat.Menace; f.T = 9; await Images(26); }
             RenderingServer.RenderLoopEnabled = true; await Images(8); Enregistre(nom);
         }
+        if (Voulue("visiteur") && _m.Sauvages is { } sv)
+        {
+            var n = sv.Nids.Where(n => n.E.Regime == Regime.Herbivore && p.Aplomb(n.Dir) > 0.96f && n.E.Pays is Zone.Prairie or Zone.Savane).OrderBy(n => n.Dir.DistanceTo(p.Depart)).First(); var b = World.Planete.Base(n.Dir);
+            g.Rejoint((n.Dir + b.Z * 24f / p.Rayon).Normalized(), n.Dir); _m.Joueur.Place(Vector3.Zero, Mathf.Pi); RenderingServer.RenderLoopEnabled = false; sv.Presse = true; await Images(130); GD.Print($"[capture] visiteur : {n.E.Nom}, {n.Membres.Count} bêtes, vient {_m.Visiteurs.Vient(n.Membres[0])}");
+            for (int i = 0; i < 900 && _m.Visiteurs.Ou != Visiteurs.Phase.Leve; i++) await Images(1); await Images(105);
+            var o = n.Membres[0].Pos - _m.Joueur.GlobalPosition; _m.Cam.Cadre(_m.Joueur, g); _m.Cam.Lacet = Mathf.Atan2(o.X, o.Z) + Mathf.Pi + 0.12f; _m.Cam.Tangage = -0.32f; _m.Ambiance.Suit(g, Vector3.Zero, 0, true); await Images(3); RenderingServer.RenderLoopEnabled = true; await Images(6); Enregistre("visiteur");
+        }
+        // Sous la surface : entre deux eaux, puis au ras du fond.
+        foreach (var (nom, zone, bas) in new[] { ("fonds", Zone.Mer, 0.35f), ("fonds-bas", Zone.Mer, 0.8f), ("fonds-lagon", Zone.Lagon, 0.6f) })
+        {
+            if (!Voulue(nom)) continue;
+            var d = p.EauLibre(zone == Zone.Lagon ? Endroit(p, zone) : p.Depart, zone == Zone.Lagon ? 3f : 8f); g.Rejoint(d); var j = _m.Joueur; j.Place(Vector3.Zero, 0.6f); RenderingServer.RenderLoopEnabled = false;
+            _m.Cam.Cadre(j, g); _m.Cam.Suit = true; _m.Cam.Lacet = 0.6f + 2.2f; _m.Cam.Tangage = 0.02f; _m.Ambiance.Suit(g, Vector3.Zero, 0, true); _m.Survie.Insensible = true;
+            await Images(10); j.Pique = true; for (int i = 0; i < 200 && j.Fond < (j.ProfondeurEau - j.HauteurCorps * 1.5f) * bas; i++) await Images(1); j.Pique = false;
+            j.Voulu = new Vector3(Mathf.Sin(0.6f), 0, Mathf.Cos(0.6f)); await Images(40); RenderingServer.RenderLoopEnabled = true; await Images(6); Enregistre(nom); j.Voulu = Vector3.Zero;
+        }
         if (Voulue("carte"))
         {
             for (int i = 0; i < p.Regions.Count; i += 2) _m.Exploration.Carnet.Regions.Add(i); for (int i = 0; i < p.Lieux.Count; i += 5) _m.Exploration.Carnet.Lieux.Add(i);

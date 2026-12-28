@@ -38,12 +38,15 @@ public class CreatureBlueprint
     /// <summary>Angle de chaque vertèbre, du bassin aux épaules, en degrés ; positif = l'avant se redresse.</summary>
     public float[] Spine = new float[SpineJoints];
 
+    /// <summary>Peinture posée par-dessus la peau, dans l'atelier.</summary>
+    public Peinture Peinture = new();
+
     public Color Tint => Color.FromHsv(Hue, Saturation, Value);
 
     public CreatureBlueprint Clone() => new()
     {
         Name = Name, Hue = Hue, Saturation = Saturation, Value = Value, Skin = Skin,
-        Spine = (float[])Spine.Clone(),
+        Spine = (float[])Spine.Clone(), Peinture = Peinture.Clone(),
         Parts = Parts.ToDictionary(kv => kv.Key, kv => kv.Value.Clone()),
     };
 
@@ -96,12 +99,15 @@ public class CreatureBlueprint
     public List<string> Missing()
     {
         var m = Slots.Required.Where(s => Def(s) == null).ToList();
-        if (!IsGrounded(Slots.Avant) && !IsGrounded(Slots.Arriere)) m.Add(Slots.Appui);
+        if (!IsGrounded(Slots.Avant) && !IsGrounded(Slots.Arriere) && !Nageuse) m.Add(Slots.Appui);
         return m;
     }
 
     /// <summary>Vrai si ce slot de membre porte un membre posé au sol.</summary>
-    public bool IsGrounded(string legSlot) => Parts.TryGetValue(legSlot, out var e) && e.Grounded && PartRegistry.Get(e.Id)?.Model != null;
+    public bool IsGrounded(string legSlot) => Parts.TryGetValue(legSlot, out var e) && e.Grounded && PartRegistry.Get(e.Id) is { Model: not null, Nageoire: false };
+
+    /// <summary>Bête sans appui au sol mais qui a des nageoires : elle vit dans l'eau.</summary>
+    public bool Nageuse => Def(Slots.Avant)?.Nageoire == true || Def(Slots.Arriere)?.Nageoire == true;
 
     public bool IsPlayable => Missing().Count == 0;
 
@@ -163,6 +169,7 @@ public class CreatureBlueprint
             ["version"] = 3, ["name"] = Name, ["hue"] = Hue, ["saturation"] = Saturation, ["value"] = Value,
             ["skin"] = Skin, ["spine"] = new Godot.Collections.Array(Spine.Select(a => Variant.From(a))), ["parts"] = parts,
         };
+        if (!Peinture.Vide) d["peinture"] = Peinture.Ecrit();   // absente des sauvegardes plus anciennes
         return Json.Stringify(d, "  ");
     }
 
@@ -193,6 +200,7 @@ public class CreatureBlueprint
             var a = sp.AsGodotArray();
             for (int i = 0; i < SpineJoints && i < a.Count; i++) bp.Spine[i] = Mathf.Clamp(a[i].AsSingle(), -SpineLimit, SpineLimit);
         }
+        if (d.TryGetValue("peinture", out var pt)) bp.Peinture = Peinture.Lit(pt);
         if (d.TryGetValue("parts", out var p))
             foreach (var item in p.AsGodotArray())
             {

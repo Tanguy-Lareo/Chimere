@@ -28,6 +28,7 @@ public partial class Monde : Node3D
     public Aventure Aventure;
     /// <summary>Lave, geysers, foudre : seulement sur une planète.</summary>
     public Dangers Dangers;
+    public Visiteurs Visiteurs;
 
     string _dossierCaptures, _animal = "poney";
     bool _auto, _pret, _pause, _essai, _survie = true;
@@ -76,6 +77,7 @@ public partial class Monde : Node3D
         AddChild(Joueur);
         var bp = Session.Current ?? (_animal == "melange" ? Melange() : Exemples.Get(_animal));
         Joueur.Prepare(bp, Sol);
+        if (Joueur.Aquatique) Globe?.PartDeLEau();
         Joueur.Place(Sol.PointDepart, Sol.CapDepart);
         Joueur.AuLarge += () => { if (_tLarge <= 0) Hud.AnnonceZone("Le courant te ramène"); _tLarge = 6f; };
         Cam = new CameraSuivi { Name = "Camera" };
@@ -96,9 +98,10 @@ public partial class Monde : Node3D
         }
 
         if (Globe != null) { Dangers = new Dangers { Name = "Dangers" }; AddChild(Dangers); Dangers.Prepare(this); }
+        if (Sauvages != null) { Visiteurs = new Visiteurs { Name = "Visiteurs" }; AddChild(Visiteurs); Visiteurs.Prepare(this); }
         if (Globe != null) { Exploration = new Exploration { Name = "Exploration" }; AddChild(Exploration); Exploration.Prepare(this); }
         Hud.Monde(Globe?.P.Param.Nom);
-        if (Joueur.Aisance >= 0.5f) Hud.AideVol(Joueur.Aisance >= 1f);
+        if (Joueur.Aisance >= 0.5f) Hud.AideVol(Joueur.Aisance >= 1f); else if (Joueur.Aquatique) Hud.AideNage();
         if (Globe != null && _survie && Session.Lignee != null) { Aventure = new Aventure { Name = "Aventure" }; AddChild(Aventure); Aventure.Prepare(this, Session.Lignee); }
         Hud.Reprendre += () => Pause(false);
         Hud.AutreMonde += () => { GetTree().Paused = false; GetTree().ChangeSceneToFile("res://scenes/Generateur.tscn"); };
@@ -233,11 +236,13 @@ public partial class Monde : Node3D
                 var v = av * y + dr * x;
                 Joueur.Voulu = v.LengthSquared() > 1 ? v.Normalized() : v;
                 Joueur.Sprint = Input.IsPhysicalKeyPressed(Key.Shift); Joueur.ToucheSaut = Input.IsPhysicalKeyPressed(Key.Space); Joueur.Pique = Input.IsPhysicalKeyPressed(Key.Ctrl);
+                float pente = Mathf.Sin(0.14f - Cam.Tangage); Joueur.Pente = y > 0 ? Mathf.Clamp((Mathf.Abs(pente) - 0.06f) * Mathf.Sign(pente) * 1.4f, -1, 1) * (Mathf.Abs(pente) > 0.06f ? 1 : 0) : 0;
                 if (Survie != null) Survie.Agit = Input.IsPhysicalKeyPressed(Key.E);
             }
         }
         SuiviDecor(); Hud.Etiquettes(Sauvages, Cam, Joueur);
         if (_dossierCaptures == null) Ambiance.Suit(Sol, Joueur.GlobalPosition, dt);
+        Ambiance.Immerge(Sol, Cam, dt);
         Dangers?.Suit(dt);
         Hud.Vignette(0.16f + 0.42f * Bruit.Lisse(0.6f, 1f, Ambiance.Lourdeur));
         _tLarge -= dt;

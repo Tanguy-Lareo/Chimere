@@ -186,7 +186,7 @@ public partial class ProceduralWalker
             flex = 0.42f * _gallop * (meanH - meanF);        // pattes rassemblées : le dos s'arrondit
             rock = -0.13f * _gallop * (upF - upH);           // avant levé : le poitrail monte
         }
-        if (Swimming) { float a = 0.05f * _elong * _elong, w = Mathf.Sin(_swimPhase * 0.9f); hipY = -a * w; chestY = a * w * 0.7f; hipR = chestR = 0; }
+        if (Swimming) { float a = (_plate ? 0.02f : 0.05f + 0.03f * _ardeur * _caudale) * _elong * _elong, w = Mathf.Sin(_swimPhase * 0.9f); hipY = -a * w; chestY = a * w * 0.7f; hipR = chestR = 0; }
         else if (!afoot) hipY = chestY = hipR = chestR = 0;
 
         float cap = Mathf.Atan2(xf.Basis.Z.X, xf.Basis.Z.Z);
@@ -242,7 +242,7 @@ public partial class ProceduralWalker
     {
         float level = -(bodyPitch + _chestTwist.X) * 0.75f, back = -_chestTwist.Y * 0.9f, roll = -_chestTwist.Z * 0.85f;
         bool supple = _c.Living.HasNeck && _c.Living.Mesh != null;
-        neck += 0.6f * _wingFly; head -= 0.5f * _wingFly;   // en vol : cou tendu, regard droit devant
+        neck += (0.6f + 0.45f * _dive) * _wingFly; head -= (0.5f + 0.75f * _dive) * _wingFly;   // en vol : cou tendu, regard droit devant
         if (_c.Neck != null)
         {
             float share = supple ? 0.52f : 1f;
@@ -471,7 +471,7 @@ public partial class ProceduralWalker
     {
         // Queue : chaque segment suit le précédent avec du retard, et se balance.
         float amp = Mathf.DegToRad(4.5f + Mathf.Min(speed, 6f) * 1.2f), freq = 1.3f + Mathf.Min(speed, 6f) * 0.7f;
-        float lead = _lastCap + _lifeYaw + (_hipYaw.X - _chestYaw.X) * 0.5f, wave = Swimming ? 0.22f : 0f;
+        float lead = _lastCap + _lifeYaw + (_hipYaw.X - _chestYaw.X) * 0.5f, wave = Swimming ? 0.22f + _caudale * (0.03f + 0.22f * _ardeur) : 0f;
         _tailRest ??= TailHeadings();
         float unroll = Mathf.Clamp(speed / 1.2f, 0, 1), before = 0;
         _unroll = Mathf.Lerp(_unroll, unroll, 1 - Mathf.Exp(-2.5f * dt));
@@ -481,39 +481,14 @@ public partial class ProceduralWalker
             float goal = _tail[i].X + Mathf.AngleDifference(_tail[i].X, lead);
             _tail[i].Step(goal, 11f - 2.2f * i, dt);
             float lag = Mathf.Clamp(Mathf.AngleDifference(lead, _tail[i].X), -0.5f, 0.5f);
-            float swing = Mathf.Sin(_time * freq - i * 0.9f) * amp * (0.5f + 0.3f * i) + wave * Mathf.Sin(_swimPhase * 0.9f - 1.2f - i);
-            _c.TailSegments[i].Rotation = new Vector3(Mathf.Clamp(_nod.X * 0.9f, -0.12f, 0.12f) + (_tailLow ? 0.10f : -0.05f) * _gallop + 0.15f * _wingFly, lag + swing - (_tailRest[i] - before) * _unroll, 0);
+            float swing = Mathf.Sin(_time * freq - i * 0.9f) * amp * (0.5f + 0.3f * i) + (_plate ? 0f : wave * Mathf.Sin(_swimPhase * 0.9f - 1.2f - i));
+            float plat = _plate ? wave * 0.9f * Mathf.Sin(_swimPhase * 0.9f - 0.8f - 0.9f * i) : 0f;
+            _c.TailSegments[i].Rotation = new Vector3(Mathf.Clamp(_nod.X * 0.9f, -0.12f, 0.12f) + (_tailLow ? 0.10f : -0.05f) * _gallop + 0.15f * _wingFly + plat, lag + swing - (_tailRest[i] - before) * _unroll, 0);
             before = _tailRest[i];
             lead = _tail[i].X;
         }
-        // Ailes : elles respirent au repos, se serrent en course, battent en l'air.
-        if (_c.Wings.Count > 0)
-        {
-            float air = Airborne ? 1f : 0f, run = Mathf.Clamp(speed / 5f, 0, 1);
-            _wingAir = Mathf.Lerp(_wingAir, air, 1 - Mathf.Exp(-7f * dt));
-            // Une grande bête bat lentement ; en plané, un simple frisson.
-            _wingBeat += dt * Mathf.Lerp(Mathf.Lerp(1.1f + 3f * run, 13f, _wingAir), Mathf.Lerp(1.6f, 9.5f / Mathf.Sqrt(Mathf.Max(0.5f, _c.BodyLength)), _wingPush), _wingFly);
-            float lift = Mathf.Sin(_wingBeat) * Mathf.Lerp(0.030f + 0.025f * run, 0.42f, _wingAir) - 0.10f * run * (1 - _wingAir) - 0.10f * _wingAir;
-            float sweep = 0.12f * run * (1 - _wingAir);
-            _wingFly = Mathf.Lerp(_wingFly, Flying ? 1f : 0f, 1 - Mathf.Exp(-(Flying ? 9f : 5f) * dt)); _wingPush = Mathf.Lerp(_wingPush, Flying ? Flap : 0f, 1 - Mathf.Exp(-5f * dt));
-            if (_wingFly > 0.01f)
-            {
-                // Le coup d'aile descend plus vite qu'il ne remonte.
-                float b = Mathf.Sin(_wingBeat + 0.35f * Mathf.Sin(_wingBeat)), vol = 0.12f + b * Mathf.Lerp(0.035f, 0.62f, _wingPush), vrille = 0.22f * Mathf.Cos(_wingBeat) * _wingPush;
-                foreach (var (node, rest, vole, left) in _c.Wings)
-                {
-                    float s = left ? 1f : -1f;
-                    var ouverte = new Basis(Vector3.Back, s * vol) * new Basis(Vector3.Right, vrille) * vole;
-                    var posee = new Basis(Vector3.Up, s * sweep) * new Basis(Vector3.Back, s * lift * (1 - _wingFly)) * rest;
-                    node.Basis = Glisse(posee, ouverte, _wingFly);
-                }
-            }
-            else foreach (var (node, rest, _, left) in _c.Wings)
-            {
-                float s = left ? 1f : -1f;
-                node.Basis = new Basis(Vector3.Up, s * sweep) * new Basis(Vector3.Back, s * lift) * rest;
-            }
-        }
+        SolveFins(speed, dt);
+        UpdateWings(dt, speed);
         // Une oreille tressaille de temps en temps.
         if (_ears.Count == 0) return;
         _earT -= dt; _earPulse += dt / 0.22f;
@@ -523,7 +498,6 @@ public partial class ProceduralWalker
             node.Basis = _earSide == 2 || left == (_earSide == 0) ? new Basis(Vector3.Right, flick) * rest : rest;
     }
 
-    float _wingAir, _wingBeat;
     float[] _tailRest;
     float _unroll;
     bool _tailLow;   // queue qui traîne au sol : au galop elle se relève au lieu de s'abaisser
@@ -548,7 +522,7 @@ public partial class ProceduralWalker
     {
         float goal;
         if (Swimming) goal = 0.6f;
-        else if (Airborne) goal = Flying && !f.Leg.Front ? 1.0f : 0.5f;
+        else if (Airborne) goal = Flying && !f.Leg.Front ? 1.0f + 0.9f * _dive : 0.5f;
         else if (f.Stepping)
         {
             float t = Mathf.Clamp(f.T, 0, 1), quick = Mathf.Clamp((f.From - f.To).Length() / (0.35f * _legLen), 0, 1);
@@ -563,6 +537,4 @@ public partial class ProceduralWalker
     }
     float _gaitEnergyFast;
 
-    float _wingFly, _wingPush;
-    static Basis Glisse(Basis a, Basis b, float t) => new(a.GetRotationQuaternion().Slerp(b.GetRotationQuaternion(), t));
 }

@@ -69,10 +69,25 @@ Piste, non essayée : aigle, `plume` par rangs, rémiges à la main.
   `dragon.ecailles` les range en quinconce sur un membre, `dragon.plastron` fait les bandes du ventre, `epine` les crêtes.
 - `coque` : grande plaque en surplomb, posée sur la jonction d'un membre (épaulière du rhinocéros). Un relief taillé
   dans la `Robe` à cet endroit est lissé par la soudure du jeu. `rhinoceros.ride` : pli de peau posé.
+- `cuirasse` : vraies plaques rangées en anneaux autour d'un axe (crocodile). La peau dessous est sombre et en retrait,
+  elle fait le joint. Alpha 0,95 partout : chaque coin de plaque suit la peau au lieu de bouger d'un bloc. Près des
+  membres, exclure les plaques avec `coins` ; un volume de patte n'existe que côté x > 0, tester avec `abs(x)`.
+- Bout fin (queue) : baisser l'épaisseur de fusion du dernier tronçon, sinon la peau s'ouvre et laisse des lames vides.
 - Une queue modelée enroulée se déroule d'elle-même en marche. Une langue se pose sur la tête, pas sur la mâchoire.
 - Ailes : nœuds `Aile_L` et `Aile_R` dans la pièce de dos ; ils battent seuls.
 - Os d'un membre de longueurs voisines (cuisse ≥ 60 % de la jambe) : sinon la patte ne se replie pas et le pied s'enfonce.
+- Croupe et poitrail remontent au-delà des pattes : ce qui dépasse en porte-à-faux racle les bosses dans les mélanges.
+- Cheville basse (5 à 6 cm sur une patte de 35) et en retrait du genou : sinon l'animal d'à côté, dressé dessus, patine.
 - Caler les cotes : projeter les points relevés sur l'image avec la caméra de la planche fait gagner trois tours.
+
+Singes (chimpanzé, gorille) :
+
+- Regard : la paupière haute coupe le tiers supérieur de l'iris, orbite presque noire. Un iris vu en entier donne l'air ahuri.
+- Narines et rides : `lisere` posé sur la peau par `vol.poser`, en partant de points tout près d'elle. De loin, ils convergent.
+- Doigts : une chaîne par doigt, `k` presque nul, un sillon creusé par `cut_chain` et peint en sombre, `doux=0`.
+- La lèvre (`_levre`) s'arrête à la commissure puis plonge : la joue cache l'arrière de la mâchoire, sans fente jusqu'à l'oreille.
+- Pelage fait de grands plans : `filets(fini(...))` avec peu de facettes, et quelques `touffe` là où l'artwork casse la silhouette.
+
 
 ## 5. Contraintes du jeu
 
@@ -114,6 +129,37 @@ Piste, non essayée : aigle, `plume` par rangs, rémiges à la main.
 - Garder un pli à la patte et une longueur suffisante : trop droite, le pied s'enfonce dans les bosses au banc.
   Dans la planche, une `pose` trop écartée fait s'accroupir tout le corps.
 - Le haut de l'épaule (`Upper`) ne doit pas monter jusqu'à la ligne du dos : il la perce au galop.
+- Plumage : grandes mèches en rangs serrés, racine assombrie (0,45 à 0,65) et ton tiré au hasard plume par plume (`_teinte` de `aigle.py`).
+  Sans ces deux écarts, les plumes se fondent en une seule masse.
+- Ailes : pièce `dos`, nœuds `Aile_L` et `Aile_R` à l'épaule, et poignet facultatif `Main_L` / `Main_R`, enfant de l'aile.
+  Modeler à demi ouvert, comme sur l'artwork : le vol et le pli contre le flanc sont déduits du modèle et du corps porteur (`Ailes.cs`).
+  Il faut des articulations bien placées, un bras à peu près selon x, et trois ou quatre plumes de jonction portées par le bras
+  sous la main (`aigle.py`) : elles comblent l'écart quand le poignet s'ouvre. Pointes des rémiges à 0,12 m du sol au moins.
+- Une pièce `dos` ne dépasse pas 2 m d'envergure au repos : au-delà le jeu l'écarte au chargement avec un simple avertissement, et la bête apparaît sans ailes.
+- Aile de peau (roussette) : le jeu resserre l'aile pliée selon l'axe x ; un bras modelé très relevé se plie donc vers l'avant. Attacher la voile au flanc court (un coin bas se dresse dans le dos
+  quand la bête se penche) et prolonger jusqu'à la cuisse par un tablier fixé au nœud `Dos`. La pente entre `Anchor_dos` et `Anchor_queue` règle le pli et l'assiette en vol.
+- Juger une aile : `Film.tscn` avec `--action=marche`, `mange`, `vol`, `plane`, `etire`, et sur un quadrupède (`loup+dos:aigle`).
+- Nouvel oiseau : partir de `oiseau.py` (`aile`, `eventail`, `pied`, `plumage`, `oeil_rond`), comme `corbeau.py` et `vautour.py`. Racines des plumes enfouies dans l'os : sinon
+  elles dépassent en dents de scie, aile pliée. Queue en toit (`tombe`) et inclinée d'environ 30° : de profil, un éventail plat blanchit et se relève en vol.
+- Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
+
+### Tête à grandes mèches (dromadaire)
+
+- Relief dessiné point par point (narine ourlée, paupières, cils, sillon) : `dromadaire.bandes`, posé sur la maille elle-même par `_sur` (lancer de rayon).
+  Une limite peinte sur les facettes donne une fente dentelée. Toujours fermer le volume : l'export recalcule les normales, une nappe
+  ouverte perd une facette sur deux en jeu (l'aperçu Blender ne le montre pas).
+- Détacher la mâchoire du cou : `dromadaire.ganache`, coque en matière `Poil` en surplomb, chant noir, peau du cou presque noire dessous. Taillée
+  dans la `Robe`, l'arête fond dans le congé de soudure. L'arrêter avant la commissure, sinon elle fait un moignon gueule ouverte.
+- Grandes mèches : `dromadaire.pointe`, deux pans d'un seul ton et un cerne noir ; chaque rang est surélevé d'un centimètre et demi sur le précédent.
+
+### Pattes et crins (poney)
+
+Membres : le pli du genou est borné en vitesse. Un haut de patte trop court face au bas (25 cm pour 49) laisse le pied racler les bosses ; une
+patte presque tendue au repos décolle quand la bête se penche pour manger. Vise deux segments de longueurs proches (rapport de 1 à 2 au plus)
+et 7 à 14 % de réserve entre la patte tendue et la patte au repos, mais garde le pivot au ras de la chair :
+le congé de soudure se mesure depuis lui, et un genou posé trop en avant écrase le jarret (à regarder en image, le banc ne le voit pas).
+Callosité, corne, ongle : en `Dur` quand ils tombent près d'une jointure, sinon la soudure déchiquette leur contour peint.
+Crins : `crin` + `drape` posent une mèche large sur un volume ; décolle-la de 1 à 2 cm de plus au garrot, où la soudure gonfle la peau.
 
 ## 6. Enregistrer l'animal
 

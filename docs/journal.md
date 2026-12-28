@@ -289,3 +289,34 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Reste** : fluidité non mesurée sur une vraie carte graphique ; aucun son.
 
 ![](captures/27-biomes-speciaux.jpg)
+
+## 18. Bestiaire complet, vol, nage, mélanges
+
+- **Bestiaire des artworks 09 à 11 terminé** : loup, varan, bouquetin, aigle, cerf, ours, rhinocéros, sanglier, dragon, lion,
+  gorille, bison. Chimpanzé, poney, dromadaire et crocodile refaits d'après l'artwork 18.
+- **Mélanges** : toutes les pièces se détachent et se greffent. Entre deux animaux, les couleurs se fondent mèche par mèche
+  autour du raccord (`Robes.cs`). La galerie `scenes/Melanges.tscn` sert de contrôle après chaque nouvel animal.
+- **Vol** : une aile porte un certain poids (`Voilure`). Assez légère, la bête s'envole ; trop lourde, elle plane.
+- **Nage** : Ctrl plonge, Espace remonte, avancer suit le regard. Le souffle est compté, sauf avec des branchies. Une bête à
+  nageoires et sans pattes vit dans l'eau, bondit hors des vagues et échoue à terre (`ProceduralWalker.Nage.cs`).
+- **Bêtes sauvages ailées** : rondes au-dessus du nid, piqué sur la proie, fuite par les airs ; une alliée ailée suit le joueur
+  dans le ciel (`Sauvages.Vol.cs`). Des cornes s'ajoutent aux oreilles de certaines espèces au lieu de les remplacer.
+- **Marche à deux pattes** : le banc complet passe à zéro défaut.
+- **Corrigé** : une bête sauvage qui naissait laissait son corps solide au centre du monde, là où se tient le joueur.
+- **Reste** : monde sous-marin à peupler, animaux marins et oiseaux en cours.
+
+![](captures/28-melanges.jpg)
+![](captures/40-gorille.jpg)
+![](captures/44-aigle.jpg)
+
+## 19. Ailes vivantes, peinture, large, visiteur
+
+- **Ailes** : elles se replient en marche, s'étirent, et battent depuis le poignet.
+- **Atelier de peinture** : pinceau, pot, motifs et robes toutes faites, posés sur la peau de la créature et gardés avec elle.
+- **Le large** : des bêtes marines sauvages croisent entre le fond et la surface, chassent le poisson et montent sur un baigneur
+  (`Sauvages.Mer.cs`). Leurs nids sont au fond. Une lignée peut naître dans l'eau ou dans l'air.
+- **Le Moissonneur** : rare, muet, il descend au-dessus d'un troupeau, prend une bête et repart. Il reste un cercle dans l'herbe
+  et un résidu à ramasser. Entrer dans sa lumière a ses conséquences (`Visiteurs.cs`).
+- **Essais** : `--essai --vie --volet=mer` et `--volet=visiteur`.
+
+![](captures/46-requin.jpg)

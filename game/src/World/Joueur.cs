@@ -24,6 +24,8 @@ public partial class Joueur : CharacterBody3D
     public Vector3? Vise;
     /// <summary>Vrai pendant qu'elle saisit quelque chose : elle ne s'en va qu'à petits pas.</summary>
     public bool Retenu;
+    /// <summary>Soulevée par une lumière venue d'en haut : vitesse de montée imposée, vers un axe.</summary>
+    public float Porte; public Vector3 Attire;
     float _frappe = -1f, _elanSup;
     bool _surProie;
 
@@ -36,6 +38,18 @@ public partial class Joueur : CharacterBody3D
     }
 
     public bool Nage { get; private set; }
+    /// <summary>Sous la surface : elle va et vient en profondeur.</summary>
+    public bool Plonge { get; private set; }
+    /// <summary>Elle vit dans l'eau ; à terre, elle échoue.</summary>
+    public bool Aquatique { get; private set; }
+    public bool Echouee => Aquatique && !Nage && _enAir < 0.3f;
+    /// <summary>Pente du regard, de −1 (vers le fond) à 1 : sous l'eau, avancer suit le regard.</summary>
+    public float Pente;
+    /// <summary>Profondeur du dos sous la surface (m).</summary>
+    public float Fond => Mathf.Max(0, _ile.Eau(GlobalPosition.X, GlobalPosition.Z) - GlobalPosition.Y - HauteurCorps);
+    /// <summary>Elle vient de crever la surface d'un bond.</summary>
+    public event System.Action Bond;
+    float _bond;
     /// <summary>En vol : ailes déployées. <see cref="Aisance"/> dit si elle s'élève (1 et plus) ou plane seulement (0,5 à 1).</summary>
     public bool EnVol { get; private set; }
     public float Aisance { get; private set; }
@@ -58,6 +72,7 @@ public partial class Joueur : CharacterBody3D
     bool _grimpe;
     float _rayon, _cap, _capAffiche, _tourMax, _vitesse, _enAir, _grimpeTemps, _surPlace, _tTemoin, _degage; Vector3 _temoin, _fuite; int _cote = 1;
     Vector3 _posAvant, _posApres;
+    float _monte;
     Terrain _ile;
     Node3D _visuel;
     const float Gravite = 17f;
@@ -79,7 +94,7 @@ public partial class Joueur : CharacterBody3D
         {
             HauteurCorps = Mathf.Max(Bete.StandHeight, 0.2f); Longueur = Mathf.Max(Bete.BodyLength, 0.6f); Largeur = Mathf.Max(Bete.BodyWidth, 0.25f);
             float vif = Trait("Véloce") ? 1.1f : 1f; Course = Bete.RunSpeed * vif; Marche = Bete.WalkSpeed * vif; VitNage = Bete.SwimSpeed; Saut = Bete.JumpHeight; Portee = Bete.Reach; Sommet = Bete.TopHeight;
-            _grimpe = Bete.Stats.Has("grimpe"); Aisance = Bete.Wings.Count > 0 ? Bete.Stats.Aisance : 0f;
+            Aquatique = Bete.Aquatique; _grimpe = Bete.Stats.Has("grimpe"); Aisance = Bete.Wings.Count > 0 ? Bete.Stats.Aisance : 0f;
             Bete.Walker.GroundProbe = p => SolSous(p);
             _visuel = Bete;
         }
@@ -111,7 +126,7 @@ public partial class Joueur : CharacterBody3D
     {
         p.Y = Mathf.Max(_ile.HeightAt(p.X, p.Z), -HauteurCorps * 0.85f) + 0.05f;
         GlobalPosition = p; _posAvant = _posApres = _temoin = p; _surPlace = _degage = 0;
-        EnVol = false; _roulis = _tangue = 0; _cap = _capAffiche = cap; Velocity = Vector3.Zero; _vitesse = 0;
+        EnVol = Plonge = false; _monte = _bond = 0; _roulis = _tangue = 0; _cap = _capAffiche = cap; Velocity = Vector3.Zero; _vitesse = 0;
         _visuel.GlobalTransform = new Transform3D(new Basis(Vector3.Up, cap), p);
     }
 
@@ -149,13 +164,15 @@ public partial class Joueur : CharacterBody3D
         ProfondeurEau = Mathf.Max(0, _ile.Eau(pos.X, pos.Z) - sol);
         float seuil = HauteurCorps * (Nage ? 0.52f : 0.62f);
         bool dansEau = ProfondeurEau > seuil && pos.Y < -HauteurCorps * 0.4f;
-        if (dansEau != Nage) Nage = dansEau;
+        _bond -= dt; if (_bond > 0) dansEau = false;
+        if (dansEau != Nage) { Nage = dansEau; if (!Nage) Plonge = false; else if (Aquatique && vel.Y < -2f) Plonge = true; }
+        if (Nage && !Plonge && Actif && Pique && ProfondeurEau > HauteurCorps * 1.2f + 0.5f) Plonge = true;
         Altitude = pos.Y - Mathf.Max(sol, _ile.Eau(pos.X, pos.Z));
         // Une seconde poussée en l'air ouvre les ailes ; garder la touche enfoncée en retombant aussi. Une bonne voilière décolle de l'eau.
         if (!EnVol && Actif && Aisance >= 0.5f && (Nage ? SautDemande && Aisance >= 1f : !IsOnFloor() && (SautDemande && _enAir > 0.14f || ToucheSaut && Velocity.Y < -1f && Altitude > 1f)))
         { EnVol = true; Nage = false; _tVol = 0; SautDemande = false; vel.Y = Mathf.Max(vel.Y, 4.5f * Mathf.Min(1.2f, Aisance)); Envol?.Invoke(); }
         if (EnVol) { _tVol += dt; if (Nage && _tVol > 0.5f || IsOnFloor() && _tVol > 0.4f) { EnVol = false; _enAir = 0; } else Nage = false; }
-        FloorSnapLength = EnVol ? 0f : 0.45f;
+        FloorSnapLength = EnVol || Porte > 0 ? 0f : 0.45f;
 
         var voulu = Actif ? Voulu : Vector3.Zero;
         voulu.Y = 0;
@@ -187,7 +204,8 @@ public partial class Joueur : CharacterBody3D
             cible = vMax * (Pique ? 1.35f : EnSprint ? 1.2f : force > 0.05f ? 0.85f : Altitude < 4f ? 0.22f : 0.5f);
             force = 1f; aligne = Mathf.Max(0.75f, aligne);
         }
-        else if (Nage) cible = VitNage * (EnSprint ? 1.35f : 1f);
+        else if (Nage) cible = VitNage * (EnSprint ? 1.35f : 1f) * (Plonge ? 1.1f * Mathf.Cos(0.7f * _monte) : 1f);
+        else if (Echouee) cible = 0.6f;
         else
         {
             cible = EnSprint ? Course : Marche * 1.25f;
@@ -247,16 +265,30 @@ public partial class Joueur : CharacterBody3D
         else if (Nage)
         {
             float flotte = -HauteurCorps * 0.86f;
-            vel.Y = Mathf.Lerp(vel.Y, (Mathf.Max(flotte, sol) - pos.Y) * 5f, 1f - Mathf.Exp(-6f * dt));
+            if (Plonge)
+            {
+                // Le regard donne la pente ; Espace remonte, Ctrl descend. Une bête de terre remonte d'elle-même, lentement.
+                float veut = !Actif ? 0 : Pique ? -1f : ToucheSaut ? 1f : Pente * force; _monte = Mathf.MoveToward(_monte, veut, 3f * dt);
+                float vy = _monte * Mathf.Max(1.6f, 0.75f * VitNage * (EnSprint ? 1.35f : 1f)) + (Aquatique || veut < -0.1f ? 0f : 0.35f);
+                if (Fond < 0.5f && vy > 0 && !(EnSprint && ToucheSaut)) vy = Mathf.Min(vy, 0.8f);
+                vel.Y = Mathf.Lerp(vel.Y, vy, 1f - Mathf.Exp(-3.5f * dt));
+                // Bond : lancée à pleine vitesse vers le haut, elle crève la surface.
+                if (pos.Y >= flotte)
+                {
+                    if (EnSprint && ToucheSaut && VitNage > 2.2f && vel.Y > 1.4f) { vel.Y = Mathf.Min(9f, 3f + 1.1f * VitNage); _bond = 0.35f; _enAir = 1f; Nage = Plonge = false; Bond?.Invoke(); }
+                    else if (vel.Y >= 0) { Plonge = false; vel.Y = 0; }
+                }
+            }
+            else { _monte = 0; vel.Y = Mathf.Lerp(vel.Y, (Mathf.Max(flotte, sol) - pos.Y) * 5f, 1f - Mathf.Exp(-6f * dt)); }
             // Sortir sur une berge un peu haute.
             if (IsOnWall() && force > 0.1f) vel.Y = Mathf.Max(vel.Y, 1.6f);
-            _enAir = 0;
+            if (Nage) _enAir = 0;
         }
         else
         {
             if (IsOnFloor()) { _enAir = 0; if (vel.Y < 0) vel.Y = 0; }
             else { _enAir += dt; vel.Y -= Gravite * dt; }
-            if (SautDemande && _enAir < 0.14f && Actif) { vel.Y = Mathf.Sqrt(2f * Gravite * Saut); _enAir = 1f; }
+            if (SautDemande && _enAir < 0.14f && Actif) { vel.Y = Mathf.Sqrt(2f * Gravite * (Aquatique ? 0.3f : Saut)); if (Aquatique) _vitesse = 2.2f; _enAir = 1f; }
             // Grimpe : une bête qui saisit s'élève le long des parois qu'elle pousse.
             if (_grimpe && PeutSprinter && force > 0.3f && IsOnWall() && GetWallNormal().Dot(avant) < -0.35f)
             {
@@ -264,6 +296,7 @@ public partial class Joueur : CharacterBody3D
                 vel.X = avant.X * 1.2f; vel.Z = avant.Z * 1.2f;
             }
         }
+        if (Porte > 0) { _enAir = 1f; vel.Y = Porte; var vers = Attire - pos; vel.X = vers.X * 1.5f; vel.Z = vers.Z * 1.5f; }
         // Calée contre un obstacle : on juge le chemin vraiment fait, car une bête coincée tremble sans avancer.
         _tTemoin += dt;
         if (_tTemoin > 0.35f) { float fait = new Vector2(pos.X - _temoin.X, pos.Z - _temoin.Z).Length(); _surPlace = force > 0.5f && !Nage && !EnVol && !EnGrimpe && !Retenu && _frappe < 0 && fait < 0.5f ? _surPlace + (fait < 0.13f ? _tTemoin : 0) : 0; _temoin = pos; _tTemoin = 0; }
@@ -303,13 +336,14 @@ public partial class Joueur : CharacterBody3D
         _capAffiche = Mathf.LerpAngle(_capAffiche, _cap, 1f - Mathf.Exp(-22f * (float)delta));
         // En vol, elle pique du nez, se cabre, et s'incline dans les virages, autour du milieu du corps.
         float suit = 1f - Mathf.Exp(-4.5f * (float)delta);
-        _tangue = Mathf.Lerp(_tangue, EnVol ? Mathf.Clamp(-Velocity.Y / Mathf.Max(6f, _vitesse), -0.5f, 0.9f) * 0.8f - (Altitude < 3f && Velocity.Y < 0 ? 0.25f : 0f) : 0f, suit);
-        _roulis = Mathf.Lerp(_roulis, EnVol ? Mathf.Clamp(-_virage * _vitesse * 0.075f, -0.85f, 0.85f) : 0f, suit);
+        bool eau = Plonge || Aquatique && !Nage && _enAir > 0.3f;
+        _tangue = Mathf.Lerp(_tangue, eau ? Mathf.Clamp(Mathf.Atan2(-Velocity.Y, Mathf.Max(1.2f, _vitesse)), -1.15f, 1.15f) * 0.85f : EnVol ? Mathf.Clamp(-Velocity.Y / Mathf.Max(6f, _vitesse), -0.5f, 0.9f) * 0.8f - (Altitude < 3f && Velocity.Y < 0 ? 0.25f : 0f) : 0f, suit);
+        _roulis = Mathf.Lerp(_roulis, Echouee ? 0.10f * Mathf.Sin(Time.GetTicksMsec() * 0.006f) * Mathf.Clamp(VitesseSol * 2f, 0.15f, 1f) : eau ? Mathf.Clamp(-_virage * _vitesse * 0.06f, -0.5f, 0.5f) : EnVol ? Mathf.Clamp(-_virage * _vitesse * 0.075f, -0.85f, 0.85f) : 0f, suit);
         var cap = new Basis(Vector3.Up, _capAffiche); var pose = cap * new Basis(Vector3.Right, _tangue) * new Basis(Vector3.Back, _roulis); var milieu = Vector3.Up * HauteurCorps;
         _visuel.GlobalTransform = new Transform3D(pose, _posAvant.Lerp(_posApres, f) + cap * milieu - pose * milieu);
         if (Bete != null)
         {
-            Bete.Walker.Swimming = Nage; Bete.Walker.Flying = EnVol; Bete.Walker.Flap = !EnVol ? 0f : ToucheSaut && Bat ? 1f : Bat ? 0.75f : Altitude < 3f && !Pique ? 0.7f : 0f;
+            Bete.Walker.Swimming = Nage; Bete.Walker.Gouverne = Plonge ? _monte : 0f; Bete.Walker.Flying = EnVol; Bete.Walker.Flap = !EnVol ? 0f : ToucheSaut && Bat ? 1f : Bat ? 0.75f : Altitude < 3f && !Pique ? 0.7f : 0f;
             Bete.Walker.Airborne = !Nage && _enAir > 0.16f && _grimpeTemps < 0;
         }
     }
