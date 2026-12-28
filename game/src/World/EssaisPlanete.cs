@@ -39,6 +39,7 @@ public class EssaisPlanete
             if (V("nage")) await Nage();
             if (volet == "bilan") await Bilan.Lance(_m, Controle, Images);
             if (V("fonds")) await EssaisFonds.Lance(_m, Controle, Images);
+            if (V("creux")) await EssaisCreux.Lance(_m, Controle, Images);
             if (V("faune")) { await Faune(); await Carte(); }
         }
         GD.Print($"[essai] planète {p.Param.Nom} terminée, {_echecs} échec(s)");

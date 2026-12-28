@@ -12,6 +12,7 @@ public partial class Ambiance : Node3D
 
     public DirectionalLight3D Soleil;
     public Godot.Environment Env;
+    DirectionalLight3D _appoint;
 
     public override void _Ready()
     {
@@ -47,7 +48,7 @@ public partial class Ambiance : Node3D
         RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftMedium);
         AddChild(Soleil);
         Soleil.LookAtFromPosition(DirLumiere * 100f, Vector3.Zero);
-        var appoint = new DirectionalLight3D
+        var appoint = _appoint = new DirectionalLight3D
         {
             LightColor = new Color(0.72f, 0.77f, 0.85f), LightEnergy = 0.24f, ShadowEnabled = false,
             SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly, LightSpecular = 0f,
@@ -84,7 +85,7 @@ public partial class Ambiance : Node3D
     /// <summary>Fond le ciel, la lumière et la brume vers ceux de l'endroit ; « net » : sans transition.</summary>
     public void Suit(Terrain ile, Vector3 p, float dt, bool net = false)
     {
-        ile.Poids(p.X, p.Z, _poids);
+        ile.Poids(p.X, p.Z, _poids); _cimes = Bruit.Lisse(22f, 44f, ile.HeightAt(p.X, p.Z)) * (1f - Noir);
         var but = new Climat();
         for (int i = 0; i < Biomes.Nb; i++) but.Ajoute(ile.ClimatDe(i), _poids[i]);
         if (Ombre > 0.001f) but = Climat.Fondu(but, Eclipse(but), Ombre);
@@ -108,18 +109,37 @@ public partial class Ambiance : Node3D
     }
     public void Souffle(Terrain sol, Vector3 gueule, bool poumons, float reste, float dt) => _sousMarin?.Expire(sol, gueule, poumons, reste, dt);
 
+    /// <summary>Force de la neige qui file sur les hauteurs ; obscurité des galeries, de 0 (au jour) à 1.</summary>
+    float _cimes; public float Noir { get; private set; }
+
+    /// <summary>Dans une montagne creuse, le ciel, le soleil et la brume s'éteignent à mesure qu'on s'enfonce.</summary>
+    public void Enfonce(Terrain sol, Vector3 oeil, float dt)
+    {
+        float but = sol.Dedans(oeil), avant = Noir; Noir = dt <= 0 || Mathf.Abs(but - Noir) < 0.002f ? but : Mathf.Lerp(Noir, but, 1f - Mathf.Exp(-3.5f * dt));
+        if (Noir < 0.002f && avant < 0.002f) return;
+        float n = Noir, plein = 1f - n; var c = _climat;
+        Env.AmbientLightEnergy = Mathf.Lerp(c.ForceAmbiante, 0.16f, n); Env.AmbientLightColor = c.Ambiante.Lerp(new Color(0.42f, 0.58f, 0.62f), n); Env.AmbientLightSkyContribution = 0.35f * plein * plein;
+        Env.ReflectedLightSource = n > 0.6f ? Godot.Environment.ReflectionSource.Disabled : Godot.Environment.ReflectionSource.Sky;
+        Env.FogLightColor = c.Brume.Lerp(new Color(0.030f, 0.046f, 0.052f), Mathf.Sqrt(n)); Env.FogDensity = Mathf.Lerp(c.Densite, 0.013f, n); Env.FogSunScatter = 0.03f * plein; Env.FogAerialPerspective = 0.35f * plein;
+        Env.AdjustmentSaturation = Mathf.Lerp(c.Saturation, 0.95f, n); Env.TonemapExposure = Mathf.Lerp(c.Exposition, 1.25f, n);
+        // Le dehors, vu du dedans, garde son jour : ses matières rajoutent ce que l'obscurité leur retire.
+        var perdu = Lin(c.Ambiante) * (c.ForceAmbiante * 0.75f * n); RenderingServer.GlobalShaderParameterSet("jour_dehors", new Vector4(perdu.X, perdu.Y, perdu.Z, n));
+        Soleil.Visible = !((sol as Globe)?.Clos ?? false);
+        _appoint.LightEnergy = 0.24f * plein; if (n > 0.5f) foreach (var (e, _, _) in _airs) e.Visible = false; else if (avant > 0.5f && _airs.Count > 0) Particules();
+    }
+
     float _eclair;
     /// <summary>Lueur d'orage : tout le paysage blanchit un instant. Direction de l'éclair, dans la scène.</summary>
     public void Eclair(float force, Vector3 dir)
     {
-        if (force < 0.002f && _eclair < 0.002f) return;
+        if (force < 0.002f && _eclair < 0.002f || Noir > 0.3f) return;
         _eclair = force; var c = _climat; var froid = new Color(0.74f, 0.83f, 1f);
         Env.AmbientLightEnergy = c.ForceAmbiante * (1 + 0.8f * force); Env.AmbientLightColor = c.Ambiante.Lerp(froid, 0.7f * force);
         Soleil.LightEnergy = c.ForceSoleil * (1 + 0.8f * force); Env.FogLightColor = c.Brume.Lerp(froid, 0.24f * force);
         RenderingServer.GlobalShaderParameterSet("eclair", new Vector4(dir.X, dir.Y, dir.Z, force));
     }
 
-    public override void _ExitTree() { RenderingServer.GlobalShaderParameterSet("eclair", new Vector4(0, 1, 0, 0)); RenderingServer.GlobalShaderParameterSet("aurore", 0f); RenderingServer.GlobalShaderParameterSet("dans_eau", Vector4.Zero); }
+    public override void _ExitTree() { RenderingServer.GlobalShaderParameterSet("eclair", new Vector4(0, 1, 0, 0)); RenderingServer.GlobalShaderParameterSet("aurore", 0f); RenderingServer.GlobalShaderParameterSet("dans_eau", Vector4.Zero); RenderingServer.GlobalShaderParameterSet("jour_dehors", Vector4.Zero); }
 
     static Vector3 Lin(Color c) { c = c.SrgbToLinear(); return new Vector3(c.R, c.G, c.B); }
 
@@ -156,7 +176,7 @@ public partial class Ambiance : Node3D
         if (_airs.Count == 0)
         {
             float P(float[] w, Zone z) => w[(int)z];
-            Air(1700, 0.045f, new Color(0.95f, 0.97f, 1f, 0.9f), new Vector3(0.9f, -1.7f, 0.5f), w => P(w, Zone.Neige));
+            Air(1700, 0.045f, new Color(0.95f, 0.97f, 1f, 0.9f), new Vector3(0.9f, -1.7f, 0.5f), w => Mathf.Max(P(w, Zone.Neige), P(w, Zone.Montagne) * _cimes));
             Air(480, 0.055f, new Color(0.55f, 1f, 0.92f, 0.95f), new Vector3(0.1f, 0.22f, 0.05f), w => P(w, Zone.Champignons));
             Air(300, 0.030f, new Color(1f, 0.92f, 0.62f, 0.8f), new Vector3(0.35f, 0.05f, 0.2f), w => 0.6f * P(w, Zone.Prairie) + 0.7f * P(w, Zone.Bosquet) + P(w, Zone.Jungle));
             Air(480, 0.030f, new Color(0.95f, 0.76f, 0.52f, 0.55f), new Vector3(3.2f, 0.12f, 1.9f), w => 0.9f * P(w, Zone.Desert) + 0.6f * P(w, Zone.Savane));

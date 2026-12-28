@@ -20,4 +20,5 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	BACKLIGHT = ALBEDO * contre_jour;
+	EMISSION += ALBEDO * jour_dehors.rgb;
 }

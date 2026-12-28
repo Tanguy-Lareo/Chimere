@@ -245,8 +245,8 @@ public partial class Survie : Node
         bool boire = false, sale = false;
         var av = new Vector3(Mathf.Sin(_j.Cap), 0, Mathf.Cos(_j.Cap)) * (_j.Longueur * 0.55f + 0.3f);
         foreach (var q in new[] { p, p + av })
-            if (_m.Sol.HeightAt(q.X, q.Z) < _m.Sol.Eau(q.X, q.Z) - 0.05f) { if (_m.Sol.EauDouce(q.X, q.Z)) boire = true; else sale = true; }
-        bool herbe = Biomes.De(zone)?.Broute == true && _m.Sol.HeightAt(p.X, p.Z) > 0.2f && !_j.Nage || HerbeMarine;
+            if (_m.Sol.HeightAt(q.X, q.Z, p.Y + 0.4f) < _m.Sol.Eau(q.X, q.Z) - 0.05f) { if (_m.Sol.EauDouce(q.X, q.Z)) boire = true; else sale = true; }
+        bool herbe = Biomes.De(zone)?.Broute == true && _m.Sol.HeightAt(p.X, p.Z) > 0.2f && !_j.Nage && _m.Sol.Dedans(p + Vector3.Up * 0.3f) < 0.3f || HerbeMarine;
 
         if (_genre is Genre.Fixe or Genre.Bete) Invite = $"E   manger {Nom(_fixe?.Aliment ?? _bete.Aliment)}";
         else if (_genre == Genre.Carcasse) Invite = $"E   manger la carcasse  ({_carcasse.Viande} bouchée{(_carcasse.Viande > 1 ? "s" : "")})";

@@ -30,6 +30,7 @@ public static class RobesSauvages
         Zone.Feu => (new[] { "craquelures", "marbrure", "extrémités" }, new[] { "craquelures", "écailles", "tigre" }),
         Zone.Soufre => (new[] { "marbrure", "écailles", "rien" }, new[] { "écailles", "craquelures", "tigre" }),
         Zone.Cristal => (new[] { "rien", "échine", "marbrure" }, new[] { "zèbre", "échine", "masque" }),
+        Zone.Montagne => (new[] { "rien", "extrémités", "marbrure" }, new[] { "marbrure", "rien", "masque" }),
         Zone.Foudre => (new[] { "échine", "zèbre", "rien" }, new[] { "tigre", "zèbre", "craquelures" }),
         _ => (Rien, Rien),
     };

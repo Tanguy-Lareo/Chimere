@@ -17,6 +17,9 @@ public partial class Facettes
     /// <summary>Lueurs du sol (rougeoiement, veines) ; vide pour tout le reste du décor.</summary>
     public readonly List<Vector2> U = new();
 
+    /// <summary>Sommets du sol proprement dit, avant les jupes.</summary>
+    public int Plein;
+
     public int Triangles => V.Count / 3;
 
     public void Tri(Vector3 a, Vector3 b, Vector3 c, Color ca, Color cb, Color cc)

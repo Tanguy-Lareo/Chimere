@@ -52,7 +52,7 @@ public static class Recette
         var mal = new List<string>(); void V(bool ok, string m) { if (!ok) mal.Add(m); }
         var parts = Parts(p, out float mer);
         foreach (var z in Biomes.Terres) V(parts[(int)z] > 0.004f, $"{Biomes.Nom(z)} presque absent ({parts[(int)z] * 100:0.0} %)");
-        Speciaux(p, V); RecetteFonds.Controle(p, V);
+        Speciaux(p, V); RecetteFonds.Controle(p, V); EssaisCreux.Recette(p, V); if (OS.GetCmdlineUserArgs().Contains("--plan-creux")) foreach (var m in p.Massifs) EssaisCreux.Dessine(p, m);
         float voulu = Mathf.Lerp(0.04f, 0.72f, p.Param.Eau);
         V(Mathf.Abs(mer - voulu) < 0.2f, $"mer {mer:0.00} pour {voulu:0.00} demandé");
 

@@ -27,6 +27,7 @@ void fragment() {
 	// Glace et cristaux : l'alpha du sommet porte la matité.
 	ROUGHNESS = mix(0.16, ROUGHNESS, COLOR.a);
 	SPECULAR = mix(0.55, SPECULAR, COLOR.a);
+	EMISSION += ALBEDO * jour_dehors.rgb;
 	float prof = -altitude(monde);
 	if (prof > 0.12) {
 		ROUGHNESS = 0.92; SPECULAR = 0.12;

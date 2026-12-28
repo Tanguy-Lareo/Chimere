@@ -122,9 +122,10 @@ public partial class Joueur : CharacterBody3D
         _tourMax = Mathf.Clamp(6.2f - Longueur * 0.75f - masse * 0.0035f, 1.7f, 5.5f);
     }
 
-    public void Place(Vector3 p, float cap)
+    /// <param name="dedans">Vrai : sur l'étage de p.Y, qui peut être celui d'une galerie ; faux : toujours dehors.</param>
+    public void Place(Vector3 p, float cap, bool dedans = false)
     {
-        p.Y = Mathf.Max(_ile.HeightAt(p.X, p.Z), -HauteurCorps * 0.85f) + 0.05f;
+        p.Y = Mathf.Max(dedans ? _ile.HeightAt(p.X, p.Z, p.Y) : _ile.HeightAt(p.X, p.Z), -HauteurCorps * 0.85f) + 0.05f;
         GlobalPosition = p; _posAvant = _posApres = _temoin = p; _surPlace = _degage = 0;
         EnVol = Plonge = false; _monte = _bond = 0; _roulis = _tangue = 0; _cap = _capAffiche = cap; Velocity = Vector3.Zero; _vitesse = 0;
         _visuel.GlobalTransform = new Transform3D(new Basis(Vector3.Up, cap), p);
@@ -133,7 +134,7 @@ public partial class Joueur : CharacterBody3D
     /// <summary>Sol sous un point : rochers compris (lancer de rayon), sinon carte de hauteur.</summary>
     float SolSous(Vector3 p)
     {
-        float h = _ile.HeightAt(p.X, p.Z);
+        float h = _ile.HeightAt(p.X, p.Z, _posApres.Y);
         var espace = GetWorld3D()?.DirectSpaceState;
         if (espace == null) return h;
         float y0 = _posApres.Y + Mathf.Max(0.55f, HauteurCorps * 0.6f);
@@ -160,7 +161,7 @@ public partial class Joueur : CharacterBody3D
         _posAvant = _posApres;
         var pos = GlobalPosition;
         var vel = Velocity;
-        float sol = _ile.HeightAt(pos.X, pos.Z);
+        float sol = _ile.HeightAt(pos.X, pos.Z, pos.Y);
         ProfondeurEau = Mathf.Max(0, _ile.Eau(pos.X, pos.Z) - sol);
         float seuil = HauteurCorps * (Nage ? 0.52f : 0.62f);
         bool dansEau = ProfondeurEau > seuil && pos.Y < -HauteurCorps * 0.4f;
@@ -313,14 +314,14 @@ public partial class Joueur : CharacterBody3D
         SautDemande = false;
         _grimpeTemps -= dt;
 
-        Velocity = vel;
+        Velocity = _ile.Boyau(pos, out var boyau) ? Serre(vel, boyau, dt) : vel; if (boyau.Haut <= 0) Coincee = false;
         MoveAndSlide();
         // Vitesse réelle (bloqué contre un obstacle : l'élan retombe).
         var vr = GetRealVelocity(); VitesseSol = new Vector2(vr.X, vr.Z).Length();
         if (VitesseSol < _vitesse) _vitesse = Mathf.Lerp(_vitesse, VitesseSol, 1f - Mathf.Exp(-10f * dt));
         // Garde-fou : jamais sous le terrain.
         var p = GlobalPosition;
-        float bas = _ile.HeightAt(p.X, p.Z);
+        float bas = _ile.HeightAt(p.X, p.Z, p.Y);
         if (p.Y < bas - 0.35f) { p.Y = bas; GlobalPosition = p; Velocity = new Vector3(Velocity.X, 0, Velocity.Z); }
         _posApres = p;
         // La capsule ronde repose à côté du centre sur les pentes : on recale la créature sur le sol réel.
@@ -346,6 +347,7 @@ public partial class Joueur : CharacterBody3D
         if (Bete != null)
         {
             Bete.Walker.Swimming = Nage; Bete.Walker.Gouverne = Plonge ? _monte : 0f; Bete.Walker.Flying = EnVol; Bete.Walker.Flap = !EnVol ? 0f : ToucheSaut && Bat ? 1f : Bat ? 0.75f : Altitude < 3f && !Pique ? 0.7f : 0f;
+            if (Coincee && _frappe < 0) Bete.Walker.Reach(_visuel.GlobalPosition + _visuel.GlobalTransform.Basis.Z * (Longueur * 0.5f + 0.55f) + Vector3.Up * 0.25f, MouthUse.Flairer);
             Bete.Walker.Airborne = !Nage && _enAir > 0.16f && _grimpeTemps < 0;
         }
     }

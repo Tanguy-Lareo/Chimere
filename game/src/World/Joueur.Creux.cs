@@ -1,0 +1,45 @@
+using Godot;
+
+namespace Chimere.World;
+
+/// <summary>
+/// Le joueur dans les galeries : une bête plus grosse que le passage s'arrête devant et baisse la tête, sans jamais entrer
+/// dans la roche ni rester prise. La mesure tient compte des pièces gonflées par le joueur.
+/// </summary>
+public partial class Joueur
+{
+    /// <summary>Arrêtée devant un passage trop étroit.</summary>
+    public bool Coincee { get; private set; }
+
+    /// <summary>Demi-largeur et hauteur dont la bête a besoin, tête baissée.</summary>
+    public float GabaritLarge => Mathf.Max(_rayon, Largeur * 0.46f);
+    public float GabaritHaut => Mathf.Max(HauteurCorps + 0.6f * _rayon, Mathf.Min(Sommet * 0.80f, HauteurCorps * 1.9f)) + 0.15f;
+    /// <summary>Envergure à garder pour voler.</summary>
+    float Envergure => Mathf.Max(Largeur, Bete?.BodyLength ?? 1f) * 1.1f;
+
+    /// <summary>Ce qui reste de place dans un passage ; négatif : elle n'y tient pas.</summary>
+    public float Aise(in Passage b) => Mathf.Min(b.Large * 0.92f - GabaritLarge, b.Haut * 0.94f - GabaritHaut);
+
+    Vector3 Serre(Vector3 vel, in Passage b, float dt)
+    {
+        var pos = GlobalPosition; var plat = new Vector3(vel.X, 0, vel.Z); float v = plat.Length(); Coincee = false;
+        if (b.Profond > 58.5f && b.Haut > 14f && b.Paroi > GabaritLarge + 2f && !EnVol) return vel;   // au large dans la grande salle
+        if (v > 0.05f)
+        {
+            // Le passage se juge un pas devant l'épaule : trop étroit et pire qu'ici, elle n'avance plus ; reculer reste toujours permis.
+            var devant = plat / v; float ici = Aise(b), l = Mathf.Max(_rayon, Longueur * 0.3f) + 0.3f + v * 0.15f;
+            if (_ile.Boyau(pos + devant * l, out var d) && Aise(d) is var la && la < 0 && la < ici - 0.03f) { Coincee = !EnVol; vel.X = vel.Z = 0; _vitesse = Mathf.MoveToward(_vitesse, 0, 30f * dt); }
+        }
+        // La capsule est plus mince que le corps : une bête large se tient à distance des parois, tant que la galerie le permet.
+        float veut = Mathf.Min(GabaritLarge, b.Large * 0.8f); if (b.Paroi < veut && !Nage) vel += b.Dedans * Mathf.Min((veut - b.Paroi) * 5f, 3.5f);
+        // En vol, la voûte borne la montée ; un boyau oblige à se poser.
+        float voute = _ile.Plafond(pos.X, pos.Z, pos.Y);
+        if (EnVol)
+        {
+            float reste = voute - pos.Y - Mathf.Max(Sommet, HauteurCorps + 0.4f) - 0.3f; if (reste < 1.5f) vel.Y = Mathf.Min(vel.Y, reste * 2.5f);
+            if (b.Large < Envergure * 0.5f || b.Haut < Sommet * 1.7f + 1.2f) vel.Y = Mathf.MoveToward(vel.Y, -5f, 60f * dt);
+        }
+        else if (vel.Y > 0 && voute - pos.Y < Sommet + 0.3f) vel.Y = Mathf.Min(vel.Y, Mathf.Max(0.5f, (voute - pos.Y - HauteurCorps - 0.5f) * 4f));
+        return vel;
+    }
+}
