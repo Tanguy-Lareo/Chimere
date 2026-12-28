@@ -13,8 +13,8 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour"}
-ANIMAL_DE = {"ours": "d’ours"}      # élision
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "effraie": "effraie"}
+ANIMAL_DE = {"ours": "d’ours", "effraie": "d’effraie"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
 # Les extrémités (pieds, mains) sont taillées dans le modèle du membre : nœud « Foot ».
@@ -56,6 +56,7 @@ NAMES = {
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
     ("corbeau", "arriere"): ("jambe", "Patte de corbeau"), ("corbeau", "pied_arriere"): ("pied", "Griffes de corbeau"), ("corbeau", "dos"): ("", "Ailes de corbeau"), ("corbeau", "bouche"): ("", "Bec de corbeau"),
     ("vautour", "arriere"): ("jambe", "Patte à culotte de vautour"), ("vautour", "pied_arriere"): ("pied", "Serre de vautour"), ("vautour", "dos"): ("", "Ailes de vautour"), ("vautour", "bouche"): ("", "Bec de vautour"),
+    ("effraie", "arriere"): ("jambe", "Patte d’effraie"), ("effraie", "pied_arriere"): ("pied", "Serre d’effraie"), ("effraie", "dos"): ("", "Ailes d’effraie"), ("effraie", "bouche"): ("", "Bec d’effraie"),
     ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
 }
 TYPE_OF = {"cornes": "oreilles"}     # cornes et bois d'un animal : pièce du slot « oreilles », catégorie « corne »
@@ -314,6 +315,19 @@ P["vautour"] = {
     "pied_arriere": (0.5, {"resistance": 0.5}, [], {}),
     "queue": (0.8, {"endurance": 1}, [], {}),
     "dos": (5, {"endurance": 5, "saut": 2}, ["vole"], {"voilure": 190}),
+}
+
+# Effraie : chasse à l'ouïe, dans le noir et sans bruit. Fragile, vive, mais vite épuisée.
+P["effraie"] = {
+    "corps": (2.0, {"endurance": 1.5, "vitesse": 1}, [], {}),
+    "cou": (0.4, {"portee": 0.5}, [], {}),
+    "tete": (0.7, {}, ["alerte"], {}),
+    "bouche": (0.1, {"resistance": 0.5}, [], {"diet": ["proie"]}),
+    "yeux": (0.05, {}, ["vision_precise"], {}),
+    "arriere": (0.4, {"vitesse": 2, "saut": 4, "portance": 8}, [], {}),
+    "pied_arriere": (0.15, {"vitesse": 0.5}, ["saisie"], {}),
+    "queue": (0.15, {"vitesse": 0.5}, [], {}),
+    "dos": (0.9, {"saut": 4, "vitesse": 3}, ["vole"], {"voilure": 50}),
 }
 
 # Gorille : masse et poigne, encaisse tout ; saute mal et s'essouffle vite.
