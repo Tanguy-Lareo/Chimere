@@ -45,7 +45,7 @@ public partial class Sauvages
                 // Elle approche de haut, pique, frappe, puis reprend de l'altitude avant d'y revenir.
                 if (s.TCoup > 0.5f && s.EnVol) { h = dessus + 5.5f; voulu = new Vector3(Mathf.Sin(s.Cap + 0.5f * s.Sens), 0, Mathf.Cos(s.Cap + 0.5f * s.Sens)); allure = v * 0.7f; }
                 else if (loin > 13f || dessus > 2f && s.EnVol == false) { h = dessus + 9f; allure = v * 0.8f; }
-                else { h = s.EnVol ? Mathf.Max(dessus, 0.35f) : dessus; if (s.EnVol) allure = Mathf.Max(allure, loin > 3f ? v : 1.5f); }
+                else { h = s.EnVol ? Mathf.Max(dessus, 0.35f) : dessus; if (s.EnVol) allure = Mathf.Max(allure, loin > 3f ? v : 2.5f); }
                 break;
             case Etat.Suit:
                 float dj = Plat(_j.GlobalPosition, s.Pos);
