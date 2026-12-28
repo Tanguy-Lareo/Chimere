@@ -27,6 +27,19 @@ public partial class ProceduralWalker : Node
     public float RestHeight { get; private set; }
     public Vector3 Velocity { get; private set; }
 
+    /// <summary>Tête tournée d'office (rad, vers la gauche), pour un portrait.</summary>
+    public float Regard;
+
+    /// <summary>Pose de portrait : avance de chaque pied sur sa place de repos (m), dans l'ordre avant gauche, avant droit, arrière gauche, arrière droit.</summary>
+    public void Poser(float[] avance)
+    {
+        foreach (var f in _feet)
+        {
+            int i = (f.Leg.Front ? 0 : 2) + (f.Leg.Left ? 0 : 1);
+            if (i < avance.Length) f.HomeLocal.Z += avance[i];
+        }
+    }
+
     class FootState
     {
         public LegRig Leg;

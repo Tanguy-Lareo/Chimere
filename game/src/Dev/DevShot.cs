@@ -21,7 +21,8 @@ public partial class DevShot : Node3D
     float _speedMul = 1.4f;
     bool _turn, _noBlend;
     string[] _vues = { "trois", "profil", "tete" };
-    float _marche, _cadre = 1f;   // mode modele : vitesse (m/s) et cadrage plus large (> 1)
+    float[] _pose, _cam3, _camT;  // mode modele : avance des pieds ; caméras « trois » et « tete » (azimut, élévation, y avant, z haut, hauteur cadrée)
+    float _marche, _regard, _cadre = 1f;   // mode modele : vitesse (m/s) et cadrage plus large (> 1)
     readonly List<Creature> _creatures = new();
     readonly List<float> _speeds = new();
     Camera3D _cam;
@@ -68,6 +69,10 @@ public partial class DevShot : Node3D
             if (a.StartsWith("--liste=")) _liste = a[8..].Split(',');
             if (a.StartsWith("--focus=")) _focus = int.Parse(a[8..]);
             if (a.StartsWith("--vues=")) _vues = a[7..].Split(',');
+            if (a.StartsWith("--pose=")) _pose = a[7..].Split(',').Select(x => x.ToFloat()).ToArray();
+            if (a.StartsWith("--trois=")) _cam3 = a[8..].Split(',').Select(x => x.ToFloat()).ToArray();
+            if (a.StartsWith("--tete=")) _camT = a[7..].Split(',').Select(x => x.ToFloat()).ToArray();
+            if (a.StartsWith("--regard=")) _regard = a[9..].ToFloat();   // degrés, + = vers la gauche de l'animal
             if (a.StartsWith("--marche=")) _marche = a[9..].ToFloat();
             if (a.StartsWith("--cadre=")) _cadre = a[8..].ToFloat();
         }
@@ -150,6 +155,8 @@ public partial class DevShot : Node3D
             if (_noBlend) c.SkinMaterial.SetShaderParameter("joint_blend", 0f);
             int row = i / perRow, col = i % perRow;
             c.Position = new Vector3((col - (perRow - 1) / 2f) * -spacing, 0, row * -5f);
+            if (_pose != null) c.Walker.Poser(_pose);
+            c.Walker.Regard = Mathf.DegToRad(_regard);
             if (bumpy) c.Walker.GroundProbe = p => Bumps(p.X, p.Z);
             _creatures.Add(c);
             _speeds.Add(_move ? c.WalkSpeed * _speedMul : _marche);
@@ -188,7 +195,7 @@ public partial class DevShot : Node3D
             st.AddVertex(P(i + 1, j)); st.AddVertex(P(i + 1, j + 1)); st.AddVertex(P(i, j + 1));
         }
         st.GenerateNormals();
-        var mat = new StandardMaterial3D { AlbedoColor = new Color(0.33f, 0.32f, 0.3f), Roughness = 1f };
+        var mat = new StandardMaterial3D { AlbedoColor = _mode == "modele" ? new Color(0.17f, 0.16f, 0.155f) : new Color(0.33f, 0.32f, 0.3f), Roughness = 1f };
         AddChild(new MeshInstance3D { Mesh = st.Commit(), MaterialOverride = mat });
     }
 
@@ -265,7 +272,10 @@ public partial class DevShot : Node3D
             "pattes" => (-52f, 6f, new Vector3(0, 0.15f, 0.33f) * k, 0.57f * k),
             _ => (-52f, 6f, new Vector3(0, 0.482f, 0.095f) * k, 1.15f * k),
         };
-        const float recul = 4.2f;
+        // Réglages propres à un artwork, en mètres dans le repère de la créature.
+        var fixe = vue == "trois" ? _cam3 : vue == "tete" ? _camT : null;
+        if (fixe is { Length: 5 }) (az, el, at, h) = (fixe[0], fixe[1], new Vector3(0, fixe[3], fixe[2]), fixe[4]);
+        float recul = vue is "trois" or "tete" ? 7f : 4.2f;   // artworks : longue focale
         float a = Mathf.DegToRad(az), e = Mathf.DegToRad(el);
         var d = new Vector3(Mathf.Sin(a) * Mathf.Cos(e), Mathf.Sin(e), Mathf.Cos(a) * Mathf.Cos(e));
         var target = c.Position + at;
