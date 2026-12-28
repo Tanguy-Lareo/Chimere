@@ -84,6 +84,14 @@ public partial class LivingSkin
 
     /// <summary>Maillage unique dessiné à l'écran ; null pendant un geste du builder (aperçu rapide).</summary>
     public MeshInstance3D Mesh { get; private set; }
+    /// <summary>Mène la peau vers la forme repliée des ailes (0 ouverte, 1 repliée). Faux si cette peau n'en a pas.</summary>
+    public bool Replie(float part)
+    {
+        if (Mesh?.Mesh is not ArrayMesh m || m.GetBlendShapeCount() == 0) return false;
+        if (Mathf.Abs(Mesh.GetBlendShapeValue(0) - part) > 1e-4f) Mesh.SetBlendShapeValue(0, part); return true;
+    }
+    /// <summary>Pour les épreuves : garde la forme repliée de chaque surface, que le moteur sans écran ne sait pas relire.</summary>
+    public static bool GardeRepliees; public readonly List<Vector3[]> Repliees = new();
     /// <summary>Clé de pièce de chaque surface du maillage, et matière d'origine (peau ou dure).</summary>
     public readonly List<(string key, bool hard)> Surfaces = new();
     /// <summary>Longueur du dos, du bassin aux épaules (m).</summary>
@@ -431,26 +439,27 @@ public partial class LivingSkin
         public bool Hard => Kind == SoftNormals.Matter.Hard;
         public Vector2[] U, U2;                      // filets clairs des arêtes (Filets), ou null
         public Vector3[] P, N; public Color[] C;     // coins des triangles, espace créature
+        public Vector3[] P2, N2;                     // les mêmes, aile repliée ; nuls ailleurs
         public float[] Mix;                          // poids des os par sommet soudé, ou null
         public int[] Vert;
         public int[] OB; public float[] OW, OP, OF;
     }
 
     /// <summary>Triangles d'un maillage, en espace créature, dans l'enroulement de Godot même en miroir.</summary>
-    static (Vector3[] p, Color[] c) Soup(Godot.Collections.Array a, Transform3D xf)
+    static (Vector3[] p, Color[] c, Vector3[] p2) Soup(Godot.Collections.Array a, Transform3D xf, Vector3[] v2 = null)
     {
         var v = a[(int)Godot.Mesh.ArrayType.Vertex].AsVector3Array();
         var col = a[(int)Godot.Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? null : a[(int)Godot.Mesh.ArrayType.Color].AsColorArray();
         var idx = a[(int)Godot.Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? null : a[(int)Godot.Mesh.ArrayType.Index].AsInt32Array();
         int n = (idx?.Length ?? v.Length) / 3 * 3;
-        var p = new Vector3[n]; var c = new Color[n];
+        var p = new Vector3[n]; var c = new Color[n]; var p2 = v2 == null ? null : new Vector3[n];
         bool flip = xf.Basis.Determinant() < 0;
         for (int t = 0; t < n; t++)
         {
             int j = t % 3, i = idx?[t] ?? t, o = t - j + (flip ? (3 - j) % 3 : j);
-            p[o] = xf * v[i]; c[o] = col?[i] ?? Colors.White;
+            p[o] = xf * v[i]; c[o] = col?[i] ?? Colors.White; if (p2 != null) p2[o] = xf * v2[i];
         }
-        return (p, c);
+        return (p, c, p2);
     }
 
     /// <summary>Sépare un volume en morceaux d'un seul tenant (une crinière est faite de mèches posées).</summary>
@@ -474,9 +483,9 @@ public partial class LivingSkin
     }
 
     /// <summary>Surface d'une pièce, lue chez le moteur avant le calcul.</summary>
-    record Lue(string Key, Group G, Material Mat, SoftNormals.Matter Kind, bool Posee, Vector3[] P, Color[] C);
+    record Lue(string Key, Group G, Material Mat, SoftNormals.Matter Kind, bool Posee, Vector3[] P, Color[] C, Vector3[] P2);
     /// <summary>Surface calculée, prête à être confiée au moteur.</summary>
-    record Tissu((string key, bool hard) Cle, Material Mat, Vector3[] P, Vector3[] N, Color[] C, Vector2[] U, Vector2[] U2, int[] OB, float[] OW, float[] OP, float[] OF);
+    record Tissu((string key, bool hard) Cle, Material Mat, Vector3[] P, Vector3[] N, Color[] C, Vector2[] U, Vector2[] U2, int[] OB, float[] OW, float[] OP, float[] OF, Vector3[] P2, Vector3[] N2);
     List<Lue> _lus; List<Tissu> _tissus; readonly Dictionary<string, string> _animaux = new(); readonly HashSet<string> _plumage = new();
     Vector3 _hinge, _fore; bool _gueule; readonly List<(Vector3 at, float r)> _orbites = new(); (Vector3 bas, Vector3 haut)? _col; Carapace _carapace;
 
@@ -499,8 +508,8 @@ public partial class LivingSkin
                 {
                     var mat = m.GetSurfaceOverrideMaterial(s);
                     var kind = mat != _c.SkinMaterial ? SoftNormals.Matter.Hard : SoftNormals.MatterOf(m.Mesh, s);
-                    var (p, c) = Soup(m.Mesh.SurfaceGetArrays(s), xf);
-                    if (p.Length > 0) _lus.Add(new Lue(key, g, mat, kind, posee, p, c));
+                    var a = m.Mesh.SurfaceGetArrays(s); var (p, c, p2) = Soup(a, xf, key == Slots.Dos && _c.Wings.Count > 0 ? Ailes.Repliee(_c, m, a) : null);
+                    if (p.Length > 0) _lus.Add(new Lue(key, g, mat, kind, posee, p, c, p2));
                 }
                 m.Layers = 0;   // reste là pour la sélection et les mesures, mais n'est plus dessiné
             }
@@ -527,9 +536,9 @@ public partial class LivingSkin
     public void Trie()
     {
         var shells = _volumes = new(); var owners = _maitres = new(); var parts = _parts = new(); var tufts = _meches = new();
-        foreach (var (key, g, mat, kind, posee, p, c) in _lus)
+        foreach (var (key, g, mat, kind, posee, p, c, p2) in _lus)
         {
-            var rest = new Part { Key = key, G = g, Mat = mat, Kind = kind, P = p, C = c };
+            var rest = new Part { Key = key, G = g, Mat = mat, Kind = kind, P = p, C = c, P2 = p2 };
             if (kind >= SoftNormals.Matter.Poil) { (rest.P, rest.C) = ((Vector3[])p.Clone(), (Color[])c.Clone()); tufts.Add(rest); continue; }   // copie : une seconde soudure repart du modèle
             if (kind != SoftNormals.Matter.Hard && !posee)
             {
@@ -616,7 +625,8 @@ public partial class LivingSkin
         if (weld != null) Robes.Mele(parts.Where(p => p.Kind is SoftNormals.Matter.Robe or SoftNormals.Matter.Poil).Select(p => new Robes.Pan(p.Key, _animaux.GetValueOrDefault(p.Key), p.Kind == SoftNormals.Matter.Poil, p.P, p.C, p.Vert)).ToList());
         Parallel.ForEach(parts, Compute);
         _tissus = parts.GroupBy(p => (p.Key, p.Hard)).Select(g => new Tissu(g.Key, g.First().Mat, g.SelectMany(p => p.P).ToArray(), g.SelectMany(p => p.N).ToArray(),
-            g.SelectMany(p => p.C).ToArray(), g.SelectMany(p => p.U ?? new Vector2[p.P.Length]).ToArray(), g.SelectMany(p => p.U2 ?? new Vector2[p.P.Length]).ToArray(), g.SelectMany(p => p.OB).ToArray(), g.SelectMany(p => p.OW).ToArray(), g.SelectMany(p => p.OP).ToArray(), g.SelectMany(p => p.OF).ToArray())).ToList();
+            g.SelectMany(p => p.C).ToArray(), g.SelectMany(p => p.U ?? new Vector2[p.P.Length]).ToArray(), g.SelectMany(p => p.U2 ?? new Vector2[p.P.Length]).ToArray(), g.SelectMany(p => p.OB).ToArray(), g.SelectMany(p => p.OW).ToArray(), g.SelectMany(p => p.OP).ToArray(), g.SelectMany(p => p.OF).ToArray(),
+            g.Any(p => p.P2 != null) ? g.SelectMany(p => p.P2 ?? p.P).ToArray() : null, g.Any(p => p.P2 != null) ? g.SelectMany(p => p.N2 ?? p.N).ToArray() : null)).ToList();
         Toiles();
     }
 
@@ -633,7 +643,8 @@ public partial class LivingSkin
     {
         var tissus = _tissus; _relus = _lus; _lus = null; _tissus = null; _volumes = null; _maitres = null; _parts = _meches = null; _unions = null; _couches = null;
         if (tissus == null || tissus.Count == 0) return;
-        var mesh = new ArrayMesh();
+        var mesh = new ArrayMesh(); bool plis = tissus.Any(t => t.P2 != null);
+        if (plis) { mesh.BlendShapeMode = Godot.Mesh.BlendShapeMode.Normalized; mesh.AddBlendShape("Repliee"); }
         foreach (var t in tissus)
         {
             var arr = new Godot.Collections.Array();
@@ -647,9 +658,16 @@ public partial class LivingSkin
             arr[(int)Godot.Mesh.ArrayType.Weights] = t.OW;
             arr[(int)Godot.Mesh.ArrayType.Custom0] = t.OP;
             arr[(int)Godot.Mesh.ArrayType.Custom1] = t.OF;
-            mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arr, null, null, SoftNormals.RestFormat);
+            Godot.Collections.Array<Godot.Collections.Array> formes = null;
+            if (plis)
+            {
+                // Une forme vaut pour tout le maillage : ailleurs que sur les ailes, elle ne change rien.
+                var f = new Godot.Collections.Array(); f.Resize((int)Godot.Mesh.ArrayType.Max); (f[(int)Godot.Mesh.ArrayType.Vertex], f[(int)Godot.Mesh.ArrayType.Normal]) = (t.P2 ?? t.P, t.N2 ?? t.N);
+                formes = new() { f };
+            }
+            mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arr, formes, null, SoftNormals.RestFormat);
             mesh.SurfaceSetMaterial(Surfaces.Count, t.Mat);
-            Surfaces.Add(t.Cle);
+            Surfaces.Add(t.Cle); if (GardeRepliees) Repliees.Add(t.P2 ?? t.P);
         }
         Montre(mesh, null);
         bool corne = false;
@@ -801,6 +819,7 @@ public partial class LivingSkin
     {
         int n = p.P.Length, nb = _bones.Count;
         p.N ??= SoftNormals.Of(p.P, SoftNormals.SoftOf(p.Kind));
+        if (p.P2 != null) p.N2 = SoftNormals.Of(p.P2, SoftNormals.SoftOf(p.Kind));
         p.OB = new int[n * 4]; p.OW = new float[n * 4]; p.OP = new float[n * 4]; p.OF = new float[n * 4];
         var mix = _tmp ??= new Mix();
         var w = new float[nb];

@@ -8,7 +8,7 @@ namespace Chimere.Dev;
 
 /// <summary>
 /// Filme une créature image par image pour juger l'animation. Usage :
-/// Film.tscn -- --creature=poney --action=marche|course|arret|virage|mange|boit|attaque|saut|vol|plane|etire|nage --out=/dossier [--n=30] [--angle=80] [--haut=0.16] [--zoom=1]
+/// Film.tscn -- --creature=poney --action=marche|course|arret|virage|mange|boit|attaque|saut|vol|plane|envol|etire|nage --out=/dossier [--n=30] [--angle=80] [--haut=0.16] [--zoom=1]
 /// À lancer avec --fixed-fps ; une image est enregistrée toutes les « --pas » images.
 /// </summary>
 public partial class Film : Node3D
@@ -83,6 +83,11 @@ public partial class Film : Node3D
             _c.Position = _c.Position with { Y = _c.Walker.Airborne ? 4.9f * t * (1 - t) : 0f };
         }
         if (_action is "vol" or "plane") { _c.Walker.Airborne = _c.Walker.Flying = true; _c.Walker.Flap = _action == "vol" ? 1f : 0f; _c.Position = _c.Position with { Y = 3f }; }
+        if (_action == "envol")   // elle part ailes rangées, bat une seconde et demie, puis se pose
+        {
+            if (_i == 1) _c.Walker.RangeAiles(); float u = Mathf.Clamp((k - 6) / 45f, 0f, 1f); bool l = u is > 0f and < 1f;
+            _c.Walker.Airborne = _c.Walker.Flying = l; _c.Walker.Flap = l ? 1f : 0f; _c.Position = _c.Position with { Y = 1.6f * Mathf.Sin(Mathf.Pi * u) };
+        }
         if (_action == "nage") { _c.Walker.Swimming = true; _c.Position = _c.Position with { Y = 2f }; }
         if (_action == "etire" && _i == 5) _c.Walker.Etire();
         if (_action == "menace" && k == 4) _c.Walker.Menace();
