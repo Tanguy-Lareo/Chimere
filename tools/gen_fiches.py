@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan"}
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
 # Les extrémités (pieds, mains) sont taillées dans le modèle du membre : nœud « Foot ».
@@ -28,6 +28,8 @@ NAMES = {
     ("dromadaire", "pied_avant"): ("pied", "Pied large avant de dromadaire"), ("dromadaire", "pied_arriere"): ("pied", "Pied large arrière de dromadaire"),
     ("loup", "avant"): ("jambe", "Patte avant de loup"), ("loup", "arriere"): ("jambe", "Patte arrière de loup"),
     ("loup", "pied_avant"): ("pied", "Patte griffue avant de loup"), ("loup", "pied_arriere"): ("pied", "Patte griffue arrière de loup"),
+    ("varan", "avant"): ("jambe", "Patte avant de varan"), ("varan", "arriere"): ("jambe", "Patte arrière de varan"),
+    ("varan", "pied_avant"): ("pied", "Pied à longues griffes avant de varan"), ("varan", "pied_arriere"): ("pied", "Pied à longues griffes arrière de varan"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
 }
@@ -106,6 +108,21 @@ P["loup"] = {
     "pied_avant": (0.4, {"vitesse": 1}, [], {}),
     "pied_arriere": (0.4, {"vitesse": 1}, [], {}),
     "queue": (1, {"endurance": 0.5}, [], {}),
+}
+
+# Varan : chasseur lourd et cuirassé, bas sur pattes ; grimpe à la griffe et nage à la queue, mais ne court pas longtemps.
+P["varan"] = {
+    "corps": (42, {"resistance": 3.5, "endurance": 1, "nage": 1}, [], {}),
+    "cou": (8, {"resistance": 1}, [], {}),
+    "tete": (5, {"resistance": 0.5}, [], {}),
+    "bouche": (1.5, {"resistance": 0.5}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.1, {}, ["vision_precise"], {}),
+    "oreilles": (0.1, {}, [], {}),
+    "avant": (4.5, {"vitesse": 1.5, "resistance": 0.5, "portance": 60}, [], {}),
+    "arriere": (5.5, {"vitesse": 2, "nage": 0.5, "saut": 0.5, "portance": 60}, [], {}),
+    "pied_avant": (0.8, {}, ["grimpe"], {}),
+    "pied_arriere": (0.8, {"vitesse": 0.5}, [], {}),
+    "queue": (9, {"nage": 2.5, "resistance": 1}, ["nage"], {}),
 }
 
 # Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.

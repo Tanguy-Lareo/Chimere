@@ -155,7 +155,9 @@ public class LivingSkin
             Vector3 d1 = (knee - hip).Normalized(), d2 = (ankle - knee).Normalized();
             float l1 = (knee - hip).Length();
             float r = Radius(leg.Upper, hip, d1, -0.1f * l1, 0.5f * l1);
-            Link(_body, u, hip, d1, 0.6f * r, -0.15f * l1, 0.5f * l1, r * 1.02f, r * 1.45f);
+            // Cuisse courte et large (varan) : elle glisse sous le flanc au lieu d'emporter la peau du ventre.
+            float rs = Mathf.Min(r, 0.65f * l1);
+            Link(_body, u, hip, d1, 0.6f * r, -0.15f * l1, 0.5f * l1, rs * 1.02f, rs * 1.45f);
             float rk = Radius(leg.Lower, knee, d2, -0.02f, 0.08f), ra = Mathf.Min(rk, Radius(leg.Lower, ankle, d2, -0.08f, 0.02f));
             Link(u, l, knee, (d1 + d2).Normalized(), 0.75f * rk, -0.95f * rk, 0.95f * rk);
             Link(l, f, ankle, d2, 0.7f * ra, -0.8f * ra, 0.8f * ra);
@@ -263,6 +265,7 @@ public class LivingSkin
     {
         public string Key; public SoftNormals.Matter Kind; public Material Mat; public Group G;
         public bool Hard => Kind == SoftNormals.Matter.Hard;
+        public Vector2[] U, U2;                      // filets clairs des arêtes (Filets), ou null
         public Vector3[] P, N; public Color[] C;     // coins des triangles, espace créature
         public float[] Mix;                          // poids des os par sommet soudé, ou null
         public int[] Vert;
@@ -369,6 +372,7 @@ public class LivingSkin
             // Normales sur toute la peau d'un coup : aucune cassure de lumière à la jonction de deux pièces.
             var all = weld.T.SelectMany(t => new[] { weld.P[t.a], weld.P[t.b], weld.P[t.c] }).ToArray();
             var nrm = SoftNormals.Of(all, SoftNormals.Skin, weld.T.Select(t => weld.Src[t.src].flat ? SoftNormals.Robe : SoftNormals.Skin).ToArray());
+            var (fu, fu2) = Filets.De(weld);
             foreach (var g in Enumerable.Range(0, weld.T.Count).GroupBy(t => (key: owners[weld.Tag(weld.T[t].src)].key, weld.Src[weld.T[t].src].flat)))
             {
                 var tri = g.ToArray();
@@ -378,6 +382,7 @@ public class LivingSkin
                     Key = g.Key.key, Kind = g.Key.flat ? SoftNormals.Matter.Robe : SoftNormals.Matter.Peau, Mat = _c.SkinMaterial, P = vert.Select(v => weld.P[v]).ToArray(),
                     C = g.Key.flat ? tri.SelectMany(t => Enumerable.Repeat(weld.Src[weld.T[t].src].color, 3)).ToArray() : vert.Select(v => weld.C[v]).ToArray(),
                     N = tri.SelectMany(t => new[] { nrm[3 * t], nrm[3 * t + 1], nrm[3 * t + 2] }).ToArray(), Mix = mix, Vert = vert,
+                    U = tri.SelectMany(t => new[] { fu[3 * t], fu[3 * t + 1], fu[3 * t + 2] }).ToArray(), U2 = tri.SelectMany(t => new[] { fu2[3 * t], fu2[3 * t + 1], fu2[3 * t + 2] }).ToArray(),
                 });
             }
             Plant(tufts, weld, mix, owners);
@@ -400,6 +405,8 @@ public class LivingSkin
             arr[(int)Godot.Mesh.ArrayType.Vertex] = grp.SelectMany(p => p.P).ToArray();
             arr[(int)Godot.Mesh.ArrayType.Normal] = grp.SelectMany(p => p.N).ToArray();
             arr[(int)Godot.Mesh.ArrayType.Color] = grp.SelectMany(p => p.C).ToArray();
+            arr[(int)Godot.Mesh.ArrayType.TexUV] = grp.SelectMany(p => p.U ?? new Vector2[p.P.Length]).ToArray();
+            arr[(int)Godot.Mesh.ArrayType.TexUV2] = grp.SelectMany(p => p.U2 ?? new Vector2[p.P.Length]).ToArray();
             arr[(int)Godot.Mesh.ArrayType.Bones] = grp.SelectMany(p => p.OB).ToArray();
             arr[(int)Godot.Mesh.ArrayType.Weights] = grp.SelectMany(p => p.OW).ToArray();
             arr[(int)Godot.Mesh.ArrayType.Custom0] = grp.SelectMany(p => p.OP).ToArray();
