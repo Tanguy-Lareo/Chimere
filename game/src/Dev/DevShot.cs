@@ -22,6 +22,7 @@ public partial class DevShot : Node3D
     bool _turn, _noBlend;
     string[] _vues = { "trois", "profil", "tete" };
     float[] _pose, _cam3, _camT;  // mode modele : avance des pieds ; caméras « trois » et « tete » (azimut, élévation, y avant, z haut, hauteur cadrée)
+    bool _plie;      // mode modele : ailes repliées, comme à terre
     float _marche, _regard, _cadre = 1f;   // mode modele : vitesse (m/s) et cadrage plus large (> 1)
     float _flotte;   // mode modele, marins : en pleine eau (ni sol, ni queue relevée), vues de contrôle élargies d'autant
     float[] _nageoires;   // mode modele : rotation des pièces « avant », en degrés
@@ -76,6 +77,7 @@ public partial class DevShot : Node3D
             if (a.StartsWith("--nageoires=")) _nageoires = a[12..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--tete=")) _camT = a[7..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--flotte=")) _flotte = a[9..].ToFloat();
+            if (a == "--plie") _plie = true;
             if (a.StartsWith("--regard=")) _regard = a[9..].ToFloat();   // degrés, + = vers la gauche de l'animal
             if (a.StartsWith("--marche=")) _marche = a[9..].ToFloat();
             if (a.StartsWith("--cadre=")) _cadre = a[8..].ToFloat();
@@ -161,6 +163,7 @@ public partial class DevShot : Node3D
             int row = i / perRow, col = i % perRow;
             c.Position = new Vector3((col - (perRow - 1) / 2f) * -spacing, 0, row * -5f);
             if (_pose != null) c.Walker.Poser(_pose);
+            if (_plie) c.Walker.RangeAiles();
             c.Walker.Regard = Mathf.DegToRad(_regard);
             if (bumpy) c.Walker.GroundProbe = p => Bumps(p.X, p.Z);
             // En pleine eau : ailes posées et nage, sinon figée dans sa forme modelée (un marin garde alors la queue de l'artwork).

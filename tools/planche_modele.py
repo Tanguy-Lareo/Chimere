@@ -67,6 +67,7 @@ ANIMAUX = {
     "hippocampe": dict(art=13, corps=(1270, 473, 1600, 937), tete=(1420, 480, 1590, 680), trois=(-68, 2, 0.083, 0.212, 1.299), tete_cam=(-68, 2, 0.253, 0.560, 0.560), flotte=1.3),
     "raie": dict(art=13, corps=(3, 473, 555, 937), tete=(330, 630, 540, 810), trois=(-50, 0, -0.155, 0.222, 1.198), tete_cam=(-50, 0, 0.385, 0.140, 0.465),
                  flotte=1.6, nageoires=(0, 0, 11.5)),
+    "toucan": dict(art=12, corps=(560, 473, 1112, 938), tete=(767, 480, 1087, 680), trois=(-62, 3, 0.034, 0.269, 0.80), tete_cam=(-62, 3, 0.206, 0.486, 0.345), plie=1),
 }
 VUES = ["trois", "tete", "profil", "face", "dos"]
 
@@ -84,6 +85,8 @@ def rendre(nom, a, dos, blender):
             cmd.append("--%s=%s" % (opt, ",".join(str(x) for x in a[cle])))
     if a.get("flotte"):
         cmd.append("--flotte=%s" % a["flotte"])
+    if a.get("plie"):
+        cmd.append("--plie")
     if a.get("regard"):
         cmd.append("--regard=%s" % a["regard"])
     if a.get("nageoires"):

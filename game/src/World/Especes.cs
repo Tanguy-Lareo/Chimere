@@ -62,6 +62,7 @@ public static class Especes
         ["effraie"] = new[] { Zone.Bosquet, Zone.Prairie, Zone.Cristal },
         ["roussette"] = new[] { Zone.Jungle, Zone.Champignons, Zone.Foudre },
         ["raie"] = new[] { Zone.Mer }, ["hippocampe"] = new[] { Zone.Mer }, ["orque"] = new[] { Zone.Mer }, ["tortue"] = new[] { Zone.Mer },
+        ["toucan"] = new[] { Zone.Jungle, Zone.Lagon },
     };
     static readonly string[] Cornes = { "corne_belier", "corne_bois", "corne_bouc", "corne_rhino", "corne_spirale", "corne_taureau" };
 
