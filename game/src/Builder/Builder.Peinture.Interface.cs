@@ -57,7 +57,8 @@ public partial class Builder
         _piecesContenu = pieces; tout.AddChild(pieces); BuildPeinture(tout); RefreshHistoire();
     }
 
-    static bool _finOuvert;
+    /// <summary>Réglages fins dépliés.</summary>
+    public static bool FinOuvert;
 
     /// <summary>Réglages repliés qui ne sont plus ceux de départ : on les voit sans ouvrir.</summary>
     string Ecarts()
@@ -97,9 +98,9 @@ public partial class Builder
         void Mat(string nom, Matieres m, string aide) => Puce(ou, nom, aide, () => (_matieres & m) != 0, () => { if ((_matieres ^ m) != 0) _matieres ^= m; });
         Mat("Chair", Matieres.Chair, "Peau, pelage court, écailles du corps"); Mat("Poil", Matieres.Poil, "Mèches, crinières, plumes"); Mat("Corne", Matieres.Corne, "Cornes, griffes, sabots, dents");
 
-        var plis = Ui.Bouton_("", 12); Serre(plis, 7, 4); plis.Alignment = HorizontalAlignment.Left; plis.ClipText = true; plis.TooltipText = "Force, bord, côtés, matières et effets"; plis.Pressed += () => { _finOuvert = !_finOuvert; RefreshPeinture(); };
+        var plis = Ui.Bouton_("", 12); Serre(plis, 7, 4); plis.Alignment = HorizontalAlignment.Left; plis.ClipText = true; plis.TooltipText = "Force, bord, côtés, matières et effets"; plis.Pressed += () => { FinOuvert = !FinOuvert; RefreshPeinture(); };
         box.AddChild(plis); box.AddChild(fin); var effets = Rangee(3); fin.AddChild(effets);
-        _rafraichit.Add(() => { fin.Visible = _finOuvert; finBrosse.Visible = OutilChoisi is Outil.Pinceau or Outil.Gomme; finCible.Visible = !finBrosse.Visible; plis.Text = (_finOuvert ? "▾  " : "▸  ") + "Plus de réglages" + (_finOuvert ? "" : Ecarts()); });
+        _rafraichit.Add(() => { fin.Visible = FinOuvert; finBrosse.Visible = OutilChoisi is Outil.Pinceau or Outil.Gomme; finCible.Visible = !finBrosse.Visible; plis.Text = (FinOuvert ? "▾  " : "▸  ") + "Plus de réglages" + (FinOuvert ? "" : Ecarts()); });
         foreach (var (e, nom, aide) in new[] { (Effet.Mat, "Mat", "Pigment ordinaire"), (Effet.Luisant, "Luisant", "Gras, humide : accroche la lumière"), (Effet.Lueur, "Lueur", "Braise ou phosphorescence"), (Effet.Usure, "Usé", "Pigment écaillé, la robe reparaît"), (Effet.Cicatrice, "Cicatrice", "Trait pâle bordé de sombre, au pinceau") })
         { var b = Puce(effets, nom, aide, () => _effet == e, () => _effet = e, 11); if (e == Effet.Cicatrice) _rafraichit.Add(() => b.Visible = OutilChoisi == Outil.Pinceau); }
         _blocBordEtc = effets;
