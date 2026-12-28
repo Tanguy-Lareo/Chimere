@@ -87,6 +87,7 @@ public partial class Ambiance : Node3D
         ile.Poids(p.X, p.Z, _poids);
         var but = new Climat();
         for (int i = 0; i < Biomes.Nb; i++) but.Ajoute(ile.ClimatDe(i), _poids[i]);
+        but.Densite = ile.Brume(p.X, p.Z, but.Densite);
         if (Ombre > 0.001f) but = Climat.Fondu(but, Eclipse(but), Ombre);
         if (!_pose || net) { _climat = but; _tCiel = 0; _pose = true; }
         else _climat = Climat.Fondu(_climat, but, 1f - Mathf.Exp(-0.9f * dt));

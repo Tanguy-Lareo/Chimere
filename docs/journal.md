@@ -454,3 +454,23 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Mesas** : plus jamais sur une pente, où elles laissaient un creux sans issue.
 
 ![](captures/76-allegement.jpg)
+
+## 31. Merveilles naturelles
+
+Demande : parmi les lieux à voir, « inventer des formations naturelles comme le grand canyon, des cascades ou autre ».
+
+- **Sept merveilles**, sculptées dans le relief de la planète puis habillées de maillages (`Merveilles.cs`, `MerveillesFormes.cs`) :
+  - **Grand canyon** : une gorge de 300 à 400 m, parois à strates et vires, rivière au fond, deux rampes, un pont naturel.
+  - **Grande cascade** : trois sauts dans un cirque, bassin, et une galerie à sec derrière le rideau.
+  - **Champ de geysers** : tertre de vasques en gradins, sources colorées, jets qui partent à leur heure.
+  - **Caldeira** : couronne de basalte, lac, îlot qui fume ; une rampe et une brèche.
+  - **Forêt de pitons** : une vingtaine de colonnes dans la brume, dont une se gravit et mène à un pont.
+  - **Gouffre bleu** : un puits de 34 m, rampe en colimaçon, ruisseau qui s'y jette, racines pendantes.
+  - **Arches** : grande arche, arche double, deux buttes reliées par un pont.
+- Ce sont des lieux comme les autres : nom, récit, découverte, carte. De 2 ou 3 sur une petite planète à 12 sur une grande.
+- Loin du départ, des autres lieux, de la lave et des bassins ; ni arbre ni nid sur les parois ou au-dessus du vide.
+- `--recette` contrôle les raccords, le coût, et qu'on peut ressortir de partout. `--essai --merveilles` refait chaque
+  promenade à pied. Captures : `--seul=merveille-canyon-fond` ; `--eruption` force les jets.
+- **Reste** : fluidité non mesurée sur une vraie carte graphique ; aucun son ; ni basalte en orgues ni glacier.
+
+![](captures/21-merveilles.jpg)

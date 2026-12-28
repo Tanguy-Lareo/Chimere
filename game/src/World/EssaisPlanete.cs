@@ -29,7 +29,8 @@ public class EssaisPlanete
         Controle("posé au départ", _m.Joueur.Aquatique ? _m.Joueur.ProfondeurEau > 1f : Mathf.Abs(h0) < 0.35f && j.ProfondeurEau < 0.1f, $"écart {h0:0.00} m");
 
         bool vie = OS.GetCmdlineUserArgs().Contains("--vie");
-        if (vie) await Vie(); else { if (_m.Sauvages != null) _m.Sauvages.Actives = false; 
+        if (OS.GetCmdlineUserArgs().Contains("--merveilles")) { if (_m.Sauvages != null) _m.Sauvages.Actives = false; await new EssaisMerveilles(_m, Controle, Images).Lance(); }
+        else if (vie) await Vie(); else { if (_m.Sauvages != null) _m.Sauvages.Actives = false; 
             // Un volet à la fois pour qui est pressé : --volet=sols|dangers|balade|vol|faune.
             string volet = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--volet="))?[8..]; bool V(string n) => volet == null || volet == n;
             if (V("sols")) { await Sols(); await Aretes(); }
@@ -58,6 +59,8 @@ public class EssaisPlanete
             for (int i = 0; i < 24; i++)
             {
                 float a = i * 2.4f, l = 4 + 9 * Mathf.Sqrt(i), x = Mathf.Cos(a) * l, z = Mathf.Sin(a) * l, h = g.HeightAt(x, z);
+                // Sur la paroi d'une merveille, l'altitude annoncée n'est qu'approchée : c'est la recette des merveilles qui la contrôle.
+                if (h - p.Altitude(g.Ici(new Vector3(x, h, z))) > 0.05f) continue;
                 var r = PhysicsRayQueryParameters3D.Create(new Vector3(x, h + 0.6f, z), new Vector3(x, h - 3f, z), 1); var t = e.IntersectRay(r); n++;
                 if (t.Count == 0) { trous++; continue; }
                 // Un rocher ou un lieu posé là n'est pas une erreur du sol.

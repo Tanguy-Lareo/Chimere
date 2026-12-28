@@ -83,10 +83,10 @@ public partial class Sauvages : Node3D
             d = (d * p.Rayon + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * l).Normalized();
             float alt = p.Hauteur(d);
             // Au large, les bêtes marines.
-            if (alt < -3.5f && d.DistanceTo(_g.Arrivee) * p.Rayon > 45f && Especes.Where(e => e.Pays == Zone.Mer).ToList() is { Count: > 0 } mer)
+            if (alt < -3.5f && !p.Merveilles.Pres(d, 5f) && d.DistanceTo(_g.Arrivee) * p.Rayon > 45f && Especes.Where(e => e.Pays == Zone.Mer).ToList() is { Count: > 0 } mer)
             { var m = mer[graine % mer.Count]; if (tir < (m.Regime == Regime.Carnivore ? 0.28 : 0.6)) Nids.Add(new Nid { Id = Nids.Count, Dir = d, E = m, Effectif = m.Min + graine / 7 % (m.Max - m.Min + 1) }); continue; }
             if (alt < 1f || alt > 26f || d.DistanceTo(_g.Arrivee) * p.Rayon < 55f) continue;
-            if (p.Lieux.Any(q => q.Dir.DistanceTo(d) * p.Rayon < q.Emprise + 12f)) continue;
+            if (p.Lieux.Any(q => q.Merveille != null ? !Merveilles.Nid(q.Merveille, d) : q.Dir.DistanceTo(d) * p.Rayon < q.Emprise + 12f)) continue;
             p.Poids(d, w, out _); int z = 0; for (int j = 1; j < w.Length; j++) if (w[j] > w[z]) z = j;
             var ici = Especes.Where(e => (int)e.Pays == z).ToList(); if (ici.Count == 0) continue;
             // Une chaîne alimentaire tient avec bien plus de mangés que de mangeurs.
