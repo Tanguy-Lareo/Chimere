@@ -474,3 +474,22 @@ Demande : parmi les lieux à voir, « inventer des formations naturelles comme l
 - **Reste** : fluidité non mesurée sur une vraie carte graphique ; aucun son ; ni basalte en orgues ni glacier.
 
 ![](captures/21-merveilles.jpg)
+
+## 32. Casoar, alien blindé
+
+- **Alien blindé** d'après la planche 15 : six pattes, trois rangs de tuiles. Sa carapace se greffe tuile par tuile sur n'importe quel corps.
+- **Casoar** d'après la planche 16. Il ne vole pas.
+- **Coup de patte** : les échassiers frappent du pied. Le serpentaire l'abat, le casoar rue vers l'avant. Le geste vient avec les pattes, greffées comprises.
+- **Poulpe à terre** : il rampe à 1 m/s et sèche deux fois moins vite qu'un poisson ; il peut rejoindre l'eau.
+
+![](captures/73-blinde.jpg)
+![](captures/65-casoar.jpg)
+![](captures/79-blinde-casoar-melanges.jpg)
+
+## 33. Le veilleur
+
+- **Deuxième alien quadrupède** de la planche 15. Au repos, un masque d'os clos et six pédoncules qui guettent. À l'attaque, la collerette s'ouvre en couronne de lames rouges et le masque s'écarte sur la gueule.
+- **Volets** : une pièce peut contenir des parties qui s'ouvrent (`Volet`, `Ferme`, `Ouvert`), réutilisables pour d'autres bêtes.
+- **Blindé** : pattes plus épaisses, et une voix à lui, avec ses tuiles qui claquent.
+
+![](captures/77-veilleur.jpg)
