@@ -57,7 +57,16 @@ public partial class Sauvages : Node3D
         _m = m; _g = m.Globe; _j = m.Joueur; Especes.AddRange(World.Especes.Genere(_g.P.Param));
         _regimeJoueur = _j.Bete != null ? Combat.Regime(_j.Bete.Stats) : Regime.Herbivore;
         _matNid = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/solide.gdshader") };
-        PoseNids();
+        PoseNids(); _g.Rejoints += Quitte; Avance(5);
+    }
+
+    /// <summary>Le joueur est ailleurs d'un coup (renaissance) : les bêtes de là-bas y restent, les alliées le retrouvent.</summary>
+    void Quitte()
+    {
+        foreach (var b in Betes.ToList())
+            if (b.Allie && b.Vivante) { b.Pos = new Vector3(R(-3f, 3f), 0, R(3f, 5f)); b.Pos.Y = _g.HeightAt(b.Pos.X, b.Pos.Z); b.Etat = Etat.Suit; b.Bete = null; var saut = new Transform3D(Basis.Identity, b.Pos - b.C.GlobalPosition); b.C.GlobalPosition = b.Pos; b.C.Walker.Rebase(saut); }
+            else Retire(b);
+        _cibleJoueur = null; _tNids = 0; _tNaissance = 0; Age = 0;
     }
 
     /// <summary>Nids répartis sur toute la planète, à terre, loin les uns des autres et de l'arrivée.</summary>
@@ -94,7 +103,7 @@ public partial class Sauvages : Node3D
 
     void SuitNids(float dt)
     {
-        _tNids -= dt; _tNaissance -= dt; var haut = _g.Ici(_j.GlobalPosition);
+        Recolte(Presse); _tNids -= dt; _tNaissance -= dt; var haut = _g.Ici(_j.GlobalPosition);
         if (_tNids <= 0)
         {
             _tNids = 0.5f;
@@ -114,19 +123,85 @@ public partial class Sauvages : Node3D
         if (_tNaissance > 0 || Betes.Count >= MaxBetes) return;
         var nid = Nids.Where(n => n.Noeud != null && n.Membres.Count < n.Effectif - n.Morts).Select(n => (n, d: n.Dir.DistanceTo(haut) * _g.P.Rayon)).Where(x => x.d < Naissance && (x.d > 38f || Age < 2f)).OrderBy(x => x.d).Select(x => x.n).FirstOrDefault();
         if (nid == null) { _tNaissance = 0.4f; return; }
+        // Assembler une bête prend plusieurs images : cela se fait à côté, elle naît quand elle est prête.
+        if (!EnReserve(nid.E)) { if (_tache == null) Prepare(nid.E); _tNaissance = 0.05f; return; }
         Nait(nid, null); _tNaissance = 0.25f;
     }
     float Age;
 
+    System.Threading.Tasks.Task _tache; Creature _chantier; Espece _prepare; public float PireNaissance { get; private set; } public int Naissances { get; private set; }
+
+    /// <summary>Essais en temps accéléré : on attend chaque bête au lieu de jouer sans elle.</summary>
+    public bool Presse;
+
+    bool EnReserve(Espece e) => _reserve.TryGetValue(e.Id, out var t) && t.Count > 0;
+
+    /// <summary>
+    /// Met une bête en chantier. Tout ce qui parle au moteur se fait ici, sur le fil du jeu, une étape par image ; les
+    /// calculs purs, de loin les plus longs, partent en tâche de fond, et une seule fois par espèce.
+    /// </summary>
+    void Prepare(Espece e)
+    {
+        ulong t0 = Time.GetTicksUsec(); _prepare = e; _unie = false;
+        _chantier = CreatureAssembler.Build(e.Plan, peau: Peau(e), differe: true);
+        if (_chantier.Living.ACalculer) _tache = System.Threading.Tasks.Task.Run(_chantier.Living.Trie);
+        else Range(_chantier);
+        Mesure(t0, "pièces");
+    }
+    bool _unie;
+
+    /// <summary>
+    /// Pendant le chargement, assemble une bête de chacune des espèces voisines : l'union des volumes, que seul le fil
+    /// du jeu peut demander au moteur, ne coupera pas la première promenade.
+    /// </summary>
+    void Avance(int especes)
+    {
+        foreach (var e in Nids.OrderBy(n => n.Dir.DistanceTo(_g.Arrivee)).Select(n => n.E).Distinct().Take(especes)) { Prepare(e); Recolte(true); }
+        PireNaissance = PireUnion = 0; PireEtape = "";
+    }
+
+    static string Peau(Espece e) => $"{e.Id}/{e.Nom}";
+/// <summary>Plus long arrêt du fil du jeu pour une naissance (ms), et l'étape en cause.</summary>
+    public string PireEtape { get; private set; } = ""; public float PireUnion { get; private set; }
+    void Mesure(ulong t0, string etape) { float ms = (Time.GetTicksUsec() - t0) / 1000f; if (etape == "union") PireUnion = Mathf.Max(PireUnion, ms); else if (ms > PireNaissance) { PireNaissance = ms; PireEtape = etape; } }
+
+    void Range(Creature c)
+    {
+        if (!_reserve.TryGetValue(_prepare.Id, out var tas)) _reserve[_prepare.Id] = tas = new();
+        tas.Push((c, Habille(c))); _chantier = null;
+    }
+
+    /// <summary>Fait avancer la bête en chantier d'une étape si le calcul en cours est fini. « attends » : jusqu'au bout.</summary>
+    void Recolte(bool attends)
+    {
+        while (_tache != null && (attends || _tache.IsCompleted))
+        {
+            try { _tache.Wait(); } catch (AggregateException x) { GD.PushError($"bête non assemblée ({_prepare.Nom}) : {x.InnerException}"); _tache = null; _chantier.QueueFree(); _chantier = null; return; }
+            ulong t0 = Time.GetTicksUsec(); var peau = _chantier.Living;
+            if (!_unie) { _unie = true; peau.Unit(); _tache = System.Threading.Tasks.Task.Run(peau.Soude); Mesure(t0, "union"); }
+            else { _tache = null; Range(CreatureAssembler.Acheve(_chantier)); Mesure(t0, "peau"); }
+            if (!attends) return;
+        }
+    }
+
+    public override void _ExitTree() { Recolte(true); foreach (var t in _reserve.Values) foreach (var (c, _) in t) if (c.GetParent() == null) c.QueueFree(); LivingSkin.VidePeaux(); }
+
+    AnimatableBody3D Habille(Creature c)
+    {
+        c.Walker.GroundProbe = p => _g.HeightAt(p.X, p.Z); c.TopLevel = true;
+        var k = new AnimatableBody3D { CollisionLayer = 4, CollisionMask = 0, SyncToPhysics = false, TopLevel = true }; float ry = Mathf.Clamp(Mathf.Max(c.BodyWidth * 0.5f, c.BodyLength * 0.16f), 0.2f, 0.8f), h = Mathf.Max(ry * 2.05f, c.StandHeight + ry * 0.5f);
+        k.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = ry, Height = h }, Position = new Vector3(0, h * 0.5f, 0) }); c.AddChild(k);
+        return k;
+    }
+
     public Sauvage Nait(Nid n, Vector3? ou)
     {
-        var e = n.E; Creature c; AnimatableBody3D k;
+        var e = n.E; Creature c; AnimatableBody3D k; ulong t0 = Time.GetTicksUsec(); Naissances++;
+        if (!EnReserve(e)) Recolte(true);
         if (_reserve.TryGetValue(e.Id, out var tas) && tas.Count > 0) (c, k) = tas.Pop();
         else
         {
-            c = CreatureAssembler.Build(e.Plan); c.Walker.GroundProbe = p => _g.HeightAt(p.X, p.Z); c.TopLevel = true;
-            k = new AnimatableBody3D { CollisionLayer = 4, CollisionMask = 0, SyncToPhysics = false, TopLevel = true }; float ry = Mathf.Clamp(Mathf.Max(c.BodyWidth * 0.5f, c.BodyLength * 0.16f), 0.2f, 0.8f), h = Mathf.Max(ry * 2.05f, c.StandHeight + ry * 0.5f);
-            k.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = ry, Height = h }, Position = new Vector3(0, h * 0.5f, 0) }); c.AddChild(k);
+            c = CreatureAssembler.Build(e.Plan, peau: Peau(e)); k = Habille(c);
         }
         var s = new Sauvage { E = e, Nid = n, C = c, Corps = k, Vie = e.Vie, Faim = R(0.1f, 0.75f), Cap = R(0, Mathf.Tau), Rayon = Mathf.Clamp(c.BodyLength * 0.32f, 0.3f, 1.2f), Viande = Mathf.Clamp(Mathf.RoundToInt(e.Poids / 55f), 2, 6), T = R(0.5f, 3f) };
         var centre = Place(n); s.Pos = ou ?? centre;
@@ -136,7 +211,7 @@ public partial class Sauvages : Node3D
         if (c.GetParent() == null) AddChild(c);
         c.Transform = new Transform3D(new Basis(Vector3.Up, s.Cap), s.Pos);
         _coups[c.Walker] = s; if (_branches.Add(c.Walker)) { var w = c.Walker; w.StrikeLands += () => { if (_coups.TryGetValue(w, out var q)) Porte(q); }; }
-        n.Membres.Add(s); Betes.Add(s);
+        n.Membres.Add(s); Betes.Add(s); if (ou == null) Mesure(t0, "arrivée");
         return s;
     }
     readonly Dictionary<ProceduralWalker, Sauvage> _coups = new(); readonly HashSet<ProceduralWalker> _branches = new();
@@ -449,8 +524,9 @@ public partial class Sauvages : Node3D
     /// <summary>Cri d'appel du joueur : les bêtes calmes à portée répondent et s'habituent à lui. Rend l'espèce touchée.</summary>
     public Espece Appelle(float portee, float force)
     {
-        Espece touchee = null;
-        foreach (var s in Betes.Where(s => s.Libre && Plat(s.Pos, _j.GlobalPosition) < portee).OrderBy(s => Plat(s.Pos, _j.GlobalPosition)))
+        Espece touchee = null; bool pleine = Betes.Count(b => b.Allie && b.Vivante) >= MaxAllies;
+        // Meute au complet : l'appel va d'abord à ceux qui ne sont pas encore des amis.
+        foreach (var s in Betes.Where(s => s.Libre && Plat(s.Pos, _j.GlobalPosition) < portee).OrderBy(s => pleine && Lien(s.E) >= 1f).ThenBy(s => Plat(s.Pos, _j.GlobalPosition)))
         {
             if (s.Etat is Etat.Attaque or Etat.Fuit or Etat.Traque) continue;
             if (touchee != null && s.E != touchee) continue;

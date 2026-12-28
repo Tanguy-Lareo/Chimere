@@ -95,7 +95,9 @@ public class LivingSkin
     // ------------------------------------------------------------------ construction
 
     /// <param name="draw">false : squelette seul, les pièces restent dessinées telles quelles.</param>
-    public LivingSkin(Creature c, bool draw)
+    /// <param name="peau">Clé de peau partagée entre créatures identiques (bêtes d'une même espèce) ; nulle : peau propre.</param>
+    /// <param name="differe">Laisse la soudure à faire : Trie, Unit, Soude puis Finit. Unit et Finit appellent le moteur, donc sur le fil du jeu seulement.</param>
+    public LivingSkin(Creature c, bool draw, string peau = null, bool differe = false)
     {
         _c = c;
         for (int i = 0; i < Spine; i++) _spine[i] = Transform3D.Identity;
@@ -185,7 +187,28 @@ public class LivingSkin
             if (g.Rigid && mix.N == 1) continue;
             _riders.Add(new Rider { Node = mount, Bind = bind, Host = host, HostBind = Rel(host), Mix = Enumerable.Range(0, mix.N).Select(i => (mix.I[i], mix.W[i])).ToArray() });
         }
-        if (draw) BuildMesh();
+        if (!draw) return;
+        if (peau != null && _peaux.TryGetValue(peau, out var deja)) { Partage(deja); return; }
+        _cle = peau; Lis();
+        if (differe) return;
+        Trie(); Unit(); Soude(); Finit();
+    }
+    string _cle;
+    /// <summary>Vrai tant que la peau n'a pas été soudée (assemblage différé).</summary>
+    public bool ACalculer => _lus != null;
+
+    /// <summary>Peau déjà soudée d'une créature identique : la souder prend l'essentiel du temps d'assemblage.</summary>
+    record Peau(Mesh Maillage, Skin Os, (string key, bool hard)[] Surfaces, bool Soudee, Material Chair);
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Peau> _peaux = new();
+    /// <summary>Oublie les peaux partagées (changement de monde).</summary>
+    public static void VidePeaux() => _peaux.Clear();
+
+    void Partage(Peau q)
+    {
+        foreach (var piece in _c.Parts.Values) foreach (var m in SeamFuser.OwnMeshes(piece)) if (GroupOf(m) != null) m.Layers = 0;
+        Surfaces.AddRange(q.Surfaces); Welded = q.Soudee; Montre(q.Maillage, q.Os);
+        // Chaque bête garde sa propre matière : elle seule se mouille ou rougit.
+        for (int i = 0; i < Surfaces.Count; i++) if (q.Maillage.SurfaceGetMaterial(i) == q.Chair) Mesh.SetSurfaceOverrideMaterial(i, _c.SkinMaterial);
     }
 
     static bool IsUnder(Node n, Node piece)
@@ -306,61 +329,87 @@ public class LivingSkin
         return Enumerable.Range(0, first.Length).GroupBy(t => Find(first[t])).Select(g => g.ToArray()).ToList();
     }
 
-    void BuildMesh()
+    /// <summary>Surface d'une pièce, lue chez le moteur avant le calcul.</summary>
+    record Lue(string Key, Group G, Material Mat, SoftNormals.Matter Kind, bool Posee, Vector3[] P, Color[] C);
+    /// <summary>Surface calculée, prête à être confiée au moteur.</summary>
+    record Tissu((string key, bool hard) Cle, Material Mat, Vector3[] P, Vector3[] N, Color[] C, int[] OB, float[] OW, float[] OP, float[] OF);
+    List<Lue> _lus; List<Tissu> _tissus;
+    Vector3 _hinge, _fore; bool _gueule;
+
+    /// <summary>Premier temps, sur le fil du jeu : lit les maillages et les repères des pièces.</summary>
+    void Lis()
     {
-        var shells = new List<SkinWelder.Shell>(); var owners = new List<(string key, Group g)>();
-        var parts = new List<Part>(); var tufts = new List<Part>();
+        _lus = new();
         foreach (var (key, piece) in _c.Parts)
             foreach (var m in SeamFuser.OwnMeshes(piece).ToList())
             {
                 if (GroupOf(m) is not { } g) continue;
                 var xf = Rel(m);
-                bool detail = Slots.IsDetail(key.EndsWith("_R") ? key[..^2] : key), mouth = key == Slots.Bouche;
+                bool posee = Slots.IsDetail(key.EndsWith("_R") ? key[..^2] : key) || key == Slots.Bouche;
                 for (int s = 0; s < m.Mesh.GetSurfaceCount(); s++)
                 {
                     var mat = m.GetSurfaceOverrideMaterial(s);
-                    bool hard = mat != _c.SkinMaterial;
-                    var kind = hard ? SoftNormals.Matter.Hard : SoftNormals.MatterOf(m.Mesh, s);
+                    var kind = mat != _c.SkinMaterial ? SoftNormals.Matter.Hard : SoftNormals.MatterOf(m.Mesh, s);
                     var (p, c) = Soup(m.Mesh.SurfaceGetArrays(s), xf);
-                    if (p.Length == 0) continue;
-                    var rest = new Part { Key = key, G = g, Mat = mat, Kind = kind, P = p, C = c };
-                    if (kind == SoftNormals.Matter.Poil) { tufts.Add(rest); continue; }
-                    if (!hard && !detail && !mouth)
-                    {
-                        // Les volumes de chair sont soudés ; mèches et écailles restent posées dessus.
-                        var bits = Pieces(p);
-                        float Area(int[] b) => b.Sum(t => (p[3 * t + 1] - p[3 * t]).Cross(p[3 * t + 2] - p[3 * t]).Length());
-                        float most = bits.Max(Area);
-                        var loose = new List<int>();
-                        foreach (var b in bits)
-                        {
-                            float area = Area(b);
-                            bool flesh = key == Slots.Dos ? bits.Count == 1 : area == most || (key is Slots.Cou or Slots.Tete && area > 0.03f * most && b.Average(t => c[3 * t].A) > 0.25f);
-                            if (!flesh) { loose.AddRange(b); continue; }
-                            var sp = b.SelectMany(t => new[] { p[3 * t], p[3 * t + 1], p[3 * t + 2] }).ToArray();
-                            float e = 0; for (int i = 0; i < sp.Length; i += 3) e += sp[i].DistanceTo(sp[i + 1]);
-                            shells.Add(new SkinWelder.Shell { P = sp, C = b.SelectMany(t => new[] { c[3 * t], c[3 * t + 1], c[3 * t + 2] }).ToArray(), Tag = owners.Count, Edge = e / (sp.Length / 3), Flat = kind == SoftNormals.Matter.Robe });
-                            owners.Add((key, g));
-                        }
-                        if (loose.Count == 0) continue;
-                        rest.P = loose.SelectMany(t => new[] { p[3 * t], p[3 * t + 1], p[3 * t + 2] }).ToArray();
-                        rest.C = loose.SelectMany(t => new[] { c[3 * t], c[3 * t + 1], c[3 * t + 2] }).ToArray();
-                    }
-                    parts.Add(rest);
+                    if (p.Length > 0) _lus.Add(new Lue(key, g, mat, kind, posee, p, c));
                 }
                 m.Layers = 0;   // reste là pour la sélection et les mesures, mais n'est plus dessiné
             }
+        _gueule = _c.Jaw != null && _c.Head != null;
+        if (_gueule) { _hinge = Rel(_c.Jaw).Origin; _fore = Rel(_c.Head).Basis.Z.Normalized(); }
+    }
 
-        Vector3 hinge = _c.Jaw != null ? Rel(_c.Jaw).Origin : default, fore = _c.Head != null ? Rel(_c.Head).Basis.Z.Normalized() : default;
-        var weld = SkinWelder.Weld(shells, (a, b) =>
+    List<SkinWelder.Shell> _volumes; List<(string key, Group g)> _maitres; List<Part> _parts, _meches; List<(Vector3[] p, int shell, int tri)> _union;
+
+    /// <summary>Deuxième temps : sépare les volumes de chair de ce qui est posé dessus. Calcul pur, possible sur un autre fil.</summary>
+    public void Trie()
+    {
+        var shells = _volumes = new(); var owners = _maitres = new(); var parts = _parts = new(); var tufts = _meches = new();
+        foreach (var (key, g, mat, kind, posee, p, c) in _lus)
+        {
+            var rest = new Part { Key = key, G = g, Mat = mat, Kind = kind, P = p, C = c };
+            if (kind == SoftNormals.Matter.Poil) { tufts.Add(rest); continue; }
+            if (kind != SoftNormals.Matter.Hard && !posee)
+            {
+                // Les volumes de chair sont soudés ; mèches et écailles restent posées dessus.
+                var bits = Pieces(p);
+                float Area(int[] b) => b.Sum(t => (p[3 * t + 1] - p[3 * t]).Cross(p[3 * t + 2] - p[3 * t]).Length());
+                float most = bits.Max(Area);
+                var loose = new List<int>();
+                foreach (var b in bits)
+                {
+                    float area = Area(b);
+                    bool flesh = key == Slots.Dos ? bits.Count == 1 : area == most || (key is Slots.Cou or Slots.Tete && area > 0.03f * most && b.Average(t => c[3 * t].A) > 0.25f);
+                    if (!flesh) { loose.AddRange(b); continue; }
+                    var sp = b.SelectMany(t => new[] { p[3 * t], p[3 * t + 1], p[3 * t + 2] }).ToArray();
+                    float e = 0; for (int i = 0; i < sp.Length; i += 3) e += sp[i].DistanceTo(sp[i + 1]);
+                    shells.Add(new SkinWelder.Shell { P = sp, C = b.SelectMany(t => new[] { c[3 * t], c[3 * t + 1], c[3 * t + 2] }).ToArray(), Tag = owners.Count, Edge = e / (sp.Length / 3), Flat = kind == SoftNormals.Matter.Robe });
+                    owners.Add((key, g));
+                }
+                if (loose.Count == 0) continue;
+                rest.P = loose.SelectMany(t => new[] { p[3 * t], p[3 * t + 1], p[3 * t + 2] }).ToArray();
+                rest.C = loose.SelectMany(t => new[] { c[3 * t], c[3 * t + 1], c[3 * t + 2] }).ToArray();
+            }
+            parts.Add(rest);
+        }
+    }
+
+    /// <summary>Troisième temps, sur le fil du jeu : union exacte des volumes, faite par le moteur.</summary>
+    public void Unit() => _union = SkinWelder.Union(_volumes);
+
+    /// <summary>Quatrième temps, le plus long : arrondit les jonctions, plante le poil, répartit les os. Calcul pur, possible sur un autre fil.</summary>
+    public void Soude()
+    {
+        var shells = _volumes; var owners = _maitres; var parts = _parts; var tufts = _meches;
+        var weld = SkinWelder.Weld(shells, _union, (a, b) =>
         {
             float r = Fillet(owners[a].g, owners[b].g);
             // Cheville : congé court, sinon il avale les doigts.
             return IsFoot(owners[a].key) || IsFoot(owners[b].key) ? Mathf.Min(r, 0.035f) : r;
-        }, _c.Jaw == null || _c.Head == null ? null : (a, p) =>
+        }, !_gueule ? null : (a, p) =>
         {
             // Le congé du cou ne remonte pas dans la gueule : il décollerait les lèvres.
-            return owners[a].key == Slots.Tete && (p - hinge).Dot(fore) > -0.01f;
+            return owners[a].key == Slots.Tete && (p - _hinge).Dot(_fore) > -0.01f;
         });
         Welded = weld != null;
         if (weld != null)
@@ -388,33 +437,44 @@ public class LivingSkin
             Plant(tufts, null, null, owners);
         }
         parts.AddRange(tufts);
-        if (parts.Count == 0) return;
         Parallel.ForEach(parts, Compute);
+        _tissus = parts.GroupBy(p => (p.Key, p.Hard)).Select(g => new Tissu(g.Key, g.First().Mat, g.SelectMany(p => p.P).ToArray(), g.SelectMany(p => p.N).ToArray(),
+            g.SelectMany(p => p.C).ToArray(), g.SelectMany(p => p.OB).ToArray(), g.SelectMany(p => p.OW).ToArray(), g.SelectMany(p => p.OP).ToArray(), g.SelectMany(p => p.OF).ToArray())).ToList();
+    }
 
+    /// <summary>Dernier temps, sur le fil du jeu : confie la peau au moteur et l'attache au squelette.</summary>
+    public void Finit()
+    {
+        var tissus = _tissus; _lus = null; _tissus = null; _volumes = null; _maitres = null; _parts = _meches = null; _union = null;
+        if (tissus == null || tissus.Count == 0) return;
         var mesh = new ArrayMesh();
-        var flags = SoftNormals.RestFormat;
-        foreach (var grp in parts.GroupBy(p => (p.Key, p.Hard)))
+        foreach (var t in tissus)
         {
             var arr = new Godot.Collections.Array();
             arr.Resize((int)Godot.Mesh.ArrayType.Max);
-            arr[(int)Godot.Mesh.ArrayType.Vertex] = grp.SelectMany(p => p.P).ToArray();
-            arr[(int)Godot.Mesh.ArrayType.Normal] = grp.SelectMany(p => p.N).ToArray();
-            arr[(int)Godot.Mesh.ArrayType.Color] = grp.SelectMany(p => p.C).ToArray();
-            arr[(int)Godot.Mesh.ArrayType.Bones] = grp.SelectMany(p => p.OB).ToArray();
-            arr[(int)Godot.Mesh.ArrayType.Weights] = grp.SelectMany(p => p.OW).ToArray();
-            arr[(int)Godot.Mesh.ArrayType.Custom0] = grp.SelectMany(p => p.OP).ToArray();
-            arr[(int)Godot.Mesh.ArrayType.Custom1] = grp.SelectMany(p => p.OF).ToArray();
-            mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arr, null, null, flags);
-            mesh.SurfaceSetMaterial(Surfaces.Count, grp.First().Mat);
-            Surfaces.Add(grp.Key);
+            arr[(int)Godot.Mesh.ArrayType.Vertex] = t.P;
+            arr[(int)Godot.Mesh.ArrayType.Normal] = t.N;
+            arr[(int)Godot.Mesh.ArrayType.Color] = t.C;
+            arr[(int)Godot.Mesh.ArrayType.Bones] = t.OB;
+            arr[(int)Godot.Mesh.ArrayType.Weights] = t.OW;
+            arr[(int)Godot.Mesh.ArrayType.Custom0] = t.OP;
+            arr[(int)Godot.Mesh.ArrayType.Custom1] = t.OF;
+            mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arr, null, null, SoftNormals.RestFormat);
+            mesh.SurfaceSetMaterial(Surfaces.Count, t.Mat);
+            Surfaces.Add(t.Cle);
         }
+        Montre(mesh, null);
+        if (_cle != null) _peaux[_cle] = new Peau(Mesh.Mesh, Mesh.Skin, Surfaces.ToArray(), Welded, _c.SkinMaterial);
+    }
 
+    void Montre(Mesh mesh, Skin os)
+    {
         _skeleton = new Skeleton3D { Name = "Squelette" };
-        var skin = new Skin();
+        var skin = os ?? new Skin();
         for (int i = 0; i < _bones.Count; i++)
         {
             _skeleton.AddBone($"os{i}_{_bones[i].Node?.Name ?? (i < Spine ? "dos" : "cou")}");
-            skin.AddBind(i, Transform3D.Identity);
+            if (os == null) skin.AddBind(i, Transform3D.Identity);
         }
         _c.AddChild(_skeleton);
         Mesh = new MeshInstance3D { Name = "Peau", Mesh = mesh, Skin = skin, ExtraCullMargin = 1.5f };

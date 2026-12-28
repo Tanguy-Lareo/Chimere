@@ -107,11 +107,14 @@ public partial class Globe : Terrain
         return new Transform3D(b, c - b * c);
     }
 
+    /// <summary>On vient de changer d'endroit d'un coup : ce qui vivait autour n'est plus là.</summary>
+    public event Action Rejoints;
+
     /// <summary>Se rend d'un coup ailleurs (renaissance, essais, captures) ; charge les environs avant de rendre la main.</summary>
     public void Rejoint(Vector3 dir, Vector3? devant = null, bool tout = true)
     {
         Oriente(dir.Normalized(), devant ?? DirectionDepart(dir));
-        Charge(tout);
+        Charge(tout); Rejoints?.Invoke();
     }
 
     /// <summary>Point d'arrivée : celui choisi sur le globe, sinon le départ conseillé.</summary>
