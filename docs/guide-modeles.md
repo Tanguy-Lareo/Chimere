@@ -173,6 +173,10 @@ Singes (chimpanzé, gorille) :
 - En vol, `Ailes.Tend` met la main dans l'axe du bras : un poignet modelé plié s'ouvre donc largement. `charniere=(nombre, angle)` cache sous les
   secondaires des plumes de la main qui ferment la fente ; 3 à 5 suffisent, de trop elles font une bosse en haut de l'aile pliée. `barre` peut être une fonction du rang.
 - Échasses (serpentaire) : jambe / corps > 0,5, elles traînent tendues sous la queue en vol. Talon peu en retrait de la hanche (8 cm pour 0,73 m), sinon le corps avance sur ses pieds.
+- Patte qui tue (serpentaire, casoar) : l'inscrire dans `Frappeuses` (`ProceduralWalker.Patte.cs`) ; vrai = elle rue vers l'avant, faux = elle s'abat. Le geste vient avec la patte,
+  sur n'importe quel corps à deux pattes sans bras. Épreuve : `EssaiPatte.cs`, dans l'E2E.
+- Plumage noir (casoar) : trois ardoises tirées au sort lame par lame (`_hasard`), jamais un noir pur ; à juger au marais et sous les champignons (`World.tscn -- --shot=dossier`).
+  Près d'une jonction, raccourcir les lames : le raccord les entraîne, et elles se dressent quand la bête penche le cou.
 - Rémiges barrées : `barre=(devant, dos)` dans les couleurs de `aile` et dans `eventail`. Détail plus fin que les facettes (larme de l'effraie) : un `boudin`
   aplati posé 3 mm au-dessus de la peau ; une `limite` de couleur étroite se coupe en îlots.
 - Barres d'un plumage (ventre du faucon) : `barres` dans `faucon.py`, tirets de quatre triangles à bouts pointus, posés 3 mm au-dessus d'une peau lisse, en rangs décalés. Semées comme des mèches, elles deviennent des taches de léopard.

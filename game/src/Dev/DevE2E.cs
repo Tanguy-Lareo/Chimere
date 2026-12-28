@@ -62,6 +62,7 @@ public partial class DevE2E : Node
             Check("les bêtes d'origine gardent leur silhouette", ecarts.Count == 0);
             PiecesSeparees();
             PaireDuMilieu();
+            EssaiPatte.Passe(this, Check);
             Finish();
         }
 
