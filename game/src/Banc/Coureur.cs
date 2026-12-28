@@ -186,7 +186,7 @@ public partial class Coureur : Node3D
     {
         var r = Releves[Epreuve];
         Fluidite(r, dt);
-        r.Temps += dt; r.Images++;
+        r.Temps += dt; r.Images++; Raconte(r);
         if (Bete.Walker.Feet.All(f => f.stepping)) r.EnVol++;
         foreach (var (leg, pas, _) in Bete.Walker.Feet)
         {
@@ -230,6 +230,19 @@ public partial class Coureur : Node3D
         if (_terre > 0.15f) l.Add($"sous terre ({_terre * 100:0} cm)");
         if (_tord > 0.12f) l.Add($"genou dans le sol ({_tord * 100:0} cm)");
         return l;
+    }
+
+    /// <summary>« --trace=5 » : une ligne par image et par patte pendant l'épreuve n° 5, pour comprendre un défaut.</summary>
+    public static int Trace = -1;
+    void Raconte(Releve r)
+    {
+        if (Epreuve != Trace) return; var piv = Bete.BodyPivot; var t = Bete.Head == null ? Vector3.Zero : ToLocal(Bete.Head.GlobalPosition);
+        GD.Print(System.FormattableString.Invariant($"T {Plan.Name} {r.Temps:0.000} corps {ToLocal(piv.GlobalPosition).Y:0.000} {Mathf.RadToDeg(piv.Rotation.X):0.0}° tête {t.X:0.000} {t.Y:0.000} {t.Z - Bete.Position.Z:0.000}")
+            + string.Concat(Bete.Walker.Feet.Select(f =>
+            {
+                var b = ToLocal(f.leg.Tip.GlobalPosition); var v = ToLocal(f.target); var h = ToLocal(f.leg.Upper.GlobalPosition); var k = ToLocal(f.leg.Lower.GlobalPosition);
+                return System.FormattableString.Invariant($" | {(f.leg.Front ? "a" : "r")}{(f.leg.Left ? "g" : "d")}{(f.stepping ? "^" : "_")} manque {b.X - v.X:0.00} {b.Y - v.Y:0.00} {b.Z - v.Z:0.00} place {v.X - h.X:0.00} {v.Y - h.Y:0.00} {v.Z - h.Z:0.00} genou {k.X - h.X:0.00} {k.Y - h.Y:0.00} {k.Z - h.Z:0.00} ouvre {Mathf.RadToDeg(f.leg.Opening):0} x{f.leg.Etire:0.00}");
+            })));
     }
 
     void MesureGraves(Transform3D piv, float ventre)

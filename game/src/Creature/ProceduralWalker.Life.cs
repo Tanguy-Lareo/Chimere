@@ -408,7 +408,7 @@ public partial class ProceduralWalker
         float fast = Striking ? om : 7f;
         if (_becDessous) { neck *= 0.35f; head *= 0.35f; }   // la tête porte le manteau : elle hoche à peine
         _neckP.Step(neck, om, dt); _headP.Step(head, om, dt); _aimYaw.Step(yaw, fast, dt);
-        _bowS.Step(Mathf.Min(bow, _flexionMax), Striking ? 14f : 6f, dt); _lunge.Step(lunge * Mathf.Max(_legLen, 0.32f * _c.Living.BackLength), Striking ? om : 9f, dt);
+        _bowS.Step(Mathf.Min(bow, _flexionMax), Striking ? 14f : 6f, dt); _lunge.Step(lunge * Mathf.Max(Mathf.Max(_legLen, 0.32f * _c.Living.BackLength), _libre ? 0.28f : 0f), Striking ? om : 9f, dt);
         _jaw.Step(jaw, 28f, dt);
         _c.SetJaw(Mathf.Max(0, _jaw.X));
 
@@ -423,7 +423,7 @@ public partial class ProceduralWalker
             _lookGoalPitch = _rng.RandfRange(-0.10f, 0.16f);
             // Un long cou amplifie tout : le même coup d'œil lui demande moins d'angle.
             float reach = _c.Head == null ? 0f : (_mouthBind - PartValidator.RelativeTransform(_c.Neck ?? _c.Head, _c).Origin).Length();
-            float calm = Mathf.Min(1f, 0.75f / Mathf.Max(0.1f, reach));
+            float calm = Mathf.Min(1f, (_demesure ? 0.6f : 0.75f) / Mathf.Max(0.1f, reach));
             _lookGoalYaw *= calm; _lookGoalPitch *= calm;
         }
         float away = idle ? 1f : reaching || Striking ? 0f : 0.12f;
@@ -443,16 +443,16 @@ public partial class ProceduralWalker
 
         MouthAt = MouthPoint();
         // Quoi qu'elle fasse, sa bouche ne traverse pas le sol.
-        if (_c.Head == null || Swimming || MouthAt.Y > 0.35f) return;
+        if (_c.Head == null || Swimming || MouthAt.Y > 0.35f && !_libre) return;
         var xf = _c.GlobalTransform;
         float under = Ground(xf * MouthAt, xf.Origin.Y).Y - xf.Origin.Y + 0.01f;
         // Tête portée bas : en marche elle voit venir la bosse ou la marche et se relève avant, sans à-coup.
         float vient = under;
         if (_reachHold <= 0 && !Striking && Velocity.Length() > 0.3f)
-            for (int i = 1; i <= 3; i++) vient = Mathf.Max(vient, Ground(xf * MouthAt + Velocity * (0.1f * i), xf.Origin.Y).Y - xf.Origin.Y + 0.01f);
+            for (int i = 1; i <= 3; i++) vient = Mathf.Max(vient, Ground(xf * MouthAt + Velocity * ((_libre ? 0.18f : 0.1f) * i), xf.Origin.Y).Y - xf.Origin.Y + 0.01f);
         if (_solTete.X < under - 0.5f) _solTete.X = under;
-        _solTete.Step(vient, 14f, dt);
-        under = Mathf.Max(under, _solTete.X);
+        _solTete.Step(vient, _libre ? 11f : 14f, dt);
+        under = Mathf.Max(_libre && !Striking && _reachHold <= 0 ? under - 0.06f : under, _solTete.X);   // un très long cou effleure l'arête d'une marche plutôt que de sursauter
         var root = PartValidator.RelativeTransform(_c.Neck ?? _c.Head, _c).Origin;
         for (int i = 0; i < 2 && MouthAt.Y < under; i++)
         {

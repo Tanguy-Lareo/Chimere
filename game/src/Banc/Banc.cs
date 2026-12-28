@@ -45,6 +45,7 @@ public partial class Banc : Node3D
             if (a.StartsWith("--extremes=")) { _suite = true; _extremes = int.Parse(a[11..]); }   // bêtes délirantes tirées au sort
             if (a.StartsWith("--hasard=")) _hasard = int.Parse(a[9..]);
             if (a.StartsWith("--depuis=")) _depuis = int.Parse(a[9..]);
+            if (a.StartsWith("--trace=")) Coureur.Trace = int.Parse(a[8..]);
             if (a.StartsWith("--out=")) _out = a[6..];
             if (a.StartsWith("--shot=")) _shot = a[7..];
         }

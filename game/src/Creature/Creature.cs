@@ -31,6 +31,8 @@ public class LegRig
     internal ProceduralWalker.Spring Swing;
     /// <summary>Ouverture du genou à l'image précédente (radians) ; 0 = inconnue.</summary>
     internal float Opening;
+    /// <summary>Pli du genou à l'image précédente.</summary>
+    internal Quaternion? Pli;
     /// <summary>Étirement d'une patte trop courte pour son corps (1 = aucun).</summary>
     internal float Etire = 1f;
     public float Length => (Knee.Length() + Ankle.Length()) * Scale;
