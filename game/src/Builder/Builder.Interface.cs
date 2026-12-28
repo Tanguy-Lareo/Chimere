@@ -70,7 +70,7 @@ public partial class Builder
         _thumbs = new PartThumbnailer { Name = "Vignettes" };
         AddChild(_thumbs);
 
-        _hint = Ui.Texte("Glisser une pièce : la poser   ·   Anneaux : l'orienter (Maj : précis)   ·   Clic droit : tourner la vue   ·   Molette : zoom ou taille   ·   Suppr : retirer", 13, Ui.OsTerne.Lightened(0.15f));
+        _hint = Ui.Texte(AidePieces, 13, Ui.OsTerne.Lightened(0.15f));
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
         _hint.MouseFilter = Control.MouseFilterEnum.Ignore;
         _hint.AddThemeConstantOverride("outline_size", 5);
@@ -90,6 +90,7 @@ public partial class Builder
         _right = new PanelContainer { Name = "Stats" };
         _ui.AddChild(_right);
         BuildRight();
+        BuildCouches();
         _bar = new PanelContainer { Name = "Barre" };
         _bar.AddThemeStyleboxOverride("panel", Ui.Plat(Ui.Fond, Ui.Bord, 4, 12));
         _ui.AddChild(_bar);
@@ -140,10 +141,9 @@ public partial class Builder
     // ================================================================== gauche
     void BuildLeft()
     {
-        var box = new VBoxContainer();
+        var box = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         box.AddThemeConstantOverride("separation", 7);
-        _left.AddChild(box);
-        box.AddChild(Ui.Titre("Pièces"));
+        BuildOnglets(box);
 
         bool entiere = L == null || Naissance;
         if (entiere) box.AddChild(Ui.Intertitre(L == null ? "Créature entière" : "Origine de la lignée"));
@@ -476,7 +476,7 @@ public partial class Builder
     {
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 5);
-        _right.AddChild(box);
+        _right.AddChild(box); _statsBox = box;
         box.AddChild(Ui.Titre("Statistiques"));
         foreach (var (key, label, max) in StatKeys.Display)
         {
@@ -632,7 +632,7 @@ public partial class Builder
         fileRow.AddThemeConstantOverride("separation", 6);
         _nameEdit = new LineEdit { CustomMinimumSize = new Vector2(128, 0), MaxLength = 24, PlaceholderText = "Chimère" };
         _nameEdit.AddThemeFontSizeOverride("font_size", 14);
-        _nameEdit.TextChanged += t => Blueprint.Name = t;
+        _nameEdit.TextChanged += t => { Blueprint.Name = t; _nomSaisi = true; };
         _nameEdit.TextSubmitted += _ => _nameEdit.ReleaseFocus();
         fileRow.AddChild(_nameEdit);
         var save = Ui.Bouton_("Sauvegarder", 14);
@@ -760,5 +760,6 @@ public partial class Builder
         RefreshRight();
         RefreshBottom();
         RefreshLignee();
+        RefreshPeinture();
     }
 }

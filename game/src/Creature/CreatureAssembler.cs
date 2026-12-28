@@ -29,8 +29,8 @@ public static class CreatureAssembler
         _ => "cuir",
     };
 
-    /// <summary>Peau d'un animal pur. Les modèles définitifs (artworks 09 à 11 et 18) portent leurs propres couleurs.</summary>
-    public static string SkinOfAnimal(string animal) => animal is "crocodile" ? animal : "naturelle";
+    /// <summary>Peau d'un animal pur : tous portent maintenant leurs propres couleurs, d'après les artworks.</summary>
+    public static string SkinOfAnimal(string animal) => "naturelle";
 
     /// <summary>Teinte naturelle d'une peau (teinte, saturation, valeur).</summary>
     public static (float h, float s, float v) SkinTint(string skin) => NormalizeSkin(skin) switch
@@ -70,7 +70,9 @@ public static class CreatureAssembler
         Ailes.Plie(c);
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
         if (!fuse) SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
+        if (peau != null && !bp.Peinture.Vide) peau += "/" + bp.Peinture.Empreinte;   // même corps, autre peinture : autre peau
         c.Living = new LivingSkin(c, fuse, fuse ? peau : null, differe);
+        if (!fuse) Apercu.Peins(c, c.Living.BackLength);
         return c.Living.ACalculer ? c : Acheve(c, animated);
     }
 
@@ -100,6 +102,30 @@ public static class CreatureAssembler
         float need = Mathf.Max(0.05f, Drop(h) + Mathf.Clamp(Hip(f) - Hip(h), -0.15f, 0.15f));
         float k = Mathf.Clamp(Mathf.Pow(Drop(f) / need, 0.32f), 0.7f, 1.43f);
         foreach (var l in c.Legs) l.Root.Basis = l.Root.Basis.Scaled(Vector3.One * (l.Front ? 1f / k : k));
+    }
+
+    static readonly System.Collections.Generic.Dictionary<string, float> _cous = new();
+
+    /// <summary>
+    /// Accorde un cou étranger au corps qui le porte : celui d'un vautour grossit sur un lion au lieu de se noyer dans le poitrail,
+    /// celui d'un bison s'affine sur un oiseau. L'écart n'est rattrapé qu'en partie ; la tête suit son cou.
+    /// </summary>
+    static float MatchNeck(PartDef cou, PartDef corps)
+    {
+        if (corps == null || cou.Animal == corps.Animal) return 1f;
+        // Section du cou d'origine de chaque animal ; un corps sans cou n'impose rien.
+        float Section(string animal)
+        {
+            lock (_cous) if (_cous.TryGetValue(animal, out float v)) return v;
+            float r = 0; if (PartRegistry.Get(animal + "_cou")?.Model?.Instantiate<Node3D>() is { } n)
+            {
+                foreach (var m in SeamFuser.OwnMeshes(n)) { var t = m.GetAabb().Size; r = Mathf.Max(r, Mathf.Sqrt(t.X * t.Y)); }
+                n.Free();
+            }
+            lock (_cous) _cous[animal] = r; return r;
+        }
+        float a = Section(cou.Animal), b = Section(corps.Animal);
+        return a < 0.01f || b < 0.01f ? 1f : Mathf.Clamp(Mathf.Sqrt(b / a), 0.75f, 1.55f);
     }
 
     /// <summary>Plie le corps le long de sa colonne : maillage et ancres.</summary>
@@ -313,6 +339,7 @@ public static class CreatureAssembler
                 Ailes.Declare(c, def, inst);
             }
             // Colonne redressée : le cou en rattrape une part, la tête le reste, pour que le regard porte devant.
+            if (slot == Slots.Cou && MatchNeck(def, bp.Def(Slots.Corps)) is var kc and not 1f) inst.Scale *= kc;
             if (slot == Slots.Cou) { c.Neck = inst; c.NeckBase = Level(c, 0.45f) * bp.RotOf(slot); ApplyRotation(inst, c.NeckBase); }
             if (slot == Slots.Tete) { c.Head = inst; c.HeadBase = Level(c, 0.55f) * bp.RotOf(slot); ApplyRotation(inst, c.HeadBase); }
             if (slot == Slots.Queue) c.TailBase = bp.RotOf(slot);

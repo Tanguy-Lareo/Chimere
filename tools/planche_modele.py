@@ -19,7 +19,7 @@ warnings.simplefilter("ignore")
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = {9: "09-definitif-aigle-gorille-varan-bouquetin.png", 10: "10-definitif-cerf-ours-rhinoceros-sanglier.png",
-       11: "11-definitif-dragon-lion-loup-bison.png", 12: "12-definitif-volants.png", 18: "18-bestiaire-premiers-animaux.png"}
+       11: "11-definitif-dragon-lion-loup-bison.png", 12: "12-definitif-volants.png", 13: "13-definitif-marins.png", 18: "18-bestiaire-premiers-animaux.png"}
 HG, HD, BG, BD = (3, 3, 833, 467), (839, 3, 1669, 467), (3, 473, 833, 938), (839, 473, 1669, 938)
 
 # corps, tete : cadres dans l'artwork (px). pose : avance des pieds avG, avD, arG, arD (m), à lire sur l'image.
@@ -47,12 +47,17 @@ ANIMAUX = {
                    trois=(-54, 3, -0.18, 0.515, 1.42), tete_cam=(-54, 3, 0.69, 0.975, 0.45)),
     "lion": dict(art=11, corps=(930, 3, 1555, 450), tete=(1230, 3, 1520, 320), pose=(0.06, -0.06, 0.17, -0.17),
                  trois=(-55, 2, -0.10, 0.645, 1.541), tete_cam=(-55, 2, 0.46, 0.87, 1.093), regard=-9),
+    "crocodile": dict(art=18, corps=BD, tete=(1375, 560, 1669, 760), pose=(0.15, -0.15, 0.17, -0.16),
+                      trois=(-56, 7, -0.285, 0.29, 1.348), tete_cam=(-56, 7, 0.525, 0.464, 0.58)),
     "bison": dict(art=11, corps=(990, 475, 1560, 916), tete=(1370, 500, 1550, 770), pose=(0.06, -0.06, 0.13, -0.15), trois=(-50, 3, 0.30, 0.756, 1.69), tete_cam=(-50, 3, 1.145, 0.985, 1.03), regard=-10),
     "chimpanze": dict(art=18, corps=(180, 3, 660, 453), tete=(440, 3, 620, 163), pose=(0.19, 0.02, 0.06, -0.15), regard=-18,
                       trois=(-48, 3, 0.077, 0.517, 1.156), tete_cam=(-48, 3, 0.457, 0.868, 0.411)),
     "poney": dict(art=18, corps=(130, 473, 700, 915), tete=(400, 473, 690, 690), pose=(-0.02, -0.02, 0.10, -0.08), trois=(-50, 1, 0.090, 0.714, 1.567), tete_cam=(-50, 1, 0.690, 1.110, 0.77), regard=-5),
     "dromadaire": dict(art=18, corps=(839, 3, 1669, 467), tete=(1369, 3, 1539, 153), pose=(0.20, -0.10, 0.24, -0.14), trois=(-65, 1, 0.395, 0.978, 2.32), tete_cam=(-65, 1, 1.500, 1.763, 0.75), regard=8),
+    "requin": dict(art=13, corps=(3, 3, 555, 467), tete=(400, 130, 555, 310), trois=(-55, 2, 0.055, 0.327, 1.60), tete_cam=(-55, 2, 0.80, 0.38, 0.612), flotte=1.9),
     "bison": dict(art=11, corps=BD, tete=(1370, 500, 1550, 770)),
+    "corbeau": dict(art=12, corps=(3, 3, 556, 467), tete=(370, 20, 550, 180), trois=(-50, 3, -0.055, 0.262, 0.80), tete_cam=(-50, 3, 0.215, 0.503, 0.276)),
+    "vautour": dict(art=12, corps=(3, 473, 556, 938), tete=(300, 480, 490, 650), trois=(-50, 3, -0.066, 0.360, 1.012), tete_cam=(-50, 3, 0.185, 0.663, 0.37)),
     "roussette": dict(art=12, corps=(1116, 473, 1669, 938), tete=(1401, 577, 1536, 715), trois=(-55, 3, -0.036, 0.424, 1.064), tete_cam=(-55, 3, 0.176, 0.56, 0.312)),
 }
 VUES = ["trois", "tete", "profil", "face", "dos"]
@@ -69,6 +74,8 @@ def rendre(nom, a, dos, blender):
     for cle, opt in (("pose", "pose"), ("trois", "trois"), ("tete_cam", "tete")):
         if a.get(cle):
             cmd.append("--%s=%s" % (opt, ",".join(str(x) for x in a[cle])))
+    if a.get("flotte"):
+        cmd.append("--flotte=%s" % a["flotte"])
     if a.get("regard"):
         cmd.append("--regard=%s" % a["regard"])
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

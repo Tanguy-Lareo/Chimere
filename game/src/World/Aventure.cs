@@ -30,12 +30,12 @@ public partial class Aventure : Node
         foreach (var i in l.F.Lieux) _lieux.Add(i); foreach (var i in l.F.Regions) _regions.Add(i);
         foreach (var (k, v) in l.F.Liens) s.Liens[k] = v;
         s.MaxAllies = l.MaxAllies;
-        // Le nid est à quelques pas de l'arrivée, sur un sol praticable.
+        // Le nid est à quelques pas de l'arrivée, sur un sol praticable, ou au fond de l'eau pour une bête marine.
         var b = Planete.Base(g.Arrivee); var dir = g.Arrivee; float note = 1e9f;
         for (int i = 0; i < 40; i++)
         {
             float a = i * 2.4f, r = 5f + i * 0.12f; var d = (g.Arrivee * g.P.Rayon + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * r).Normalized();
-            float n = (1 - g.P.Aplomb(d)) * 30f + (g.P.Altitude(d) < 0.5f ? 50 : 0) + r * 0.05f; if (n < note) { note = n; dir = d; }
+            float n = (1 - g.P.Aplomb(d)) * 30f + (m.Joueur.Aquatique ? (g.P.Altitude(d) > -2.5f ? 50 : 0) : g.P.Altitude(d) < 0.5f ? 50 : 0) + r * 0.05f; if (n < note) { note = n; dir = d; }
         }
         Foyer = s.FondeFoyer(dir, Session.Current, 1 + Mathf.Min(l.Age, 2));
         m.Survie.Mange += Mange; s.Tuee += Tuee; s.Alliance += Alliance; m.Exploration.Atteint += Lieu; m.Exploration.Entre += Region;
@@ -45,6 +45,9 @@ public partial class Aventure : Node
     }
 
     // ---------- Gains ----------
+
+    /// <summary>Don venu d'ailleurs que de la vie ordinaire.</summary>
+    public void Recoit(int adn, string quoi) => Gagne(adn, quoi);
 
     void Gagne(int adn, string quoi)
     {

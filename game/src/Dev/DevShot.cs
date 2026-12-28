@@ -22,6 +22,7 @@ public partial class DevShot : Node3D
     bool _turn, _noBlend;
     string[] _vues = { "trois", "profil", "tete" };
     float[] _pose, _cam3, _camT;  // mode modele : avance des pieds ; caméras « trois » et « tete » (azimut, élévation, y avant, z haut, hauteur cadrée)
+    float _flotte;   // mode modele, marins : en pleine eau (ni sol, ni queue relevée), vues de contrôle élargies d'autant
     float _marche, _regard, _cadre = 1f;   // mode modele : vitesse (m/s) et cadrage plus large (> 1)
     readonly List<Creature> _creatures = new();
     readonly List<float> _speeds = new();
@@ -72,6 +73,7 @@ public partial class DevShot : Node3D
             if (a.StartsWith("--pose=")) _pose = a[7..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--trois=")) _cam3 = a[8..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--tete=")) _camT = a[7..].Split(',').Select(x => x.ToFloat()).ToArray();
+            if (a.StartsWith("--flotte=")) _flotte = a[9..].ToFloat();
             if (a.StartsWith("--regard=")) _regard = a[9..].ToFloat();   // degrés, + = vers la gauche de l'animal
             if (a.StartsWith("--marche=")) _marche = a[9..].ToFloat();
             if (a.StartsWith("--cadre=")) _cadre = a[8..].ToFloat();
@@ -157,12 +159,13 @@ public partial class DevShot : Node3D
             c.Position = new Vector3((col - (perRow - 1) / 2f) * -spacing, 0, row * -5f);
             if (_pose != null) c.Walker.Poser(_pose);
             c.Walker.Regard = Mathf.DegToRad(_regard);
+            if (_flotte > 0 && c.Parts.TryGetValue(Slots.Queue, out var qn)) CreatureAssembler.ApplyRotation(qn, c.TailBase);
             if (bumpy) c.Walker.GroundProbe = p => Bumps(p.X, p.Z);
             _creatures.Add(c);
             _speeds.Add(_move ? c.WalkSpeed * _speedMul : _marche);
             GD.Print($"[{i}] {bps[i].Name} corps={bps[i].Def("corps")?.Id} h={c.StandHeight:0.00} équilibre={c.Balance:0.00}/{c.BalanceMargin:0.00} tangage={Mathf.RadToDeg(c.Walker.PosturePitch):0}° pattes={c.LegLength:0.00} bouche={c.MouthHeight:0.00} course={c.RunSpeed:0.0} poids={c.Stats.Weight:0}/{c.Stats.Portance:0}");
         }
-        BuildGround(bumpy);
+        if (_flotte > 0) env.BackgroundColor = new Color(0.30f, 0.33f, 0.36f); else BuildGround(bumpy);
 
         _cam = new Camera3D { Fov = 40 };
         AddChild(_cam);
@@ -272,6 +275,7 @@ public partial class DevShot : Node3D
             "pattes" => (-52f, 6f, new Vector3(0, 0.15f, 0.33f) * k, 0.57f * k),
             _ => (-52f, 6f, new Vector3(0, 0.482f, 0.095f) * k, 1.15f * k),
         };
+        if (_flotte > 0 && vue is ("profil" or "face" or "dos")) h *= _flotte;
         // Réglages propres à un artwork, en mètres dans le repère de la créature.
         var fixe = vue == "trois" ? _cam3 : vue == "tete" ? _camT : null;
         if (fixe is { Length: 5 }) (az, el, at, h) = (fixe[0], fixe[1], new Vector3(0, fixe[3], fixe[2]), fixe[4]);
