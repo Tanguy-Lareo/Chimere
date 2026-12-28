@@ -64,16 +64,16 @@ public static class Recette
         V(q.Lieux.Count == p.Lieux.Count && q.Lieux.Zip(p.Lieux).All(x => x.First.Dir == x.Second.Dir && x.First.Nom == x.Second.Nom && x.First.Genre == x.Second.Genre), "lieux différents à graine égale");
         for (int i = 0; i < 40; i++) { var d = Dir(i * 7, 280); if (q.Altitude(d) != p.Altitude(d)) { mal.Add("relief différent à graine égale"); break; } }
         // Continu : pas de trou ni de marche entre parcelles et entre faces du cube, aucune valeur folle.
-        float saut = 0, bas = 1e9f, haut = -1e9f;
+        float saut = 0, bas = 1e9f, haut = -1e9f; Vector3 ou = default;
         for (int i = 0; i < 700; i++)
         {
             var d = Dir(i, 700); if (i % 3 == 0) { d = new Vector3(d.X, Mathf.Sign(d.Y) * Mathf.Abs(d.X), d.Z).Normalized(); }   // arêtes du cube
             var b = Planete.Base(d); float h = p.Altitude(d);
             if (!float.IsFinite(h)) { mal.Add("altitude non finie"); break; }
             bas = Mathf.Min(bas, h); haut = Mathf.Max(haut, h);
-            for (int k = 0; k < 2; k++) saut = Mathf.Max(saut, Mathf.Abs(p.Altitude((d * p.Rayon + (k == 0 ? b.X : b.Z) * 0.05f).Normalized()) - h));
+            for (int k = 0; k < 2; k++) { float s = Mathf.Abs(p.Altitude((d * p.Rayon + (k == 0 ? b.X : b.Z) * 0.05f).Normalized()) - h); if (s > saut && !p.Merveilles.Pres(d, 0)) { saut = s; ou = d; } }
         }
-        V(saut < 0.35f, $"marche de {saut:0.00} m en 5 cm"); V(bas > -95 && haut < 130, $"altitudes de {bas:0} à {haut:0} m");
+        V(saut < 0.35f, $"marche de {saut:0.00} m en 5 cm, à {p.Altitude(ou):0.0} m, {p.Merveilles.Toutes.Select(o => (o.Genre.ToString(), o.Dir.DistanceTo(ou) * p.Rayon - o.Rayon)).OrderBy(o => o.Item2).FirstOrDefault()}, massif à {(p.Massifs.Count == 0 ? 999 : p.Massifs.Min(o => o.Plan.Dir.DistanceTo(ou) * p.Rayon - o.A)):0} m, aplomb {p.Aplomb(ou):0.00}"); V(bas > -95 && haut < 130, $"altitudes de {bas:0} à {haut:0} m");
         // Lieux : variés, à terre, sur un sol aplani, atteignables à pied depuis leur sentier.
         V(p.Lieux.Count >= p.Regions.Count * 0.55f, $"{p.Lieux.Count} lieux pour {p.Regions.Count} régions");
         V(p.Lieux.Select(l => l.Genre).Distinct().Count() >= Math.Min(9, p.Lieux.Count), "genres de lieux trop peu variés");

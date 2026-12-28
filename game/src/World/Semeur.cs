@@ -236,7 +236,7 @@ public partial class Semeur
         foreach (var l in _p.Lieux) if (l.Merveille == null && l.Dir.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 75f + l.Emprise) _s.Occupe.Add((l.Dir * (_p.Rayon + l.Altitude), l.Emprise));
         foreach (var m in _p.Massifs) foreach (var e in m.Entrees) if (e.Dir.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 90f) for (int i = 0; i <= e.Fleur; i += 2) _s.Occupe.Add((_p.Sol(m.Plan.De(e.G.P[i])), e.G.L[i] + (i == 0 ? 6.5f : 4.5f)));
         // Le devant des bouches reste libre : on doit les voir, et une grande bête doit pouvoir en sortir.
-        foreach (var m in _p.Massifs) foreach (var e in m.Entrees) if (e.Dir.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 90f) for (int i = 1; i < 4; i++) _s.Occupe.Add((_p.Sol(m.Plan.De(e.P - e.U * (7f * i))), e.Principale ? 8f : 6f));
+        foreach (var m in _p.Massifs) foreach (var e in m.Entrees) if (e.Dir.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 90f) for (int i = 1; i < 4; i++) _s.Occupe.Add((_p.Sol(m.Plan.De(e.P - e.U * (7f * i))), e.Principale ? 7f : 5f));
         if (_p.Depart.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 80f) _s.Occupe.Add((_p.Sol(_p.Depart), 3.4f));
         return _s;
     }

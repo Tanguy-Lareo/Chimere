@@ -1,6 +1,9 @@
 // Matière unique du sol, des rochers et du bois : couleur de sommet (sRGB) par facette, grain léger, humidité près de l'eau.
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#ifdef FONDU
+#include "res://shaders/fondu.gdshaderinc"
+#endif
 #include "res://shaders/monde_commun.gdshaderinc"
 #include "res://shaders/caustiques.gdshaderinc"
 
@@ -11,11 +14,17 @@ varying vec3 ici;
 varying vec3 monde;
 
 void vertex() {
+#ifdef FONDU
+	fondu_part = smoothstep(-1.6, 1.6, distance(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD) - fondu.x);
+#endif
 	ici = VERTEX;
 	monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
+#ifdef FONDU
+	if ((fondu_grain(FRAGCOORD.xy) < fondu_part) == (fondu.y > 0.0)) { discard; }
+#endif
 	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float g = bruit3(ici * 2.4) * 0.6 + bruit3(ici.zxy * 9.0) * 0.4;
 	c *= 1.0 + (g - 0.5) * 2.0 * grain;

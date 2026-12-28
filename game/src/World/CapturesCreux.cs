@@ -20,8 +20,10 @@ public static class CapturesCreux
             GD.Print($"[capture] {nom} : bête à {j.GlobalPosition.Y:0.0} m, sol {g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z, j.GlobalPosition.Y):0.0}, dehors {g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z):0.0}, voûte {g.Plafond(j.GlobalPosition.X, j.GlobalPosition.Z, j.GlobalPosition.Y):0.0}, noir {m.Ambiance.Noir:0.00}, {g.Creux}");
         }
         Vector2 U(Vector2 a, Vector2 b) => (b - a).Normalized();
-        Vector2 recul = en.P - en.U * 95f; foreach (var e in ma.Entrees) for (int l = 110; l > 50; l -= 10) if (p.Altitude(ma.Plan.De(e.P - e.U * l)) > 1.5f) { recul = e.P - e.U * l; l = 0; en = e; }
-        await Vue("creux-dehors", recul, en.P, false, 0.5f, -0.10f, 6f); en = ma.Entrees[0];
+        // Du dehors : le plus loin possible d'une bouche, à pied sec, sans colline entre deux.
+        Vector2 recul = en.P - en.U * 60f; float bon = -1e9f; foreach (var e in ma.Entrees) for (int l = 45; l < 125; l += 8) for (int x = -1; x <= 1; x++)
+        { var q = e.P - e.U.Rotated(x * 0.4f) * l; float h = p.Altitude(ma.Plan.De(q)), mur = 0; if (h < 1.2f) continue; for (int i = 1; i < 6; i++) mur = Mathf.Max(mur, p.Altitude(ma.Plan.De(q.Lerp(e.P, i / 6f))) - h - 2f); float n = Mathf.Min(l, 90) - mur * 12f - Mathf.Max(0, 0.95f - p.Aplomb(ma.Plan.De(q))) * 300f; if (n > bon) { bon = n; recul = q; en = e; } }
+        await Vue("creux-dehors", recul, ma.Pic(0), false, 0.35f, -0.02f, 7f); en = ma.Entrees[0];
         await Vue("creux-bouche", en.P - en.U * 17f, en.P, false, 0.25f, 0.06f);
         await Vue("creux-seuil", ga.P[2], ga.P[4], true, 0.2f, 0.08f, 0, 0.3f);
         await Vue("creux-jour", ga.P[5], ga.P[0], true, 0.15f, 0.06f, 0, 0.3f);
@@ -29,7 +31,7 @@ public static class CapturesCreux
         var bo = ma.Galeries.First(q => q.De > 0 && q.Vers > 0); int b = bo.P.Count / 2; await Vue("creux-boyau", bo.P[b], bo.P[b + 2], true, 0.15f, 0.08f, 0, 0.5f);
         var s = ma.Salles[ga.Vers]; await Vue("creux-salle", s.P - U(s.P, ma.Grande.P) * s.R * 0.6f, ma.Grande.P, true, 0.35f, 0.14f);
         var gs = ma.Grande; var u = U(gs.P, s.P); await Vue("creux-grande", gs.P + u * gs.R * 0.85f, gs.P, true, 0.25f, 0.05f, 9f);
-        await Vue("creux-cime", ma.Place(0.4f, 0.12f), ma.Place(0.4f, 1.2f), false, 0.3f, 0.12f, 9f);
+        await Vue("creux-cime", ma.Pic(0) + U(ma.Pic(0), ma.Pic(1)) * 9f, ma.Pic(1), false, 0.5f, 0.22f, 9f);
         if (voulue("creux-survol"))
         {
             m.Cam.Suit = false; g.Rejoint(ma.Plan.De(en.P - en.U * 60f), ma.Plan.Dir); j.Place(Vector3.Zero, 0); m.Ambiance.Suit(g, Vector3.Zero, 0, true); await images(20);

@@ -158,7 +158,7 @@ public partial class Monde : Node3D
     }
 
     /// <summary>Bête aux pièces gonflées comme le permet l'atelier (essais des galeries).</summary>
-    static CreatureBlueprint Geant(string animal) { var bp = CreatureBlueprint.Pure(animal); foreach (var e in bp.Parts.Values) e.Scale = 2.2f; return bp; }
+    static CreatureBlueprint Geant(string animal) { var bp = CreatureBlueprint.Pure(animal); foreach (var e in bp.Parts.Values) e.Scale = PartRegistry.Get(e.Id)?.MaxScale ?? e.Scale; return bp; }
 
     void VersBuilder()
     {

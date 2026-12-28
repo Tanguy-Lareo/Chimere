@@ -89,6 +89,19 @@ public partial class Modele
 
     static Facettes Forme(Facettes f, int k) => f == null ? null : k == 0 ? f : k == 1 ? f.Moyen ?? f : f.Loin ?? f;
 
+    /// <summary>Vrai si ses changements de forme se fondent : matières opaques du décor, hors des tapis d'herbe.</summary>
+    public bool Fondable => _fondable ??= D0 < 1e8f && !Tapis && Mailles.TrueForAll(m => Fondu(m) != null) && Formes(1).TrueForAll(m => Fondu(m) != null) && Formes(2).TrueForAll(m => Fondu(m) != null);
+    bool? _fondable;
+    static readonly Dictionary<Material, Material> Fondus = new();
+
+    /// <summary>La même matière, qui s'efface point par point autour d'une distance donnée ; nulle pour une matière qui ne s'y prête pas.</summary>
+    public Material Fondu(Mesh maille)
+    {
+        if (maille.GetSurfaceCount() != 1 || maille.SurfaceGetMaterial(0) is not ShaderMaterial m || !m.Shader.Code.Contains("#ifdef FONDU")) return null;
+        if (Fondus.TryGetValue(m, out var f)) return f; if (Fondus.Count > 24) Fondus.Clear();
+        var c = (ShaderMaterial)m.Duplicate(); c.Shader = new Shader { Code = m.Shader.Code.Replace("shader_type spatial;", "shader_type spatial;\n#define FONDU") }; return Fondus[m] = c;
+    }
+
     /// <summary>Maillages d'une forme : 0 de près, 1 à moyenne distance, 2 au loin (bois et feuilles réunis), 3 et 4 : ce qui porte l'ombre, d'un seul tenant.</summary>
     public List<Mesh> Formes(int k)
     {
@@ -114,13 +127,13 @@ public partial class Modele
 public class Essaim
 {
     const float PorteeOmbre = 104f;
-    readonly Modele _m; readonly float[] _t; readonly Vector3[] _p; readonly byte[] _forme, _ombre; readonly Node3D _parent; readonly MultiMeshInstance3D[][] _n = new MultiMeshInstance3D[5][];
-    readonly float _marge; readonly bool _petit; bool _pose;
+    readonly Modele _m; readonly float[] _t; readonly Vector3[] _p; readonly byte[] _forme, _ombre; readonly Node3D _parent; readonly MultiMeshInstance3D[][] _n = new MultiMeshInstance3D[9][];
+    readonly float _marge; readonly bool _petit, _fond; bool _pose;
 
     public Essaim(Modele m, float[] tampon, Node3D parent)
     {
         _m = m; _t = tampon; _parent = parent; int n = tampon.Length / 16;
-        _petit = m.Portee < 130f; _marge = m.Tapis ? 7f : 0f;
+        _petit = m.Portee < 130f; _marge = m.Tapis ? 7f : 0f; _fond = m.Fondable;
         if (m.Tapis) { var c = Vector3.Zero; for (int i = 0; i < n; i++) c += O(i); _p = new[] { c / n }; } else { _p = new Vector3[n]; for (int i = 0; i < n; i++) _p[i] = O(i); }
         _forme = new byte[_p.Length]; _ombre = new byte[_p.Length];
     }
@@ -135,12 +148,14 @@ public class Essaim
             float d = _p[i].DistanceTo(cam); int f = _forme[i], o = _ombre[i];
             // Un peu de retard dans les deux sens : rien ne clignote quand la bête piétine.
             float J(int de, int seuil) => _pose && de < seuil ? 1.2f : _pose ? -1.2f : 0f;
-            int nf = d > fin + J(f, 3) ? 3 : d > _m.D1 + J(f, 2) ? 2 : d > _m.D0 + J(f, 1) ? 1 : 0;
+            // Autour de chaque changement, les deux formes sont dessinées et se croisent en fondu (4 : entière et moyenne, 5 : moyenne et silhouette).
+            bool Croise(float seuil, int code) => _fond && seuil < 1e8f && Mathf.Abs(d - seuil) < (f == code ? 4.4f : 3.4f);
+            int nf = d > fin + J(f == 3 ? 3 : 0, 3) ? 3 : Croise(_m.D1, 5) ? 5 : Croise(_m.D0, 4) ? 4 : d > _m.D1 + (_fond ? 0 : J(f, 2)) ? 2 : d > _m.D0 + (_fond ? 0 : J(f, 1)) ? 1 : 0;
             int no = !_m.Ombre || d > PorteeOmbre + J(o, 2) ? 2 : _m.D0 < 1e8f && d > _m.D0 + J(o, 1) ? 1 : 0;
             if (nf != f) { _forme[i] = (byte)nf; forme = true; } if (no != o) { _ombre[i] = (byte)no; ombre = true; }
         }
         _pose = true;
-        if (forme) for (int k = 0; k < 3; k++) Verse(k, _forme, k, false);
+        if (forme) { for (int k = 0; k < 3; k++) Verse(k, _forme, k, false); if (_fond) for (int k = 5; k < 9; k++) Verse(k, _forme, k < 7 ? 4 : 5, false); }
         if (ombre && _m.Ombre) for (int k = 0; k < 2; k++) Verse(3 + k, _ombre, k, true);
         return forme || ombre;
     }
@@ -151,13 +166,15 @@ public class Essaim
         if (n == 0) { if (_n[k] != null) foreach (var x in _n[k]) x.Visible = false; return; }
         var t = _t;
         if (n * 16 < _t.Length) { t = new float[n * 16]; int o = 0; for (int i = 0; i < choix.Length; i++) if (choix[i] == voulu) { Array.Copy(_t, i * 16, t, o, 16); o += 16; } }
-        var formes = _m.Formes(k);
+        // Cases 5 à 8 : la forme qui s'efface puis celle qui paraît, pour chacun des deux changements.
+        var formes = _m.Formes(k < 5 ? k : k == 5 ? 0 : k == 8 ? 2 : 1);
         if (_n[k] == null)
         {
             _n[k] = new MultiMeshInstance3D[formes.Count];
             for (int j = 0; j < formes.Count; j++)
             {
                 _n[k][j] = new MultiMeshInstance3D { Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = formes[j] }, VisibilityRangeEnd = ombre || _petit ? 0f : _m.Portee + 32f, CastShadow = ombre ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : GeometryInstance3D.ShadowCastingSetting.Off };
+                if (k >= 5) { _n[k][j].MaterialOverride = _m.Fondu(formes[j]); _n[k][j].SetInstanceShaderParameter("fondu", new Vector2(k < 7 ? _m.D0 : _m.D1, k % 2 == 1 ? 1f : -1f)); }
                 _parent.AddChild(_n[k][j]);
             }
         }
@@ -179,9 +196,11 @@ public partial class Globe
     class Reglage { public readonly List<Essaim> L = new(); public Vector3 Centre, Vu = Vector3.One * 1e9f; }
 
     /// <summary>Règle les formes du décor sur la caméra ; « tout » : sans compter le temps (arrivée, captures, essais).</summary>
-    public void SuitFormes(bool tout) { ulong t = Time.GetTicksUsec(); RegleFormes(tout, t); if (!tout) { float ms = (Time.GetTicksUsec() - t) / 1000f; PicFormes = Mathf.Max(PicFormes, ms); SommeFormes += ms; } }
+    public void SuitFormes(bool tout) { if (FormesFigees) return; ulong t = Time.GetTicksUsec(); RegleFormes(tout, t); if (!tout) { float ms = (Time.GetTicksUsec() - t) / 1000f; PicFormes = Mathf.Max(PicFormes, ms); SommeFormes += ms; } }
     /// <summary>Temps passé à changer les formes, en millisecondes : pire image, et total (essais).</summary>
     public float PicFormes, SommeFormes;
+    /// <summary>Retient les changements de forme (captures : la même image avant et après).</summary>
+    public bool FormesFigees;
 
     void RegleFormes(bool tout, ulong t0)
     {

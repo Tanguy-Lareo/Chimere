@@ -17,8 +17,8 @@ public partial class Joueur
     /// <summary>Envergure à garder pour voler.</summary>
     float Envergure => Mathf.Max(Largeur, Bete?.BodyLength ?? 1f) * 1.1f;
 
-    /// <summary>Ce qui reste de place dans un passage ; négatif : elle n'y tient pas.</summary>
-    public float Aise(in Passage b) => Mathf.Min(b.Large * 0.92f - GabaritLarge, b.Haut * 0.94f - GabaritHaut);
+    /// <summary>Ce qui reste de place dans un passage ; négatif : elle n'y tient pas. Devant la bouche, la place ne manque pas.</summary>
+    public float Aise(in Passage b) => b.Profond < 0.3f ? 99f : Mathf.Min(b.Large * 0.92f - GabaritLarge, b.Haut * 0.94f - GabaritHaut);
 
     Vector3 Serre(Vector3 vel, in Passage b, float dt)
     {
@@ -31,7 +31,7 @@ public partial class Joueur
             if (_ile.Boyau(pos + devant * l, out var d) && Aise(d) is var la && la < 0 && la < ici - 0.03f) { Coincee = !EnVol; vel.X = vel.Z = 0; _vitesse = Mathf.MoveToward(_vitesse, 0, 30f * dt); }
         }
         // La capsule est plus mince que le corps : une bête large se tient à distance des parois, tant que la galerie le permet.
-        float veut = Mathf.Min(GabaritLarge, b.Large * 0.8f); if (b.Paroi < veut && !Nage) vel += b.Dedans * Mathf.Min((veut - b.Paroi) * 5f, 3.5f);
+        float veut = Mathf.Min(GabaritLarge, b.Large * 0.8f); if (b.Paroi < veut && !Nage) vel += b.Dedans * (Mathf.Min((veut - b.Paroi) * 5f, 3.5f) * Bruit.Lisse(1.5f, 6f, b.Profond));   // jamais à la bouche : elle retiendrait celle qui sort
         // En vol, la voûte borne la montée ; un boyau oblige à se poser.
         float voute = _ile.Plafond(pos.X, pos.Z, pos.Y);
         if (EnVol)

@@ -71,6 +71,10 @@ public class Massif
     /// <summary>Du repère des axes vers le plan.</summary>
     public Vector2 Place(float a, float part) { var u = new Vector2(Mathf.Cos(a) * A, Mathf.Sin(a) * B) * part; return new(u.X * Mathf.Cos(Tour) - u.Y * Mathf.Sin(Tour), u.X * Mathf.Sin(Tour) + u.Y * Mathf.Cos(Tour)); }
 
+    /// <summary>Emplacement d'un des trois sommets, du plus haut au plus bas.</summary>
+    public Vector2 Pic(int i) { if (_pics == null) { var p = new Vector2[3]; for (int k = 0; k < 3; k++) p[k] = Place(Graine * 0.77f + k * 2.2f, 0.20f + 0.09f * k + 0.05f * Mathf.Sin(Graine + k)); _pics = p; } return _pics[i]; }
+    Vector2[] _pics;
+
     /// <summary>Hauteur au-dessus de la plaine ; « abri » : 1 là où la plaine et la mer s'effacent.</summary>
     public float Relief(Vector2 q, out float abri)
     {
@@ -82,7 +86,15 @@ public class Massif
         float doux = Bruit.Lisse(0.05f, 0.45f, Bruit.Perlin(c * 2.2f + 7.7f, s * 2.2f, g + 2)), pied = Bruit.Lisse(1f, Mathf.Lerp(0.80f, 0.58f, doux), e), corps = Mathf.Clamp((0.93f - e) / 0.93f, 0, 1);
         float ar = 1f - Mathf.Abs(Bruit.Perlin(q.X / 47f, q.Y / 47f, g + 3)), fin = 1f - Mathf.Abs(Bruit.Perlin(q.X / 17f, q.Y / 17f, g + 4));
         float col = 0.80f + 0.20f * Mathf.Cos(u.X / A * 5.2f + (g % 7) * 0.4f);
-        return H * (0.27f * pied + 0.73f * Mathf.Pow(corps, 1.3f) * col * (0.40f + 0.60f * ar * ar * ar)) + (6.5f * fin * fin * fin - 2.6f) * Bruit.Lisse(0.05f, 0.45f, corps);
+        float h = H * (0.27f * pied + 0.36f * corps * col * (0.45f + 0.55f * ar * ar * ar)) + (5.5f * fin * fin * fin - 2.2f) * Bruit.Lisse(0.05f, 0.45f, corps);
+        // Trois sommets en dents, aux flancs coupés d'arêtes : c'est eux qu'on voit de loin.
+        for (int i = 0; i < 3; i++)
+        {
+            var v = q - Pic(i); float r = A * (0.40f - 0.05f * i), d = v.Length(); if (d > r * 1.3f) continue; var w = d < 0.1f ? Vector2.Right : v / d;
+            d *= 1f - 0.24f * Mathf.Min(1f, d / 9f) * (1f - 2f * Mathf.Abs(Bruit.Perlin(w.X * 2.1f + i * 5f, w.Y * 2.1f, g + 5))) ; if (d >= r) continue;
+            h = Max(h, H * (1f - 0.17f * i) * Mathf.Pow(1f - d / r, 1.25f) * (0.93f + 0.14f * fin), 5f);
+        }
+        return h;
     }
 
     // ---------- Le réseau ----------

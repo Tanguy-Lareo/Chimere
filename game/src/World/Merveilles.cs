@@ -580,7 +580,7 @@ public class Merveilles
                     n += (h < 0.9f ? Mathf.Min(2.2f * (0.9f - h) + 0.8f, 2.6f) : Mathf.Max(0, h - 7f) * 0.55f) * (k % 4 == 0 ? 1.6f : 1f) * 0.7f;
                 }
                 // Une colline devant une gorge, une brèche ou un déversoir les boucherait.
-                foreach (float x in Sorties(g)) for (int k = -1; k <= 1; k++) { var v = c.X * Mathf.Cos(x + k * 0.1f) + c.Z * Mathf.Sin(x + k * 0.1f); foreach (float t in new[] { 0.8f, 0.92f, 1.04f }) n += 3f * Mathf.Max(0, _p.Brute((d + v * rayon * t / _p.Rayon).Normalized()) - 6.5f); }
+                foreach (float x in Sorties(g)) for (int k = -1; k <= 1; k++) { var v = c.X * Mathf.Cos(x + k * 0.1f) + c.Z * Mathf.Sin(x + k * 0.1f); foreach (float t in new[] { 0.8f, 0.92f, 1.04f }) { float h = _p.Brute((d + v * rayon * t / _p.Rayon).Normalized()); n += 3f * Mathf.Max(0, h - 6.5f) + Mathf.Clamp(0.4f - h, 0, 1.6f); } }   // ni la mer devant la bouche
                 _p.Poids(d, w, out _); n += (1 - w[(int)q.Zone]) * 8f;
                 if (n < note) { note = n; mieux = d; zone = q.Zone; tour = cap; }
                 if (n < 1.5f) break;
