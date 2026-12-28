@@ -152,7 +152,7 @@ public static class SkinWelder
                 {
                     int o = first[E(x, y)];
                     if (o == tag) continue;
-                    float k = Mathf.Max(radius(o, tag), 0.012f), l = Mathf.Clamp(Mathf.Min(0.5f * (edge[o] + edge[tag]), (flat[o] && flat[tag] ? 0.95f : 0.62f) * k), 0.014f, 0.07f);
+                    float k = Mathf.Max(radius(o, tag), 0.012f), l = Mathf.Clamp(Mathf.Min(0.5f * (edge[o] + edge[tag]), (flat[o] && flat[tag] ? 0.95f : 0.62f) * k), 0.014f, flat[o] && flat[tag] ? 0.11f : 0.07f);   // robes : grands plans
                     foreach (int v in new[] { x, y }) { r.D[v] = 0; rad[v] = Mathf.Max(rad[v], k); size[v] = size[v] == 0 ? l : Mathf.Min(size[v], l); }
                 }
             }
