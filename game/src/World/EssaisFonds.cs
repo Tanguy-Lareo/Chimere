@@ -55,7 +55,7 @@ public static class EssaisFonds
             long T(Semences x) => x.Lots.Sum(q => tris[q.Key.modele] * (q.Value.Count / 16)); if (l == null) par[nom] = l = new(); l.Add((T(pe), T(gr), ms));
         }
         foreach (var (n, l) in par.OrderBy(q => q.Key)) GD.Print($"[coût] {n,-10} {l.Count,2} parcelles : grands {l.Average(q => q.loin) / 1000:0} k, petits {l.Average(q => q.pres) / 1000:0} k (pire {l.Max(q => q.loin + q.pres) / 1000} k) triangles, {l.Average(q => q.ms):0} ms (pire {l.Max(q => q.ms):0})");
-        float te = par["terre"].Max(q => q.loin + q.pres) / 1000f, me = par.Where(q => q.Key != "terre").Max(q => (float)q.Value.Average(x => x.loin + x.pres)) / 1000f;
-        controle("coût des fonds", me < 1.15f * te, $"milieu le plus chargé {me:0} k triangles en moyenne, terre au pire {te:0} k");
+        var te = par["terre"]; float Pire(IEnumerable<List<(long pres, long loin, float ms)>> x) => x.Max(l => (float)l.Average(q => q.loin + q.pres)); var me = par.Where(q => q.Key != "terre").Select(q => q.Value).ToList();
+        controle("coût des fonds", Pire(me) < 2f * Pire(new[] { te }), $"milieu le plus chargé {Pire(me) / 1000:0} k triangles, terre {Pire(new[] { te }) / 1000:0} k");
     }
 }

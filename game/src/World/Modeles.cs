@@ -32,10 +32,10 @@ public static partial class Modeles
     // ---------- Arbres noueux ----------
 
     /// <param name="etale">0 : élancé ; 1 : branches basses et horizontales (bosquet).</param>
-    public static ModeleArbre Arbre(int graine, float hauteur, float rayon, float etale, Color ecorce)
+    public static ModeleArbre Arbre(int graine, float hauteur, float rayon, float etale, Color ecorce, bool couvert = false)
     {
         var rng = new Random(graine);
-        var m = new ModeleArbre { RayonTronc = rayon };
+        var m = new ModeleArbre { RayonTronc = rayon }; m.Bois.Couvert = couvert;
         float lt = hauteur * Mathf.Lerp(0.46f, 0.30f, etale);
         m.HauteurTronc = lt;
 
@@ -247,9 +247,15 @@ public static partial class Modeles
         if (!detail) { f.Tri(o - cote * l, pointe, o + cote * l, G(0.42f), G(1.05f), G(0.42f)); return; }
         var m = o + Vector3.Up * h * 0.52f + penche * h * 0.30f;
         Vector3 a = o - cote * l * 0.5f, b = o + cote * l * 0.5f, c = m - cote * l * 0.42f, d = m + cote * l * 0.42f;
-        f.Tri(a, c, b, G(0.36f), G(0.78f), G(0.36f));
-        f.Tri(b, c, d, G(0.36f), G(0.78f), G(0.78f));
-        f.Tri(c, pointe, d, G(0.78f), G(1.12f), G(0.78f));
+        if (!f.Seul(() =>
+        {
+            f.Tri(a, c, b, G(0.36f), G(0.78f), G(0.36f));
+            f.Tri(b, c, d, G(0.36f), G(0.78f), G(0.78f));
+            f.Tri(c, pointe, d, G(0.78f), G(1.12f), G(0.78f));
+        })) return;
+        // De loin : un seul pan un peu plus large, puis une lame sur deux, plus large encore.
+        f.Moyen.Tri(a - cote * l * 0.15f, pointe, b + cote * l * 0.15f, G(0.38f), G(1.12f), G(0.38f));
+        if (f._tour++ % 2 == 0) f.Loin.Tri(a - cote * l * 0.75f, pointe, b + cote * l * 0.75f, G(0.40f), G(1.10f), G(0.40f));
     }
 
     /// <summary>Bouquet de roseaux : longues lames raides et quelques massettes noires.</summary>

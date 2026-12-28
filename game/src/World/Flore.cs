@@ -18,6 +18,7 @@ public static partial class Modeles
 {
     // ---------- Briques ----------
 
+    static readonly int[] Icosa = { 0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1 };
     static readonly (Vector3[] v, int[] t) Boule = Icosphere();
 
     static (Vector3[], int[]) Icosphere()
@@ -25,7 +26,7 @@ public static partial class Modeles
         float p = 1.618034f;
         var v = new List<Vector3> { new(-1, p, 0), new(1, p, 0), new(-1, -p, 0), new(1, -p, 0), new(0, -1, p), new(0, 1, p), new(0, -1, -p), new(0, 1, -p), new(p, 0, -1), new(p, 0, 1), new(-p, 0, -1), new(-p, 0, 1) };
         for (int i = 0; i < 12; i++) v[i] = v[i].Normalized();
-        int[] f = { 0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1 };
+        var f = Icosa;
         var t = new List<int>(); var mil = new Dictionary<(int, int), int>();
         int M(int a, int b)
         {
@@ -48,33 +49,55 @@ public static partial class Modeles
         var p = new Vector3[v.Length];
         var q = new Quaternion(rng.Dir(), rng.R(0, 6));
         for (int i = 0; i < v.Length; i++) p[i] = centre + (q * v[i]) * rayon * rng.R(1 - bosse, 1 + bosse * 0.6f);
-        for (int i = 0; i < t.Length; i += 3)
+        bool alleger = f.Seul(() =>
         {
-            Vector3 a = p[t[i]], b = p[t[i + 1]], c = p[t[i + 2]];
-            var n = ((a + b + c) / 3f - centre) / rayon;
-            f.TriDehors(a, b, c, centre, Facettes.Nuance(col, Mathf.Lerp(dessous, 1.12f, Bruit.Lisse(-0.9f, 0.9f, n.Y)) * rng.R(0.90f, 1.10f)));
-        }
+            for (int i = 0; i < t.Length; i += 3)
+            {
+                Vector3 a = p[t[i]], b = p[t[i + 1]], c = p[t[i + 2]];
+                var n = ((a + b + c) / 3f - centre) / rayon;
+                f.TriDehors(a, b, c, centre, Facettes.Nuance(col, Mathf.Lerp(dessous, 1.12f, Bruit.Lisse(-0.9f, 0.9f, n.Y)) * rng.R(0.90f, 1.10f)));
+            }
+        });
+        if (!alleger) return;
+        // De loin : les vingt faces d'origine, aux mêmes bosses ; huit pour ce qui est petit, rien pour l'infime.
+        float taille = Mathf.Max(rayon.X, rayon.Z); Color K(Vector3 m, int i) => Facettes.Nuance(col, Mathf.Lerp(dessous, 1.12f, Bruit.Lisse(-0.9f, 0.9f, ((m - centre) / rayon).Y)) * (0.95f + (i * 7 % 5) * 0.025f));
+        void Vingt(Facettes g) { for (int i = 0; i < Icosa.Length; i += 3) { Vector3 a = p[Icosa[i]], b = p[Icosa[i + 1]], c = p[Icosa[i + 2]]; g.TriDehors(a, b, c, centre, K((a + b + c) / 3, i / 3)); } }
+        void Huit(Facettes g) { for (int i = 0; i < 8; i++) { Vector3 a = centre + Vector3.Right * rayon.X * ((i & 1) * 2 - 1), b = centre + Vector3.Up * rayon.Y * ((i & 2) - 1), c = centre + Vector3.Back * rayon.Z * ((i & 4) / 2 - 1); g.TriDehors(a, b, c, centre, K((a + b + c) / 3, i)); } }
+        if (taille > 0.35f) Vingt(f.Moyen); else if (taille > 0.03f) Huit(f.Moyen);
+        if (taille > 0.9f) Vingt(f.Loin); else if (taille > 0.10f) Huit(f.Loin);
     }
 
     /// <summary>Longue feuille pliée en gouttière, en plusieurs segments qui retombent.</summary>
     static void Palme(Facettes f, Vector3 pied, float cap, float montee, float lon, float large, float chute, Color col, int seg = 5, float pli = 0.35f)
     {
         var dir = new Vector3(Mathf.Cos(cap), 0, Mathf.Sin(cap)); var cote = new Vector3(-dir.Z, 0, dir.X);
-        Vector3 p = pied, pa = default, pb = default; float ang = montee;
-        for (int i = 0; i <= seg; i++)
+        Vector3 p = pied, pa = default, pb = default; float ang = montee; var axe = new Vector3[seg + 1]; var ga = new Vector3[seg + 1]; var dr = new Vector3[seg + 1];
+        bool alleger = f.Seul(() =>
         {
-            float s = i / (float)seg, l = large * Mathf.Sin(Mathf.Pi * Mathf.Pow(Mathf.Lerp(0.06f, 1f, s), 0.75f));
-            var a = p + cote * l - Vector3.Up * l * pli; var b = p - cote * l - Vector3.Up * l * pli;
-            if (i > 0)
+            for (int i = 0; i <= seg; i++)
             {
-                var c = Facettes.Nuance(col, Mathf.Lerp(0.72f, 1.12f, s)); var c2 = Facettes.Nuance(c, 0.84f);
-                var q = _pal;
-                f.Tri(q, p, a, c); f.Tri(q, a, pa, c); f.Tri(q, b, p, c2); f.Tri(q, pb, b, c2);
+                float s = i / (float)seg, l = large * Mathf.Sin(Mathf.Pi * Mathf.Pow(Mathf.Lerp(0.06f, 1f, s), 0.75f));
+                var a = p + cote * l - Vector3.Up * l * pli; var b = p - cote * l - Vector3.Up * l * pli; axe[i] = p; ga[i] = a; dr[i] = b;
+                if (i > 0)
+                {
+                    var c = Facettes.Nuance(col, Mathf.Lerp(0.72f, 1.12f, s)); var c2 = Facettes.Nuance(c, 0.84f);
+                    var q = _pal;
+                    f.Tri(q, p, a, c); f.Tri(q, a, pa, c); f.Tri(q, b, p, c2); f.Tri(q, pb, b, c2);
+                }
+                _pal = p; pa = a; pb = b;
+                p += (dir * Mathf.Cos(ang) + Vector3.Up * Mathf.Sin(ang)) * lon / seg;
+                ang -= chute / seg;
             }
-            _pal = p; pa = a; pb = b;
-            p += (dir * Mathf.Cos(ang) + Vector3.Up * Mathf.Sin(ang)) * lon / seg;
-            ang -= chute / seg;
+        });
+        if (!alleger) return;
+        // De loin : trois articulations, puis deux pans à plat.
+        int m1 = Mathf.Max(1, seg * 2 / 5), m2 = Mathf.Max(m1 + 1, seg * 7 / 10); int[] ids = { 0, m1, Mathf.Min(m2, seg), seg };
+        for (int j = 1; j < 4; j++)
+        {
+            int i = ids[j], h = ids[j - 1]; if (i == h) continue; var c = Facettes.Nuance(col, Mathf.Lerp(0.72f, 1.12f, (i + h) * 0.5f / seg + 0.1f)); var c2 = Facettes.Nuance(c, 0.84f);
+            f.Moyen.Tri(axe[h], axe[i], ga[i], c); f.Moyen.Tri(axe[h], ga[i], ga[h], c); f.Moyen.Tri(axe[h], dr[i], axe[i], c2); f.Moyen.Tri(axe[h], dr[h], dr[i], c2);
         }
+        int mi = (seg + 1) / 2; f.Loin.Tri(axe[0], dr[mi], ga[mi], Facettes.Nuance(col, 0.84f)); f.Loin.Tri(ga[mi], dr[mi], axe[seg], Facettes.Nuance(col, 0.98f));
     }
     [ThreadStatic] static Vector3 _pal;
 
@@ -86,7 +109,7 @@ public static partial class Modeles
     public static ModelePlante Feuillu(int graine, float hauteur, float rayon, Color ecorce, Color feuille, float ampleur = 1f)
     {
         var rng = new Random(graine);
-        var a = Arbre(graine, hauteur, rayon, 0.55f, ecorce);
+        var a = Arbre(graine, hauteur, rayon, 0.55f, ecorce, true);
         var m = DeBois(a);
         // Regroupe les bouts de rameaux : une masse par paquet, plus un cœur qui les relie.
         var reste = new List<Vector3>(); foreach (var (p, _) in a.Bouts) if (p.Y > a.HauteurTronc * 0.95f) reste.Add(p);
@@ -238,11 +261,23 @@ public static partial class Modeles
                 float r1 = r * rng.R(0.88f, 1.12f);
                 Vector3 g = P(i, r * 0.72f, h * 0.035f), d = P(i + 1, r * 0.72f, h * 0.035f), b = P(i + 0.5f, r1, -h * 0.03f), mi = som.Lerp(b, 0.62f) + Vector3.Up * h * 0.004f;
                 var v = Facettes.Nuance(vert, rng.R(0.8f, 1.2f)); var cn = rng.NextDouble() < neige ? Facettes.Nuance(blanc, rng.R(0.90f, 1.02f)) : Facettes.Nuance(v, 1.15f);
-                m.Feuilles.TriDehors(som, som.Lerp(g, 0.62f), mi, c, cn); m.Feuilles.TriDehors(som, mi, som.Lerp(d, 0.62f), c, cn);
-                m.Feuilles.TriDehors(som.Lerp(g, 0.62f), g, b, c, v); m.Feuilles.TriDehors(som.Lerp(g, 0.62f), b, mi, c, v);
-                m.Feuilles.TriDehors(mi, b, d, c, Facettes.Nuance(v, 0.9f)); m.Feuilles.TriDehors(mi, d, som.Lerp(d, 0.62f), c, Facettes.Nuance(v, 0.9f));
-                m.Feuilles.TriDehors(g, d, b, som, Facettes.Nuance(vert, 0.45f));
-                m.Feuilles.TriDehors(new Vector3(0, y0 + h * 0.05f, 0), g, d, som, Facettes.Nuance(vert, 0.4f));
+                if (m.Feuilles.Seul(() =>
+                {
+                    m.Feuilles.TriDehors(som, som.Lerp(g, 0.62f), mi, c, cn); m.Feuilles.TriDehors(som, mi, som.Lerp(d, 0.62f), c, cn);
+                    m.Feuilles.TriDehors(som.Lerp(g, 0.62f), g, b, c, v); m.Feuilles.TriDehors(som.Lerp(g, 0.62f), b, mi, c, v);
+                    m.Feuilles.TriDehors(mi, b, d, c, Facettes.Nuance(v, 0.9f)); m.Feuilles.TriDehors(mi, d, som.Lerp(d, 0.62f), c, Facettes.Nuance(v, 0.9f));
+                    m.Feuilles.TriDehors(g, d, b, som, Facettes.Nuance(vert, 0.45f));
+                    m.Feuilles.TriDehors(new Vector3(0, y0 + h * 0.05f, 0), g, d, som, Facettes.Nuance(vert, 0.4f));
+                }))
+                {
+                    // La neige reste en haut des étages, le vert en bas, à toutes les distances.
+                    Vector3 g1 = som.Lerp(g, 0.62f), d1 = som.Lerp(d, 0.62f); var fm = m.Feuilles.Moyen; fm.TriDehors(som, g1, d1, c, cn); fm.TriDehors(g1, g, b, c, v); fm.TriDehors(g1, b, d1, c, v); fm.TriDehors(d1, b, d, c, Facettes.Nuance(v, 0.9f));
+                    if (i % 2 == 0)
+                    {
+                        Vector3 g2 = P(i, r * 0.96f, 0), d2 = P(i == k - 1 ? k : i + 2, r * 0.96f, 0), g3 = som.Lerp(g2, 0.55f), d3 = som.Lerp(d2, 0.55f); var fl = m.Feuilles.Loin;
+                        fl.TriDehors(som, g3, d3, c, cn); fl.TriDehors(g3, g2, d2, c, v); fl.TriDehors(g3, d2, d3, c, Facettes.Nuance(v, 0.95f));
+                    }
+                }
             }
         }
         return m;
@@ -267,7 +302,7 @@ public static partial class Modeles
             float a0 = i * Mathf.Tau / k, a1 = a0 + Mathf.Tau / k;
             Vector3 D(float a, float q, float y) => col0 + new Vector3(Mathf.Cos(a) * q, y, Mathf.Sin(a) * q);
             Vector3 p = D(a0, rp * 0.9f, 0), q = D(a1, rp * 0.9f, 0), u = D((a0 + a1) / 2, rp * 2.1f, -h * 0.05f);
-            m.Bois.Tri(p, q, u, chair); m.Bois.Tri(p, u, q, Facettes.Nuance(chair, 0.7f));
+            if (m.Bois.Seul(() => { m.Bois.Tri(p, q, u, chair); m.Bois.Tri(p, u, q, Facettes.Nuance(chair, 0.7f)); }) && h > 1.2f) { m.Bois.Moyen.Tri(p, q, u, chair); m.Bois.Moyen.Tri(p, u, q, Facettes.Nuance(chair, 0.7f)); }
         }
         // Chapeau : anneaux du sommet au bord, puis lamelles en retour.
         var o = new Vector3(0, h * 0.78f, 0) + inc; float hc = h * 0.30f * plat;
@@ -279,21 +314,33 @@ public static partial class Modeles
             for (int i = 0; i < k; i++) { float a = (i + (j % 2) * 0.5f) * Mathf.Tau / k, q = r * rr[j] * (j == 0 ? 0 : rng.R(0.95f, 1.05f)); an[j][i] = o + new Vector3(Mathf.Cos(a) * q, yy[j] * hc + (j > 2 ? rng.R(-0.03f, 0.03f) * h : 0), Mathf.Sin(a) * q); }
         }
         var bas = o + Vector3.Down * h * 0.1f;
-        for (int j = 0; j < 4; j++) for (int i = 0; i < k; i++)
-        {
-            int i1 = (i + 1) % k; var c = Facettes.Nuance(chapeau, Mathf.Lerp(1.12f, 0.80f, j / 3f) * rng.R(0.92f, 1.08f)); c.A = 1;
-            if (j == 0) { m.Lueur.TriDehors(an[0][0], an[1][i], an[1][i1], bas, c); continue; }
-            Vector3 a = an[j][i], b = an[j][i1], e = an[j + 1][i], g = an[j + 1][i1];
-            if (j % 2 == 1) { m.Lueur.TriDehors(a, b, an[j + 1][i1], bas, c); m.Lueur.TriDehors(a, e, g, bas, Facettes.Nuance(c, 0.94f)); }
-            else { m.Lueur.TriDehors(a, b, e, bas, c); m.Lueur.TriDehors(b, g, e, bas, Facettes.Nuance(c, 0.94f)); }
-        }
         var gorge = o + Vector3.Up * h * 0.03f;
-        for (int i = 0; i < k; i++)
+        bool alleger = m.Lueur.Seul(() =>
         {
-            Vector3 a = an[4][i], b = an[4][(i + 1) % k], mi = (a + b) * 0.5f;
-            var l1 = lueur; l1.A = 0.25f; var l2 = Facettes.Nuance(lueur, 0.55f); l2.A = 0.45f;
-            var haut = o + Vector3.Up * h * 0.9f;
-            m.Lueur.TriDehors(gorge, a, mi, haut, l1); m.Lueur.TriDehors(gorge, mi, b, haut, l2);
+            for (int j = 0; j < 4; j++) for (int i = 0; i < k; i++)
+            {
+                int i1 = (i + 1) % k; var c = Facettes.Nuance(chapeau, Mathf.Lerp(1.12f, 0.80f, j / 3f) * rng.R(0.92f, 1.08f)); c.A = 1;
+                if (j == 0) { m.Lueur.TriDehors(an[0][0], an[1][i], an[1][i1], bas, c); continue; }
+                Vector3 a = an[j][i], b = an[j][i1], e = an[j + 1][i], g = an[j + 1][i1];
+                if (j % 2 == 1) { m.Lueur.TriDehors(a, b, an[j + 1][i1], bas, c); m.Lueur.TriDehors(a, e, g, bas, Facettes.Nuance(c, 0.94f)); }
+                else { m.Lueur.TriDehors(a, b, e, bas, c); m.Lueur.TriDehors(b, g, e, bas, Facettes.Nuance(c, 0.94f)); }
+            }
+            for (int i = 0; i < k; i++)
+            {
+                Vector3 a = an[4][i], b = an[4][(i + 1) % k], mi = (a + b) * 0.5f;
+                var l1 = lueur; l1.A = 0.25f; var l2 = Facettes.Nuance(lueur, 0.55f); l2.A = 0.45f;
+                var haut = o + Vector3.Up * h * 0.9f;
+                m.Lueur.TriDehors(gorge, a, mi, haut, l1); m.Lueur.TriDehors(gorge, mi, b, haut, l2);
+            }
+        });
+        if (alleger)
+        {
+            // Moyenne distance : douze pans, trois anneaux ; au loin, six pans.
+            foreach (var (g, saut) in new[] { (m.Lueur.Moyen, 1), (m.Lueur.Loin, 2) }) for (int i = 0; i < k; i += saut)
+            {
+                int i1 = (i + saut) % k; Color C(float v) { var c = Facettes.Nuance(chapeau, v * (i / saut % 2 == 0 ? 1.03f : 0.97f)); c.A = 1; return c; } var l = Facettes.Nuance(lueur, 0.78f); l.A = 0.35f;
+                g.TriDehors(an[0][0], an[2][i], an[2][i1], bas, C(1.05f)); g.TriDehors(an[2][i], an[2][i1], an[4][i1], bas, C(0.88f)); g.TriDehors(an[2][i], an[4][i], an[4][i1], bas, C(0.83f)); g.TriDehors(gorge, an[4][i], an[4][i1], o + Vector3.Up * h * 0.9f, l);
+            }
         }
         // Taches bombées.
         for (int i = 0; i < 9; i++)
