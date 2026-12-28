@@ -45,7 +45,7 @@ public class Canyon : Merveille
         var descend = new List<Vector2> { _f[0].Point(-(_l - 13f), 36f), _f[0].Rampe(-(_l - 13f) + 3) }; for (float u = -(_l - 13f) + 12; u < -(_l - 13f) + 124; u += 7f) descend.Add(_f[0].Rampe(u)); float fin = -(_l - 13f) + 134; descend.Add(_f[0].Point(fin, -3f)); descend.Add(Riviere(fin + 9)); descend.Add(_f[1].Point(fin + 4, -3f));
         var monte = new List<Vector2>(); for (float u = -(_l - 13f) + 124; u > -(_l - 13f) + 5; u -= 7f) monte.Add(_f[1].Rampe(-u)); monte.Add(_f[1].Rampe(_l - 13f - 3)); monte.Add(_f[1].Point(_l - 13f, 36f));
         descend.Add(_f[1].Point(-(-(_l - 13f) + 134), -3f)); descend.AddRange(monte); Parcours.Add(("descend dans la gorge et en ressort par l'autre rive", descend.ToArray()));
-        var fond = new List<Vector2>(); for (float u = -Fin + 4; u <= Fin - 4; u += 10f) fond.Add(_f[0].Point(u, Mathf.Max(-4f, -_f[0].Demi(u) * 0.35f))); Parcours.Add(("traverse la gorge d'une bouche à l'autre", fond.ToArray()));
+        var fond = new List<Vector2>(); for (float u = -Fin + 4; u <= Fin - 4; u += 10f) fond.Add(_f[0].Point(u, Mathf.Max(-4.6f, -_f[0].Demi(u) * 0.42f))); Parcours.Add(("traverse la gorge d'une bouche à l'autre", fond.ToArray()));
         var pont = new List<Vector2>(); for (float v = -44; v <= 44; v += 8f) pont.Add(new Vector2(0, Axe(0)) + Nor0 * v); Parcours.Add(("passe le pont", pont.ToArray()));
         Vector3 Bord(float u, int c, float q, float h) => V3(_f[c].Point(u, q), H + h);
         Vues.Add(("fond", V3(new Vector2(-46, Axe(-46) - 3), 4.2f), V3(new Vector2(4, Axe(4)), 17f), 66)); Vues.Add(("bord", Bord(-62, 0, 21f, 4.5f), V3(new Vector2(10, Axe(10)), 12f), 66));
@@ -117,7 +117,7 @@ public class Canyon : Merveille
         // Blocs tombés au pied des parois, jamais sur les rampes ni dans la rivière.
         for (int i = 0; i < 46; i++)
         {
-            var f = _f[i % 2]; float u = A(r, -_l, _l), t = Mathf.Pow((float)r.NextDouble(), 2.4f) * 3.6f + 0.7f; if (f.RLarge(u) > 0.1f && f.RAlt(u) < 9f) continue; var l = f.Point(u, A(r, -2.6f, 1.5f));
+            var f = _f[i % 2]; float u = A(r, -_l, _l), t = Mathf.Pow((float)r.NextDouble(), 2.4f) * 3.6f + 0.7f; if (f.RLarge(u) > 0.1f && f.RAlt(u) < 9f) continue; var l = f.Point(u, Mathf.Max(A(r, -2.6f, 1.5f), 0.95f * t - 3.1f)); // on passe toujours entre le bloc et l'eau
             Bloc(roc, r, l, Fond(l), t, f.Strate(A(r, 8, 30)));
         }
         m.Durs.Add(roc);
@@ -151,7 +151,7 @@ public class Caldeira : Merveille
         float deb = _ra * 60f, lng = 117f;   // à r = 66 m : environ 130 m de rampe
         _f.RAlt = s => Mele(H + 6f, 1.6f, Mathf.Clamp((s - deb) / lng, 0, 1)); _f.RLarge = s => 5.8f * Lisse(deb - 9f, deb - 1f, s) * Lisse(deb + lng + 9f, deb + lng + 1f, s);
         Coeurs.Add(new Vector3(49, 1.5f, 0)); Coeurs.Add(V3(Rond(3.4f, 50), 1.5f)); Coeurs.Add(V3(Rond(_ra, 84), H)); Coeurs.Add(V3(Rond(-1.6f, 84), H)); Coeurs.Add(V3(Rond(3.2f, 84), H));
-        var rampe = new List<Vector2> { Rond(_ra, 96) }; for (float s = deb + 2; s < deb + lng - 4; s += 7) rampe.Add(_f.Rampe(s)); float fin = deb + lng + 10; for (float s = fin; s < _f.Fin + 2; s += 8) rampe.Add(_f.Point(s, -4.5f)); foreach (float x in new[] { 62f, 74f, 90f, 110f, 130f }) rampe.Add(new Vector2(x, 0));
+        var rampe = new List<Vector2> { Rond(_ra, 96) }; for (float s = deb + 2; s < deb + lng - 4; s += 7) rampe.Add(_f.Rampe(s)); rampe.Add(_f.Rampe(deb + lng - 4)); rampe.Add(_f.Rampe(deb + lng - 0.5f, 0.35f)); rampe.Add(_f.Point(deb + lng + 1.5f, -2.5f)); float fin = deb + lng + 10; for (float s = fin; s < _f.Fin + 2; s += 8) rampe.Add(_f.Point(s, -4.5f)); foreach (float x in new[] { 62f, 74f, 90f, 110f, 130f }) rampe.Add(new Vector2(x, 0));
         Parcours.Add(("descend au lac et sort par la brèche", rampe.ToArray())); var remonte = rampe.ToArray(); Array.Reverse(remonte); Parcours.Add(("entre par la brèche et remonte sur la couronne", remonte));
         Vues.Add(("bord", V3(Rond(_ra - 0.35f, 82), H + 9), new Vector3(-12, 3, -8), 68)); Vues.Add(("fond", V3(Rond(0.5f, 49), 4), V3(Rond(3.3f, 60), 17), 68)); Vues.Add(("ciel", new Vector3(150, 118, 95), new Vector3(0, 4, 0), 56)); Vues.Add(("breche", new Vector3(112, 7, 4), new Vector3(0, 12, 0), 58));
     }
