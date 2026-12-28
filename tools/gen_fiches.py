@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "aigle": "aigle"}
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
 # Les extrémités (pieds, mains) sont taillées dans le modèle du membre : nœud « Foot ».
@@ -38,6 +38,9 @@ NAMES = {
     ("bouquetin", "pied_avant"): ("pied", "Sabot grimpeur avant de bouquetin"), ("bouquetin", "pied_arriere"): ("pied", "Sabot grimpeur arrière de bouquetin"),
     ("bison", "avant"): ("jambe", "Jambe avant de bison"), ("bison", "arriere"): ("jambe", "Jambe arrière de bison"), ("bison", "cornes"): ("corne", "Corne de bison"),
     ("bison", "pied_avant"): ("pied", "Sabot lourd avant de bison"), ("bison", "pied_arriere"): ("pied", "Sabot lourd arrière de bison"),
+    ("aigle", "arriere"): ("jambe", "Patte emplumée d'aigle"), ("aigle", "pied_arriere"): ("pied", "Serre d'aigle"), ("aigle", "dos"): ("", "Ailes d'aigle"),
+    ("aigle", "corps"): ("", "Corps d'aigle"), ("aigle", "cou"): ("", "Cou d'aigle"), ("aigle", "tete"): ("", "Tête d'aigle"), ("aigle", "bouche"): ("", "Bec d'aigle"),
+    ("aigle", "yeux"): ("", "Yeux d'aigle"), ("aigle", "queue"): ("", "Queue d'aigle"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
 }
@@ -197,6 +200,19 @@ P["bison"] = {
     "pied_avant": (3, {"vitesse": 0.5}, [], {}),
     "pied_arriere": (3, {"vitesse": 0.5}, [], {}),
     "queue": (1.5, {}, [], {}),
+}
+
+# Aigle : bipède léger, vif et bondissant ; tout son prix est dans l'œil, la serre et l'aile. Aucune défense, ni oreilles ni membres avant.
+P["aigle"] = {
+    "corps": (9, {"endurance": 2, "vitesse": 1}, [], {}),
+    "cou": (1.5, {"portee": 0.5}, [], {}),
+    "tete": (1.5, {}, [], {}),
+    "bouche": (0.4, {"resistance": 0.5}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.1, {}, ["vision_precise"], {}),
+    "arriere": (1.6, {"vitesse": 2.5, "saut": 4, "portance": 26}, [], {}),
+    "pied_arriere": (0.4, {"vitesse": 0.5}, ["saisie", "grimpe"], {}),
+    "queue": (0.6, {"vitesse": 1}, [], {}),
+    "dos": (3.5, {"saut": 5, "vitesse": 2, "endurance": 1}, [], {}),
 }
 
 # Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.

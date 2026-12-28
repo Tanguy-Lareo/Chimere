@@ -150,7 +150,11 @@ public class LivingSkin
             if (c.Jaw != null) Segment(c.Jaw);
         }
         if (c.Parts.TryGetValue(Slots.Dos, out var back)) _groups[back] = _body;
-        foreach (var w in c.Wings) Segment(w.node);   // les ailes battent : un os chacune
+        foreach (var w in c.Wings)   // les ailes battent : un os chacune, et un second au poignet s'il est modelé
+        {
+            Segment(w.node);
+            if (w.node.FindChild(w.left ? "Main_L" : "Main_R", false, false) is Node3D main) Segment(main);
+        }
         foreach (var leg in c.Legs.Concat(c.Arms))
         {
             Group u = Segment(leg.Upper), l = Segment(leg.Lower), f = Segment(leg.Foot);
