@@ -431,7 +431,7 @@ public partial class ProceduralWalker
             _lookGoalPitch = _rng.RandfRange(-0.10f, 0.16f);
             // Un long cou amplifie tout : le même coup d'œil lui demande moins d'angle.
             float reach = _c.Head == null ? 0f : (_mouthBind - PartValidator.RelativeTransform(_c.Neck ?? _c.Head, _c).Origin).Length();
-            float calm = Mathf.Min(1f, (_demesure ? 0.6f : 0.75f) / Mathf.Max(0.1f, reach));
+            float calm = Mathf.Min(1f, (_demesure ? 0.5f : 0.75f) / Mathf.Max(0.1f, reach));
             _lookGoalYaw *= calm; _lookGoalPitch *= calm;
         }
         float away = idle ? 1f : reaching || Striking ? 0f : 0.12f;
@@ -457,19 +457,20 @@ public partial class ProceduralWalker
         // Tête portée bas : en marche elle voit venir la bosse ou la marche et se relève avant, sans à-coup.
         float vient = under;
         if (_reachHold <= 0 && !Striking && Velocity.Length() > 0.3f)
-            for (int i = 1; i <= 3; i++) vient = Mathf.Max(vient, Ground(xf * MouthAt + Velocity * ((_libre ? 0.18f : 0.1f) * i), xf.Origin.Y).Y - xf.Origin.Y + 0.01f);
+            for (int i = 1; i <= 3; i++) vient = Mathf.Max(vient, Ground(xf * MouthAt + ElanBouche(xf) * ((_libre ? 0.18f : 0.1f) * i), xf.Origin.Y).Y - xf.Origin.Y + 0.01f - (_libre ? 0.18f * i * Mathf.Clamp(Velocity.Y, 0f, 0.5f * Velocity.Length()) : 0f));   // la côte déjà prise ne compte pas
         if (_solTete.X < under - 0.5f) _solTete.X = under;
         _solTete.Step(vient, _libre ? 11f : 14f, dt);
         under = Mathf.Max(_libre && !Striking && _reachHold <= 0 ? under - 0.06f : under, _solTete.X);   // un très long cou effleure l'arête d'une marche plutôt que de sursauter
         var root = PartValidator.RelativeTransform(_c.Neck ?? _c.Head, _c).Origin;
+        under = Effleure(under, dt, out float haut);
         for (int i = 0; i < 2 && MouthAt.Y < under; i++)
         {
-            var arm = Flat(MouthAt - root); float len = arm.Length(), y = Mathf.Clamp(under - root.Y, -len, len);
+            var arm = Flat(MouthAt - root); float len = arm.Length(), y = Mathf.Clamp(under - root.Y, -len, haut * len);
             _lift += PitchTo(arm, new Vector3(0, y, Mathf.Sqrt(len * len - y * y)));
             Raise(still);
             MouthAt = MouthPoint();
         }
-        _lift = 0;
+        _leve = _lift; _lift = 0;
     }
 
     float _lift;

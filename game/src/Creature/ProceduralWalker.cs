@@ -705,7 +705,7 @@ public partial class ProceduralWalker : Node
         var ankle = tip + level * AnkleOf(leg, slope, roll, toe, out var rolled);
         var d = levelInv * (ankle - hip);
         float l1 = leg.Knee.Length(), l2 = leg.Ankle.Length();
-        if (_libre) Allonge(leg, d.Length(), ref l1, ref l2);
+        if (_libre) { Allonge(leg, d.Length(), ref l1, ref l2); d = Replie(leg, d); }
         // Butée souple : une patte qui s'ouvre à fond ralentit avant d'être droite, sinon le genou claque au départ.
         float full = l1 + l2, near = full * 0.955f, ease = full * 0.040f, dist = d.Length();
         if (dist > near) dist = near + ease * (1f - Mathf.Exp((near - dist) / ease));

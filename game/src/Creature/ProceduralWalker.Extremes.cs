@@ -41,7 +41,7 @@ public partial class ProceduralWalker
     {
         string corps = c.Blueprint.Def(Slots.Corps)?.Animal;
         bool Manque(string slot) => !c.Blueprint.Parts.ContainsKey(slot) && PartRegistry.All.Any(d => d.Animal == corps && d.AcceptedAnchors.FirstOrDefault() == slot);
-        return Poussees(c.Blueprint) || Manque(Slots.Avant) || Manque(Slots.Arriere) || c.Legs.Any(l => c.Blueprint.Def(Slots.Membres[l.Rang])?.Animal != corps);
+        return Poussees(c.Blueprint) || Manque(Slots.Avant) || Manque(Slots.Arriere) || Slots.Membres.Any(s => c.Blueprint.Def(s) is { } d && d.Animal != corps);
     }
 
     static float Descente(LegRig leg) => Mathf.Max(-leg.RestReach.Y, 0.3f * (leg.Knee.Length() + leg.Ankle.Length())) * leg.Scale * 0.985f;
@@ -138,7 +138,8 @@ public partial class ProceduralWalker
     }
 
     /// <summary>Ce qui porte le tronc à cet instant, pour la trace du banc.</summary>
-    public string Tronc() => $"tronc {_bodyY:0.000} flexion {_crouch:0.000} vie {_lifeY:0.000} élan {_lunge.X:0.000} jeu {Mathf.Min(_jeu, 9f):0.000}{(_presse ? " pressé" : "")}";
+    public string Tronc() => $"tronc {_bodyY:0.000} flexion {_crouch:0.000} vie {_lifeY:0.000} élan {_lunge.X:0.000} jeu {Mathf.Min(_jeu, 9f):0.000} cou {_neckP.X:0.000} lève {_leve:0.000} hoche {_nod.X:0.000} regard {_lookPitch.X:0.000} bouche {MouthAt.Y - _solTete.X:0.000}{(_presse ? " pressé" : "")}";
+    float _leve;   // de combien l'encolure s'est relevée pour passer le sol
 
     /// <summary>La posture en une ligne, pour le banc : tangage, hauteur, et pour chaque paire la hanche, la patte et l'écart du pied.</summary>
     public string Bilan() => $"tangage {Mathf.RadToDeg(PosturePitch):0}°, hauteur {RestHeight:0.00}, ventre {(_belly.Count > 0 ? RestHeight + _belly.Min(p => (new Basis(Vector3.Right, PosturePitch) * p).Y) : 9):0.00}, flexion {_flexionMax:0.0}, cou {_couMax:0.0}"
@@ -196,13 +197,41 @@ public partial class ProceduralWalker
         return _presse && ecart < 0f ? 45f : lourd * (ecart >= 0f || _jeu >= 0f ? base_ : 20f);
     }
 
+    Spring _douce;
+
+    /// <summary>Vitesse de la bouche dans le monde : au bout d'un long cou, un virage l'emmène de côté bien plus vite que le corps.</summary>
+    Vector3 ElanBouche(Transform3D xf) => _libre ? Velocity + _turn.X * Vector3.Up.Cross(xf.Basis * MouthAt) : Velocity;
+
+    /// <summary>
+    /// Hanche → cheville, quand la patte est déjà repliée à fond et que le corps passe au-dessus du pied : le pied glisse vers
+    /// l'extérieur à la même hauteur au lieu de s'enfoncer.
+    /// </summary>
+    static Vector3 Replie(LegRig leg, Vector3 d)
+    {
+        float min = Folded(leg) * leg.Etire, plat = new Vector2(d.X, d.Z).Length();
+        if (d.Length() >= min || Mathf.Abs(d.Y) >= min || plat < 0.12f * min) return d;
+        float k = Mathf.Sqrt(min * min - d.Y * d.Y) / plat;
+        return new Vector3(d.X * k, d.Y, d.Z * k);
+    }
+
+    /// <summary>
+    /// Hauteur sous laquelle la bouche ne descend pas. En marche, une bête aux tailles poussées s'en approche en douceur au lieu de buter
+    /// dessus, et son encolure ne se dresse jamais tout à fait à la verticale : elle basculerait en arrière d'un coup.
+    /// </summary>
+    float Effleure(float sol, float dt, out float haut)
+    {
+        haut = _libre ? 0.85f : 1f; if (!_libre) return sol;
+        float m = Mathf.Max(0f, _douce.Step(Striking || _reachHold > 0 || Velocity.Length() < 0.3f ? 0f : 0.09f, 8f, dt)), x = MouthAt.Y - sol;
+        return m < 0.004f || x > 5f * m ? sol : sol + (x < -8f * m ? 0f : m * Mathf.Log(1f + Mathf.Exp(x / m)));
+    }
+
     /// <summary>Un grand tronc bascule plus lentement : au bout d'un long corps, la tête partirait comme un fouet.</summary>
     float Bascule() => !_libre || _c.Head == null ? 1f
         : Mathf.Clamp(Mathf.Sqrt(1.1f / Mathf.Max(0.1f, PartValidator.RelativeTransform(_c.Head, _c.BodyPivot).Origin.DistanceTo(_hips))), 0.6f, 1f);
 
     /// <summary>Longueur de l'élan quand elle attaque : celle des pattes, mais telles qu'elles se tiennent, ouvertes ou pliées.</summary>
     float Elan() => !_libre || _feet.Count == 0 ? Mathf.Max(_serpent ? 0.45f * _fileL : _legLen, 0.32f * _c.Living.BackLength)
-        : Mathf.Max(0.28f, Mathf.Min(Mathf.Max(_legLen, 0.32f * _c.Living.BackLength), 0.75f * _feet.Average(f => RestHip(f.Leg))));
+        : Mathf.Max(0.28f, Mathf.Min(Mathf.Max(_legLen, 0.32f * _c.Living.BackLength), 0.95f * _feet.Average(f => RestHip(f.Leg))));
 
     /// <summary>Sur deux pattes, au pas, on ne lève pas un pied tant que l'autre n'est pas presque posé.</summary>
     bool AttendLAutre(FootState f, float run) => _feet.Count <= 2 && run < 0.05f && _feet.Any(o => o != f && o.Stepping && o.T < 0.85f);
