@@ -150,6 +150,7 @@ public class LivingSkin
             if (c.Jaw != null) Segment(c.Jaw);
         }
         if (c.Parts.TryGetValue(Slots.Dos, out var back)) _groups[back] = _body;
+        if (c.Wings.Count > 0) for (int i = 0; i < Spine; i++) _bones[b0 + i].Tendu = true;   // en vol, le tronc s'allonge en biais (Elan)
         foreach (var w in c.Wings)   // les ailes battent : un os chacune, et un second au poignet s'il est modelé
         {
             var bras = Segment(w.Node); _bones[^1].Tendu = true;
@@ -454,14 +455,18 @@ public class LivingSkin
     record Lue(string Key, Group G, Material Mat, SoftNormals.Matter Kind, bool Posee, Vector3[] P, Color[] C);
     /// <summary>Surface calculée, prête à être confiée au moteur.</summary>
     record Tissu((string key, bool hard) Cle, Material Mat, Vector3[] P, Vector3[] N, Color[] C, Vector2[] U, Vector2[] U2, int[] OB, float[] OW, float[] OP, float[] OF);
-    List<Lue> _lus; List<Tissu> _tissus; readonly Dictionary<string, string> _animaux = new();
+    List<Lue> _lus; List<Tissu> _tissus; readonly Dictionary<string, string> _animaux = new(); readonly HashSet<string> _plumage = new();
     Vector3 _hinge, _fore; bool _gueule; (Vector3 bas, Vector3 haut)? _col;
 
     /// <summary>Premier temps, sur le fil du jeu : lit les maillages et les repères des pièces.</summary>
     void Lis()
     {
-        _lus = new(); _animaux.Clear();
-        foreach (var (key, piece) in _c.Parts) _animaux[key] = PartRegistry.Get(piece.GetMeta("part_id", "").AsString())?.Animal ?? "";
+        _lus = new(); _animaux.Clear(); _plumage.Clear();
+        foreach (var (key, piece) in _c.Parts)
+        {
+            string animal = _animaux[key] = PartRegistry.Get(piece.GetMeta("part_id", "").AsString())?.Animal ?? "";
+            if (key is Slots.Corps or Slots.Cou or Slots.Tete && Ailes.Oiseau(animal)) _plumage.Add(key);
+        }
         foreach (var (key, piece) in _c.Parts)
             foreach (var m in SeamFuser.OwnMeshes(piece).ToList())
             {
@@ -644,10 +649,13 @@ public class LivingSkin
     {
         int nb = _bones.Count;
         var skin = weld == null ? null : Enumerable.Range(0, weld.P.Count).GroupBy(v => owners[weld.Own[v]].key).ToDictionary(g => g.Key, g => g.ToArray());
+        var tronc = skin == null ? null : new[] { Slots.Corps, Slots.Cou, Slots.Tete }.Where(skin.ContainsKey).SelectMany(k => skin[k]).ToArray();
         Parallel.ForEach(tufts, part =>
         {
             var bits = Pieces(part.P);
-            var souples = bits.Select(b => b.All(t => part.C[3 * t].A > 0.9f && part.C[3 * t + 1].A > 0.9f && part.C[3 * t + 2].A > 0.9f)).ToArray();
+            // Plumage d'un oiseau : chaque point d'une plume suit la peau qu'elle couvre, donc rien ne se hérisse quand le tronc se couche en vol.
+            bool couche = part.Kind == SoftNormals.Matter.Poil && _plumage.Contains(part.Key) && skin != null;
+            var souples = bits.Select(b => couche || b.All(t => part.C[3 * t].A > 0.9f && part.C[3 * t + 1].A > 0.9f && part.C[3 * t + 2].A > 0.9f)).ToArray();
             int rang = bits.Count;
             part.Mix = new float[(bits.Count + bits.Where((_, b) => souples[b]).Sum(b => 3 * b.Length)) * nb]; part.Vert = new int[part.P.Length];
             var m = _tmp ??= new Mix();
@@ -655,7 +663,7 @@ public class LivingSkin
             {
                 if (souples[b])
                 {
-                    var vus = new Dictionary<Vector3, int>(); int[] pres = skin != null && skin.TryGetValue(part.Key, out var peau) ? peau : null;
+                    var vus = new Dictionary<Vector3, int>(); int[] pres = couche ? tronc : skin != null && skin.TryGetValue(part.Key, out var peau) ? peau : null;
                     foreach (int t in bits[b]) for (int j = 0; j < 3; j++)
                     {
                         var p = part.P[3 * t + j];
@@ -778,6 +786,9 @@ public class LivingSkin
 
     static Transform3D About(Vector3 at, Basis r) => new(r, at - r * at);
 
+    /// <summary>Élan du vol (0 à 1) : le tronc d'un oiseau s'allonge dans son axe et s'affine.</summary>
+    public float Elan;
+
     /// <summary>
     /// Courbe le dos : angles (tangage, lacet, roulis) entre le bassin et les épaules, répartis de part et d'autre
     /// du milieu du corps. « breath » gonfle la cage thoracique (0 = vide, 1 = pleine). Déplace les ancres.
@@ -792,15 +803,23 @@ public class LivingSkin
         _spine[2] = About(_spineJoint[1], half);
         _spine[0] = _spine[1] * About(_spineJoint[0], step.Inverse());
         _spine[3] = _spine[2] * About(_spineJoint[2], step);
+        var etire = Transform3D.Identity;
+        if (Elan > 0.01f)
+        {
+            var a = (_front - _hind).Normalized(); float q = 1f - 0.11f * Elan, k = 1f + 0.13f * Elan - q;
+            etire = About(_spineJoint[1], new Basis(Vector3.Right * q + a * (k * a.X), Vector3.Up * q + a * (k * a.Y), Vector3.Back * q + a * (k * a.Z)));
+        }
         foreach (var (node, bind, s) in _bodyAnchors)
         {
             float u = Mathf.Clamp(s, 0, 1) * (Spine - 1); int i = Mathf.Min((int)u, Spine - 2);
-            node.Transform = _bodyBindInv * _spine[i].InterpolateWith(_spine[i + 1], u - i) * bind;
+            var t = _spine[i].InterpolateWith(_spine[i + 1], u - i);
+            node.Transform = _bodyBindInv * new Transform3D(t.Basis * bind.Basis, t * (etire * bind.Origin));   // les pièces portées suivent sans s'étirer
         }
         float b = 0.034f * breath;
         var puff = Transform3D.Identity.Translated(-_chest).Scaled(new Vector3(1 + b, 1 + b * 0.55f, 1)).Translated(_chest);
         _spine[2] *= puff;
         _spine[1] *= Transform3D.Identity.InterpolateWith(puff, 0.6f);
+        if (Elan > 0.01f) for (int i = 0; i < Spine; i++) _spine[i] *= etire;
     }
 
     /// <summary>Courbe le cou en plus de la rotation de sa base : angles entre la base et la tête.</summary>
