@@ -69,6 +69,9 @@ public static class Ailes
         return Mathf.Clamp(Mathf.Atan2(v.Y, Mathf.Max(0.02f, v.Z)), 0f, 1.2f);
     }
 
+    /// <summary>Aile de plumes (matière « Plume »), et non de peau : la roussette a un poignet, elle aussi.</summary>
+    static bool Emplumee(Node3D n) => SeamFuser.OwnMeshes(n).Any(m => Enumerable.Range(0, m.Mesh.GetSurfaceCount()).Any(k => SoftNormals.MatterOf(m.Mesh, k) == SoftNormals.Matter.Plume));
+
     /// <summary>Déclare les ailes d'une pièce de dos.</summary>
     public static void Declare(Creature c, PartDef def, Node3D inst)
     {
@@ -80,7 +83,7 @@ public static class Ailes
             var (bras, main) = Points(def.Id, n, a.Main);
             float s = a.Cote;
             a.Vol = a.Repos;
-            if (a.Main != null) a.Repos = new Quaternion(Vector3.Up, -s * Avance) * a.Repos;
+            if (Emplumee(n)) a.Repos = new Quaternion(Vector3.Up, -s * Avance) * a.Repos;
             if (bras.Length > 0)
             {
                 var m = bras.Aggregate(Vector3.Zero, (x, p) => x + p) / bras.Length;
