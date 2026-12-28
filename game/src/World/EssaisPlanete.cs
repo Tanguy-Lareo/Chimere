@@ -200,6 +200,7 @@ public class EssaisPlanete
         Controle("flotte", j.Nage && !j.Plonge && Mathf.Abs(j.GlobalPosition.Y + j.HauteurCorps * 0.86f) < 0.25f, $"{j.GlobalPosition.Y:0.00} m, corps à {j.HauteurCorps:0.00} m, posée {j.IsOnFloor()} {(j.GetSlideCollisionCount() > 0 ? j.GetSlideCollision(0).GetCollider() : null)}");
         j.Pique = true; await Images(200); j.Pique = false; float bas = j.Fond;
         Controle("plongée", j.Plonge && bas > 2.5f, $"{bas:0.0} m sous la surface, fond à {j.ProfondeurEau:0.0} m, souffle {s.Souffle:0}/{s.SouffleMax:0} s");
+        await Images(60);   // l'élan de la plongée s'éteint
         float y0 = j.GlobalPosition.Y; j.Voulu = Vector3.Forward; j.Pente = 0; await Images(120);
         Controle("entre deux eaux", j.Plonge && Mathf.Abs(j.GlobalPosition.Y - y0) < (eau ? 0.7f : 1.8f) && j.VitesseSol > 0.8f, $"{j.GlobalPosition.Y - y0:0.0} m d'écart, {j.VitesseSol:0.0} m/s");
         s.Insensible = false; s.Souffle = 0.5f; s.Vie = s.VieMax; await Images(120);
