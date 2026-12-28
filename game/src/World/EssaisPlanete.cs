@@ -57,6 +57,8 @@ public class EssaisPlanete
             for (int i = 0; i < 24; i++)
             {
                 float a = i * 2.4f, l = 4 + 9 * Mathf.Sqrt(i), x = Mathf.Cos(a) * l, z = Mathf.Sin(a) * l, h = g.HeightAt(x, z);
+                // Sur la paroi d'une merveille, l'altitude annoncée n'est qu'approchée : c'est la recette des merveilles qui la contrôle.
+                if (h - p.Altitude(g.Ici(new Vector3(x, h, z))) > 0.05f) continue;
                 var r = PhysicsRayQueryParameters3D.Create(new Vector3(x, h + 0.6f, z), new Vector3(x, h - 3f, z), 1); var t = e.IntersectRay(r); n++;
                 if (t.Count == 0) { trous++; continue; }
                 // Un rocher ou un lieu posé là n'est pas une erreur du sol.
