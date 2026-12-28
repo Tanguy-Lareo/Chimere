@@ -138,6 +138,15 @@ public partial class DevE2E : Node
                 c.Free(); return compte && clos && ouvert && reclos && frappe;
             }
             Check("la collerette du veilleur s'ouvre à la menace et au coup, puis se replie", Eclot("veilleur", 14, 6) && Eclot("loup+oreilles:veilleur", 12, 6));
+            string Menace(string nom, Creatures.Parade voulue, bool relief)
+            {
+                var c = Creatures.CreatureAssembler.Build(Exemples.Get(nom)); c.Walker.GroundProbe = _ => 0f; AddChild(c); var w = c.Walker; void Passe(int n) { for (int i = 0; i < n; i++) w._Process(1 / 60.0); }
+                Passe(20); bool calme = w.Garde == 0f; w.Menace(1f); Passe(40); float haut = w.Garde; Passe(300); bool ok = calme && haut > 0.9f && w.Garde == 0f && (w.Parades & voulue) == voulue && (c.Living.Relief > 0.045f) == relief;
+                string dit = $"{nom} : {w.Parades}, garde {haut:0.00} puis {w.Garde:0.00}, relief {c.Living.Relief:0.00}"; c.Free(); return ok ? null : dit;
+            }
+            var rates = new[] { Menace("lion", Creatures.Parade.Crins | Creatures.Parade.Crocs, true), Menace("blinde", Creatures.Parade.Tuiles, true), Menace("poulpe", Creatures.Parade.Tentacules, false), Menace("vautour", Creatures.Parade.Ailes, true), Menace("cerf", Creatures.Parade.Cornes, true) }.Where(x => x != null).ToList();
+            foreach (var x in rates) GD.Print("   " + x);
+            Check("chaque bête menace avec ses pièces, puis se calme", rates.Count == 0);
             Check("milieu trop court : il pend au lieu de courir dans le vide", Roles(b => b.Parts[Slots.Milieu].Scale = 0.5f) == (4, 2, 0, false));
             Check("une bête sans milieu s'écrit comme avant", !CreatureBlueprint.Pure("loup").ToJson().Contains("milieu"));
         }

@@ -20,7 +20,7 @@ public sealed class Carapace
     public bool Chez;
 
     const int Pas = 9;
-    const float Arriere = 0.19f, Avant = 0.98f, Tombe = 1.3f;   // le blindé est bas et large : ailleurs, le flanc est plus haut et la carapace y descend davantage
+    const float Arriere = 0.19f, Avant = 0.98f, Tombe = 1.3f, GrandeLong = 0.36f, GrandeHaut = 1.15f;   // le blindé est bas et large : ailleurs, le flanc est plus haut et la carapace y descend davantage
 
     /// <param name="tuiles">Triangles des tuiles, déplacés sur place (espace créature).</param>
     /// <param name="corps">Triangles de chair du corps qui les reçoit.</param>
@@ -95,7 +95,10 @@ public sealed class Carapace
             var tour = -Vector3.Right * cote * Mathf.Sin(angle) + dos * Mathf.Cos(angle);
             var a = Repere((v1 - v0).LengthSquared() > 1e-6f ? (v1 - v0).Normalized() - axe : -axe, (w1 - w0).LengthSquared() > 1e-6f ? (w1 - w0).Normalized() + tour * 0.5f : tour);
             float large = Mathf.Clamp((ou - Centre(s)).Length() / Mathf.Max(0.05f, new Vector2(r.X, r.Y - sol).Length()), 0.65f * long_, 1.5f * long_) * 1.35f;
-            var mesure = new Vector3(long_, large, Mathf.Min(long_, large)) * gonfle;
+            // Une grande plaque reste à la mesure de son hôte : ni plus longue qu'un gros tiers du dos, ni plus haute que le flanc n'est épais.
+            float ex = 0.01f, ey0 = 0, ey1 = 0.01f; foreach (int t in brins[i]) for (int j = 0; j < 3; j++) { var q = p[3 * t + j] - r; ex = Mathf.Max(ex, q.Dot(de.X)); ey0 = Mathf.Min(ey0, q.Dot(de.Y)); ey1 = Mathf.Max(ey1, q.Dot(de.Y)); }
+            float borneX = Mathf.Min(1f, GrandeLong * longueur / (ex * long_)), borneY = Mathf.Min(1f, GrandeHaut * (ou - Centre(s)).Length() / ((ey1 - ey0) * large));
+            var mesure = new Vector3(long_ * borneX, large * borneY, Mathf.Min(long_, large) * Mathf.Lerp(1f, Mathf.Min(borneX, borneY), 0.4f)) * gonfle;   // rabotée, elle garde du relief
             Vector3 Va(Vector3 x) { var q = x - r; return ou + a * (new Vector3(q.Dot(de.X), q.Dot(de.Y), q.Dot(de.Z)) * mesure); }
             // Creux du dos derrière la racine : la tuile se cabre juste assez pour que sa pointe reste à l'air.
             float bout = 0.01f, leve = 0; foreach (int t in brins[i]) for (int j = 0; j < 3; j++) bout = Mathf.Max(bout, (Va(p[3 * t + j]) - ou).Dot(a.X));

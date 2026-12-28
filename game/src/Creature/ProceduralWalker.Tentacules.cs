@@ -198,7 +198,7 @@ public partial class ProceduralWalker
         float ferme = Mathf.SmoothStep(Windup - 0.03f, Impact + 0.05f, _strikeT);
         bool saisit = _reachHold > 0 && !Striking && !Airborne; _prend.Step(saisit || _chew > 0 ? 1f : 0f, 7f, dt);
         var coeur = _c.BodyPivot.Transform * _hips;
-        var proie = Striking ? (_strikeAt is { } w0 ? inv * w0 : coeur + new Vector3(0, -0.15f, 1f)) : saisit ? inv * _reachAt : coeur + new Vector3(0, -0.6f, 0.45f);
+        var proie = Striking ? (_strikeAt is { } w0 ? inv * w0 : coeur + new Vector3(0, -0.15f, 1f)) : saisit ? inv * _reachAt : coeur + new Vector3(0, Mathf.Lerp(-0.6f, 0.75f, _garde.X), Mathf.Lerp(0.45f, 1f, _garde.X));
 
         foreach (var b in _brins)
         {
@@ -213,7 +213,7 @@ public partial class ProceduralWalker
             // Couronne : l'éventail des bras bascule du dessous du corps vers la cible.
             var axe = Dir(proie - p0, Vector3.Back); var visee = Dir(proie - coeur, Vector3.Back); visee = Dir(visee + new Vector3(0, -0.12f, 0), Vector3.Back);
             var rayon = new Quaternion(Vector3.Down, visee) * b.Vers;
-            float tient = leg.Front || !sol ? 1f : 0.12f, wAtt = _couronne * tient, wPrend = _prend.X * (leg.Front ? b.Vers.Z > 0.7f ? 0.95f : 0.55f : 0f) * (sol ? 1f : 0.9f);
+            float tient = leg.Front || !sol ? 1f : 0.12f, wAtt = Mathf.Max(_couronne, 0.85f * _garde.X * (leg.Front ? 1f : sol ? 0f : 0.6f)) * tient, wPrend = _prend.X * (leg.Front ? b.Vers.Z > 0.7f ? 0.95f : 0.55f : 0f) * (sol ? 1f : 0.9f);
             float tire = 0.5f + 0.5f * Mathf.Sin(_time * 5.2f + b.Phase * 6.28f);
             float t0 = _time * (1.35f + 0.5f * ardeur) + b.Phase * 6.28f; var cote = new Vector3(b.Vers.Z, 0, -b.Vers.X);
 

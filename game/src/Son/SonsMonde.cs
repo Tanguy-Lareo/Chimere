@@ -40,7 +40,7 @@ public partial class SonsMonde : Node
         {
             _vie = s.Vie;
             s.Mange += (quoi, e) => _moi?.Mache(quoi is "fruit" or "plante_coriace" ? "fruit" : quoi == "herbe" ? "herbe" : "chair");
-            s.Appel += Appelle;
+            s.Appel += Appelle; s.SeDresse += () => { _moi?.Crie(Cri.Menace); _tMenace = 4f; };
         }
         if (_m.Exploration is { } x) x.Trouve += _ => { Sons.Moi?.Plat("interface/decouverte"); _tAdn = 1.6f; Sons.Moi?.Partition.Lieu(); };
         if (_m.Sauvages is { } sv) sv.Alliance += e => { foreach (var b in sv.Betes.Where(b => b.E == e && b.Vivante).Take(3)) _attente.Add((R(1.2f, 2.6f), b, Cri.Appel, -2f)); };
@@ -173,7 +173,7 @@ public partial class SonsMonde : Node
             if (s.Etat == Etat.Menace) { b.Crie(Cri.Menace); e.TCri = R(1.6f, 2.8f); }
             else if (s.Etat is Etat.Traque or Etat.Attaque && !guerre && (s.Joueur || s.Bete != null)) { if (s.Etat == Etat.Attaque || _r.NextDouble() < 0.45) b.Crie(Cri.Menace); e.TCri = R(3, 6); }
             // Le sursaut d'un troupeau : une ou deux voix, pas toutes.
-            else if (s.Etat == Etat.Fuit && perdu <= 0.5f && !_lieux.Tait && _r.NextDouble() < 0.35) b.Crie(Cri.Reponse, 3f);
+            else if (s.Etat is Etat.Fuit or Etat.Recule && perdu <= 0.5f && !_lieux.Tait && _r.NextDouble() < 0.35) b.Crie(Cri.Reponse, 3f);
         }
         // Quand le visiteur passe, plus une gorge ne s'ouvre, sauf pour se battre.
         if (_lieux.Tait && s.Etat is not (Etat.Menace or Etat.Attaque)) e.TCri = Mathf.Max(e.TCri, R(6, 30));
