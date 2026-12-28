@@ -15,6 +15,9 @@ public partial class Globe
     /// <summary>Temps du dernier calcul (ms) et triangles d'une merveille, pour les mesures.</summary>
     public readonly Dictionary<Merveille, (double ms, int tri)> MesuresMerveilles = new();
 
+    /// <summary>Plus longue action de pose sur le fil du jeu (ms).</summary>
+    public double PireMerveille;
+
     void PrepareMerveilles()
     {
         foreach (var m in P.Merveilles.Toutes) _merveilles.Add(new MerveillePose { M = m });
@@ -47,7 +50,7 @@ public partial class Globe
     void PoseMerveille(MerveillePose q, ModeleMerveille m, bool etale)
     {
         var n = q.N = new Node3D { Name = "Merveille" + q.M.Lieu.Id, Transform = q.M.Pose }; AddChild(n);
-        void Fais(Action a) { if (!etale) a(); else _faits.Enqueue(() => { if (!_fini && IsInstanceValid(n) && !n.IsQueuedForDeletion()) a(); }); }
+        void Fais(Action b) { void a() { var t = System.Diagnostics.Stopwatch.StartNew(); b(); PireMerveille = Math.Max(PireMerveille, t.Elapsed.TotalMilliseconds); } if (!etale) a(); else _faits.Enqueue(() => { if (!_fini && IsInstanceValid(n) && !n.IsQueuedForDeletion()) a(); }); }
         const GeometryInstance3D.ShadowCastingSetting Sans = GeometryInstance3D.ShadowCastingSetting.Off;
         foreach (var f in m.Durs) Fais(() =>
         {

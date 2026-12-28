@@ -544,8 +544,8 @@ public class Merveilles
     public Merveilles(Planete p)
     {
         _p = p; var r = new Random(p.Param.Graine * 11 + 17); int voulu = p.Rayon < 850 ? 5 : p.Rayon < 1200 ? 8 : 12;
-        // Une de chaque d'abord, dans un ordre propre à la planète, puis des reprises.
-        var file = Enum.GetValues<GenreMerveille>().OrderBy(_ => r.NextDouble()).ToList(); file.AddRange(Enum.GetValues<GenreMerveille>().OrderBy(_ => r.NextDouble()));
+        // Une de chaque d'abord, les plus vastes en premier : elles ont le moins de places possibles. Puis des reprises, au hasard.
+        var file = Enum.GetValues<GenreMerveille>().OrderBy(g => g == GenreMerveille.Canyon ? -1 : r.NextDouble() - RayonDe(g, p) * 0.004f).ToList(); file.AddRange(Enum.GetValues<GenreMerveille>().OrderBy(_ => r.NextDouble()));
         foreach (var g in file) if (Toutes.Count < voulu) Place(g, r);
     }
 
@@ -554,17 +554,18 @@ public class Merveilles
 
     void Place(GenreMerveille g, Random r)
     {
-        float rayon = RayonDe(g, _p); Vector3 mieux = default; float note = 14f; Zone zone = default; int graine = r.Next(); float tour = (float)r.NextDouble() * Mathf.Tau;
+        float rayon = RayonDe(g, _p); Vector3 mieux = default; float note = 14f; Zone zone = default; int graine = r.Next(); float tour = 0;
         Span<float> w = stackalloc float[Biomes.Nb];
-        foreach (var q in _p.Regions.Where(q => Pays[g].Contains(q.Zone)).OrderBy(q => Array.IndexOf(Pays[g], q.Zone) * 0.35 + r.NextDouble()).Take(12))
+        foreach (var q in _p.Regions.Where(q => Pays[g].Contains(q.Zone)).OrderBy(q => Array.IndexOf(Pays[g], q.Zone) * 0.35 + r.NextDouble()).Take(14))
         {
             var b = Planete.Base(q.Dir);
-            for (int e = 0; e < 14; e++)
+            for (int e = 0; e < (g == GenreMerveille.Canyon ? 40 : 18); e++)
             {
+                float cap = (float)r.NextDouble() * Mathf.Tau;
                 float a = (float)r.NextDouble() * Mathf.Tau, l = 110f * Mathf.Sqrt((float)r.NextDouble()) / _p.Rayon; var d = (q.Dir + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * l).Normalized();
                 if (d.DistanceTo(_p.Depart) * _p.Rayon < rayon + 95f || _p.Mer(d) > 0.02f) continue;
                 if (Toutes.Any(o => o.Dir.DistanceTo(d) * _p.Rayon < o.Rayon + rayon + 25f)) continue;
-                var c = Planete.Base(d) * new Basis(Vector3.Up, tour); float n = 0, mer = 0;
+                var c = Planete.Base(d) * new Basis(Vector3.Up, cap); float n = 0, mer = 0;
                 // Le cœur reste à sec ; le pourtour peut toucher une côte, au prix d'un moins bon rang.
                 for (int k = 0; k < 12; k++) mer += _p.Mer((d + (c.X * Mathf.Cos(k * 0.5236f) + c.Z * Mathf.Sin(k * 0.5236f)) * rayon * (k % 2 == 0 ? 0.72f : 0.4f) / _p.Rayon).Normalized());
                 if (mer > 0.05f) continue;
@@ -581,7 +582,7 @@ public class Merveilles
                 // Une colline devant une gorge, une brèche ou un déversoir les boucherait.
                 foreach (float x in Sorties(g)) for (int k = -1; k <= 1; k++) { var v = c.X * Mathf.Cos(x + k * 0.1f) + c.Z * Mathf.Sin(x + k * 0.1f); foreach (float t in new[] { 0.8f, 0.92f, 1.04f }) n += 3f * Mathf.Max(0, _p.Brute((d + v * rayon * t / _p.Rayon).Normalized()) - 6.5f); }
                 _p.Poids(d, w, out _); n += (1 - w[(int)q.Zone]) * 8f;
-                if (n < note) { note = n; mieux = d; zone = q.Zone; }
+                if (n < note) { note = n; mieux = d; zone = q.Zone; tour = cap; }
                 if (n < 1.5f) break;
             }
             if (note < 3f) break;

@@ -112,7 +112,7 @@ public class EssaisMerveilles
             }
             _dit($"{m.Genre} découverte", _m.Exploration.Carnet.Lieux.Contains(m.Lieu.Id), m.Lieu.Nom);
         }
-        j.Voulu = Vector3.Zero;
+        j.Voulu = Vector3.Zero; GD.Print($"[essai] pose des merveilles : au plus {g.PireMerveille:0.0} ms d'un seul tenant sur le fil du jeu");
     }
 
     static float Longueur(Vector2[] p) { float s = 0; for (int i = 1; i < p.Length; i++) s += p[i].DistanceTo(p[i - 1]); return s; }
@@ -120,17 +120,31 @@ public class EssaisMerveilles
     async Task<(bool ok, float reste, float bloc)> Va(Merveille m, Vector2[] pts, bool trace, float tolerance = 2.6f)
     {
         var g = _m.Globe; var j = _m.Joueur; j.Voulu = Vector3.Zero; j.Sprint = false; g.Rejoint(m.Direction(pts[0]), m.Direction(pts[1])); j.Place(Vector3.Zero, Mathf.Pi); await _images(6);
+        // L'arrivée part d'un point tiré au hasard dans la campagne : ni dans un tronc, ni à l'intérieur d'une mesa.
+        if (tolerance > 5) for (int k = 0; k < 160; k++)
+        {
+            float a = k * 2.4f, l = 2.2f * Mathf.Sqrt(k); var ici = new Vector3(Mathf.Cos(a) * l, 0, Mathf.Sin(a) * l); ici.Y = g.HeightAt(ici.X, ici.Z);
+            var q = new PhysicsShapeQueryParameters3D { Shape = new SphereShape3D { Radius = 1.1f }, Transform = new Transform3D(Basis.Identity, ici + Vector3.Up * 1.7f), Exclude = new() { j.GetRid() } };
+            if (j.GetWorld3D().DirectSpaceState.IntersectShape(q, 1).Count > 0) continue;
+            var ciel = PhysicsRayQueryParameters3D.Create(ici + Vector3.Up * 90, ici + Vector3.Up * 1.5f); ciel.HitBackFaces = true; ciel.Exclude = new() { j.GetRid() };
+            if (j.GetWorld3D().DirectSpaceState.IntersectRay(ciel).Count > 0) continue;
+            j.Place(ici, Mathf.Pi); if (k > 0) await _images(6); break;
+        }
         float bloc = 0, pire = 0, signe = 1, devie = 0;
         for (int i = 1; i < pts.Length; i++)
         {
-            int essais = 0; float t = 0, limite = 9 + pts[i].DistanceTo(pts[i - 1]) / 1.2f, avant = 1e9f; j.Sprint = tolerance > 5;
+            int essais = 0; float t = 0, limite = 9 + pts[i].DistanceTo(pts[i - 1]) / 1.2f, avant = 1e9f; // Au galop dans les lignes droites, au pas dans les virages.
+            Vector2 pas = pts[i] - pts[i - 1], suite = i + 1 < pts.Length ? pts[i + 1] - pts[i] : Vector2.Zero; j.Sprint = tolerance > 5 || pas.Length() > 4.5f && suite.Length() > 0.1f && Mathf.Abs(pas.AngleTo(suite)) < 0.45f;
             while (true)
             {
                 var v = g.VersScene(m.Monde(new Vector3(pts[i].X, j.GlobalPosition.Y, pts[i].Y))) - j.GlobalPosition; v.Y = 0; float r = v.Length(); if (r < (i == pts.Length - 1 ? tolerance : Mathf.Max(tolerance, 2.6f))) break;
+                // En pleine campagne, un arbre posé sur l'étape : on vise la suivante.
+                if (tolerance > 5 && essais > 4 && i < pts.Length - 1) break;
                 if (t > limite) { j.Voulu = Vector3.Zero; return (false, r, pire); }
                 v = v.Normalized(); if (devie > 0) v = v.Rotated(Vector3.Up, signe * Mathf.Min(1.1f + 0.35f * (essais / 2), 2.6f));
-                j.Voulu = v; await _images(6); t += 0.1f; devie -= 0.1f; if (j.VitesseSol < 0.35f) { bloc += 0.1f; if (bloc > 0.9f && devie <= 0) { signe = -signe; devie = 0.9f + 0.25f * essais++; j.SautDemande = true; } } else bloc = 0; pire = Mathf.Max(pire, bloc);
+                j.Voulu = v; await _images(6); t += 0.1f; devie -= 0.1f; if (j.VitesseSol < 0.35f) { bloc += 0.1f; if (bloc > 0.9f && devie <= 0) { j.Sprint = false; signe = -signe; devie = 0.9f + 0.25f * essais++; j.SautDemande = true; } } else bloc = 0; pire = Mathf.Max(pire, bloc);
                 if (trace && (int)(t * 10) % 20 == 0) GD.Print($"[essai]   {m.Genre} étape {i} reste {r:0.0} (avant {avant:0.0}) y={j.GlobalPosition.Y:0.0} sol={g.HeightAt(0, 0):0.0} v={j.VitesseSol:0.0} {m.Local(g.Ici(j.GlobalPosition))}"); avant = r;
+                if (trace && bloc > 0.3f) for (int k = 0; k < j.GetSlideCollisionCount(); k++) { var c = j.GetSlideCollision(k); GD.Print($"[essai]     contre {((Node)c.GetCollider()).Name} {(c.GetColliderShape() as CollisionShape3D)?.Shape?.GetType().Name} n={c.GetNormal():0.00}"); }
             }
         }
         j.Voulu = Vector3.Zero; return (true, 0, pire);

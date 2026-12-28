@@ -377,7 +377,7 @@ public class Pitons : Merveille
     public Pitons(Planete p, Vector3 d, float tour, int graine, Zone z) : base(p, d, tour, graine, z, Portee)
     {
         var r = new Random(graine); float av = 0.55f; _voisin = Rond(av, 39f);
-        Pose(r, Vector2.Zero, 20f, H, true, av); Pose(r, _voisin, 12f, H + 0.4f, false, 0);
+        Pose(r, Vector2.Zero, 20f, H, true, av); Pose(r, _voisin, 13.5f, H + 0.4f, false, 0);
         for (int e = 0; e < 900 && _p.Count < 24; e++)
         {
             var c = Rond(A(r, 0, 6.28f), 96f * Mathf.Sqrt((float)r.NextDouble())); float ray = Mele(4.6f, 11f, Mathf.Pow((float)r.NextDouble(), 1.4f)), h = ray * A(r, 2.8f, 4.6f) + A(r, 6, 15);
@@ -397,7 +397,8 @@ public class Pitons : Merveille
     void Pose(Random r, Vector2 c, float ray, float h, bool grand, float av)
     {
         int g = G + 200 + _p.Count * 37; Color gres = new Color(0.52f, 0.435f, 0.35f).Lerp(Roche, 0.35f), rose = new Color(0.56f, 0.39f, 0.31f).Lerp(gres, 0.3f), gris = gres.Darkened(0.25f), noir = gres.Darkened(0.48f), pale = gres.Lightened(0.13f), mousse = Mousse.Darkened(0.12f);
-        float ex = A(r, 0.10f, 0.24f), pe = A(r, 0, 6.28f); var pal = new[] { gres, rose, gris, pale };
+        // Les deux colonnes du pont gardent un sommet large et rond.
+        float ex = grand || _p.Count == 1 ? 0.06f : A(r, 0.10f, 0.24f), pe = A(r, 0, 6.28f); var pal = new[] { gres, rose, gris, pale };
         var f = new FalaiseRonde(this, g, c, ray, a => ray * (1 + ex * Mathf.Cos(2 * (a - pe))) + 0.09f * ray * Tour(a, 1.6f, g) + (0.5f + 0.045f * ray) * Tour(a, 4.5f, g + 1), true) { Coiffe = true, Fond = Fond, Vires = (q, n) => Mousse.Lerp(gres, 0.22f), Pas = ray > 14 ? 2.8f : 2.4f };
         float ta = A(r, 0, 60), pic = grand ? 0.7f : A(r, 0.8f, 2.4f); f.Haut = l => { float e = l.DistanceTo(c) / ray; return h + pic * (1 - e * e) + 0.35f * Bruit.Perlin(l.X / 5f, l.Y / 5f + ta, g); };
         // Les bancs se tassent à mesure qu'on monte ; le sommet déborde un peu.
@@ -435,7 +436,7 @@ public class Pitons : Merveille
             for (int i = 0; i < (int)(ray * 1.1f); i++) { float s = f.S(A(r, 0, 6.28f)); if (f.RLarge(s) > 0.1f) continue; f.Colonne(s, co); int k = r.Next(3, f.Bancs.Length); if (!f.Bancs[k].Vire || f.Bancs[k].Alt > h - 3) continue; m.Feuilles.Ajoute(Modeles.Buisson(40 + i % 3, P.Flore(new Color(0.33f, 0.40f, 0.18f))), new Transform3D(new Basis(Vector3.Up, i) * Basis.FromScale(Vector3.One * A(r, 0.7f, 1.4f)), V3(f.Point(s, (co[k] + co[k - 1]) * 0.5f), f.Bancs[k].Alt - 0.15f))); }
         }
         // Le pont.
-        var dir = _voisin.Normalized(); const int np = 13; var crete = new Vector3[np]; var la = new float[np]; var ep = new float[np]; float x0 = 7.5f, x1 = 34f;
+        var dir = _voisin.Normalized(); const int np = 13; var crete = new Vector3[np]; var la = new float[np]; var ep = new float[np]; float x0 = 7.5f, x1 = 36.5f;
         for (int i = 0; i < np; i++) { float t = i / (np - 1f), x = Mathf.Abs(t * 2 - 1); var q = dir * Mele(x0, x1, t); crete[i] = V3(q, H + 0.75f + 0.5f * (1 - x * x) - 0.75f * Lisse(0.75f, 1, x)); la[i] = Mele(4.6f, 8.5f, x * x * x); ep[i] = Mele(2.8f, 9f, Mathf.Pow(x, 2.8f)); }
         Dalle(roc, r, crete, la, ep, (p, n) => n.Y > 0.8f ? Mousse.Lerp(gres, 0.4f) : _p[0].f.Strate(p.Y)); m.Durs.Add(roc);
         for (int i = 0; i < 13; i++) { var q = Rond(i * 2.4f, 20 + i * 5.6f); m.Panaches.Add(new(V3(q, 1.5f + i % 3 * 2.5f), 46 + i % 4 * 12, 11 + i % 3 * 4, 0.42f, 0.012f, 0, i * 0.13f)); }
