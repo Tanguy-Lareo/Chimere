@@ -181,6 +181,10 @@ Singes (chimpanzé, gorille) :
 - En vol, `Ailes.Tend` met la main dans l'axe du bras : un poignet modelé plié s'ouvre donc largement. `charniere=(nombre, angle)` cache sous les
   secondaires des plumes de la main qui ferment la fente ; 3 à 5 suffisent, de trop elles font une bosse en haut de l'aile pliée. `barre` peut être une fonction du rang.
 - Échasses (serpentaire) : jambe / corps > 0,5, elles traînent tendues sous la queue en vol. Talon peu en retrait de la hanche (8 cm pour 0,73 m), sinon le corps avance sur ses pieds.
+- Patte qui tue (serpentaire, casoar) : l'inscrire dans `Frappeuses` (`ProceduralWalker.Patte.cs`) ; vrai = elle rue vers l'avant, faux = elle s'abat. Le geste vient avec la patte,
+  sur n'importe quel corps à deux pattes sans bras. Épreuve : `EssaiPatte.cs`, dans l'E2E.
+- Plumage noir (casoar) : trois ardoises tirées au sort lame par lame (`_hasard`), jamais un noir pur ; à juger au marais et sous les champignons (`World.tscn -- --shot=dossier`).
+  Près d'une jonction, raccourcir les lames : le raccord les entraîne, et elles se dressent quand la bête penche le cou.
 - Rémiges barrées : `barre=(devant, dos)` dans les couleurs de `aile` et dans `eventail`. Détail plus fin que les facettes (larme de l'effraie) : un `boudin`
   aplati posé 3 mm au-dessus de la peau ; une `limite` de couleur étroite se coupe en îlots.
 - Barres d'un plumage (ventre du faucon) : `barres` dans `faucon.py`, tirets de quatre triangles à bouts pointus, posés 3 mm au-dessus d'une peau lisse, en rangs décalés. Semées comme des mèches, elles deviennent des taches de léopard.
@@ -213,6 +217,9 @@ Singes (chimpanzé, gorille) :
 - Tronc, cou et queue : mêmes courbes `haut`, `bas`, `large`, en `cuirasse_` (alpha 0,8 ou 0,7), pour que rien ne marque leur limite.
 - `murene.mouchetures` : taches rognées au bord des facettes, à 1,2 mm de la peau ; plus haut, elles flottent près des soudures.
 - Planche : clé `gueule` (degrés) pour ouvrir la mâchoire comme sur l'artwork. `flotte` prend le corps lové.
+- Voile dorsale (alpha 0,1) : modelée continue sur le corps, le cou et la queue. Au contact d'une pièce étrangère, ou si la queue est tournée de plus de 8°, `CreatureAssembler.Voile` l'abaisse en pointe avant le raccord : ne pas la tailler dans le modèle.
+- Mouchetures d'une tête : elle se gonfle jusqu'à ×3. Traits fins (`fines=True`), fondus dans la robe à 30-60 %, un quart seulement de vifs ; sinon ils deviennent des éclats.
+- Geste du builder (peau non soudée) : une chair sur file d'os (queue souple, bras de poulpe) reçoit son petit squelette dans `LivingSkin.Souple.cs`. Un maillage déformé à l'assemblage doit être nommé (`SoftNormals.Nomme`), sinon il est recalculé à chaque image du geste.
 
 ### Bras souples (poulpe)
 

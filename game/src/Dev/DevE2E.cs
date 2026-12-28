@@ -62,6 +62,7 @@ public partial class DevE2E : Node
             Check("les bêtes d'origine gardent leur silhouette", ecarts.Count == 0);
             PiecesSeparees();
             PaireDuMilieu();
+            EssaiPatte.Passe(this, Check);
             Finish();
         }
 
@@ -128,7 +129,7 @@ public partial class DevE2E : Node
             var ne = Creatures.CreatureAssembler.Build(CreatureBlueprint.Pure("blinde"), animated: false, fuse: false); Check("le blindé naît avec six pattes", ne.Legs.Count == 6 && ne.Legs.Count(l => l.Mediane) == 2); ne.Free();
             bool Eclot(string nom, int volets, int antennes)
             {
-                var c = Creatures.CreatureAssembler.Build(Exemples.Get(nom), fuse: false); c.Walker.GroundProbe = _ => 0f; Root.AddChild(c); var w = c.Walker;
+                var c = Creatures.CreatureAssembler.Build(Exemples.Get(nom), fuse: false); c.Walker.GroundProbe = _ => 0f; AddChild(c); var w = c.Walker;
                 bool compte = c.Volets.Count == volets && c.Antennes.Count == antennes; void Passe(int n) { for (int i = 0; i < n; i++) w._Process(1 / 60.0); }
                 Passe(20); bool clos = w.Ouverture < 0.05f; w.Menace(); Passe(40); bool ouvert = w.Ouverture > 0.9f; Passe(300); bool reclos = w.Ouverture < 0.05f; w.Strike(null); Passe(20); bool frappe = w.Ouverture > 0.9f;
                 c.Free(); return compte && clos && ouvert && reclos && frappe;

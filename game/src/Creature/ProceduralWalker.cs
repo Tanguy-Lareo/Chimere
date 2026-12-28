@@ -66,6 +66,7 @@ public partial class ProceduralWalker : Node
         public float Ahead, Toe, Slope; // avance du pied sur sa place (pattes), longueur d'orteil, pente du sol dessous
         public Spring Roll, Tilt;       // déroulé du pied, et inclinaison selon le sol
         public float Under;            // hauteur du sol sous le pied levé (monde)
+        public float Serre;            // doigts refermés en l'air (échassiers), de 0 à 1
         public float Stretch;          // ce qui manque à la patte tendue pour atteindre son appui (m)
     }
 
@@ -332,6 +333,7 @@ public partial class ProceduralWalker : Node
         FinishHead(dt);
         var inv = xf.AffineInverse();
         foreach (var f in _feet) SolveLeg(f.Leg, inv * f.Pos, FootPitch(f, dt), f.Toe, f.Tilt.Step(f.Stepping && f.T < 0.6f ? 0f : f.Slope, 30f, dt));
+        Doigts(dt);
         SolveArms(speed, dt);
         UpdateSecondary(dt, speed);
         UpdateTentacules(xf, dt, speed);
@@ -381,6 +383,7 @@ public partial class ProceduralWalker : Node
         foreach (var f in _feet)
         {
             var home = xf * f.HomeLocal;
+            if (PoserPatte(f, xf)) continue;
             if (f.Stepping)
             {
                 f.T += dt / f.Duration;
@@ -391,7 +394,7 @@ public partial class ProceduralWalker : Node
                 float e = t * t * (3 - 2 * t);
                 var p = f.From.Lerp(f.To, e);
                 // Le pied monte vite puis redescend en s'allongeant ; plus haut quand l'allure s'anime.
-                p.Y += Mathf.Pow(Mathf.Sin(Mathf.Pow(t, 0.85f) * Mathf.Pi), 1.4f) * Mathf.Clamp((0.09f + 0.08f * trot + 0.04f * run) * leg * (_elong > 1.6f ? 0.8f : 1f), 0.03f, 0.3f);
+                p.Y += Mathf.Pow(Mathf.Sin(Mathf.Pow(t, 0.85f) * Mathf.Pi), 1.4f) * Mathf.Clamp((0.09f + 0.08f * trot + 0.04f * run + LeverHaut(run)) * leg * (_elong > 1.6f ? 0.8f : 1f), 0.03f, 0.3f);
                 f.Under = Ground(p, xf.Origin.Y).Y;
                 if (_six) f.Under = Mathf.Max(f.Under, Ground(p + f.HomeVel * 0.03f, xf.Origin.Y).Y);   // levers plus brefs : le pied voit venir la marche
                 p.Y = Mathf.Max(p.Y, f.Under);   // passe par-dessus une marche ou une bosse
