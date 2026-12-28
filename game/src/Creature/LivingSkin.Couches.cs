@@ -127,17 +127,20 @@ public partial class LivingSkin
     /// <summary>La bête est debout : refait la peau si des pièces étrangères l'une à l'autre se la disputent.</summary>
     public void Separe()
     {
-        var lus = _relus; _relus = null;
         // Une pièce écartée en découvre parfois une autre : deux reprises au plus.
-        for (int tour = 0; tour < 2 && lus != null && Mesh != null; tour++)
-        {
-            int avant = _separes.Count;
-            foreach (var (a, b, repos, pas) in Ouvertures().ToList()) if (repos > Ouverture || pas > OuvertureAuPas) Desunit(a, b);
-            _contacts.Clear(); if (_separes.Count == avant) break;
-            _c.RemoveChild(_skeleton); _skeleton.Free(); _skeleton = null; Mesh = null; _corne = null; _toile = null; Surfaces.Clear();
-            foreach (var b in _bones) b.Tendeur = -1;
-            _lus = lus; Trie(); Unit(); Soude(); Finit(); Commit();
-        }
+        for (int tour = 0; tour < 2 && Defait(); tour++) { Trie(); Unit(); Soude(); Finit(); Commit(); }
         _contacts.Clear(); _relus = null;
+    }
+
+    /// <summary>Cherche les contacts qui s'ouvrent ; s'il y en a, retire la peau, qui est alors à recalculer.</summary>
+    public bool Defait()
+    {
+        var lus = _relus; _relus = null; if (lus == null || Mesh == null) return false;
+        int avant = _separes.Count;
+        foreach (var (a, b, repos, pas) in Ouvertures().ToList()) if (repos > Ouverture || pas > OuvertureAuPas) Desunit(a, b);
+        _contacts.Clear(); if (_separes.Count == avant) return false;
+        _c.RemoveChild(_skeleton); _skeleton.Free(); _skeleton = null; Mesh = null; _corne = null; _toile = null; _teinte = _enduit = null; Surfaces.Clear();
+        foreach (var b in _bones) b.Tendeur = -1;
+        _lus = lus; return true;
     }
 }
