@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "requin": "requin", "orque": "orque"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "requin": "requin", "orque": "orque", "tortue": "tortue"}
 ANIMAL_DE = {"ours": "d’ours", "orque": "d’orque"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
@@ -51,6 +51,7 @@ NAMES = {
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
     ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
     ("orque", "avant"): ("nageoire", "Nageoire pectorale d’orque"),
+    ("tortue", "avant"): ("nageoire", "Battoir avant de tortue"), ("tortue", "arriere"): ("nageoire", "Battoir arrière de tortue"),
 }
 TYPE_OF = {"cornes": "oreilles"}     # cornes et bois d'un animal : pièce du slot « oreilles », catégorie « corne »
 SCALE = {"cornes": (0.5, 2.0), "yeux": (0.6, 3.0), "oreilles": (0.6, 2.5), "accessoires": (0.5, 2.5)}
@@ -295,6 +296,18 @@ P["orque"] = {
     "avant": (9, {"nage": 1, "resistance": 0.5, "portance": 0}, [], {}),
     "queue": (28, {"nage": 3, "vitesse": 1, "resistance": 1}, ["nage"], {}),
     "dos": (6, {"nage": 0.5, "resistance": 1}, [], {}),
+}
+
+# Tortue marine : lente, cuirassée, endurante ; elle broute, happe un poisson, et remonte respirer.
+P["tortue"] = {
+    "corps": (95, {"nage": 0.5, "resistance": 8, "endurance": 4, "reserve_eau": 1}, [], {}),
+    "cou": (6, {"portee": 1, "resistance": 1}, [], {}),
+    "tete": (7, {"resistance": 2.5}, [], {}),
+    "bouche": (2, {"resistance": 1}, [], {"diet": ["herbe", "poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble"], {}),
+    "avant": (6, {"nage": 1.5, "resistance": 0.5, "portance": 0}, ["nage"], {}),
+    "arriere": (3, {"nage": 1, "resistance": 0.5, "portance": 0}, [], {}),
+    "queue": (0.6, {"resistance": 0.5}, [], {}),
 }
 
 # Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.

@@ -88,6 +88,17 @@ Piste, non essayée : aigle, `plume` par rangs, rémiges à la main.
 - Une crête ou une bosse propre à l'animal va dans le corps : une pièce `dos` n'est pas montée sur l'animal pur.
 - Les dents dépassent quand la gueule s'ouvre, pas quand elle est fermée.
 
+### Marins (requin, orque, tortue)
+
+- `fuseau` : tête, cou et corps taillés dans les mêmes courbes (dessus, dessous, largeur) ; ils se raccordent sans marche.
+  `voile` : nageoire en aile, bord d'attaque épais ; `rentre` l'amincit au coude, sinon la soudure y laisse un cran.
+- Une tête de marin est plus large que tout cou de terre : `col_de_nuque` resserre la nuque et la gorge derrière elle. Contrôler `loup+tete:requin`.
+- Caudale à plus de 12 cm de la dernière articulation, sinon la soudure la pince. Le jeu lit le sens du battement dans sa forme.
+- Taches franches : `tache`, plaque de couleur posée. Peinte sur la peau, leur bord est mangé près des jonctions ; peindre aussi la peau dessous.
+- Carapace : `tortue.ecu` et `tortue.marginal`, un écu par contour, liseré clair compris. Facettes d'un même écu à sommets partagés :
+  l'export oriente les faces pièce par pièce, un triangle isolé peut partir à l'envers et disparaître en jeu.
+- Nageoire : nœuds `Upper` et `Lower`, pas de `Foot`, catégorie « nageoire ». Planche : clé `flotte`, pour photographier la bête au-dessus du sol.
+
 ### Cornes, bois, sabots, oreilles (ajouts du cerf, du bouquetin et du bison)
 
 - Une corne est une pièce à part (type `cornes`, fiche de catégorie « corne », slot « oreilles »). On la dessine en place sur
