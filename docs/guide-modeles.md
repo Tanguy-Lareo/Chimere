@@ -116,6 +116,15 @@ Singes (chimpanzé, gorille) :
 - La patte prend la longueur que demandent les deux autres paires, et sa cuisse s'affine si elle empiète sur ses voisines. Il faut quand
   même de la place : sur un tronc court et de grosses cuisses (crocodile), les trois se touchent.
 - Essai : `--creature=loup+milieu:ours` (banc, film, mélanges), ou un septième champ à `mix-…`.
+- Animal né à six pattes (`blinde.py`) : le corps pose son `Anchor_milieu_L`, et la fiche de la patte et du pied portent `milieu` (`AuMilieu`) dans `gen_fiches.py`.
+- Trop courte pour toucher le sol (moins de 85 % de ses voisines), la paire du milieu pend sous le ventre comme de petits bras (`Pend`).
+
+### Carapace de tuiles (blindé)
+
+- Pièce `dos` de catégorie « carapace » : chaque tuile est un volume fermé d'un seul bloc, en `Poil`, alpha 0,5, racine à l'avant, pointe vers l'arrière ;
+  l'échine pointe vers le haut du modèle. Sur un autre corps, `Carapace.cs` replante chaque tuile sur la peau et la met à sa mesure : rien à prévoir dans le modèle.
+- Le corps, dessous, est complet et peint : la carapace s'enlève.
+- `blinde.PROFIL` décrit cou, tronc et queue d'un seul trait ; `peau(y, u)` en donne un point, `tuile` y pose une tuile.
 
 ### Marins (requin, orque, tortue)
 
