@@ -96,12 +96,15 @@ public class CreatureBlueprint
     public List<string> Missing()
     {
         var m = Slots.Required.Where(s => Def(s) == null).ToList();
-        if (!IsGrounded(Slots.Avant) && !IsGrounded(Slots.Arriere)) m.Add(Slots.Appui);
+        if (!IsGrounded(Slots.Avant) && !IsGrounded(Slots.Arriere) && !Nageuse) m.Add(Slots.Appui);
         return m;
     }
 
     /// <summary>Vrai si ce slot de membre porte un membre posé au sol.</summary>
-    public bool IsGrounded(string legSlot) => Parts.TryGetValue(legSlot, out var e) && e.Grounded && PartRegistry.Get(e.Id)?.Model != null;
+    public bool IsGrounded(string legSlot) => Parts.TryGetValue(legSlot, out var e) && e.Grounded && PartRegistry.Get(e.Id) is { Model: not null, Nageoire: false };
+
+    /// <summary>Bête sans appui au sol mais qui a des nageoires : elle vit dans l'eau.</summary>
+    public bool Nageuse => Def(Slots.Avant)?.Nageoire == true || Def(Slots.Arriere)?.Nageoire == true;
 
     public bool IsPlayable => Missing().Count == 0;
 

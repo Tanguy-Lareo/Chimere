@@ -74,6 +74,15 @@ Piste, non essayée : aigle, `plume` par rangs, rémiges à la main.
 - Os d'un membre de longueurs voisines (cuisse ≥ 60 % de la jambe) : sinon la patte ne se replie pas et le pied s'enfonce.
 - Caler les cotes : projeter les points relevés sur l'image avec la caméra de la planche fait gagner trois tours.
 
+Singes (chimpanzé, gorille) :
+
+- Regard : la paupière haute coupe le tiers supérieur de l'iris, orbite presque noire. Un iris vu en entier donne l'air ahuri.
+- Narines et rides : `lisere` posé sur la peau par `vol.poser`, en partant de points tout près d'elle. De loin, ils convergent.
+- Doigts : une chaîne par doigt, `k` presque nul, un sillon creusé par `cut_chain` et peint en sombre, `doux=0`.
+- La lèvre (`_levre`) s'arrête à la commissure puis plonge : la joue cache l'arrière de la mâchoire, sans fente jusqu'à l'oreille.
+- Pelage fait de grands plans : `filets(fini(...))` avec peu de facettes, et quelques `touffe` là où l'artwork casse la silhouette.
+
+
 ## 5. Contraintes du jeu
 
 - Matières : `Robe` (chair, soudée), `Poil` (relief, jamais soudé), `Dur`. Pas de `Peau` sur un modèle définitif.
@@ -103,6 +112,32 @@ Piste, non essayée : aigle, `plume` par rangs, rémiges à la main.
 - Garder un pli à la patte et une longueur suffisante : trop droite, le pied s'enfonce dans les bosses au banc.
   Dans la planche, une `pose` trop écartée fait s'accroupir tout le corps.
 - Le haut de l'épaule (`Upper`) ne doit pas monter jusqu'à la ligne du dos : il la perce au galop.
+- Plumage : grandes mèches en rangs serrés, racine assombrie (0,45 à 0,65) et ton tiré au hasard plume par plume (`_teinte` de `aigle.py`).
+  Sans ces deux écarts, les plumes se fondent en une seule masse.
+- Ailes : pièce `dos`, nœuds `Aile_L` et `Aile_R` à l'épaule, et poignet facultatif `Main_L` / `Main_R`, enfant de l'aile.
+  Modeler à demi ouvert, comme sur l'artwork : le vol et le pli contre le flanc sont déduits du modèle et du corps porteur (`Ailes.cs`).
+  Il faut des articulations bien placées, un bras à peu près selon x, et trois ou quatre plumes de jonction portées par le bras
+  sous la main (`aigle.py`) : elles comblent l'écart quand le poignet s'ouvre. Pointes des rémiges à 0,12 m du sol au moins.
+- Juger une aile : `Film.tscn` avec `--action=marche`, `mange`, `vol`, `plane`, `etire`, et sur un quadrupède (`loup+dos:aigle`).
+- Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
+
+### Tête à grandes mèches (dromadaire)
+
+- Relief dessiné point par point (narine ourlée, paupières, cils, sillon) : `dromadaire.bandes`, posé sur la maille elle-même par `_sur` (lancer de rayon).
+  Une limite peinte sur les facettes donne une fente dentelée. Toujours fermer le volume : l'export recalcule les normales, une nappe
+  ouverte perd une facette sur deux en jeu (l'aperçu Blender ne le montre pas).
+- Détacher la mâchoire du cou : `dromadaire.ganache`, coque en matière `Poil` en surplomb, chant noir, peau du cou presque noire dessous. Taillée
+  dans la `Robe`, l'arête fond dans le congé de soudure. L'arrêter avant la commissure, sinon elle fait un moignon gueule ouverte.
+- Grandes mèches : `dromadaire.pointe`, deux pans d'un seul ton et un cerne noir ; chaque rang est surélevé d'un centimètre et demi sur le précédent.
+
+### Pattes et crins (poney)
+
+Membres : le pli du genou est borné en vitesse. Un haut de patte trop court face au bas (25 cm pour 49) laisse le pied racler les bosses ; une
+patte presque tendue au repos décolle quand la bête se penche pour manger. Vise deux segments de longueurs proches (rapport de 1 à 2 au plus)
+et 7 à 14 % de réserve entre la patte tendue et la patte au repos, mais garde le pivot au ras de la chair :
+le congé de soudure se mesure depuis lui, et un genou posé trop en avant écrase le jarret (à regarder en image, le banc ne le voit pas).
+Callosité, corne, ongle : en `Dur` quand ils tombent près d'une jointure, sinon la soudure déchiquette leur contour peint.
+Crins : `crin` + `drape` posent une mèche large sur un volume ; décolle-la de 1 à 2 cm de plus au garrot, où la soudure gonfle la peau.
 
 ## 6. Enregistrer l'animal
 

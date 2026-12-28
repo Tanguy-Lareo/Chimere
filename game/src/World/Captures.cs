@@ -215,6 +215,15 @@ public class Captures
             await Images(50); if (reg == Regime.Carnivore) { var f = n.Membres[0]; f.Pos = new Vector3(-0.6f, 0, -4.2f); f.Joueur = true; f.Etat = Etat.Menace; f.T = 9; await Images(26); }
             RenderingServer.RenderLoopEnabled = true; await Images(8); Enregistre(nom);
         }
+        // Sous la surface : entre deux eaux, puis au ras du fond.
+        foreach (var (nom, zone, bas) in new[] { ("fonds", Zone.Mer, 0.35f), ("fonds-bas", Zone.Mer, 0.8f), ("fonds-lagon", Zone.Lagon, 0.6f) })
+        {
+            if (!Voulue(nom)) continue;
+            var d = p.EauLibre(zone == Zone.Lagon ? Endroit(p, zone) : p.Depart, zone == Zone.Lagon ? 3f : 8f); g.Rejoint(d); var j = _m.Joueur; j.Place(Vector3.Zero, 0.6f); RenderingServer.RenderLoopEnabled = false;
+            _m.Cam.Cadre(j, g); _m.Cam.Suit = true; _m.Cam.Lacet = 0.6f + 2.2f; _m.Cam.Tangage = 0.02f; _m.Ambiance.Suit(g, Vector3.Zero, 0, true); _m.Survie.Insensible = true;
+            await Images(10); j.Pique = true; for (int i = 0; i < 200 && j.Fond < (j.ProfondeurEau - j.HauteurCorps * 1.5f) * bas; i++) await Images(1); j.Pique = false;
+            j.Voulu = new Vector3(Mathf.Sin(0.6f), 0, Mathf.Cos(0.6f)); await Images(40); RenderingServer.RenderLoopEnabled = true; await Images(6); Enregistre(nom); j.Voulu = Vector3.Zero;
+        }
         if (Voulue("carte"))
         {
             for (int i = 0; i < p.Regions.Count; i += 2) _m.Exploration.Carnet.Regions.Add(i); for (int i = 0; i < p.Lieux.Count; i += 5) _m.Exploration.Carnet.Lieux.Add(i);

@@ -14,6 +14,9 @@ public partial class Survie : Node
 {
     public float Vie, VieMax = 100f, Degats = 15f;
     public float Faim, Soif, Endurance;
+    /// <summary>Souffle (s) : sous l'eau pour qui respire l'air, à l'air libre pour qui a des branchies et pas de pattes.</summary>
+    public float Souffle, SouffleMax = 20f;
+    bool Etouffe => _j.Nage ? _j.Plonge && !(_j.Bete?.Branchies ?? false) : _j.Echouee;
     public float FaimMax = 100f, SoifMax = 100f, EnduranceMax = 100f;
     /// <summary>Touche d'action maintenue.</summary>
     public bool Agit;
@@ -50,7 +53,7 @@ public partial class Survie : Node
     Sauvage _ennemi, _carcasse, _priseCarcasse; float _tBlesse = 99f, _tAppel;
     Animal _tenue;    // proie que la gueule tient
 
-    readonly (string nom, Color col, ColorRect barre)[] _jauges = new (string, Color, ColorRect)[4];
+    readonly (string nom, Color col, ColorRect barre)[] _jauges = new (string, Color, ColorRect)[5];
     const float LargeurJauge = 190f;
 
     public void Prepare(Monde m)
@@ -61,6 +64,7 @@ public partial class Survie : Node
         {
             _regime = s.Diet; _resistance = s[StatKeys.Resistance]; _nage = s[StatKeys.Nage]; _endu = s[StatKeys.Endurance];
             _sobre = s.Has("sobre"); _capNage = s.Has("nage");
+            SouffleMax = _j.Aquatique ? 75f : 14f + 4f * _nage + (_capNage ? 10f : 0f);
             SoifMax = 70f + s[StatKeys.ReserveEau] * 14f;
             EnduranceMax = 55f + _endu * 9f;
             float vigueur = _m.Globe != null ? Session.Lignee?.Vigueur ?? 1f : 1f; VieMax = Combat.Vie(s) * vigueur; Degats = Combat.Degats(_j.Bete.Blueprint, s) * vigueur;
@@ -72,7 +76,9 @@ public partial class Survie : Node
         _jauges[1] = ("Soif", new Color(0.36f, 0.64f, 0.80f), null);
         _jauges[2] = ("Endurance", new Color(0.66f, 0.72f, 0.34f), null);
         _jauges[3] = ("Vie", new Color(0.80f, 0.26f, 0.22f), null);
+        _jauges[4] = (_j.Aquatique && _j.Bete.Branchies ? "À sec" : "Souffle", new Color(0.62f, 0.82f, 0.86f), null);
         foreach (int i in _m.Sauvages != null ? new[] { 3, 0, 1, 2 } : new[] { 0, 1, 2 }) _jauges[i].barre = Jauge(_jauges[i].nom, _jauges[i].col);
+        _jauges[4].barre = Jauge(_jauges[4].nom, _jauges[4].col); _ligneSouffle = _jauges[4].barre.GetParent().GetParent<Control>(); _ligneSouffle.Visible = false;
         m.Hud.Reapparaitre += Renait;
         if (_j.Bete != null) _j.Bete.Walker.StrikeLands += Porte;
     }
@@ -92,7 +98,8 @@ public partial class Survie : Node
         return b;
     }
 
-    void Remplit() { Faim = FaimMax * 0.85f; Soif = SoifMax * 0.85f; Endurance = EnduranceMax; Vie = VieMax; _tBlesse = 99f; _essouffle = false; }
+    Control _ligneSouffle;
+    void Remplit() { Souffle = SouffleMax; Faim = FaimMax * 0.85f; Soif = SoifMax * 0.85f; Endurance = EnduranceMax; Vie = VieMax; _tBlesse = 99f; _essouffle = false; }
 
     void Renait()
     {
@@ -134,12 +141,17 @@ public partial class Survie : Node
         Faim -= dt * 100f / 480f * (effort ? 1.9f : 1f) * (pays?.Faim ?? 1f) * (Trait("Solaire") ? 0.8f : 1f) / (1f + 0.07f * _resistance);
         Soif -= dt * 100f / 380f * (effort ? 1.7f : 1f) * (_sobre ? 1f : pays?.Soif ?? 1f);
 
+        if (_j.Aquatique && _j.Nage) Soif = SoifMax;
+        // Souffle : à bout, la vie s'en va vite.
+        Souffle = Mathf.Clamp(Souffle + (Etouffe ? -dt * (_j.Echouee ? 2f : 1f) : dt * SouffleMax * 0.35f), 0, SouffleMax);
+        if (Souffle <= 0 && !Insensible) { Vie -= VieMax * 0.09f * dt; _tBlesse = 0; if (Vie <= 0) { Meurt(_j.Echouee ? "Échouée, séchée au soleil." : "Noyée."); return; } }
+
         // Endurance.
         bool faible = Faim < FaimMax * 0.25f || Soif < SoifMax * 0.25f;
         float gain = (_j.VitesseSol < 0.3f ? 15f : 8f) * (1f + 0.05f * _endu) * (faible ? 0.4f : 1f) * (pays?.Repos ?? 1f);
         if (_j.EnGrimpe) gain = -9f;
         else if (_j.EnVol) gain = _j.Bat ? -7.5f / Mathf.Clamp(_j.Aisance, 0.6f, 1.6f) / (1f + 0.04f * _endu) : 3f;
-        else if (_j.Nage) gain = (_capNage ? -0.5f : -6f / (1f + 0.22f * _nage)) * (effort ? 2f : 1f) * (zone == Zone.Mer ? 1.6f : 1f);
+        else if (_j.Nage) gain = (_j.Aquatique ? effort ? -3f : 7f : _capNage ? -0.5f : -6f / (1f + 0.22f * _nage)) * (effort ? 2f : 1f) * (zone == Zone.Mer ? 1.6f : 1f);
         else if (effort) gain = -8.5f;
         Endurance = Mathf.Clamp(Endurance + gain * dt, 0, EnduranceMax);
         if (Endurance <= 0.01f) _essouffle = true;
@@ -149,7 +161,7 @@ public partial class Survie : Node
 
         if (Faim <= 0) { Meurt(zone == Zone.Neige ? "Morte de faim et de froid." : "Morte de faim."); return; }
         if (Soif <= 0) { Meurt(zone == Zone.Desert ? "Morte de soif dans le désert." : "Morte de soif."); return; }
-        if (Endurance <= 0 && _j.Nage) { Meurt(zone == Zone.Mer ? "Engloutie par la mer." : "Noyée, à bout de forces."); return; }
+        if (Endurance <= 0 && _j.Nage && !_j.Aquatique) { Meurt(zone == Zone.Mer ? "Engloutie par la mer." : "Noyée, à bout de forces."); return; }
 
         _tCible -= dt;
         if (_tCible <= 0) { _tCible = 0.1f; Cherche(p, zone); }
@@ -390,8 +402,9 @@ public partial class Survie : Node
 
     public override void _Process(double delta)
     {
-        float[] v = { Faim / FaimMax, Soif / SoifMax, Endurance / EnduranceMax, Vie / VieMax };
-        for (int i = 0; i < 4; i++)
+        float[] v = { Faim / FaimMax, Soif / SoifMax, Endurance / EnduranceMax, Vie / VieMax, Souffle / SouffleMax };
+        if (_ligneSouffle != null) _ligneSouffle.Visible = v[4] < 0.995f;
+        for (int i = 0; i < 5; i++)
         {
             var (_, col, b) = _jauges[i]; if (b == null) continue;
             b.Size = new Vector2(LargeurJauge * Mathf.Clamp(v[i], 0, 1), 5);

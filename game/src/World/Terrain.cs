@@ -23,6 +23,8 @@ public abstract partial class Terrain : Node3D
     public virtual float Eau(float x, float z) => 0f;
     /// <summary>Densité de brume en un point, à partir de celle du climat.</summary>
     public virtual float Brume(float x, float z, float densite) => densite;
+    /// <summary>Couleur de l'eau en un point, turbidité (÷ 3) en alpha.</summary>
+    public virtual Color TeinteEau(float x, float z) => new(0.10f, 0.22f, 0.24f, 0.15f);
     public virtual Climat ClimatDe(int zone) => Biomes.Tous[zone].Climat;
 
     public Vector3 NormalAt(float x, float z, float e = 0.9f) =>

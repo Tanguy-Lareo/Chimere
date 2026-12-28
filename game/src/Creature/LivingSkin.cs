@@ -150,8 +150,12 @@ public class LivingSkin
             if (c.Jaw != null) Segment(c.Jaw);
         }
         if (c.Parts.TryGetValue(Slots.Dos, out var back)) _groups[back] = _body;
-        foreach (var w in c.Wings) Segment(w.node);   // les ailes battent : un os chacune
-        foreach (var leg in c.Legs.Concat(c.Arms))
+        foreach (var w in c.Wings)   // les ailes battent : un os chacune, et un second au poignet s'il est modelé
+        {
+            Segment(w.Node);
+            if (w.Main != null) Segment(w.Main);
+        }
+        foreach (var leg in c.Legs.Concat(c.Arms).Concat(c.Fins))
         {
             Group u = Segment(leg.Upper), l = Segment(leg.Lower), f = Segment(leg.Foot);
             Vector3 hip = Rel(leg.Upper).Origin, knee = Rel(leg.Lower).Origin, ankle = Rel(leg.Foot).Origin;

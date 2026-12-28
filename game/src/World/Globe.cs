@@ -117,6 +117,9 @@ public partial class Globe : Terrain
         Charge(tout); Rejoints?.Invoke();
     }
 
+    /// <summary>Une bête marine naît au large du rivage le plus proche du départ.</summary>
+    public void PartDeLEau() { _arrivee = P.EauLibre(Arrivee); Rejoint(_arrivee.Value); }
+
     /// <summary>Point d'arrivée : celui choisi sur le globe, sinon le départ conseillé.</summary>
     public Vector3 Arrivee => _arrivee ??= P.Param.Arrivee is { } a ? P.Sauf(a) : P.Depart;
     Vector3? _arrivee;
@@ -146,6 +149,7 @@ public partial class Globe : Terrain
         return y;
     }
     public override float Eau(float x, float z) => Mathf.Sqrt(Mathf.Max(0, _r * _r - x * x - z * z)) - _r;
+    public override Color TeinteEau(float x, float z) { var d = Dir(x, z); Span<float> w = stackalloc float[Biomes.Nb]; P.Poids(d, w, out _); return P.Merveilles.Eau(d, P.Eau(w, Bruit.Lisse(0.05f, 0.9f, P.Mer(d)))); }
     public override Zone ZoneAt(float x, float z) => P.ZoneAt(Dir(x, z));
     public override void Poids(float x, float z, Span<float> w) => P.Poids(Dir(x, z), w, out _);
     public override float Mer(float x, float z) => P.Mer(Dir(x, z));

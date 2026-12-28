@@ -11,6 +11,8 @@ public partial class CameraSuivi : Camera3D
     public bool Suit = true;
     public float Lacet = 0.35f, Tangage = 0.14f, Distance = 5.5f;
     float _dist, _distMin = 2f, _distMax = 14f, _lacet, _tangage;
+    /// <summary>La caméra est sous la surface.</summary>
+    public bool SousEau { get; private set; }
     Vector3 _pivot;
     bool _init;
 
@@ -27,7 +29,7 @@ public partial class CameraSuivi : Camera3D
     public void Souris(Vector2 rel)
     {
         Lacet -= rel.X * 0.0026f;
-        Tangage = Mathf.Clamp(Tangage + rel.Y * 0.0022f, -0.35f, 1.25f);
+        Tangage = Mathf.Clamp(Tangage + rel.Y * 0.0022f, Cible?.Plonge == true ? -1.1f : -0.35f, 1.25f);
     }
 
     /// <summary>Secousse d'un coup donné ou reçu, de 0 à 1.</summary>
@@ -64,8 +66,11 @@ public partial class CameraSuivi : Camera3D
         if (hit.Count > 0) d = Mathf.Max(0.9f, _pivot.DistanceTo(hit["position"].AsVector3()) - 0.35f);
         _dist = d < _dist ? Mathf.Lerp(_dist, d, 1f - Mathf.Exp(-18f * dt)) : Mathf.Lerp(_dist, d, 1f - Mathf.Exp(-3.5f * dt));
         var p = _pivot + dir * _dist;
-        float min = Mathf.Max(Sol.HeightAt(p.X, p.Z), Sol.Eau(p.X, p.Z)) + 0.38f;
-        if (p.Y < min) p.Y = min;
+        // Sous l'eau, elle suit ; elle ne reste jamais à cheval sur la surface.
+        float eau = Sol.Eau(p.X, p.Z), fond = Sol.HeightAt(p.X, p.Z); bool noye = eau > fond;
+        if (Cible.Plonge && Cible.Fond > 0.4f) SousEau = true; else if (!Cible.Plonge) SousEau = false;
+        if (SousEau && noye) p.Y = Mathf.Clamp(p.Y, Mathf.Min(fond + 0.35f, eau - 0.5f), eau - 0.45f);
+        else { SousEau &= noye; p.Y = Mathf.Max(p.Y, Mathf.Max(fond, eau) + 0.38f); }
         GlobalPosition = p;
         LookAt(_pivot + Vector3.Up * _dist * 0.07f, Vector3.Up);
         if (_secousse > 0.01f)

@@ -187,6 +187,8 @@ public partial class Hud : CanvasLayer
     }
     /// <summary>La bête a des ailes : l'aide le dit.</summary>
     public void AideVol(bool vole) => _aide.Text = _aide.Text.Replace("Espace  saut", vole ? "Espace  saut, puis vol     Ctrl  piquer" : "Espace  saut, puis planer     Ctrl  piquer");
+    /// <summary>La bête vit dans l'eau : l'aide le dit.</summary>
+    public void AideNage() => _aide.Text = _aide.Text.Replace("Espace  saut", "Ctrl  plonger     Espace  remonter");
     public void Invite(string texte) { if (_invite.Text != texte) _invite.Text = texte; }
     public void LeveNoir() => _tNoir = 0.999f;
     public void NoirImmediat(bool noir) { _tNoir = noir ? 1f : 0f; _noir.Color = _noir.Color with { A = _tNoir }; }

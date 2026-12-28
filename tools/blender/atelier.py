@@ -1393,3 +1393,73 @@ def sur_siege(corne, peau, p):
     at, n = siege(peau, p)
     r = Vector((0, 0, 1)).rotation_difference(n).to_matrix().transposed()
     return corne.mapped(lambda q: r @ (q - at)), at
+
+
+# ----------------------------------------------------------------------------- 7. crins et sabot plein (poney, dromadaire)
+def crin(pts, W, couleur, vol=None, dehors=(0, 0, 1), epais=0.16, forme=((0.0, 0.45, 0.5), (0.30, 1.0, 1.0), (0.64, 0.82, 0.85)), deux_tons=0.13, mat=POIL):
+    """Mèche épaisse portée par une courbe libre (crinière, toupet, queue) : là où `meche` ne sait que suivre la peau ou filer droit.
+
+    pts : points de passage, racine d'abord ; W : plus grande largeur ; couleur : une couleur, ou (racine, pointe).
+    Le dessus regarde vers le dehors de `vol`, ou vers `dehors` (vecteur, ou fonction du point)."""
+    c0, c1 = couleur if isinstance(couleur[0], tuple) else (mix((0, 0, 0), couleur, 0.62), couleur)
+    P = lisse(pts, 8)
+    s = np.concatenate([[0.0], np.cumsum([np.linalg.norm(b - a) for a, b in zip(P, P[1:])])])
+    s = s / s[-1]
+    en = lambda t: np.array([np.interp(t, s, [q[k] for q in P]) for k in range(3)])
+    g = Geo()
+    rows = []
+    for t, w, r in forme:
+        q, ax = en(t), _unit(en(min(1.0, t + 0.06)) - en(max(0.0, t - 0.06)))
+        n = vol.grad(q[None])[0] if vol is not None else np.asarray(dehors(q) if callable(dehors) else dehors, float)
+        n = _unit(n - ax * np.dot(n, ax))
+        c = np.cross(ax, n)
+        w *= W / 2
+        rows.append([g.vert(p, c0) for p in (q + c * w - n * w * 0.25, q + n * epais * W * r, q - c * w - n * w * 0.25)])
+    tip = g.vert(P[-1], c1)
+    ts = [f[0] for f in forme]
+    ton = (1 + deux_tons, 1 - deux_tons, 0.5)
+
+    def f(ids, k, pan):
+        g.fc[len(g.f)] = [tuple(min(1.0, x * ton[pan]) for x in mix(c0, c1, a)) + (a,) for a in k]
+        g.face(ids, mat)
+    f((rows[0][0], rows[0][2], rows[0][1]), (ts[0],) * 3, 2)
+    for a, b, u, v in zip(rows, rows[1:], ts, ts[1:]):
+        for j, k in ((0, 1), (1, 2), (2, 0)):
+            f((a[j], a[k], b[k]), (u, u, v), j)
+            f((a[j], b[k], b[j]), (u, v, v), j)
+    for j, k in ((0, 1), (1, 2), (2, 0)):
+        f((rows[-1][j], rows[-1][k], tip), (ts[-1], ts[-1], 1.0), j)
+    return g
+
+
+def drape(vol, racine, pointe, leve=0.02, base=0.0, n=4):
+    """Chemin d'une mèche qui tombe de `racine` à `pointe` par-dessus un volume : points à donner à `crin`.
+
+    base, leve : hauteur au-dessus de la peau, à la racine et à la pointe (m)."""
+    a, b = np.asarray(racine, float), np.asarray(pointe, float)
+    out = []
+    for i in range(n):
+        t = i / (n - 1)
+        q, m = vol.poser(a + (b - a) * t)
+        out.append(q + m * (base + (leve - base) * t))
+    return out
+
+
+def sabot_plein(cx, cy, long, large, haut, talon, col, pente=0.60, n=10):
+    """Sabot de cheval, d'une pièce (matière Dur), posé à z = 0. cy : milieu de la couronne ; haut, talon : hauteur devant et derrière.
+
+    pente : avancée de la pince en part de la hauteur."""
+    secs = []
+    for t, k in ((0.0, 1.0), (0.5, 0.94), (1.0, 0.86)):
+        s = []
+        for j in range(n):
+            a = 2 * math.pi * (j + 0.5) / n
+            u, v = math.sin(a), math.cos(a)                       # u : côté, v : avant
+            z = (haut + (talon - haut) * (0.5 - 0.5 * v)) * t
+            s.append((cx + u * large / 2 * k, cy + v * long / 2 * k * (1.0 if v > 0 else 0.92) + (1 - t) * pente * haut * (0.6 + 0.4 * v), z))
+        secs.append(s)
+    m = cage(secs, DUR)
+    for k in range(len(m.f)):
+        ce = sum((m.v[i] for i in m.f[k][0]), Vector()) / 3
+        m.fc[k] = tuple(min(1.0, x * (0.86 + 0.30 * pas(0.0, haut, ce.z)) * (1 + 0.13 * _alea((round(ce.x, 2), round(ce.y, 2), 0), 4))) for x in col[:3])
+    return m

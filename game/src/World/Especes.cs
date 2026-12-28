@@ -57,7 +57,7 @@ public static class Especes
         ["loup"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Prairie, Zone.Foudre }, ["bison"] = new[] { Zone.Prairie, Zone.Neige }, ["cerf"] = new[] { Zone.Bosquet, Zone.Prairie, Zone.Cristal },
         ["ours"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Champignons, Zone.Cristal }, ["lion"] = new[] { Zone.Savane, Zone.Desert }, ["rhinoceros"] = new[] { Zone.Savane, Zone.Marais, Zone.Feu },
         ["sanglier"] = new[] { Zone.Bosquet, Zone.Marais, Zone.Champignons, Zone.Foudre }, ["bouquetin"] = new[] { Zone.Neige, Zone.Desert, Zone.Feu, Zone.Foudre }, ["gorille"] = new[] { Zone.Jungle, Zone.Champignons },
-        ["varan"] = new[] { Zone.Desert, Zone.Lagon, Zone.Jungle, Zone.Feu, Zone.Soufre }, ["dragon"] = new[] { Zone.Feu }, ["aigle"] = Array.Empty<Zone>(),
+        ["varan"] = new[] { Zone.Desert, Zone.Lagon, Zone.Jungle, Zone.Feu, Zone.Soufre }, ["dragon"] = new[] { Zone.Feu }, ["aigle"] = new[] { Zone.Neige, Zone.Desert, Zone.Prairie, Zone.Savane },
     };
     static readonly string[] Cornes = { "corne_belier", "corne_bois", "corne_bouc", "corne_rhino", "corne_spirale", "corne_taureau" };
 
@@ -73,7 +73,7 @@ public static class Especes
     {
         var r = new Random(p.Graine * 17 + 4001); var res = new List<Espece>();
         var animaux = PartRegistry.Animals.Where(a => a.Length > 0).OrderBy(a => a, StringComparer.Ordinal).ToList();
-        // Le marin et le volant viendront avec leurs propres milieux ; le dragon, lui, marche dans la cendre.
+        // Le marin viendra avec son propre milieu ; le dragon hante les terres de feu.
         var terre = animaux.Where(a => !Pays.TryGetValue(a, out var z) || z.Length > 0).ToList();
         foreach (int z in Biomes.Terres)
             foreach (var voulu in new[] { Regime.Herbivore, Regime.Omnivore, Regime.Carnivore })
@@ -102,6 +102,10 @@ public static class Especes
         {
             var q = CreatureBlueprint.Pure(animal);
             foreach (var s in slots) if (q.Parts.TryGetValue(s, out var e)) b.Parts[s] = e; else if (!Slots.Required.Contains(s)) b.Parts.Remove(s);
+            // Une tête emmène ses cornes et ses bois, et laisse ceux de l'autre.
+            if (!slots.Contains(Slots.Oreilles)) return;
+            foreach (var k in b.Parts.Keys.Where(k => k != Slots.Oreilles && Slots.Base(k) == Slots.Oreilles).ToList()) b.Parts.Remove(k);
+            foreach (var (k, e) in q.Parts) if (k != Slots.Oreilles && Slots.Base(k) == Slots.Oreilles) b.Parts[k] = e;
         }
         if (tete != corps) Prend(tete, Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Oreilles);
         if (!pur)
@@ -111,15 +115,18 @@ public static class Especes
             if (r.NextDouble() < 0.30) Prend(Tire(chezEux), Slots.Arriere, Slots.PiedArriere, Slots.Avant, Slots.PiedAvant);
         }
         foreach (var s in new[] { Slots.Avant, Slots.Arriere }) if (b.Parts.TryGetValue(s, out var e)) e.Grounded = true;
-        if (voulu != Regime.Carnivore && r.NextDouble() < 0.4 && Cornes.Where(c => PartRegistry.Get(c) != null).ToList() is { Count: > 0 } cs) b.Parts[Slots.Oreilles] = new PartEntry { Id = cs[r.Next(cs.Count)], Scale = 0.9f + 0.7f * (float)r.NextDouble() };
+        if (voulu != Regime.Carnivore && !b.Parts.Values.Any(e => PartRegistry.Get(e.Id).Category == "corne") && r.NextDouble() < 0.4 && Cornes.Where(c => PartRegistry.Get(c) != null).ToList() is { Count: > 0 } cs) b.Parts[b.FreeKey(Slots.Oreilles)] = new PartEntry { Id = cs[r.Next(cs.Count)], Host = Slots.Tete, Pos = Chimere.Creatures.CreatureAssembler.SiegeCorne(b.Def(Slots.Tete)), Scale = 0.9f + 0.7f * (float)r.NextDouble() };
         // Taille de l'espèce.
         float t = 0.82f + 0.4f * (float)r.NextDouble();
         foreach (var e in b.Parts.Values) { var d = PartRegistry.Get(e.Id); e.Scale = Mathf.Clamp(e.Scale * t, d.MinScale, d.MaxScale); }
+        // Des ailes assez larges pour la porter, si elles peuvent l'être.
+        if (b.Parts.TryGetValue(Slots.Dos, out var ailes) && PartRegistry.Get(ailes.Id) is { Voilure: > 0 } da)
+            for (int i = 0; i < 12 && CreatureStats.Compute(b).Aisance < 1.08f && ailes.Scale < da.MaxScale; i++) ailes.Scale = Mathf.Min(da.MaxScale, ailes.Scale * 1.06f);
         // Robe : celle du pays, sombre chez les prédateurs.
         var sol = Biomes.Tous[(int)z].Sol1.Lerp(Biomes.Tous[(int)z].Pelage with { A = 1 }, Biomes.Tous[(int)z].Pelage.A * 0.5f).Lerp(b.Tint, 0.45f); sol.ToHsv(out float h, out float sa, out float v);
         b.Hue = Mathf.PosMod(h + ((float)r.NextDouble() - 0.5f) * (0.06f + 0.4f * p.Etrangete), 1f); b.Saturation = Mathf.Clamp(sa * (0.7f + 0.5f * (float)r.NextDouble()) + 0.15f * p.Etrangete, 0.05f, 0.5f);
         b.Value = Mathf.Clamp(v * (voulu == Regime.Carnivore ? 0.68f : 0.95f), 0.17f, 0.62f);
-        var st = CreatureStats.Compute(b); var reg = Combat.Regime(st); bool grosse = st.Weight > 430f || b.Def(Slots.Oreilles)?.Category == "corne";
+        var st = CreatureStats.Compute(b); var reg = Combat.Regime(st); bool grosse = st.Weight > 430f || b.Parts.Values.Any(e => PartRegistry.Get(e.Id).Category == "corne");
         var esp = new Espece
         {
             Id = id, Plan = b, Stats = st, Regime = reg, Pays = z, Nom = $"{Noms.Mot(r)} {Lieu(z)}", Vie = Combat.Vie(st), Degats = Combat.Degats(b, st) * 0.62f,

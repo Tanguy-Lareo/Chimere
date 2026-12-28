@@ -58,7 +58,7 @@ public static class Slots
         Corps => "Corps", Cou => "Cou", Tete => "Tête", Bouche => "Bouche", Yeux => "Yeux",
         Oreilles => "Oreilles / cornes", Accessoires => "Accessoires", Avant => "Membres avant", Arriere => "Membres arrière",
         Queue => "Queue", Dos => "Dos", PiedAvant => "Extrémités avant", PiedArriere => "Extrémités arrière",
-        Appui => "une paire de membres posée au sol", _ => slot,
+        Appui => "une paire de membres posée au sol, ou des nageoires", _ => slot,
     };
 
     /// <summary>Ancres qu'un type de pièce doit exposer dans son .glb.</summary>
