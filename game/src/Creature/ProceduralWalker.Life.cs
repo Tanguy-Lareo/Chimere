@@ -461,6 +461,9 @@ public partial class ProceduralWalker
         // Queue : chaque segment suit le précédent avec du retard, et se balance.
         float amp = Mathf.DegToRad(4.5f + Mathf.Min(speed, 6f) * 1.2f), freq = 1.3f + Mathf.Min(speed, 6f) * 0.7f;
         float lead = _lastCap + _lifeYaw + (_hipYaw.X - _chestYaw.X) * 0.5f, wave = Swimming ? 0.22f : 0f;
+        _tailRest ??= TailHeadings();
+        float unroll = Mathf.Clamp(speed / 1.2f, 0, 1), before = 0;
+        _unroll = Mathf.Lerp(_unroll, unroll, 1 - Mathf.Exp(-2.5f * dt));
         for (int i = 0; i < _c.TailSegments.Count && i < _tail.Length; i++)
         {
             if (Mathf.Abs(Mathf.AngleDifference(_tail[i].X, lead)) > 1.6f) _tail[i] = new Spring { X = lead };
@@ -468,7 +471,8 @@ public partial class ProceduralWalker
             _tail[i].Step(goal, 11f - 2.2f * i, dt);
             float lag = Mathf.Clamp(Mathf.AngleDifference(lead, _tail[i].X), -0.5f, 0.5f);
             float swing = Mathf.Sin(_time * freq - i * 0.9f) * amp * (0.5f + 0.3f * i) + wave * Mathf.Sin(_swimPhase * 0.9f - 1.2f - i);
-            _c.TailSegments[i].Rotation = new Vector3(Mathf.Clamp(_nod.X * 0.9f, -0.12f, 0.12f) - 0.05f * _gallop, lag + swing, 0);
+            _c.TailSegments[i].Rotation = new Vector3(Mathf.Clamp(_nod.X * 0.9f, -0.12f, 0.12f) - 0.05f * _gallop, lag + swing - (_tailRest[i] - before) * _unroll, 0);
+            before = _tailRest[i];
             lead = _tail[i].X;
         }
         // Une oreille tressaille de temps en temps.
@@ -478,6 +482,22 @@ public partial class ProceduralWalker
         float flick = _earPulse < 1 ? Mathf.Sin(_earPulse * Mathf.Tau) * (1 - _earPulse) * 0.45f : 0f;
         foreach (var (node, rest, left) in _ears)
             node.Basis = _earSide == 2 || left == (_earSide == 0) ? new Basis(Vector3.Right, flick) * rest : rest;
+    }
+
+    float[] _tailRest;
+    float _unroll;
+
+    /// <summary>Cap de chaque segment d'une queue modelée enroulée (0 = droit derrière) : elle se déroule quand l'animal avance.</summary>
+    float[] TailHeadings()
+    {
+        var segs = _c.TailSegments;
+        var h = new float[segs.Count];
+        for (int i = 0; i < segs.Count; i++)
+        {
+            var d = i + 1 < segs.Count ? segs[i + 1].Position : segs[i] is MeshInstance3D { Mesh: not null } m ? m.GetAabb().GetCenter() : Vector3.Zero;
+            h[i] = Mathf.Abs(d.X) < 0.02f ? 0 : Mathf.Atan2(-d.X, -d.Z);
+        }
+        return h;
     }
 
     // ------------------------------------------------------------------ pied

@@ -10,6 +10,7 @@ uniform int pattern = 0; // 0 cuir, 1 crocodile, 2 chimpanzé, 3 cheval, 4 droma
 uniform float pattern_scale = 9.0;
 uniform float rough = 0.9;
 uniform float highlight = 0.0; // sélection dans le builder
+uniform float filet = 0.0021;  // demi-largeur (m) des traits clairs posés sur les arêtes du cuir et des écailles
 uniform float naturel = 0.0;   // 1 : les pièces « Robe » et « Poil » gardent les couleurs de leur modèle ; 0 : la teinte les recouvre
 
 // Articulations (monde) : xyz = centre, w = rayon. L'éclairage y est fondu pour masquer les raccords.
@@ -145,6 +146,20 @@ void fragment() {
 		float clair = dot(COLOR.rgb, vec3(0.2126, 0.7152, 0.0722));
 		base = mix(tint * clamp(sqrt(clair / 0.28), 0.35, 1.5), COLOR.rgb, naturel);
 		col = base * m;
+		if (UV2.y > 0.5) {
+			// Filets : distance aux trois côtés de la facette, et côtés à tracer (clair sur une arête, sombre dans un pli).
+			vec3 d = vec3(UV, UV2.x); vec3 px = max(fwidth(d), vec3(1e-6));
+			int traits = int(UV2.y + 0.5); float clairs = 0.0; float ombres = 0.0;
+			float main = mix(0.35, 1.0, vnoise(lpos * 23.0));   // le trait s'épaissit et s'efface comme au pinceau
+			for (int i = 0; i < 3; i++) {
+				float w = filet * main;
+				if ((traits & (1 << i)) != 0) clairs = max(clairs, (1.0 - smoothstep(w - 0.5 * px[i], w + 0.5 * px[i], d[i])) * min(1.0, 2.0 * w / px[i]));
+				w *= 1.8;
+				if ((traits & (8 << i)) != 0) ombres = max(ombres, (1.0 - smoothstep(0.0, w + px[i], d[i])) * min(1.0, 2.0 * w / px[i]));
+			}
+			col = mix(col, col * 1.75 + vec3(0.012, 0.009, 0.006), clairs * main * 0.8);
+			col *= 1.0 - 0.60 * ombres;
+		}
 	}
 	// Duvet : le pelage s'éclaircit en contre-jour, sur les bords de la silhouette.
 	float rimf = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.5);

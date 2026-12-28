@@ -208,7 +208,7 @@ public partial class ProceduralWalker : Node
                 low = Mathf.Min(low, box.Position.Y);
                 reach = Mathf.Max(reach, origin.Z - box.Position.Z);
             }
-            float deficit = 0.06f - low;
+            float deficit = 0.025f - low;   // une queue peut reposer au sol (varan), pas le traverser
             if (low == float.MaxValue || deficit <= 0.005f) break;
             tail.RotateX(Mathf.Min(Mathf.Atan2(deficit, reach) * 1.15f, 0.5f));
         }

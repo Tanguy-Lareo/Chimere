@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison"}
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
 # Les extrémités (pieds, mains) sont taillées dans le modèle du membre : nœud « Foot ».
@@ -28,10 +28,19 @@ NAMES = {
     ("dromadaire", "pied_avant"): ("pied", "Pied large avant de dromadaire"), ("dromadaire", "pied_arriere"): ("pied", "Pied large arrière de dromadaire"),
     ("loup", "avant"): ("jambe", "Patte avant de loup"), ("loup", "arriere"): ("jambe", "Patte arrière de loup"),
     ("loup", "pied_avant"): ("pied", "Patte griffue avant de loup"), ("loup", "pied_arriere"): ("pied", "Patte griffue arrière de loup"),
+    ("varan", "avant"): ("jambe", "Patte avant de varan"), ("varan", "arriere"): ("jambe", "Patte arrière de varan"),
+    ("varan", "pied_avant"): ("pied", "Pied à longues griffes avant de varan"), ("varan", "pied_arriere"): ("pied", "Pied à longues griffes arrière de varan"),
+    ("cerf", "avant"): ("jambe", "Jambe avant de cerf"), ("cerf", "arriere"): ("jambe", "Jambe arrière de cerf"), ("cerf", "cornes"): ("corne", "Bois de cerf"),
+    ("cerf", "pied_avant"): ("pied", "Sabot fendu avant de cerf"), ("cerf", "pied_arriere"): ("pied", "Sabot fendu arrière de cerf"),
+    ("bouquetin", "avant"): ("jambe", "Jambe avant de bouquetin"), ("bouquetin", "arriere"): ("jambe", "Jambe arrière de bouquetin"), ("bouquetin", "cornes"): ("corne", "Grande corne de bouquetin"),
+    ("bouquetin", "pied_avant"): ("pied", "Sabot grimpeur avant de bouquetin"), ("bouquetin", "pied_arriere"): ("pied", "Sabot grimpeur arrière de bouquetin"),
+    ("bison", "avant"): ("jambe", "Jambe avant de bison"), ("bison", "arriere"): ("jambe", "Jambe arrière de bison"), ("bison", "cornes"): ("corne", "Corne de bison"),
+    ("bison", "pied_avant"): ("pied", "Sabot lourd avant de bison"), ("bison", "pied_arriere"): ("pied", "Sabot lourd arrière de bison"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
 }
-SCALE = {"yeux": (0.6, 3.0), "oreilles": (0.6, 2.5), "accessoires": (0.5, 2.5)}
+TYPE_OF = {"cornes": "oreilles"}     # cornes et bois d'un animal : pièce du slot « oreilles », catégorie « corne »
+SCALE = {"cornes": (0.5, 2.0), "yeux": (0.6, 3.0), "oreilles": (0.6, 2.5), "accessoires": (0.5, 2.5)}
 
 # animal -> type -> (poids kg, stats, capacités, extra)
 P = {
@@ -108,6 +117,37 @@ P["loup"] = {
     "queue": (1, {"endurance": 0.5}, [], {}),
 }
 
+# Varan : chasseur lourd et cuirassé, bas sur pattes ; grimpe à la griffe et nage à la queue, mais ne court pas longtemps.
+P["varan"] = {
+    "corps": (42, {"resistance": 3.5, "endurance": 1, "nage": 1}, [], {}),
+    "cou": (8, {"resistance": 1}, [], {}),
+    "tete": (5, {"resistance": 0.5}, [], {}),
+    "bouche": (1.5, {"resistance": 0.5}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.1, {}, ["vision_precise"], {}),
+    "oreilles": (0.1, {}, [], {}),
+    "avant": (4.5, {"vitesse": 1.5, "resistance": 0.5, "portance": 60}, [], {}),
+    "arriere": (5.5, {"vitesse": 2, "nage": 0.5, "saut": 0.5, "portance": 60}, [], {}),
+    "pied_avant": (0.8, {}, ["grimpe"], {}),
+    "pied_arriere": (0.8, {"vitesse": 0.5}, [], {}),
+    "queue": (9, {"nage": 2.5, "resistance": 1}, ["nage"], {}),
+}
+
+# Cerf : grand coureur des bois, bond puissant, cou haut ; peu armé hors de ses bois, et craintif.
+P["cerf"] = {
+    "corps": (95, {"endurance": 3, "vitesse": 2.5}, [], {}),
+    "cou": (13, {"portee": 2.5}, [], {}),
+    "tete": (8, {"endurance": 0.5}, [], {}),
+    "bouche": (2, {}, [], {"diet": ["herbe", "fruit"]}),
+    "yeux": (0.1, {}, ["vision_large"], {}),
+    "oreilles": (0.1, {}, ["alerte"], {}),
+    "cornes": (4, {"resistance": 1.5}, [], {"siege": (0.0582, 0.1042, 0.0486)}),
+    "avant": (8, {"vitesse": 2.5, "saut": 1, "portance": 80}, [], {}),
+    "arriere": (11, {"vitesse": 3, "saut": 4, "portance": 80}, [], {}),
+    "pied_avant": (0.8, {"vitesse": 1}, [], {}),
+    "pied_arriere": (0.8, {"vitesse": 1}, [], {}),
+    "queue": (0.5, {}, [], {}),
+}
+
 # Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.
 ORNEMENTS = {
     "corne_belier": ("oreilles", "Corne de bélier", 2.2, {"resistance": 1.5}, "corne"),
@@ -129,7 +169,7 @@ def psa(items):
     return "PackedStringArray(" + ", ".join(f'"{i}"' for i in items) + ")"
 
 
-def fiche(path, pid, name, animal, t, glb, scale, weight, stats, caps=(), diet=(), posture=0, category=""):
+def fiche(path, pid, name, animal, t, glb, scale, weight, stats, caps=(), diet=(), posture=0, category="", siege=None):
     """Écrit une fiche .tres ; glb : chemin res:// du modèle, ou None."""
     lines = [f'[gd_resource type="Resource" script_class="PartDef" load_steps={3 if glb else 2} format=3]\n',
              '[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]']
@@ -144,6 +184,8 @@ def fiche(path, pid, name, animal, t, glb, scale, weight, stats, caps=(), diet=(
               f"Capabilities = {psa(caps)}", f"Diet = {psa(diet)}", f"Posture = {posture}"]
     if category:
         lines.append(f'Category = "{category}"')
+    if siege:
+        lines.append("Siege = Vector3(%s)" % ", ".join(str(v) for v in siege))
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 
@@ -161,9 +203,9 @@ def main():
                 print(f"  (pas de modèle pour {pid}, fiche ignorée)")
                 continue
             category, name = NAMES.get((animal, t), ("oreille" if t == "oreilles" else "", f"{TYPE_LABEL.get(t, t)} de {ANIMAL_LABEL[animal]}"))
-            fiche(os.path.join(ROOT, animal, pid + ".tres"), pid, "Aucune queue" if empty else name, animal, t,
+            fiche(os.path.join(ROOT, animal, pid + ".tres"), pid, "Aucune queue" if empty else name, animal, TYPE_OF.get(t, t),
                   f"res://parts/{animal}/{model}.glb" if has_model else None, SCALE.get(t, (0.7, 1.4)), weight, stats, caps,
-                  extra.get("diet", []), extra.get("posture", 0), category)
+                  extra.get("diet", []), extra.get("posture", 0), category, extra.get("siege"))
             n += 1
     for pid, (t, name, weight, stats, category) in ORNEMENTS.items():
         fiche(os.path.join(ROOT, "ornements", pid + ".tres"), pid, name, "", t, f"res://parts/ornements/{pid}.glb", SCALE[t], weight, stats,

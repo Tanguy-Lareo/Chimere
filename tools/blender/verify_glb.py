@@ -11,14 +11,14 @@ import os
 import struct
 import sys
 
-TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos"]
-ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "loup", "ornements"]
-DEFINITIFS = {"loup"}     # modèles d'après les artworks 09 à 11 : fourrure en relief, budgets plus larges
+TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos", "cornes"]
+ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "loup", "varan", "cerf", "ornements"]
+DEFINITIFS = {"loup", "varan", "cerf", "bouquetin", "bison"}     # modèles d'après les artworks 09 à 11 : fourrure en relief, budgets plus larges
 BUDGET = {"corps": 500, "tete": 800, "cou": 700, "avant": 700, "arriere": 700, "queue": 600, "bouche": 450, "dos": 650}
 BUDGET_DEFINITIF = {"corps": 3000, "cou": 2800, "tete": 3400, "bouche": 800, "yeux": 400, "oreilles": 400, "avant": 1800, "arriere": 2000,
-                    "queue": 2000, "dos": 1500}
+                    "queue": 2000, "dos": 1500, "cornes": 1000}
 BUDGET_ANIMAL = 17000     # animal entier, membres et détails comptés deux fois
-PAIRES = ("yeux", "oreilles", "avant", "arriere")
+PAIRES = ("yeux", "oreilles", "cornes", "avant", "arriere")
 FACULTATIVES = {"dos"}    # pièce qu'un modèle définitif peut ne pas avoir (le relief du dos fait partie du corps)
 EMPTY_PIECES = {"chimpanze_queue"}
 REQUIRED = {
@@ -160,7 +160,7 @@ def check_all(parts_dir, animals=ANIMALS, verbose=True):
                     print("[ERREUR] %s ne doit pas exister" % pid)
                     ok = False
                 continue
-            if not os.path.exists(path) and a in DEFINITIFS and t in FACULTATIVES:
+            if not os.path.exists(path) and (a in DEFINITIFS and t in FACULTATIVES or t == "cornes"):
                 continue
             if not os.path.exists(path):
                 print("[ERREUR] %s : fichier manquant" % pid)

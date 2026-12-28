@@ -47,6 +47,18 @@ def courbe(pts):
     return lambda x: np.interp(x, xs, ys)
 
 
+def tuiles(s, c, pas_, large, haut, pointe=0.35, creux=0.12):
+    """Relief de plaques qui se chevauchent, pour `Volume.releve`. s, c : coordonnées le long de la pousse et en travers.
+
+    Chaque rang monte doucement sur `pas_` mètres puis retombe d'un coup de `haut` ; son bord est en dents de `large`
+    mètres, décalées d'un rang à l'autre (pointe : part du pas). creux : largeur de la retombée, en part du pas."""
+    rang = np.floor(s / pas_)
+    tri = np.abs(((c / large + 0.5 * rang) % 1.0) * 2 - 1)
+    u = s / pas_ + pointe * tri
+    f = u - np.floor(u)
+    return haut * np.where(f < 1 - creux, 0.15 + 0.85 * f / (1 - creux), 0.15 + 0.85 * (1 - f) / creux)
+
+
 def _unit(v):
     return v / max(float(np.linalg.norm(v)), 1e-9)
 
@@ -64,6 +76,19 @@ class Volume(Sculpt):
         adds = [o for o in autre.ops if not o[2]]
         lo, hi = np.min([o[3] for o in adds], axis=0), np.max([o[4] for o in adds], axis=0)
         return self._push(autre.d, k, False, lo, hi)
+
+    def etire(self, e):
+        """Copie dilatée par axe (e = facteurs), pour tailler des facettes allongées : voir `fini`."""
+        e = np.asarray(e, float)
+        adds = [o for o in self.ops if not o[2]]
+        v = Volume(self.sym)
+        return v._push(lambda p: self.d(p / e) * e.min(), 0, False, np.min([o[3] for o in adds], axis=0) * e, np.max([o[4] for o in adds], axis=0) * e)
+
+    def releve(self, fn, haut):
+        """Copie gonflée de fn(points) mètres (0 à `haut`) : plaques qui se recouvrent, plis, bourrelets. Voir `tuiles`."""
+        adds = [o for o in self.ops if not o[2]]
+        v = Volume(self.sym)
+        return v._push(lambda p: self.d(p) - fn(p), 0, False, np.min([o[3] for o in adds], axis=0) - haut, np.max([o[4] for o in adds], axis=0) + haut)
 
     def tranche(self, fn, k=0.004):
         """Creuse partout où fn(points) < 0 (tableau de distances approchées) : ligne de bouche, plan incurvé."""
@@ -298,9 +323,17 @@ def peindre(m, robe, nuance=0.07, graine=5):
 
 
 def fini(vol, tris, voxel, robe, limites=(), **kw):
-    """Raccourci : facettes + coupes + peinture + miroir. Une limite est une fonction, ou (fonction, colle, fin)."""
+    """Raccourci : facettes + coupes + peinture + miroir. Une limite est une fonction, ou (fonction, colle, fin).
+
+    etire=(1, 2, 1) : facettes deux fois plus courtes le long de y, donc dressées en travers du corps (flanc de reptile)."""
     nuance = kw.pop("nuance", 0.07)
-    m = facettes(vol, tris, voxel, **kw)
+    e = kw.pop("etire", None)
+    if e:
+        m = facettes(vol.etire(e), tris, voxel, **kw)
+        m.v = [Vector((p.x / e[0], p.y / e[1], p.z / e[2])) for p in m.v]
+        m.champ = vol
+    else:
+        m = facettes(vol, tris, voxel, **kw)
     for fn in limites:
         m = coupe(m, *fn) if isinstance(fn, tuple) else coupe(m, fn)
     return miroir(peindre(m, robe, nuance))
@@ -330,8 +363,10 @@ class Pelage:
 FORMES = {
     "meche": [(0.0, 0.62, 0.6), (0.36, 1.0, 1.0), (0.70, 0.66, 0.75)],       # poil : feuille pointue
     "meche_courte": [(0.0, 0.70, 0.6), (0.45, 1.0, 1.0)],                    # petite mèche, deux fois moins de triangles
+    "lame": [(0.0, 0.16, 0.3), (0.30, 0.80, 1.0), (0.62, 1.0, 0.85)],         # racine effilée elle aussi : grandes lames d'une fraise
     "plume": [(0.0, 0.55, 0.5), (0.30, 1.0, 0.8), (0.78, 0.92, 0.6)],        # plume : bords parallèles, bout ogival
     "ecaille": [(0.0, 0.85, 0.5), (0.55, 1.0, 1.0)],                         # écaille : losange bombé
+    "plaque": [(0.0, 0.75, 0.4), (0.30, 1.0, 0.7), (0.58, 1.05, 0.9), (0.80, 0.82, 0.9)],   # longue plaque de cuir qui épouse la peau
 }
 
 
@@ -500,6 +535,143 @@ def nuage(vol, voxel=0.008):
     return v, vol.grad(v)
 
 
+def nervures(m, largeur=0.0035, seuil=14.0, eclat=1.45, ou=None, mini=0.02, graine=3, vers=None, groupes=None):
+    """Filets posés sur les arêtes d'une peau : le trait de pinceau des artworks sur le cuir et l'écaille.
+
+    m : maille peinte (après `fini`). seuil : angle minimal entre deux facettes, arêtes saillantes seulement.
+    eclat : clarté du filet par rapport aux facettes voisines (< 1 : joint sombre) ; vers : teinte vers laquelle il tire.
+    ou : fonction du milieu de l'arête -> False pour s'abstenir (près d'une soudure, voir `loin`). groupes : "facettes"
+    pour cerner chaque facette d'un filet d'épaisseur constante, ou : numéro d'écaille par
+     facette (`mosaique`) ; seuls les bords d'écailles reçoivent un filet. Deux triangles par arête, en matière Poil."""
+    bord = {}
+    nor = []
+    if groupes == "facettes":
+        groupes = list(range(len(m.f)))
+    for k, (idx, mat) in enumerate(m.f):
+        a, b, c = (m.v[i] for i in idx)
+        n = (b - a).cross(c - a)
+        nor.append(n.normalized() if n.length > 1e-12 else None)
+        if mat == ROBE and k < (len(groupes) if groupes else 1 << 30):
+            for i, j in zip(idx, idx[1:] + idx[:1]):
+                bord.setdefault((min(i, j), max(i, j)), []).append(k)
+    g = Geo()
+    cs = math.cos(math.radians(seuil))
+    for (i, j), ks in bord.items():
+        if len(ks) != 2 or nor[ks[0]] is None or nor[ks[1]] is None:
+            continue
+        n1, n2 = nor[ks[0]], nor[ks[1]]
+        if groupes:
+            if groupes[ks[0]] == groupes[ks[1]] or min(groupes[k] for k in ks) < 0:
+                continue
+        elif n1.dot(n2) > cs:
+            continue
+        p, q = m.v[i], m.v[j]
+        e = q - p
+        if e.length < mini:
+            continue
+        mid = (p + q) / 2
+        autre = [sum((m.v[v] for v in m.f[k][0]), Vector()) / 3 for k in ks]
+        creux = n1.dot(autre[1] - mid) > 0
+        if creux and not groupes:                            # creux : pas de lumière
+            continue
+        if ou is not None and not ou(mid):
+            continue
+        e.normalize()
+        nm = (n1 + n2).normalized()
+        w = largeur * (1 + 0.35 * _alea(mid, graine))
+        t = nm.cross(e)
+        haut = w * math.sqrt(max(0.0, (1 - n1.dot(n2)) / 2)) * (0.5 if groupes else 1.0) + 0.0006
+        c = [m.fc.get(k, (0.5, 0.5, 0.5)) for k in ks]
+        c = [x[0] if isinstance(x, list) else x for x in c]
+        c = tuple(min(1.0, (x + y) / 2 * eclat) for x, y in zip(c[0][:3], c[1][:3]))
+        if vers is not None:
+            c = mix(c, vers, 0.35)
+        base = nm * haut
+        if groupes:                                          # joint : bande d'épaisseur constante
+            d = e * 0.0002
+            pts = (p + d - t * w * 0.5, q - d - t * w * 0.5, q - d + t * w * 0.5, p + d + t * w * 0.5)
+        else:                                                # arête : fuseau effilé, comme un coup de pinceau
+            d = (q - p) * 0.03
+            pts = (p + d, mid + t * w * 0.5, q - d, mid - t * w * 0.5)
+        ids = [g.vert(x + base, c) for x in pts]
+        for tri in ((0, 2, 1), (0, 3, 2)):
+            a, b, d = (g.v[ids[x]] for x in tri)
+            if (b - a).cross(d - a).dot(nm) < 0:
+                tri = (tri[0], tri[2], tri[1])
+            g.fc[len(g.f)] = [c + (0.0,)] * 3
+            g.face(tuple(ids[x] for x in tri), POIL)
+    return g
+
+
+def loin(marge, *vols):
+    """Condition pour `nervures` : le point est à plus de `marge` des pièces voisines, hors du congé que le jeu y remaille."""
+    return lambda p: all(v.d(np.asarray(p, float)[None])[0] > marge for v in vols)
+
+
+def mosaique(m, pas_, ou=None, graine=1, ecart=0.16, etire=(1, 1, 1)):
+    """Écailles polygonales peintes dans la peau : les facettes voisines se groupent en cellules d'une seule couleur.
+
+    m : maille peinte et complète, assez fine (4 à 6 facettes par écaille). pas_ : taille d'une écaille, nombre ou
+    fonction du point. ou(p, n) : zone. Renvoie le numéro d'écaille de chaque facette (-1 hors zone), à donner à
+    `nervures(m, ..., eclat=0.5, groupes=ids)` pour tracer les joints."""
+    ce, nn = [], []
+    for idx, _ in m.f:
+        a, b, c = (m.v[i] for i in idx)
+        ce.append((a + b + c) / 3)
+        n = (b - a).cross(c - a)
+        nn.append(n.normalized() if n.length > 1e-12 else Vector((0, 0, 1)))
+    dedans = [k for k, (_, mat) in enumerate(m.f) if mat == ROBE and (ou is None or ou(ce[k], nn[k]))]
+    ids = [-1] * len(m.f)
+    if not dedans:
+        return ids
+    rng = np.random.default_rng(graine)
+    P = np.array([tuple(p) for p in ce]) * np.asarray(etire, float)
+    val = (lambda p: pas_(p)) if callable(pas_) else (lambda p: pas_)
+    # germes tirés du côté gauche, reflétés à droite : une tête reste symétrique
+    G = []
+    for k in rng.permutation(dedans):
+        if ce[k].x < -1e-6:
+            continue
+        d = val(ce[k])
+        if all(np.linalg.norm(P[k] - q) > d for q in G):
+            G.append(P[k])
+    G = np.array(G if G else [P[dedans[0]]])
+    for k in dedans:
+        q = P[k].copy()
+        cote = q[0] < 0
+        q[0] = abs(q[0])
+        i = int(np.argmin(np.linalg.norm(G - q, axis=1)))
+        ids[k] = i * 2 + (1 if cote and G[i][0] > val(ce[k]) * 0.5 else 0)
+    # bords d'écailles plus francs : une facette cernée par l'écaille voisine la rejoint
+    voisin = {}
+    for k in dedans:
+        idx = m.f[k][0]
+        for i, j in zip(idx, idx[1:] + idx[:1]):
+            voisin.setdefault((min(i, j), max(i, j)), []).append(k)
+    autour = {k: [] for k in dedans}
+    for ks in voisin.values():
+        if len(ks) == 2:
+            autour[ks[0]].append(ks[1]); autour[ks[1]].append(ks[0])
+    for _ in range(3):
+        for k in dedans:
+            v = [ids[q] for q in autour[k]]
+            for i in set(v):
+                if i != ids[k] and v.count(i) >= 2:
+                    ids[k] = i
+    somme = {}
+    for k in dedans:
+        c = m.fc[k]
+        s_ = somme.setdefault(ids[k], [0.0, 0.0, 0.0, 0])
+        for a in range(3):
+            s_[a] += c[a]
+        s_[3] += 1
+    for k in dedans:
+        s_ = somme[ids[k]]
+        e = 1 + ecart * _alea(G[ids[k] // 2], graine)
+        m.fc[k] = tuple(min(1.0, (0.25 * m.fc[k][a] + 0.75 * s_[a] / s_[3]) * e) for a in range(3))
+    return ids
+
+
 # ----------------------------------------------------------------------------- 4. sections libres, griffes
 def cage(sections, mat=ROBE, ferme=True):
     """Volume modelé section par section : chaque section est une liste de points (même nombre partout),
@@ -523,6 +695,39 @@ def cage(sections, mat=ROBE, ferme=True):
     # enroulement vers l'extérieur, quel que soit l'ordre des points
     if sum(g.v[a].dot(g.v[b].cross(g.v[c])) for (a, b, c), _ in g.f) < 0:
         g.f = [((a, c, b), m) for (a, b, c), m in g.f]
+    return g
+
+
+def pan(vol, plaques, epais=0.006, filet=0.003, eclat=1.6):
+    """Pans de peau posés, dessinés point par point : jupe d'un cou de reptile, pli de cuir, plaque d'armure (matière Poil).
+
+    plaques : [(contour, couleur)] ; contour : [(point, décollement en m), ...] dans l'ordre, ramené sur `vol`. Chaque plaque
+    est bombée (facettes en éventail), épaisse, sombre dessous, et cernée d'un filet clair. Premier point : racine."""
+    g = Geo()
+    for contour, coul in plaques:
+        haut, nor = [], []
+        for q, h in contour:
+            p, n = vol.poser(q)
+            haut.append(np.asarray(p) + np.asarray(n) * h); nor.append(np.asarray(n))
+        nm = _unit(sum(nor))
+        c = sum(haut) / len(haut) + nm * epais * 0.9
+        N = len(haut)
+        h = [g.vert(p, coul) for p in haut]
+        b = [g.vert(p - n * (epais + max(0.0, l) * 0.6), coul) for p, n, (_, l) in zip(haut, nor, contour)]
+        m = g.vert(c, coul)
+        gen = [g.vert(p + (c - p) * min(0.45, filet / max(1e-6, np.linalg.norm(c - p))) + nm * 0.0004, coul) for p in haut]
+        sens = np.cross(haut[1] - haut[0], haut[2] - haut[0]).dot(nm) > 0
+
+        def f(ids, col):
+            g.fc[len(g.f)] = [tuple(min(1.0, x) for x in col) + (0.5,)] * 3
+            g.face(ids if sens else (ids[0], ids[2], ids[1]), POIL)
+        for i in range(N):
+            j = (i + 1) % N
+            e = 1 + 0.16 * _alea(Vector((haut[i] + haut[j]) / 2), 7)
+            bord = tuple(x * eclat for x in coul) if contour[i][1] + contour[j][1] > 0.004 else tuple(x * 1.1 for x in coul)
+            f((gen[i], gen[j], m), tuple(x * e for x in coul))
+            f((h[i], h[j], gen[j]), bord); f((h[i], gen[j], gen[i]), bord)
+            f((b[i], b[j], h[j]), tuple(x * 0.45 for x in coul)); f((b[i], h[j], h[i]), tuple(x * 0.45 for x in coul))
     return g
 
 
@@ -567,6 +772,16 @@ def griffe(base, bout, r, plat=0.62, col=None, pointe=None, courbe_=0.25, haut=(
     return g
 
 
+def filets(m):
+    """Demande au jeu de cerner cette peau comme sur les artworks : trait clair sur les arêtes, sombre dans les plis (alpha 0,6).
+
+    Pour le cuir et l'écaille, pas pour le pelage. Tracé par peau.gdshader sur la peau déjà soudée (Filets.cs)."""
+    for k, (_, mat) in enumerate(m.f):
+        if mat == ROBE and k in m.fc and not isinstance(m.fc[k], list) and len(m.fc[k]) == 3:
+            m.fc[k] = tuple(m.fc[k]) + (0.6,)
+    return m
+
+
 def pose(g):
     """Marque une pièce de Robe rapportée (truffe, corne tendre) : le jeu la pose sur la chair sans la souder (alpha 0,1)."""
     for k in range(len(g.f)):
@@ -602,8 +817,181 @@ class Animal:
         self.origine.setdefault(typ, o)
         return p
 
+    def cornes(self, typ, corne, tete, p, origine_tete):
+        """Corne décrite sur l'animal, posée sur sa tête au point p. Affiche le « Siege » à recopier dans gen_fiches.py."""
+        g, at = sur_siege(corne, tete, p)
+        n = siege(tete, p)[1]
+        self.piece(typ, (0, 0, 0), [("Corne", g, (0, 0, 0), None)])
+        self.origine[typ], self.rotation[typ] = at, Vector((0, 0, 1)).rotation_difference(n).to_matrix()
+        s = at - Vector(origine_tete)
+        print("[cornes] %s_%s : siege=(%.4f, %.4f, %.4f)" % (self.nom, typ, s.x, s.z, s.y))
+
     def pose(self, typ, origine, pitch=0.0, roll=0.0, yaw=0.0):
         """Pièce modelée à l'origine (œil) : où et comment l'ancre la pose. Sert au rendu de contrôle et à l'ancre."""
         self.origine[typ] = Vector(origine)
         self.rotation[typ] = (Euler((math.radians(pitch), -math.radians(roll), math.radians(yaw)))).to_matrix()
         return dict(pitch=pitch, roll=roll, yaw=yaw)
+
+
+# ----------------------------------------------------------------------------- 6. ongulés : cornes, sabots, oreilles, yeux
+def lisse(pts, m=4):
+    """Points passant par pts, m par intervalle (Catmull-Rom). Un point peut porter plus de trois valeurs (rayon...)."""
+    P = [np.asarray(p, float) for p in pts]
+    out = []
+    for i in range(len(P) - 1):
+        a, b, c, d = P[max(i - 1, 0)], P[i], P[i + 1], P[min(i + 2, len(P) - 1)]
+        for j in range(m):
+            t = j / m
+            out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return out + [P[-1]]
+
+
+def boudin(pts, couleur, n=6, plat=1.0, axe=(1, 0, 0), section=None, mat=DUR, nuance=0.10, tour=0.0, graine=3):
+    """Corne, andouiller : section portée le long de pts = [(x, y, z, rayon)], pointe au dernier point.
+
+    couleur(t, j, p) -> couleur d'une facette (t de 0 à 1, j = côté). axe : direction du premier point de la section.
+    section : [(u, v)] à la place d'un polygone régulier. plat < 1 : écrasée dans l'autre sens."""
+    P = [np.asarray(p, float) for p in pts]
+    if section is None:
+        section = [(math.cos(2 * math.pi * (j + tour) / n), plat * math.sin(2 * math.pi * (j + tour) / n)) for j in range(n)]
+    n, m = len(section), len(P) - 1
+    g = Maille()
+    rows, prev = [], _unit(np.asarray(axe, float))
+    for i, q in enumerate(P):
+        ax = _unit(P[min(i + 1, m)][:3] - P[max(i - 1, 0)][:3])
+        prev = _unit(prev - ax * np.dot(prev, ax))
+        w = np.cross(ax, prev)
+        rows.append([g.vert(q[:3], (1, 1, 1))] * n if i == m else [g.vert(q[:3] + (prev * u + w * v) * q[3], (1, 1, 1)) for u, v in section])
+
+    def f(ids, i, j):
+        if len(set(ids)) < 3:
+            return
+        ce = sum((g.v[k] for k in ids), Vector()) / 3
+        g.fc[len(g.f)] = tuple(min(1.0, x * (1 + nuance * _alea(ce, graine))) for x in couleur((i + 0.5) / m, j, ce)[:3])
+        g.face(ids, mat)
+    for i, (a, b) in enumerate(zip(rows, rows[1:])):
+        for j in range(n):
+            k = (j + 1) % n
+            f((a[j], a[k], b[k]), i, j)
+            f((a[j], b[k], b[j]), i, j)
+    for j in range(1, n - 1):
+        f((rows[0][0], rows[0][j + 1], rows[0][j]), 0, 0)
+    return g
+
+
+def sabot(cx, cy, long, large, haut, col, pente=0.55, ecart=0.004, recul=0.42, ouvre=0.0):
+    """Sabot fendu : deux onglons (matière Dur), pointe en avant, posés à z = 0. cy : milieu de la couronne.
+
+    pente : avancée du bout en part de la hauteur ; ouvre : écartement des pointes ; recul : part de la longueur derrière cy."""
+    g = Maille()
+    for s in (1, -1):
+        secs = []
+        for z, k, fwd in ((0.0, 1.0, 1.0), (0.45 * haut, 0.97, 0.55), (haut, 0.84, 0.0)):
+            y0, y1 = cy - recul * long * k + fwd * pente * haut * 0.35, cy + (1 - recul) * long * k + (fwd - 0.35) * pente * haut
+            w, o = large / 2 * k, ouvre * fwd
+            f = lambda t: y0 + (y1 - y0) * t
+            secs.append([(cx + s * (x + o * tt), f(tt), z) for x, tt in ((ecart, 0.02), (w * 0.62, 0.0), (w, 0.26), (w * 0.94, 0.58), (w * 0.55, 0.93), (ecart + w * 0.16, 1.0), (ecart, 0.90))])
+        m = cage(secs, DUR)
+        for k in range(len(m.f)):
+            ce = sum((m.v[i] for i in m.f[k][0]), Vector()) / 3
+            m.fc[k] = tuple(min(1.0, x * (0.80 + 0.45 * pas(0.0, haut, ce.z)) * (1 + 0.12 * _alea(ce, 4))) for x in col[:3])
+        g.add(m)
+    return g
+
+
+def feuille(base, bout, ouvre, profil, dos, dedans, bord, fond):
+    """Oreille en feuille creuse. profil : [(t, largeur, creux, épaisseur du bord)] ; t < 0 : racine enfouie.
+
+    ouvre : direction où regarde le pavillon. Couleurs : dos (ou f(t)), dedans, bord, fond du creux."""
+    b, e, ouvre = (np.asarray(v, float) for v in (base, bout, ouvre))
+    ax = _unit(e - b)
+    ouvre = _unit(ouvre - ax * np.dot(ouvre, ax))
+    cote = np.cross(ax, ouvre)
+    secs = []
+    for t, w, pr, ep in profil:
+        c = b + (e - b) * t
+        w = w / 2
+        P = lambda u, d: tuple(c + cote * u * w + ouvre * d)
+        r = min(0.45, ep / max(w, 1e-6) * 1.3)
+        secs.append([P(1.0, 0.0), P(0.80, -pr * 0.62), P(0.30, -pr), P(-0.30, -pr), P(-0.80, -pr * 0.62), P(-1.0, 0.0),
+                     P(-1.0 + r, ep * 0.4), P(-0.36, -pr + ep * 1.6), P(0.36, -pr + ep * 1.6), P(1.0 - r, ep * 0.4)])
+    m = cage(secs)
+    for k in range(len(m.f)):
+        i = k // 20
+        if k >= 20 * (len(secs) - 1):
+            m.fc[k] = bord
+            continue
+        t, j = (profil[i][0] + profil[i + 1][0]) / 2, (k // 2) % 10
+        c = (dos(t) if callable(dos) else dos) if j < 5 else bord if j in (5, 9) else fond if j == 7 else dedans
+        if j in (6, 8):
+            c = mix(c, fond, 0.25 * pas(0.45, 0.0, t))
+        if j == 7:
+            c = mix(fond, dedans, pas(0.35, 0.85, t))
+        ce = sum((m.v[q] for q in m.f[k][0]), Vector()) / 3
+        m.fc[k] = tuple(min(1.0, x * (1 + 0.07 * _alea(ce, 6))) for x in c[:3])
+    return m
+
+
+def oeil_amande(R, iris, iris2, dehors, dedans, bord, fente=False, reflet=0.14, pupille=0.55, galbe=10.0):
+    """Œil gauche : globe au fond d'une amande. x sort de la tête, y vers le museau, z haut. Matière Dur.
+
+    dehors, dedans : contours (y, z) de la paupière, même nombre de points. pupille : part de l'iris ; fente : pupille
+    couchée de chèvre. galbe : courbure de la paupière autour du globe."""
+    NOIR_ = srgb("#0e0b0a")
+    g = Geo()
+    cx, n = -0.85 * R, 14
+
+    def anneau(a, k, col, ey=1.0, ez=1.0):
+        t = math.radians(a)
+        x, q = cx + R * k * math.cos(t), R * k * math.sin(t)
+        return [g.vert((x, ey * q * math.cos(2 * math.pi * j / n), ez * q * math.sin(2 * math.pi * j / n)), col) for j in range(n)]
+
+    def bande(rows):
+        for a, b in zip(rows, rows[1:]):
+            for j in range(n):
+                k = (j + 1) % n
+                g.face((a[j], a[k], b[k]), DUR)
+                g.face((a[j], b[k], b[j]), DUR)
+
+    def disque(ring, col, x):
+        c = g.vert((x, 0, 0), col)
+        for j in range(n):
+            g.face((c, ring[j], ring[(j + 1) % n]), DUR)
+    bande([anneau(100, 1.0, NOIR_), anneau(62, 1.0, NOIR_), anneau(48, 1.0, mix(iris2, NOIR_, 0.6)), anneau(40, 1.01, iris2), anneau(24, 1.02, iris), anneau(10, 1.03, iris)])
+    disque(anneau(10, 1.03, iris), iris, cx + R * 1.035)
+    ey, ez = (1.35, 0.42) if fente else (1.0, 1.0)
+    disque(anneau(40 * pupille, 1.055, NOIR_, ey, ez), NOIR_, cx + R * 1.085)
+    d = Vector((0.88, 0.25, 0.40)).normalized()
+    c = Vector((cx, 0, 0)) + d * R * 1.09
+    e1 = d.cross(Vector((0, 0, 1))).normalized() * R * reflet
+    e2 = d.cross(e1).normalized() * R * reflet
+    g.face([g.vert(c + w, (0.80, 0.78, 0.72)) for w in (e1, e2, -e1, -e2)], DUR)
+    X = lambda y, z, k: k + 0.18 * R - galbe * (y * y + z * z)
+    secs = [[(X(y, z, 0.0) - 0.7 * R, y * 0.9, z * 0.9) for y, z in dehors], [(X(y, z, 0.001), y, z) for y, z in dehors],
+            [(X(y, z, 0.0045), y, z) for y, z in dedans], [(X(y, z, -0.006), y * 0.95, z * 0.95) for y, z in dedans]]
+    g.add(teinter(cage(secs, DUR), bord))
+    return g
+
+
+def siege(peau, p, rayon=0.05):
+    """Point et normale où le jeu posera un détail libre (Surface.Closest, SpineCurve.cs) sur une pièce de chair."""
+    from mathutils.geometry import closest_point_on_tri
+    p = Vector(p)
+    tris = [[peau.v[i] for i in idx] for idx, m in peau.f if m != POIL]
+    at = min((closest_point_on_tri(p, *t) for t in tris), key=lambda q: (q - p).length)
+    n = Vector()
+    for a, b, c in tris:
+        d = (closest_point_on_tri(at, a, b, c) - at).length
+        w = (b - a).cross(c - a)
+        if d <= rayon and w.length > 1e-12:
+            n += w.normalized() * (1 - d / rayon + 0.01)
+    return at, n.normalized()
+
+
+def sur_siege(corne, peau, p):
+    """Corne décrite sur l'animal -> pièce libre qui pousse vers le haut depuis l'origine, et son point de pose.
+
+    Le jeu la remet exactement en place sur cette tête ; ailleurs elle sort de la surface touchée, comme les autres cornes."""
+    at, n = siege(peau, p)
+    r = Vector((0, 0, 1)).rotation_difference(n).to_matrix().transposed()
+    return corne.mapped(lambda q: r @ (q - at)), at
