@@ -47,7 +47,7 @@ public partial class Peintures : Node3D
         // Le décor de l'atelier : on juge les teintes sous la lumière où elles sont choisies.
         var scene = new BuilderUi.BuilderStage(); AddChild(scene); scene.SetProcess(false); float angle = V("angle", "125").ToFloat(); scene.FreeArea = new Rect2(Vector2.Zero, GetViewport().GetVisibleRect().Size);
         async System.Threading.Tasks.Task Images(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
-        CreatureBlueprint Peinte(string x) { var bp = Exemples.Get(x.Split('@')[0]); if (x.Contains('@')) bp.Peinture.Couches.AddRange(RobesPretes.Get(x.Split('@')[1])); return bp; }
+        CreatureBlueprint Peinte(string x) { var bp = Exemples.Get(x.Split('@')[0]); if (x.Contains('@')) bp.Peinture.Couches.AddRange(RobesPretes.Get(x.Split('@')[1].TrimEnd('!')).Select(k => x.EndsWith('!') ? k.Avec(z => z.Effet = Effet.Luisant) : k)); return bp; }
         var liste = V("liste", "cerf@Tigre").Split(',').Select(x => (nom: x, plan: Peinte(x))).ToList();
         if (V("planete", "") is { Length: > 0 } graine)
         {
