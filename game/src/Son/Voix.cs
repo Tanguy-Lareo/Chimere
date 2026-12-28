@@ -21,7 +21,7 @@ public class Voix
         ["rhinoceros"] = "rhinoceros", ["gorille"] = "gorille", ["chimpanze"] = "chimpanze", ["crocodile"] = "crocodile", ["varan"] = "varan", ["dragon"] = "dragon",
         ["aigle"] = "aigle", ["faucon"] = "aigle", ["corbeau"] = "corbeau", ["toucan"] = "corbeau", ["ara"] = "corbeau", ["perroquet"] = "corbeau", ["albatros"] = "aigle", ["pelican"] = "vautour", ["flamant"] = "corbeau",
         ["serpentaire"] = "vautour", ["casoar"] = "crocodile", ["vautour"] = "vautour", ["effraie"] = "effraie", ["chouette"] = "effraie", ["roussette"] = "roussette",
-        ["orque"] = "orque", ["narval"] = "orque", ["phoque"] = "phoque", ["tortue"] = "phoque", ["requin"] = "abysse", ["requin_marteau"] = "abysse", ["raie"] = "abysse", ["poulpe"] = "poulpe", ["coureur"] = "coureur", ["blinde"] = "crocodile", ["murene"] = "abysse",
+        ["orque"] = "orque", ["narval"] = "orque", ["phoque"] = "phoque", ["tortue"] = "phoque", ["requin"] = "abysse", ["requin_marteau"] = "abysse", ["raie"] = "abysse", ["poulpe"] = "poulpe", ["coureur"] = "coureur", ["blinde"] = "blinde", ["veilleur"] = "blinde", ["murene"] = "abysse",
         ["hippocampe"] = "abysse", ["homard"] = "abysse", ["rascasse"] = "abysse",
     };
 

@@ -485,3 +485,11 @@ Demande : parmi les lieux à voir, « inventer des formations naturelles comme l
 ![](captures/73-blinde.jpg)
 ![](captures/65-casoar.jpg)
 ![](captures/79-blinde-casoar-melanges.jpg)
+
+## 33. Le veilleur
+
+- **Deuxième alien quadrupède** de la planche 15. Au repos, un masque d'os clos et six pédoncules qui guettent. À l'attaque, la collerette s'ouvre en couronne de lames rouges et le masque s'écarte sur la gueule.
+- **Volets** : une pièce peut contenir des parties qui s'ouvrent (`Volet`, `Ferme`, `Ouvert`), réutilisables pour d'autres bêtes.
+- **Blindé** : pattes plus épaisses, et une voix à lui, avec ses tuiles qui claquent.
+
+![](captures/77-veilleur.jpg)

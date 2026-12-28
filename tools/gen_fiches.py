@@ -13,8 +13,8 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "blinde": "blindé", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène", "casoar": "casoar"}
-ANIMAL_DE = {"ours": "d’ours", "blinde": "du blindé", "hippocampe": "d’hippocampe"}      # élision
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "blinde": "blindé", "veilleur": "veilleur", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène", "casoar": "casoar"}
+ANIMAL_DE = {"ours": "d’ours", "blinde": "du blindé", "veilleur": "du veilleur", "hippocampe": "d’hippocampe"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
 # Les extrémités (pieds, mains) sont taillées dans le modèle du membre : nœud « Foot ».
@@ -64,6 +64,9 @@ NAMES = {
     ("blinde", "avant"): ("jambe", "Patte fouisseuse du blindé"), ("blinde", "arriere"): ("jambe", "Patte arrière du blindé"), ("blinde", "pied_avant"): ("pied", "Griffes avant du blindé"), ("blinde", "pied_arriere"): ("pied", "Griffes arrière du blindé"),
     ("blinde", "corps"): ("", "Corps du blindé"), ("blinde", "cou"): ("", "Cou du blindé"), ("blinde", "tete"): ("", "Tête du blindé"), ("blinde", "bouche"): ("", "Mâchoire du blindé"), ("blinde", "queue"): ("", "Queue à tuiles du blindé"),
     ("blinde", "yeux"): ("", "Œil de braise du blindé"), ("blinde", "dos"): ("carapace", "Carapace de tuiles"), ("blinde", "cornes"): ("corne", "Casque du blindé"), ("blinde", "plaque"): ("corne", "Tuile du blindé"),
+    ("veilleur", "avant"): ("jambe", "Pilier avant du veilleur"), ("veilleur", "arriere"): ("jambe", "Pilier arrière du veilleur"), ("veilleur", "pied_avant"): ("pied", "Ongles avant du veilleur"), ("veilleur", "pied_arriere"): ("pied", "Ongles arrière du veilleur"),
+    ("veilleur", "corps"): ("", "Corps du veilleur"), ("veilleur", "cou"): ("", "Cou du veilleur"), ("veilleur", "tete"): ("", "Tête masquée du veilleur"), ("veilleur", "bouche"): ("", "Mâchoire du veilleur"), ("veilleur", "queue"): ("", "Queue du veilleur"),
+    ("veilleur", "yeux"): ("", "Œil du veilleur"), ("veilleur", "dos"): ("carapace", "Plaques du veilleur"), ("veilleur", "cornes"): ("corne", "Guetteurs du veilleur"), ("veilleur", "plaque"): ("corne", "Collerette du veilleur"),
     ("coureur", "avant"): ("bras", "Bras atrophié du coureur"), ("coureur", "arriere"): ("jambe", "Échasse du coureur"), ("coureur", "pied_avant"): ("main", "Crochet du coureur"), ("coureur", "pied_arriere"): ("pied", "Serre du coureur"),
     ("coureur", "corps"): ("", "Corps du coureur"), ("coureur", "cou"): ("", "Cou du coureur"), ("coureur", "tete"): ("", "Tête du coureur"), ("coureur", "bouche"): ("", "Mâchoire du coureur"), ("coureur", "queue"): ("", "Queue du coureur"),
     ("coureur", "yeux"): ("", "Grand œil du coureur"), ("coureur", "yeux2"): ("", "Œil médian du coureur"), ("coureur", "yeux3"): ("", "Œil de museau du coureur"), ("coureur", "oreilles"): ("oreille", "Lame de nuque du coureur"), ("coureur", "cornes"): ("corne", "Lame de front du coureur"),
@@ -447,6 +450,23 @@ P["blinde"] = {
     "pied_arriere": (1.5, {"resistance": 0.5}, [], {}),
     "queue": (14, {"resistance": 1.5, "endurance": 0.5}, [], {}),
     "dos": (55, {"resistance": 5}, [], {}),
+}
+
+# Veilleur d'ailleurs (artwork 15) : un mur patient. Il guette de ses six pédoncules, masque clos ; la collerette s'ouvre avec la gueule.
+P["veilleur"] = {
+    "corps": (190, {"endurance": 4, "resistance": 4}, [], {}),
+    "cou": (18, {"resistance": 1.5}, [], {}),
+    "tete": (24, {"resistance": 2.5}, [], {}),
+    "bouche": (4, {"resistance": 0.5}, [], {"diet": ["proie", "charogne"]}),
+    "yeux": (0.1, {}, [], {}),
+    "cornes": (2, {"vitesse": 0.5}, ["vision_precise"], {"siege": (0.1030, 0.1344, 0.0899)}),
+    "plaque": (5, {"resistance": 1.5}, [], {"siege": (0.1521, 0.0505, 0.0399)}),
+    "avant": (22, {"vitesse": 1, "resistance": 1.5, "portance": 300}, [], {}),
+    "arriere": (24, {"vitesse": 1, "saut": 0.5, "resistance": 1.5, "portance": 300}, [], {}),
+    "pied_avant": (3, {"resistance": 1}, ["fouille"], {}),
+    "pied_arriere": (3, {"resistance": 0.5}, [], {}),
+    "queue": (16, {"resistance": 1.5, "endurance": 0.5}, [], {}),
+    "dos": (48, {"resistance": 4.5}, [], {}),
 }
 
 # Coureur d'ailleurs (artwork 15) : bipède de course qui voit partout à la fois. Fragile ; ses bras ne portent rien (portance 0).

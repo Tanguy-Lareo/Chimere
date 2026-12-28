@@ -122,7 +122,7 @@ public class Bruiteur
     /// <summary>Une bouchée : herbe, chair ou fruit.</summary>
     public void Mache(string quoi) { _tBouche = 1f; Sons.Moi?.Joue("corps/mache_" + (quoi ?? _regime), _w.Mouth, Gain, _ton, 4f, 2, C); }
 
-    public void Crie(Cri c, float db = 0) { if (!Muet || c == Cri.Mort) Voix.Crie(c, _w.Mouth, C, db); }
+    public void Crie(Cri c, float db = 0) { if (c == Cri.Menace) _w.Menace(); if (!Muet || c == Cri.Mort) Voix.Crie(c, _w.Mouth, C, db); }
 
     /// <summary>Elle se jette : l'air, et parfois la voix.</summary>
     public void SElance() { if (_souple) Sons.Moi?.Joue("corps/etreinte", _w.Mouth, Gain - 4f, _ton, 5f, 2, C); Sons.Moi?.Joue("corps/elan", _w.Mouth, Gain + _force * 0.5f, _ton, 4.5f, 1, C); }

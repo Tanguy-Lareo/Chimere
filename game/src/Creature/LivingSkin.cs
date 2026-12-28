@@ -146,6 +146,7 @@ public partial class LivingSkin
                 var j = head.Up; j.Fore = Rel(c.Head).Basis.Z.Normalized();
                 j.F1 = (Rel(c.Jaw).Origin - at).Dot(j.Fore) + 0.1f * r; j.F0 = j.F1 - 0.6f * r;
             }
+            foreach (var v in c.Volets) if (v.Porte) Segment(v.Node);
             if (c.Parts.TryGetValue(Slots.Bouche, out var mouth)) _groups[mouth] = head;
             if (c.Jaw != null) Segment(c.Jaw);
         }
@@ -210,6 +211,8 @@ public partial class LivingSkin
             if (g.Rigid && mix.N == 1) continue;
             _riders.Add(new Rider { Node = mount, Bind = bind, Host = host, HostBind = Rel(host), Mix = Enumerable.Range(0, mix.N).Select(i => (mix.I[i], mix.W[i])).ToArray() });
         }
+        foreach (var v in c.Volets) Segment(v.Node);
+        foreach (var a in c.Antennes) Enfile(a.Chair, a.Os, libre: true);
         if (!draw) { Assouplit(); return; }
         Reperes = new Gabarit(c, BackLength);
         if (peau != null && _peaux.TryGetValue(peau, out var deja)) { Partage(deja); return; }
@@ -311,7 +314,7 @@ public partial class LivingSkin
     }
 
     /// <summary>Bras souple : une file d'os sous un seul maillage. Chaque sommet suit les deux os les plus proches le long du bras, enroulements compris.</summary>
-    void Enfile(Node3D chair, Node3D[] os, bool memeBete = false)
+    void Enfile(Node3D chair, Node3D[] os, bool memeBete = false, bool libre = false)
     {
         int n = os.Length - 1, b0 = _bones.Count; const int Fin = 5;
         var j = os.Select(o => Rel(o).Origin).ToArray();
@@ -335,6 +338,7 @@ public partial class LivingSkin
         var g = new Group { Base = (x, w, m) => Along(Ou(x) - 0.5f, n, b0, w, m) };
         _groups[chair] = g; foreach (var o in os) _groups[o] = g;
         _files.Add((chair, g, b0, n));
+        if (libre) return;   // planté sur une pièce posée : rien à fondre
         var dir = (j[1] - j[0]).Normalized(); float r = Radius(chair, j[0], dir, -0.05f, 0.08f);
         if (memeBete) Link(_body, g, j[0], dir, 0.5f * r, -r, r);   // même corps qui continue : la section entière tourne, voile dorsale comprise
         else Link(_body, g, j[0], dir, 0.6f * r, -0.4f * r, 0.9f * r, r * 1.05f, r * 1.7f);

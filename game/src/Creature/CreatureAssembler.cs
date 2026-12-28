@@ -72,6 +72,7 @@ public static partial class CreatureAssembler
 
         RememberRest(c);
         PlaceDetails(c, bp);
+        Eveille(c);
         Ailes.Plie(c);
         Degage(c, bp);
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
