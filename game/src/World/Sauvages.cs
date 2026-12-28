@@ -528,7 +528,8 @@ public partial class Sauvages : Node3D
         // Meute au complet : l'appel va d'abord à ceux qui ne sont pas encore des amis.
         foreach (var s in Betes.Where(s => s.Libre && Plat(s.Pos, _j.GlobalPosition) < portee).OrderBy(s => pleine && Lien(s.E) >= 1f).ThenBy(s => Plat(s.Pos, _j.GlobalPosition)))
         {
-            if (s.Etat is Etat.Attaque or Etat.Fuit or Etat.Traque) continue;
+            // Un ami lâche la piste qu'il suivait ; un inconnu en chasse n'écoute pas.
+            if (s.Etat is Etat.Attaque or Etat.Fuit || s.Etat == Etat.Traque && Lien(s.E) < 1f) continue;
             if (touchee != null && s.E != touchee) continue;
             s.Joueur = true; if (s.Etat != Etat.Menace || s.T > 0.8f) Passe(s, Etat.Repos, 3f); s.But = _j.GlobalPosition; s.C.Walker.Chew(0.9f); touchee ??= s.E;
         }

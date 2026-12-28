@@ -21,7 +21,7 @@ public partial class Dangers : Node
     /// <summary>Horloge des geysers.</summary>
     public float Temps { get => _t; set => _t = value; }
 
-    public const float RayonFoudre = 3.6f, PreavisFoudre = 1.9f;
+    public const float RayonFoudre = 3.6f, PreavisFoudre = 2.3f;
 
     public void Prepare(Monde m)
     {

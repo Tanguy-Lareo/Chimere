@@ -164,6 +164,22 @@ P["bouquetin"] = {
     "queue": (0.3, {}, [], {}),
 }
 
+# Bison : masse et front de bélier, endurant, ne saute presque pas ; oreilles et yeux quelconques.
+P["bison"] = {
+    "corps": (330, {"endurance": 4, "resistance": 4.5}, [], {}),
+    "cou": (40, {"resistance": 1.5}, [], {}),
+    "tete": (24, {"resistance": 3}, [], {}),
+    "bouche": (4, {}, [], {"diet": ["herbe"]}),
+    "yeux": (0.1, {}, [], {}),
+    "oreilles": (0.3, {}, [], {}),
+    "cornes": (4, {"resistance": 1.5}, [], {"siege": (0.1582, 0.0863, 0.1261)}),
+    "avant": (22, {"vitesse": 1.5, "portance": 190}, [], {}),
+    "arriere": (24, {"vitesse": 2, "saut": 1, "portance": 190}, [], {}),
+    "pied_avant": (3, {"vitesse": 0.5}, [], {}),
+    "pied_arriere": (3, {"vitesse": 0.5}, [], {}),
+    "queue": (1.5, {}, [], {}),
+}
+
 # Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.
 ORNEMENTS = {
     "corne_belier": ("oreilles", "Corne de bélier", 2.2, {"resistance": 1.5}, "corne"),

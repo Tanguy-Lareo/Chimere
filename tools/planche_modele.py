@@ -37,7 +37,7 @@ ANIMAUX = {
     "cerf": dict(art=10, corps=(200, 3, 640, 463), tete=(440, 60, 620, 270), pose=(0.05, -0.01, 0.14, -0.18), trois=(-50, 3, 0.118, 0.924, 2.04), tete_cam=(-50, 3, 0.754, 1.213, 0.93), regard=-12), "ours": dict(art=10, corps=HD, tete=(1360, 50, 1540, 230)),
     "rhinoceros": dict(art=10, corps=BG, tete=(520, 500, 770, 800)), "sanglier": dict(art=10, corps=BD, tete=(1290, 500, 1540, 780)),
     "dragon": dict(art=11, corps=HG, tete=(590, 3, 780, 150)), "lion": dict(art=11, corps=HD, tete=(1230, 3, 1520, 320)),
-    "bison": dict(art=11, corps=BD, tete=(1370, 500, 1550, 770)),
+    "bison": dict(art=11, corps=(990, 475, 1560, 916), tete=(1370, 500, 1550, 770), pose=(0.06, -0.06, 0.13, -0.15), trois=(-50, 3, 0.30, 0.756, 1.69), tete_cam=(-50, 3, 1.145, 0.985, 1.03), regard=-10),
 }
 VUES = ["trois", "tete", "profil", "face", "dos"]
 
