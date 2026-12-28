@@ -64,7 +64,7 @@ public class LivingSkin
         }
     }
 
-    class Bone { public Node3D Node; public Transform3D BindInv; public Transform3D Now = Transform3D.Identity; }
+    class Bone { public Node3D Node; public Transform3D BindInv; public Transform3D Now = Transform3D.Identity; public bool Tendu; public int Tendeur = -1; }
 
     /// <summary>Nœud fixé sur une surface qui se déforme (détail posé, ancre) : il la suit sans se déformer.</summary>
     class Rider { public Node3D Node; public Transform3D Bind, HostBind; public Node3D Host; public (int bone, float w)[] Mix; }
@@ -152,9 +152,9 @@ public class LivingSkin
         if (c.Parts.TryGetValue(Slots.Dos, out var back)) _groups[back] = _body;
         foreach (var w in c.Wings)   // les ailes battent : un os chacune, et un second au poignet s'il est modelé
         {
-            var bras = Segment(w.Node);
+            var bras = Segment(w.Node); _bones[^1].Tendu = true;
             if (w.Main == null) continue;
-            var main = Segment(w.Main);
+            var main = Segment(w.Main); _bones[^1].Tendu = true;
             if (!w.Voile) continue;
             // Membrane : tendue du flanc à la main, elle s'étire au lieu de se fendre au poignet et à l'épaule.
             var seul = bras.Base; var repos = Rel(w.Node).AffineInverse();
@@ -575,6 +575,13 @@ public class LivingSkin
             _skeleton.AddBone($"os{i}_{_bones[i].Node?.Name ?? (i < Spine ? "dos" : "cou")}");
             if (os == null) skin.AddBind(i, Transform3D.Identity);
         }
+        // Un os ne sait que tourner et changer d'échelle : une aile qui s'étire en biais passe par un os parent, son tendeur.
+        for (int i = 0; i < _bones.Count; i++)
+        {
+            if (!_bones[i].Tendu) continue;
+            _bones[i].Tendeur = _skeleton.AddBone($"tendeur{i}");
+            _skeleton.SetBoneParent(i, _bones[i].Tendeur);
+        }
         _c.AddChild(_skeleton);
         Mesh = new MeshInstance3D { Name = "Peau", Mesh = mesh, Skin = skin, ExtraCullMargin = 1.5f };
         _skeleton.AddChild(Mesh);
@@ -783,7 +790,31 @@ public class LivingSkin
         }
         if (_riders.Count > 0)
             for (int i = first; i < _bones.Count; i++) _bones[i].Now = Rel(_bones[i].Node) * _bones[i].BindInv;
-        for (int i = 0; i < _bones.Count; i++) _skeleton.SetBonePose(i, _bones[i].Now);
+        for (int i = 0; i < _bones.Count; i++)
+        {
+            var b = _bones[i];
+            if (b.Tendeur < 0) { _skeleton.SetBonePose(i, b.Now); continue; }
+            var axes = Etirement(b.Now.Basis);
+            _skeleton.SetBonePose(b.Tendeur, new Transform3D(b.Now.Basis * axes, b.Now.Origin));
+            _skeleton.SetBonePose(i, new Transform3D(axes.Transposed(), Vector3.Zero));
+        }
+    }
+
+    /// <summary>Axes d'étirement d'une transformation (vecteurs propres de MᵀM, par rotations de Jacobi) : M · axes n'a plus de cisaillement.</summary>
+    static Basis Etirement(Basis m)
+    {
+        var v = Basis.Identity;
+        for (int tour = 0; tour < 5; tour++)
+            for (int p = 0; p < 2; p++) for (int q = p + 1; q < 3; q++)
+            {
+                var a = m * v;
+                float pq = a[p].Dot(a[q]), pp = a[p].LengthSquared(), qq = a[q].LengthSquared();
+                if (Mathf.Abs(pq) < 1e-7f * (pp + qq)) continue;
+                float ang = 0.5f * Mathf.Atan2(2f * pq, pp - qq), c = Mathf.Cos(ang), s = Mathf.Sin(ang);
+                var vp = v[p]; var vq = v[q];
+                v[p] = vp * c + vq * s; v[q] = vq * c - vp * s;
+            }
+        return v;
     }
 
     /// <summary>Place actuelle, dans l'espace créature, d'un point de la peau du corps donné au repos.</summary>

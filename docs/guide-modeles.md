@@ -128,6 +128,9 @@ Singes (chimpanzé, gorille) :
 - Aile de peau (roussette) : main sans aucune surface `Poil`, un doigt au bord de la voile du bras. `Ailes.Tension` tend alors cette voile entre le flanc, le bras et la main : pas de pan de jonction,
   et le bord intérieur se modèle de l'épaule à la cuisse. Pliée, le bras pend le long du flanc et l'éventail se ferme. La pente entre `Anchor_dos` et `Anchor_queue` règle le pli et l'assiette en vol.
 - Fourrure pleine (collerette de la roussette) : une boule de la couleur du poil, puis des `fuseau` fins à six triangles semés serré. De grandes lames sur un cou sombre se lisent comme des feuilles mortes.
+- Aile de plumes pliée : `Ailes.PliePlumes` couche les plumes dans la pente du dos et raccourcit le bras. Cet étirement en biais passe par un os « tendeur » (`LivingSkin`) :
+  un os de Godot ne garde que rotation et échelle. `plie=1` dans `planche_modele.py` photographie l'oiseau ailes fermées.
+- Bec ou corne à taches nettes (toucan) : `coque`, une grille dont les arêtes suivent les limites de couleur. Découper un volume par `limites` coûtait sept fois plus de triangles, avec des bords déchirés.
 - Juger une aile : `Film.tscn` avec `--action=marche`, `mange`, `vol`, `plane`, `etire`, et sur un quadrupède (`loup+dos:aigle`).
 - Nouvel oiseau : partir de `oiseau.py` (`aile`, `eventail`, `pied`, `plumage`, `oeil_rond`), comme `corbeau.py` et `vautour.py`. Racines des plumes enfouies dans l'os : sinon
   elles dépassent en dents de scie, aile pliée. Queue en toit (`tombe`) et inclinée d'environ 30° : de profil, un éventail plat blanchit et se relève en vol.

@@ -21,7 +21,7 @@ public class Aile
     /// <summary>Aile de peau : la membrane du bras est tendue entre le flanc et le dernier doigt, dont voici la direction depuis le poignet.</summary>
     public bool Voile;
     public Vector3 Doigt;
-    /// <summary>Pli d'une aile de peau : resserrement du bras dans son axe, puis rotation et fermeture de l'éventail des doigts.</summary>
+    /// <summary>Pli d'une aile à deux articulations : resserrement du bras dans son axe, puis rotation et fermeture de la main.</summary>
     public Basis BrasPlie = Basis.Identity, DoigtsFermes = Basis.Identity;
     public Quaternion MainPlie = Quaternion.Identity;
     public float Cote => Left ? 1f : -1f;
@@ -29,12 +29,10 @@ public class Aile
 
 public static class Ailes
 {
-    /// <summary>Largeur gardée par le bras et par la main d'une aile emplumée, et par une membrane.</summary>
-    public const float SerreBras = 0.50f, SerreMain = 0.50f, SerreMembrane = 0.20f;
+    /// <summary>Longueur gardée par le bras, largeur et longueur gardées par la main d'une aile emplumée ; largeur gardée par une membrane.</summary>
+    const float SerreBras = 0.34f, SerreMain = 0.42f, LongMain = 0.78f, SerreMembrane = 0.20f;
     /// <summary>Aile de peau pliée : longueur gardée par le bras, longueur et ouverture gardées par l'éventail, pente des doigts vers le bas (radians).</summary>
     const float BrasPeau = 0.46f, LongPeau = 0.62f, OuvrePeau = 0.36f, PentePeau = -0.04f;
-    /// <summary>Fermeture du poignet : les primaires se rangent le long des secondaires (radians).</summary>
-    public const float FermeMain = 0.36f;
 
     static readonly Dictionary<string, (Vector3[] bras, Vector3[] main)> _points = new();
 
@@ -119,6 +117,29 @@ public static class Ailes
         return pli;
     }
 
+    /// <summary>
+    /// Pli d'une aile emplumée : ses plumes se couchent dans la pente du dos, face au ciel tournée vers l'extérieur. Le bras se
+    /// raccourcit sans déformer les plumes, qui glissent les unes sous les autres ; les primaires se rangent le long des secondaires.
+    /// </summary>
+    static Basis PliePlumes(Aile a, Vector3[] bras, Vector3[] main, Vector3 arriere)
+    {
+        var u = a.Poignet.Normalized();
+        float Loin(Vector3 p) => (p - u * p.Dot(u)).Length();
+        float max = bras.Max(Loin);
+        var bouts = bras.Where(p => Loin(p) > 0.72f * max).ToArray();
+        var f = (bouts.Aggregate(Vector3.Zero, (x, p) => x + p) / bouts.Length - 0.5f * a.Poignet).Normalized();
+        var n = (u.Cross(f) * a.Cote).Normalized();
+        var axes = new Basis(u, f, n);
+        a.BrasPlie = axes * Basis.FromScale(new Vector3(SerreBras, 1, 1)) * axes.Inverse();
+        if (main.Length > 0)
+        {
+            var c = (main.Aggregate(Vector3.Zero, (x, p) => x + p) / main.Length).Normalized();
+            a.MainPlie = Vers(c, n, f, n).GetRotationQuaternion();
+            a.DoigtsFermes = Serre(n.Cross(c), SerreMain) * Serre(c, LongMain);
+        }
+        return Vers(f, n, arriere, new Vector3(a.Cote, 0, 0));
+    }
+
     /// <summary>Déclare les ailes d'une pièce de dos.</summary>
     public static void Declare(Creature c, PartDef def, Node3D inst)
     {
@@ -164,13 +185,7 @@ public static class Ailes
             if (bras.Length == 0) { a.Pli = a.Repos; continue; }
             Basis pli0;
             if (a.Voile) pli0 = PliePeau(a, main, bas, arriere);
-            else if (a.Main != null)
-            {
-                a.Serre = SerreBras;
-                // Le bras se resserre avant de tourner : l'orienter d'après sa forme resserrée, sinon un bras relevé part vers l'avant.
-                var serre = new Vector3(a.Serre, 1, 1); var m = serre * bras.Aggregate(Vector3.Zero, (x, p) => x + p) / bras.Length;
-                pli0 = Vers(serre * a.Poignet, m, bas, arriere);
-            }
+            else if (a.Main != null) pli0 = PliePlumes(a, bras, main, arriere);
             else
             {
                 // Membrane d'un seul tenant : elle s'aplatit contre le flanc, la pointe dans la pente du dos.
@@ -221,10 +236,10 @@ public static class Ailes
     static bool Libre(Aile a, Vector3 x) { var (flanc, main) = Tension(a, x); return flanc < 0.2f && main < 0.3f; }
 
     /// <summary>Resserrement du bras une fois l'aile pliée.</summary>
-    public static Basis BrasPlie(Aile a) => a.Voile ? a.BrasPlie : Basis.FromScale(new Vector3(a.Serre, 1, 1));
+    public static Basis BrasPlie(Aile a) => a.Main != null ? a.BrasPlie : Basis.FromScale(new Vector3(a.Serre, 1, 1));
 
     /// <summary>Main repliée, dans le repère du bras avant resserrement.</summary>
-    public static Basis MainPliee(Aile a) => a.Voile ? new Basis(a.MainPlie) * a.DoigtsFermes : new Basis(Vector3.Back, -a.Cote * FermeMain) * Basis.FromScale(new Vector3(SerreMain, 1, 1));
+    public static Basis MainPliee(Aile a) => new Basis(a.MainPlie) * a.DoigtsFermes;
 
     /// <summary>Demi-largeur du corps, des cuisses et de l'attache des pattes, par case de hauteur et de longueur.</summary>
     class Flanc

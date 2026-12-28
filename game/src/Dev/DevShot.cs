@@ -23,6 +23,7 @@ public partial class DevShot : Node3D
     string[] _vues = { "trois", "profil", "tete" };
     float[] _pose, _cam3, _camT;  // mode modele : avance des pieds ; caméras « trois » et « tete » (azimut, élévation, y avant, z haut, hauteur cadrée)
     float _flotte;   // mode modele, marins : en pleine eau (ni sol, ni queue relevée), vues de contrôle élargies d'autant
+    bool _plie;      // mode modele : ailes repliées, comme à terre
     float _marche, _regard, _cadre = 1f;   // mode modele : vitesse (m/s) et cadrage plus large (> 1)
     readonly List<Creature> _creatures = new();
     readonly List<float> _speeds = new();
@@ -74,6 +75,7 @@ public partial class DevShot : Node3D
             if (a.StartsWith("--trois=")) _cam3 = a[8..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--tete=")) _camT = a[7..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--flotte=")) _flotte = a[9..].ToFloat();
+            if (a == "--plie") _plie = true;
             if (a.StartsWith("--regard=")) _regard = a[9..].ToFloat();   // degrés, + = vers la gauche de l'animal
             if (a.StartsWith("--marche=")) _marche = a[9..].ToFloat();
             if (a.StartsWith("--cadre=")) _cadre = a[8..].ToFloat();
@@ -158,6 +160,7 @@ public partial class DevShot : Node3D
             int row = i / perRow, col = i % perRow;
             c.Position = new Vector3((col - (perRow - 1) / 2f) * -spacing, 0, row * -5f);
             if (_pose != null) c.Walker.Poser(_pose);
+            if (_plie) c.Walker.RangeAiles();
             c.Walker.Regard = Mathf.DegToRad(_regard);
             if (_flotte > 0 && c.Parts.TryGetValue(Slots.Queue, out var qn)) CreatureAssembler.ApplyRotation(qn, c.TailBase);
             if (bumpy) c.Walker.GroundProbe = p => Bumps(p.X, p.Z);
