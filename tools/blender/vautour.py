@@ -208,7 +208,7 @@ def ailes():
              peau=lambda t, j, p: mix(BEIGE, CREME, 0.25) if j in (0, 1, 7) else mix(SABLE, BEIGE, 0.55)),
         [(0.60, 0.48, entre(SABLE, BRUN, 0.0, 0.16), entre(ROUX, SABLE, 0.15, 0.45), 1), (0.42, 0.33, entre(SABLE, BEIGE, 0.15, 0.25), entre(BEIGE, SABLE, 0.0, 0.35), 1), (0.25, 0.20, entre(SABLE, BEIGE, 0.55, 0.3), entre(BEIGE, CREME, 0.05, 0.30), 1),
          (0.58, 0.46, entre(ROUX, SABLE, 0.2, 0.4), entre(ROUX, BRUN, 0.2, 0.4), -1), (0.38, 0.34, entre(BEIGE, SABLE, 0.15, 0.4), entre(BEIGE, ROUX, 0.15, 0.35), -1), (0.22, 0.21, entre(BEIGE, CREME, 0.0, 0.3), entre(BEIGE, CREME, 0.05, 0.35), -1)],
-        [(0.560, -0.160, 0.228), (0.630, -0.168, 0.235), (0.695, -0.165, 0.262)], k=1.12, profil=DOIGT, alule=((0.565, 0.082, 0.715), (0.760, 0.000, 0.520), mix(BEIGE, ROUX, 0.35)))
+        [(0.560, -0.160, 0.228), (0.630, -0.168, 0.235), (0.695, -0.165, 0.262)], k=1.12, profil=DOIGT, alule=((0.565, 0.082, 0.715), (0.760, 0.000, 0.520), mix(BEIGE, ROUX, 0.35)), pli=Bouclier(0.65))
 
 
 def dos():
