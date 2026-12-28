@@ -139,7 +139,7 @@ public abstract class Merveille
     protected static float Mele(float a, float b, float t) => Mathf.Lerp(a, b, t);
     protected float Br(Vector2 l, float e, int g) => Bruit.Perlin(l.X / e, l.Y / e, G + g);
     protected float Fb(Vector2 l, float e, int o, int g) => Bruit.Fbm(l.X / e, l.Y / e, o, G + g);
-    protected static Vector2 Rond(float a, float r) => new(Mathf.Cos(a) * r, Mathf.Sin(a) * r);
+    internal static Vector2 Rond(float a, float r) => new(Mathf.Cos(a) * r, Mathf.Sin(a) * r);
     protected static Vector3 V3(Vector2 l, float y) => new(l.X, y, l.Y);
     protected static Color Nu(Color c, float f) => Facettes.Nuance(c, f);
     protected static float A(Random r, float a, float b) => a + (float)r.NextDouble() * (b - a);
@@ -619,7 +619,12 @@ public class Merveilles
         float h = m.Relief(l, h0), e = l.Length(); return e > m.Rayon - 16f ? Mathf.Lerp(h, h0, Bruit.Lisse(m.Rayon - 16f, m.Rayon, e)) : h;
     }
     public float Marche(Vector3 d, float terrain) => En(d, out var l) is { } m ? Mathf.Max(terrain, m.Marche(l, terrain)) : terrain;
-    public bool Libre(Vector3 p, float r) => En(p.Normalized(), out var l) is not { } m || m.Libre(l, r);
+    public bool Libre(Vector3 p, float r)
+    {
+        if (En(p.Normalized(), out var l) is not { } m) return true; if (!m.Libre(l, r)) return false; if (r < 3.5f) return true;
+        // Une mesa ou un pic posé sur un flanc laisserait un creux sous son bord aval, où une bête se coince.
+        float ici = _p.Altitude(p.Normalized()); for (int i = 0; i < 10; i++) if (Mathf.Abs(_p.Altitude(m.Direction(l + Merveille.Rond(i * 0.628f, r * 1.2f))) - ici) > 0.7f + 0.05f * r) return false; return true;
+    }
     public bool Herbe(Vector3 d, float h) => En(d, out var l) is not { } m || m.Libre(l, 0.4f) || m.Herbe(l, h);
     /// <summary>L'air s'éclaircit à l'approche.</summary>
     public float Brume(Vector3 d, float densite)

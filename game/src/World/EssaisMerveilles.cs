@@ -45,15 +45,15 @@ public static class RecetteMerveilles
     }
 
     /// <summary>Chemin à pied du pourtour jusqu'à un point : pentes de moins de 33 degrés, au sec, à distance des parois. Nul s'il n'y en a pas.</summary>
-    public static Vector2[] Chemin(Merveille m, Vector2 but)
+    public static Vector2[] Chemin(Merveille m, Vector2 but, Vector2? depuis = null, List<(Vector2 c, float r)> barres = null)
     {
         const float pas = 3f; int n = Mathf.CeilToInt(m.Rayon * 2 / pas) + 1; var p = m.P; var h = new float[n * n]; Vector2 L(int k) => new(k / n * pas - m.Rayon, k % n * pas - m.Rayon);
-        Parallel.For(0, n, i => { for (int j = 0; j < n; j++) { var l = L(i * n + j); if (l.Length() > m.Rayon) { h[i * n + j] = float.NaN; continue; } var d = m.Direction(l); float t = p.Altitude(d), y = p.Marche(d); h[i * n + j] = y < -0.35f || y - t > 0.7f && l.DistanceTo(but) > 14 ? float.NaN : y; } });
+        Parallel.For(0, n, i => { for (int j = 0; j < n; j++) { var l = L(i * n + j); if (l.Length() > m.Rayon || barres != null && barres.Any(o => o.c.DistanceTo(l) < o.r)) { h[i * n + j] = float.NaN; continue; } var d = m.Direction(l); float t = p.Altitude(d), y = p.Marche(d); h[i * n + j] = y < -0.35f || y - t > 0.7f && l.DistanceTo(but) > 14 ? float.NaN : y; } });
         int dep = Mathf.RoundToInt((but.X + m.Rayon) / pas) * n + Mathf.RoundToInt((but.Y + m.Rayon) / pas); if (float.IsNaN(h[dep])) return null;
         var cout = new float[n * n]; Array.Fill(cout, 1e9f); var de = new int[n * n]; var file = new PriorityQueue<int, float>(); cout[dep] = 0; de[dep] = -1; file.Enqueue(dep, 0); int fin = -1;
         while (file.TryDequeue(out int k, out float c))
         {
-            if (c > cout[k]) continue; if (L(k).Length() > m.Rayon - 7f) { fin = k; break; }
+            if (c > cout[k]) continue; if (depuis is { } q0 ? L(k).DistanceTo(q0) < 4.5f : L(k).Length() > m.Rayon - 7f) { fin = k; break; }
             int i = k / n, j = k % n; for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++)
             {
                 int x = i + a, y = j + b; if (a == 0 && b == 0 || x < 0 || y < 0 || x >= n || y >= n) continue; int q = x * n + y; if (float.IsNaN(h[q])) continue; float l = pas * Mathf.Sqrt(a * a + b * b), pente = Mathf.Abs(h[q] - h[k]) / l; if (pente > 0.65f) continue;
@@ -103,12 +103,12 @@ public class EssaisMerveilles
             if (seul != null && !m.Genre.ToString().Equals(seul, StringComparison.OrdinalIgnoreCase)) continue;
             _m.Exploration.Carnet.Lieux.Remove(m.Lieu.Id); _m.Aventure?.Lieux.Remove(m.Lieu.Id);
             // Arrivée depuis la campagne, par le chemin le plus court en pente douce.
-            var va = RecetteMerveilles.Chemin(m, m.Parcours[0].pts[0]); bool arrive = false; float mieux = 0; if (va != null) (arrive, mieux, _) = await Va(m, va, trace, 6f);
+            var va = RecetteMerveilles.Chemin(m, m.Parcours[0].pts[0]); bool arrive = false; float mieux = 0; if (va != null) (arrive, mieux, _) = await Va(m, va, trace, 6f, true);
             _dit($"rejoint {m.Genre}", arrive, va == null ? "aucun chemin" : arrive ? $"{Longueur(va):0} m" : $"reste {mieux:0} m, arrêtée à {m.Local(g.Ici(j.GlobalPosition))}");
             foreach (var (nom, pas) in m.Parcours)
             {
                 var pts = pas.Length > 1 ? pas : RecetteMerveilles.Chemin(m, pas[0]); if (pts == null) { _dit($"{m.Genre} : {nom}", false, "aucun chemin"); continue; }
-                var (ok, reste, bloc) = await Va(m, pts, trace); _dit($"{m.Genre} : {nom}", ok, ok ? $"{Longueur(pts):0} m, plus long arrêt {bloc:0.0} s" : $"arrêtée à {m.Local(g.Ici(j.GlobalPosition))}, altitude {j.GlobalPosition.Y:0.0}, reste {reste:0} m");
+                var (ok, reste, bloc) = await Va(m, pts, trace, cherche: pas.Length == 1); _dit($"{m.Genre} : {nom}", ok, ok ? $"{Longueur(pts):0} m, plus long arrêt {bloc:0.0} s" : $"arrêtée à {m.Local(g.Ici(j.GlobalPosition))}, altitude {j.GlobalPosition.Y:0.0}, reste {reste:0} m");
             }
             _dit($"{m.Genre} découverte", _m.Exploration.Carnet.Lieux.Contains(m.Lieu.Id), m.Lieu.Nom);
         }
@@ -117,7 +117,7 @@ public class EssaisMerveilles
 
     static float Longueur(Vector2[] p) { float s = 0; for (int i = 1; i < p.Length; i++) s += p[i].DistanceTo(p[i - 1]); return s; }
 
-    async Task<(bool ok, float reste, float bloc)> Va(Merveille m, Vector2[] pts, bool trace, float tolerance = 2.6f)
+    async Task<(bool ok, float reste, float bloc)> Va(Merveille m, Vector2[] pts, bool trace, float tolerance = 2.6f, bool cherche = false)
     {
         var g = _m.Globe; var j = _m.Joueur; j.Voulu = Vector3.Zero; j.Sprint = false; g.Rejoint(m.Direction(pts[0]), m.Direction(pts[1])); j.Place(Vector3.Zero, Mathf.Pi); await _images(6);
         // L'arrivée part d'un point tiré au hasard dans la campagne : ni dans un tronc, ni à l'intérieur d'une mesa.
@@ -130,16 +130,21 @@ public class EssaisMerveilles
             if (j.GetWorld3D().DirectSpaceState.IntersectRay(ciel).Count > 0) continue;
             j.Place(ici, Mathf.Pi); if (k > 0) await _images(6); break;
         }
-        float bloc = 0, pire = 0, signe = 1, devie = 0;
+        float bloc = 0, pire = 0, signe = 1, devie = 0; var barres = new List<(Vector2 c, float r)>(); // les obstacles rencontrés en chemin, arbres, rochers et mesas, que la carte du relief ne connaît pas
         for (int i = 1; i < pts.Length; i++)
         {
-            int essais = 0; float t = 0, limite = 9 + pts[i].DistanceTo(pts[i - 1]) / 1.2f, avant = 1e9f; // Au galop dans les lignes droites, au pas dans les virages.
+            int essais = 0; float proche = 1e9f, stagne = 0, t = 0, limite = 9 + pts[i].DistanceTo(pts[i - 1]) / 0.6f, avant = 1e9f; // Au galop dans les lignes droites, au pas dans les virages.
             Vector2 pas = pts[i] - pts[i - 1], suite = i + 1 < pts.Length ? pts[i + 1] - pts[i] : Vector2.Zero; j.Sprint = tolerance > 5 || pas.Length() > 4.5f && suite.Length() > 0.1f && Mathf.Abs(pas.AngleTo(suite)) < 0.45f;
             while (true)
             {
                 var v = g.VersScene(m.Monde(new Vector3(pts[i].X, j.GlobalPosition.Y, pts[i].Y))) - j.GlobalPosition; v.Y = 0; float r = v.Length(); if (r < (i == pts.Length - 1 ? tolerance : Mathf.Max(tolerance, 2.6f))) break;
-                // En pleine campagne, un arbre posé sur l'étape : on vise la suivante.
-                if (tolerance > 5 && essais > 4 && i < pts.Length - 1) break;
+                // Barrée par un arbre, un rocher ou une mesa : comme un joueur, elle cherche un autre passage.
+                if (r < proche - 0.4f) { proche = r; stagne = 0; } else stagne += 0.1f;
+                if (cherche && (essais > 2 || stagne > 6f) && barres.Count < 14)
+                {
+                    var ici = m.Local(g.Ici(j.GlobalPosition)); var l = new Vector2(ici.X, ici.Y); barres.Add((l + (pts[i] - l).Normalized() * (3.5f + barres.Count), 3f + 1.2f * barres.Count));
+                    if (RecetteMerveilles.Chemin(m, pts[^1], l, barres) is { } autre) { pts = autre; i = 1; essais = 0; devie = 0; proche = 1e9f; stagne = 0; t = 0; limite = 9 + pts[1].DistanceTo(l) / 0.6f; continue; }
+                }
                 if (t > limite) { j.Voulu = Vector3.Zero; return (false, r, pire); }
                 v = v.Normalized(); if (devie > 0) v = v.Rotated(Vector3.Up, signe * Mathf.Min(1.1f + 0.35f * (essais / 2), 2.6f));
                 j.Voulu = v; await _images(6); t += 0.1f; devie -= 0.1f; if (j.VitesseSol < 0.35f) { bloc += 0.1f; if (bloc > 0.9f && devie <= 0) { j.Sprint = false; signe = -signe; devie = 0.9f + 0.25f * essais++; j.SautDemande = true; } } else bloc = 0; pire = Mathf.Max(pire, bloc);

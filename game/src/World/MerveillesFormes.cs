@@ -69,13 +69,13 @@ public class Canyon : Merveille
         float m = Masse(l); if (m <= 0) return h0;
         float t = Mele(h0, H + 1.7f * Fb(l, 42f, 2, 7), m);
         // Le flanc extérieur descend par gradins, coupés de passages doux.
-        float gradin = 5.6f, k = Mathf.Floor(t / gradin), f = t / gradin - k; return Mele(t, (k + Lisse(0.42f, 0.95f, f)) * gradin, 0.6f * Lisse(-0.1f, 0.35f, Br(l, 38f, 9)) * Lisse(0, 0.15f, m) * Lisse(0.985f, 0.9f, m));
+        float gradin = 5.6f, k = Mathf.Floor(t / gradin), f = t / gradin - k; return Mele(t, (k + Lisse(0.30f, 0.95f, f)) * gradin, 0.42f * Lisse(-0.1f, 0.35f, Br(l, 38f, 9)) * Lisse(0, 0.15f, m) * Lisse(0.985f, 0.9f, m));
     }
     float Fond(Vector2 l) => Fond(l, Naturel(l), Plateau(l));
     float Fond(Vector2 l, float h0, float haut)
     {
         float m = Lisse(_l + 72f, _l + 26f, Mathf.Abs(l.X)); if (m <= 0) return Mathf.Min(h0, haut);
-        float lit = Mathf.Abs(l.Y - Axe(l.X) - Lit(l.X)) - 0.7f * Bruit.Perlin(l.X / 9f, 1.5f, G + 3), sol = 1.65f + 0.35f * Fb(l, 9f, 2, 4) - 2.75f * Lisse(5.6f, 2.2f, lit);
+        float lit = Mathf.Abs(l.Y - Axe(l.X) - Lit(l.X)) - 0.7f * Bruit.Perlin(l.X / 9f, 1.5f, G + 3), sol = 1.65f + 0.35f * Fb(l, 9f, 2, 4) - 2.75f * Lisse(7.4f, 2.0f, lit);
         return Mathf.Min(haut, Mele(h0, sol, m));
     }
 
@@ -117,7 +117,7 @@ public class Canyon : Merveille
         // Blocs tombés au pied des parois, jamais sur les rampes ni dans la rivière.
         for (int i = 0; i < 46; i++)
         {
-            var f = _f[i % 2]; float u = A(r, -_l, _l), t = Mathf.Pow((float)r.NextDouble(), 2.4f) * 3.6f + 0.7f; if (f.RLarge(u) > 0.1f && f.RAlt(u) < 9f) continue; var l = f.Point(u, Mathf.Max(A(r, -2.6f, 1.5f), 0.95f * t - 3.1f)); // on passe toujours entre le bloc et l'eau
+            var f = _f[i % 2]; float u = A(r, -_l, _l), t = Mathf.Pow((float)r.NextDouble(), 2.4f) * 3.6f + 0.7f; if (f.RLarge(u) > 0.1f && f.RAlt(u) < 9f || Mathf.Abs(Mathf.Abs(u) - Mathf.Abs(147f - _l)) < 17f) continue; var l = f.Point(u, Mathf.Max(A(r, -2.6f, 1.5f), 0.95f * t - 3.1f)); // on passe toujours entre le bloc et l'eau
             Bloc(roc, r, l, Fond(l), t, f.Strate(A(r, 8, 30)));
         }
         m.Durs.Add(roc);
@@ -307,21 +307,21 @@ public class Cascade : Merveille
         m *= Mele(1, Lisse(15f + 0.3f * z, 64f + 0.5f * z, Mathf.Abs(l.X)), Lisse(-12f, 24f, l.Y));
         float c = Cours(l), h = Mele(Vallee(l, h0), H + 1.6f * Fb(l, 26f, 2, 6) * Lisse(6, 20, c), m);
         // Les flancs descendent par paliers boisés.
-        const float gr = 8.2f; float k = Mathf.Floor(h / gr), f = h / gr - k; h = Mele(h, (k + Lisse(0.30f, 0.85f, f)) * gr, 0.75f * Lisse(-0.25f, 0.1f, Br(l, 40f, 10)) * Lisse(0, 0.12f, m) * Lisse(0.97f, 0.88f, m)); return h - 1.15f * Lisse(4.6f, 2.4f, c) * m;
+        const float gr = 8.2f; float k = Mathf.Floor(h / gr), f = h / gr - k; h = Mele(h, (k + Lisse(0.30f, 0.85f, f)) * gr, 0.75f * Lisse(-0.25f, 0.1f, Br(l, 40f, 10)) * Lisse(0, 0.12f, m) * Lisse(0.97f, 0.88f, m)); return h - 1.15f * Lisse(4.6f, 2.4f, c) * Lisse(-118f, -107f, l.Y) * m;
     }
     /// <summary>Le pays au pied des chutes : un vallon presque plat où court le ruisseau.</summary>
     float Vallee(Vector2 l, float h0)
     {
         float m = Lisse(118, 60, l.Y) * Lisse(62, 26, Mathf.Abs(l.X)) * Lisse(-60, -30, l.Y); if (m <= 0) return h0;
         float lit = Mathf.Abs(l.X - 5f * Mathf.Sin(l.Y / 15f) * Lisse(16, 36, l.Y)) - 1.2f * Br(l, 12f, 9);
-        return Mele(h0, 1.75f + 0.25f * Br(l, 7f, 8) - 2.7f * Lisse(6.4f, 2.6f, lit) * Lisse(8, 14, l.Y), m);
+        return Mele(h0, 1.75f + 0.25f * Br(l, 7f, 8) - 2.7f * Lisse(7.6f, 2.4f, lit) * Lisse(8, 14, l.Y), m);
     }
     float Fond(Vector2 l) { float h0 = Naturel(l); return Fond(l, h0, Plateau(l, h0)); }
     float Fond(Vector2 l, float h0, float haut)
     {
         // Le bassin mord jusque sous le rideau.
-        float a = Mathf.Atan2(l.Y, l.X), x = Mathf.Abs(Arc(a)), rive = Mele(17.2f, R0 - 0.4f, Lisse(15f, 8.5f, x)) + 0.7f * Tour(a, 4f, 7) * Lisse(9, 15, x);
-        return Mathf.Min(haut, Vallee(l, h0) - 6.5f * Lisse(rive + 0.9f, rive - 6f, l.Length()));
+        float a = Mathf.Atan2(l.Y, l.X), x = Mathf.Abs(Arc(a)), rive = Mele(18.8f, R0 - 0.4f, Lisse(19f, 7.5f, x)) + 0.7f * Tour(a, 4f, 7) * Lisse(9, 15, x);
+        return Mathf.Min(haut, Vallee(l, h0) - 5.2f * Lisse(rive + 2.0f, rive - 8.5f, l.Length()));
     }
     public override float Relief(Vector2 l, float h0) { float haut = Plateau(l, h0); _f.Projette(l, out float s, out float q); return _f.Terrain(s, q - _f.Retrait, haut, Fond(l, h0, haut)); }
     public override float Marche(Vector2 l, float t) { _f.Projette(l, out float s, out float q); return q is < 1.3f or > 44f ? t : _f.Dessus(s, q - 1.3f, Plateau(l), t); }
@@ -342,7 +342,7 @@ public class Cascade : Merveille
         Vector2 P0(float x, float q) => new(x, -(R0 + Creux) - q); Func<float, (Vector2, Vector2)> L(float x0, float x1, float q) => t => { float ry = R0 + Creux + q, a = Fd + Mele(x0, x1, t) / ry; return (Rond(a, ry), -Rond(a, 1)); }; var eau = new Color(0.12f, 0.24f, 0.24f, 0.72f);
         // Rivière du plateau, puis trois sauts. Les vasques occupent les vires.
         float rim = _f.Sommet(sc), hb = Plateau(P0(0, rim + 2)) + 0.62f; var pts = new List<Vector3>(); var la = new List<float>();
-        for (float z = -117; z < -(R0 + Creux + rim) - 1.5f; z += 4) { pts.Add(new Vector3(5f * Mathf.Sin((z + 40) / 17f) * Lisse(-46, -70, z), Mathf.Max(hb, Plateau(new Vector2(5f * Mathf.Sin((z + 40) / 17f) * Lisse(-46, -70, z), z)) + 0.62f), z)); la.Add(Mele(8.0f, 2.5f, Lisse(-104, -117, z))); }
+        for (float z = -117; z < -(R0 + Creux + rim) - 1.5f; z += 4) { pts.Add(new Vector3(5f * Mathf.Sin((z + 40) / 17f) * Lisse(-46, -70, z), Mathf.Max(hb, Plateau(new Vector2(5f * Mathf.Sin((z + 40) / 17f) * Lisse(-46, -70, z), z)) + Mele(-0.2f, 0.62f, Lisse(-117f, -107f, z))), z)); la.Add(Mele(8.0f, 2.5f, Lisse(-104, -117, z))); }
         float q3 = rim - 0.7f; pts.Add(V3(P0(0, q3 + 1.5f), hb)); la.Add(8.0f); pts.Add(V3(P0(0, q3), hb)); la.Add(7.6f); Ruban(m.Nappes, pts, la, eau);
         float q2 = q[13] - 0.5f, q1 = q[9] - 0.5f; // lèvres des deux vires
         Rideau(m.Chutes, r, L(-3.8f, 3.8f, q3), 7.6f, hb, V2 + 0.4f, 1.9f, 3);
@@ -362,7 +362,6 @@ public class Cascade : Merveille
         for (int i = 0; i < 44; i++) { float a = A(r, 0, 6.28f), x = Mathf.Abs(Arc(a)); if (x < 24) continue; var l = Rond(a, A(r, 15.5f, 18.5f)); if (Mathf.Abs(l.X) < 7 && l.Y > 0 || l.Y > 24) continue; Bloc(roc, r, l, Fond(l), Mathf.Pow((float)r.NextDouble(), 2f) * 2.6f + 0.6f, _f.Strate(A(r, 5, 30)).Lerp(Mousse, 0.2f)); }
         // La bouche du cirque : blocs descendus des flancs.
         for (int i = 0; i < 46; i++) { float sg = i % 2 * 2 - 1, z = A(r, 6, 58); var l = new Vector2(sg * (A(r, 17, 34) + z * 0.32f), z); float t = Mathf.Pow((float)r.NextDouble(), 1.8f) * 6.5f + 1.2f; Bloc(roc, r, l, Relief(l, Naturel(l)) - t * 0.12f, t, _f.Strate(A(r, 5, 38)).Lerp(Mousse, 0.12f), 0.8f); }
-        for (int i = 0; i < 12; i++) { var l = P0((i % 2 * 2 - 1) * A(r, 8.5f, 12f), A(r, -Creux - 4.5f, -Creux - 1.5f)); Bloc(roc, r, l, -0.7f, A(r, 1.8f, 3.6f), _f.Strate(5)); }
         m.Durs.Add(roc);
         for (int i = 0; i < 60; i++) { float a = A(r, Fd - 2.2f, Fd + 2.2f), s = _f.S(a); if (Mathf.Abs(Arc(a)) < 13) continue; _f.Colonne(s, q); int k = r.NextDouble() < 0.5 ? 10 : 14; var l = _f.Point(s, (q[k] + q[k - 1]) * 0.5f); if (q[k] - q[k - 1] < 1f || _f.Bancs[k].Alt > Plateau(l) - 2) continue; m.Feuilles.Ajoute(i % 2 == 0 ? Modeles.Buisson(40 + i % 3, P.Flore(new Color(0.30f, 0.38f, 0.17f))) : Modeles.Fougere(20 + i % 3, P.Flore(new Color(0.25f, 0.42f, 0.15f))), new Transform3D(new Basis(Vector3.Up, A(r, 0, 6)) * Basis.FromScale(Vector3.One * A(r, 0.9f, 1.9f)), V3(l, _f.Bancs[k].Alt - 0.1f))); }
     }
@@ -404,7 +403,7 @@ public class Pitons : Merveille
         // Les deux colonnes du pont gardent un sommet large et rond.
         float ex = grand || _p.Count == 1 ? 0.06f : A(r, 0.10f, 0.24f), pe = A(r, 0, 6.28f); var pal = new[] { gres, rose, gris, pale };
         var f = new FalaiseRonde(this, g, c, ray, a => ray * (1 + ex * Mathf.Cos(2 * (a - pe))) + 0.09f * ray * Tour(a, 1.6f, g) + (0.5f + 0.045f * ray) * Tour(a, 4.5f, g + 1), true) { Coiffe = true, Fond = Fond, Vires = (q, n) => Mousse.Lerp(gres, 0.22f), Pas = ray > 14 ? 2.8f : 2.4f };
-        float ta = A(r, 0, 60), pic = grand ? 0.7f : A(r, 0.8f, 2.4f); f.Haut = l => { float e = l.DistanceTo(c) / ray; return h + pic * (1 - e * e) + 0.35f * Bruit.Perlin(l.X / 5f, l.Y / 5f + ta, g); };
+        float ta = A(r, 0, 60), pic = grand || _p.Count == 1 ? 0.7f : A(r, 0.8f, 2.4f); f.Haut = l => { float e = l.DistanceTo(c) / ray; return h + pic * (1 - e * e) + 0.35f * Bruit.Perlin(l.X / 5f, l.Y / 5f + ta, g); };
         // Les bancs se tassent à mesure qu'on monte ; le sommet déborde un peu.
         var b = new List<Banc> { new(-1.4f, -0.4f, noir), new(2.2f, 0.3f, noir), new(4.6f, 0.13f * ray, gris, false, 0.4f) }; float y = 4.6f; int k = 0;
         while (y < h + 6)
@@ -570,7 +569,8 @@ public class Geysers : Merveille
         Vector3 S(int i, int q, bool jit = true)
         {
             var (k, dr, dy, _) = rangs[q]; float a = (i % N) * Mathf.Tau / N; if (k == Niv) return V3(Tertre + Rond(a, dr * (1 + 0.12f * (Bruit.Alea(i % N / 6, q, G) - 0.5f))), Alt(Niv - 1) - 0.05f + dy);
-            float e = Bord(k, a) + dr, y = Alt(k) + dy + (jit ? (Bruit.Alea(i % N, q, G) - 0.5f) * 0.07f : 0), ec = Mathf.Abs(Mathf.AngleDifference(Acces, a)) * e; return V3(Tertre + Rond(a, e), Mele(y, k == 0 && q == 0 ? Base - 0.7f : Rampe(e), Lisse(5.2f, 3.8f, ec)));
+            float e = Bord(k, a) + dr, y = Alt(k) + dy + (jit ? (Bruit.Alea(i % N, q, G) - 0.5f) * 0.07f : 0), ec = Mathf.Abs(Mathf.AngleDifference(Acces, a)) * e, voie = Lisse(5.2f, 3.8f, ec); bool pied = k == 0 && q == 0; if (pied) e += 2.7f * voie; // la rampe part du sol, sans marche
+            return V3(Tertre + Rond(a, e), Mele(y, pied ? Base - 0.35f : Rampe(e), voie));
         }
         bool Seche(int i, int q) { var p = S(i, q); return Mathf.Abs(Mathf.AngleDifference(Acces, i * Mathf.Tau / N)) * new Vector2(p.X, p.Z).DistanceTo(Tertre) < 5.4f; }
         for (int q = 1; q < rangs.Count; q++) for (int i = 0; i < N; i++)
