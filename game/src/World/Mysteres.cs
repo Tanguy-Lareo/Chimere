@@ -4,7 +4,7 @@ using Godot;
 
 namespace Chimere.World;
 
-public enum GenreMystere { CercleDePierres, OssuaireGeant, ArbreMonde, Monolithe, Nid, Meteore, Arche, Statue, Epave, Puits, JardinDeCristal, Orgues }
+public enum GenreMystere { CercleDePierres, OssuaireGeant, ArbreMonde, Monolithe, Nid, Meteore, Arche, Statue, Epave, Puits, JardinDeCristal, Orgues, CouveeNoyee, OeilDeLAbime }
 
 /// <summary>Un lieu à découvrir : trois maillages (un par shader) et ses repères au sol.</summary>
 public class ModeleMystere
@@ -22,7 +22,7 @@ public class ModeleMystere
 /// Les lieux à découvrir de la planète, entièrement générés par code, déterministes et sans appel au moteur.
 /// Motif commun : la suture. Quelqu'un a cousu des bêtes, des pierres et des mondes, et signé d'un trait turquoise.
 /// </summary>
-public static class Mysteres
+public static partial class Mysteres
 {
     // ---------- Hasard et repères ----------
 
@@ -689,6 +689,8 @@ public static class Mysteres
             case GenreMystere.Epave: Epave(m, rng); break;
             case GenreMystere.Puits: Puits(m, rng); break;
             case GenreMystere.JardinDeCristal: Jardin(m, rng); break;
+            case GenreMystere.CouveeNoyee: Couvee(m, rng); break;
+            case GenreMystere.OeilDeLAbime: OeilAbime(m, rng); break;
             default: Orgues(m, rng); break;
         }
         foreach (var f in new[] { m.Solide, m.Feuilles, m.Lueur })
@@ -1751,6 +1753,7 @@ public static class Mysteres
 
     public static string Nom(GenreMystere g, Random rng) => g switch
     {
+        GenreMystere.CouveeNoyee or GenreMystere.OeilDeLAbime => NomMarin(g, rng),
         GenreMystere.CercleDePierres => Tire(rng, "Les Dormeurs", "Le Conseil muet", "La Ronde", "Les Neuf Absents", "Le Cercle des Témoins", "L’Assemblée", "Ceux qui attendent"),
         GenreMystere.OssuaireGeant => Tire(rng, "La Côte du Titan", "La Nef d’os", "Le Grand Gisant", "La Bête recousue", "Le Dernier Pas", "L’Échine", "Celui qui est tombé"),
         GenreMystere.ArbreMonde => Tire(rng, "Le Pilier vert", "La Mère des racines", "L’Arbre-Veilleur", "La Voûte vivante", "Le Très-Vieux", "Celui qui tient le ciel"),
@@ -1767,6 +1770,7 @@ public static class Mysteres
 
     public static string Recit(GenreMystere g, Random rng) => g switch
     {
+        GenreMystere.CouveeNoyee or GenreMystere.OeilDeLAbime => RecitMarin(g, rng),
         GenreMystere.CercleDePierres => Tire(rng,
             "Chaque pierre porte un signe : une griffe, une aile, un œil. La place du dernier est vide.",
             "Elles sont tournées vers le centre, comme penchées sur une table. Ce qu’on y posait respirait encore.",
@@ -1832,6 +1836,7 @@ public static class Mysteres
     /// <summary>Biomes où le lieu peut apparaître.</summary>
     public static Zone[] Biomes(GenreMystere g) => g switch
     {
+        GenreMystere.CouveeNoyee or GenreMystere.OeilDeLAbime => Array.Empty<Zone>(),   // sous la mer, placés par PlaceLieuxMarins
         GenreMystere.CercleDePierres => new[] { Zone.Prairie, Zone.Bosquet, Zone.Neige, Zone.Marais },
         GenreMystere.OssuaireGeant => new[] { Zone.Desert, Zone.Savane, Zone.Neige, Zone.Marais },
         GenreMystere.ArbreMonde => new[] { Zone.Bosquet, Zone.Jungle, Zone.Prairie, Zone.Champignons },

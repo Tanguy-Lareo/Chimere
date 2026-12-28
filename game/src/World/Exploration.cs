@@ -33,14 +33,14 @@ public partial class Exploration : Node
     /// <summary>À chaque image, après la marche.</summary>
     public void Suit(float dt)
     {
-        _t -= dt; _tRegion += dt; if (_t > 0) return; _t = 0.15f;
+        _t -= dt; _tRegion += dt; if (_t > 0) return; _t = 0.15f; SuitMilieu(0.15f);
         var p = _m.Joueur.GlobalPosition;
         var r = _g.P.Regions.IndexOf(_g.P.RegionAt(_g.Ici(p)));
         if (r != _candidate) { _candidate = r; _tRegion = 0; }
         if (_candidate != _region && (_tRegion > 0.8f || _region < 0))
         {
             _region = _candidate; bool neuve = Carnet.Regions.Add(_region); var q = _g.P.Regions[_region];
-            _m.Hud.AnnonceZone(Biomes.Nom(q.Zone), $"Région de {q.Nom}");
+            if (!SousLaMer) _m.Hud.AnnonceZone(Biomes.Nom(q.Zone), $"Région de {q.Nom}");
             if (neuve) Carnet.Enregistre();
             Entre?.Invoke(_region);
         }
