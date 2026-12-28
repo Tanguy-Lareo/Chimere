@@ -25,10 +25,11 @@ REMIGE = [(0.0, 0.40), (0.30, 0.85), (0.76, 1.0), (0.92, 0.62)]
 COUVERTURE = [(0.0, 0.55), (0.48, 1.0), (0.80, 0.70)]
 
 
-def plume(g, base, bout, W, face, c, dos=None, profil=REMIGE, epais=0.07, galbe=0.0, graine=0, barre=None):
+def plume(g, base, bout, W, face, c, dos=None, profil=REMIGE, epais=0.07, galbe=0.0, graine=0, barre=None, fleche=0.0):
     """Plume fermée à quatre pans autour du rachis, belle des deux côtés. face : direction regardée par le devant.
 
-    galbe : flèche de la plume vers l'arrière, en part de la longueur. dos : couleur de l'autre face. barre : couleurs (devant, dos) d'un tronçon sur deux."""
+    galbe : flèche de la plume vers l'arrière, en part de la longueur. fleche : la même vers le haut (m), plume en sabre. dos : couleur de l'autre face. barre : couleurs (devant, dos) d'un tronçon sur deux,
+    ou fonction du rang du tronçon qui les renvoie (None : la couleur de base)."""
     a, b = np.asarray(base, float), np.asarray(bout, float)
     ax = b - a
     L = np.linalg.norm(ax)
@@ -42,7 +43,7 @@ def plume(g, base, bout, W, face, c, dos=None, profil=REMIGE, epais=0.07, galbe=
     c, dos = tuple(x * k for x in c), tuple(x * k for x in dos)
     rows = []
     for t, w in profil:
-        o = a + ax * L * t - n * galbe * L * 4 * t * (1 - t)
+        o = a + ax * L * t - n * galbe * L * 4 * t * (1 - t) + np.array((0, 0, fleche * 4 * t * (1 - t)))
         rows.append([g.vert(p, c) for p in (o + s * w * W / 2, o + n * epais * W, o - s * w * W / 2, o - n * epais * W)])
     tip = g.vert(b, c)
     tons = [mix(c, (1, 1, 1), 0.035), mix(c, (0, 0, 0), 0.13), mix(dos, (0, 0, 0), 0.13), mix(dos, (1, 1, 1), 0.02)]
@@ -55,8 +56,9 @@ def plume(g, base, bout, W, face, c, dos=None, profil=REMIGE, epais=0.07, galbe=
     francs = tons
     for i, (p, q) in enumerate(zip(rows, rows[1:])):
         if barre:
-            d, e = (tuple(x * k for x in b) for b in barre)
-            tons = [mix(d, (1, 1, 1), 0.035), mix(d, (0, 0, 0), 0.13), mix(e, (0, 0, 0), 0.13), mix(e, (1, 1, 1), 0.02)] if i % 2 else francs
+            bande = barre(i) if callable(barre) else barre if i % 2 else None
+            d, e = (tuple(x * k for x in b) for b in bande or (c, dos))
+            tons = [mix(d, (1, 1, 1), 0.035), mix(d, (0, 0, 0), 0.13), mix(e, (0, 0, 0), 0.13), mix(e, (1, 1, 1), 0.02)] if bande else francs
         for j in range(4):
             m = (j + 1) % 4
             f((p[j], q[m], p[m]), j)
@@ -109,7 +111,7 @@ def rang(g, os_, bouts, n, long, W, dy, couleur, dos=None, profil=COUVERTURE, gr
         plume(g, a + o * (0.5 if dy < 0 else 0.85), a + (b - a) * L + o * 1.15, W(t) if callable(W) else W, DEVANT, couleur(t, i), dos(t, i) if dos else None, profil, graine=graine + i, epais=0.05)
 
 
-def aile(bras_, main_, sec, pri, larges, couleurs, etages, jonction, k=1.0, n_sec=7, profil=REMIGE, alule=None):
+def aile(bras_, main_, sec, pri, larges, couleurs, etages, jonction, k=1.0, n_sec=7, profil=REMIGE, alule=None, profil_sec=None, charniere=None):
     """Aile gauche à demi ouverte -> (bras, main).
 
     bras_, main_ : points (x, y, z, rayon) de l'os charnu ; bras_[1] est l'épaule, main_[1] le poignet.
@@ -117,10 +119,11 @@ def aile(bras_, main_, sec, pri, larges, couleurs, etages, jonction, k=1.0, n_se
     larges : (secondaires, primaires, couvertures). k : échelle des épaisseurs.
     couleurs : fonctions (t, i) « sec », « pri », « dessus » (dos des rémiges) et « peau »(t, j, p) ; « barre », facultatif : (devant, dos) des barres.
     etages : [(longueur bras, longueur main, couleur bras, couleur main, côté)] ; côté 1 dessous, -1 dessus, du plus long au plus court.
-    jonction : bouts des plumes portées par le bras sous la main, qui comblent l'écart quand le poignet s'ouvre."""
+    jonction : bouts des plumes portées par le bras sous la main, qui comblent l'écart quand le poignet s'ouvre.
+    charniere : (nombre, angle) de plumes de la main cachées sous les secondaires ; en vol, le poignet tendu les étale et ferme l'échancrure."""
     B, M = Geo(), Geo()
     barre = couleurs.get("barre")
-    prof_sec = BARREE if barre else REMIGE
+    prof_sec = profil_sec or (BARREE if barre else REMIGE)
     P = lambda q: np.asarray(q[:3], float)
     ob = [P(q) for q in bras_[1:] if q[0] <= main_[1][0] + 1e-6]
     om = [P(q) for q in main_[1:3]]
@@ -142,6 +145,20 @@ def aile(bras_, main_, sec, pri, larges, couleurs, etages, jonction, k=1.0, n_se
         for lb, lm, cb, cm, cote in (etages[0], next(e for e in etages if e[4] < 0)):
             e = np.array((0, (0.008 if cote > 0 else -0.034) * k, 0))
             plume(B, o + e * (0.5 if cote < 0 else 1.0), o + (b - o) * lb * 0.95 + e, wc, DEVANT, cb(1, i), None, COUVERTURE, graine=i + 24, epais=0.05)
+    if charniere:
+        nc, ouvre = charniere
+        d0 = P(pri[0]) - o0
+        u = om[0] - ob[0]
+        L0, L1 = np.linalg.norm(d0), np.linalg.norm(P(sec[-1]) - o0)
+        d0 = d0 / L0
+        u = u - d0 * u.dot(d0)
+        u /= np.linalg.norm(u)
+        for i in range(nc):
+            q = (i + 1) / (nc + 0.6)
+            a = math.radians(ouvre) * q
+            for lg, w, prof, c, d, br, dy in ((1.0, ws, prof_sec, couleurs["sec"](1, i), couleurs["dessus"](1, i), barre, -0.004), (etages[0][0], wc, COUVERTURE, etages[0][2](1, i), None, None, 0.004), (0.5, wc, COUVERTURE, couleurs["dessus"](1, i), None, None, -0.012)):
+                o = o0 + np.array((0, (dy - 0.0015 * i) * k, 0))
+                plume(M, o, o + (d0 * math.cos(a) - u * math.sin(a)) * (L0 + (L1 - L0) * q) * lg, w, DEVANT, c, d, prof, graine=i + 50, epais=0.04, barre=br)
     rgs = {1: 0, -1: 0}
     for q, (lb, lm, cb, cm, cote) in enumerate(etages):
         r = rgs[cote]
@@ -156,6 +173,43 @@ def aile(bras_, main_, sec, pri, larges, couleurs, etages, jonction, k=1.0, n_se
     if alule:
         plume(M, alule[0], alule[1], wc * 0.75, DEVANT, alule[2], alule[2], COUVERTURE, graine=3)
     return B, M
+
+
+def _de(k):
+    """Tirage fixe de 0 à 1 pour le rang k."""
+    return (math.sin(12.9898 * k + 4.1) * 43758.5453) % 1.0
+
+
+def nappe(g, os_, bouts, rayon, rangs, n, graine, couleur, feston=0.10):
+    """Couvertures fondues en une nappe à grands plans, posée sur le dos de l'aile, de l'os vers le bout des rémiges.
+
+    Repliée, l'aile resserre ses plumes en rayures : la nappe reste unie et fait l'épaule lisse de l'artwork.
+    rangs : [(part de la corde, relief au-dessus de l'os)] ; couleur(part de la nappe, tirage de 0 à 1) ; le dernier bord est festonné, en larges bouts de plumes."""
+    T = []
+    for i in range(n + 1):
+        t = i / n
+        o, e = _sur(os_, t), _sur(bouts, t)
+        d, u = e - o, np.asarray(os_[-1], float) - np.asarray(os_[0], float)
+        m = np.cross(d, u)
+        m /= np.linalg.norm(m) * (1 if m[1] < 0 else -1)
+        l = []
+        for k, (w, r) in enumerate(rangs):
+            fin = k == len(rangs) - 1
+            w += feston * (i % 2) if fin else 0.05 * _de(graine + 7 * i + k) if 0 < k else 0.0
+            l.append(o + d * w + m * r * rayon + (u / n * 0.22 * (_de(graine + 3 * i + 11 * k) - 0.5) if 0 < i < n else 0))
+        T.append((l, [p - m * (0.0 if k in (0, len(rangs) - 1) else 0.006) for k, p in enumerate(l)]))
+    H = [[g.vert(p, couleur(0.5, 0.5)) for p in h] for h, _ in T]
+    B = [[h[k] if k in (0, len(rangs) - 1) else g.vert(p, couleur(0.5, 0.5)) for k, p in enumerate(b_)] for h, (_, b_) in zip(H, T)]
+
+    def f(ids, c):
+        g.fc[len(g.f)] = c
+        g.face(ids, PLUME)
+    for i in range(n):
+        for k in range(len(rangs) - 1):
+            for S, sens in ((H, 1), (B, -1)):
+                p, q, r, s_ = S[i][k], S[i + 1][k], S[i + 1][k + 1], S[i][k + 1]
+                for h, tri in enumerate(((p, q, r), (p, r, s_)) if (i + k) % 2 else ((p, q, s_), (q, r, s_))):
+                    f(tri[::sens], couleur(k / (len(rangs) - 1), _de(graine + 5 * i + 13 * k + h)))
 
 
 # ----------------------------------------------------------------------------- queue

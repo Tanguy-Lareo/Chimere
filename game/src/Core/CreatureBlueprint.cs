@@ -89,7 +89,8 @@ public class CreatureBlueprint
     {
         _ when Slots.IsDetail(key) => HostOf(key) != null || OnAnchor(key),
         Slots.Bouche => Def(Slots.Tete) != null,
-        Slots.PiedAvant or Slots.PiedArriere => Def(Slots.LegOf(key)) is { Nageoire: false },
+        Slots.Milieu => PartRegistry.OuvreMilieu(Def(Slots.Corps)),
+        Slots.PiedAvant or Slots.PiedMilieu or Slots.PiedArriere => Def(Slots.LegOf(key)) is { Nageoire: false } && IsMounted(Slots.LegOf(key)),
         _ => true,
     };
 
@@ -99,12 +100,12 @@ public class CreatureBlueprint
     public List<string> Missing()
     {
         var m = Slots.Required.Where(s => Def(s) == null).ToList();
-        if (!IsGrounded(Slots.Avant) && !IsGrounded(Slots.Arriere) && !Nageuse) m.Add(Slots.Appui);
+        if (!Slots.Membres.Any(IsGrounded) && !Nageuse) m.Add(Slots.Appui);
         return m;
     }
 
     /// <summary>Vrai si ce slot de membre porte un membre posé au sol.</summary>
-    public bool IsGrounded(string legSlot) => Parts.TryGetValue(legSlot, out var e) && e.Grounded && PartRegistry.Get(e.Id) is { Model: not null, Nageoire: false };
+    public bool IsGrounded(string legSlot) => Parts.TryGetValue(legSlot, out var e) && e.Grounded && PartRegistry.Get(e.Id) is { Model: not null, Nageoire: false } && IsMounted(legSlot);
 
     /// <summary>Bête sans appui au sol mais qui a des nageoires : elle vit dans l'eau.</summary>
     public bool Nageuse => Def(Slots.Avant)?.Nageoire == true || Def(Slots.Arriere)?.Nageoire == true;
@@ -120,7 +121,7 @@ public class CreatureBlueprint
         foreach (var slot in Slots.All)
         {
             if (slot == Slots.Accessoires) continue;
-            var def = PartRegistry.All.FirstOrDefault(d => d.Animal == animal && Slots.Natural(d.Type) == slot && d.Category != "corne" && d.Siege == Vector3.Zero);
+            var def = PartRegistry.All.FirstOrDefault(d => d.Animal == animal && (Slots.Natural(d.Type) == slot || d.AuMilieu && slot == (Slots.IsFoot(Slots.Natural(d.Type)) ? Slots.PiedMilieu : Slots.Milieu)) && d.Category != "corne" && d.Siege == Vector3.Zero);
             if (def != null) bp.Parts[slot] = new PartEntry { Id = def.Id, Scale = 1f, Grounded = !def.Atrophie };
         }
         // Ses cornes ou ses bois s'ajoutent à ses oreilles (« oreilles#2 »), ses yeux de plus à ses yeux, à leur place sur sa tête.

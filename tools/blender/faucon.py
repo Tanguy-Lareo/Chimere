@@ -33,7 +33,8 @@ DOS = (0, -0.012, 0.362)
 AILE, MAIN = (0.056, 0.024, 0.368), (0.212, 0.050, 0.446)
 OEIL = (0.0365, 0.1165, 0.4590)
 OREILLE = (0.034, 0.090, 0.485)
-FAUX = [(0.0, 0.42), (0.20, 0.80), (0.34, 0.94), (0.47, 1.0), (0.60, 0.92), (0.72, 0.74), (0.86, 0.42)]     # primaire en lame : barrée, puis effilée et sombre
+FAUX = [(0.0, 0.42), (0.28, 0.88), (0.38, 0.95), (0.46, 1.0), (0.54, 0.97), (0.62, 0.90), (0.70, 0.78), (0.78, 0.62), (0.86, 0.42)]     # primaire en lame, barrée à pas régulier
+LARGE = [(0.0, 0.45), (0.36, 0.90), (0.46, 0.96), (0.56, 1.0), (0.66, 1.0), (0.76, 0.96), (0.86, 0.80)]      # secondaire barrée au même pas
 
 
 def ligne(z):
@@ -110,9 +111,10 @@ def barres(g, vol, rangs, tour, ou, large, haut, ecart):
             e = 1 + 0.22 * tire(i + 3, k)
             W, H = large(q) * e / 2, haut(q)
             c = q + n * ecart
-            v = [g.vert(c + d, BARRE) for d in (n * 0.0012 + h * 0.1 * H, -s * W - h * 0.55 * H - n * 0.0025, h * 0.6 * H, s * W - h * 0.55 * H - n * 0.0025, -h * 0.6 * H)]
-            for a, b in ((1, 2), (2, 3), (3, 4), (4, 1)):
-                t = mix(BARRE, OMBRE, 0.10 + 0.12 * (a in (1, 2)))
+            # tiret à bouts pointus, à peine arqué
+            v = [g.vert(c + s * (W * a) + h * (H * b) - n * (0.0014 * abs(a)), BARRE) for a, b in ((-1, -0.22), (-0.45, 0.42), (0.45, 0.46), (1, -0.18), (0.40, -0.38), (-0.50, -0.42))]
+            for a, b in ((1, 2), (2, 3), (3, 4), (4, 5)):
+                t = mix(BARRE, OMBRE, 0.10 + 0.12 * (a < 3))
                 g.fc[len(g.f)] = [tuple(t[:3]) + (0.5,)] * 3
                 ids = (v[0], v[a], v[b])
                 pa, pb, pc = (Vector(g.v[j]) for j in ids)
@@ -121,13 +123,14 @@ def barres(g, vol, rangs, tour, ou, large, haut, ecart):
 
 def corps():
     v = tronc()
-    m = fini(v, 280, 0.007, lambda p, n: mix(robe(p), OMBRE, 0.2), doux=0.7, regul=0.0, nuance=0.08)
-    r = plumage(lambda p, n: 1.0 if p.z < 0.40 else 0.0, 0.080, 0.056, lambda p: (0.1 * p.x / 0.06, -0.70 - 0.4 * pas(0.03, -0.04, p.y), -1.0), robe, k=0.72, ecart=0.20, leve=0.0, desordre=0.04, pas=(0.46, 0.78), colle=1.0, enfonce=0.006)
+    m = fini(v, 420, 0.006, lambda p, n: mix(robe(p), OMBRE, 0.2), doux=0.7, regul=0.0, nuance=0.08)
+    # ventre lisse, taillé à facettes comme sur l'artwork : les plumes ne couvrent que le manteau et mordent sur les flancs
+    r = plumage(lambda p, n: 1.0 if p.z < 0.40 and p.y < ligne(p.z) + 0.004 else 0.0, 0.080, 0.056, lambda p: (0.1 * p.x / 0.06, -0.70 - 0.4 * pas(0.03, -0.04, p.y), -1.0), lambda p: robe(Vector((p.x, min(p.y, ligne(p.z) - 0.012), p.z))), k=0.72, ecart=0.20, leve=0.0, desordre=0.04, pas=(0.46, 0.78), colle=1.0, enfonce=0.006)
     m.add(meches(v, r, nuage(v, 0.007), 3, ensemble()))
     # barres du ventre : larges sur les flancs, réduites à des gouttes en haut du poitrail
     axe = courbe([(0.18, -0.100), (0.24, -0.040), (0.30, 0.012), (0.36, 0.040)])
-    barres(m, ensemble(), [(z, float(axe(z)), 0.0) for z in np.arange(0.188, 0.366, 0.0118)], 1.75, lambda p: p.y > ligne(p.z) + 0.010,
-           lambda p: 0.0240 - 0.0130 * pas(0.305, 0.350, p.z), lambda p: 0.0074 + 0.0014 * pas(0.305, 0.350, p.z), 0.0100)
+    barres(m, ensemble(), [(z, float(axe(z)), 0.0) for z in np.arange(0.164, 0.366, 0.0118)], 1.75, lambda p: p.y > ligne(p.z) + 0.010,
+           lambda p: 0.0240 - 0.0130 * pas(0.305, 0.350, p.z), lambda p: 0.0090 + 0.0010 * pas(0.305, 0.350, p.z), 0.0030)
     return m
 
 
@@ -142,13 +145,15 @@ def limite(p):
 def cou():
     v = encolure()
 
+    bord = courbe([(0.36, 0.044), (0.40, 0.056), (0.44, 0.070), (0.48, 0.085)])
+
     def col(p):
         if p.z > 0.404 and p.y > 0.066 and limite(p) > 0:
             return mix(CAPUCHON, CORNE, 0.3)                    # bas de la moustache et pointe de la nuque
-        d = p.y - float(courbe([(0.36, 0.044), (0.40, 0.056), (0.44, 0.070), (0.48, 0.085)])(p.z)) + 0.005 * ondule(p, 5, 0.4)
+        d = p.y - float(bord(p.z)) + 0.005 * ondule(p, 5, 0.4)
         return mix(CREME, VENTRE, 0.25 + 0.35 * ondule(p, 2, 0.5)) if d > 0 else mix(manteau(p), CAPUCHON, 0.55 * pas(0.385, 0.420, p.z))
     m = fini(v, 180, 0.006, lambda p, n: mix(col(p), OMBRE, 0.15), doux=0.7, regul=0.0, nuance=0.08)
-    r = plumage(lambda p, n: 1.0 if (0.345 if p.y > 0.03 else 0.365) < p.z < 0.408 and (p.z < 0.388 or p.y < 0.080) else 0.0, 0.042, 0.038, lambda p: (0.1 * p.x / 0.05, -0.80, -1.0), col, k=0.72, ecart=0.22, leve=0.0, desordre=0.04, pas=(0.44, 0.76), colle=1.0, enfonce=0.006)
+    r = plumage(lambda p, n: 1.0 if (0.345 if p.y > 0.03 else 0.365) < p.z < 0.408 and p.y < float(bord(p.z)) + 0.004 else 0.0, 0.042, 0.038, lambda p: (0.1 * p.x / 0.05, -0.80, -1.0), lambda p: col(Vector((p.x, min(p.y, float(bord(p.z)) - 0.012), p.z))), k=0.72, ecart=0.22, leve=0.0, desordre=0.04, pas=(0.44, 0.76), colle=1.0, enfonce=0.006)
     m.add(meches(v, r, nuage(v, 0.006), 4, ensemble()))
     return m
 
@@ -227,10 +232,10 @@ def arriere():
     x = HANCHE[0]
     u = Volume(sym=False)
     u.chain([((x - 0.004, 0.000, 0.202), 0.044), ((x, -0.040, 0.158), 0.034), ((x + 0.003, -0.070, 0.122), 0.019)], k=0)
-    haut = fini(u, 90, 0.006, lambda p, n: mix(ventre(p), OMBRE, 0.35), doux=0.5, regul=0.0, nuance=0.08)
-    haut.add(meches(u, plumage(lambda p, n: 1.0 if 0.104 < p.z < 0.245 else 0.0, 0.056, 0.036, lambda p: (0.10 * (p.x - x) / 0.05, -0.45, -1.0), ventre, k=0.70, ecart=0.20, leve=0.0, pas=(0.42, 0.72), colle=1.0, enfonce=0.006), nuage(u, 0.006), 6))
+    haut = fini(u, 130, 0.005, lambda p, n: mix(ventre(p), OMBRE, 0.10), doux=0.5, regul=0.0, nuance=0.08)
+    haut.add(meches(u, plumage(lambda p, n: 1.0 if 0.104 < p.z < 0.140 else 0.0, 0.046, 0.036, lambda p: (0.10 * (p.x - x) / 0.05, -0.45, -1.0), ventre, k=0.70, ecart=0.20, leve=0.0, pas=(0.42, 0.72), colle=1.0, enfonce=0.006), nuage(u, 0.006), 6))
     axe = courbe([(0.12, -0.070), (0.16, -0.038), (0.24, 0.000)])
-    barres(haut, u, [(z, float(axe(z)), x) for z in np.arange(0.122, 0.236, 0.0118)], 3.0, lambda p: p.x > x - 0.020, lambda p: 0.0215, lambda p: 0.0070, 0.0085)
+    barres(haut, u, [(z, float(axe(z)), x) for z in np.arange(0.122, 0.236, 0.0150)], 3.0, lambda p: p.x > x - 0.020, lambda p: 0.0215, lambda p: 0.0088, 0.0032)
     c = lambda t, j, p: mix(JAUNE, OCRE, (0.05 if j in (0, 1, 6) else 0.50) + 0.20 * (int(t * 9) % 2))
     bas = Geo()
     bas.add(boudin(lisse([(x + 0.002, -0.066, 0.138, 0.0130), GENOU + (0.0140,), (0.0530, -0.050, 0.080, 0.0108), (0.054, -0.018, 0.048, 0.0104), (0.054, 0.002, 0.026, 0.0125)], 2), c, n=7, axe=(0, 1, 0), nuance=0.06))
@@ -244,24 +249,24 @@ def queue():
     segs[0].add(fini(v, 60, 0.005, lambda p, n: mix(OMBRE, BRUN, 0.4), doux=0.5, nuance=0.08))
     segs[0].add(meches(v, plumage(lambda p, n: 1.0, 0.060, 0.040, lambda p: (0.3 * p.x / 0.05, -1.0, -0.66), lambda p: manteau(p) if p.z > 0.158 - 0.65 * (-0.145 - p.y) else mix(VENTRE, OMBRE, 0.4), k=0.72, ecart=0.22), nuage(v, 0.005), 2))
     eventail(segs, (-0.135, 0.170), (-0.345, 0.030), 0.094, 0.046, lambda u, i: (SOMBRE, mix(SOMBRE, ARDOISE, 0.45)), lambda dessus, i: mix(ARDOISE, BLEU, 0.3 + 0.5 * (i % 2)) if dessus else mix(OMBRE, TAUPE, 0.4),
-             n=10, k=0.66, creux=0.014, tombe=0.036, barre=(mix(TAUPE, OMBRE, 0.3), mix(ARDOISE, BLEU, 0.6)))
+             n=10, k=0.66, creux=0.014, tombe=0.036, barre=(mix(ARDOISE, BLEU, 0.75), mix(TAUPE, OMBRE, 0.2)))
     return segs
 
 
 def ailes():
-    ton = lambda a, b, q: (lambda t, i: mix(a, b, q + 0.30 * (i % 2)))
+    ton = lambda a, b, q: (lambda t, i: mix(a, b, q + 0.12 * (i % 2)))
     bleu = lambda q: (lambda t, i: mix(ARDOISE, BLEU, q + 0.35 * (i % 2)))
     return aile(
         [(0.040, 0.026, 0.356, 0.018), AILE + (0.026,), (0.098, 0.018, 0.378, 0.027), (0.140, 0.010, 0.394, 0.024), (0.180, 0.030, 0.424, 0.022), MAIN + (0.023,), (0.232, 0.050, 0.444, 0.010)],
         [(0.194, 0.048, 0.438, 0.015), MAIN + (0.024,), (0.296, 0.022, 0.378, 0.018), (0.350, -0.004, 0.306, 0.011), (0.408, -0.040, 0.222, 0.001)],
         [(0.084, -0.098, 0.206), (0.135, -0.103, 0.194), (0.182, -0.105, 0.192), (0.222, -0.102, 0.200)],
         [(0.246, -0.102, 0.206), (0.278, -0.112, 0.184), (0.312, -0.120, 0.162), (0.348, -0.126, 0.142), (0.386, -0.128, 0.125), (0.424, -0.124, 0.114), (0.460, -0.112, 0.112), (0.488, -0.094, 0.122), (0.500, -0.072, 0.146)],
-        (0.050, 0.046, 0.050),
-        dict(sec=ton(BRUN, SOMBRE, 0.2), pri=ton(BRUN, SOMBRE, 0.5), dessus=bleu(0.15), barre=(mix(TAUPE, OMBRE, 0.15), mix(ARDOISE, BLEU, 0.75)),
+        (0.054, 0.056, 0.050),
+        dict(sec=ton(BRUN, TAUPE, 0.05), pri=ton(BRUN, SOMBRE, 0.05), dessus=bleu(0.15), barre=(mix(TAUPE, OMBRE, 0.15), mix(ARDOISE, BLEU, 0.75)),
              peau=lambda t, j, p: mix(ARDOISE, BLEU, 0.75) if j in (0, 1, 2, 7) else mix(OMBRE, BRUN, 0.4)),
         [(0.60, 0.46, ton(BRUN, TAUPE, 0.2), ton(BRUN, TAUPE, 0.4), 1), (0.42, 0.31, ton(OMBRE, BRUN, 0.3), ton(OMBRE, BRUN, 0.2), 1), (0.25, 0.18, ton(OMBRE, TAUPE, 0.2), ton(TAUPE, OMBRE, 0.2), 1),
          (0.60, 0.48, bleu(0.05), bleu(0.0), -1), (0.41, 0.33, bleu(0.30), bleu(0.25), -1), (0.23, 0.19, bleu(0.55), bleu(0.50), -1)],
-        [(0.240, -0.102, 0.214), (0.268, -0.106, 0.212), (0.296, -0.106, 0.220)], k=0.62, profil=FAUX, alule=((0.262, 0.040, 0.424), (0.372, -0.012, 0.300), mix(ARDOISE, SOMBRE, 0.5)))
+        [(0.240, -0.102, 0.214), (0.268, -0.106, 0.212), (0.296, -0.106, 0.220)], k=0.62, profil=FAUX, profil_sec=LARGE, charniere=(5, 52), alule=((0.262, 0.040, 0.424), (0.372, -0.012, 0.300), mix(ARDOISE, SOMBRE, 0.5)))
 
 
 def dos():

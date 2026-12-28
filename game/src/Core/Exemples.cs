@@ -10,10 +10,12 @@ public static class Exemples
 {
     public static readonly string[] Noms =
     {
-        "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "gorille", "bison", "aigle", "corbeau", "vautour", "effraie", "faucon", "crocodile_dresse", "poney_dresse", "singe_dresse",
+        "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "gorille", "bison", "aigle", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "casoar", "pelican", "crocodile_dresse", "poney_dresse", "singe_dresse",
         "dos_voute", "gueule_basse", "cyclope", "pattes_ecartees", "cornu", "herisse", "loup_garou", "poney_loup", "gorille_dresse",
         "roussette", "toucan", "requin", "raie", "hippocampe", "orque", "tortue",
         "coureur", "poulpe",
+        "loup+milieu:loup", "crocodile+milieu:crocodile", "centaure",   // six pattes, puis quatre et deux bras
+        "murene", "blinde", "veilleur",
     };
 
     /// <summary>Un mélange dit en une ligne : « cerf+tete:bison+pattes:lion ». « tete » emmène gueule, yeux, oreilles et cornes ;
@@ -23,20 +25,28 @@ public static class Exemples
         var mots = dit.Split('+'); var b = CreatureBlueprint.Pure(mots[0]); b.Name = dit;
         foreach (var m in mots.Skip(1))
         {
+            if (m.StartsWith("dos=")) { b.Spine = m[4..].Split('_').Select(x => x.ToFloat()).ToArray(); continue; }   // « dos=0_6_28_26 » : redresse le corps
+            // « queue@1.6^-35_0_0 » oriente aussi la pièce : tangage, lacet, roulis en degrés.
             // « tete@2.5 » gonfle la pièce en place ; « tete@2.5:corbeau » la remplace et la gonfle.
-            string gauche = m.Split(':')[0], quoi = gauche.Split('@')[0]; float taille = gauche.Contains('@') ? gauche.Split('@')[1].ToFloat() : 1f;
+            string gauche = m.Split(':')[0], angles = gauche.Contains('^') ? gauche.Split('^')[1] : null; gauche = gauche.Split('^')[0]; string quoi = gauche.Split('@')[0]; float taille = gauche.Contains('@') ? gauche.Split('@')[1].ToFloat() : 1f;
             void Gonfle(string slot) { if (b.Parts.TryGetValue(slot, out var x)) x.Scale = Mathf.Clamp(x.Scale * taille, PartRegistry.Get(x.Id).MinScale, PartRegistry.Get(x.Id).MaxScale); }
-            if (!m.Contains(':')) { foreach (var x in quoi == "pattes" ? new[] { Slots.Avant, Slots.Arriere } : new[] { quoi }) Gonfle(x); continue; }
+            void Tourne(string slot) { if (angles != null && b.Parts.TryGetValue(slot, out var x)) { var a = angles.Split('_'); x.Rot = new Vector3(a[0].ToFloat(), a.Length > 1 ? a[1].ToFloat() : 0, a.Length > 2 ? a[2].ToFloat() : 0); } }
+            if (!m.Contains(':')) { foreach (var x in quoi == "pattes" ? new[] { Slots.Avant, Slots.Arriere } : new[] { quoi }) { Gonfle(x); Tourne(x); } continue; }
             string animal = m.Split(':')[1]; var q = CreatureBlueprint.Pure(animal);
             string[] slots = quoi switch
             {
                 "tete" => new[] { Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Oreilles }, "avant" => new[] { Slots.Avant, Slots.PiedAvant },
                 "arriere" => new[] { Slots.Arriere, Slots.PiedArriere }, "pattes" => new[] { Slots.Avant, Slots.PiedAvant, Slots.Arriere, Slots.PiedArriere }, _ => new[] { quoi },
             };
+            if (quoi == Slots.Milieu)   // « loup+milieu:ours » : ses pattes arrière, et leurs pieds, en plus au milieu
+            {
+                foreach (var (k, s) in new[] { (Slots.Milieu, Slots.Arriere), (Slots.PiedMilieu, Slots.PiedArriere) }) if (q.Parts.TryGetValue(s, out var p)) b.Parts[k] = p.Clone();
+                continue;
+            }
             bool Vise(string k) => slots.Contains(Slots.Base(k));   // cornes et yeux de plus suivent la tête
             foreach (var k in b.Parts.Keys.Where(Vise).ToList()) b.Parts.Remove(k);
             foreach (var (k, e) in q.Parts) if (Vise(k)) b.Parts[k] = e;
-            foreach (var x in quoi == "pattes" ? new[] { Slots.Avant, Slots.Arriere } : new[] { slots[0] }) Gonfle(x);
+            foreach (var x in quoi == "pattes" ? new[] { Slots.Avant, Slots.Arriere } : new[] { slots[0] }) { Gonfle(x); Tourne(x); }
         }
         return b;
     }
@@ -131,6 +141,12 @@ public static class Exemples
                 foreach (var s in new[] { Slots.Cou, Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Oreilles, Slots.Queue, Slots.Avant, Slots.PiedAvant }) Put(s, "loup_" + s);
                 b.Skin = "naturelle";
                 break;
+            case "centaure":   // corps de poney relevé devant, bras de chimpanzé, pattes avant de poney au milieu
+                b = CreatureBlueprint.Pure("poney");
+                b.Spine = new[] { 0f, 6f, 28f, 26f };
+                Put(Slots.Avant, "chimpanze_avant", false); Put(Slots.PiedAvant, "chimpanze_pied_avant");
+                Put(Slots.Milieu, "poney_avant"); Put(Slots.PiedMilieu, "poney_pied_avant");
+                break;
             case "image07":   // la chimère de l'image de référence 07
                 b = CreatureBlueprint.Pure("dromadaire");
                 foreach (var s in new[] { Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Queue }) Put(s, "crocodile_" + s);
@@ -138,7 +154,7 @@ public static class Exemples
                 foreach (var s in new[] { Slots.Avant, Slots.Arriere, Slots.PiedAvant, Slots.PiedArriere }) Put(s, "poney_" + s);
                 b.Skin = "cuir"; b.Hue = 0.11f; b.Saturation = 0.24f; b.Value = 0.42f;
                 break;
-            // « hasard7 », ou « mix-corps-tête-avant-arrière-queue » : mélange direct d'espèces.
+            // « hasard7 », ou « mix-corps-tête-avant-arrière-queue[-milieu] » : mélange direct d'espèces.
             case var h when h.StartsWith("hasard") && int.TryParse(h[6..], out int graine): return Hasard(graine);
             case var x when x.StartsWith("extreme") && int.TryParse(x[7..], out int numero): return Extreme(numero);
             case var m when m.StartsWith("mix-"):
@@ -147,6 +163,7 @@ public static class Exemples
                 foreach (var s in new[] { Slots.Cou, Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Oreilles }) { b.Parts.Remove(s); if (PartRegistry.Get($"{e[2]}_{s}") != null) Put(s, $"{e[2]}_{s}"); }
                 foreach (var (s, k) in new[] { (Slots.Avant, 3), (Slots.PiedAvant, 3), (Slots.Arriere, 4), (Slots.PiedArriere, 4), (Slots.Queue, 5) })
                 { b.Parts.Remove(s); if (PartRegistry.Get($"{e[k]}_{s}") != null) Put(s, $"{e[k]}_{s}"); }
+                if (e.Length > 6) { Put(Slots.Milieu, e[6] + "_arriere"); Put(Slots.PiedMilieu, e[6] + "_pied_arriere"); }
                 break;
             default: b = CreatureBlueprint.Pure(nom); break;
         }
@@ -164,6 +181,7 @@ public static class Exemples
         b.Parts.Clear();
         foreach (var slot in Slots.All)
         {
+            if (slot is Slots.Milieu or Slots.PiedMilieu) continue;   // ne tire rien : les graines gardent leur bête
             var id = $"{especes[r.Next(4)]}_{slot}";
             var def = PartRegistry.Get(id);
             if (def == null) continue;
@@ -220,13 +238,19 @@ public static class Exemples
             if (b.Def(s) is not { Nageoire: false, Tentacule: false } patte) continue;
             Met(Slots.FootOf(s), r.Next(2) == 0 && CreatureBlueprint.NaturalFoot(patte) is { } sien ? sien : Tire(Slots.FootOf(s)));
         }
+        // Une sur six, si le corps s'y prête, a une troisième paire au milieu.
+        if (r.Next(6) == 0 && PartRegistry.OuvreMilieu(b.Def(Slots.Corps)))
+        {
+            Met(Slots.Milieu, Tire(r.Next(2) == 0 ? Slots.Avant : Slots.Arriere, d => d.Accepts(Slots.Milieu) && !d.Atrophie));
+            if (b.Def(Slots.Milieu) is { Nageoire: false, Tentacule: false } patte) Met(Slots.PiedMilieu, CreatureBlueprint.NaturalFoot(patte));
+        }
         b.Name = $"extreme{graine}";
         return b;
     }
 
     /// <summary>Une bête en une ligne : l'espèce et la taille de ses pièces principales.</summary>
-    public static string Decrit(CreatureBlueprint b) => string.Join(", ", new[] { Slots.Corps, Slots.Cou, Slots.Tete, Slots.Bouche, Slots.Avant, Slots.PiedAvant, Slots.Arriere, Slots.PiedArriere, Slots.Queue }
-        .Select(s => b.Def(s) is { } d ? $"{s} {d.Animal} {b.ScaleOf(s) * 100:0} %{(Slots.IsLeg(s) && !b.IsGrounded(s) ? " porté" : "")}" : $"sans {s}"));
+    public static string Decrit(CreatureBlueprint b) => string.Join(", ", new[] { Slots.Corps, Slots.Cou, Slots.Tete, Slots.Bouche, Slots.Avant, Slots.PiedAvant, Slots.Milieu, Slots.Arriere, Slots.PiedArriere, Slots.Queue }
+        .Where(s => s != Slots.Milieu || b.Parts.ContainsKey(s)).Select(s => b.Def(s) is { } d ? $"{s} {d.Animal} {b.ScaleOf(s) * 100:0} %{(Slots.IsLeg(s) && !b.IsGrounded(s) ? " porté" : "")}" : $"sans {s}"));
 
     public static bool Existe(string nom) => Array.IndexOf(Noms, nom) >= 0;
 }

@@ -159,6 +159,7 @@ public partial class Coureur : Node3D
         {
             float bout = museau;
             if (w.Attack == AttackKind.Griffes) foreach (var a in Bete.Arms) bout = Mathf.Max(bout, Bete.ToLocal(a.Tip.GlobalPosition).Z);
+            if (w.Attack == AttackKind.Patte) foreach (var l in Bete.Legs) bout = Mathf.Max(bout, _mur + Bete.ToLocal(l.Tip.GlobalPosition).Z - w.Feet.Min(f => Bete.ToLocal(f.target).Z));   // du pied d'appui à celui qui frappe
             r.Allonge = Mathf.Max(r.Allonge, bout - _mur);
         }
         if (_tFixe > 5f) Fini = true;

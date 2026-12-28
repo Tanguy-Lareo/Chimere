@@ -32,7 +32,7 @@ public partial class ProceduralWalker
     /// <summary>Le joueur a poussé les tailles : un membre bien plus gros ou plus petit que le corps, ou que nature.</summary>
     static bool Poussees(CreatureBlueprint b)
     {
-        var t = new[] { Slots.Corps, Slots.Avant, Slots.Arriere }.Where(b.Parts.ContainsKey).Select(b.ScaleOf).DefaultIfEmpty(1f).ToList();
+        var t = new[] { Slots.Corps, Slots.Avant, Slots.Milieu, Slots.Arriere }.Where(b.Parts.ContainsKey).Select(b.ScaleOf).DefaultIfEmpty(1f).ToList();
         return t.Max() > 1.3f * t.Min() || t.Max() > 1.3f || t.Min() < 0.7f;
     }
 
@@ -41,7 +41,7 @@ public partial class ProceduralWalker
     {
         string corps = c.Blueprint.Def(Slots.Corps)?.Animal;
         bool Manque(string slot) => !c.Blueprint.Parts.ContainsKey(slot) && PartRegistry.All.Any(d => d.Animal == corps && d.AcceptedAnchors.FirstOrDefault() == slot);
-        return Poussees(c.Blueprint) || Manque(Slots.Avant) || Manque(Slots.Arriere) || c.Legs.Any(l => c.Blueprint.Def(l.Front ? Slots.Avant : Slots.Arriere)?.Animal != corps);
+        return Poussees(c.Blueprint) || Manque(Slots.Avant) || Manque(Slots.Arriere) || c.Legs.Any(l => c.Blueprint.Def(Slots.Membres[l.Rang])?.Animal != corps);
     }
 
     static float Descente(LegRig leg) => Mathf.Max(-leg.RestReach.Y, 0.3f * (leg.Knee.Length() + leg.Ankle.Length())) * leg.Scale * 0.985f;
@@ -59,7 +59,7 @@ public partial class ProceduralWalker
         if (v.Count == 0) return false;
         foreach (var l in c.Legs) { l.Scale = Mathf.Abs(PartValidator.RelativeTransform(l.Root, c.BodyPivot).Basis.Scale.Y); l.RestDrop = Descente(l); }
         Vector3 Hanche(LegRig l) => PartValidator.RelativeTransform(l.Root, c.BodyPivot) * l.Upper.Position;
-        var paires = c.Legs.GroupBy(l => l.Front).Select(g => g.ToList()).ToList(); bool bouge = false, extreme = Depareillee(c);
+        var paires = c.Legs.Where(l => !l.Mediane).GroupBy(l => l.Front).Select(g => g.ToList()).ToList(); bool bouge = false, extreme = Depareillee(c);
         float zMin = v.Min(p => p.Z), zMax = v.Max(p => p.Z), pas = 0.09f * (zMax - zMin);
         float Dessous(float z) => v.Where(p => Mathf.Abs(p.Z - z) < pas).Select(p => p.Y).DefaultIfEmpty(float.MaxValue).Min();
         float Large(float z, float y, float e) => v.Where(p => Mathf.Abs(p.Z - z) < pas && Mathf.Abs(p.Y - y) < e).Select(p => Mathf.Abs(p.X)).DefaultIfEmpty(0f).Max();
@@ -67,7 +67,7 @@ public partial class ProceduralWalker
         {
             var av = paires.FirstOrDefault(p => p[0].Front); var ar = paires.FirstOrDefault(p => !p[0].Front);
             float tang = av != null && ar != null ? Tangage(Hanche(av[0]), Hanche(ar[0]), av[0].RestDrop, ar[0].RestDrop, extreme) : 0f, cos = Mathf.Cos(tang), sin = Mathf.Sin(tang);
-            float haut = Mathf.Clamp(0.22f * c.Legs.Min(l => l.RestDrop), 0.045f, 0.12f) - v.Min(p => p.Y * cos - p.Z * sin); bool encore = false;
+            float haut = Mathf.Clamp(0.22f * paires.SelectMany(p => p).Min(l => l.RestDrop), 0.045f, 0.12f) - v.Min(p => p.Y * cos - p.Z * sin); bool encore = false;
             foreach (var p in paires)
             {
                 if (p[0].Souple) continue;
@@ -96,7 +96,7 @@ public partial class ProceduralWalker
 
     void PrepareExtremes()
     {
-        _libre = _demesure || Depareillee(_c); _jeu = 0f; _presse = false;
+        _libre = _c.Legs.Count > 0 && (_demesure || Depareillee(_c)); _jeu = 0f; _presse = false;
         foreach (var l in _c.Legs) l.Pli = null;
         foreach (var l in _c.Legs) l.Etire = 1f;
     }
@@ -201,7 +201,7 @@ public partial class ProceduralWalker
         : Mathf.Clamp(Mathf.Sqrt(1.1f / Mathf.Max(0.1f, PartValidator.RelativeTransform(_c.Head, _c.BodyPivot).Origin.DistanceTo(_hips))), 0.6f, 1f);
 
     /// <summary>Longueur de l'élan quand elle attaque : celle des pattes, mais telles qu'elles se tiennent, ouvertes ou pliées.</summary>
-    float Elan() => !_libre || _feet.Count == 0 ? Mathf.Max(_legLen, 0.32f * _c.Living.BackLength)
+    float Elan() => !_libre || _feet.Count == 0 ? Mathf.Max(_serpent ? 0.45f * _fileL : _legLen, 0.32f * _c.Living.BackLength)
         : Mathf.Max(0.28f, Mathf.Min(Mathf.Max(_legLen, 0.32f * _c.Living.BackLength), 0.75f * _feet.Average(f => RestHip(f.Leg))));
 
     /// <summary>Sur deux pattes, au pas, on ne lève pas un pied tant que l'autre n'est pas presque posé.</summary>
@@ -283,7 +283,7 @@ public partial class ProceduralWalker
     internal static void Ecarquille(Creature c)
     {
         if (!Depareillee(c)) return;
-        var paires = c.Legs.Concat(c.Arms).Where(l => !l.Souple).GroupBy(l => l.Front).Select(g => g.ToList()).ToList();
+        var paires = c.Legs.Concat(c.Arms).Where(l => !l.Souple).GroupBy(l => l.Rang).OrderBy(g => g.Key).Select(g => g.ToList()).ToList();
         Aabb Boite(Node3D n) { Aabb? b = null; foreach (var p in SeamFuser.OwnMeshes(n).SelectMany(m => { var t = PartValidator.RelativeTransform(m, c.BodyPivot); return m.Mesh.GetFaces().Select(v => t * v); })) b = b?.Expand(p) ?? new Aabb(p, Vector3.Zero); return b ?? new Aabb(); }
         Aabb Bas(LegRig l) { var b = Boite(l.Lower); foreach (var pied in l.Foot.GetChildren().OfType<Node3D>().Where(n => n.HasMeta("part_id"))) b = b.Merge(Boite(pied)); return b; }
         void Tourne(List<LegRig> p, Vector3 axe, float a) { foreach (var l in p) l.Upper.Basis = new Basis(axe, a) * l.Upper.Basis; }
@@ -293,9 +293,13 @@ public partial class ProceduralWalker
             if (p.FirstOrDefault(l => l.Left) is not { } g || p.Count < 2) continue;
             for (int i = 0; i < 9 && Bas(g).Position.X < 0.015f; i++) Tourne(p, Vector3.Back, pas);
         }
-        if (paires.Count < 2) return;
-        var av = paires.First(p => p[0].Front); var ar = paires.First(p => !p[0].Front);
-        for (int i = 0; i < 6 && Bas(av[0]).Grow(0.01f).Intersects(Bas(ar[0])); i++) { Tourne(av, Vector3.Right, -pas); Tourne(ar, Vector3.Right, pas); }
+        // Et l'une derrière l'autre : l'avant s'ouvre vers l'avant, l'arrière vers l'arrière, le milieu ne bouge pas.
+        foreach (var (av, ar) in paires.Zip(paires.Skip(1)))
+            for (int i = 0; i < 6 && Bas(av[0]).Grow(0.01f).Intersects(Bas(ar[0])); i++)
+            {
+                if (av[0].Rang == 0) Tourne(av, Vector3.Right, -pas);
+                if (ar[0].Rang == 2) Tourne(ar, Vector3.Right, pas);
+            }
     }
 
     float _couMax = 1.75f;   // jusqu'où l'encolure plonge sans que la gueule entre dans le poitrail

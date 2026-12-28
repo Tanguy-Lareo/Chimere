@@ -22,9 +22,9 @@ public partial class DevShot : Node3D
     bool _turn, _noBlend;
     string[] _vues = { "trois", "profil", "tete" };
     float[] _pose, _cam3, _camT;  // mode modele : avance des pieds ; caméras « trois » et « tete » (azimut, élévation, y avant, z haut, hauteur cadrée)
-    float _vol = float.NaN;   // mode modele : en vol pour les vues « trois » et « tete », battement figé à cette phase
+    float _vol = float.NaN, _volTangage = -12f, _volRoulis;   // mode modele : en vol pour les vues « trois » et « tete », battement figé à cette phase ; degrés
     bool _plie;      // mode modele : ailes repliées, comme à terre
-    float _marche, _regard, _cadre = 1f;   // mode modele : vitesse (m/s) et cadrage plus large (> 1)
+    float _marche, _regard, _cadre = 1f, _gueule;   // mode modele : vitesse (m/s) et cadrage plus large (> 1)
     float _flotte;   // mode modele, marins : en pleine eau (ni sol, ni queue relevée), vues de contrôle élargies d'autant
     float[] _nageoires;   // mode modele : rotation des pièces « avant », en degrés
     readonly List<Creature> _creatures = new();
@@ -78,8 +78,9 @@ public partial class DevShot : Node3D
             if (a.StartsWith("--nageoires=")) _nageoires = a[12..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--tete=")) _camT = a[7..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--flotte=")) _flotte = a[9..].ToFloat();
-            if (a.StartsWith("--vol=")) _vol = a[6..].ToFloat();
+            if (a.StartsWith("--vol=")) { var v = a[6..].Split(',').Select(x => x.ToFloat()).ToArray(); _vol = v[0]; if (v.Length > 2) (_volTangage, _volRoulis) = (v[1], v[2]); }
             if (a == "--plie") _plie = true;
+            if (a.StartsWith("--gueule=")) _gueule = a[9..].ToFloat();   // degrés
             if (a.StartsWith("--regard=")) _regard = a[9..].ToFloat();   // degrés, + = vers la gauche de l'animal
             if (a.StartsWith("--marche=")) _marche = a[9..].ToFloat();
             if (a.StartsWith("--cadre=")) _cadre = a[8..].ToFloat();
@@ -169,7 +170,8 @@ public partial class DevShot : Node3D
             c.Walker.Regard = Mathf.DegToRad(_regard);
             if (bumpy) c.Walker.GroundProbe = p => Bumps(p.X, p.Z);
             // En pleine eau : ailes posées et nage, sinon figée dans sa forme modelée (un marin garde alors la queue de l'artwork).
-            if (_flotte > 0) { if (_nageoires != null) c.Walker.Swimming = true; else { c.Walker.Animated = false; if (c.Tentacules.Any()) { c.Walker.Swimming = true; c.Walker.ApplyRestPose(); } } }
+            if (_flotte > 0) { if (_nageoires != null) c.Walker.Swimming = true; else { c.Walker.Animated = false; if (c.Tentacules.Any() || c.QueueSouple) { c.Walker.Swimming = true; c.Walker.ApplyRestPose(); } } }
+            if (_gueule > 0) { c.SetJaw(_gueule / 28f); c.Living.Commit(); }
             _creatures.Add(c);
             _speeds.Add(_move ? c.WalkSpeed * _speedMul : _marche);
             GD.Print($"[{i}] {bps[i].Name} corps={bps[i].Def("corps")?.Id} h={c.StandHeight:0.00} équilibre={c.Balance:0.00}/{c.BalanceMargin:0.00} tangage={Mathf.RadToDeg(c.Walker.PosturePitch):0}° pattes={c.LegLength:0.00} bouche={c.MouthHeight:0.00} course={c.RunSpeed:0.0} poids={c.Stats.Weight:0}/{c.Stats.Portance:0}");
@@ -275,7 +277,7 @@ public partial class DevShot : Node3D
     {
         c.Walker.Airborne = c.Walker.Flying = vol; c.Walker.Flap = 1f; c.Walker.PhaseFigee = _vol;
         c.Position = c.Position with { Y = vol ? 6f : 0f };
-        c.RotationDegrees = new Vector3(vol ? -12f : 0f, 0, 0);   // les artworks montrent l'oiseau qui monte
+        c.RotationDegrees = vol ? new Vector3(_volTangage, 0, _volRoulis) : Vector3.Zero;   // les artworks montrent l'oiseau qui monte
         if (vol) c.Position += c.Basis.Z with { Y = 0 } * 9f * (float)GetProcessDeltaTime();   // sans vitesse, elle ferait du sur-place, dressée
         else c.Walker.RangeAiles();
     }

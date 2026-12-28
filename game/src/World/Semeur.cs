@@ -7,7 +7,7 @@ using Godot;
 namespace Chimere.World;
 
 /// <summary>Un modèle du catalogue : jusqu'à trois matières, un obstacle éventuel, des fruits.</summary>
-public class Modele
+public partial class Modele
 {
     public Facettes Bois, Feuilles, Lueur;
     public readonly List<Mesh> Mailles = new();
@@ -35,7 +35,7 @@ public partial class Catalogue
 
     int[] Ajoute(int n, Func<int, Modele> f)
     {
-        var r = new Modele[n]; Parallel.For(0, n, i => r[i] = f(i));
+        var r = new Modele[n]; Parallel.For(0, n, i => { bool avant = Facettes.Allege; Facettes.Allege = true; try { r[i] = f(i); } finally { Facettes.Allege = avant; } });
         Tous.AddRange(r); return Enumerable.Range(Tous.Count - n, n).ToArray();
     }
     static Modele De(ModelePlante p, float portee = 270f) => new() { Bois = p.Bois, Feuilles = p.Feuilles, Lueur = p.Lueur, RayonTronc = p.RayonTronc, HauteurTronc = p.HauteurTronc, Fruits = p.Fruits, Portee = portee };
@@ -77,7 +77,7 @@ public partial class Catalogue
         Cranes = Ajoute(3, i => Dur(Modeles.Crane(20 + i), 90f));
         Coriaces = Ajoute(3, i => Dur(Modeles.PlanteCoriace(70 + i), 130f));
         // Variété des pays hostiles : feuilles presque noires, pointes rousses.
-        CoriacesSombres = Ajoute(3, i => { var f = Modeles.PlanteCoriace(170 + i); for (int k = 0; k < f.C.Count; k++) { float l = f.C[k].Luminance; f.C[k] = new Color(0.10f, 0.075f, 0.07f).Lerp(new Color(0.46f, 0.22f, 0.12f), Mathf.Clamp(l * 1.3f, 0, 1)) with { A = f.C[k].A }; } return Dur(f, 130f); });
+        CoriacesSombres = Ajoute(3, i => Dur(Modeles.PlanteCoriace(170 + i).Repeint(c => new Color(0.10f, 0.075f, 0.07f).Lerp(new Color(0.46f, 0.22f, 0.12f), Mathf.Clamp(c.Luminance * 1.3f, 0, 1)) with { A = c.A }), 130f));
 
         Fougeres = Ajoute(3, i => Vert(Modeles.Fougere(20 + i, new Color(0.26f, 0.46f, 0.15f)), 85f, false));
         GrandesFeuilles = Ajoute(3, i => Vert(Modeles.GrandesFeuilles(30 + i, new Color(0.27f, 0.50f, 0.16f)), 115f));
@@ -105,7 +105,7 @@ public partial class Catalogue
         Fulgurites = Ajoute(5, i => De(Modeles.Fulgurite(940 + i, 1.1f + i * 0.42f), 170f));
 
         // La flore prend la teinte de la planète ; roches, os et lueurs gardent la leur.
-        foreach (var m in Tous) foreach (var f in new[] { m.Bois, m.Feuilles }) if (f != null) for (int i = 0; i < f.C.Count; i++) f.C[i] = p.Flore(f.C[i]);
+        foreach (var m in Tous) foreach (var f in new[] { m.Bois, m.Feuilles }) f?.Repeint(p.Flore);
 
         var tige = matHerbe(70f, 0.07f);
         Fleurs = Ajoute(3, i => Brin(Modeles.Fleurs(60 + i, 0.40f, 6, false), tige, 70f));
@@ -118,11 +118,13 @@ public partial class Catalogue
         Roseaux = Ajoute(3, i => Brin(Modeles.Roseaux(230 + i), ros, 110f));
 
         Marins(p);
-        // Les maillages se créent sur le fil principal.
+        foreach (var ids in new[] { Herbe, HerbeLoin, HerbeHaute, Roseaux, HerbeMarine, HerbeMarineLoin }) foreach (int i in ids) Tous[i].Tapis = true;
+        // Les maillages se créent sur le fil principal ; les formes de loin, à la première rencontre.
         foreach (var m in Tous)
         {
             void M(Facettes f, Material mat) { if (f is { V.Count: > 0 }) m.Mailles.Add(f.Maillage(mat)); }
             M(m.Bois, m.Matiere ?? solide); M(m.Feuilles, feuillage); M(m.Lueur, m.Eclat ?? lueur);
+            m.Prepare(m.Matiere ?? solide, feuillage, m.Eclat ?? lueur);
         }
         Fruit = Modeles.Fruit(3).Maillage(solide);
     }
@@ -171,7 +173,7 @@ public class Champs
             Mer[k] = pl.Mer(d); Sentier[k] = pl.Sentier(d); Alt[k] = P[k].Length() - pl.Rayon;
             var u = P[Mathf.Min(i + 1, L - 1) * L + j] - P[Mathf.Max(i - 1, 0) * L + j]; var v = P[i * L + Mathf.Min(j + 1, L - 1)] - P[i * L + Mathf.Max(j - 1, 0)];
             var n = u.Cross(v).Normalized(); if (n.Dot(d) < 0) n = -n;
-            N[k] = n; Aplomb[k] = n.Dot(d);
+            N[k] = n; Aplomb[k] = n.Dot(d); Alt[k] = pl.Merveilles.Vue(d, Alt[k]);
         }
     }
     public ReadOnlySpan<float> Poids(int k) => W.AsSpan(k * Biomes.Nb, Biomes.Nb);
@@ -181,11 +183,13 @@ public class Champs
 public partial class Semeur
 {
     readonly Planete _p; readonly Catalogue _c; readonly int _f, _a, _b;
-    Random _r; Champs _ch; Semences _s;
+    Random _r; Champs _ch; Semences _s; bool _merveille;
 
     Semeur(Planete p, Catalogue c, int f, int a, int b) { _p = p; _c = c; _f = f; _a = a; _b = b; }
 
     float A(float a, float b) => a + (float)_r.NextDouble() * (b - a);
+    /// <summary>Case du dernier point tiré, sur seize : les herbes y changent de forme ensemble.</summary>
+    int _case;
     int Un(int[] m) => m[_r.Next(m.Length)];
 
     /// <summary>Tire un point dans la parcelle (ou un quart) ; rend le sommet le plus proche, où lire les champs.</summary>
@@ -193,6 +197,7 @@ public partial class Semeur
     {
         float u = A(0, 1), v = A(0, 1);
         if (quart >= 0) { u = (u + quart % 2) / 2; v = (v + quart / 2) / 2; }
+        _case = (int)Mathf.Min(u * 4, 3) + 4 * (int)Mathf.Min(v * 4, 3);
         k = Mathf.RoundToInt(u * Planete.C) * Champs.L + Mathf.RoundToInt(v * Planete.C);
         return _p.Direction(_f, (_a + u) / _p.NP * 2 - 1, (_b + v) / _p.NP * 2 - 1);
     }
@@ -203,6 +208,7 @@ public partial class Semeur
     bool Libre(Vector3 p, float r)
     {
         if (_dangers && _p.Danger(p.Normalized()) < 1.2f + r * 0.35f) return false;
+        if (_merveille) { if (!_p.Merveilles.Libre(p, r)) return false; p = Sol(p.Normalized()); }
         foreach (var (q, s) in _s.Occupe) if (q.DistanceSquaredTo(p) < (r + s) * (r + s)) return false;
         return true;
     }
@@ -226,7 +232,8 @@ public partial class Semeur
         _s = new Semences { Centre = _p.Centre(_f, _a, _b) * _p.Rayon };
         _dangers = _p.Danger(_p.Centre(_f, _a, _b), 60f);
         // Les lieux et le point de départ restent dégagés.
-        foreach (var l in _p.Lieux) if (l.Dir.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 75f + l.Emprise) _s.Occupe.Add((l.Dir * (_p.Rayon + l.Altitude), l.Emprise));
+        _merveille = _p.Merveilles.Pres(_s.Centre / _p.Rayon, 50f);
+        foreach (var l in _p.Lieux) if (l.Merveille == null && l.Dir.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 75f + l.Emprise) _s.Occupe.Add((l.Dir * (_p.Rayon + l.Altitude), l.Emprise));
         if (_p.Depart.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 80f) _s.Occupe.Add((_p.Sol(_p.Depart), 3.4f));
         return _s;
     }
@@ -273,13 +280,14 @@ public partial class Semeur
     }
 
     /// <summary>Grand relief isolé, s'il y a de la place et du plat.</summary>
+    // Sur une pente raide, le relief laisserait derrière lui un creux d’où une bête ne sort plus : terrain presque plat seulement.
     void Relief(float chance, int[] m, Func<int, bool> ici, float enfonce)
     {
         if (A(0, 1) > chance) return;
         for (int e = 0; e < 5; e++)
         {
             var d = Point(out int k); int q = Un(m); float r = _c.Tous[q].RayonTronc;
-            if (!ici(k) || _ch.Sentier[k] < r * 1.6f + 2f || _ch.Aplomb[k] < 0.80f || !Libre(Sol(d), r * 1.3f)) continue;
+            if (!ici(k) || _ch.Sentier[k] < r * 1.6f + 2f || _ch.Aplomb[k] < 0.92f || !Libre(Sol(d), r * 1.3f)) continue;
             var o = Assise(d, r * 0.9f) - d * enfonce; var t = new Transform3D(Tourne(d, A(0, Mathf.Tau)), o);
             _s.Ajoute(q, t, Colors.White); _s.Obstacles.Add((q, t)); _s.Occupe.Add((o, r * 1.25f));
             return;
@@ -358,7 +366,7 @@ public partial class Semeur
         {
             var d = Point(out int k); var w = _ch.Poids(k);
             if (A(0, 1) > w[1] * 0.9f + w[4] * 0.35f + w[8] * 0.4f + w[3] * 0.12f + w[6] * 0.12f + w[(int)Zone.Soufre] * 0.4f + w[(int)Zone.Foudre] * 0.3f + w[(int)Zone.Cristal] * 0.2f) continue;
-            float h = Mathf.Lerp(A(6, 11), A(7, 13), w[1]); _s.Brumes.Add((d * (_p.Rayon + Mathf.Max(_ch.Alt[k], 0) + h * 0.28f), A(38, 68), h));
+            float h = Mathf.Lerp(A(6, 11), A(7, 13), w[1]); _s.Brumes.Add((d * (_p.Rayon + Mathf.Max(_merveille ? _p.Altitude(d) : _ch.Alt[k], 0) + h * 0.28f), A(38, 68), h));
         }
         if (_s.Lianes.V.Count == 0) _s.Lianes = null;
         return _s;
@@ -455,8 +463,9 @@ public partial class Semeur
             var p = d * _p.Rayon;
             float amas = Bruit.Perlin(p / 7f, 301) * 0.5f + 0.5f, large = Bruit.Fbm(p / 26f, 2, 303) * 0.5f + 0.5f, dens, s;
             float piste = type == 3 ? 1f : Bruit.Lisse(1.2f, 2.6f, _ch.Sentier[k]);
-            h = _p.Altitude(d);
-            float greve = Bruit.Lisse(1.0f, 1.9f, h + 1.6f * Bruit.Lisse(0.04f, 0f, _ch.Mer[k])) * Bruit.Lisse(34f, 26f, h);
+            h = _p.Altitude(d); if (_merveille && !_p.Merveilles.Herbe(d, h)) continue;
+            float vue = _merveille ? _p.Merveilles.Vue(d, h) : h;
+            float greve = Bruit.Lisse(1.0f, 1.9f, h + 1.6f * Bruit.Lisse(0.04f, 0f, _ch.Mer[k])) * Bruit.Lisse(34f, 26f, vue);
             if (type == 3) { dens = Bruit.Lisse(-0.8f, -0.25f, h) * Bruit.Lisse(0.42f, 0.1f, h) * (w[1] + w[0] * 0.8f + w[3] * 0.8f + w[4] * 0.45f) * Bruit.Lisse(0.42f, 0.66f, amas) * 1.3f; s = Mathf.Lerp(0.6f, 1.15f, s0); }
             else if (h < 0.1f) continue;
             else if (type == 2) { dens = dense * Bruit.Lisse(0.55f, 0.8f, amas) * greve * piste; s = Mathf.Lerp(0.55f, 1.15f, s0); }
@@ -470,7 +479,7 @@ public partial class Semeur
             if (type == 2) col = col.Lerp(Biomes.Fond(w, b => b.Herbe2), 0.5f);
             if (type == 3) col = new Color(0.40f, 0.46f, 0.20f).Lerp(new Color(0.27f, 0.245f, 0.165f), w[1]);
             col = _p.Flore(col) * t; col.A = (float)_r.NextDouble();
-            _s.Ajoute(modele, new Transform3D(Tourne(d, tour) * Basis.FromScale(new Vector3(s, s * ey, s)), o), col, quart);
+            _s.Ajoute(modele, new Transform3D(Tourne(d, tour) * Basis.FromScale(new Vector3(s, s * ey, s)), o), col, _case);
         }
     }
 

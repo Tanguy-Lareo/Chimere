@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/serpentaire/serpentaire_cou.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "serpentaire_cou"
+DisplayName = "Cou de serpentaire"
+Animal = "serpentaire"
+Type = 1
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("cou")
+MinScale = 0.4
+MaxScale = 2.5
+Weight = 0.8
+Stats = {"portee": 2.0}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray()
+Posture = 0

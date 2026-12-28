@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/murene/murene_tete.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "murene_tete"
+DisplayName = "Tête de murène"
+Animal = "murene"
+Type = 2
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("tete", "cou")
+MinScale = 0.4
+MaxScale = 3.0
+Weight = 6.0
+Stats = {"resistance": 2.0, "portee": 1.5}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray()
+Posture = 0

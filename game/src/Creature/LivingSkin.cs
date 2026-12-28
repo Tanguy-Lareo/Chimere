@@ -16,7 +16,7 @@ namespace Chimere.Creatures;
 /// Les nœuds des pièces restent en place (cinématique inverse, sélection et poses du builder) ; leurs maillages
 /// ne sont simplement plus dessinés. « Repos » désigne la pose d'assemblage, dans l'espace créature.
 /// </summary>
-public class LivingSkin
+public partial class LivingSkin
 {
     const int Spine = 4, NeckBones = 3;
 
@@ -146,10 +146,12 @@ public class LivingSkin
                 var j = head.Up; j.Fore = Rel(c.Head).Basis.Z.Normalized();
                 j.F1 = (Rel(c.Jaw).Origin - at).Dot(j.Fore) + 0.1f * r; j.F0 = j.F1 - 0.6f * r;
             }
+            foreach (var v in c.Volets) if (v.Porte) Segment(v.Node);
             if (c.Parts.TryGetValue(Slots.Bouche, out var mouth)) _groups[mouth] = head;
             if (c.Jaw != null) Segment(c.Jaw);
         }
         if (c.Parts.TryGetValue(Slots.Dos, out var back)) _groups[back] = _body;
+        if (c.Wings.Count > 0) for (int i = 0; i < Spine; i++) _bones[b0 + i].Tendu = true;   // en vol, le tronc s'allonge en biais (Elan)
         foreach (var w in c.Wings)   // les ailes battent : un os chacune, et un second au poignet s'il est modelé
         {
             var bras = Segment(w.Node); _bones[^1].Tendu = true;
@@ -166,16 +168,24 @@ public class LivingSkin
                 if (flanc + bout < 1f) seul(x, p * (1f - flanc - bout), m);
             };
         }
+        // Une cuisse ou une queue gonflée n'emporte pas le ventre jusqu'aux autres membres : son emprise s'arrête à mi-chemin de leur racine.
+        var racines = c.Legs.Concat(c.Arms).Concat(c.Fins).Where(l => !l.Souple).Select(l => Rel(l.Upper).Origin).Concat(c.QueueSouple ? new Vector3[0] : c.TailSegments.Take(1).Select(t => Rel(t).Origin)).ToArray();
+        float Emprise(float rayon, Vector3 at, string slot)
+        {
+            float gonfle = c.Blueprint.ScaleOf(slot) / Mathf.Max(0.1f, c.Blueprint.ScaleOf(Slots.Corps)); if (gonfle <= 1f) return rayon;
+            float libre = racines.Select(o => o.DistanceTo(at)).Where(d => d > 0.01f).DefaultIfEmpty(9f).Min();
+            return Mathf.Min(rayon, Mathf.Max(rayon / gonfle, 0.38f * libre));
+        }
         foreach (var leg in c.Legs.Concat(c.Arms).Concat(c.Fins))
         {
-            if (leg.Souple) { foreach (var b in leg.Bras) Enfile(b); continue; }
+            if (leg.Souple) { foreach (var b in leg.Bras) Enfile(b.Chair, b.Os); continue; }
             Group u = Segment(leg.Upper), l = Segment(leg.Lower), f = Segment(leg.Foot);
             Vector3 hip = Rel(leg.Upper).Origin, knee = Rel(leg.Lower).Origin, ankle = Rel(leg.Foot).Origin;
             Vector3 d1 = (knee - hip).Normalized(), d2 = (ankle - knee).Normalized();
             float l1 = (knee - hip).Length();
             float r = Radius(leg.Upper, hip, d1, -0.1f * l1, 0.5f * l1);
             // Cuisse courte et large (varan) : elle glisse sous le flanc au lieu d'emporter la peau du ventre.
-            float rs = Mathf.Min(r, 0.65f * l1);
+            float rs = Emprise(Mathf.Min(r, 0.65f * l1), hip, leg.Front ? Slots.Avant : Slots.Arriere);
             // Nageoire : large et mince, son congé suit l'épaisseur ; mesuré sur la largeur, il mangerait toute la lame.
             bool nageoire = c.Fins.Contains(leg);
             Link(_body, u, hip, d1, nageoire ? 0.5f * Epaisseur(leg.Upper, hip, d1, -0.1f * l1, 0.5f * l1) : 0.6f * r, -0.15f * l1, 0.5f * l1, rs * 1.02f, rs * 1.45f);
@@ -184,14 +194,15 @@ public class LivingSkin
             Link(l, f, ankle, d2, 0.7f * ra, -0.8f * ra, 0.8f * ra);
         }
         Group prev = _body; Vector3 at0 = Vector3.Zero;
-        for (int i = 0; i < c.TailSegments.Count; i++)
+        if (c.QueueSouple) Enfile(c.TailSegments[0], c.TailSegments.ToArray(), c.Blueprint.Def(Slots.Queue)?.Animal == c.Blueprint.Def(Slots.Corps)?.Animal);
+        else for (int i = 0; i < c.TailSegments.Count; i++)
         {
             var seg = c.TailSegments[i];
             var g = Segment(seg);
             var at = Rel(seg).Origin;
             var dir = i + 1 < c.TailSegments.Count ? (Rel(c.TailSegments[i + 1]).Origin - at).Normalized() : i > 0 ? (at - at0).Normalized() : Vector3.Forward;
             float r = Radius(seg, at, dir, -0.05f, 0.12f);
-            if (i == 0) Link(prev, g, at, dir, 0.6f * r, -0.4f * r, 0.9f * r, r * 1.05f, r * 1.7f);
+            if (i == 0) { float e = Emprise(r, at, Slots.Queue); Link(prev, g, at, dir, 0.6f * r, -0.4f * r, 0.9f * r, e * 1.05f, e * 1.7f); }
             else Link(prev, g, at, dir, 0.7f * r, -1.1f * r, 1.1f * r);
             prev = g; at0 = at;
         }
@@ -208,7 +219,10 @@ public class LivingSkin
             if (g.Rigid && mix.N == 1) continue;
             _riders.Add(new Rider { Node = mount, Bind = bind, Host = host, HostBind = Rel(host), Mix = Enumerable.Range(0, mix.N).Select(i => (mix.I[i], mix.W[i])).ToArray() });
         }
-        if (!draw) return;
+        Pendent();
+        foreach (var v in c.Volets) Segment(v.Node);
+        foreach (var a in c.Antennes) Enfile(a.Chair, a.Os, libre: true);
+        if (!draw) { Assouplit(); return; }
         Reperes = new Gabarit(c, BackLength);
         if (peau != null && _peaux.TryGetValue(peau, out var deja)) { Partage(deja); return; }
         _cle = peau; _sauvage = differe; Lis();
@@ -220,10 +234,10 @@ public class LivingSkin
     public bool ACalculer => _lus != null;
 
     /// <summary>Peau déjà soudée d'une créature identique : la souder prend l'essentiel du temps d'assemblage.</summary>
-    record Peau(Mesh Maillage, Skin Os, (string key, bool hard)[] Surfaces, bool Soudee, Material Chair, ImageTexture Teinte, ImageTexture Enduit, bool Corne);
+    record Peau(Mesh Maillage, Skin Os, (string key, bool hard)[] Surfaces, bool Soudee, Material Chair, ImageTexture Teinte, ImageTexture Enduit, bool Corne, float Relief);
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Peau> _peaux = new();
     /// <summary>Oublie les peaux partagées (changement de monde).</summary>
-    public static void VidePeaux() => _peaux.Clear();
+    public static void VidePeaux() { _peaux.Clear(); Ailes.Vide(); }
 
     void Partage(Peau q)
     {
@@ -231,7 +245,7 @@ public class LivingSkin
         Surfaces.AddRange(q.Surfaces); Welded = q.Soudee; Montre(q.Maillage, q.Os);
         // Chaque bête garde sa propre matière : elle seule se mouille ou rougit.
         for (int i = 0; i < Surfaces.Count; i++) if (q.Maillage.SurfaceGetMaterial(i) == q.Chair) Mesh.SetSurfaceOverrideMaterial(i, _c.SkinMaterial);
-        (_teinte, _enduit) = (q.Teinte, q.Enduit); Enduit(q.Corne);
+        (_teinte, _enduit) = (q.Teinte, q.Enduit); Relief = q.Relief; Enduit(q.Corne);
     }
 
     // ------------------------------------------------------------------ peinture
@@ -293,6 +307,12 @@ public class LivingSkin
 
     /// <summary>Os de la peau par rapport au repos, tels qu'ils sont posés à cet instant.</summary>
     public Transform3D[] Pose() => _bones.Select(b => b.Now).ToArray();
+    /// <summary>Pièce qui porte un os de la peau, pour les contrôles.</summary>
+    public string PieceDe(int os)
+    {
+        for (Node n = _bones[os].Node; n != null && n != _c; n = n.GetParent()) if (n.HasMeta("part_id")) return _c.Parts.FirstOrDefault(p => p.Value == n).Key ?? "?";
+        return os < Spine ? Slots.Corps : Slots.Cou;
+    }
 
     static bool IsUnder(Node n, Node piece)
     {
@@ -309,11 +329,11 @@ public class LivingSkin
     }
 
     /// <summary>Bras souple : une file d'os sous un seul maillage. Chaque sommet suit les deux os les plus proches le long du bras, enroulements compris.</summary>
-    void Enfile(Tentacule t)
+    void Enfile(Node3D chair, Node3D[] os, bool memeBete = false, bool libre = false)
     {
-        int n = t.N, b0 = _bones.Count; const int Fin = 5;
-        var j = t.Os.Select(o => Rel(o).Origin).ToArray();
-        for (int i = 0; i < n; i++) _bones.Add(new Bone { Node = t.Os[i], BindInv = Rel(t.Os[i]).AffineInverse() });
+        int n = os.Length - 1, b0 = _bones.Count; const int Fin = 5;
+        var j = os.Select(o => Rel(o).Origin).ToArray();
+        for (int i = 0; i < n; i++) _bones.Add(new Bone { Node = os[i], BindInv = Rel(os[i]).AffineInverse() });
         var axe = new Vector3[n * Fin + 1];
         for (int i = 0; i < axe.Length; i++)
         {
@@ -331,9 +351,12 @@ public class LivingSkin
             return u;
         }
         var g = new Group { Base = (x, w, m) => Along(Ou(x) - 0.5f, n, b0, w, m) };
-        _groups[t.Chair] = g; foreach (var o in t.Os) _groups[o] = g;
-        var dir = (j[1] - j[0]).Normalized(); float r = Radius(t.Chair, j[0], dir, -0.05f, 0.08f);
-        Link(_body, g, j[0], dir, 0.6f * r, -0.4f * r, 0.9f * r, r * 1.05f, r * 1.7f);
+        _groups[chair] = g; foreach (var o in os) _groups[o] = g;
+        _files.Add((chair, g, b0, n));
+        if (libre) return;   // planté sur une pièce posée : rien à fondre
+        var dir = (j[1] - j[0]).Normalized(); float r = Radius(chair, j[0], dir, -0.05f, 0.08f);
+        if (memeBete) Link(_body, g, j[0], dir, 0.5f * r, -r, r);   // même corps qui continue : la section entière tourne, voile dorsale comprise
+        else Link(_body, g, j[0], dir, 0.6f * r, -0.4f * r, 0.9f * r, r * 1.05f, r * 1.7f);
     }
 
     static void Link(Group parent, Group child, Vector3 at, Vector3 axis, float soft, float lo, float hi, float r1 = float.MaxValue, float r2 = float.MaxValue)
@@ -454,14 +477,18 @@ public class LivingSkin
     record Lue(string Key, Group G, Material Mat, SoftNormals.Matter Kind, bool Posee, Vector3[] P, Color[] C);
     /// <summary>Surface calculée, prête à être confiée au moteur.</summary>
     record Tissu((string key, bool hard) Cle, Material Mat, Vector3[] P, Vector3[] N, Color[] C, Vector2[] U, Vector2[] U2, int[] OB, float[] OW, float[] OP, float[] OF);
-    List<Lue> _lus; List<Tissu> _tissus; readonly Dictionary<string, string> _animaux = new();
-    Vector3 _hinge, _fore; bool _gueule; readonly List<(Vector3 at, float r)> _orbites = new(); (Vector3 bas, Vector3 haut)? _col;
+    List<Lue> _lus; List<Tissu> _tissus; readonly Dictionary<string, string> _animaux = new(); readonly HashSet<string> _plumage = new();
+    Vector3 _hinge, _fore; bool _gueule; readonly List<(Vector3 at, float r)> _orbites = new(); (Vector3 bas, Vector3 haut)? _col; Carapace _carapace;
 
     /// <summary>Premier temps, sur le fil du jeu : lit les maillages et les repères des pièces.</summary>
     void Lis()
     {
-        _lus = new(); _animaux.Clear();
-        foreach (var (key, piece) in _c.Parts) _animaux[key] = PartRegistry.Get(piece.GetMeta("part_id", "").AsString())?.Animal ?? "";
+        _lus = new(); _animaux.Clear(); _plumage.Clear();
+        foreach (var (key, piece) in _c.Parts)
+        {
+            string animal = _animaux[key] = PartRegistry.Get(piece.GetMeta("part_id", "").AsString())?.Animal ?? "";
+            if (key is Slots.Corps or Slots.Cou or Slots.Tete && Ailes.Oiseau(animal)) _plumage.Add(key);
+        }
         foreach (var (key, piece) in _c.Parts)
             foreach (var m in SeamFuser.OwnMeshes(piece).ToList())
             {
@@ -480,13 +507,21 @@ public class LivingSkin
         if (!_c.Blueprint.Peinture.Vide) Reperes.Prepare(_c.Blueprint.Peinture);
         _gueule = _c.Jaw != null && _c.Head != null;
         _col = _c.Neck != null && _c.Head != null ? (Rel(_c.Neck).Origin, Rel(_c.Head).Origin) : null;
+        _carapace = null;
+        if (_c.Parts.TryGetValue(Slots.Dos, out var tuiles) && _c.Blueprint.Def(Slots.Dos)?.Category == "carapace"
+            && _c.Anchors.FirstOrDefault(a => a.Slot == Slots.Queue)?.Node is { } q && _c.Anchors.FirstOrDefault(a => a.Slot == Slots.Cou)?.Node is { } n)
+        {
+            float taille = _c.Blueprint.ScaleOf(Slots.Dos);
+            _carapace = new Carapace { Taille = taille, VersModele = Rel(tuiles).AffineInverse(), Queue = Rel(q).Origin, Cou = Rel(n).Origin,
+                Chez = _animaux.GetValueOrDefault(Slots.Dos) == _animaux.GetValueOrDefault(Slots.Corps) && (_c.Spine == null || _c.Spine.Straight) };
+        }
         // Tête coiffée sur un cou étranger : le congé, large, raserait la tourelle de ses yeux.
         if (_c.Neck != null && CreatureAssembler.Pendant(_c.Blueprint.Def(Slots.Tete)) > 0)
             foreach (var y in new[] { Slots.Yeux, Slots.Yeux + "_R" }) if (_c.Parts.TryGetValue(y, out var o) && _c.Head.IsAncestorOf(o)) _orbites.Add((Rel(o).Origin, 0.095f * Mathf.Abs(Rel(_c.Head).Basis.Scale.Y)));
         if (_gueule) { _hinge = Rel(_c.Jaw).Origin; _fore = Rel(_c.Head).Basis.Z.Normalized(); }
     }
 
-    List<SkinWelder.Shell> _volumes; List<(string key, Group g)> _maitres; List<Part> _parts, _meches; List<(Vector3[] p, int shell, int tri)> _union;
+    List<SkinWelder.Shell> _volumes; List<(string key, Group g)> _maitres; List<Part> _parts, _meches; List<List<(Vector3[] p, int shell, int tri)>> _unions;
 
     /// <summary>Deuxième temps : sépare les volumes de chair de ce qui est posé dessus. Calcul pur, possible sur un autre fil.</summary>
     public void Trie()
@@ -495,7 +530,7 @@ public class LivingSkin
         foreach (var (key, g, mat, kind, posee, p, c) in _lus)
         {
             var rest = new Part { Key = key, G = g, Mat = mat, Kind = kind, P = p, C = c };
-            if (kind >= SoftNormals.Matter.Poil) { tufts.Add(rest); continue; }
+            if (kind >= SoftNormals.Matter.Poil) { (rest.P, rest.C) = ((Vector3[])p.Clone(), (Color[])c.Clone()); tufts.Add(rest); continue; }   // copie : une seconde soudure repart du modèle
             if (kind != SoftNormals.Matter.Hard && !posee)
             {
                 // Les volumes de chair sont soudés ; mèches et écailles restent posées dessus.
@@ -519,21 +554,24 @@ public class LivingSkin
             }
             parts.Add(rest);
         }
+        Etage();
+        Vector3[] Corps() => shells.Where(s => owners[s.Tag].key == Slots.Corps).SelectMany(s => s.P).ToArray();
+        if (_carapace != null) foreach (var t in tufts) if (t.Key == Slots.Dos) _carapace.Pose(t.P, Corps(), shells.Where(s => owners[s.Tag].key is { } k && Slots.IsLeg(k.EndsWith("_R") ? k[..^2] : k)).SelectMany(s => s.P).Concat(tufts.Where(x => x.Key == Slots.Corps).SelectMany(x => x.P)).ToArray());
         // Collerette sur un corps qui n'est pas le sien : elle remonte et s'élargit pour ne pas y disparaître.
         if (_col is not { } col || _animaux.GetValueOrDefault(Slots.Corps) == _animaux.GetValueOrDefault(Slots.Cou)) return;
-        var corps = shells.Where(s => owners[s.Tag].key == Slots.Corps).SelectMany(s => s.P).ToArray();
+        var corps = Corps();
         foreach (var t in tufts) if (t.Key == Slots.Cou && t.Kind == SoftNormals.Matter.Plume) Collerette.Pose(t.P, corps, col.bas, col.haut);
     }
 
     /// <summary>Troisième temps, sur le fil du jeu : union exacte des volumes, faite par le moteur.</summary>
-    public void Unit() => _union = SkinWelder.Union(_volumes);
+    public void Unit() => _unions = _couches.Select(c => SkinWelder.Union(c.volumes)).ToList();
 
     /// <summary>Quatrième temps, le plus long : arrondit les jonctions, plante le poil, répartit les os. Calcul pur, possible sur un autre fil.</summary>
     public void Soude()
     {
         var shells = _volumes; var owners = _maitres; var parts = _parts; var tufts = _meches;
         var cuirasses = shells.Where(s => s.Flat && s.C.Count(c => Filets.Cuirasse(c.A)) > 0.1f * s.C.Length).Select(s => s.Tag).ToHashSet();
-        var weld = SkinWelder.Weld(shells, _union, (a, b) =>
+        var couches = _couches.Zip(_unions ?? _couches.Select(_ => (List<(Vector3[] p, int shell, int tri)>)null), (couche, union) => SkinWelder.Weld(couche.volumes, union, (a, b) =>
         {
             float r = Fillet(owners[a].g, owners[b].g);
             if (cuirasses.Contains(a) && cuirasses.Contains(b)) return 0.012f;   // plaque contre plaque : l'arête reste vive
@@ -543,8 +581,10 @@ public class LivingSkin
         {
             // Le congé du cou ne remonte pas dans la gueule : il décollerait les lèvres.
             return owners[a].key == Slots.Tete && ((p - _hinge).Dot(_fore) > -0.01f || _orbites.Any(o => p.DistanceTo(o.at) < o.r));
-        });
+        })).ToList();
+        var weld = Reunit(couches);
         Welded = weld != null;
+        if (weld != null) Contacts(weld, owners);
         if (weld != null)
         {
             var mix = WeldWeights(weld, owners);
@@ -571,6 +611,7 @@ public class LivingSkin
             for (int i = 0; i < shells.Count; i++) parts.Add(new Part { Key = owners[i].key, G = owners[i].g, Kind = shells[i].Flat ? SoftNormals.Matter.Robe : SoftNormals.Matter.Peau, Mat = _c.SkinMaterial, P = shells[i].P, C = shells[i].C });
             Plant(tufts, null, null, owners);
         }
+        Parallel.ForEach(tufts, Prepare); MesureRelief(tufts);
         parts.AddRange(tufts);
         if (weld != null) Robes.Mele(parts.Where(p => p.Kind is SoftNormals.Matter.Robe or SoftNormals.Matter.Poil).Select(p => new Robes.Pan(p.Key, _animaux.GetValueOrDefault(p.Key), p.Kind == SoftNormals.Matter.Poil, p.P, p.C, p.Vert)).ToList());
         Parallel.ForEach(parts, Compute);
@@ -590,7 +631,7 @@ public class LivingSkin
     /// <summary>Dernier temps, sur le fil du jeu : confie la peau au moteur et l'attache au squelette.</summary>
     public void Finit()
     {
-        var tissus = _tissus; _lus = null; _tissus = null; _volumes = null; _maitres = null; _parts = _meches = null; _union = null;
+        var tissus = _tissus; _relus = _lus; _lus = null; _tissus = null; _volumes = null; _maitres = null; _parts = _meches = null; _unions = null; _couches = null;
         if (tissus == null || tissus.Count == 0) return;
         var mesh = new ArrayMesh();
         foreach (var t in tissus)
@@ -613,7 +654,7 @@ public class LivingSkin
         Montre(mesh, null);
         bool corne = false;
         if (_toile != null) { Montre(_toile, corne = _toile.CorneTouchee(_c.Blueprint.Peinture)); if (!GardeToile) _toile = null; }
-        if (_cle != null) _peaux[_cle] = new Peau(Mesh.Mesh, Mesh.Skin, Surfaces.ToArray(), Welded, _c.SkinMaterial, _teinte, _enduit, corne);
+        if (_cle != null) _peaux[_cle] = new Peau(Mesh.Mesh, Mesh.Skin, Surfaces.ToArray(), Welded, _c.SkinMaterial, _teinte, _enduit, corne, Relief);
     }
 
     void Montre(Mesh mesh, Skin os)
@@ -647,10 +688,18 @@ public class LivingSkin
     {
         int nb = _bones.Count;
         var skin = weld == null ? null : Enumerable.Range(0, weld.P.Count).GroupBy(v => owners[weld.Own[v]].key).ToDictionary(g => g.Key, g => g.ToArray());
+        var tronc = skin == null ? null : new[] { Slots.Corps, Slots.Cou, Slots.Tete }.Where(skin.ContainsKey).SelectMany(k => skin[k]).ToArray();
+        // Os le plus lourd de chaque point : il dit quel membre mène la peau à cet endroit.
+        var chef = weld == null ? null : Enumerable.Range(0, weld.P.Count).Select(v => { int m = 0; for (int k = 1; k < nb; k++) if (mix[v * nb + k] > mix[v * nb + m]) m = k; return _bones[m].Node is { } n ? GroupOf(n) : null; }).ToArray();
         Parallel.ForEach(tufts, part =>
         {
             var bits = Pieces(part.P);
-            var souples = bits.Select(b => b.All(t => part.C[3 * t].A > 0.9f && part.C[3 * t + 1].A > 0.9f && part.C[3 * t + 2].A > 0.9f)).ToArray();
+            // Une mèche de patte ou de queue ne se plante pas sur la peau que mène un autre membre : elle s'en irait avec lui.
+            bool membre = part.Key.StartsWith(Slots.Queue) || Slots.IsLeg(part.Key.EndsWith("_R") ? part.Key[..^2] : part.Key);
+            bool Libre(int v) => !membre || chef[v] is not { } g || Porte(g, part.G) || Porte(part.G, g);
+            // Plumage d'un oiseau : chaque point d'une plume suit la peau qu'elle couvre, donc rien ne se hérisse quand le tronc se couche en vol.
+            bool couche = part.Kind == SoftNormals.Matter.Poil && _plumage.Contains(part.Key) && skin != null;
+            var souples = bits.Select(b => couche || b.All(t => part.C[3 * t].A > 0.9f && part.C[3 * t + 1].A > 0.9f && part.C[3 * t + 2].A > 0.9f)).ToArray();
             int rang = bits.Count;
             part.Mix = new float[(bits.Count + bits.Where((_, b) => souples[b]).Sum(b => 3 * b.Length)) * nb]; part.Vert = new int[part.P.Length];
             var m = _tmp ??= new Mix();
@@ -658,7 +707,7 @@ public class LivingSkin
             {
                 if (souples[b])
                 {
-                    var vus = new Dictionary<Vector3, int>(); int[] pres = skin != null && skin.TryGetValue(part.Key, out var peau) ? peau : null;
+                    var vus = new Dictionary<Vector3, int>(); int[] pres = couche ? tronc : skin != null && skin.TryGetValue(part.Key, out var peau) ? peau : null; if (membre) pres = pres?.Where(Libre).ToArray();
                     foreach (int t in bits[b]) for (int j = 0; j < 3; j++)
                     {
                         var p = part.P[3 * t + j];
@@ -678,13 +727,13 @@ public class LivingSkin
                 root /= w;
                 int near = -1; float best = 0.05f * 0.05f;
                 if (skin != null && skin.TryGetValue(part.Key, out var vs))
-                    foreach (int v in vs) { float d = weld.P[v].DistanceSquaredTo(root); if (d < best) { best = d; near = v; } }
+                    foreach (int v in vs) if (Libre(v)) { float d = weld.P[v].DistanceSquaredTo(root); if (d < best) { best = d; near = v; } }
                 // Racine noyée dans la pièce voisine (haut de cuisse sous la croupe) : la soudure a mangé sa peau. Elle suit alors
                 // la peau qui l'a recouverte ; sinon elle partirait avec la patte seule et flotterait derrière la bête en vol.
                 if (near < 0 && weld != null)
                 {
                     best = 0.14f * 0.14f;
-                    for (int v = 0; v < weld.P.Count; v++) { float d = weld.P[v].DistanceSquaredTo(root); if (d < best) { best = d; near = v; } }
+                    for (int v = 0; v < weld.P.Count; v++) if (Libre(v)) { float d = weld.P[v].DistanceSquaredTo(root); if (d < best) { best = d; near = v; } }
                 }
                 if (near >= 0) Array.Copy(mix, near * nb, part.Mix, b * nb, nb);
                 else { Weigh(part.G, root, m); for (int k = 0; k < m.N; k++) part.Mix[b * nb + m.I[k]] = m.W[k]; }
@@ -781,6 +830,9 @@ public class LivingSkin
 
     static Transform3D About(Vector3 at, Basis r) => new(r, at - r * at);
 
+    /// <summary>Élan du vol (0 à 1) : le tronc d'un oiseau s'allonge dans son axe et s'affine.</summary>
+    public float Elan;
+
     /// <summary>
     /// Courbe le dos : angles (tangage, lacet, roulis) entre le bassin et les épaules, répartis de part et d'autre
     /// du milieu du corps. « breath » gonfle la cage thoracique (0 = vide, 1 = pleine). Déplace les ancres.
@@ -795,15 +847,23 @@ public class LivingSkin
         _spine[2] = About(_spineJoint[1], half);
         _spine[0] = _spine[1] * About(_spineJoint[0], step.Inverse());
         _spine[3] = _spine[2] * About(_spineJoint[2], step);
+        var etire = Transform3D.Identity;
+        if (Elan > 0.01f)
+        {
+            var a = (_front - _hind).Normalized(); float q = 1f - 0.11f * Elan, k = 1f + 0.13f * Elan - q;
+            etire = About(_spineJoint[1], new Basis(Vector3.Right * q + a * (k * a.X), Vector3.Up * q + a * (k * a.Y), Vector3.Back * q + a * (k * a.Z)));
+        }
         foreach (var (node, bind, s) in _bodyAnchors)
         {
             float u = Mathf.Clamp(s, 0, 1) * (Spine - 1); int i = Mathf.Min((int)u, Spine - 2);
-            node.Transform = _bodyBindInv * _spine[i].InterpolateWith(_spine[i + 1], u - i) * bind;
+            var t = _spine[i].InterpolateWith(_spine[i + 1], u - i);
+            node.Transform = _bodyBindInv * new Transform3D(t.Basis * bind.Basis, t * (etire * bind.Origin));   // les pièces portées suivent sans s'étirer
         }
         float b = 0.034f * breath;
         var puff = Transform3D.Identity.Translated(-_chest).Scaled(new Vector3(1 + b, 1 + b * 0.55f, 1)).Translated(_chest);
         _spine[2] *= puff;
         _spine[1] *= Transform3D.Identity.InterpolateWith(puff, 0.6f);
+        if (Elan > 0.01f) for (int i = 0; i < Spine; i++) _spine[i] *= etire;
     }
 
     /// <summary>Courbe le cou en plus de la rotation de sa base : angles entre la base et la tête.</summary>
@@ -831,7 +891,7 @@ public class LivingSkin
         }
         // Les segments d'abord, puis les détails, qui suivent la peau de leur hôte.
         for (int i = first; i < _bones.Count; i++) _bones[i].Now = Rel(_bones[i].Node) * _bones[i].BindInv;
-        if (Mesh == null) return;
+        if (Mesh == null) { PoseSouples(); return; }
         foreach (var r in _riders)
         {
             Vector3 x = Vector3.Zero, y = Vector3.Zero, z = Vector3.Zero, p = Vector3.Zero;
@@ -847,6 +907,7 @@ public class LivingSkin
         }
         if (_riders.Count > 0)
             for (int i = first; i < _bones.Count; i++) _bones[i].Now = Rel(_bones[i].Node) * _bones[i].BindInv;
+        Ballotte();
         for (int i = 0; i < _bones.Count; i++)
         {
             var b = _bones[i];

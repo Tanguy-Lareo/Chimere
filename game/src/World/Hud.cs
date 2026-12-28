@@ -89,7 +89,7 @@ public partial class Hud : CanvasLayer
         _racine.AddChild(_invite);
 
         _aide = Texte(15, 1, new Color(0.94f, 0.93f, 0.88f, 0.95f));
-        _aide.Text = "ZQSD  se déplacer     Maj  sprint     Espace  saut     E  manger, boire     Clic gauche  attaquer     Molette  distance     Échap  pause";
+        _aide.Text = "ZQSD  se déplacer     Maj  sprint     Espace  saut     E  manger, boire     Clic gauche  attaquer     X  menacer     Molette  distance     Échap  pause";
         _aide.HorizontalAlignment = HorizontalAlignment.Center;
         _aide.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
         _aide.OffsetTop = -44; _aide.OffsetBottom = -18;
@@ -179,6 +179,8 @@ public partial class Hud : CanvasLayer
     string _nidDit;
     /// <summary>Aide de la touche N, qui change quand on est au nid.</summary>
     public void AideNid(string t) { _aide.Text = _nidDit == null ? _aide.Text.Replace("Échap  pause", t + "     Échap  pause") : _aide.Text.Replace(_nidDit, t); _nidDit = t; }
+    /// <summary>Retire à l'instant le bandeau de découverte (prises de vue).</summary>
+    public void EffaceDecouverte() => _tLieu = 99;
     public bool DecouverteVisible => _tLieu < 9f;
     /// <summary>Nom de la planète, ou rien sur l'île de test.</summary>
     public void Monde(string nom)

@@ -10,6 +10,12 @@ public class LegRig
 {
     public Node3D Root, Upper, Lower, Foot, Tip;
     public bool Front, Left;
+    /// <summary>Paire portée par le corps : 0 avant, 1 milieu, 2 arrière. « Front » dit son rôle dans la marche, pas sa place.</summary>
+    public int Rang;
+    /// <summary>Patte du milieu entre deux autres paires au sol : elle suit le tronc sans régler son assiette.</summary>
+    public bool Mediane;
+    /// <summary>Paire de derrière dans la marche.</summary>
+    public bool Hind => !Front && !Mediane;
     /// <summary>Petit bras porté replié, tel qu'il est modelé, au lieu de pendre.</summary>
     public bool Replie;
     public Vector3 Knee, Ankle, TipOffset;   // décalages de repos (unités du modèle)
@@ -22,6 +28,8 @@ public class LegRig
     /// <summary>Ouverture vers l'extérieur d'une patte démesurée (radians), ajoutée au choix du joueur.</summary>
     internal float Ouvre;
     internal bool Ecartee;
+    /// <summary>De combien le pied du milieu doit s'écarter pour ne pas toucher celui d'en face (m).</summary>
+    internal float Voie;
     internal float Lacet => Yaw + Ouvre;
     /// <summary>Hanche → point de contact au repos, orientation comprise (unités du modèle).</summary>
     public Vector3 RestReach => Aim * (Knee + Ankle) + new Basis(Vector3.Up, Yaw) * TipOffset;
@@ -35,6 +43,8 @@ public class LegRig
     internal Quaternion? Pli;
     /// <summary>Étirement d'une patte trop courte pour son corps (1 = aucun).</summary>
     internal float Etire = 1f;
+    /// <summary>Hauteur hanche → sol, patte presque tendue à la verticale (unités du modèle).</summary>
+    public float Droite => 0.95f * (Knee.Length() + Ankle.Length()) - TipOffset.Y;
     public float Length => (Knee.Length() + Ankle.Length()) * Scale;
     /// <summary>Bras souples de ce membre (tentacules). Genou et pied ne sont alors que des repères : ils portent le corps, les bras font le reste.</summary>
     public readonly List<Tentacule> Bras = new();
@@ -51,8 +61,18 @@ public class Tentacule
     public Node3D[] Os;
     /// <summary>D'une articulation à la suivante, au repos (unités du modèle), et rayon du bras à chacune.</summary>
     public Vector3[] Pas; public float[] Rayon;
+    /// <summary>De combien le bras a été allongé pour ce corps (1 : tel quel).</summary>
+    public float Allonge = 1f;
     public int N => Pas.Length;
     public float Longueur => Pas.Sum(p => p.Length()) * Membre.Scale;
+}
+
+/// <summary>Un pan mobile, qui tourne de « Ferme » (repos) vers « Ouvert ».</summary>
+public class Volet
+{
+    public Node3D Node; public Basis Repos; public Vector3 Axe; public float Angle;
+    /// <summary>Porte de la gueule : elle s'écarte aussi dès que la mâchoire s'ouvre.</summary>
+    public bool Porte;
 }
 
 /// <summary>Un emplacement d'ancre de la créature assemblée (pour le builder).</summary>
@@ -83,6 +103,8 @@ public partial class Creature : Node3D
     public readonly List<LegRig> Fins = new();
     public readonly List<AnchorInfo> Anchors = new();
     public readonly List<Node3D> TailSegments = new();
+    /// <summary>Longue queue d'un seul maillage, porté par une file de nœuds vides (murène, serpent) : voir ProceduralWalker.Ondule.</summary>
+    public bool QueueSouple => TailSegments.Count > 5 && TailSegments[1] is not MeshInstance3D;
     /// <summary>Ailes d'une pièce de dos (nœuds « Aile_L » et « Aile_R »), et leurs poses.</summary>
     public readonly List<Aile> Wings = new();
     public Node3D Jaw, Neck, Head;
@@ -158,6 +180,10 @@ public partial class Creature : Node3D
     public bool Aquatique => Legs.Count == 0 && Fins.Count > 0 || Legs.Count > 0 && Branchies && Legs.All(l => l.Souple);
     /// <summary>Tous les bras souples, posés ou portés.</summary>
     public IEnumerable<Tentacule> Tentacules => Legs.Concat(Arms).SelectMany(l => l.Bras);
+    /// <summary>Bras souples d'une pièce posée (pédoncules, antennes) : ils guettent, ils ne portent rien. Voir ProceduralWalker.Antennes.</summary>
+    public readonly List<Tentacule> Antennes = new();
+    /// <summary>Pans mobiles d'une pièce (nœuds « Volet1 »...) : collerette, portes d'une gueule.</summary>
+    public readonly List<Volet> Volets = new();
     public bool Branchies => Stats.Has("branchies");
     /// <summary>Portée par des nageoires à un bout du corps : elle se hisse au lieu de marcher.</summary>
     public bool Affalee => Walker?.Affalee == true;
@@ -167,9 +193,13 @@ public partial class Creature : Node3D
     public IEnumerable<MeshInstance3D> Meshes() =>
         FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Where(m => m != Living?.Mesh);
 
+    bool? _poche;
+    /// <summary>Une poche pend sous la mandibule : elle buterait contre le cou. La mandibule s'ouvre moins et la tête se relève d'autant.</summary>
+    public bool Poche => _poche ??= Jaw?.FindChild("Poche*", true, false) != null;
+
     /// <summary>Ouverture de la mâchoire, 0 à 1.</summary>
     public void SetJaw(float open)
     {
-        if (Jaw != null) Jaw.Rotation = new Vector3(Mathf.DegToRad(28f) * Mathf.Clamp(open, 0, 1.2f), 0, 0);
+        if (Jaw != null) Jaw.Rotation = new Vector3(Mathf.DegToRad(Poche ? 15f : 28f) * Mathf.Clamp(open, 0, 1.2f), 0, 0);
     }
 }

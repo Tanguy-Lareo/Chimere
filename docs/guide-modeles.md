@@ -108,6 +108,38 @@ Singes (chimpanzé, gorille) :
 - Une crête ou une bosse propre à l'animal va dans le corps : une pièce `dos` n'est pas montée sur l'animal pur.
 - Les dents dépassent quand la gueule s'ouvre, pas quand elle est fermée.
 
+### Paire du milieu (six pattes)
+
+- Rien à modeler ni à écrire : toute patte ou pied qui va à l'avant ou à l'arrière se clipse aussi au milieu (`milieu`, `pied_milieu`).
+  L'emplacement s'ouvre sur les corps dont l'animal a des membres avant et des jambes arrière ; ni oiseaux, ni nageurs.
+- L'ancre se calcule à mi-chemin, sous la peau du flanc. Un corps dessiné pour six pattes peut poser la sienne : `Anchor_milieu_L`.
+- La patte prend la longueur que demandent les deux autres paires, et sa cuisse s'affine si elle empiète sur ses voisines. Il faut quand
+  même de la place : sur un tronc court et de grosses cuisses (crocodile), les trois se touchent.
+- Essai : `--creature=loup+milieu:ours` (banc, film, mélanges), ou un septième champ à `mix-…`.
+- Animal né à six pattes (`blinde.py`) : le corps pose son `Anchor_milieu_L`, et la fiche de la patte et du pied portent `milieu` (`AuMilieu`) dans `gen_fiches.py`.
+- Trop courte pour toucher le sol (moins de 85 % de ses voisines), la paire du milieu pend sous le ventre comme de petits bras (`Pend`).
+
+### Carapace de tuiles (blindé)
+
+- Pièce `dos` de catégorie « carapace » : chaque tuile est un volume fermé d'un seul bloc, en `Poil`, alpha 0,5, racine à l'avant, pointe vers l'arrière ;
+  l'échine pointe vers le haut du modèle. Sur un autre corps, `Carapace.cs` replante chaque tuile sur la peau et la met à sa mesure : rien à prévoir dans le modèle.
+- Le corps, dessous, est complet et peint : la carapace s'enlève.
+- `blinde.PROFIL` décrit cou, tronc et queue d'un seul trait ; `peau(y, u)` en donne un point, `tuile` y pose une tuile.
+
+### Volets et antennes (veilleur)
+
+- Volet mobile : un maillage `Volet1`, `Volet2`… posé sur sa charnière, et sous lui deux nœuds vides, `Ferme1` et `Ouvert1`. Le jeu le tourne de la première
+  direction vers la seconde : aucun angle à écrire. Sur une tête ou une bouche, c'est une porte : elle s'écarte aussi pour manger. Ailleurs, elle s'ouvre à la menace et au coup.
+- Antenne : un bras souple comme celui du poulpe (`Bras1` et sa chaîne `Os1_0`…), sur une pièce posée (`cornes`). Elle garde sa pose modelée et ondule.
+- Une pièce à plusieurs nœuds posée sur une tête passe par `veilleur.en_place`, qui affiche aussi son `siege`.
+- Ouvert, un volet montre la même face que fermé. Ce qui doit surprendre se cache dessous : des lames de chair, qui paraissent entre les volets.
+
+### Se hérisser (menace)
+
+- Rien à modeler : toute mèche de `POIL` et toute tuile se dresse toute seule quand la bête menace (`LivingSkin.Herisse.cs`). La mèche pivote de sa racine (alpha 0) à sa pointe (alpha 1), la tuile tient par l'avant.
+- Les gestes viennent des pièces portées (`ProceduralWalker.Menace.cs`) : collerette, tuiles, ailes, crins, crocs, cornes, sabots, tentacules. Une pièce nouvelle n'a rien à déclarer.
+- Voir : `Film.tscn -- --creature=lion --action=menace`. Effet en jeu : `World.tscn -- --planete=7 --essai --vie --volet=menace`.
+
 ### Marins (requin, orque, tortue)
 
 - `fuseau` : tête, cou et corps taillés dans les mêmes courbes (dessus, dessous, largeur) ; ils se raccordent sans marche.
@@ -147,15 +179,28 @@ Singes (chimpanzé, gorille) :
 - Aile de plumes pliée : `Ailes.PliePlumes` couche les plumes dans la pente du dos et raccourcit le bras. Cet étirement en biais passe par un os « tendeur » (`LivingSkin`) :
   un os de Godot ne garde que rotation et échelle. `plie=1` dans `planche_modele.py` photographie l'oiseau ailes fermées.
 - Bec ou corne à taches nettes (toucan) : `coque`, une grille dont les arêtes suivent les limites de couleur. Découper un volume par `limites` coûtait sept fois plus de triangles, avec des bords déchirés.
+- Aile lisse, à grands plans (toucan, pélican) : `nappe` pose sur le dos de l'aile une seule feuille facettée. Repliées, des couvertures séparées font des rayures ; la nappe reste unie.
+- Chair molle : un maillage de plus dans la pièce, son origine à la racine. `Mou…` pend et balance (barbillons du casoar) ; `Poche…` reste cousue par le haut et ballotte
+  (bec du pélican, origine au milieu de la couture). Rien à déclarer, elle suit sa pièce sur toute créature (`LivingSkin.Mou.cs`, `EssaiChairs`).
+- Capacité « flotte » sur un corps : la bête repose sur l'eau, s'y délasse, y pêche sans plonger, et vole plus lentement. `--shot=dossier --seul=flotte` la photographie.
 - Juger une aile : `Film.tscn` avec `--action=marche`, `mange`, `vol`, `plane`, `etire`, et sur un quadrupède (`loup+dos:aigle`).
 - Nouvel oiseau : partir de `oiseau.py` (`aile`, `eventail`, `pied`, `plumage`, `oeil_rond`), comme `corbeau.py` et `vautour.py`. Racines des plumes enfouies dans l'os : sinon
   elles dépassent en dents de scie, aile pliée. Queue en toit (`tombe`) et inclinée d'environ 30° : de profil, un éventail plat blanchit et se relève en vol.
 - Matière « Plume » (`oiseau.plume`) : comme le poil, sans le liseré clair qui blanchissait les plumes vues par la tranche. Sur un cou, elle désigne la
   collerette : `Collerette.cs` la remonte et l'élargit sur un corps étranger. Au repos, l'aile emplumée avance de `Ailes.Avance` ; ne pas compenser dans le modèle.
+- En vol, `Ailes.Tend` met la main dans l'axe du bras : un poignet modelé plié s'ouvre donc largement. `charniere=(nombre, angle)` cache sous les
+  secondaires des plumes de la main qui ferment la fente ; 3 à 5 suffisent, de trop elles font une bosse en haut de l'aile pliée. `barre` peut être une fonction du rang.
+- Échasses (serpentaire) : jambe / corps > 0,5, elles traînent tendues sous la queue en vol. Talon peu en retrait de la hanche (8 cm pour 0,73 m), sinon le corps avance sur ses pieds.
+- Patte qui tue (serpentaire, casoar) : l'inscrire dans `Frappeuses` (`ProceduralWalker.Patte.cs`) ; vrai = elle rue vers l'avant, faux = elle s'abat. Le geste vient avec la patte,
+  sur n'importe quel corps à deux pattes sans bras. Épreuve : `EssaiPatte.cs`, dans l'E2E.
+- Plumage noir (casoar) : trois ardoises tirées au sort lame par lame (`_hasard`), jamais un noir pur ; à juger au marais et sous les champignons (`World.tscn -- --shot=dossier`).
+  Près d'une jonction, raccourcir les lames : le raccord les entraîne, et elles se dressent quand la bête penche le cou.
 - Rémiges barrées : `barre=(devant, dos)` dans les couleurs de `aile` et dans `eventail`. Détail plus fin que les facettes (larme de l'effraie) : un `boudin`
   aplati posé 3 mm au-dessus de la peau ; une `limite` de couleur étroite se coupe en îlots.
-- Barres d'un plumage (ventre du faucon) : `barres` dans `faucon.py`, arcs de quatre triangles posés 8 à 10 mm au-dessus de la peau, en rangs décalés. Semées comme des mèches, elles deviennent des taches de léopard.
-- Oiseau dessiné en vol : le modeler posé, et mettre `vol=<phase>` dans `planche_modele.py` ; les vues « trois » et « tete » sont prises en vol, battement figé.
+- Barres d'un plumage (ventre du faucon) : `barres` dans `faucon.py`, tirets de quatre triangles à bouts pointus, posés 3 mm au-dessus d'une peau lisse, en rangs décalés. Semées comme des mèches, elles deviennent des taches de léopard.
+- Oiseau dessiné en vol : le modeler posé, et mettre `vol=(phase, tangage, roulis)` dans `planche_modele.py` ; les vues « trois » et « tete » sont prises en vol, battement figé.
+- En vol, chaque point d'une plume de corps, de cou ou de tête suit la peau qu'il couvre (`LivingSkin`, `_plumage`), le tronc s'allonge (`Elan`) et la queue s'étale à plat (`QueueEnVol`) : rien à prévoir dans le modèle.
+- Mèches au sommet d'une bosse : les plaquer (`leve` proche de 0) et les raccourcir, sinon elles semblent flotter. Pas de racine de patte cachée sous le tronc : la patte qui recule la découvre.
 - Ailes étrangères : le jeu les agrandit selon la longueur du tronc porteur (`CreatureAssembler.MatchWings`) ; ne pas grossir le modèle pour cela.
 - Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
 
@@ -171,6 +216,20 @@ Singes (chimpanzé, gorille) :
   soudure fond les anneaux ; avec toute autre pièce il reste normal. L'anneau de recouvrement fait 96 % de son voisin, pas moins : l'encolure se pincerait.
   Nervures : `toit`, deux pans posés sur l'arête, quatre triangles.
 - Dans l'eau, la queue d'un marin garde la forme modelée ; elle ne se relève qu'échouée.
+
+### Corps qui ondule (murène, futur serpent)
+
+- Queue souple : pièce `queue` avec un seul maillage `Seg1` et une file de nœuds vides emboîtés, `Seg2`, `Seg3`… jusqu'à la pointe (`Seg6` au moins), modelée droite.
+  Le jeu y passe les os, sans soudure ni marche ; l'animal s'ajoute à `QUEUES_SOUPLES` dans `verify_glb.py`. `ProceduralWalker.Ondule.cs` fait le reste :
+  trace de la tête, onde (fixe dans le monde à terre, fuyante dans l'eau), corps lové au repos, détente à l'attaque. Rien n'y est propre à la murène :
+  un serpent n'a qu'à ne pas avoir de `avant`. Sur une bête à pattes, la queue descend au sol et suit.
+- Racine de queue et bout de cou s'accordent seuls à la pièce voisine, même gonflée (`Raccorde`, `Effile`).
+- Tronc, cou et queue : mêmes courbes `haut`, `bas`, `large`, en `cuirasse_` (alpha 0,8 ou 0,7), pour que rien ne marque leur limite.
+- `murene.mouchetures` : taches rognées au bord des facettes, à 1,2 mm de la peau ; plus haut, elles flottent près des soudures.
+- Planche : clé `gueule` (degrés) pour ouvrir la mâchoire comme sur l'artwork. `flotte` prend le corps lové.
+- Voile dorsale (alpha 0,1) : modelée continue sur le corps, le cou et la queue. Au contact d'une pièce étrangère, ou si la queue est tournée de plus de 8°, `CreatureAssembler.Voile` l'abaisse en pointe avant le raccord : ne pas la tailler dans le modèle.
+- Mouchetures d'une tête : elle se gonfle jusqu'à ×3. Traits fins (`fines=True`), fondus dans la robe à 30-60 %, un quart seulement de vifs ; sinon ils deviennent des éclats.
+- Geste du builder (peau non soudée) : une chair sur file d'os (queue souple, bras de poulpe) reçoit son petit squelette dans `LivingSkin.Souple.cs`. Un maillage déformé à l'assemblage doit être nommé (`SoftNormals.Nomme`), sinon il est recalculé à chaque image du geste.
 
 ### Bras souples (poulpe)
 
@@ -224,3 +283,16 @@ godot --headless --fixed-fps 30 --path game res://scenes/E2E.tscn
 
 Regarder aussi : `Film.tscn -- --creature=loup --action=course|attaque`, `Builder.tscn -- --vitrine=/dossier --creature=loup`,
 et au moins un mélange avec un ancien animal (`poney_loup`, `loup_garou`).
+
+Deux contrôles tournent aussi sans affichage :
+
+```
+godot --headless --path game res://scenes/Builder.tscn -- --gestes=/dossier                                # anneaux, vertèbres, glisser-déposer
+godot --headless --fixed-fps 60 --path game res://scenes/E2E.tscn -- --peaux                               # 246 bêtes, environ 2 min
+godot --headless --fixed-fps 60 --path game res://scenes/E2E.tscn -- "--peaux=lynx,lynx+queue@1.6^-35"     # celles-là seulement
+```
+
+`--peaux` compare chaque triangle entre la pose de soudure et la pose debout, et donne la part de peau étirée (‰) et entre quelles pièces ;
+il compte aussi les mèches plantées sur un autre membre. Un animal d'origine doit rester à zéro (l'E2E le vérifie). Dans un nom de mélange,
+`@1.6` est la taille et `^-35` ou `^0_70_0` l'angle (tangage, lacet, roulis) : `loup+queue@1.6^-35`. Ce contrôle ne voit pas un trou :
+regarder aussi le mélange en marche avec `Film.tscn`.

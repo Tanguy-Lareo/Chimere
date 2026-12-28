@@ -372,9 +372,22 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
   à brouter.
 - **Secrets** : la couvée cousue, sur la plaine ; l'œil au fond d'une fosse, qui s'ouvre quand on descend et suit la bête.
 - **Contrôle** : `--essai --volet=fonds` (coût des parcelles, bandeau, herbe, proie, lieux). Vues : `--seul=mer-…`.
-- **Reste** : fluidité non mesurée sur une vraie carte graphique ; l'herbier et le lagon sont les parcelles les plus chargées.
+- **Reste** : fluidité non mesurée sur une vraie carte graphique.
 
 ![](captures/56-fonds-marins.jpg)
+
+### Alléger l'image
+
+- Chaque modèle du décor est construit en trois formes d'un coup : entière de près, réduite à moyenne distance, silhouette au
+  loin (`Allegees.cs`). Chaque arbre change de forme selon sa propre distance ; les herbes, par cases de quinze mètres. Les ombres
+  ont leur maillage à elles, d'un seul tenant. Le maillage de près n'a pas changé d'un sommet.
+- Triangles par image, planète 7, avant puis après : bosquet 5,83 M, 1,09 M ; prairie 4,52 M, 0,90 M ; récif 2,82 M, 0,68 M ;
+  jungle 2,37 M, 0,51 M ; lagon 1,55 M, 0,59 M ; varech 1,17 M, 0,37 M.
+- **Contrôle** : `--essai --volet=bilan [--detail]` compte, sans affichage, ce que verrait la caméra dans dix-neuf milieux, ombres
+  comprises. Plafond : 1,2 M. Le compte est volontairement pessimiste, jusqu'à 40 % au-dessus du réel.
+- Les arches sous-marines étaient invisibles (un sommet mal calculé) : corrigé.
+
+![](captures/76-allegement.jpg)
 
 ## 24. Le faucon, des greffes plus justes
 
@@ -404,3 +417,92 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 
 ![](captures/67-bete-affalee.jpg)
 ![](captures/68-builder-premier-ecran.jpg)
+
+## 27. Six pattes, et un garde-fou
+
+- **Paire du milieu** : tout corps à pattes accepte une troisième paire, pattes ou bras. Au pas elles avancent en vague, à la course en trépied. Si l'avant ne touche plus le sol, on obtient un centaure.
+- **Bug corrigé** : la pose de la tête de poulpe tordait aussi celles du poney et du rhinocéros, prises pour des bouches pendantes. Aucun essai ne regardait les têtes.
+- **Garde-fou** : `parts/silhouettes.json` garde place, taille et sens de chaque pièce des animaux d'origine ; l'E2E échoue si l'une bouge. Après un modèle refait exprès : `E2E.tscn -- --silhouettes`.
+- **Cellule** : elle a ses sons, sourds et liquides, sans musique ([écouter](sons-cellule.ogg)). La voix des bêtes suit la taille de la tête et du corps.
+- **Banc** : `--suite --part=2/3` coupe la suite en morceaux à lancer côte à côte.
+- **Pieds larges** : deux pieds qui se touchaient étaient soudés par la peau. La paire s’écarte maintenant avant la soudure, au milieu comme à l’avant et à l’arrière.
+
+![](captures/74-centaure.jpg)
+![](captures/72-six-pattes-melange.jpg)
+
+## 28. Murène
+
+- **Modèle** d'après la planche 14. Elle rampe : la queue repasse où la tête est passée ; au repos elle se love, à l'attaque elle se détend d'un coup.
+- **Queue souple** : elle se greffe partout, prend la section de la croupe et traîne au sol. Prête pour un futur serpent.
+- **Extrêmes** : tête de 0,4 à 3, queue de 0,4 à 2,5 regardées en images. Le crocodile à tête ×3 penche un peu mais marche.
+
+![](captures/63-murene.jpg)
+
+## 29. Serpentaire, aile du faucon
+
+- **Serpentaire** d'après la planche 16 : grands pas, tête calme ; en vol ses longues pattes traînent sous la queue.
+- **Ailes à plumes** : le poignet se déplie en vol, l'aile est tendue et ne plie qu'à la remontée. Vaut pour tous les oiseaux.
+- **Faucon** : ses ailes donnent moins de vitesse à terre (4 → 2). Il reste le plus rapide en piqué.
+
+![](captures/64-serpentaire.jpg)
+![](captures/75-serpentaire-melanges.jpg)
+
+## 30. Décor allégé, rapaces à combattre
+
+- **Images trois à cinq fois plus légères** : chaque modèle a une forme proche, moyenne et lointaine. La pire vue reste sous 1,2 million de triangles (`--essai --volet=bilan`).
+- **Rapaces sauvages** : après son coup, un oiseau reprend pied un instant, et tombe s'il est touché en l'air. Avant, il remontait aussitôt et restait intouchable. Il s'envole aussi pour rattraper une proie lointaine.
+- **Mesas** : plus jamais sur une pente, où elles laissaient un creux sans issue.
+
+![](captures/76-allegement.jpg)
+
+## 31. Merveilles naturelles
+
+Demande : parmi les lieux à voir, « inventer des formations naturelles comme le grand canyon, des cascades ou autre ».
+
+- **Sept merveilles**, sculptées dans le relief de la planète puis habillées de maillages (`Merveilles.cs`, `MerveillesFormes.cs`) :
+  - **Grand canyon** : une gorge de 300 à 400 m, parois à strates et vires, rivière au fond, deux rampes, un pont naturel.
+  - **Grande cascade** : trois sauts dans un cirque, bassin, et une galerie à sec derrière le rideau.
+  - **Champ de geysers** : tertre de vasques en gradins, sources colorées, jets qui partent à leur heure.
+  - **Caldeira** : couronne de basalte, lac, îlot qui fume ; une rampe et une brèche.
+  - **Forêt de pitons** : une vingtaine de colonnes dans la brume, dont une se gravit et mène à un pont.
+  - **Gouffre bleu** : un puits de 34 m, rampe en colimaçon, ruisseau qui s'y jette, racines pendantes.
+  - **Arches** : grande arche, arche double, deux buttes reliées par un pont.
+- Ce sont des lieux comme les autres : nom, récit, découverte, carte. De 2 ou 3 sur une petite planète à 12 sur une grande.
+- Loin du départ, des autres lieux, de la lave et des bassins ; ni arbre ni nid sur les parois ou au-dessus du vide.
+- `--recette` contrôle les raccords, le coût, et qu'on peut ressortir de partout. `--essai --merveilles` refait chaque
+  promenade à pied. Captures : `--seul=merveille-canyon-fond` ; `--eruption` force les jets.
+- **Reste** : fluidité non mesurée sur une vraie carte graphique ; aucun son ; ni basalte en orgues ni glacier.
+
+![](captures/21-merveilles.jpg)
+
+## 32. Casoar, alien blindé
+
+- **Alien blindé** d'après la planche 15 : six pattes, trois rangs de tuiles. Sa carapace se greffe tuile par tuile sur n'importe quel corps.
+- **Casoar** d'après la planche 16. Il ne vole pas.
+- **Coup de patte** : les échassiers frappent du pied. Le serpentaire l'abat, le casoar rue vers l'avant. Le geste vient avec les pattes, greffées comprises.
+- **Poulpe à terre** : il rampe à 1 m/s et sèche deux fois moins vite qu'un poisson ; il peut rejoindre l'eau.
+
+![](captures/73-blinde.jpg)
+![](captures/65-casoar.jpg)
+![](captures/79-blinde-casoar-melanges.jpg)
+
+## 33. Le veilleur
+
+- **Deuxième alien quadrupède** de la planche 15. Au repos, un masque d'os clos et six pédoncules qui guettent. À l'attaque, la collerette s'ouvre en couronne de lames rouges et le masque s'écarte sur la gueule.
+- **Volets** : une pièce peut contenir des parties qui s'ouvrent (`Volet`, `Ferme`, `Ouvert`), réutilisables pour d'autres bêtes.
+- **Blindé** : pattes plus épaisses, et une voix à lui, avec ses tuiles qui claquent.
+
+![](captures/77-veilleur.jpg)
+
+## 34. Menacer, pélican, naissances
+
+- **Touche X, menacer** : chaque bête menace avec ses pièces (collerette, tuiles, crinière, ailes, cornes, tentacules). Les autres
+  fuient, reculent ou ripostent selon le rapport de force, où comptent les tailles choisies à la molette.
+- **Pélican** (planche 16) : il flotte et pêche en surface, et cette capacité suit son corps dans un mélange. Son aile repliée est à refaire.
+- **Peaux en couches** : deux pièces qui se traversent ne tendent plus une nappe de peau entre elles.
+- **Naissances** : toutes les espèces sont préparées au chargement. Au pire 27 ms sur le fil du jeu, contre 64 et 260 avant. Une espèce
+  rare demande encore une reprise d'environ 90 ms, faite quand le joueur est à l'arrêt.
+- **Chasse** : un prédateur n'évite plus l'arbre situé derrière sa proie, et un rapace accompagne sa cible jusqu'à la morsure.
+
+![](captures/78-menaces.jpg)
+![](captures/78-pelican.jpg)

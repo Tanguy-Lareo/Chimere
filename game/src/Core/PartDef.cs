@@ -29,6 +29,9 @@ public partial class PartDef : Resource
     /// <summary>Corne, bois ou œil de plus d'un animal : son point de pose sur la tête de cet animal (repère de la tête). Ailleurs, on le pose où l'on veut.</summary>
     [Export] public Vector3 Siege { get; set; }
 
+    /// <summary>L'animal d'origine a six pattes : il porte cette patte (ou ce pied) au milieu aussi.</summary>
+    [Export] public bool AuMilieu { get; set; }
+
     /// <summary>Membre qui nage au lieu de marcher : jamais posé au sol, sans extrémité.</summary>
     public bool Nageoire => Category == "nageoire";
 
@@ -41,5 +44,11 @@ public partial class PartDef : Resource
     /// <summary>Poids que cette paire d'ailes soulève en vol (kg, à l'échelle 1) ; 0 : ce ne sont pas des ailes.</summary>
     [Export] public float Voilure { get; set; }
 
-    public bool Accepts(string slot) => System.Array.IndexOf(AcceptedAnchors, Slots.Base(slot)) >= 0;
+    /// <summary>Une patte ou un pied qui se clipse à l'avant ou à l'arrière va aussi au milieu, sans que sa fiche le dise.</summary>
+    public bool Accepts(string slot) => slot switch
+    {
+        Slots.Milieu => Accepts(Slots.Avant) || Accepts(Slots.Arriere),
+        Slots.PiedMilieu => Accepts(Slots.PiedAvant) || Accepts(Slots.PiedArriere),
+        _ => System.Array.IndexOf(AcceptedAnchors, Slots.Base(slot)) >= 0,
+    };
 }

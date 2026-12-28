@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/veilleur/veilleur_cornes.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "veilleur_cornes"
+DisplayName = "Guetteurs du veilleur"
+Animal = "veilleur"
+Type = 5
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("oreilles")
+MinScale = 0.3
+MaxScale = 3.0
+Weight = 2.0
+Stats = {"vitesse": 0.5}
+Capabilities = PackedStringArray("vision_precise")
+Diet = PackedStringArray()
+Posture = 0
+Category = "corne"
+Siege = Vector3(0.103, 0.1344, 0.0899)

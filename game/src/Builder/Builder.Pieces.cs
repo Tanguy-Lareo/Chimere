@@ -39,7 +39,7 @@ public partial class Builder
         }
         _beteEntiere = Case(L == null ? "Bête entière" : "Origine", () => SelectSlot(null)); _beteEntiere.Icon = null; _beteEntiere.Alignment = HorizontalAlignment.Center;
         if (!ChoixBete) _beteEntiere.Text = "Tout";
-        foreach (var slot in new[] { Slots.Corps, Slots.Cou, Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Oreilles, Corne, Slots.Accessoires, Slots.Avant, Slots.PiedAvant, Slots.Dos, Slots.Arriere, Slots.PiedArriere, Slots.Queue })
+        foreach (var slot in new[] { Slots.Corps, Slots.Cou, Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Oreilles, Corne, Slots.Accessoires, Slots.Avant, Slots.PiedAvant, Slots.Dos, Slots.Arriere, Slots.PiedArriere, Slots.Queue, Slots.Milieu, Slots.PiedMilieu })
         {
             string s = slot;
             if (s == Corne) { _cornes = Case("Cornes", ChoisitCornes); continue; }
@@ -116,6 +116,7 @@ public partial class Builder
             var def = Blueprint.Def(slot); bool required = Array.IndexOf(Slots.Required, slot) >= 0, sansPied = SansExtremite(slot);
             b.Icon = def != null && !sansPied ? _dotFull : required ? _dotMissing : _dotEmpty; b.Disabled = sansPied;
             b.SetPressedNoSignal(slot == Selected);
+            if (slot is Slots.Milieu or Slots.PiedMilieu) b.Visible = PartRegistry.OuvreMilieu(Blueprint.Def(Slots.Corps));   // ni oiseaux, ni nageurs
             b.TooltipText = sansPied ? "Une nageoire n'a ni pied ni main" : Slots.Label(slot) + " : " + (def != null ? $"{def.DisplayName} ({Pct(Blueprint.ScaleOf(slot))})" : required ? "manquant (obligatoire)" : "libre");
         }
         Compte(_cornes, "Cornes", Blueprint.DetailKeys(Slots.Oreilles).Count(k => Blueprint.Def(k)?.Category == Corne), Slots.Base(Selected) == Slots.Oreilles && _sorte == Corne);
@@ -256,13 +257,18 @@ public partial class Builder
     /// <summary>Vignette : un clic ajoute ou clipse la pièce, un glisser la pose sous la souris. Une bête entière ne se glisse pas.</summary>
     partial class Tile : Button
     {
-        public string Id;
+        public string Id, Nom;
         public bool Bete;
         public TextureRect Picture;
 
         public override Variant _GetDragData(Vector2 at)
         {
-            if (Bete || Picture?.Texture == null) return default;
+            if (Bete) return default;
+            // L'image n'est pas encore prête : la pièce se glisse quand même, son nom sous la souris.
+            if (Picture?.Texture == null)
+            {
+                var nom = Ui.Texte(Nom, 14, Ui.Os); nom.Position = new Vector2(14, 14); var seul = new Control(); seul.AddChild(nom); SetDragPreview(seul); return Id;
+            }
             var ghost = new TextureRect
             {
                 Texture = Picture.Texture, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -281,7 +287,7 @@ public partial class Builder
         _tileNormal ??= Ui.Plat(new Color(0.035f, 0.038f, 0.042f, 0.9f), Ui.BordDoux, 3, 3);
         _tileHover ??= Ui.Plat(new Color(0.07f, 0.08f, 0.085f, 0.95f), Ui.OsTerne, 3, 3);
         _tileCurrent ??= Ui.Plat(new Color(0.06f, 0.11f, 0.11f, 0.95f), Ui.TurquoiseVif, 3, 3, 2);
-        var b = new Tile { Id = id, CustomMinimumSize = new Vector2(VignetteL, VignetteH + Legende), FocusMode = Control.FocusModeEnum.None, TooltipText = aide, ClipContents = true };
+        var b = new Tile { Id = id, Nom = nom, CustomMinimumSize = new Vector2(VignetteL, VignetteH + Legende), FocusMode = Control.FocusModeEnum.None, TooltipText = aide, ClipContents = true };
         b.AddThemeStyleboxOverride("normal", actuelle ? _tileCurrent : _tileNormal);
         b.AddThemeStyleboxOverride("hover", actuelle ? _tileCurrent : _tileHover);
         b.AddThemeStyleboxOverride("pressed", _tileCurrent);

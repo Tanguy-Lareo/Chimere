@@ -142,6 +142,7 @@ public partial class Builder
     static string ShortLabel(string slot) => slot switch
     {
         Slots.Avant => "Pattes avant", Slots.Arriere => "Pattes arrière", Slots.Dos => "Dos, ailes",
+        Slots.Milieu => "Pattes milieu", Slots.PiedMilieu => "Pieds milieu",
         Slots.PiedAvant => "Pieds avant", Slots.PiedArriere => "Pieds arrière", _ => Slots.Label(slot),
     };
 
@@ -492,6 +493,8 @@ public partial class Builder
     void RefreshAll()
     {
         if (_ui == null || Creature == null) return;
+        // Corps changé pour un oiseau ou un nageur : l'emplacement du milieu n'existe plus, sa liste se referme.
+        if (Selected is Slots.Milieu or Slots.PiedMilieu && !PartRegistry.OuvreMilieu(Blueprint.Def(Slots.Corps))) { Selected = null; ApplyHighlight(); }
         RefreshLeft();
         RefreshRight();
         RefreshBottom();

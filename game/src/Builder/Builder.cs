@@ -94,6 +94,7 @@ public partial class Builder : Node3D
     {
         var def = PartRegistry.Get(id);
         if (slot == null || def == null || !def.Accepts(slot)) return;
+        if (slot is Slots.Milieu or Slots.PiedMilieu && !PartRegistry.OuvreMilieu(Blueprint.Def(Slots.Corps))) { Toast("Ce corps n'a pas de place pour des pattes au milieu.", true); return; }
         if (Slots.IsDetail(slot) && !Blueprint.Parts.ContainsKey(slot)) { AddDetail(id); return; }
         Change(null, () =>
         {
