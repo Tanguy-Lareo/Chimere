@@ -256,7 +256,8 @@ public class Gouffre : Merveille
         for (int i = 0; i < 64; i++)
         {
             float a = A(r, 0, 6.28f), s = _f.S(a); float q = _f.Sommet(s); if (_f.RLarge(s) > 0.2f && _f.RAlt(s) > H - 9f) continue; var p0 = _f.Point(s, q + 0.8f); var p1 = _f.Point(s, q - A(r, 0.5f, 1.3f)); float y = Plateau(p0), lg = Mathf.Pow((float)r.NextDouble(), 1.6f) * 19f + 3f; if (_f.RLarge(s) > 0.2f) lg = Mathf.Min(lg, y - _f.RAlt(s) - 5f);
-            var l = new List<Vector3> { V3(p0, y + 0.1f), V3(p1, y - 0.5f) }; var e = new List<float> { 0.13f, 0.11f }; int nn = 4; for (int k = 1; k <= nn; k++) { l.Add(V3(p1 + new Vector2(A(r, -0.25f, 0.25f), A(r, -0.25f, 0.25f)), y - 0.5f - lg * k / nn)); e.Add(k == nn ? 0f : 0.10f - 0.018f * k); }
+            // Elle sort de terre en biais, sans bout coupé, puis bascule dans le vide.
+            var pt = _f.Point(s + A(r, -0.7f, 0.7f), q + 2.4f); var l = new List<Vector3> { V3(pt, Plateau(pt) - 0.3f), V3(p0, y - 0.02f), V3(_f.Point(s, q + 0.1f), y - 0.06f), V3(p1, y - 0.75f) }; var e = new List<float> { 0.05f, 0.11f, 0.12f, 0.10f }; int nn = 4; for (int k = 1; k <= nn; k++) { l.Add(V3(p1 + new Vector2(A(r, -0.25f, 0.25f), A(r, -0.25f, 0.25f)), y - 0.5f - lg * k / nn)); e.Add(k == nn ? 0f : 0.10f - 0.018f * k); }
             roc_Tube(m, l, e, r, i);
         }
         m.Durs.Add(roc);

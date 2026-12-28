@@ -179,7 +179,7 @@ public static class CapturesMerveilles
                 m.Joueur.Voulu = Vector3.Zero; g.Rejoint(me.Direction(pied), me.Direction(ciel ? o : pied + v * 5)); m.Joueur.Place(Vector3.Zero, Mathf.Pi - 0.5f); m.Cam.Suit = false; m.Cam.Fov = fov;
                 m.Ambiance.Suit(g, Vector3.Zero, 0, true); m.Ambiance.BrumeLibre = ciel; if (ciel) m.Ambiance.Env.FogDensity = 0.0007f;
                 Vector3 S(Vector3 q) => g.VersScene(me.Monde(q)); var haut = me.Pose.Basis.Y; var oe = S(oeil); var ci = S(cible); m.Cam.LookAtFromPosition(oe, ci, (oe + Vector3.Up * p.Rayon).Normalized());
-                await images(26); m.Cam.LookAtFromPosition(oe, ci, (oe + Vector3.Up * p.Rayon).Normalized()); await images(4); enregistre($"{n}-{nom}");
+                RenderingServer.RenderLoopEnabled = false; await images(80); RenderingServer.RenderLoopEnabled = true; await images(4); m.Cam.LookAtFromPosition(oe, ci, (oe + Vector3.Up * p.Rayon).Normalized()); await images(4); enregistre($"{n}-{nom}");
             }
         m.Ambiance.BrumeLibre = false;
     }
