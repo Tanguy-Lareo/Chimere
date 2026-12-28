@@ -40,7 +40,7 @@ public partial class ProceduralWalker
     static bool Depareillee(Creature c)
     {
         string corps = c.Blueprint.Def(Slots.Corps)?.Animal;
-        bool Manque(string slot) => !c.Blueprint.Parts.ContainsKey(slot) && PartRegistry.All.Any(d => d.Animal == corps && d.Accepts(slot));
+        bool Manque(string slot) => !c.Blueprint.Parts.ContainsKey(slot) && PartRegistry.All.Any(d => d.Animal == corps && d.AcceptedAnchors.FirstOrDefault() == slot);
         return Poussees(c.Blueprint) || Manque(Slots.Avant) || Manque(Slots.Arriere) || c.Legs.Any(l => c.Blueprint.Def(l.Front ? Slots.Avant : Slots.Arriere)?.Animal != corps);
     }
 
