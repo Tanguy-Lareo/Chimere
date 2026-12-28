@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "raie": "raie manta"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "raie": "raie manta"}
 ANIMAL_DE = {"ours": "d’ours"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
@@ -55,6 +55,7 @@ NAMES = {
     ("raie", "avant"): ("nageoire", "Aile de raie manta"), ("raie", "queue"): ("", "Fouet de raie manta"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
+    ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
 }
 TYPE_OF = {"cornes": "oreilles"}     # cornes et bois d'un animal : pièce du slot « oreilles », catégorie « corne »
 SCALE = {"cornes": (0.5, 2.0), "yeux": (0.6, 3.0), "oreilles": (0.6, 2.5), "accessoires": (0.5, 2.5)}
@@ -301,6 +302,20 @@ P["gorille"] = {
     "pied_avant": (1.5, {"resistance": 1}, ["saisie"], {}),
     "pied_arriere": (1.2, {}, [], {}),
     "queue": (0, {}, [], {"empty": True}),
+}
+
+# Marins (artwork 13) : aucun pied, des nageoires qui ne portent rien à terre. Pas d'oreilles.
+# Requin blanc : le plus vif, il respire dans l'eau ; tout est dans la queue et la mâchoire.
+P["requin"] = {
+    "corps": (90, {"nage": 1.5, "resistance": 2.5, "endurance": 2}, ["branchies"], {}),
+    "cou": (18, {"nage": 0.5, "resistance": 1}, [], {}),
+    "tete": (20, {"nage": 0.5, "resistance": 1}, [], {}),
+    "bouche": (6, {"resistance": 1}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble"], {}),
+    "avant": (5, {"nage": 1, "portance": 0}, [], {}),
+    "arriere": (1, {"nage": 1, "portance": 0}, [], {}),
+    "queue": (16, {"nage": 4, "vitesse": 1}, ["nage"], {}),
+    "dos": (4, {"nage": 0.5, "resistance": 0.5}, [], {}),
 }
 
 # Raie manta : grande nageuse paisible, elle filtre l'eau. Rapide sous la surface, sans défense, échouée à terre.

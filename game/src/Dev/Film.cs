@@ -8,7 +8,7 @@ namespace Chimere.Dev;
 
 /// <summary>
 /// Filme une créature image par image pour juger l'animation. Usage :
-/// Film.tscn -- --creature=poney --action=marche|course|arret|virage|mange|boit|attaque|saut|vol|plane|nage --out=/dossier [--n=30] [--angle=80]
+/// Film.tscn -- --creature=poney --action=marche|course|arret|virage|mange|boit|attaque|saut|vol|plane|etire|nage --out=/dossier [--n=30] [--angle=80] [--haut=0.16] [--zoom=1]
 /// À lancer avec --fixed-fps ; une image est enregistrée toutes les « --pas » images.
 /// </summary>
 public partial class Film : Node3D
@@ -30,6 +30,7 @@ public partial class Film : Node3D
             if (V("pas") is { } p) _pas = int.Parse(p);
             if (V("avant") is { } av) _avant = int.Parse(av);
             if (V("angle") is { } g) _angle = float.Parse(g, CultureInfo.InvariantCulture);
+            if (V("haut") is { } h) _haut = float.Parse(h, CultureInfo.InvariantCulture);
             if (V("zoom") is { } z) _zoom = float.Parse(z, CultureInfo.InvariantCulture);
         }
         PartRegistry.EnsureLoaded();
@@ -83,6 +84,7 @@ public partial class Film : Node3D
         }
         if (_action is "vol" or "plane") { _c.Walker.Airborne = _c.Walker.Flying = true; _c.Walker.Flap = _action == "vol" ? 1f : 0f; _c.Position = _c.Position with { Y = 3f }; }
         if (_action == "nage") { _c.Walker.Swimming = true; _c.Position = _c.Position with { Y = 2f }; }
+        if (_action == "etire" && _i == 5) _c.Walker.Etire();
         if (_action == "attaque" && k > 0 && (k - 2) % 45 == 0) _c.Walker.Strike(null);
 
         var centre = _c.Position + new Vector3(0, _c.TopHeight * 0.48f, 0);
@@ -91,6 +93,8 @@ public partial class Film : Node3D
         float an = Mathf.DegToRad(_angle);
         _cam.Position = _vise + new Vector3(Mathf.Sin(an), _haut, Mathf.Cos(an)) * d;
         _cam.LookAt(_vise);
+        // On ne dessine que les images gardées (et les premières) : cinq fois plus rapide. Exige --fixed-fps ; à retirer si des particules GPU arrivent.
+        RenderingServer.RenderLoopEnabled = _i < 4 || k >= 0 && k % _pas == 0;
         if (k < 0 || k % _pas != 0) return;
         Prend();
     }

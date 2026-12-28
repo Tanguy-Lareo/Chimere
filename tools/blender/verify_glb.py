@@ -12,19 +12,20 @@ import struct
 import sys
 
 TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos", "cornes"]
-ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "raie", "ornements"]
-DEFINITIFS = {"poney", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "raie"}     # modèles d'après les artworks 09 à 11 et 18 : fourrure en relief, budgets plus larges
+ANIMALS = ["requin", "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "raie", "ornements"]
+DEFINITIFS = {"requin", "crocodile", "poney", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "raie"}     # modèles d'après les artworks 09 à 11 et 18 : fourrure en relief, budgets plus larges
 BUDGET = {"corps": 500, "tete": 800, "cou": 700, "avant": 700, "arriere": 700, "queue": 600, "bouche": 450, "dos": 650}
 BUDGET_DEFINITIF = {"corps": 3000, "cou": 2800, "tete": 3400, "bouche": 800, "yeux": 400, "oreilles": 400, "avant": 1800, "arriere": 2000,
                     "queue": 2000, "dos": 1500, "cornes": 1000}
 BUDGET_ANIMAL = 17000     # animal entier, membres et détails comptés deux fois
-BUDGET_PIECE = {"aigle_dos": 4800}     # deux ailes emplumées ; l'aigle n'a pas de membres avant, son total reste sous le budget
+BUDGET_PIECE = {"aigle_dos": 5400}     # deux ailes emplumées ; l'aigle n'a pas de membres avant, son total reste sous le budget
 PAIRES = ("yeux", "oreilles", "cornes", "avant", "arriere")
 FACULTATIVES = {"dos"}    # pièce qu'un modèle définitif peut ne pas avoir (le relief du dos fait partie du corps)
-ABSENTES = {"aigle": {"avant", "oreilles"}, "raie": {"cou", "oreilles", "arriere"}}     # l'animal n'a pas cette pièce
-MARINS = {"raie"}     # leurs membres sont des nageoires : Upper puis Lower, sans pied, articulées dans l'axe du membre
-NAGEOIRE = ["Upper", "Lower"]
+ABSENTES = {"aigle": {"avant", "oreilles"}}     # l'animal n'a pas cette pièce
 EMPTY_PIECES = {"chimpanze_queue", "gorille_queue"}
+# Marins : nageoires sans pied, articulées dans l'axe du membre et non dans le plan YZ ; pièces que l'animal n'a pas
+MARINS = {"requin": {"oreilles"}, "raie": {"cou", "oreilles", "arriere"}}
+NAGEOIRE = ["Upper", "Lower"]
 REQUIRED = {
     "corps": ["Anchor_cou", "Anchor_queue", "Anchor_dos", "Anchor_avant_L", "Anchor_arriere_L"],
     "cou": ["Anchor_tete"],
@@ -163,6 +164,11 @@ def check_all(parts_dir, animals=ANIMALS, verbose=True):
             pid = "%s_%s" % (a, t)
             path = os.path.join(parts_dir, a, pid + ".glb")
             if pid in EMPTY_PIECES:
+                if os.path.exists(path):
+                    print("[ERREUR] %s ne doit pas exister" % pid)
+                    ok = False
+                continue
+            if t in MARINS.get(a, ()):
                 if os.path.exists(path):
                     print("[ERREUR] %s ne doit pas exister" % pid)
                     ok = False

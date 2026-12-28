@@ -73,9 +73,9 @@ public partial class DevShot : Node3D
             if (a.StartsWith("--vues=")) _vues = a[7..].Split(',');
             if (a.StartsWith("--pose=")) _pose = a[7..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--trois=")) _cam3 = a[8..].Split(',').Select(x => x.ToFloat()).ToArray();
-            if (a.StartsWith("--flotte=")) _flotte = a[9..].ToFloat();
             if (a.StartsWith("--nageoires=")) _nageoires = a[12..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--tete=")) _camT = a[7..].Split(',').Select(x => x.ToFloat()).ToArray();
+            if (a.StartsWith("--flotte=")) _flotte = a[9..].ToFloat();
             if (a.StartsWith("--regard=")) _regard = a[9..].ToFloat();   // degrés, + = vers la gauche de l'animal
             if (a.StartsWith("--marche=")) _marche = a[9..].ToFloat();
             if (a.StartsWith("--cadre=")) _cadre = a[8..].ToFloat();
@@ -163,7 +163,7 @@ public partial class DevShot : Node3D
             if (_pose != null) c.Walker.Poser(_pose);
             c.Walker.Regard = Mathf.DegToRad(_regard);
             if (bumpy) c.Walker.GroundProbe = p => Bumps(p.X, p.Z);
-            if (_flotte > 0) { c.Walker.Swimming = true; if (c.Parts.TryGetValue(Slots.Queue, out var qn)) CreatureAssembler.ApplyRotation(qn, c.TailBase); }
+            if (_flotte > 0) { c.Walker.Swimming = _nageoires != null; if (c.Parts.TryGetValue(Slots.Queue, out var qn)) CreatureAssembler.ApplyRotation(qn, c.TailBase); }
             _creatures.Add(c);
             _speeds.Add(_move ? c.WalkSpeed * _speedMul : _marche);
             GD.Print($"[{i}] {bps[i].Name} corps={bps[i].Def("corps")?.Id} h={c.StandHeight:0.00} équilibre={c.Balance:0.00}/{c.BalanceMargin:0.00} tangage={Mathf.RadToDeg(c.Walker.PosturePitch):0}° pattes={c.LegLength:0.00} bouche={c.MouthHeight:0.00} course={c.RunSpeed:0.0} poids={c.Stats.Weight:0}/{c.Stats.Portance:0}");

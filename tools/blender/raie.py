@@ -261,7 +261,7 @@ def avant():
 
 
 # ----------------------------------------------------------------------------- fouet
-# Le bout part de côté : trop droit et si mince, le jeu le prendrait pour une caudale (PrepareNage) et les ailes ne battraient plus.
+# Le bout part de côté, comme sur l'artwork.
 FIL = lisse([(0, -0.440, 0.182, 0.037), (0, -0.500, 0.160, 0.028), (0, -0.565, 0.125, 0.0210), (0, -0.660, 0.086, 0.0170), (-0.003, -0.780, 0.054, 0.0140), (-0.012, -0.900, 0.018, 0.0112),
              (-0.062, -1.005, -0.050, 0.0076), (-0.142, -1.090, -0.152, 0.0015)], 3)
 
