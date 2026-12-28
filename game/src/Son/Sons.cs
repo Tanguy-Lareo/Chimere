@@ -171,10 +171,13 @@ public partial class Sons : Node
     }
 
     public override void _ExitTree()
-    { if (DisplayServer.GetName() == "headless" && Joues + Partition.Fragments.Count > 0) GD.Print("[son] interface : " + string.Join(", ", Compte.Where(x => x.Key.StartsWith("interface/")).Select(x => $"{x.Key[10..]} {x.Value}")) + " ; musique : " + string.Join(", ", Partition.Fragments.Select(x => $"{x.n} à {x.t:0} s").Take(40)));
+    {
+        if (DisplayServer.GetName() == "headless" && Joues + Partition.Fragments.Count > 0) GD.Print("[son] interface : " + string.Join(", ", Compte.Where(x => x.Key.StartsWith("interface/")).Select(x => $"{x.Key[10..]} {x.Value}")) + " ; musique : " + string.Join(", ", Partition.Fragments.Select(x => $"{x.n} à {x.t:0} s").Take(40)));
        
         foreach (var l in _l3) { l.N.Stop(); l.N.Stream = null; } foreach (var (n, _) in _l2) { n.Stop(); n.Stream = null; }
         _variantes.Clear(); Greffe.Vide(); Moi = null;
+        // Le moteur ne lâche un son arrêté qu'au mélange suivant, sur son propre fil : on lui laisse le temps d'en faire quelques-uns.
+        OS.DelayMsec(120);
         // Les sons décodés vivent côté C# : on les rend avant que le moteur ne compte ce qui reste.
         GC.Collect(); GC.WaitForPendingFinalizers();
     }

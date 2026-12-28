@@ -29,6 +29,8 @@ public partial class DevSon : Node
         { int n = s.Variantes("corps/" + nom).Length; V(n >= min, $"corps/{nom} : {n} variantes"); }
         foreach (var n in new[] { "pose_os", "pose_peau", "retire", "tourne", "refuse", "bouton", "survol", "curseur", "adn" }) V(s.Variantes("interface/" + n).Length >= 4, $"interface/{n}");
         foreach (var n in new[] { "decouverte", "age" }) V(s.Variantes("interface/" + n).Length >= 2, $"interface/{n}");
+        foreach (var (n, k) in new[] { ("nage", 6), ("elan", 5), ("avale", 6), ("broute", 6), ("perle", 4), ("mord", 6), ("subit", 5), ("pique", 4), ("creve", 4), ("ruee", 4), ("accroche", 4), ("succion", 5), ("decharge", 4), ("mue", 4), ("perd", 4), ("enkyste", 2), ("division", 2), ("mort", 2), ("palier", 2), ("passage", 1), ("geant", 4), ("ailleurs", 6) }) V(s.Variantes("cellule/" + n).Length == k, $"cellule/{n}");
+        foreach (var n in new[] { "cellule", "geante", "ressac" }) V(Sons.Boucle("ambiance/" + n) != null, $"ambiance/{n} absente");
         foreach (var n in SonsLieux.Nappes) V(Sons.Boucle("ambiance/" + n) != null, $"ambiance/{n} absente");
         foreach (var n in SonsLieux.Isoles) V(s.Variantes("loin/" + n).Length >= 2, $"loin/{n} absent");
         var animaux = PartRegistry.All.Select(p => p.Animal).Where(a => !string.IsNullOrEmpty(a)).Distinct().OrderBy(a => a).ToList();
@@ -36,6 +38,14 @@ public partial class DevSon : Node
         GD.Print($"[son] {pas} pas, {animaux.Count} animaux : " + string.Join(", ", animaux.Select(a => $"{a}→{Voix.Famille(a)}")));
         // Hauteur de la voix selon le poids, sur des bêtes pures puis mêlées.
         foreach (var a in animaux) { var bp = CreatureBlueprint.Pure(a); var v = new Voix(bp, CreatureStats.Compute(bp), 3); V(v.Ton is > 0.85f and < 1.18f, $"{a} pur transposé de {v.Ton:0.00}"); V(!v.Melee, $"{a} pur a une voix mêlée"); }
+        // La voix suit les tailles réglées : grosse tête et gros coffre, plus grave et plus forte ; une patte gonflée n'y change rien.
+        foreach (var a in new[] { "loup", "corbeau", "poulpe" })
+        {
+            Voix Taille(float tete, float corps, float patte) { var bp = CreatureBlueprint.Pure(a); foreach (var (k, e) in bp.Parts) e.Scale = k == Slots.Tete ? tete : k == Slots.Corps ? corps : Slots.IsLeg(k) ? patte : 1; return new Voix(bp, CreatureStats.Compute(bp), 3); }
+            var un = Taille(1, 1, 1); var t3 = Taille(3, 1, 1); var t0 = Taille(0.4f, 1, 1); var c3 = Taille(1, 3, 1); var tout = Taille(3, 3, 3); var petite = Taille(0.4f, 0.4f, 0.4f); var p3 = Taille(1, 1, 3);
+            GD.Print($"[son] voix de {a} selon la taille : tête ×3 {t3.Ton / un.Ton:0.00} et {t3.Force:+0.0;-0.0} dB, tête ×0,4 {t0.Ton / un.Ton:0.00} et {t0.Force:+0.0;-0.0} dB, corps ×3 {c3.Ton / un.Ton:0.00}, tout ×3 {tout.Ton / un.Ton:0.00}, tout ×0,4 {petite.Ton / un.Ton:0.00}, pattes ×3 {p3.Ton / un.Ton:0.00}");
+            V(t3.Ton < un.Ton * 0.75f && t0.Ton > un.Ton * 1.25f && c3.Ton < un.Ton * 0.85f && tout.Ton < t3.Ton && petite.Ton > t0.Ton && Mathf.Abs(p3.Ton / un.Ton - 1) < 0.02f && t3.Force > 2 && t0.Force < -2, $"voix de {a} : la taille n'est pas suivie");
+        }
         foreach (var p in paires)
         {
             var q = p.Split('+'); foreach (var c in new[] { "appel", "menace" })
