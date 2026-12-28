@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/murene/murene_bouche.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "murene_bouche"
+DisplayName = "Bouche de murène"
+Animal = "murene"
+Type = 3
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("bouche")
+MinScale = 0.7
+MaxScale = 1.4
+Weight = 1.5
+Stats = {"resistance": 1.0, "portee": 1.0}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray("proie", "poisson")
+Posture = 0

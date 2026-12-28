@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "poulpe": "poulpe", "faucon": "faucon"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "poulpe": "poulpe", "faucon": "faucon", "murene": "murène"}
 ANIMAL_DE = {"ours": "d’ours", "hippocampe": "d’hippocampe"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
@@ -59,6 +59,7 @@ NAMES = {
     ("hippocampe", "avant"): ("nageoire", "Nageoire pectorale d’hippocampe"), ("hippocampe", "dos"): ("", "Dorsale d’hippocampe"), ("hippocampe", "queue"): ("", "Queue préhensile d’hippocampe"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
+    ("murene", "avant"): ("nageoire", "Nageoire pectorale de murène"), ("murene", "queue"): ("", "Queue ondulante de murène"), ("murene", "corps"): ("", "Tronc de murène"),
     ("poulpe", "avant"): ("tentacule", "Bras avant de poulpe"), ("poulpe", "arriere"): ("tentacule", "Bras arrière de poulpe"), ("poulpe", "tete"): ("", "Tête et manteau de poulpe"), ("poulpe", "bouche"): ("", "Bec de poulpe"), ("poulpe", "corps"): ("", "Ombrelle de poulpe"),
     ("coureur", "avant"): ("bras", "Bras atrophié du coureur"), ("coureur", "arriere"): ("jambe", "Échasse du coureur"), ("coureur", "pied_avant"): ("main", "Crochet du coureur"), ("coureur", "pied_arriere"): ("pied", "Serre du coureur"),
     ("coureur", "corps"): ("", "Corps du coureur"), ("coureur", "cou"): ("", "Cou du coureur"), ("coureur", "tete"): ("", "Tête du coureur"), ("coureur", "bouche"): ("", "Mâchoire du coureur"), ("coureur", "queue"): ("", "Queue du coureur"),
@@ -459,6 +460,17 @@ P["poulpe"] = {
     "yeux": (0.1, {}, ["vision_precise", "eau_trouble"], {}),
     "avant": (5, {"nage": 1.5, "portee": 2.5, "portance": 60}, ["saisie"], {}),
     "arriere": (5, {"nage": 2, "saut": 1, "portance": 60}, ["grimpe"], {}),
+}
+
+# Murène : embusquée, tout en longueur. Elle nage de tout le corps, mord et ne lâche pas ; à terre elle rampe.
+P["murene"] = {
+    "corps": (20, {"resistance": 3, "endurance": 3, "nage": 1}, ["branchies"], {}),
+    "cou": (6, {"resistance": 1}, [], {}),
+    "tete": (6, {"resistance": 2, "portee": 1.5}, [], {}),
+    "bouche": (1.5, {"resistance": 1, "portee": 1}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble"], {}),
+    "avant": (0.3, {"nage": 0.5, "portance": 0}, [], {}),
+    "queue": (18, {"nage": 4.5, "vitesse": 1, "endurance": 2}, ["nage"], {}),
 }
 
 # Orque : moins vive que le requin, plus lourde et plus dure ; elle respire à la surface. Pas de membres arrière.

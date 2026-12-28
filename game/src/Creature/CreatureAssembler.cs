@@ -138,6 +138,7 @@ public static class CreatureAssembler
         var j = new Vector3[t.Os.Length]; for (int i = 1; i < j.Length; i++) j[i] = j[i - 1] + t.Pas[i - 1];
         j = j.Select(p => p + t.Os[0].Position - t.Chair.Position).ToArray();
         for (int i = 0; i < t.N; i++) t.Os[i + 1].Position = t.Pas[i] *= k;
+        t.Allonge *= k;
         var key = (id, $"bras {k:0.00}", (int)t.Chair.Name.ToString()[^1]);
         if (!_fitted.TryGetValue(key, out var mesh))
         {

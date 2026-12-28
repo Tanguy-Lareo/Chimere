@@ -122,7 +122,7 @@ public partial class ProceduralWalker : Node
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
         SetupLife();
-        PrepareTentacules();
+        PrepareTentacules(); PrepareFile();
     }
 
     float RestHip(LegRig l) => (PartValidator.RelativeTransform(l.Root, _c) * l.Upper.Position).Y;
@@ -205,6 +205,7 @@ public partial class ProceduralWalker : Node
     void LiftTail()
     {
         if (!_c.Parts.TryGetValue(Slots.Queue, out var tail)) return;
+        if (_c.QueueSouple) { _queueSol = _c.TailBase; CreatureAssembler.ApplyRotation(tail, _c.TailBase); return; }   // elle se pose seule (Ondule)
         // Tronc incliné : la queue pend et rattrape l'essentiel de la pente au lieu de pointer dans l'axe.
         CreatureAssembler.ApplyRotation(tail, new Quaternion(Vector3.Right, -PosturePitch * 0.8f) * _c.TailBase);
         for (int pass = 0; pass < 3; pass++)
@@ -242,7 +243,7 @@ public partial class ProceduralWalker : Node
         _dt = 0;
         foreach (var f in _feet) SolveLeg(f.Leg, f.HomeLocal);
         SolveArms(0f, 0f);
-        PoseTentacules();
+        PoseTentacules(); PoseFileRepos();
         _c.Living.Commit();
     }
 
@@ -252,6 +253,7 @@ public partial class ProceduralWalker : Node
         foreach (var f in _feet) { f.Pos = t * f.Pos; f.From = t * f.From; f.To = t * f.To; f.LastHome = t * f.LastHome; f.HomeVel = t.Basis * f.HomeVel; }
         _lastPos = t * _lastPos; _lastOy = _lastPos.Y; Velocity = t.Basis * Velocity;
         _reachAt = t * _reachAt;
+        _capVu += Mathf.Atan2(t.Basis.Z.X, t.Basis.Z.Z); if (_file.Length > 0) System.Array.Fill(_fileSol, float.NaN);
         if (_strikeAt is { } s) _strikeAt = t * s;
         foreach (var b in _brins) { b.Appui = t * b.Appui; b.De = t * b.De; b.A = t * b.A; b.Avant = t * b.Avant; b.Allure = t.Basis * b.Allure; for (int i = 0; i < b.D.Length; i++) { b.D[i] = t.Basis * b.D[i]; b.V[i] = t.Basis * b.V[i]; } }
     }
@@ -485,6 +487,7 @@ public partial class ProceduralWalker : Node
             _bob = Mathf.Lerp(_bob, lift / _feet.Count * 0.09f * _c.LegLength * (0.4f + _gaitEnergy), 1f - Mathf.Exp(-18f * dt));
             targetY += _bob - 0.012f * _gaitEnergy;
         }
+        else if (_serpent && !Swimming && !Airborne) TroncAuSol(xf, ref targetY, ref pitch);
         else if (Flying)
         {
             // Le tronc monte quand les ailes descendent.

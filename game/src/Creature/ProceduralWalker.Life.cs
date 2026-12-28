@@ -210,6 +210,7 @@ public partial class ProceduralWalker
         _hipRoll.Step(hipR + _stand.X * 0.035f, 11f, dt); _chestRoll.Step(chestR - _stand.X * 0.012f, 11f, dt);
         _sway.Step(-side / Mathf.Max(1, _feet.Count) * (two ? 0.62f : 0.5f), 10f, dt);
         _flex.Step(flex, 16f, dt); _rock.Step(rock, 13f, dt);
+        AvanceFile(xf, dt, speed);
 
         // Souffle : court après un effort, lent au repos.
         _effort = Mathf.MoveToward(_effort, Mathf.Clamp(speed / Mathf.Max(1f, _c.RunSpeed), 0, 1), dt * (speed > 1f ? 0.25f : 0.07f));
@@ -408,8 +409,9 @@ public partial class ProceduralWalker
         float fast = Striking ? om : 7f;
         if (_becDessous) { neck *= 0.35f; head *= 0.35f; }   // la tête porte le manteau : elle hoche à peine
         _neckP.Step(neck, om, dt); _headP.Step(head, om, dt); _aimYaw.Step(yaw, fast, dt);
-        _bowS.Step(bow, Striking ? 14f : 6f, dt); _lunge.Step(lunge * Mathf.Max(_legLen, 0.32f * _c.Living.BackLength), Striking ? om : 9f, dt);
-        _jaw.Step(jaw, 28f, dt);
+        _bowS.Step(bow, Striking ? 14f : 6f, dt); _lunge.Step(lunge * Mathf.Max(_serpent ? 0.45f * _fileL : _legLen, 0.32f * _c.Living.BackLength), Striking ? om : 9f, dt);
+        if (_serpent && _c.Branchies && !reaching && !Striking && !Holding) jaw = Mathf.Max(jaw, 0.30f + 0.22f * Mathf.Sin(_breath * 0.9f));   // elle respire en bâillant
+        _jaw.Step(jaw, reaching || Striking || Holding || _chew > 0 ? 28f : 9f, dt);
         _c.SetJaw(Mathf.Max(0, _jaw.X));
 
         // Regards : la tête choisit un point, s'y pose, en change. En marche elle regarde devant.
@@ -480,7 +482,8 @@ public partial class ProceduralWalker
         _tailRest ??= TailHeadings();
         float unroll = Mathf.Clamp(speed / 1.2f, 0, 1), before = 0;
         _unroll = Mathf.Lerp(_unroll, unroll, 1 - Mathf.Exp(-2.5f * dt));
-        for (int i = 0; i < _c.TailSegments.Count && i < _tail.Length; i++)
+        if (_file.Length > 0) PoseFile(_c.GlobalTransform, dt);
+        else for (int i = 0; i < _c.TailSegments.Count && i < _tail.Length; i++)
         {
             if (Mathf.Abs(Mathf.AngleDifference(_tail[i].X, lead)) > 1.6f) _tail[i] = new Spring { X = lead };
             float goal = _tail[i].X + Mathf.AngleDifference(_tail[i].X, lead);
