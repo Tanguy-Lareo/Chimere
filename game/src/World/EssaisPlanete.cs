@@ -242,9 +242,25 @@ public class EssaisPlanete
         // « --volet=chasse » ou « --volet=alliance » : une moitié de l'essai seulement, pour les lancer côte à côte.
         string volet = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--volet="))?[8..]; Sauvage loup = null;
         if (volet == "ciel") { await Ciel(); return; }
+        if (volet == "mer") { await Large(); return; }
         if (volet != "alliance") loup = await Chasses();
         if (volet != "chasse") await Alliances();
         return;
+
+        // Bêtes marines : croisière entre fond et surface, chasse au poisson, attaque d'un baigneur, jamais à sec.
+        async Task Large()
+        {
+            var nid = v.Nids.Where(n => n.E.Pays == Zone.Mer && n.Id < 100000).OrderBy(n => n.Dir.DistanceTo(g.P.Depart)).FirstOrDefault(); if (nid == null) { Controle("nid en mer", false, "aucun"); return; }
+            var b0 = Planete.Base(nid.Dir); g.Rejoint(g.P.EauLibre((nid.Dir + b0.Z * 45f / g.P.Rayon).Normalized(), 3f), nid.Dir); j.Place(Vector3.Zero, 0); await Images(200); if (nid.Membres.Count == 0) { Controle("naissance en mer", false, $"{nid.E.Nom}"); return; }
+            var a = nid.Membres[0]; float basse = 99, haute = 99, sec = 0, loin = 0, vmax = 0, arret = 0; float Sol() => g.HeightAt(a.Pos.X, a.Pos.Z); float Eau() => g.Eau(a.Pos.X, a.Pos.Z);
+            for (int i = 0; i < 1500; i++) { a.Faim = 0; await Images(1); basse = Mathf.Min(basse, a.Pos.Y - Sol()); haute = Mathf.Min(haute, Eau() - a.Pos.Y); if (Eau() - Sol() < 1f) sec++; loin = Mathf.Max(loin, a.Pos.DistanceTo(v.Place(nid))); vmax = Mathf.Max(vmax, a.Vitesse); if (a.Vitesse < 0.15f) arret++; }
+            Controle("croisière", basse > 0.1f && haute > 0.1f && sec == 0 && loin < 75f && arret < 200, $"{a.E.Nom} : au plus près {basse:0.0} m du fond et {haute:0.0} m de la surface, {loin:0} m du nid, {vmax:0.0} m/s, {arret / 60f:0.0} s à l'arrêt");
+            Controle("nage animée", a.C.Walker.Swimming && !a.C.Walker.Airborne && Mathf.Abs(a.Tangage) < 1f, $"tangage {a.Tangage:0.00}");
+            // Un baigneur à portée.
+            var but = a.Pos; j.Place(new Vector3(but.X, 0, but.Z) + new Vector3(0, 0, 14f), Mathf.Pi); await Images(30); float vie = s.Vie; s.Insensible = false; a.Faim = 1; a.Souffle = 1; a.Joueur = true; a.Bete = null; a.Etat = Etat.Traque; a.T = 40; bool mordu = false; int t = 0;
+            for (; t < 1500 && !mordu; t++) { if (a.Etat is not (Etat.Traque or Etat.Attaque)) { a.Joueur = true; a.Etat = Etat.Traque; a.T = 40; } a.Souffle = 1; await Images(1); mordu = s.Vie < vie - 3f; if (trace && t % 30 == 0) GD.Print($"[essai]   {a.Etat} à {a.Pos.DistanceTo(j.GlobalPosition):0.0} m, prof {Eau() - a.Pos.Y:0.0}, {a.Vitesse:0.0} m/s"); }
+            s.Insensible = true; Controle("attaque d'un baigneur", mordu == j.Nage, $"nage {j.Nage}, mordu {mordu} en {t / 60f:0.0} s, vie {vie:0} → {s.Vie:0}");
+        }
 
         // Bêtes ailées : ronde, fuite par les airs, piqué sur une proie, retour au sol.
         async Task Ciel()
