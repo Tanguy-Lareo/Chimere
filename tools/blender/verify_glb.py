@@ -18,7 +18,7 @@ BUDGET = {"corps": 500, "tete": 800, "cou": 700, "avant": 700, "arriere": 700, "
 BUDGET_DEFINITIF = {"corps": 3000, "cou": 2800, "tete": 3400, "bouche": 800, "yeux": 400, "oreilles": 400, "avant": 1800, "arriere": 2000,
                     "queue": 2000, "dos": 1500, "cornes": 1000}
 BUDGET_ANIMAL = 17000     # animal entier, membres et détails comptés deux fois
-BUDGET_PIECE = {"aigle_dos": 5400, "corbeau_dos": 5600, "vautour_dos": 5800, "effraie_dos": 6200, "faucon_dos": 7300, "serpentaire_dos": 5900, "roussette_dos": 2800, "toucan_dos": 5000, "poulpe_avant": 2900, "poulpe_arriere": 2900, "murene_corps": 5000, "murene_queue": 4900, "murene_bouche": 1700, "murene_tete": 3700}     # deux ailes emplumées ; un oiseau n'a pas de membres avant, son total reste sous le budget
+BUDGET_PIECE = {"aigle_dos": 5400, "corbeau_dos": 5600, "vautour_dos": 5800, "effraie_dos": 6200, "faucon_dos": 7300, "serpentaire_dos": 5900, "roussette_dos": 2800, "toucan_dos": 5000, "poulpe_avant": 2900, "poulpe_arriere": 2900, "murene_corps": 5000, "murene_queue": 4900, "murene_bouche": 1700, "murene_tete": 4000}     # deux ailes emplumées ; un oiseau n'a pas de membres avant, son total reste sous le budget
 PAIRES = ("yeux", "yeux2", "yeux3", "oreilles", "cornes", "avant", "arriere")
 FACULTATIVES = {"dos"}    # pièce qu'un modèle définitif peut ne pas avoir (le relief du dos fait partie du corps)
 ABSENTES = {a: {"avant", "oreilles"} for a in ("aigle", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "toucan")} | {"roussette": {"avant", "queue"}, "poulpe": {"cou", "oreilles", "queue"}}     # l'animal n'a pas cette pièce

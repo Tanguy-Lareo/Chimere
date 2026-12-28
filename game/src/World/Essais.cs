@@ -93,7 +93,7 @@ public class Essais
         // 2. Course sur le plat, à fond.
         j.Place(new Vector3(4, 0, 12), 0); j.Voulu = Vector3.Back; j.Sprint = true;
         float vmax = 0; for (int i = 0; i < 150; i++) { await Images(1); vmax = Mathf.Max(vmax, j.VitesseSol); }
-        Controle("vitesse de course", vmax > j.Course * 0.85f, $"{vmax:0.0} / {j.Course:0.0} m/s");
+        Controle("vitesse de course", vmax > j.CourseTerre * 0.85f, $"{vmax:0.0} / {j.CourseTerre:0.0} m/s");
 
         // 3. Saut.
         j.Voulu = Vector3.Zero; j.Place(new Vector3(4, 0, 12), 0); await Images(20);
@@ -179,6 +179,7 @@ public class Essais
                     Controle(aliment, s.Faim > 45 == permis, $"permis={permis} faim={s.Faim:0} « {inv} »");
                 }
             }
+            j.Place(new Vector3(4, 0, 12), 0); await Images(5);   // au sec : une bête marine boit par la peau tant qu'elle nage
             s.Soif = 0.01f; await Images(10);
             Controle("mort de soif", s.Mort, s.CauseMort);
             _m.Hud.Emet();
