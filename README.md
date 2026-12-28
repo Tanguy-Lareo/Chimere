@@ -40,7 +40,7 @@ Il faut **Godot 4.5.1 .NET** (la version « .NET », pas la standard) et le **SD
 | Naître sur la terre ferme | le choix d'un monde tout de suite, sans la cellule |
 | Atelier libre | l'atelier sans limite d'ADN, avec l'île de test |
 
-Pendant une partie : A appelle les bêtes, N montre le nid (ou fait évoluer la créature quand on y est).
+Pendant une partie : C appelle les bêtes, N montre le nid (ou fait évoluer la créature quand on y est).
 
 Commandes dans le monde : ZQSD / WASD, souris = caméra, Maj = sprint, Espace = saut, E = manger / boire, clic gauche ou F = attaquer, Échap = pause.
 
