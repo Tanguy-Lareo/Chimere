@@ -127,14 +127,16 @@ public partial class ProceduralWalker
             _mouthBind = head * _mouthLocal;
         }
         _ears.Clear();
-        bool horns = false;
+        bool horns = false; var cornes = new HashSet<string>();
         foreach (var (key, node) in c.Parts)
         {
             string slot = key.EndsWith("_R") ? key[..^2] : key;
             if (Slots.Base(slot) != Slots.Oreilles || c.Blueprint.Def(slot) is not { } def) continue;
-            if (def.Category == "corne") { if (c.Blueprint.HostOf(slot) is null or Slots.Tete or Slots.Bouche) horns = true; }
+            if (def.Category == "corne") { if (c.Blueprint.HostOf(slot) is null or Slots.Tete or Slots.Bouche) { horns = true; cornes.Add(def.Animal); } }
             else _ears.Add((node, node.Basis, !key.EndsWith("_R")));
         }
+        // Une bête de proie cornue (dragon) mord d'abord ; ses cornes ne servent d'arme que sur une autre gueule.
+        if (horns && c.Blueprint.Def(Slots.Bouche) is { } gueule && gueule.Diet.Contains("proie")) horns = cornes.Any(a => a != gueule.Animal);
         Attack = horns ? AttackKind.Cornes : c.Arms.Any(a => a.Front) ? AttackKind.Griffes : AttackKind.Morsure;
         foreach (var f in _feet) f.Toe = ToeLength(f.Leg);
     }
@@ -475,6 +477,20 @@ public partial class ProceduralWalker
             before = _tailRest[i];
             lead = _tail[i].X;
         }
+        // Ailes : elles respirent au repos, se serrent en course, battent en l'air.
+        if (_c.Wings.Count > 0)
+        {
+            float air = Airborne ? 1f : 0f, run = Mathf.Clamp(speed / 5f, 0, 1);
+            _wingAir = Mathf.Lerp(_wingAir, air, 1 - Mathf.Exp(-7f * dt));
+            _wingBeat += dt * Mathf.Lerp(1.1f + 3f * run, 13f, _wingAir);
+            float lift = Mathf.Sin(_wingBeat) * Mathf.Lerp(0.030f + 0.025f * run, 0.42f, _wingAir) - 0.10f * run * (1 - _wingAir) - 0.10f * _wingAir;
+            float sweep = 0.12f * run * (1 - _wingAir);
+            foreach (var (node, rest, left) in _c.Wings)
+            {
+                float s = left ? 1f : -1f;
+                node.Basis = new Basis(Vector3.Up, s * sweep) * new Basis(Vector3.Back, s * lift) * rest;
+            }
+        }
         // Une oreille tressaille de temps en temps.
         if (_ears.Count == 0) return;
         _earT -= dt; _earPulse += dt / 0.22f;
@@ -484,6 +500,7 @@ public partial class ProceduralWalker
             node.Basis = _earSide == 2 || left == (_earSide == 0) ? new Basis(Vector3.Right, flick) * rest : rest;
     }
 
+    float _wingAir, _wingBeat;
     float[] _tailRest;
     float _unroll;
 
