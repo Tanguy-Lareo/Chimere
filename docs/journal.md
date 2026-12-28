@@ -242,5 +242,5 @@ Demande : des modèles au plus près des artworks 09 à 11, esthétique naturali
 - **Reste** : flancs en triangles plus réguliers que les plans peints, crâne moins ciselé, mèches du cou moins ordonnées.
   Les boutons de teinte n'ont pas d'effet sur la robe d'origine. Rien n'a été vu sur un vrai GPU.
 
-![](captures/20-loup-artwork-jeu.jpg)
-![](captures/21-loup-attaque-builder.jpg)
+![](captures/22-loup-artwork-jeu.jpg)
+![](captures/23-loup-attaque-builder.jpg)
