@@ -446,3 +446,11 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 
 ![](captures/64-serpentaire.jpg)
 ![](captures/75-serpentaire-melanges.jpg)
+
+## 30. Décor allégé, rapaces à combattre
+
+- **Images trois à cinq fois plus légères** : chaque modèle a une forme proche, moyenne et lointaine. La pire vue reste sous 1,2 million de triangles (`--essai --volet=bilan`).
+- **Rapaces sauvages** : après son coup, un oiseau reprend pied un instant, et tombe s'il est touché en l'air. Avant, il remontait aussitôt et restait intouchable. Il s'envole aussi pour rattraper une proie lointaine.
+- **Mesas** : plus jamais sur une pente, où elles laissaient un creux sans issue.
+
+![](captures/76-allegement.jpg)

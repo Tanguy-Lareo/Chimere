@@ -278,13 +278,14 @@ public partial class Semeur
     }
 
     /// <summary>Grand relief isolé, s'il y a de la place et du plat.</summary>
+    // Sur une pente raide, le relief laisserait derrière lui un creux d’où une bête ne sort plus : terrain presque plat seulement.
     void Relief(float chance, int[] m, Func<int, bool> ici, float enfonce)
     {
         if (A(0, 1) > chance) return;
         for (int e = 0; e < 5; e++)
         {
             var d = Point(out int k); int q = Un(m); float r = _c.Tous[q].RayonTronc;
-            if (!ici(k) || _ch.Sentier[k] < r * 1.6f + 2f || _ch.Aplomb[k] < 0.80f || !Libre(Sol(d), r * 1.3f)) continue;
+            if (!ici(k) || _ch.Sentier[k] < r * 1.6f + 2f || _ch.Aplomb[k] < 0.92f || !Libre(Sol(d), r * 1.3f)) continue;
             var o = Assise(d, r * 0.9f) - d * enfonce; var t = new Transform3D(Tourne(d, A(0, Mathf.Tau)), o);
             _s.Ajoute(q, t, Colors.White); _s.Obstacles.Add((q, t)); _s.Occupe.Add((o, r * 1.25f));
             return;

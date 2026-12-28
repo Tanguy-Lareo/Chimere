@@ -6,7 +6,8 @@ namespace Chimere.World;
 public partial class Sauvage
 {
     /// <summary>Hauteur visée au-dessus du sol (0 : à terre), et vitesse verticale.</summary>
-    public float Haut, Monte; public bool EnVol; public float TVol, Roulis, Tangage;
+    public float Haut, Monte; public bool EnVol; /// <summary>Après son coup, ou touchée en l'air, elle reste au sol ce temps-là : c'est le moment de riposter.</summary>
+    public float TPose; public float TVol, Roulis, Tangage;
     /// <summary>Ses ailes la portent.</summary>
     public bool Ailee => C.Wings.Count > 0 && E.Stats.Aisance >= 1f;
     public float VitVol => Mathf.Clamp(Course * 1.55f, 9f, 17f);
@@ -44,9 +45,10 @@ public partial class Sauvages
                 if (Cible(s) is not { } p) break;
                 float loin = Plat(p, s.Pos), dessus = Mathf.Max(0, p.Y - sol);
                 // Elle approche de haut, pique, frappe, puis reprend de l'altitude avant d'y revenir.
-                if (s.TCoup > 0.5f && s.EnVol) { h = dessus + 5.5f; voulu = new Vector3(Mathf.Sin(s.Cap + 0.5f * s.Sens), 0, Mathf.Cos(s.Cap + 0.5f * s.Sens)); allure = v * 0.7f; }
-                else if (loin > 13f || dessus > 2f && s.EnVol == false) { h = dessus + 9f; allure = v * 0.8f; }
-                else { h = s.EnVol ? Mathf.Max(dessus, 0.35f) : dessus; if (s.EnVol) allure = Mathf.Max(allure, loin > 3f ? v : 2.5f); }
+                if (s.TPose > 0) { h = 0; if (s.EnVol) { voulu = Vector3.Zero; allure = 0; } else allure = Mathf.Min(allure, s.Marche); }
+                else if (s.TCoup > 0.5f && (s.EnVol || s.Joueur)) { h = dessus + 5.5f; voulu = new Vector3(Mathf.Sin(s.Cap + 0.5f * s.Sens), 0, Mathf.Cos(s.Cap + 0.5f * s.Sens)); allure = v * 0.7f; }
+                else if (loin > 13f || !s.EnVol && (dessus > 2f || loin > 5f)) { h = dessus + 9f; allure = v * 0.8f; }
+                else { h = s.EnVol ? Mathf.Max(dessus, 0.35f) : dessus; if (s.EnVol) allure = Mathf.Max(allure, loin > 3f ? v : Mathf.Min(v, 2.5f + (s.Joueur ? _j.VitesseSol : s.Bete?.Vitesse ?? s.Proie?.Vitesse ?? 0))); }
                 break;
             case Etat.Suit:
                 float dj = Plat(_j.GlobalPosition, s.Pos);

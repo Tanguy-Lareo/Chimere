@@ -381,7 +381,7 @@ public partial class Sauvages : Node3D
         SuitNids(dt); if (!Actives) return;
         foreach (var s in Betes.ToArray())
         {
-            s.Age += dt; s.TBlesse += dt; s.T -= dt; s.TCoup -= dt; s.Pense -= dt;
+            s.Age += dt; s.TBlesse += dt; s.T -= dt; s.TCoup -= dt; s.TPose -= dt; s.Pense -= dt;
             if (!s.Vivante) { Git(s, dt); continue; }
             if (s.Pris) continue;
             s.Faim = Mathf.Min(1f, s.Faim + dt / 150f); if (s.TBlesse > 12f) s.Vie = Mathf.Min(s.E.Vie, s.Vie + s.E.Vie * 0.012f * dt);
@@ -415,7 +415,7 @@ public partial class Sauvages : Node3D
                 // La détente : quelques secondes au-dessus de sa vitesse de course, pour les bêtes qui chassent.
                 if (!affut && s.E.Regime == Regime.Carnivore && s.Souffle > 0.6f) allure = Mathf.Max(allure, Mathf.Clamp(s.Course * 1.45f, 4.5f, s.Joueur ? Mathf.Max(4.5f, _j.Course * 1.08f) : 8.5f));
                 if (d < portee + 0.5f) allure = Mathf.Min(allure, Mathf.Max(0, (d - portee * 0.75f) * 5f) + (s.Joueur ? _j.VitesseSol : s.Bete?.Vitesse ?? s.Proie?.Vitesse ?? 0) * 0.95f);
-                if (d < portee + 0.25f && s.TCoup <= 0 && (s.EnVol || Mathf.Abs(Mathf.AngleDifference(s.Cap, Mathf.Atan2(voulu.X, voulu.Z))) < 0.6f) && Mathf.Abs(c.Y - s.Pos.Y) < Atteinte && w.Strike(c + Vector3.Up * 0.3f)) { s.TCoup = R(1.5f, 2.3f); s.Etat = Etat.Attaque; }
+                if (d < portee + 0.25f && s.TCoup <= 0 && (s.EnVol || Mathf.Abs(Mathf.AngleDifference(s.Cap, Mathf.Atan2(voulu.X, voulu.Z))) < 0.6f) && Mathf.Abs(c.Y - s.Pos.Y) < Atteinte && w.Strike(c + Vector3.Up * 0.3f)) { s.TCoup = R(1.5f, 2.3f); if (s.Ailee && s.Joueur) { s.TPose = 1.5f; s.TCoup += 1.7f; } s.Etat = Etat.Attaque; }
                 if (w.Striking) { w.Aim(c + Vector3.Up * 0.3f); }
                 break;
             case Etat.Suit:
@@ -531,7 +531,7 @@ public partial class Sauvages : Node3D
     public void Blesse(Sauvage s, float degats, Sauvage par)
     {
         if (!s.Vivante) return;
-        s.Vie -= degats; s.TBlesse = 0; var de = par?.Pos ?? _j.GlobalPosition; var sens = s.Pos - de; sens.Y = 0; sens = sens.LengthSquared() > 1e-4f ? sens.Normalized() : Vector3.Back; s.Recul = sens * Mathf.Clamp(260f / Mathf.Max(60f, s.E.Poids), 0.6f, 2.6f);
+        s.Vie -= degats; s.TBlesse = 0; if (s.EnVol) s.TPose = 1.4f; var de = par?.Pos ?? _j.GlobalPosition; var sens = s.Pos - de; sens.Y = 0; sens = sens.LengthSquared() > 1e-4f ? sens.Normalized() : Vector3.Back; s.Recul = sens * Mathf.Clamp(260f / Mathf.Max(60f, s.E.Poids), 0.6f, 2.6f);
         if (par == null) { _cibleJoueur = s; Liens[s.E.Id] = Mathf.Max(-1f, Lien(s.E) - (s.Allie ? 1f : 0.35f)); s.Allie = false; }
         if (s.Vie <= 0) { Meurt(s, par); return; }
         // Touchée : les craintives détalent, les autres rendent les coups, et le groupe s'en mêle.
