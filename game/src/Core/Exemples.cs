@@ -10,8 +10,10 @@ public static class Exemples
 {
     public static readonly string[] Noms =
     {
-        "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "gorille", "bison", "aigle", "crocodile_dresse", "poney_dresse", "singe_dresse",
+        "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "gorille", "bison", "aigle", "corbeau", "vautour", "effraie", "crocodile_dresse", "poney_dresse", "singe_dresse",
         "dos_voute", "gueule_basse", "cyclope", "pattes_ecartees", "cornu", "herisse", "loup_garou", "poney_loup", "gorille_dresse",
+        "roussette", "toucan", "requin", "raie", "hippocampe", "orque", "tortue",
+        "coureur",
     };
 
     /// <summary>Un mélange dit en une ligne : « cerf+tete:bison+pattes:lion ». « tete » emmène gueule, yeux, oreilles et cornes ;
@@ -27,7 +29,7 @@ public static class Exemples
                 "tete" => new[] { Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Oreilles }, "avant" => new[] { Slots.Avant, Slots.PiedAvant },
                 "arriere" => new[] { Slots.Arriere, Slots.PiedArriere }, "pattes" => new[] { Slots.Avant, Slots.PiedAvant, Slots.Arriere, Slots.PiedArriere }, _ => new[] { quoi },
             };
-            bool Vise(string k) => slots.Contains(k) || slots.Contains(Slots.Oreilles) && Slots.Base(k) == Slots.Oreilles;
+            bool Vise(string k) => slots.Contains(Slots.Base(k));   // cornes et yeux de plus suivent la tête
             foreach (var k in b.Parts.Keys.Where(Vise).ToList()) b.Parts.Remove(k);
             foreach (var (k, e) in q.Parts) if (Vise(k)) b.Parts[k] = e;
         }

@@ -13,7 +13,9 @@ public static class Filets
     const float Marque = 0.6f;
     const float Vive = 0.9925f, Nette = 0.94f, Pli = 0.90f;   // cosinus : arête (7°), arête d'une facette recoupée (20°), pli (26°)
 
-    static bool Voulu((int tag, bool flat, Color color) s) => s.flat && Mathf.Abs(s.color.A - Marque) < 0.06f;
+    static bool Voulu((int tag, bool flat, Color color) s) => s.flat && (Mathf.Abs(s.color.A - Marque) < 0.06f || Cuirasse(s.color.A));
+    /// <summary>Alpha des plaques rigides (hippocampe) : cernées elles aussi, et soudées entre elles sans congé.</summary>
+    public static bool Cuirasse(float alpha) => Mathf.Abs(alpha - 0.8f) < 0.06f;
 
     /// <summary>Par coin de triangle : distance aux trois côtés (UV.x, UV.y, UV2.x) et côtés à tracer (UV2.y, six bits).</summary>
     public static (Vector2[] uv, Vector2[] uv2) De(SkinWelder.Result r)

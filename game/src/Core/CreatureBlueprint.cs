@@ -89,7 +89,7 @@ public class CreatureBlueprint
     {
         _ when Slots.IsDetail(key) => HostOf(key) != null || OnAnchor(key),
         Slots.Bouche => Def(Slots.Tete) != null,
-        Slots.PiedAvant or Slots.PiedArriere => Def(Slots.LegOf(key)) != null,
+        Slots.PiedAvant or Slots.PiedArriere => Def(Slots.LegOf(key)) is { Nageoire: false },
         _ => true,
     };
 
@@ -120,12 +120,12 @@ public class CreatureBlueprint
         foreach (var slot in Slots.All)
         {
             if (slot == Slots.Accessoires) continue;
-            var def = PartRegistry.All.FirstOrDefault(d => d.Animal == animal && Slots.Natural(d.Type) == slot && d.Category != "corne");
-            if (def != null) bp.Parts[slot] = new PartEntry { Id = def.Id, Scale = 1f };
+            var def = PartRegistry.All.FirstOrDefault(d => d.Animal == animal && Slots.Natural(d.Type) == slot && d.Category != "corne" && d.Siege == Vector3.Zero);
+            if (def != null) bp.Parts[slot] = new PartEntry { Id = def.Id, Scale = 1f, Grounded = !def.Atrophie };
         }
-        // Ses cornes ou ses bois s'ajoutent à ses oreilles (« oreilles#2 »), à leur place sur sa tête.
-        foreach (var c in PartRegistry.All.Where(d => d.Animal == animal && d.Category == "corne"))
-            bp.Parts[bp.FreeKey(Slots.Oreilles)] = new PartEntry { Id = c.Id, Scale = 1f, Host = Slots.Tete, Pos = c.Siege };
+        // Ses cornes ou ses bois s'ajoutent à ses oreilles (« oreilles#2 »), ses yeux de plus à ses yeux, à leur place sur sa tête.
+        foreach (var c in PartRegistry.All.Where(d => d.Animal == animal && (d.Category == "corne" || d.Siege != Vector3.Zero)))
+            bp.Parts[bp.FreeKey(Slots.Natural(c.Type))] = new PartEntry { Id = c.Id, Scale = 1f, Host = Slots.Tete, Pos = c.Siege };
         return bp;
     }
 
@@ -147,8 +147,7 @@ public class CreatureBlueprint
         // Teintes ternes : terres, ocres, verts de vase, ardoises.
         bp.Hue = rng.Randf() < 0.75f ? rng.RandfRange(0.03f, 0.22f) : rng.RandfRange(0.5f, 0.62f);
         bp.Saturation = rng.RandfRange(0.08f, 0.26f); bp.Value = rng.RandfRange(0.24f, 0.42f);
-        var skins = new[] { "cuir", "cheval", "dromadaire", "chimpanze", "crocodile" };
-        bp.Skin = skins[rng.Randi() % skins.Length];
+        bp.Skin = "naturelle";   // chaque pièce porte ses couleurs ; la teinte ne touche que les ornements
         return bp;
     }
 

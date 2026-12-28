@@ -46,6 +46,11 @@ public partial class Aventure : Node
 
     // ---------- Gains ----------
 
+    /// <summary>Don venu d'ailleurs que de la vie ordinaire.</summary>
+    public void Recoit(int adn, string quoi) => Gagne(adn, quoi);
+    /// <summary>Trace du Moissonneur : un peu d'ADN, et des pièces que rien ne porte sur ce monde.</summary>
+    public void Contact(int adn, string quoi, int pieces, Random r) => Gagne(adn, Suite(quoi, L.Contact(pieces, r)));
+
     void Gagne(int adn, string quoi)
     {
         L.Gagne(adn); _m.Hud.Note(string.Join("   ·   ", new[] { adn > 0 ? $"+{adn} ADN" : "", quoi }.Where(x => x != ""))); _tSauve = Mathf.Max(_tSauve, 0.01f);

@@ -69,12 +69,25 @@ public partial class Ambiance : Node3D
     public float Lourdeur => _climat.Couvert;
     readonly float[] _poids = new float[Biomes.Nb];
 
+    /// <summary>Quelque chose passe devant le ciel : 0 rien, 1 le jour s'éteint.</summary>
+    public float Ombre;
+
+    static Climat Eclipse(Climat c)
+    {
+        static Color V(Color c, Color vers, float t) => c.Lerp(vers, t);
+        c.CielHaut = V(c.CielHaut, new Color(0.055f, 0.075f, 0.085f), 0.88f); c.CielBas = V(c.CielBas, new Color(0.26f, 0.32f, 0.30f), 0.88f); c.Brume = V(c.Brume, new Color(0.22f, 0.28f, 0.27f), 0.85f);
+        c.NuageClair = V(c.NuageClair, new Color(0.24f, 0.28f, 0.27f), 0.9f); c.NuageSombre = V(c.NuageSombre, new Color(0.05f, 0.065f, 0.07f), 0.9f); c.Astre = V(c.Astre, new Color(0.30f, 0.34f, 0.32f), 0.92f);
+        c.Couvert = Mathf.Max(c.Couvert, 0.92f); c.ForceSoleil *= 0.22f; c.ForceAmbiante *= 0.62f; c.Densite = Mathf.Max(c.Densite * 1.7f, 0.006f); c.Saturation *= 0.72f; c.Soleil = V(c.Soleil, new Color(0.62f, 0.72f, 0.70f), 0.7f); c.Ambiante = V(c.Ambiante, new Color(0.45f, 0.56f, 0.55f), 0.6f);
+        return c;
+    }
+
     /// <summary>Fond le ciel, la lumière et la brume vers ceux de l'endroit ; « net » : sans transition.</summary>
     public void Suit(Terrain ile, Vector3 p, float dt, bool net = false)
     {
         ile.Poids(p.X, p.Z, _poids);
         var but = new Climat();
         for (int i = 0; i < Biomes.Nb; i++) but.Ajoute(ile.ClimatDe(i), _poids[i]);
+        if (Ombre > 0.001f) but = Climat.Fondu(but, Eclipse(but), Ombre);
         if (!_pose || net) { _climat = but; _tCiel = 0; _pose = true; }
         else _climat = Climat.Fondu(_climat, but, 1f - Mathf.Exp(-0.9f * dt));
         _tCiel -= dt;

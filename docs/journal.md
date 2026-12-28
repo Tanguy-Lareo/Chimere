@@ -293,7 +293,7 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 ## 18. Bestiaire complet, vol, nage, mélanges
 
 - **Bestiaire des artworks 09 à 11 terminé** : loup, varan, bouquetin, aigle, cerf, ours, rhinocéros, sanglier, dragon, lion,
-  gorille, bison. Chimpanzé, poney et dromadaire refaits d'après l'artwork 18 ; le crocodile suit.
+  gorille, bison. Chimpanzé, poney, dromadaire et crocodile refaits d'après l'artwork 18.
 - **Mélanges** : toutes les pièces se détachent et se greffent. Entre deux animaux, les couleurs se fondent mèche par mèche
   autour du raccord (`Robes.cs`). La galerie `scenes/Melanges.tscn` sert de contrôle après chaque nouvel animal.
 - **Vol** : une aile porte un certain poids (`Voilure`). Assez légère, la bête s'envole ; trop lourde, elle plane.
@@ -303,13 +303,53 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
   dans le ciel (`Sauvages.Vol.cs`). Des cornes s'ajoutent aux oreilles de certaines espèces au lieu de les remplacer.
 - **Marche à deux pattes** : le banc complet passe à zéro défaut.
 - **Corrigé** : une bête sauvage qui naissait laissait son corps solide au centre du monde, là où se tient le joueur.
-- **Reste** : ailes repliées en marche, monde sous-marin à peupler, animaux marins et oiseaux en cours.
+- **Reste** : monde sous-marin à peupler, animaux marins et oiseaux en cours.
 
 ![](captures/28-melanges.jpg)
 ![](captures/40-gorille.jpg)
 ![](captures/44-aigle.jpg)
 
-## 19. Le monde sous-marin
+## 19. Ailes vivantes, peinture, large, visiteur
+
+- **Ailes** : elles se replient en marche, s'étirent, et battent depuis le poignet.
+- **Atelier de peinture** : pinceau, pot, motifs et robes toutes faites, posés sur la peau de la créature et gardés avec elle.
+- **Le large** : des bêtes marines sauvages croisent entre le fond et la surface, chassent le poisson et montent sur un baigneur
+  (`Sauvages.Mer.cs`). Leurs nids sont au fond. Une lignée peut naître dans l'eau ou dans l'air.
+- **Le Moissonneur** : rare, muet, il descend au-dessus d'un troupeau, prend une bête et repart. Il reste un cercle dans l'herbe
+  et un résidu à ramasser. Entrer dans sa lumière a ses conséquences (`Visiteurs.cs`).
+- **Essais** : `--essai --vie --volet=mer` et `--volet=visiteur`.
+
+![](captures/46-requin.jpg)
+![](captures/58-moissonneur.jpg)
+
+## 20. Oiseaux, marins, onglet Pièces, robes sauvages
+
+- **Oiseaux** : corbeau, vautour, effraie, toucan et roussette rejoignent l'aigle. Les ailes de plumes se rangent en glissant les
+  unes sous les autres ; les ailes de peau se referment comme un éventail (`Ailes.cs`).
+- **Marins** : requin, orque, tortue, raie, hippocampe.
+- **Cous et têtes accordés** : une pièce étrangère prend en partie la mesure de l'animal qui la porte, en comparant sa section à
+  celle de la pièce d'origine (`CreatureAssembler.Accorde`). Le reste de l'écart est gardé, et le réglage du joueur aussi.
+  Le bout du cou s'effile ou s'évase ensuite vers la tête qu'il porte (`Effile`).
+- **Onglet Pièces** : une seule grille de vignettes, une recherche, des filtres Terre, Air et Mer. Un nouvel animal se range seul.
+- **Robes sauvages** : chaque espèce tire une robe dans les tons de son pays, plus sombre chez les prédateurs
+  (`RobesSauvages.cs`).
+- **Limites connues** : une aile étrangère garde sa taille d'origine et paraît petite sur un gros corps.
+
+![](captures/55-toucan.jpg)
+![](captures/61-onglet-pieces.jpg)
+![](captures/62-robes-sauvages.jpg)
+
+## 21. Le premier alien
+
+- **Le Coureur** (planche 15) : bipède, trois paires d'yeux, manteau de plaques, petits bras repliés. Quatorze pièces détachables.
+- **Pas de ce monde** : aucune espèce sauvage n'en descend et une lignée ne peut pas en naître. En partie, l'atelier ne montre
+  ses pièces qu'une fois apprises du Moissonneur : deux par cercle visité, quatre pour qui entre dans sa lumière
+  (`Lignee.Contact`). Dans l'atelier libre, tout est ouvert.
+- **Ensuite** : une paire de pattes au milieu du corps, pour toutes les bêtes, puis l'alien blindé à six pattes.
+
+![](captures/60-coureur.jpg)
+
+## 22. Le monde sous-marin
 
 - **Relief** : plateau côtier, talus à marches et canyons, plaine à 35-45 m, crêtes, fosses noires jusqu'à -84 m. Rien ne bouge
   à terre ni sur le rivage (`Fonds.cs`, contrôlé par `--recette`).

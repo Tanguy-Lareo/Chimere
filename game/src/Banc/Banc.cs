@@ -48,6 +48,8 @@ public partial class Banc : Node3D
         }
         var plans = _suite && nom == null ? Exemples.Noms.Select(Exemples.Get).Concat(Enumerable.Range(_depuis, _hasard).Select(Exemples.Hasard)).ToList()
             : new List<CreatureBlueprint> { nom != null ? Exemples.Get(nom) : Session.Current ?? Exemples.Get("poney") };
+        // Une bête marine (des nageoires, aucune patte) ne marche pas : la suite la laisse à l'essai de nage du monde, et le dit.
+        if (_suite && nom == null && plans.RemoveAll(b => b.Nageuse && !b.IsGrounded(Slots.Avant) && !b.IsGrounded(Slots.Arriere)) is > 0 and var n) GD.Print($"[banc] {n} bête(s) marine(s) non jugée(s) à la marche");
         Decor();
         for (int i = 0; i < plans.Count; i++)
         {

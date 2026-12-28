@@ -55,6 +55,7 @@ public partial class Builder : Node3D
         RefreshAll();
 
         if (OS.GetCmdlineUserArgs().Contains("--essai-lignee")) { _ = EssaiLignee.Atelier(this); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--essai-pieces")) { _ = EssaiPieces.Atelier(this); return; }
         if (OS.GetCmdlineUserArgs().Contains("--essai-peinture")) { _ = EssaiPeinture.Atelier(this); return; }
         var shot = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shot="));
         var gestes = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--gestes="));
@@ -108,7 +109,8 @@ public partial class Builder : Node3D
                 entry.Grounded = sameKind ? old.Grounded : def.Category != "bras";
                 // Un membre posé sur un emplacement vide vient avec son extrémité d'origine.
                 string footSlot = Slots.FootOf(slot);
-                if (!had && !Blueprint.Parts.ContainsKey(footSlot) && CreatureBlueprint.NaturalFoot(def) is { } foot)
+                if (def.Nageoire) Blueprint.Parts.Remove(footSlot);
+                else if ((!had || PartRegistry.Get(old.Id) is { Nageoire: true }) && !Blueprint.Parts.ContainsKey(footSlot) && CreatureBlueprint.NaturalFoot(def) is { } foot)
                     Blueprint.Parts[footSlot] = new PartEntry { Id = foot.Id, Scale = 1f };
             }
             Blueprint.Parts[slot] = entry;
@@ -437,6 +439,7 @@ public partial class Builder : Node3D
             case Key.I when ModePeinture: PrendPipette(); break;
             case Key.Delete or Key.Backspace: RemovePart(Selected); break;
             case Key.Escape: SelectSlot(null); break;
+            case Key.F when k.IsCommandOrControlPressed() && !ModePeinture: _cherche.GrabFocus(); _cherche.SelectAll(); break;
             case Key.D when k.CtrlPressed && !ModePeinture: DuplicateDetail(); break;
             case Key.R when !ModePeinture: ResetPose(Selected); break;
             case Key.Plus or Key.KpAdd or Key.Equal: NudgeScale(1); break;

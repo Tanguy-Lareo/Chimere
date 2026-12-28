@@ -56,7 +56,7 @@ public partial class Builder
         bool connue = L.Connait(def); int prix = Lignee.Prix(def), rendu = !Slots.IsDetail(Selected) && Blueprint.Parts.TryGetValue(Selected ?? "", out var e) ? Lignee.Prix(e) : 0;
         bool cher = !current && prix - rendu > L.Reste(Blueprint);
         var t = Ui.Texte(connue ? prix.ToString() : "?", connue ? 13 : 26, !connue ? Ui.OsTerne : cher ? Ui.Rouge.Lightened(0.25f) : Ui.TurquoiseVif); t.MouseFilter = Control.MouseFilterEnum.Ignore;
-        t.SetAnchorsPreset(Control.LayoutPreset.FullRect); t.HorizontalAlignment = connue ? HorizontalAlignment.Right : HorizontalAlignment.Center; t.VerticalAlignment = connue ? VerticalAlignment.Bottom : VerticalAlignment.Center; t.OffsetRight = connue ? -5 : 0; t.OffsetBottom = connue ? -1 : 0;
+        t.SetAnchorsPreset(Control.LayoutPreset.FullRect); t.HorizontalAlignment = connue ? HorizontalAlignment.Right : HorizontalAlignment.Center; t.VerticalAlignment = connue ? VerticalAlignment.Top : VerticalAlignment.Center; t.OffsetRight = connue ? -5 : 0; t.OffsetBottom = connue ? -1 : 0;
         t.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.85f)); t.AddThemeConstantOverride("outline_size", 4); b.AddChild(t);
         if (b.Picture != null) b.Picture.Modulate = !connue ? new Color(0.10f, 0.11f, 0.13f, 0.9f) : cher ? new Color(1, 1, 1, 0.45f) : Colors.White;
         b.TooltipText = connue ? $"{def.DisplayName}, {prix} ADN\n" + string.Join("\n", b.TooltipText.Split('\n').Skip(1)) : "Pièce inconnue\nElle s’apprend d’une bête qui la porte (vaincue, dévorée ou alliée) ou dans un lieu à découvrir.";

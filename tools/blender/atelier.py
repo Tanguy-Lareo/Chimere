@@ -13,6 +13,7 @@ voisines tombent juste, et `Animal` retranche l'origine de chacune à l'export.
 
 Deux matières s'ajoutent à « Peau » et « Dur » :
     ROBE « Robe » : la chair aux couleurs d'origine, soudée aux pièces voisines comme « Peau » ;
+    PLUME « Plume » : grandes plumes plates des ailes, de la queue, d'une collerette ; comme « Poil », liseré atténué ;
     POIL « Poil » : mèches, plumes, écailles. Jamais soudées ni décimées ; chacune suit la peau d'un bloc.
                     L'alpha de la couleur va de 0 (racine) à 1 (pointe).
 """
@@ -25,7 +26,7 @@ from mathutils import Euler, Vector
 
 import remesh
 import sculpt
-from chimlib import DUR, POIL, ROBE, Geo, Piece, srgb  # noqa: F401
+from chimlib import DUR, PLUME, POIL, ROBE, Geo, Piece, srgb  # noqa: F401
 from sculpt import Champ, Sculpt
 
 
@@ -1681,9 +1682,53 @@ def entre(sec, x0, x1):
     return [(tuple(a), tuple(b), t) for a, b, t in zip(f(A_), f(B_), np.interp(q, s, T))]
 
 
-def rentre(sec, fin=False):
+def rentre(sec, fin=False, k=0.035):
     """Rétrécit la première section (ou la dernière), pour que le bout du tronçon se cache dans l'autre."""
     if fin:
-        return rentre(sec[::-1])[::-1]
+        return rentre(sec[::-1], False, k)[::-1]
     a, b, t = (np.array(x) if i < 2 else x for i, x in enumerate(sec[0]))
-    return [(tuple(a + (b - a) * 0.035), tuple(b + (a - b) * 0.035), t * 0.6)] + sec[1:]
+    return [(tuple(a + (b - a) * k), tuple(b + (a - b) * k), t * max(0.6, 1 - 4 * abs(k)))] + sec[1:]
+
+
+def tache(vol, contour, col, haut=0.004, pas_=0.055, nuance=0.08, graine=2, cote=0.6):
+    """Tache nette posée sur la peau (œil et flanc de l'orque) : plaque mince au contour dessiné de côté, en (y, z).
+
+    Là où deux pièces se soudent, le jeu retaille les facettes et mange le bord des zones ; une plaque garde le sien."""
+    C = [np.array(p, float) for p in contour]
+    n = len(C)
+    c = sum(C) / n
+    kr = max(1, int(round(max(np.linalg.norm(p - c) for p in C) / pas_ / 1.6)))
+    anneaux = [[c + (p - c) * (1 - i / (kr + 0.6)) for p in C] for i in range(kr + 1)]
+    g = Geo()
+
+    def point(q, h):
+        p, no = vol.poser((cote, q[0], q[1]))
+        for _ in range(4):                       # reste à la place voulue vu de côté
+            p, no = vol.poser((p[0], q[0], q[1]))
+        return tuple(np.array((p[0], q[0], q[1])) + np.asarray(no) * h)
+    rangs = [[point(p, -haut * 1.5) for p in C]] + [[point(p, haut * (0.55 if i == 0 else 1.0)) for p in a] for i, a in enumerate(anneaux)]
+    ids = [[g.vert(p, (1, 1, 1)) for p in r] for r in rangs]
+    o = g.vert(point(c, haut), (1, 1, 1))
+    for a, b in zip(ids, ids[1:]):
+        for j in range(n):
+            k = (j + 1) % n
+            g.face((a[j], a[k], b[k]), ROBE)
+            g.face((a[j], b[k], b[j]), ROBE)
+    for j in range(n):
+        g.face((ids[-1][j], ids[-1][(j + 1) % n], o), ROBE)
+    for k, (t, m) in enumerate(g.f):
+        p, q, r = (g.v[i] for i in t)
+        if (q - p).cross(r - p).x < 0:
+            g.f[k] = ((t[0], t[2], t[1]), m)
+        ce = (p + q + r) / 3
+        g.fc[k] = tuple(min(1.0, x * (1 + nuance * _alea(ce, graine))) for x in (col(ce) if callable(col) else col)[:3])
+    return pose(g)
+
+
+def col_de_nuque(f, *pts):
+    """Prolonge vers l'arrière une courbe de fuseau : f devant le premier point, puis la courbe des points (y décroissant).
+
+    La tête d'un marin est plus large que tout cou de terre : sa nuque et sa gorge doivent se resserrer derrière elle."""
+    x, y = zip(*sorted(pts))
+    y = y[:-1] + (float(f(x[-1])),)
+    return lambda q: float(f(q)) if q >= x[-1] else float(courbe_douce(x, y, np.array([max(q, x[0])]))[0])

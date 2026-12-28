@@ -64,7 +64,7 @@ public class LivingSkin
         }
     }
 
-    class Bone { public Node3D Node; public Transform3D BindInv; public Transform3D Now = Transform3D.Identity; }
+    class Bone { public Node3D Node; public Transform3D BindInv; public Transform3D Now = Transform3D.Identity; public bool Tendu; public int Tendeur = -1; }
 
     /// <summary>Nœud fixé sur une surface qui se déforme (détail posé, ancre) : il la suit sans se déformer.</summary>
     class Rider { public Node3D Node; public Transform3D Bind, HostBind; public Node3D Host; public (int bone, float w)[] Mix; }
@@ -152,8 +152,19 @@ public class LivingSkin
         if (c.Parts.TryGetValue(Slots.Dos, out var back)) _groups[back] = _body;
         foreach (var w in c.Wings)   // les ailes battent : un os chacune, et un second au poignet s'il est modelé
         {
-            Segment(w.Node);
-            if (w.Main != null) Segment(w.Main);
+            var bras = Segment(w.Node); _bones[^1].Tendu = true;
+            if (w.Main == null) continue;
+            var main = Segment(w.Main); _bones[^1].Tendu = true;
+            if (!w.Voile) continue;
+            // Membrane : tendue du flanc à la main, elle s'étire au lieu de se fendre au poignet et à l'épaule.
+            var seul = bras.Base; var repos = Rel(w.Node).AffineInverse();
+            bras.Base = (x, p, m) =>
+            {
+                var (flanc, bout) = Ailes.Tension(w, repos * x);
+                if (flanc > 0) _body.Base(x, p * flanc, m);
+                if (bout > 0) main.Base(x, p * bout, m);
+                if (flanc + bout < 1f) seul(x, p * (1f - flanc - bout), m);
+            };
         }
         foreach (var leg in c.Legs.Concat(c.Arms).Concat(c.Fins))
         {
@@ -164,9 +175,11 @@ public class LivingSkin
             float r = Radius(leg.Upper, hip, d1, -0.1f * l1, 0.5f * l1);
             // Cuisse courte et large (varan) : elle glisse sous le flanc au lieu d'emporter la peau du ventre.
             float rs = Mathf.Min(r, 0.65f * l1);
-            Link(_body, u, hip, d1, 0.6f * r, -0.15f * l1, 0.5f * l1, rs * 1.02f, rs * 1.45f);
+            // Nageoire : large et mince, son congé suit l'épaisseur ; mesuré sur la largeur, il mangerait toute la lame.
+            bool nageoire = c.Fins.Contains(leg);
+            Link(_body, u, hip, d1, nageoire ? 0.5f * Epaisseur(leg.Upper, hip, d1, -0.1f * l1, 0.5f * l1) : 0.6f * r, -0.15f * l1, 0.5f * l1, rs * 1.02f, rs * 1.45f);
             float rk = Radius(leg.Lower, knee, d2, -0.02f, 0.08f), ra = Mathf.Min(rk, Radius(leg.Lower, ankle, d2, -0.08f, 0.02f));
-            Link(u, l, knee, (d1 + d2).Normalized(), 0.75f * rk, -0.95f * rk, 0.95f * rk);
+            Link(u, l, knee, (d1 + d2).Normalized(), nageoire ? 0.5f * Epaisseur(leg.Lower, knee, d2, -0.02f, 0.12f) : 0.75f * rk, -0.95f * rk, 0.95f * rk);
             Link(l, f, ankle, d2, 0.7f * ra, -0.8f * ra, 0.8f * ra);
         }
         Group prev = _body; Vector3 at0 = Vector3.Zero;
@@ -197,11 +210,11 @@ public class LivingSkin
         if (!draw) return;
         Reperes = new Gabarit(c, BackLength);
         if (peau != null && _peaux.TryGetValue(peau, out var deja)) { Partage(deja); return; }
-        _cle = peau; Lis();
+        _cle = peau; _sauvage = differe; Lis();
         if (differe) return;
         Trie(); Unit(); Soude(); Finit();
     }
-    string _cle;
+    string _cle; bool _sauvage;
     /// <summary>Vrai tant que la peau n'a pas été soudée (assemblage différé).</summary>
     public bool ACalculer => _lus != null;
 
@@ -351,6 +364,15 @@ public class LivingSkin
         return Mathf.Max(r[(int)(r.Count * 0.9f)], 0.02f);
     }
 
+    /// <summary>Demi-épaisseur d'une lame : le plus petit rayon, toutes directions confondues, dans une tranche autour d'un axe.</summary>
+    float Epaisseur(Node3D piece, Vector3 at, Vector3 dir, float lo, float hi)
+    {
+        var a = dir.Cross(Mathf.Abs(dir.Y) < 0.9f ? Vector3.Up : Vector3.Right).Normalized(); var b = dir.Cross(a);
+        var pts = SeamFuser.OwnMeshes(piece).SelectMany(m => { var xf = Rel(m); return Surface.Flesh(m.Mesh).Select(v => xf * v - at); }).Where(d => d.Dot(dir) >= lo && d.Dot(dir) <= hi).ToList();
+        if (pts.Count == 0) return 0.03f;
+        return Mathf.Max(0.02f, Enumerable.Range(0, 18).Min(i => { var n = a * Mathf.Cos(i * Mathf.Pi / 18) + b * Mathf.Sin(i * Mathf.Pi / 18); return (pts.Max(d => d.Dot(n)) - pts.Min(d => d.Dot(n))) / 2; }));
+    }
+
     class Part
     {
         public string Key; public SoftNormals.Matter Kind; public Material Mat; public Group G;
@@ -404,7 +426,7 @@ public class LivingSkin
     /// <summary>Surface calculée, prête à être confiée au moteur.</summary>
     record Tissu((string key, bool hard) Cle, Material Mat, Vector3[] P, Vector3[] N, Color[] C, Vector2[] U, Vector2[] U2, int[] OB, float[] OW, float[] OP, float[] OF);
     List<Lue> _lus; List<Tissu> _tissus; readonly Dictionary<string, string> _animaux = new();
-    Vector3 _hinge, _fore; bool _gueule;
+    Vector3 _hinge, _fore; bool _gueule; (Vector3 bas, Vector3 haut)? _col;
 
     /// <summary>Premier temps, sur le fil du jeu : lit les maillages et les repères des pièces.</summary>
     void Lis()
@@ -428,6 +450,7 @@ public class LivingSkin
             }
         if (!_c.Blueprint.Peinture.Vide) Reperes.Prepare(_c.Blueprint.Peinture);
         _gueule = _c.Jaw != null && _c.Head != null;
+        _col = _c.Neck != null && _c.Head != null ? (Rel(_c.Neck).Origin, Rel(_c.Head).Origin) : null;
         if (_gueule) { _hinge = Rel(_c.Jaw).Origin; _fore = Rel(_c.Head).Basis.Z.Normalized(); }
     }
 
@@ -440,7 +463,7 @@ public class LivingSkin
         foreach (var (key, g, mat, kind, posee, p, c) in _lus)
         {
             var rest = new Part { Key = key, G = g, Mat = mat, Kind = kind, P = p, C = c };
-            if (kind == SoftNormals.Matter.Poil) { tufts.Add(rest); continue; }
+            if (kind >= SoftNormals.Matter.Poil) { tufts.Add(rest); continue; }
             if (kind != SoftNormals.Matter.Hard && !posee)
             {
                 // Les volumes de chair sont soudés ; mèches et écailles restent posées dessus.
@@ -464,6 +487,10 @@ public class LivingSkin
             }
             parts.Add(rest);
         }
+        // Collerette sur un corps qui n'est pas le sien : elle remonte et s'élargit pour ne pas y disparaître.
+        if (_col is not { } col || _animaux.GetValueOrDefault(Slots.Corps) == _animaux.GetValueOrDefault(Slots.Cou)) return;
+        var corps = shells.Where(s => owners[s.Tag].key == Slots.Corps).SelectMany(s => s.P).ToArray();
+        foreach (var t in tufts) if (t.Key == Slots.Cou && t.Kind == SoftNormals.Matter.Plume) Collerette.Pose(t.P, corps, col.bas, col.haut);
     }
 
     /// <summary>Troisième temps, sur le fil du jeu : union exacte des volumes, faite par le moteur.</summary>
@@ -473,9 +500,11 @@ public class LivingSkin
     public void Soude()
     {
         var shells = _volumes; var owners = _maitres; var parts = _parts; var tufts = _meches;
+        var cuirasses = shells.Where(s => s.Flat && s.C.Count(c => Filets.Cuirasse(c.A)) > 0.1f * s.C.Length).Select(s => s.Tag).ToHashSet();
         var weld = SkinWelder.Weld(shells, _union, (a, b) =>
         {
             float r = Fillet(owners[a].g, owners[b].g);
+            if (cuirasses.Contains(a) && cuirasses.Contains(b)) return 0.012f;   // plaque contre plaque : l'arête reste vive
             // Cheville : congé court, sinon il avale les doigts.
             return IsFoot(owners[a].key) || IsFoot(owners[b].key) ? Mathf.Min(r, 0.035f) : r;
         }, !_gueule ? null : (a, p) =>
@@ -522,7 +551,7 @@ public class LivingSkin
     void Toiles()
     {
         var l = _tissus.Select(t => new Toile.Etoffe(t.Cle.key, t.Cle.hard, t.P, t.C, t.OP, t.OF, t.OB, t.OW)).ToList();
-        Toile.Numerote(l); var p = _c.Blueprint.Peinture; if (p.Vide) return;
+        Toile.Numerote(l, _sauvage); var p = _c.Blueprint.Peinture; if (p.Vide) return;
         _toile = new Toile(Reperes, l); _toile.Peint(p);
     }
 
@@ -563,6 +592,13 @@ public class LivingSkin
         {
             _skeleton.AddBone($"os{i}_{_bones[i].Node?.Name ?? (i < Spine ? "dos" : "cou")}");
             if (os == null) skin.AddBind(i, Transform3D.Identity);
+        }
+        // Un os ne sait que tourner et changer d'échelle : une aile qui s'étire en biais passe par un os parent, son tendeur.
+        for (int i = 0; i < _bones.Count; i++)
+        {
+            if (!_bones[i].Tendu) continue;
+            _bones[i].Tendeur = _skeleton.AddBone($"tendeur{i}");
+            _skeleton.SetBoneParent(i, _bones[i].Tendeur);
         }
         _c.AddChild(_skeleton);
         Mesh = new MeshInstance3D { Name = "Peau", Mesh = mesh, Skin = skin, ExtraCullMargin = 1.5f };
@@ -772,7 +808,31 @@ public class LivingSkin
         }
         if (_riders.Count > 0)
             for (int i = first; i < _bones.Count; i++) _bones[i].Now = Rel(_bones[i].Node) * _bones[i].BindInv;
-        for (int i = 0; i < _bones.Count; i++) _skeleton.SetBonePose(i, _bones[i].Now);
+        for (int i = 0; i < _bones.Count; i++)
+        {
+            var b = _bones[i];
+            if (b.Tendeur < 0) { _skeleton.SetBonePose(i, b.Now); continue; }
+            var axes = Etirement(b.Now.Basis);
+            _skeleton.SetBonePose(b.Tendeur, new Transform3D(b.Now.Basis * axes, b.Now.Origin));
+            _skeleton.SetBonePose(i, new Transform3D(axes.Transposed(), Vector3.Zero));
+        }
+    }
+
+    /// <summary>Axes d'étirement d'une transformation (vecteurs propres de MᵀM, par rotations de Jacobi) : M · axes n'a plus de cisaillement.</summary>
+    static Basis Etirement(Basis m)
+    {
+        var v = Basis.Identity;
+        for (int tour = 0; tour < 5; tour++)
+            for (int p = 0; p < 2; p++) for (int q = p + 1; q < 3; q++)
+            {
+                var a = m * v;
+                float pq = a[p].Dot(a[q]), pp = a[p].LengthSquared(), qq = a[q].LengthSquared();
+                if (Mathf.Abs(pq) < 1e-7f * (pp + qq)) continue;
+                float ang = 0.5f * Mathf.Atan2(2f * pq, pp - qq), c = Mathf.Cos(ang), s = Mathf.Sin(ang);
+                var vp = v[p]; var vq = v[q];
+                v[p] = vp * c + vq * s; v[q] = vq * c - vp * s;
+            }
+        return v;
     }
 
     /// <summary>Place actuelle, dans l'espace créature, d'un point de la peau du corps donné au repos.</summary>

@@ -19,7 +19,8 @@ from mathutils import Vector
 PEAU = "Peau"
 DUR = "Dur"
 ROBE = "Robe"     # chair aux couleurs d'origine de l'animal (artworks 09 à 11), soudée comme « Peau »
-POIL = "Poil"     # mèches, plumes, écailles : jamais soudées ; alpha = 0 à la racine, 1 à la pointe
+POIL = "Poil"     # mèches, écailles : jamais soudées ; alpha = 0 à la racine, 1 à la pointe
+PLUME = "Plume"   # grandes plumes plates : comme « Poil », presque sans liseré de contre-jour
 # Zones de la peau : même matériau « Peau », distinguées par l'alpha de COLOR_0 (lu par peau.gdshader).
 NUE = "Nue"       # seconde teinte : peau nue, ventre, museau
 CRINS = "Crins"   # crinière, toupet, bout de queue
@@ -382,7 +383,7 @@ def _make_mesh(name, geo, origin, mats):
         m = PEAU if m in ZONES else m
         if m not in used:
             used.append(m)
-    used.sort(key=[PEAU, ROBE, DUR, POIL].index)
+    used.sort(key=[PEAU, ROBE, DUR, POIL, PLUME].index)
     verts = [bm.verts.new(_to_bl(p - origin)) for p in geo.v]
     for fi, (idx, m) in enumerate(geo.f):
         if len(set(idx)) < 3:
@@ -436,7 +437,7 @@ def build(piece):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.name = piece.pid
-    mats = {m: _material(m) for m in (PEAU, DUR, ROBE, POIL)}
+    mats = {m: _material(m) for m in (PEAU, DUR, ROBE, POIL, PLUME)}
     objs = {}
     for n in piece.nodes:
         assert "." not in n["name"], n["name"]

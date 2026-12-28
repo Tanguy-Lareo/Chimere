@@ -137,7 +137,7 @@ public partial class ProceduralWalker
         }
         // Une bête de proie cornue (dragon) mord d'abord ; ses cornes ne servent d'arme que sur une autre gueule.
         if (horns && c.Blueprint.Def(Slots.Bouche) is { } gueule && gueule.Diet.Contains("proie")) horns = cornes.Any(a => a != gueule.Animal);
-        Attack = horns ? AttackKind.Cornes : c.Arms.Any(a => a.Front) ? AttackKind.Griffes : AttackKind.Morsure;
+        Attack = horns ? AttackKind.Cornes : c.Arms.Any(a => a.Front && !a.Replie) ? AttackKind.Griffes : AttackKind.Morsure;
         foreach (var f in _feet) f.Toe = ToeLength(f.Leg);
     }
 
@@ -302,7 +302,7 @@ public partial class ProceduralWalker
         float tilt = pair ? 0.55f : 0.26f, now = Bowing;
         // Ce qu'une unité de flexion fait descendre la base du cou.
         float perBow = Mathf.Max(0.05f, 0.20f * _legLen + tilt * Mathf.Max(0f, at.Z - _hips.Z - _bodyZ));
-        float high = at.Y + now * perBow - ground, most = _c.Neck != null ? 1.75f : 0.9f;
+        float high = at.Y + now * perBow - ground, most = _c.Aquatique ? 0.65f : _c.Neck != null ? 1.75f : 0.9f;   // marin dressé : le museau ne rentre pas dans le ventre
         PoseHead(_pitch + _lifePitch, _goalN, _goalH, 0);
         float len = Flat(MouthPoint() - at).Length();
         // Tête tendue seulement s'il manque de la longueur.

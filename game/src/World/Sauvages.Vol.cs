@@ -89,7 +89,7 @@ public partial class Sauvages
     }
 
     /// <summary>Tangage et roulis autour du milieu du corps.</summary>
-    static void Oriente(Sauvage s)
+    internal void Oriente(Sauvage s)
     {
         var cap = new Basis(Vector3.Up, s.Cap); var pose = cap * new Basis(Vector3.Right, s.Tangage) * new Basis(Vector3.Back, s.Roulis); var milieu = Vector3.Up * s.C.StandHeight;
         s.C.GlobalTransform = new Transform3D(pose, s.Pos + cap * milieu - pose * milieu); s.Corps.GlobalTransform = new Transform3D(cap, s.Pos);
