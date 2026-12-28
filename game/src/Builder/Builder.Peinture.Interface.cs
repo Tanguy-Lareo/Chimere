@@ -10,9 +10,6 @@ namespace Chimere.BuilderUi;
 /// <summary>Interface de l'atelier de peinture : outils et teintes à gauche, robes et couches à droite.</summary>
 public partial class Builder
 {
-    const string AidePieces = "Glisser une pièce : la poser   ·   Anneaux : l'orienter (Maj : précis)   ·   Clic droit : tourner la vue   ·   Molette : zoom ou taille   ·   Suppr : retirer";
-    const string AidePeinture = "Clic : peindre   ·   Alt + clic : prélever une teinte   ·   Clic droit : tourner la vue   ·   Molette : zoom, Maj : taille du pinceau   ·   Ctrl + Z : annuler";
-
     Button _ongletPieces, _ongletPeinture;
     Control _statsBox, _peintBox, _piecesContenu; VBoxContainer _couchesBox, _listeCouches, _reglageBox;
     readonly Dictionary<string, BoutonOutil> _outils = new();
@@ -60,6 +57,18 @@ public partial class Builder
         _piecesContenu = pieces; tout.AddChild(pieces); BuildPeinture(tout); RefreshHistoire();
     }
 
+    static bool _finOuvert;
+
+    /// <summary>Réglages repliés qui ne sont plus ceux de départ : on les voit sans ouvrir.</summary>
+    string Ecarts()
+    {
+        var l = new List<string>(); bool brosse = OutilChoisi is Outil.Pinceau or Outil.Gomme;
+        if (_effet != Effet.Mat && OutilChoisi != Outil.Gomme) l.Add(_effet == Effet.Usure ? "usé" : _effet.ToString().ToLowerInvariant());
+        if (brosse) { if (_force < 0.995f) l.Add($"force {Pct(_force)}"); if (_bord != Bord.Net) l.Add(_bord == Bord.Fondu ? "fondu" : "par facettes"); if (!_symetrie) l.Add("un seul côté"); }
+        else if (_matieres != Matieres.Robe) l.Add(string.Join(" et ", new[] { (Matieres.Chair, "chair"), (Matieres.Poil, "poil"), (Matieres.Corne, "corne") }.Where(m => (_matieres & m.Item1) != 0).Select(m => m.Item2)));
+        return l.Count == 0 ? "" : " : " + string.Join(", ", l);
+    }
+
     void BuildPeinture(Container dans)
     {
         var box = Colonne(8); box.SizeFlagsVertical = Control.SizeFlags.ExpandFill; box.Visible = false; dans.AddChild(box); _peintBox = box;
@@ -74,22 +83,27 @@ public partial class Builder
 
         // Pinceau et gomme
         var brosse = Colonne(6); _blocBrosse = brosse; box.AddChild(brosse);
-        Reglette(brosse, () => "Taille", () => _taille, v => _taille = Mathf.Max(v, 0.02f)); Reglette(brosse, () => "Force", () => _force, v => _force = v);
-        var bords = Rangee(); brosse.AddChild(bords);
+        Reglette(brosse, () => "Taille", () => _taille, v => _taille = Mathf.Max(v, 0.02f));
+        // Le reste se replie : un pinceau, une taille, une teinte suffisent pour commencer.
+        var fin = Colonne(6); var finBrosse = Colonne(6); var finCible = Colonne(6); fin.AddChild(finBrosse); fin.AddChild(finCible);
+        Reglette(finBrosse, () => "Force", () => _force, v => _force = v);
+        var bords = Rangee(); finBrosse.AddChild(bords);
         Puce(bords, "Bord net", "Coupé droit à travers les facettes", () => _bord == Bord.Net, () => _bord = Bord.Net); Puce(bords, "Par facettes", "Colore des facettes entières", () => _bord == Bord.Facettes, () => _bord = Bord.Facettes); Puce(bords, "Fondu", "Se dissipe de facette en facette", () => _bord == Bord.Fondu, () => _bord = Bord.Fondu);
 
         // Pot et motif
         var cible = Colonne(6); _blocCible = cible; box.AddChild(cible); var qui = Rangee(); cible.AddChild(qui);
         Puce(qui, "Toute la bête", "D'un bout à l'autre, sans rupture aux raccords", () => !_unePiece, () => _unePiece = false); Puce(qui, "Une pièce", "Vise une pièce sur la bête, puis clique", () => _unePiece, () => _unePiece = true);
-        var ou = Rangee(); cible.AddChild(ou);
+        var ou = Rangee(); finCible.AddChild(ou);
         void Mat(string nom, Matieres m, string aide) => Puce(ou, nom, aide, () => (_matieres & m) != 0, () => { if ((_matieres ^ m) != 0) _matieres ^= m; });
         Mat("Chair", Matieres.Chair, "Peau, pelage court, écailles du corps"); Mat("Poil", Matieres.Poil, "Mèches, crinières, plumes"); Mat("Corne", Matieres.Corne, "Cornes, griffes, sabots, dents");
 
-        var effets = Rangee(3); box.AddChild(effets);
+        var plis = Ui.Bouton_("", 12); Serre(plis, 7, 4); plis.Alignment = HorizontalAlignment.Left; plis.ClipText = true; plis.TooltipText = "Force, bord, côtés, matières et effets"; plis.Pressed += () => { _finOuvert = !_finOuvert; RefreshPeinture(); };
+        box.AddChild(plis); box.AddChild(fin); var effets = Rangee(3); fin.AddChild(effets);
+        _rafraichit.Add(() => { fin.Visible = _finOuvert; finBrosse.Visible = OutilChoisi is Outil.Pinceau or Outil.Gomme; finCible.Visible = !finBrosse.Visible; plis.Text = (_finOuvert ? "▾  " : "▸  ") + "Plus de réglages" + (_finOuvert ? "" : Ecarts()); });
         foreach (var (e, nom, aide) in new[] { (Effet.Mat, "Mat", "Pigment ordinaire"), (Effet.Luisant, "Luisant", "Gras, humide : accroche la lumière"), (Effet.Lueur, "Lueur", "Braise ou phosphorescence"), (Effet.Usure, "Usé", "Pigment écaillé, la robe reparaît"), (Effet.Cicatrice, "Cicatrice", "Trait pâle bordé de sombre, au pinceau") })
         { var b = Puce(effets, nom, aide, () => _effet == e, () => _effet = e, 11); if (e == Effet.Cicatrice) _rafraichit.Add(() => b.Visible = OutilChoisi == Outil.Pinceau); }
         _blocBordEtc = effets;
-        var cotes = Rangee(); brosse.AddChild(cotes); Puce(cotes, "Les deux côtés", "Le trait se reflète de l'autre côté de la bête", () => _symetrie, () => _symetrie = true); Puce(cotes, "Un seul côté", "Marque asymétrique", () => !_symetrie, () => _symetrie = false);
+        var cotes = Rangee(); finBrosse.AddChild(cotes); Puce(cotes, "Les deux côtés", "Le trait se reflète de l'autre côté de la bête", () => _symetrie, () => _symetrie = true); Puce(cotes, "Un seul côté", "Marque asymétrique", () => !_symetrie, () => _symetrie = false);
 
         // Motifs
         var bloc = Colonne(5); _blocMotifs = bloc; box.AddChild(bloc); bloc.AddChild(Ui.Intertitre("Motifs")); var grille = new GridContainer { Columns = 5 }; grille.AddThemeConstantOverride("h_separation", 5); grille.AddThemeConstantOverride("v_separation", 5); bloc.AddChild(grille);
@@ -125,12 +139,16 @@ public partial class Builder
         var grille = new GridContainer { Columns = 3 }; grille.AddThemeConstantOverride("h_separation", 5); grille.AddThemeConstantOverride("v_separation", 5); box.AddChild(grille);
         foreach (var (nom, couches) in RobesPretes.Toutes)
         {
-            var b = Ui.Bouton_(nom, 12); Serre(b, 4, 4); b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; b.CustomMinimumSize = new Vector2(0, 40); b.TooltipText = "Remplace pots et motifs, garde tes coups de pinceau. Recliquer : un autre tirage.";
-            // Trois teintes de la robe, en liseré.
-            var t = couches.SelectMany(c => c.Deux ? new[] { c.C1, c.C2 } : new[] { c.C1 }).Distinct().Take(3).ToArray();
-            for (int i = 0; i < t.Length; i++) { var r = new ColorRect { Color = t[i], MouseFilter = Control.MouseFilterEnum.Ignore, AnchorLeft = i / (float)t.Length, AnchorRight = (i + 1f) / t.Length, AnchorTop = 1, AnchorBottom = 1, OffsetTop = -7, OffsetBottom = -2, OffsetLeft = i == 0 ? 3 : 0, OffsetRight = i == t.Length - 1 ? -3 : 0 }; b.AddChild(r); }
-            b.Alignment = HorizontalAlignment.Center; b.Pressed += () => Enrobe(nom); grille.AddChild(b);
+            var b = Echantillonnee(nom, couches); b.TooltipText = "Remplace pots et motifs, garde tes coups de pinceau. Recliquer : un autre tirage."; b.Pressed += () => Enrobe(nom); grille.AddChild(b);
         }
+        // Celles du joueur : gardées d'une bête à l'autre.
+        var tm = Rangee(); box.AddChild(tm); var titreMes = Ui.Intertitre("Mes robes"); titreMes.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; tm.AddChild(titreMes);
+        var garder = Ui.Bouton_("Garder celle-ci", 12); Serre(garder, 8, 3); garder.TooltipText = "Garde cette peinture pour en habiller d'autres bêtes"; tm.AddChild(garder);
+        _saisieRobe = new LineEdit { Visible = false, MaxLength = MesRobes.NomMax, PlaceholderText = "Nom de la robe, puis Entrée" }; _saisieRobe.AddThemeFontSizeOverride("font_size", 13); box.AddChild(_saisieRobe);
+        garder.Pressed += () => { if (_saisieRobe.Visible) { ValideRobe(); return; } _saisieRobe.Visible = true; _saisieRobe.Text = Blueprint.Name.Length > MesRobes.NomMax ? Blueprint.Name[..MesRobes.NomMax] : Blueprint.Name; _saisieRobe.GrabFocus(); _saisieRobe.SelectAll(); RefreshPeinture(); };
+        _saisieRobe.TextSubmitted += _ => ValideRobe();
+        _rafraichit.Add(() => { garder.Disabled = Blueprint.Peinture.Vide; if (garder.Disabled) _saisieRobe.Visible = false; garder.Text = _saisieRobe.Visible ? "Garder" : "Garder celle-ci"; MontreMesRobes(); });
+        _defileMes = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; box.AddChild(_defileMes); _mesRobes = new GridContainer { Columns = 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; _mesRobes.AddThemeConstantOverride("h_separation", 5); _mesRobes.AddThemeConstantOverride("v_separation", 5); _defileMes.AddChild(_mesRobes);
         box.AddChild(new HSeparator());
 
         var reglage = Colonne(4); _reglageBox = reglage; box.AddChild(reglage);
@@ -143,6 +161,35 @@ public partial class Builder
         var tl = Rangee(); box.AddChild(tl); var titre = Ui.Intertitre("Couches"); titre.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; tl.AddChild(titre);
         var defile = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; box.AddChild(defile); _listeCouches = Colonne(4); defile.AddChild(_listeCouches);
         var vide = Ui.Bouton_("Tout effacer", 13); vide.TooltipText = "Rend la robe d'origine"; vide.Pressed += EffaceTout; box.AddChild(vide); _rafraichit.Add(() => vide.Disabled = Blueprint.Peinture.Vide);
+    }
+
+    /// <summary>Bouton d'une robe, souligné de trois de ses teintes.</summary>
+    Button Echantillonnee(string nom, Couche[] couches)
+    {
+        var b = Ui.Bouton_(nom, 12); Serre(b, 4, 4); b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; b.CustomMinimumSize = new Vector2(0, 40); b.Alignment = HorizontalAlignment.Center; b.ClipText = true; b.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        // Trois teintes de la robe, en liseré.
+        var t = couches.SelectMany(c => c.Deux ? new[] { c.C1, c.C2 } : new[] { c.C1 }).Distinct().Take(3).ToArray();
+        for (int i = 0; i < t.Length; i++) { var r = new ColorRect { Color = t[i], MouseFilter = Control.MouseFilterEnum.Ignore, AnchorLeft = i / (float)t.Length, AnchorRight = (i + 1f) / t.Length, AnchorTop = 1, AnchorBottom = 1, OffsetTop = -7, OffsetBottom = -2, OffsetLeft = i == 0 ? 3 : 0, OffsetRight = i == t.Length - 1 ? -3 : 0 }; b.AddChild(r); }
+        return b;
+    }
+
+    LineEdit _saisieRobe; GridContainer _mesRobes; ScrollContainer _defileMes; string _mesRobesVues, _jeter;
+
+    void ValideRobe() { string nom = _saisieRobe.Text; _saisieRobe.Visible = false; _saisieRobe.ReleaseFocus(); GardeRobe(nom); }
+
+    /// <summary>Range les robes gardées ; la croix demande un second clic, car rien ne ramène une robe jetée.</summary>
+    void MontreMesRobes()
+    {
+        if (_mesRobesVues == (_jeter ?? "")) return; _mesRobesVues = _jeter ?? "";
+        foreach (var n in _mesRobes.GetChildren()) { _mesRobes.RemoveChild(n); n.QueueFree(); }
+        var l = MesRobes.Toutes(); _defileMes.Visible = l.Count > 0; _defileMes.CustomMinimumSize = new Vector2(0, 45 * Mathf.Min(2, (l.Count + 2) / 3) - 5);
+        foreach (var (nom, couches) in l)
+        {
+            bool sur = _jeter == nom; var b = Echantillonnee(sur ? "Jeter ?" : nom, couches); b.TooltipText = sur ? "Cliquer encore pour jeter cette robe" : $"{nom}\nRemplace toute la peinture (Ctrl+Z pour revenir)"; b.Pressed += () => { if (sur) { _jeter = null; JetteRobe(nom); } else { _jeter = null; EnrobeDe(nom); } };
+            if (sur) b.AddThemeColorOverride("font_color", Ui.Rouge.Lightened(0.3f));
+            var x = new BoutonOutil { Dessin = "croix", FocusMode = Control.FocusModeEnum.None, TooltipText = sur ? "Garder" : "Jeter cette robe", AnchorLeft = 1, AnchorRight = 1, OffsetLeft = -17, OffsetRight = -1, OffsetTop = 1, OffsetBottom = 17, Flat = true };
+            x.Pressed += () => { _jeter = sur ? null : nom; MontreMesRobes(); }; b.AddChild(x); _mesRobes.AddChild(b);
+        }
     }
 
     string NomCouche(Couche c, int n)
@@ -178,7 +225,7 @@ public partial class Builder
     void RefreshPeinture()
     {
         if (_peintBox == null || _couchesBox == null || Blueprint == null) return;
-        _ongletPieces.SetPressedNoSignal(!ModePeinture); _ongletPeinture.SetPressedNoSignal(ModePeinture); _piecesContenu.Visible = !ModePeinture; _peintBox.Visible = ModePeinture; _statsBox.Visible = !ModePeinture; _couchesBox.Visible = ModePeinture; _hint.Text = ModePeinture ? AidePeinture : AidePieces;
+        _ongletPieces.SetPressedNoSignal(!ModePeinture); _ongletPeinture.SetPressedNoSignal(ModePeinture); _piecesContenu.Visible = !ModePeinture; _peintBox.Visible = ModePeinture; _statsBox.Visible = !ModePeinture; _couchesBox.Visible = ModePeinture;
         if (!ModePeinture) return;
         foreach (var (k, b) in _outils) { b.SetPressedNoSignal(k == (Pipette ? "pipette" : OutilChoisi.ToString().ToLowerInvariant())); b.QueueRedraw(); }
         bool brosse = OutilChoisi is Outil.Pinceau or Outil.Gomme, motif = OutilChoisi == Outil.Motif; _blocBrosse.Visible = brosse; _blocCible.Visible = !brosse; _blocMotifs.Visible = motif; _blocBordEtc.Visible = OutilChoisi != Outil.Gomme;

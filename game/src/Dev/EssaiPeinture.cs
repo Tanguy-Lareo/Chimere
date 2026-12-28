@@ -59,7 +59,10 @@ public static class EssaiPeinture
     static async Task Joue(Builder b)
     {
         if (Vues != null) { DirAccess.MakeDirRecursiveAbsolute(Vues); RenderingServer.RenderLoopEnabled = false; }
+        MesRobes.Dossier = "user://essai-robes"; foreach (var (n, _) in MesRobes.Toutes()) MesRobes.Jette(n);
         var rouge = Color.FromHtml("8a1f16"); await Images(b, 4);
+        // Ce que voit un joueur qui ouvre le builder, puis qui touche la tête.
+        if (Vues != null) { RenderingServer.RenderLoopEnabled = true; await Vue(b, "00-ouverture", 60); b.SelectSlot(Slots.Tete); await Vue(b, "01-tete", 60); b.SelectSlot(null); }
 
         // Une créature d'avant la peinture se lit nue et se réécrit à l'identique.
         b.LoadPure("loup"); string nu = b.Blueprint.ToJson(); V("ancienne sauvegarde", !nu.Contains("peinture") && CreatureBlueprint.FromJson(nu).Peinture.Vide && CreatureBlueprint.FromJson(nu).ToJson() == nu);
@@ -108,6 +111,13 @@ public static class EssaiPeinture
         Creature c1 = CreatureAssembler.Build(bp, peau: "essai"), c2 = CreatureAssembler.Build(bp.Clone(), peau: "essai"), c3 = CreatureAssembler.Build(autre, peau: "essai"); Variant X(Creature c) => c.SkinMaterial.GetShaderParameter("peinture");
         V("peau partagée, peinture comprise", c1.Living.Mesh.Mesh == c2.Living.Mesh.Mesh && X(c1).AsGodotObject() == X(c2).AsGodotObject() && X(c1).AsGodotObject() != null && X(c3).AsGodotObject() != X(c1).AsGodotObject()); foreach (var c in new[] { c1, c2, c3 }) c.Free(); LivingSkin.VidePeaux();
 
+        // Une robe gardée habille une autre bête, coups de pinceau compris ; ce qui vise une pièce absente n'encombre pas la pile.
+        b.SetBlueprint(Exemples.Get("cerf+tete:bison")); b.Enrobe("Tigre"); await Images(b, 2); b.ChoisitOutil(Outil.Pinceau); b.ChoisitTeinte(rouge, false); b.Pinceau(0.5f); await Trait(b, Ecran(b, Slots.Corps, -0.3f), Ecran(b, Slots.Corps, 0.3f));
+        b.Blueprint.Peinture.Couches.Add(new Couche { Outil = Outil.Pot, C1 = rouge, Pieces = new[] { "accessoires#7" } }); string robe1 = Json.Stringify(b.Blueprint.Peinture.Ecrit()); string nom = b.GardeRobe("Essai"), nom2 = b.GardeRobe("Essai");
+        b.LoadPure("loup"); b.EnrobeDe(nom); await Images(b, 2); int nc = b.Blueprint.Peinture.Couches.Count; float cr = T(b).Couverture(Slots.Corps, Rouge);
+        V("robe gardée, posée sur une autre bête", nom == "Essai" && nom2 == "Essai 2" && MesRobes.Toutes().Count == 2 && nc == 4 && cr > 0.02f && T(b).Couverture(Slots.Corps) > 0.5f, $"{nc} couches, trait rouge {cr:P0} du corps");
+        V("relue à l'identique", Json.Stringify(new Peinture().Avec(MesRobes.Toutes()[0].Couches).Ecrit()) == robe1); b.Annule(); await Images(b, 1); V("robe annulée", b.Blueprint.Peinture.Vide); b.JetteRobe(nom2); V("robe jetée", MesRobes.Toutes().Count == 1);
+
         // En partie, peindre ne coûte rien.
         int prix = Lignee.Valeur(b.Blueprint); b.Enrobe("Panthère"); V("la peinture est gratuite en ADN", Lignee.Valeur(b.Blueprint) == prix); V("elle suit la lignée", CreatureBlueprint.FromJson(b.Blueprint.ToJson()).Peinture.Empreinte == b.Blueprint.Peinture.Empreinte && !b.Blueprint.Peinture.Vide);
 
@@ -121,7 +131,7 @@ public static class EssaiPeinture
     static async Task Atelier2(Builder b)
     {
         b.SetBlueprint(Exemples.Get("cerf+tete:bison")); b.Stage.SetView(120, 10); await Images(b, 4); b.ChoisitOutil(Outil.Pinceau); b.PeintSurvol(Ecran(b, Slots.Corps, 0.2f)); await Vue(b, "1-pinceau", 8);
-        b.PeintSurvol(null); b.Enrobe("Tigre"); b.ChoisitCouche(1); await Vue(b, "2-motif", 4); b.ChoisitOutil(Outil.Motif); b.ChoisitMotif(Motif.Echine); await Vue(b, "3-motifs", 4);
+        b.PeintSurvol(null); b.Enrobe("Vipère"); b.GardeRobe("Marais"); b.Enrobe("Noir et braise"); b.GardeRobe("Cendre"); b.Enrobe("Tigre"); b.GardeRobe("Vieux tigre du nord"); b.ChoisitCouche(1); await Vue(b, "2-motif", 4); b.ChoisitOutil(Outil.Motif); b.ChoisitMotif(Motif.Echine); await Vue(b, "3-motifs", 4);
         b.SetBlueprint(Exemples.Get("loup")); b.Stage.SetView(125, 8); b.ChoisitOutil(Outil.Pinceau); await Images(b, 3); b.Pinceau(0.55f, 0.9f, Bord.Fondu); b.ChoisitTeinte(Color.FromHtml("1d1916"), false); await Trait(b, Ecran(b, Slots.Corps, -0.9f, 0.7f), Ecran(b, Slots.Corps, 0, 0.6f), Ecran(b, Slots.Corps, 0.8f, 0.6f));
         b.Pinceau(0.30f, 1f, Bord.Net, Effet.Cicatrice); b.ChoisitTeinte(Color.FromHtml("9a6a58"), false); await Trait(b, Ecran(b, Slots.Corps, 0.1f, 0.3f), Ecran(b, Slots.Corps, 0.5f, -0.3f)); b.Pinceau(0.34f, 1f, Bord.Facettes, Effet.Luisant); b.ChoisitTeinte(Color.FromHtml("47130f"), false); await Trait(b, Ecran(b, Slots.Tete, 0.3f, -0.1f), Ecran(b, Slots.Tete, 0.8f, -0.2f)); await Vue(b, "4-main-levee", 4);
         b.Stage.SetView(100, -30); await Vue(b, "5-dessous", 4); b.OuvrePeinture(false); b.SelectSlot(Slots.Corps); b.Stage.SetView(125, 10); await Vue(b, "6-pieces", 10);

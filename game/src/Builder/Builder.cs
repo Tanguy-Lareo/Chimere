@@ -216,6 +216,7 @@ public partial class Builder : Node3D
         if (Selected != null && !bp.Parts.ContainsKey(Selected)) Selected = Slots.Base(Selected);
         _nomSaisi = false;
         Change(null, () => Blueprint = bp);
+        SnapshotPrevious(); RefreshRight();   // une autre bête, pas une autre pièce : aucun écart à lire
     }
 
     public bool SaveCurrent()
