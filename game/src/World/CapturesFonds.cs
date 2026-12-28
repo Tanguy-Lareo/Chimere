@@ -29,7 +29,7 @@ public static class CapturesFonds
         async Task Vue(string nom, Vector3? ou, Vector3? vers, float haut, float cam, float tangage, float dist = 0, int attente = 6, Action avant = null)
         {
             if (!voulue(nom)) return; if (ou is not { } d) { GD.Print($"[capture] {nom} : aucun endroit"); return; }
-            var j = m.Joueur; g.Rejoint(d, vers); j.Place(Vector3.Zero, Mathf.Pi); RenderingServer.RenderLoopEnabled = false; m.Survie.Insensible = true; m.Cam.Cadre(j, g); m.Cam.Suit = true; m.Cam.Lacet = cam; m.Cam.Tangage = tangage; if (dist > 0) m.Cam.Distance = dist;
+            var j = m.Joueur; m.Hud.EffaceDecouverte(); g.Rejoint(d, vers); j.Place(Vector3.Zero, Mathf.Pi); RenderingServer.RenderLoopEnabled = false; m.Survie.Insensible = true; m.Cam.Cadre(j, g); m.Cam.Suit = true; m.Cam.Lacet = cam; m.Cam.Tangage = tangage; if (dist > 0) m.Cam.Distance = dist;
             m.Ambiance.Suit(g, Vector3.Zero, 0, true); await images(8); j.Pique = true; for (int i = 0; i < 300 && !j.Plonge; i++) await images(1); await images(12); j.Pique = false;
             float but = Mathf.Min(-0.8f - j.HauteurCorps, g.HeightAt(0, 0) + haut); j.GlobalPosition = j.GlobalPosition with { Y = but }; j.Voulu = Vector3.Forward * 0.4f; avant?.Invoke(); await images(50);
             RenderingServer.RenderLoopEnabled = true; await images(attente); enregistre(nom); j.Voulu = Vector3.Zero;

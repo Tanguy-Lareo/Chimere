@@ -17,7 +17,7 @@ public partial class Catalogue
     {
         ShaderMaterial Ondule(float portee, float houle, float jour = 0.55f) { var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/algue.gdshader") }; m.SetShaderParameter("portee", portee); m.SetShaderParameter("houle", houle); m.SetShaderParameter("contre_jour", jour); Algues.Add(m); return m; }
         var haute = Ondule(125f, 1f, 0.8f); var basse = Ondule(62f, 0.9f); var pre = Ondule(44f, 1.1f); var preLoin = Ondule(80f, 1f); var raide = Ondule(70f, 0.45f);
-        Facettes Teinte(Facettes f) { for (int i = 0; i < f.C.Count; i++) f.C[i] = p.Flore(f.C[i]) with { A = f.C[i].A }; return f; }
+        Facettes Teinte(Facettes f) => f.Repeint(c => p.Flore(c) with { A = c.A });
         Color[] brun = { new(0.44f, 0.36f, 0.11f), new(0.38f, 0.34f, 0.12f), new(0.50f, 0.38f, 0.12f), new(0.34f, 0.33f, 0.13f) };
         Varechs = Ajoute(5, i => Brin(Teinte(Modeles.Varech(1200 + i, HautVarech, brun[i % 4])), haute, 125f));
         Laminaires = Ajoute(3, i => Brin(Teinte(Modeles.AlgueBasse(1220 + i, new Color(0.36f, 0.30f, 0.11f), 2.1f, 0.34f)), basse, 62f));
@@ -166,7 +166,7 @@ public partial class Semeur
                 var d = Point(out int k, quart); float tir = A(0, 1), s = A(0.7f, 1.45f), tour = A(0, Mathf.Tau), v = A(0.8f, 1.15f), p = _mer[k].Herbier; if (p < 0.05f || X(k) > -1.5f) continue;
                 var x = d * _p.Rayon; float amas = Bruit.Perlin(x / 6f, 611) * 0.5f + 0.5f; if (tir > p * Bruit.Lisse(0.15f, 0.55f, amas)) continue;
                 var o = Sol(d); if (!Libre(o, 0.1f)) continue; var c = h3.Lerp(h1, amas).Lerp(h2, Bruit.Lisse(0.5f, 0.8f, Bruit.Perlin(x / 19f, 613) * 0.5f + 0.5f)) * v; c.A = 1;
-                _s.Ajoute(modele, new Transform3D(Tourne(d, tour) * Basis.FromScale(new Vector3(s, s * A(0.8f, 1.5f), s)), o), c, quart);
+                _s.Ajoute(modele, new Transform3D(Tourne(d, tour) * Basis.FromScale(new Vector3(s, s * A(0.8f, 1.5f), s)), o), c, _case);
             }
         }
     }

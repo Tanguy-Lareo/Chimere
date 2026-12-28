@@ -372,9 +372,22 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
   à brouter.
 - **Secrets** : la couvée cousue, sur la plaine ; l'œil au fond d'une fosse, qui s'ouvre quand on descend et suit la bête.
 - **Contrôle** : `--essai --volet=fonds` (coût des parcelles, bandeau, herbe, proie, lieux). Vues : `--seul=mer-…`.
-- **Reste** : fluidité non mesurée sur une vraie carte graphique ; l'herbier et le lagon sont les parcelles les plus chargées.
+- **Reste** : fluidité non mesurée sur une vraie carte graphique.
 
 ![](captures/56-fonds-marins.jpg)
+
+### Alléger l'image
+
+- Chaque modèle du décor est construit en trois formes d'un coup : entière de près, réduite à moyenne distance, silhouette au
+  loin (`Allegees.cs`). Chaque arbre change de forme selon sa propre distance ; les herbes, par cases de quinze mètres. Les ombres
+  ont leur maillage à elles, d'un seul tenant. Le maillage de près n'a pas changé d'un sommet.
+- Triangles par image, planète 7, avant puis après : bosquet 5,83 M, 1,09 M ; prairie 4,52 M, 0,90 M ; récif 2,82 M, 0,68 M ;
+  jungle 2,37 M, 0,51 M ; lagon 1,55 M, 0,59 M ; varech 1,17 M, 0,37 M.
+- **Contrôle** : `--essai --volet=bilan [--detail]` compte, sans affichage, ce que verrait la caméra dans dix-neuf milieux, ombres
+  comprises. Plafond : 1,2 M. Le compte est volontairement pessimiste, jusqu'à 40 % au-dessus du réel.
+- Les arches sous-marines étaient invisibles (un sommet mal calculé) : corrigé.
+
+![](captures/76-allegement.jpg)
 
 ## 24. Le faucon, des greffes plus justes
 
