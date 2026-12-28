@@ -1,0 +1,609 @@
+"""Atelier : la boîte à outils des modèles « définitifs » (artworks 09 à 11). Voir docs/guide-modeles.md.
+
+Une pièce se fabrique en trois temps :
+
+    vol = Volume(); vol.ell(...); vol.chain(...)          # 1. l'anatomie : masses fondues, creux, plans
+    m = facettes(vol, tris=1200, voxel=0.006)             # 2. des facettes franches, larges sur les plats,
+    m = coupe(m, masque)                                  #    puis découpées net le long des limites de couleur
+    peindre(m, robe)                                      #    une couleur par facette
+    m.add(meches(vol, Pelage(...), graine=1))             # 3. mèches, plumes ou écailles posées en couches
+
+Tout se décrit dans UN repère pour l'animal entier (x gauche, y avant, z haut, sol à z = 0) : les pièces
+voisines tombent juste, et `Animal` retranche l'origine de chacune à l'export.
+
+Deux matières s'ajoutent à « Peau » et « Dur » :
+    ROBE « Robe » : la chair aux couleurs d'origine, soudée aux pièces voisines comme « Peau » ;
+    POIL « Poil » : mèches, plumes, écailles. Jamais soudées ni décimées ; chacune suit la peau d'un bloc.
+                    L'alpha de la couleur va de 0 (racine) à 1 (pointe).
+"""
+import math
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Euler, Vector
+
+import remesh
+import sculpt
+from chimlib import DUR, POIL, ROBE, Geo, Piece, srgb  # noqa: F401
+from sculpt import Champ, Sculpt
+
+
+# ----------------------------------------------------------------------------- petites aides
+def mix(a, b, t):
+    """Mélange de deux couleurs ou points."""
+    return tuple(x + (y - x) * t for x, y in zip(a, b))
+
+
+def pas(a, b, x):
+    """Passage doux de 0 (x <= a) à 1 (x >= b) ; a > b l'inverse."""
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def courbe(pts):
+    """Fonction affine par morceaux : courbe([(x0, y0), (x1, y1)...])(x). Accepte un tableau."""
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return lambda x: np.interp(x, xs, ys)
+
+
+def _unit(v):
+    return v / max(float(np.linalg.norm(v)), 1e-9)
+
+
+# ----------------------------------------------------------------------------- 1. volumes
+class Volume(Sculpt):
+    """Sculpt (sculpt.py) sans adoucissement caché : `k` est la largeur réelle du fondu, en mètres."""
+
+    def _push(self, fn, k, cut, lo, hi):
+        self.ops.append((fn, k, cut, np.asarray(lo, float), np.asarray(hi, float)))
+        return self
+
+    def ajoute(self, autre, k=0.0):
+        """Fond un autre volume (déjà complet, avec ses creux) dans celui-ci."""
+        adds = [o for o in autre.ops if not o[2]]
+        lo, hi = np.min([o[3] for o in adds], axis=0), np.max([o[4] for o in adds], axis=0)
+        return self._push(autre.d, k, False, lo, hi)
+
+    def tranche(self, fn, k=0.004):
+        """Creuse partout où fn(points) < 0 (tableau de distances approchées) : ligne de bouche, plan incurvé."""
+        return self._push(fn, k, True, np.zeros(3), np.zeros(3))
+
+    def poser(self, p):
+        """Point de la surface le plus proche de p, et sa normale."""
+        p = np.asarray(p, float)
+        for _ in range(6):
+            p = p - self.d(p[None])[0] * self.grad(p[None])[0] * 0.9
+        return p, self.grad(p[None])[0]
+
+
+# ----------------------------------------------------------------------------- 2. facettes
+def _decime(v, f, but, agressif=7):
+    """Décimation par quadriques (modificateur Decimate) : garde les plis, étale les plats."""
+    me = bpy.data.meshes.new("dec")
+    me.from_pydata([tuple(p) for p in v], [], f)
+    ob = bpy.data.objects.new("dec", me)
+    bpy.context.scene.collection.objects.link(ob)
+    mod = ob.modifiers.new("dec", 'DECIMATE')
+    mod.ratio = min(1.0, but / max(len(f), 1))
+    mod.use_collapse_triangulate = True
+    ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    out = ev.to_mesh()
+    vv = np.array([tuple(p.co) for p in out.vertices], float).reshape(-1, 3)
+    ff = [tuple(p.vertices) for p in out.polygons]
+    ev.to_mesh_clear()
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(me)
+    return vv, ff
+
+
+def _moitie(v, quads, sym):
+    bm = bmesh.new()
+    vs = [bm.verts.new(p) for p in v]
+    for q in quads:
+        if len(set(q)) == 4:
+            try:
+                bm.faces.new([vs[i] for i in q])
+            except ValueError:
+                pass
+    if sym:
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=(0, 0, 0),
+                               plane_no=(1, 0, 0), clear_inner=True)
+    bmesh.ops.triangulate(bm, faces=bm.faces, quad_method='SHORT_EDGE')
+    bm.verts.index_update()
+    out = (np.array([tuple(p.co) for p in bm.verts], float), [tuple(p.index for p in q.verts) for q in bm.faces])
+    bm.free()
+    return out
+
+
+class Maille(Geo):
+    """Geo dont on garde le volume d'origine : on peut encore le découper, le peindre, y planter des mèches."""
+    champ = None
+    sym = False
+
+
+def facettes(vol, tris, voxel=0.006, doux=0.8, regul=0.35, tours=3, mat=ROBE):
+    """Maille le volume en ~tris facettes : larges et allongées sur les plats, fines dans les plis.
+
+    doux : adoucissement avant facettage, en voxels ; regul : 0 = décimation brute (éclats possibles),
+    1 = triangles presque égaux. Le volume est symétrisé si vol.sym."""
+    v, quads, champ = vol._nets(voxel, doux)
+    half = vol.sym
+    but = tris / (2 if half else 1)
+    vv, ff = _moitie(v, quads, half)
+    vv, ff = _decime(vv, ff, but)
+    m = remesh._Mesh(vv, ff, half)
+    for _ in range(tours):
+        remesh._flips(m, champ)
+        P = np.array(m.p)
+        N = champ.grad(P)
+        # Un sommet posé sur un pli ne glisse pas : la normale y tourne vite.
+        t, u = remesh._tangents(N)
+        h = 0.35 * math.sqrt(4 / math.sqrt(3) * sum(np.linalg.norm(m.normal(t_)) / 2 for t_ in m.f.values()) / len(m.f))
+        K = np.zeros(len(P))
+        for w in (t, u):
+            K = np.maximum(K, np.linalg.norm(champ.grad(P + w * h) - champ.grad(P - w * h), axis=1) / 2)
+        libre = np.clip(1.1 - 1.6 * K, 0.0, 1.0) * regul
+        Q = P.copy()
+        for i in range(len(P)):
+            if not m.vf[i] or libre[i] <= 0:
+                continue
+            ring = [k for k in m.ring(i) if not m.mid[i] or m.mid[k]]
+            if len(ring) < 2:
+                continue
+            d = P[ring].mean(0) - P[i]
+            Q[i] = P[i] + libre[i] * (d - N[i] * (d @ N[i]))
+        mid = np.array(m.mid, bool)
+        if half:
+            Q[~mid, 0] = np.maximum(Q[~mid, 0], 1e-4)
+        m.p = list(remesh._project(Q, mid, champ))
+    vv, ff, _ = m.arrays()
+    base = math.sqrt(4 / math.sqrt(3) * sum(np.linalg.norm(np.cross(vv[b] - vv[a], vv[c] - vv[a])) / 2 for a, b, c in ff) / max(len(ff), 1))
+    vv = remesh._gonfle(vv, ff, champ, half, base)
+    g = Maille()
+    g.champ, g.sym = champ, half
+    g.v = [Vector(p) for p in np.round(vv, 5)]
+    g.c = [(1, 1, 1)] * len(g.v)
+    g.f = [(t, mat) for t in ff]
+    bord = {}
+    for a, b, c in ff:
+        for x, y in ((a, b), (b, c), (c, a)):
+            bord[(min(x, y), max(x, y))] = bord.get((min(x, y), max(x, y)), 0) + 1
+    ouvert = [e for e, n in bord.items() if n == 1 and not (half and all(abs(vv[i][0]) < 2e-5 for i in e))]
+    if ouvert:
+        print("[atelier] ATTENTION : %d arêtes ouvertes" % len(ouvert))
+    return g
+
+
+def _affine(m, fn, fin):
+    """Recoupe, sans les déformer, les facettes que la limite traverse, jusqu'à des arêtes de longueur `fin`."""
+    for _ in range(5):
+        coupees = {}
+        for idx, _m in m.f:
+            P = [m.v[i] for i in idx]
+            ts = [P[a].lerp(P[b], t) for a, b in ((0, 1), (1, 2), (2, 0)) for t in (0.0, 0.25, 0.5, 0.75)] + [(P[0] + P[1] + P[2]) / 3]
+            s = [fn(p) for p in ts]
+            if min(s) * max(s) >= 0:
+                continue
+            for a, b in zip(idx, idx[1:] + idx[:1]):
+                if (m.v[a] - m.v[b]).length > fin * 1.4:
+                    coupees[(min(a, b), max(a, b))] = None
+        if not coupees:
+            return
+        for a, b in coupees:
+            coupees[(a, b)] = m.vert((m.v[a] + m.v[b]) / 2, m.c[a])
+        out = []
+        for (a, b, c), mat in m.f:
+            x, y, z = (coupees.get((min(i, j), max(i, j))) for i, j in ((a, b), (b, c), (c, a)))
+            n = sum(k is not None for k in (x, y, z))
+            if n == 0:
+                out.append(((a, b, c), mat))
+            elif n == 3:
+                out += [((a, x, z), mat), ((x, b, y), mat), ((z, y, c), mat), ((x, y, z), mat)]
+            else:
+                while x is None or (n == 2 and z is not None):     # ramène au cas : x coupée (et y si deux)
+                    a, b, c, x, y, z = b, c, a, y, z, x
+                if n == 1:
+                    out += [((a, x, c), mat), ((x, b, c), mat)]
+                else:
+                    out += [((x, b, y), mat), ((a, x, y), mat), ((a, y, c), mat)]
+        m.f = out
+
+
+def coupe(m, fn, colle=0.22, fin=0.0):
+    """Découpe les facettes le long de fn(p) = 0 : la limite entre deux couleurs devient une arête nette.
+
+    fn reçoit un Vector (côté x >= 0 si le volume est symétrique). colle : un sommet plus proche de la limite que
+    cette part d'arête est ramené dessus, ce qui évite les éclats. fin : pour une petite tache ou une courbe serrée,
+    longueur d'arête voulue le long de la limite (les facettes traversées sont recoupées à plat)."""
+    if fin > 0:
+        _affine(m, fn, fin)
+    val = [fn(p) for p in m.v]
+    vv = [Vector(p) for p in m.v]
+    # sommets presque sur la limite : on les y amène
+    for idx, _ in m.f:
+        for a, b in zip(idx, idx[1:] + idx[:1]):
+            if val[a] * val[b] < 0:
+                t = val[a] / (val[a] - val[b])
+                for i, j, s in ((a, b, t), (b, a, 1 - t)):
+                    if s < colle and not (m.sym and abs(vv[i].x) < 2e-5 and abs(vv[j].x) > 2e-5):
+                        vv[i] = vv[i].lerp(vv[j], s)
+                        val[i] = 0.0
+                        break
+    out = Maille()
+    out.champ, out.sym = m.champ, m.sym
+    out.v, out.c = vv, list(m.c)
+    cut = {}
+
+    def au_milieu(a, b):
+        e = (min(a, b), max(a, b))
+        if e not in cut:
+            t = val[a] / (val[a] - val[b])
+            cut[e] = out.vert(vv[a].lerp(vv[b], t), m.c[a])
+        return cut[e]
+    for idx, mat in m.f:
+        s = [0 if abs(val[i]) < 1e-9 else (1 if val[i] > 0 else -1) for i in idx]
+        if not (1 in s and -1 in s):
+            out.face(idx, mat)
+            continue
+        for sign in (1, -1):
+            poly = []
+            for k in range(3):
+                a, b = idx[k], idx[(k + 1) % 3]
+                if s[k] != -sign:
+                    poly.append(a)
+                if s[k] * s[(k + 1) % 3] < 0:
+                    poly.append(au_milieu(a, b))
+            for k in range(1, len(poly) - 1):
+                out.face((poly[0], poly[k], poly[k + 1]), mat)
+    return out
+
+
+def miroir(m):
+    """Complète la moitié x >= 0 par son reflet (les sommets du plan médian sont partagés)."""
+    if not m.sym:
+        return m
+    out = Maille()
+    out.champ = m.champ
+    out.v, out.c, out.f = list(m.v), list(m.c), list(m.f)
+    out.fc = dict(m.fc)
+    twin = []
+    for i, p in enumerate(m.v):
+        twin.append(i if abs(p.x) < 2e-5 else out.vert((-p.x, p.y, p.z), m.c[i]))
+    for k, (idx, mat) in enumerate(m.f):
+        if k in m.fc:
+            c = m.fc[k]
+            out.fc[len(out.f)] = [c[0], c[2], c[1]] if isinstance(c, list) else c
+        out.face((twin[idx[0]], twin[idx[2]], twin[idx[1]]), mat)
+    return out
+
+
+def _alea(p, graine):
+    """Aléa déterministe attaché à un point, dans [-1, 1]."""
+    q = np.sin(np.dot((round(p[0], 4), round(p[1], 4), round(p[2], 4)), (127.1, 311.7, 74.7)) * 43.0 + graine * 17.3) * 43758.5453
+    return float((q - math.floor(q)) * 2 - 1)
+
+
+def peindre(m, robe, nuance=0.07, graine=5):
+    """Une couleur par facette : robe(centre, normale) -> couleur linéaire. nuance : écart d'une facette à l'autre."""
+    for k, (idx, mat) in enumerate(m.f):
+        a, b, c = (m.v[i] for i in idx)
+        ce = (a + b + c) / 3
+        n = (b - a).cross(c - a)
+        n = n.normalized() if n.length > 1e-12 else Vector((0, 0, 1))
+        r = robe(ce, n)
+        e = 1.0 + nuance * _alea(ce, graine)
+        m.fc[k] = tuple(min(1.0, x * e) for x in r[:3])
+    return m
+
+
+def fini(vol, tris, voxel, robe, limites=(), **kw):
+    """Raccourci : facettes + coupes + peinture + miroir. Une limite est une fonction, ou (fonction, colle, fin)."""
+    nuance = kw.pop("nuance", 0.07)
+    m = facettes(vol, tris, voxel, **kw)
+    for fn in limites:
+        m = coupe(m, *fn) if isinstance(fn, tuple) else coupe(m, fn)
+    return miroir(peindre(m, robe, nuance))
+
+
+# ----------------------------------------------------------------------------- 3. mèches, plumes, écailles
+class Pelage:
+    """Règle de pousse d'une zone. Chaque champ est une valeur ou une fonction du point (Vector).
+
+    ou      : p, n -> densité de présence 0..1 (0 = rien ne pousse)
+    sens    : direction de pousse (projetée sur la peau)
+    long, large : dimensions d'une mèche (m) ; leve : décollement de la pointe, en part de la longueur
+    epais   : hauteur de l'arête centrale, en part de la largeur
+    pas     : (le long, en travers) écart entre racines, en part de la longueur et de la largeur
+    couleur : p -> couleur, ou p -> (racine, pointe)
+    forme   : profil de largeur, voir FORMES
+    droit   : lames tendues de la racine à la pointe, posée elle aussi près de la peau : étages nets, comme des
+              tuiles (cou, poitrail, queue, crinière). Sinon la mèche épouse la peau (poil couché, écailles).
+    """
+
+    def __init__(self, ou, sens, long, large, couleur, leve=0.10, epais=0.28, pas=(0.42, 0.75), forme="meche",
+                 courbure=0.10, desordre=0.18, nuance=0.15, enfonce=0.010, colle=0.65, droit=False):
+        self.__dict__.update({k: v for k, v in locals().items() if k != "self"})
+
+
+# Profil : (position le long de la mèche, demi-largeur relative, relief de l'arête). La pointe s'ajoute au bout.
+FORMES = {
+    "meche": [(0.0, 0.62, 0.6), (0.36, 1.0, 1.0), (0.70, 0.66, 0.75)],       # poil : feuille pointue
+    "meche_courte": [(0.0, 0.70, 0.6), (0.45, 1.0, 1.0)],                    # petite mèche, deux fois moins de triangles
+    "plume": [(0.0, 0.55, 0.5), (0.30, 1.0, 0.8), (0.78, 0.92, 0.6)],        # plume : bords parallèles, bout ogival
+    "ecaille": [(0.0, 0.85, 0.5), (0.55, 1.0, 1.0)],                         # écaille : losange bombé
+}
+
+
+def meche(vol, racine, sens, L, W, leve=0.1, epais=0.28, forme="meche", courbure=0.0, enfonce=0.01, colle=0.65,
+          c0=(1, 1, 1), c1=None, mat=POIL, n=None, droit=False, deux_tons=0.11):
+    """Une mèche posée sur le volume : dessus à deux pans, dessous fermé, racine enfoncée dans la peau.
+
+    colle : part de la longueur qui épouse la peau ; au-delà la pointe file tout droit et dépasse de la silhouette.
+    droit : la mèche va tout droit de la racine à la pointe demandée, sans suivre la peau (touffes placées à la main).
+    deux_tons : écart de clarté entre les deux pans du dessus, comme peint ; le dessous est toujours dans l'ombre."""
+    prof = FORMES[forme]
+    c1 = c0 if c1 is None else c1
+    racine = np.asarray(racine, float)
+    if n is None:
+        n = vol.grad(racine[None])[0]
+    d = _unit(np.asarray(sens, float) - (0 if droit else n * np.dot(sens, n)))
+    if droit:
+        n = _unit(n - d * np.dot(n, d))
+    s0 = np.cross(d, n)
+    ts = [p[0] for p in prof] + [1.0]
+    pts, nor = [], []
+    q, prev = racine.copy(), 0.0
+    for t in ts:
+        dt = t - prev
+        q = q + d * L * dt + s0 * courbure * L * (t * t - prev * prev)
+        if droit:
+            nn = n
+        elif t <= colle or t < 0.5:
+            e = vol.d(q[None])[0]
+            nn = vol.grad(q[None])[0]
+            q = q - nn * np.clip(e, -0.3 * L, 0.3 * L)
+            d = _unit(d - nn * np.dot(d, nn))
+        else:
+            nn = nor[-1]
+        prev = t
+        pts.append(q.copy())
+        nor.append(nn)
+    g = Geo()
+    rows = []
+    for i, (t, w, r) in enumerate(prof):
+        ax = _unit(pts[i + 1] - pts[max(i - 1, 0)])
+        nn = _unit(nor[i] - ax * np.dot(nor[i], ax))
+        s = np.cross(ax, nn)
+        c = pts[i] + nn * (-enfonce * (1 - t) ** 2 + leve * L * t ** 1.4)
+        w *= W / 2
+        rows.append([g.vert(p, c0) for p in (c + s * w - nn * w * 0.25, c + nn * epais * W * r, c - s * w - nn * w * 0.25)])
+    tip = g.vert(pts[-1] + nor[-1] * leve * L, c1)
+
+    ton = (1 + deux_tons, 1 - deux_tons, 0.55)
+
+    def f(ids, k, pan=2):
+        g.fc[len(g.f)] = [tuple(min(1.0, x * ton[pan]) for x in mix(c0, c1, a)) + (a,) for a in k]
+        g.face(ids, mat)
+    a, u = rows[0], ts[0]
+    f((a[0], a[2], a[1]), (u, u, u))
+    for i in range(len(rows) - 1):
+        a, b, u, v = rows[i], rows[i + 1], ts[i], ts[i + 1]
+        for j, k in ((0, 1), (1, 2), (2, 0)):
+            f((a[j], a[k], b[k]), (u, u, v), j)
+            f((a[j], b[k], b[j]), (u, v, v), j)
+    a, u = rows[-1], ts[-2]
+    for j, k in ((0, 1), (1, 2), (2, 0)):
+        f((a[j], a[k], tip), (u, u, 1.0), j)
+    return g
+
+
+def semer(vol, regle, points, graine=1, cote=None):
+    """Racines réparties sans rangées visibles : jamais deux mèches à moins d'un pas l'une de l'autre.
+
+    points : nuage dense posé sur la peau (vol.nuage()). Renvoie [(p, n, sens, L, W)]."""
+    rng = np.random.default_rng(graine)
+    val = lambda f, p: f(p) if callable(f) else f
+    P, N = points
+    out, C, D, S = [], [], [], []
+    for i in rng.permutation(len(P)):
+        p, n = Vector(P[i]), Vector(N[i])
+        dens = regle.ou(p, n)
+        if dens <= 0 or rng.random() > dens:
+            continue
+        L, W = val(regle.long, p), val(regle.large, p)
+        d = np.asarray(val(regle.sens, p), float)
+        d = _unit(d - N[i] * np.dot(d, N[i]))
+        s = np.cross(d, N[i])
+        if C:
+            q = P[i] - np.array(C)
+            u, w = np.abs(q @ d) / (regle.pas[0] * L), np.abs(q @ s) / (regle.pas[1] * W)
+            h = np.abs(q @ N[i]) / (0.5 * W)
+            if np.any(u * u + w * w + h * h < 1.0):
+                continue
+        C.append(P[i])
+        out.append((P[i], N[i], d, s, L, W))
+    return out, rng
+
+
+def _tendre(vol, p, n, d, L, leve, marge=0.004):
+    """Racine et pointe d'une lame droite qui survole la peau : la pointe est posée sur la peau plus loin, puis levée."""
+    q, h = p.copy(), d
+    for _ in range(4):                                    # suit la courbure jusqu'au point que couvrira la pointe
+        q = q + h * L / 4
+        g = vol.grad(q[None])[0]
+        q = q - g * vol.d(q[None])[0]
+        h = _unit(h - g * np.dot(h, g))
+    bout = q + vol.grad(q[None])[0] * leve * L
+    for t in (0.3, 0.5, 0.7):                             # une peau bombée ne doit pas percer la lame
+        m = p + (bout - p) * t
+        creux = marge - vol.d(m[None])[0]
+        if creux > 0:
+            bout = bout + n * creux / t
+    return bout
+
+
+def meches(vol, regle, points, graine=1, sur=None):
+    """Sème et pose les mèches d'une règle. Renvoie une Geo (matière Poil).
+
+    sur : volume de l'animal assemblé (cou + tronc + crâne). Les racines enfouies sous une autre pièce sont remontées
+    ou écartées, et les lames survolent la forme finale au lieu de celle de leur seule pièce."""
+    g = Geo()
+    racines, rng = semer(vol, regle, points, graine)
+    val = lambda f, p: f(p) if callable(f) else f
+    for p, n, d, s, L, W in racines:
+        q = Vector(p)
+        a = rng.normal(0, regle.desordre)
+        d = d * math.cos(a) + s * math.sin(a)
+        if sur is not None:
+            e = sur.d(p[None])[0]
+            if e < -0.035:
+                continue
+            n = sur.grad(p[None])[0]
+            p = p - n * e
+            d = _unit(d - n * np.dot(d, n))
+        L *= 1 + rng.uniform(-0.22, 0.22)
+        W *= 1 + rng.uniform(-0.15, 0.18)
+        c = val(regle.couleur, q)
+        c0, c1 = c if isinstance(c[0], tuple) else (mix((0, 0, 0), c, 0.52), c)
+        e = 1 + rng.uniform(-regle.nuance, regle.nuance)
+        c0, c1 = (tuple(min(1.0, x * e) for x in k) for k in (c0, c1))
+        if regle.droit:
+            bout = _tendre(sur or vol, p, n, d, L, val(regle.leve, q) * (1 + rng.uniform(-0.35, 0.30)))
+            g.add(meche(vol, p, bout - p, float(np.linalg.norm(bout - p)), W, leve=0.0, epais=regle.epais, forme=regle.forme, droit=True,
+                        courbure=rng.normal(0, regle.courbure), enfonce=regle.enfonce, c0=c0, c1=c1, n=n))
+            continue
+        g.add(meche(vol, p, d, L, W, leve=val(regle.leve, q) * (1 + rng.uniform(-0.35, 0.30)), epais=regle.epais, forme=regle.forme,
+                    courbure=rng.normal(0, regle.courbure), enfonce=regle.enfonce, colle=regle.colle, c0=c0, c1=c1, n=n))
+    return g
+
+
+def touffe(vol, liste, graine=1, desordre=0.05, **kw):
+    """Mèches placées à la main : [(racine, pointe, largeur, couleur)]. La racine est ramenée sur la peau.
+
+    Pour ce qui fait le caractère d'une tête (favoris, barbe, sourcils) : le semis ne remplace pas l'œil."""
+    rng = np.random.default_rng(graine)
+    g = Geo()
+    for a, b, W, c in liste:
+        p, n = vol.poser(a)
+        d = np.asarray(b, float) - p
+        c0, c1 = c if isinstance(c[0], tuple) else (mix((0, 0, 0), c, 0.58), c)
+        e = 1 + rng.uniform(-desordre, desordre)
+        c0, c1 = (tuple(min(1.0, x * e) for x in k) for k in (c0, c1))
+        g.add(meche(vol, p, d, float(np.linalg.norm(d)), W, n=n, c0=c0, c1=c1, droit=True, courbure=rng.normal(0, desordre), **kw))
+    return g
+
+
+def nuage(vol, voxel=0.008):
+    """Points denses sur la peau et leurs normales, pour semer."""
+    v, _, _ = vol._nets(voxel, 0)
+    return v, vol.grad(v)
+
+
+# ----------------------------------------------------------------------------- 4. sections libres, griffes
+def cage(sections, mat=ROBE, ferme=True):
+    """Volume modelé section par section : chaque section est une liste de points (même nombre partout),
+    dans le même ordre. Les quads sont coupés selon la diagonale la plus courte. Renvoie une Maille fermée."""
+    g = Maille()
+    rows = [[g.vert(p, (1, 1, 1)) for p in s] for s in sections]
+    n = len(rows[0])
+    for a, b in zip(rows, rows[1:]):
+        for k in range(n):
+            k2 = (k + 1) % n
+            if (g.v[a[k]] - g.v[b[k2]]).length <= (g.v[a[k2]] - g.v[b[k]]).length:
+                g.face((a[k], a[k2], b[k2]), mat); g.face((a[k], b[k2], b[k]), mat)
+            else:
+                g.face((a[k], a[k2], b[k]), mat); g.face((a[k2], b[k2], b[k]), mat)
+    if ferme:
+        for r, inv in ((rows[0], True), (rows[-1], False)):
+            c = g.vert(sum((g.v[i] for i in r), Vector()) / n, (1, 1, 1))
+            for k in range(n):
+                i, j = r[k], r[(k + 1) % n]
+                g.face((j, i, c) if inv else (i, j, c), mat)
+    # enroulement vers l'extérieur, quel que soit l'ordre des points
+    if sum(g.v[a].dot(g.v[b].cross(g.v[c])) for (a, b, c), _ in g.f) < 0:
+        g.f = [((a, c, b), m) for (a, b, c), m in g.f]
+    return g
+
+
+def lisere(pts, r, col, mat=DUR, sx=1.0, n=5):
+    """Cordon fin le long de points : ligne de lèvre, bord de paupière, moustache. r : rayon, ou un par point."""
+    rs = r if isinstance(r, (list, tuple)) else [r] * len(pts)
+    ps = [np.asarray(p, float) for p in pts]
+    secs = []
+    for i, (p, k) in enumerate(zip(ps, rs)):
+        ax = _unit(ps[min(i + 1, len(ps) - 1)] - ps[max(i - 1, 0)])
+        s = _unit(np.cross(ax, (0, 0, 1)) if abs(ax[2]) < 0.9 else np.cross(ax, (1, 0, 0)))
+        u = np.cross(s, ax)
+        secs.append([p + s * k * sx * math.cos(2 * math.pi * j / n) + u * k * math.sin(2 * math.pi * j / n) for j in range(n)])
+    return teinter(cage(secs, mat), col)
+
+
+def griffe(base, bout, r, plat=0.62, col=None, pointe=None, courbe_=0.25, haut=(0, 0, 1)):
+    """Griffe courbe à cinq pans (matière Dur) : base, bout, rayon à la base."""
+    base, bout = np.asarray(base, float), np.asarray(bout, float)
+    ax = bout - base
+    L = np.linalg.norm(ax)
+    ax = ax / L
+    up = _unit(np.asarray(haut, float) - ax * np.dot(haut, ax))
+    s = np.cross(ax, up)
+    secs = []
+    for t, k in ((0.0, 1.0), (0.35, 0.92), (0.72, 0.52)):
+        c = base + ax * L * t + up * courbe_ * L * math.sin(math.pi * t) * 0.6
+        secs.append([c + s * r * k * plat * math.cos(a) + up * r * k * math.sin(a) for a in [math.radians(x) for x in (90, 18, -54, -126, 162)]])
+    g = Geo()
+    col = col or srgb("#2b2623")
+    pointe = pointe or mix(col, (1, 1, 1), 0.08)
+    rows = [[g.vert(p, mix(col, pointe, i / 2)) for p in q] for i, q in enumerate(secs)]
+    tip = g.vert(bout, pointe)
+    c0 = g.vert(base - ax * r * 0.3, col)
+    for a, b in zip(rows, rows[1:]):
+        for k in range(5):
+            k2 = (k + 1) % 5
+            g.face((a[k], a[k2], b[k2]), DUR); g.face((a[k], b[k2], b[k]), DUR)
+    for k in range(5):
+        g.face((rows[-1][k], rows[-1][(k + 1) % 5], tip), DUR)
+        g.face((rows[0][(k + 1) % 5], rows[0][k], c0), DUR)
+    return g
+
+
+def pose(g):
+    """Marque une pièce de Robe rapportée (truffe, corne tendre) : le jeu la pose sur la chair sans la souder (alpha 0,1)."""
+    for k in range(len(g.f)):
+        c = g.fc[k]
+        g.fc[k] = [tuple(q[:3]) + (0.1,) for q in c] if isinstance(c, list) else tuple(c[:3]) + (0.1,)
+    return g
+
+
+def teinter(g, col):
+    """Couleur unie, ou col(p), sur les sommets d'une Geo sans couleur de facette (matière Dur)."""
+    g.c = [tuple(col(p) if callable(col) else col) for p in g.v]
+    return g
+
+
+# ----------------------------------------------------------------------------- 5. assemblage de l'animal
+class Animal:
+    """Pièces d'un animal décrites dans un seul repère (sol à z = 0) ; chacune est exportée depuis son origine."""
+
+    def __init__(self, nom):
+        self.nom, self.pieces, self.origine, self.rotation = nom, [], {}, {}
+
+    def piece(self, typ, origine, noeuds, ancres=()):
+        """noeuds : [(nom, Geo, articulation, parent)] ; ancres : [(nom, position)]. Positions dans le repère commun.
+
+        Pour un membre, l'origine est l'épaule ou la hanche gauche, et les articulations gardent le même x."""
+        o = Vector(origine)
+        p = Piece("%s_%s" % (self.nom, typ))
+        for nom, geo, art, parent in noeuds:
+            p.mesh(nom, geo.moved(-o), Vector(art) - o, parent=parent)
+        for a in ancres:
+            p.empty(a[0], Vector(a[1]) - o, parent=a[2] if len(a) > 2 else None, **(a[3] if len(a) > 3 else {}))
+        self.pieces.append(p)
+        self.origine.setdefault(typ, o)
+        return p
+
+    def pose(self, typ, origine, pitch=0.0, roll=0.0, yaw=0.0):
+        """Pièce modelée à l'origine (œil) : où et comment l'ancre la pose. Sert au rendu de contrôle et à l'ancre."""
+        self.origine[typ] = Vector(origine)
+        self.rotation[typ] = (Euler((math.radians(pitch), -math.radians(roll), math.radians(yaw)))).to_matrix()
+        return dict(pitch=pitch, roll=roll, yaw=yaw)

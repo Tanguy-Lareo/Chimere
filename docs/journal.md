@@ -228,3 +228,19 @@ Demande : corriger la morsure qui dépassait la proie, plus de biomes, un décor
   (contreforts d'un arbre géant, montée des cimes). Repris avec le passage à la planète ronde.
 
 ![](captures/19-neuf-biomes.jpg)
+
+## 14. Le loup, premier modèle définitif
+
+Demande : des modèles au plus près des artworks 09 à 11, esthétique naturaliste, jugés côte à côte avec l'image.
+
+- **Atelier** (`tools/blender/atelier.py`) : volumes fondus, facettes franches, couleurs coupées net, mèches en couches.
+- **Loup** (`loup.py`) : 12 872 triangles, 9 modèles, 11 fiches. Matières `Robe` et `Poil`, peau « Robe d'origine ».
+- **Jugement** : `tools/planche_modele.py` met l'artwork et le jeu côte à côte, même pose, même angle, même lumière.
+- **Au passage** : le congé du cou remontait dans la gueule et décollait les lèvres ; corrigé pour toutes les têtes.
+- **Banc** : 28 créatures, 3 défauts. `poney_dresse` l'avait déjà avant ; `loup_garou` (pied enfoncé sur les bosses) et
+  `poney_loup` (pattes courtes, pieds décollés 17 % du temps à l'attaque) sont deux nouveaux mélanges. Le loup : 0 défaut.
+- **Reste** : flancs en triangles plus réguliers que les plans peints, crâne moins ciselé, mèches du cou moins ordonnées.
+  Les boutons de teinte n'ont pas d'effet sur la robe d'origine. Rien n'a été vu sur un vrai GPU.
+
+![](captures/20-loup-artwork-jeu.jpg)
+![](captures/21-loup-attaque-builder.jpg)

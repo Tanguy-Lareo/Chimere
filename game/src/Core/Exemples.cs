@@ -9,8 +9,8 @@ public static class Exemples
 {
     public static readonly string[] Noms =
     {
-        "poney", "crocodile", "dromadaire", "chimpanze", "crocodile_dresse", "poney_dresse", "singe_dresse",
-        "dos_voute", "gueule_basse", "cyclope", "pattes_ecartees", "cornu", "herisse",
+        "poney", "crocodile", "dromadaire", "chimpanze", "loup", "crocodile_dresse", "poney_dresse", "singe_dresse",
+        "dos_voute", "gueule_basse", "cyclope", "pattes_ecartees", "cornu", "herisse", "loup_garou", "poney_loup",
     };
 
     public static CreatureBlueprint Get(string nom)
@@ -81,6 +81,18 @@ public static class Exemples
                 Pose("acc_bubons", Slots.Corps, 0.28f, 0f, -0.1f, 1.4f);
                 Pose("acc_crins", Slots.Corps, 0f, -0.3f, 0.45f, 1.5f);
                 break;
+            case "loup_garou":   // loup dressé : bras et mains de chimpanzé, cornes, teinte unique par-dessus la robe
+                b = CreatureBlueprint.Pure("loup");
+                b.Spine = new[] { 26f, 24f, 18f, 8f };
+                Put(Slots.Avant, "chimpanze_avant", false); Put(Slots.PiedAvant, "chimpanze_pied_avant");
+                Pose("corne_bouc", Slots.Tete, 0.035f, 0.10f, 0.06f, 0.7f);
+                b.Skin = "chimpanze"; b.Hue = 0.05f; b.Saturation = 0.20f; b.Value = 0.26f;
+                break;
+            case "poney_loup":   // corps ancien, tête, cou, queue et pattes avant de loup : robe et peau côte à côte
+                b = CreatureBlueprint.Pure("poney");
+                foreach (var s in new[] { Slots.Cou, Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Oreilles, Slots.Queue, Slots.Avant, Slots.PiedAvant }) Put(s, "loup_" + s);
+                b.Skin = "naturelle";
+                break;
             case "image07":   // la chimère de l'image de référence 07
                 b = CreatureBlueprint.Pure("dromadaire");
                 foreach (var s in new[] { Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Queue }) Put(s, "crocodile_" + s);
@@ -120,7 +132,7 @@ public static class Exemples
         }
         // Quelques détails de plus, n'importe où.
         var libres = new List<PartDef>();
-        foreach (var d in PartRegistry.All) if (d.Type is PartType.Yeux or PartType.Oreilles or PartType.Accessoire) libres.Add(d);
+        foreach (var d in PartRegistry.All) if (d.Type is (PartType.Yeux or PartType.Oreilles or PartType.Accessoire) && (string.IsNullOrEmpty(d.Animal) || Array.IndexOf(especes, d.Animal) >= 0)) libres.Add(d);
         string[] hotes = { Slots.Tete, Slots.Cou, Slots.Corps, Slots.Dos, Slots.Queue, Slots.Avant, Slots.PiedArriere };
         for (int i = r.Next(6); i > 0; i--)
         {

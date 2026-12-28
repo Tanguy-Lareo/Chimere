@@ -452,7 +452,7 @@ public partial class ProceduralWalker
     float _lift;
     void Raise(float still) =>
         PoseHead(_pitch + _lifePitch, _neckP.X + _lift + (_nod.X + _lookPitch.X * 0.6f + 0.012f * Mathf.Sin(_breath)) * still,
-            _headP.X + (_lookPitch.X * 0.4f - _nod.X * 0.5f) * still, _aimYaw.X + _lookYaw.X * still);
+            _headP.X + (_lookPitch.X * 0.4f - _nod.X * 0.5f) * still, _aimYaw.X + _lookYaw.X * still + Regard);
 
     // ------------------------------------------------------------------ queue, oreilles
 

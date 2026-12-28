@@ -18,6 +18,8 @@ from mathutils import Vector
 
 PEAU = "Peau"
 DUR = "Dur"
+ROBE = "Robe"     # chair aux couleurs d'origine de l'animal (artworks 09 à 11), soudée comme « Peau »
+POIL = "Poil"     # mèches, plumes, écailles : jamais soudées ; alpha = 0 à la racine, 1 à la pointe
 # Zones de la peau : même matériau « Peau », distinguées par l'alpha de COLOR_0 (lu par peau.gdshader).
 NUE = "Nue"       # seconde teinte : peau nue, ventre, museau
 CRINS = "Crins"   # crinière, toupet, bout de queue
@@ -66,6 +68,7 @@ class Geo:
         self.v = []
         self.c = []
         self.f = []
+        self.fc = {}      # facette -> couleur unie, ou liste de trois couleurs (prime sur celle des sommets)
 
     def vert(self, p, col):
         self.v.append(Vector(p))
@@ -80,6 +83,7 @@ class Geo:
             if o is None:
                 continue
             base = len(self.v)
+            self.fc.update({k + len(self.f): c for k, c in o.fc.items()})
             self.v.extend(Vector(p) for p in o.v)
             self.c.extend(o.c)
             self.f.extend((tuple(i + base for i in idx), m) for idx, m in o.f)
@@ -361,7 +365,7 @@ def _material(name):
     att = nt.nodes.new("ShaderNodeVertexColor")
     att.layer_name = "Col"
     nt.links.new(att.outputs["Color"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.9 if name == PEAU else 0.55
+    bsdf.inputs["Roughness"].default_value = 0.55 if name == DUR else 0.9
     return m
 
 
@@ -378,9 +382,9 @@ def _make_mesh(name, geo, origin, mats):
         m = PEAU if m in ZONES else m
         if m not in used:
             used.append(m)
-    used.sort(key=lambda m: 0 if m == PEAU else 1)
+    used.sort(key=[PEAU, ROBE, DUR, POIL].index)
     verts = [bm.verts.new(_to_bl(p - origin)) for p in geo.v]
-    for idx, m in geo.f:
+    for fi, (idx, m) in enumerate(geo.f):
         if len(set(idx)) < 3:
             continue
         try:
@@ -393,6 +397,11 @@ def _make_mesh(name, geo, origin, mats):
         f.smooth = False
         for lp, i in zip(f.loops, idx):
             c = geo.c[i]
+            if fi in geo.fc:
+                c = geo.fc[fi]
+                c = c[idx.index(i)] if isinstance(c, list) else c
+                lp[lay] = (c[0], c[1], c[2], c[3] if len(c) > 3 else alpha)
+                continue
             if m == PEAU:
                 c = tuple(_soft(x) for x in c[:3])
             lp[lay] = (c[0], c[1], c[2], geo.c[i][3] if len(geo.c[i]) > 3 else alpha)
@@ -427,7 +436,7 @@ def build(piece):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.name = piece.pid
-    mats = {PEAU: _material(PEAU), DUR: _material(DUR)}
+    mats = {m: _material(m) for m in (PEAU, DUR, ROBE, POIL)}
     objs = {}
     for n in piece.nodes:
         assert "." not in n["name"], n["name"]

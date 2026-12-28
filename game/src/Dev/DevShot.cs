@@ -9,6 +9,8 @@ namespace Chimere.Dev;
 /// <summary>
 /// Scène de test et de capture (spec §5, recette). Usage :
 /// godot --path game res://scenes/Dev.tscn -- --mode=lineup|walk|mix --out=/chemin
+/// Modèle seul, sous l'angle, l'échelle et la lumière des artworks 09 à 11 (mêmes vues que atelier_rendu.py) :
+/// ... -- --mode=modele --liste=loup --vues=trois,profil,face,dos,tete,teteface --out=/chemin [--marche=1.5] [--cadre=1.2]
 /// </summary>
 public partial class DevShot : Node3D
 {
@@ -18,6 +20,9 @@ public partial class DevShot : Node3D
     string _only;   // portrait : rangs à montrer, ex. 0,3
     float _speedMul = 1.4f;
     bool _turn, _noBlend;
+    string[] _vues = { "trois", "profil", "tete" };
+    float[] _pose, _cam3, _camT;  // mode modele : avance des pieds ; caméras « trois » et « tete » (azimut, élévation, y avant, z haut, hauteur cadrée)
+    float _marche, _regard, _cadre = 1f;   // mode modele : vitesse (m/s) et cadrage plus large (> 1)
     readonly List<Creature> _creatures = new();
     readonly List<float> _speeds = new();
     Camera3D _cam;
@@ -63,6 +68,13 @@ public partial class DevShot : Node3D
             if (a.StartsWith("--seul=")) _only = a[7..];
             if (a.StartsWith("--liste=")) _liste = a[8..].Split(',');
             if (a.StartsWith("--focus=")) _focus = int.Parse(a[8..]);
+            if (a.StartsWith("--vues=")) _vues = a[7..].Split(',');
+            if (a.StartsWith("--pose=")) _pose = a[7..].Split(',').Select(x => x.ToFloat()).ToArray();
+            if (a.StartsWith("--trois=")) _cam3 = a[8..].Split(',').Select(x => x.ToFloat()).ToArray();
+            if (a.StartsWith("--tete=")) _camT = a[7..].Split(',').Select(x => x.ToFloat()).ToArray();
+            if (a.StartsWith("--regard=")) _regard = a[9..].ToFloat();   // degrés, + = vers la gauche de l'animal
+            if (a.StartsWith("--marche=")) _marche = a[9..].ToFloat();
+            if (a.StartsWith("--cadre=")) _cadre = a[8..].ToFloat();
         }
         if (_mode == "chrono") { Chrono(); return; }
         var env = new Environment
@@ -77,6 +89,15 @@ public partial class DevShot : Node3D
         AddChild(sun);
         if (_mode == "portrait") AddChild(new DirectionalLight3D { LightEnergy = 0.5f, LightColor = new Color(0.62f, 0.72f, 0.85f), RotationDegrees = new Vector3(-20, 20, 0) });
         sun.RotationDegrees = new Vector3(-38, 140, 0);
+
+        if (_mode == "modele")
+        {
+            // Lumière des artworks : fond gris chaud, clé chaude haute côté museau, ciel doux.
+            env.FogEnabled = false; env.TonemapMode = Environment.ToneMapper.Linear;
+            env.BackgroundColor = new Color(0.36f, 0.35f, 0.34f); env.AmbientLightColor = new Color(0.84f, 0.83f, 0.84f); env.AmbientLightEnergy = 0.45f;
+            env.SsaoEnabled = true; env.SsaoRadius = 0.12f; env.SsaoIntensity = 2.2f;
+            sun.DirectionalShadowMaxDistance = 11f; sun.LightEnergy = 1.2f; sun.LightColor = new Color(1f, 0.94f, 0.86f); sun.ShadowNormalBias = 3f; sun.RotationDegrees = new Vector3(-50, -28, 0);
+        }
 
         var bps = new List<CreatureBlueprint>();
         var animals = PartRegistry.Animals.ToList();
@@ -113,7 +134,7 @@ public partial class DevShot : Node3D
         if (_mode is "poses" or "posesmarche") foreach (var n in Exemples.Noms.Skip(4)) bps.Add(Exemples.Get(n));
         if (_mode == "portrait") { foreach (var a in animals) bps.Add(CreatureBlueprint.Pure(a)); foreach (var x in new[] { "image07", "cornu", "herisse" }) bps.Add(Exemples.Get(x));
             if (_only != null) bps = _only.Split(',').Select(i => bps[int.Parse(i)]).ToList(); }
-        if (_mode == "planche") foreach (var x in _liste) bps.Add(Exemples.Get(x));
+        if (_mode is "planche" or "modele") foreach (var x in _liste) bps.Add(Exemples.Get(x));
         if (_mode == "legs")   // tous les corps × toutes les pattes
             foreach (var body in animals) foreach (var legs in animals)
             {
@@ -123,10 +144,10 @@ public partial class DevShot : Node3D
                 bps.Add(bp);
             }
 
-        _move = _mode is not ("lineup" or "brasfixe" or "poses" or "portrait" or "planche");
+        _move = _mode is not ("lineup" or "brasfixe" or "poses" or "portrait" or "planche" or "modele");
         bool bumpy = _move;
         int perRow = _mode == "legs" ? 4 : bps.Count;
-        float spacing = _mode is "portrait" or "planche" ? 9f : 2.6f;
+        float spacing = _mode is "portrait" or "planche" or "modele" ? 9f : 2.6f;
         for (int i = 0; i < bps.Count; i++)
         {
             var c = CreatureAssembler.Build(bps[i]);
@@ -134,9 +155,11 @@ public partial class DevShot : Node3D
             if (_noBlend) c.SkinMaterial.SetShaderParameter("joint_blend", 0f);
             int row = i / perRow, col = i % perRow;
             c.Position = new Vector3((col - (perRow - 1) / 2f) * -spacing, 0, row * -5f);
+            if (_pose != null) c.Walker.Poser(_pose);
+            c.Walker.Regard = Mathf.DegToRad(_regard);
             if (bumpy) c.Walker.GroundProbe = p => Bumps(p.X, p.Z);
             _creatures.Add(c);
-            _speeds.Add(_move ? c.WalkSpeed * _speedMul : 0f);
+            _speeds.Add(_move ? c.WalkSpeed * _speedMul : _marche);
             GD.Print($"[{i}] {bps[i].Name} corps={bps[i].Def("corps")?.Id} h={c.StandHeight:0.00} équilibre={c.Balance:0.00}/{c.BalanceMargin:0.00} tangage={Mathf.RadToDeg(c.Walker.PosturePitch):0}° pattes={c.LegLength:0.00} bouche={c.MouthHeight:0.00} course={c.RunSpeed:0.0} poids={c.Stats.Weight:0}/{c.Stats.Portance:0}");
         }
         BuildGround(bumpy);
@@ -151,6 +174,7 @@ public partial class DevShot : Node3D
         _cam.LookAt(center);
         if (_mode == "portrait") _times = Enumerable.Range(0, bps.Count * 2).Select(i => 0.4f + i * 0.2f).ToArray();
         if (_mode == "planche") _times = Enumerable.Range(0, bps.Count).Select(i => 0.4f + i * 0.15f).ToArray();
+        if (_mode == "modele") _times = Enumerable.Range(0, bps.Count * _vues.Length).Select(i => (_marche > 0 ? 1.3f : 0.4f) + i * (_marche > 0 ? 0.13f : 0.1f)).ToArray();
         if (_move) _times = new[] { 0.6f, 1.4f, 2.2f, 3.0f };
         DirAccess.MakeDirRecursiveAbsolute(_out);
     }
@@ -171,7 +195,7 @@ public partial class DevShot : Node3D
             st.AddVertex(P(i + 1, j)); st.AddVertex(P(i + 1, j + 1)); st.AddVertex(P(i, j + 1));
         }
         st.GenerateNormals();
-        var mat = new StandardMaterial3D { AlbedoColor = new Color(0.33f, 0.32f, 0.3f), Roughness = 1f };
+        var mat = new StandardMaterial3D { AlbedoColor = _mode == "modele" ? new Color(0.17f, 0.16f, 0.155f) : new Color(0.33f, 0.32f, 0.3f), Roughness = 1f };
         AddChild(new MeshInstance3D { Mesh = st.Commit(), MaterialOverride = mat });
     }
 
@@ -184,10 +208,11 @@ public partial class DevShot : Node3D
             if (_speeds[i] <= 0) continue;
             if (_turn) c.RotateY(0.9f * (float)delta);
             var p = c.Position + c.Basis.Z * _speeds[i] * (float)delta;
-            p.Y = Bumps(p.X, p.Z);
+            p.Y = _move ? Bumps(p.X, p.Z) : 0f;
             c.Position = p;
         }
-        if (_mode == "portrait" && _shot / 2 < _creatures.Count)
+        if (_mode == "modele" && _shot / _vues.Length < _creatures.Count) Frame(_creatures[_shot / _vues.Length], _vues[_shot % _vues.Length]);
+        else if (_mode == "portrait" && _shot / 2 < _creatures.Count)
         {
             // Deux vues par créature : en pied, puis la tête de trois quarts.
             var f = _creatures[_shot / 2];
@@ -222,7 +247,7 @@ public partial class DevShot : Node3D
         if (_shot < _times.Length && _t >= _times[_shot])
         {
             var img = GetViewport().GetTexture().GetImage();
-            string path = _focus >= 0 ? $"{_out}/{_mode}-f{_focus}-{_shot}.png" : $"{_out}/{_mode}-{_shot}.png";
+            string path = _mode == "modele" ? $"{_out}/{_liste[_shot / _vues.Length]}_{_vues[_shot % _vues.Length]}.png" : _focus >= 0 ? $"{_out}/{_mode}-f{_focus}-{_shot}.png" : $"{_out}/{_mode}-{_shot}.png";
             img.SavePng(path);
             GD.Print("capture ", path);
             _shot++;
@@ -230,4 +255,32 @@ public partial class DevShot : Node3D
         }
     }
     float _lastZ;
+
+    /// <summary>Cadre une vue de contrôle : azimut (0 = de face, -90 = côté droit), élévation, centre, hauteur cadrée.</summary>
+    void Frame(Creature c, string vue)
+    {
+        float k = c.TopHeight / 1.05f;   // le loup sert d'étalon
+        var head = c.Head != null ? c.ToLocal(c.Head.GlobalPosition) : new Vector3(0, c.TopHeight, 0.4f);
+        var (az, el, at, h) = vue switch
+        {
+            "profil" => (-90f, 2f, new Vector3(0, 0.50f, -0.03f) * k, 1.20f * k),
+            "face" => (0f, 4f, new Vector3(0, 0.52f, 0) * k, 1.15f * k),
+            "dos" => (-215f, 12f, new Vector3(0, 0.52f, 0) * k, 1.28f * k),
+            "tete" => (-52f, 6f, head + new Vector3(0, -0.075f, 0.065f) * k, 0.5625f * k),
+            "teteprofil" => (-90f, 0f, head + new Vector3(0, -0.045f, 0.075f) * k, 0.48f * k),
+            "teteface" => (0f, 0f, head + new Vector3(0, -0.045f, 0.075f) * k, 0.48f * k),
+            "pattes" => (-52f, 6f, new Vector3(0, 0.15f, 0.33f) * k, 0.57f * k),
+            _ => (-52f, 6f, new Vector3(0, 0.482f, 0.095f) * k, 1.15f * k),
+        };
+        // Réglages propres à un artwork, en mètres dans le repère de la créature.
+        var fixe = vue == "trois" ? _cam3 : vue == "tete" ? _camT : null;
+        if (fixe is { Length: 5 }) (az, el, at, h) = (fixe[0], fixe[1], new Vector3(0, fixe[3], fixe[2]), fixe[4]);
+        float recul = vue is "trois" or "tete" ? 7f : 4.2f;   // artworks : longue focale
+        float a = Mathf.DegToRad(az), e = Mathf.DegToRad(el);
+        var d = new Vector3(Mathf.Sin(a) * Mathf.Cos(e), Mathf.Sin(e), Mathf.Cos(a) * Mathf.Cos(e));
+        var target = c.Position + at;
+        _cam.Fov = Mathf.RadToDeg(2f * Mathf.Atan(h * _cadre / 2f / (recul * k)));
+        _cam.Position = target + d * recul * k;
+        _cam.LookAt(target);
+    }
 }

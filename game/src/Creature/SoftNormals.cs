@@ -13,10 +13,28 @@ namespace Chimere.Creatures;
 public static class SoftNormals
 {
     /// <summary>0 = facettes taillées net, 1 = surface entièrement lisse.</summary>
-    public static float Skin = 0.93f, Hard = 0.60f;
+    public static float Skin = 0.93f, Hard = 0.60f, Robe = 0.30f, Poil = 0.15f;
     const float CosFold = 0.42f;   // ≈ 65°
 
     static readonly Dictionary<string, ArrayMesh> _cache = new();
+
+    /// <summary>
+    /// Matière d'une surface, d'après le nom du matériau du .glb. « Peau » : teinte de la créature modulée par le
+    /// modèle. « Robe » : chair aux couleurs d'origine de l'animal. « Poil » : mèches, plumes, écailles posées, jamais
+    /// soudées. « Dur » : cornes, griffes, dents, yeux. Les numéros sont lus par le shader de peau (CUSTOM1.w).
+    /// </summary>
+    public enum Matter { Hard = 0, Peau = 1, Robe = 2, Poil = 3 }
+
+    public static Matter MatterOf(Mesh m, int surface)
+    {
+        string n = m.SurfaceGetMaterial(surface)?.ResourceName ?? "";
+        return n.StartsWith("Dur") ? Matter.Hard : n.StartsWith("Robe") ? Matter.Robe : n.StartsWith("Poil") ? Matter.Poil : Matter.Peau;
+    }
+
+    public static float SoftOf(Matter k) => k switch { Matter.Hard => Hard, Matter.Robe => Robe, Matter.Poil => Poil, _ => Skin };
+
+    public static readonly Mesh.ArrayFormat RestFormat = (Mesh.ArrayFormat)(((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift)
+        | ((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift));
 
     public static void Apply(IEnumerable<MeshInstance3D> meshes)
     {
@@ -47,7 +65,20 @@ public static class SoftNormals
                 arr[(int)Mesh.ArrayType.Vertex] = data[s].P;
                 arr[(int)Mesh.ArrayType.Normal] = data[s].N;
                 if (data[s].C != null) arr[(int)Mesh.ArrayType.Color] = data[s].C;
-                res.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
+                if (data[s].Kind is Matter.Robe or Matter.Poil)
+                {
+                    // Aperçu d'une pièce seule : le shader lit la matière au même endroit que sur la peau continue.
+                    var c0 = new float[data[s].P.Length * 4]; var c1 = new float[c0.Length];
+                    for (int i = 0; i < data[s].P.Length; i++)
+                    {
+                        var (p, n) = (data[s].P[i], data[s].N[i]);
+                        (c0[4 * i], c0[4 * i + 1], c0[4 * i + 2]) = (p.X, p.Y, p.Z);
+                        (c1[4 * i], c1[4 * i + 1], c1[4 * i + 2], c1[4 * i + 3]) = (n.X, n.Y, n.Z, (float)data[s].Kind);
+                    }
+                    arr[(int)Mesh.ArrayType.Custom0] = c0; arr[(int)Mesh.ArrayType.Custom1] = c1;
+                    res.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr, null, null, RestFormat);
+                }
+                else res.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
                 res.SurfaceSetMaterial(s, src.SurfaceGetMaterial(s));
             }
             if (!string.IsNullOrEmpty(src.ResourcePath)) _cache[src.ResourcePath] = res;
@@ -57,12 +88,13 @@ public static class SoftNormals
     }
 
     /// <summary>Une surface : coins des triangles, normales d'entrée (par coin) puis de sortie, couleurs.</summary>
-    class Data { public Vector3[] P, N; public Color[] C; public float Soft; }
+    class Data { public Vector3[] P, N; public Color[] C; public float Soft; public float[] SoftAt; public Matter Kind; }
 
     /// <summary>Normales adoucies d'une liste de triangles (faces avant dans le sens horaire).</summary>
-    public static Vector3[] Of(Vector3[] p, bool hard)
+    /// <param name="softAt">Douceur par facette ; sinon la même partout.</param>
+    public static Vector3[] Of(Vector3[] p, float soft, float[] softAt = null)
     {
-        var d = new Data { P = p, N = new Vector3[p.Length], Soft = hard ? Hard : Skin };
+        var d = new Data { P = p, N = new Vector3[p.Length], Soft = soft, SoftAt = softAt };
         for (int t = 0; t + 2 < p.Length; t += 3) d.N[t] = d.N[t + 1] = d.N[t + 2] = (p[t + 2] - p[t]).Cross(p[t + 1] - p[t]);
         Soften(d);
         return d.N;
@@ -74,7 +106,8 @@ public static class SoftNormals
         var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
         var nr = a[(int)Mesh.ArrayType.Normal].AsVector3Array();
         var col = a[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? null : a[(int)Mesh.ArrayType.Color].AsColorArray();
-        var d = new Data { P = v, N = nr, C = col, Soft = (m.SurfaceGetMaterial(s)?.ResourceName ?? "").StartsWith("Dur") ? Hard : Skin };
+        var kind = MatterOf(m, s);
+        var d = new Data { P = v, N = nr, C = col, Kind = kind, Soft = SoftOf(kind) };
         if (a[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil) return d;
         var idx = a[(int)Mesh.ArrayType.Index].AsInt32Array();
         d.P = new Vector3[idx.Length]; d.N = new Vector3[idx.Length]; d.C = col != null ? new Color[idx.Length] : null;
@@ -119,7 +152,7 @@ public static class SoftNormals
                 float d = n.Dot(fn);
                 if (d > CosFold) sum += n * corner[o] * Mathf.Min(1f, (d - CosFold) * 5f);
             }
-            on[c] = sum.LengthSquared() > 1e-10f ? fn.Lerp(sum.Normalized(), data.Soft).Normalized() : fn;
+            on[c] = sum.LengthSquared() > 1e-10f ? fn.Lerp(sum.Normalized(), data.SoftAt?[c / 3] ?? data.Soft).Normalized() : fn;
         }
         data.N = on;
     }

@@ -112,9 +112,11 @@ Règles communes :
 - Membres : `Upper`, `Lower`, `Foot` ont leur origine à l'articulation (hanche, genou, cheville) ;
   `FootTip` est le point de contact au sol. Les articulations sont dans le plan YZ de la pièce (x constant).
   Le sens de pliage du genou est déduit de la pose de repos (décalage en Z du genou).
-- Deux matériaux possibles, par nom : **`Peau`** (remplacé par le shader de peau de la créature ; la
-  couleur de sommet module la teinte) et **`Dur`** (sabots, griffes, dents, yeux : couleur de sommet
-  conservée telle quelle).
+- Quatre matériaux possibles, par nom : **`Peau`** (remplacé par le shader de peau de la créature ; la
+  couleur de sommet module la teinte) ; **`Dur`** (sabots, griffes, dents, yeux : couleur de sommet
+  conservée telle quelle) ; **`Robe`** (chair des modèles définitifs, à leurs couleurs d'origine, une couleur
+  par facette ; soudée aux voisines comme `Peau`) ; **`Poil`** (mèches, plumes, écailles en relief : jamais
+  soudées, chacune suit d'un bloc la peau à sa racine ; alpha de 0 à la racine à 1 à la pointe).
 - Raccords : l'extrémité de fixation d'une pièce est un volume arrondi qui pénètre légèrement la pièce
   parente ; la peau unique sur toute la créature masque la jonction.
 - Pièce vide (queue du chimpanzé) : fiche sans modèle (`Model` nul), autorisée pour `Queue` et `Dos`.
@@ -173,6 +175,10 @@ Légèrement cartoon (formes franches, yeux un peu agrandis, matière suggérée
 ni enfantin ; les créatures restent sombres et intimidantes (références : images 07 et 08).
 Budget en triangles, contrôlé par `verify_glb.py` : corps 500, tête 800, membre ou cou 700, queue 600, détail 400.
 
+**Modèles définitifs** (artworks 09 à 11, dont le loup) : ils doivent soutenir la comparaison avec leur illustration,
+esthétique naturaliste, pelage sculpté. Budget : corps 3 000, tête 3 400, cou 2 800, membre avant 1 800, arrière 2 000,
+queue 2 000, bouche 800, yeux ou oreille 400, dos 1 500, et 17 000 pour l'animal entier. Méthode : `docs/guide-modeles.md`.
+
 ## 4. Créature
 
 ### 4.1 Sauvegarde (`CreatureBlueprint`)
@@ -214,6 +220,10 @@ Un seul matériau (shader) pour toute la créature : teinte (parmi une palette d
 procédural parmi `cheval` (poil ras), `dromadaire` (laine), `chimpanze` (poil long), `crocodile`
 (écailles) et `cuir` (peau nue). Les motifs restent simples et peu contrastés : larges coups de pinceau pour les pelages, grandes écailles pour le crocodile. L'alpha de la couleur de sommet distingue trois zones : 0,5 peau, 0 crins, 1 peau nue (ventre, museau, visage, mains) ; leurs tons découlent de la teinte et de la peau choisies. La couleur de sommet du modèle
 assombrit ou éclaircit localement (ventre, extrémités).
+
+Peau `naturelle` (« Robe d'origine ») : les pièces `Robe` et `Poil` gardent les couleurs de leur modèle ; la teinte ne
+touche que les autres. C'est la peau par défaut des animaux définitifs. Sous toute autre peau, ces pièces ne gardent que
+leur clair-obscur, teinté comme le reste : une chimère reste d'une seule robe.
 
 ### 4.4 Stats
 

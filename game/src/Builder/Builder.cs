@@ -58,6 +58,9 @@ public partial class Builder : Node3D
         var shot = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shot="));
         var gestes = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--gestes="));
         if (gestes != null) AddChild(new BuilderShot { Builder = this, OutDir = gestes["--gestes=".Length..], Gestes = true });
+        // Vitrine d'un animal : pièces en vignettes, sélection, aperçu pendant un geste. --vitrine=/dossier --creature=loup
+        var vitrine = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--vitrine="));
+        if (vitrine != null) AddChild(new BuilderShot { Builder = this, OutDir = vitrine["--vitrine=".Length..], Vitrine = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--creature="))?[11..] ?? "loup" });
         if (shot != null) AddChild(new BuilderShot { Builder = this, OutDir = shot["--shot=".Length..] });
     }
 
