@@ -74,6 +74,9 @@ public partial class ProceduralWalker : Node
     Vector3 _lastPos;
     bool _started;
     float _time, _bodyY, _pitch, _roll, _bob, _swimPhase, _gaitEnergy, _bodyZ, _crouch, _crouchHold, _phase, _slant;
+    bool _demesure;  // tailles poussées par le joueur
+    float _calme = 1f;   // une tête énorme bouge moins à l'arrêt
+    bool _inegal;    // une patte bien plus courte que la moyenne
     Vector3 _hips;   // milieu des hanches, repère du tronc
 
     /// <summary>État des pieds, pour le banc d'essai : patte, pas en cours, point d'appui voulu (monde).</summary>
@@ -83,6 +86,10 @@ public partial class ProceduralWalker : Node
     {
         _c = c;
         _feet.Clear();
+        // Le joueur a gonflé ou réduit les membres bien plus que le corps : posture et pattes ont droit à plus de souplesse.
+        var tailles = new[] { Slots.Corps, Slots.Avant, Slots.Arriere }.Where(c.Blueprint.Parts.ContainsKey).Select(c.Blueprint.ScaleOf).ToList();
+        _demesure = tailles.Count > 1 && tailles.Max() > 1.3f * tailles.Min();
+        _calme = 1f / Mathf.Pow(Mathf.Max(1f, c.Blueprint.ScaleOf(Slots.Tete) * 0.9f), 0.8f);
         SolvePosture(); PrepareNage(); PrepareAiles();
         _hips = Vector3.Zero; _crouch = _crouchHold = 0; _crouchS = default;
         foreach (var leg in c.Legs) _hips += PartValidator.RelativeTransform(leg.Root, c.BodyPivot) * leg.Upper.Position / c.Legs.Count;
@@ -101,7 +108,7 @@ public partial class ProceduralWalker : Node
         // Une seule paire d'appui : les pieds se placent sous le centre de masse, autant que la longueur des
         // pattes le permet (les genoux plient un peu), et la créature est centrée sur eux pour pivoter autour.
         _bodyZ = 0f; _slant = 0f;
-        if (_feet.Count > 0 && (_feet.All(f => f.Leg.Front) || _feet.All(f => !f.Leg.Front)))
+        if (!_affale && _feet.Count > 0 && (_feet.All(f => f.Leg.Front) || _feet.All(f => !f.Leg.Front)))
         {
             float drop = _feet.Min(f => Mathf.Min(f.Leg.RestDrop, f.Leg.Length * 0.985f)), feet = _feet.Average(f => f.HomeLocal.Z);
             float shift = Mathf.Clamp(CreatureAssembler.CentreOfMass(c) - feet, -0.5f * drop, 0.5f * drop);
@@ -117,12 +124,33 @@ public partial class ProceduralWalker : Node
         foreach (var f in _feet)
         {
             float dist = RestHip(f.Leg), full = f.Leg.RestDrop;
-            if (dist > full * 0.97f) continue;
+            if (dist > full * 0.97f || Ecarte(f, dist, full)) continue;
             f.HomeLocal.Z += f.Leg.BendSign * 0.5f * Mathf.Min(0.3f * full, 0.5f * Mathf.Sqrt(full * full - dist * dist));
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
         SetupLife();
         PrepareTentacules();
+    }
+
+    /// <summary>
+    /// Patte démesurée pour ce corps : au lieu de s'écraser sous lui, elle s'ouvre comme celle d'une araignée ou d'un criquet,
+    /// genou haut, pied loin devant et de côté. Faux si la patte n'est pas assez longue pour cela.
+    /// </summary>
+    bool Ecarte(FootState f, float dist, float full)
+    {
+        var leg = f.Leg;
+        // Une patte que le joueur a gonflée plus que le reste s'ouvre plus tôt ; les bêtes d'origine gardent leur aplomb.
+        var bp = _c.Blueprint; float moi = bp.ScaleOf(leg.Front ? Slots.Avant : Slots.Arriere), autre = Mathf.Min(bp.ScaleOf(Slots.Corps), bp.ScaleOf(leg.Front ? Slots.Arriere : Slots.Avant));
+        float gonfle = Mathf.SmoothStep(1.15f, 1.5f, moi / autre);
+        float w = Mathf.SmoothStep(Mathf.Lerp(0.72f, 0.97f, gonfle), Mathf.Lerp(0.45f, 0.75f, gonfle), dist / full);
+        if (w < 0.02f || leg.Souple) return false;
+        if (leg.Front) leg.BendSign = 1f;   // le coude passe devant : replié vers l'arrière, il toucherait le sol
+        float corde = full * (leg.Front ? 0.87f : 0.82f), loin = Mathf.Sqrt(Mathf.Max(0f, corde * corde - dist * dist)) * w;
+        leg.Ecartee = true;
+        leg.Ouvre = leg.BendSign > 0 ? (leg.Front ? 1.05f : 0.7f) * w : 0f;
+        float cote = leg.BendSign > 0 ? leg.Ouvre : 0.45f * w;
+        f.HomeLocal += new Vector3(Mathf.Sin(cote) * leg.Mirror, 0, Mathf.Cos(cote) * leg.BendSign) * loin;
+        return true;
     }
 
     float RestHip(LegRig l) => (PartValidator.RelativeTransform(l.Root, _c) * l.Upper.Position).Y;
@@ -141,7 +169,7 @@ public partial class ProceduralWalker : Node
         Vector3 Hip(LegRig l) => PartValidator.RelativeTransform(l.Root, c.BodyPivot) * l.Upper.Position;
         var front = c.Legs.Where(l => l.Front).ToList();
         var hind = c.Legs.Where(l => !l.Front).ToList();
-        float pitch = 0f, height;
+        float pitch = 0f, height; _affale = false;
         if (front.Count > 0 && hind.Count > 0)
         {
             var s = Hip(front[0]); var h = Hip(hind[0]);
@@ -157,11 +185,13 @@ public partial class ProceduralWalker : Node
                 t1 = Mathf.Wrap(t1, -Mathf.Pi, Mathf.Pi); t2 = Mathf.Wrap(t2, -Mathf.Pi, Mathf.Pi);
                 pitch = Mathf.Abs(t1) < Mathf.Abs(t2) ? t1 : t2;
             }
-            pitch = Mathf.Clamp(pitch, Mathf.DegToRad(-38f), Mathf.DegToRad(38f));
+            // Des bras démesurés redressent la bête plutôt que de se tasser sous elle.
+            pitch = Mathf.Clamp(pitch, Mathf.DegToRad(-52f), Mathf.DegToRad(38f));
             float hf = df - (s.Y * Mathf.Cos(pitch) - s.Z * Mathf.Sin(pitch));
             float hh = dh - (h.Y * Mathf.Cos(pitch) - h.Z * Mathf.Sin(pitch));
             height = Mathf.Min(hf, hh);   // les pattes trop longues plient
         }
+        else if (Affale(out pitch, out height)) { }   // nageoires en appui à l'autre bout
         else if (c.Legs.Count > 0)
         {
             var l = c.Legs[0];
@@ -189,7 +219,7 @@ public partial class ProceduralWalker : Node
                         if (!under.TryGetValue(bin, out var q) || p.Y < q.Y) under[bin] = p;
                     }
             }
-            height = Mathf.Max(height, 0.02f - low);
+            height = Mathf.Max(height, (_demesure ? 0.09f : 0.02f) - low);
             // Corps bas sur pattes : on surveillera ces points sous le ventre pendant la marche.
             if (height + low < 0.45f) foreach (var p in under.Values) _belly.Add(rot.Inverse() * p);
         }
@@ -302,6 +332,9 @@ public partial class ProceduralWalker : Node
     {
         if (_feet.Count == 0) return;
         float leg = Mathf.Max(0.12f, _feet.Average(f => Mathf.Min(f.Leg.RestDrop, f.Leg.Length * 1.05f)));   // un pied épais n'allonge pas la foulée
+        // Membres très inégaux : la foulée est celle que les plus courts savent tenir.
+        float courte = _feet.Min(f => Mathf.Min(f.Leg.RestDrop, f.Leg.Length * 1.05f));
+        _inegal = courte * 1.3f < leg; if (_inegal) leg = Mathf.Max(0.12f, courte * 1.3f);
         float pace = 0f;
         foreach (var f in _feet)
         {
@@ -424,7 +457,7 @@ public partial class ProceduralWalker : Node
         float targetY = RestHeight, pitch = PosturePitch, roll = 0f, ras = 0f;
         bool leaned = false;
         // Geste : l'avant-train plonge, le tronc avance sur ses appuis.
-        bool pair = _feet.Count > 0 && (_feet.All(f => f.Leg.Front) || _feet.All(f => !f.Leg.Front));
+        bool pair = !_affale && _feet.Count > 0 && (_feet.All(f => f.Leg.Front) || _feet.All(f => !f.Leg.Front));
         float bowed = Bowing * (pair ? 0.55f : 0.26f), dip = Bowing * 0.20f * _legLen;
         if (!Swimming && !Airborne && _feet.Count > 0)
         {
@@ -462,6 +495,7 @@ public partial class ProceduralWalker : Node
                     : _feet.Sum(f => (f.Leg.Left ? 1f : -1f) * Ground(xf * f.HomeLocal, oy).Y);
                 roll = Mathf.Clamp(Mathf.Atan(side / w), -0.35f, 0.35f) * 0.8f;
             }
+            pitch += PenteAffalee(xf, all);
             _pitchS.X = _pitch; _pitch = _pitchS.Step(pitch, _feet.Count > 2 ? 10f : 8f, dt); leaned = true;
             // Ventre au ras du sol : il se soulève par-dessus marches et bosses au lieu de les traverser.
             if (_belly.Count > 0)
@@ -469,14 +503,15 @@ public partial class ProceduralWalker : Node
                 var lean = new Basis(Vector3.Right, _pitch + _lifePitch + bowed);
                 // Même bascule autour des hanches que plus bas : elle monte ou descend tout le tronc.
                 var tilt = new Basis(Vector3.Right, PosturePitch) * _hips - lean * _hips + new Vector3(0, -dip, _bodyZ);
+                float marge = _demesure ? 0.10f : 0.04f, avance = _affale ? 0.05f * speed : _demesure ? Mathf.Max(0.12f, 0.18f * speed) : 0.18f * speed;
                 foreach (var b in _belly)
                 {
-                    var p = lean * b + tilt;
+                    var p = lean * b + tilt; float px = _demesure ? p.X : 0f;
                     // Un peu en avant : le corps commence à monter avant d'être sur la marche.
-                    ras = Mathf.Max(ras, Ground(xf * new Vector3(0, 0, p.Z + 0.18f * speed), oy).Y - oy + 0.04f - (targetY + p.Y));
-                    ras = Mathf.Max(ras, Ground(xf * new Vector3(0, 0, p.Z), oy).Y - oy + 0.04f - (targetY + p.Y));
+                    ras = Mathf.Max(ras, Ground(xf * new Vector3(px, 0, p.Z + avance), oy).Y - oy + marge - (targetY + p.Y));
+                    ras = Mathf.Max(ras, Ground(xf * new Vector3(px, 0, p.Z), oy).Y - oy + marge - (targetY + p.Y));
                 }
-                ras = Mathf.Min(ras, 0.35f);
+                ras = Mathf.Min(ras, _demesure ? 0.5f : 0.35f);
                 targetY += ras;
             }
             // Rebond de la foulée et respiration.
@@ -521,7 +556,7 @@ public partial class ProceduralWalker : Node
         {
             f.Stretch = 0f;
             if (Swimming || Airborne) continue;
-            if (_feet.Count <= 2) fold = Mathf.Min(fold, _crouch - Squash(f, inv * new Vector3(f.Pos.X, f.Stepping ? f.Under : f.Pos.Y, f.Pos.Z)));
+            if (_feet.Count <= 2 || _inegal) fold = Mathf.Min(fold, _crouch - Squash(f, inv * new Vector3(f.Pos.X, f.Stepping ? f.Under : f.Pos.Y, f.Pos.Z)));
             if (f.Stepping) continue;
             f.Stretch = Stretch(f.Leg, inv * f.Pos, f.Tilt.X, f.Roll.X, f.Toe);
             need = Mathf.Max(need, f.Stretch + _crouch);
@@ -549,7 +584,7 @@ public partial class ProceduralWalker : Node
     {
         var hip = PartValidator.RelativeTransform(leg.Root, _c) * leg.Upper.Position;
         float s = leg.Scale, max = leg.Length * 0.985f;
-        var ankle = tip + Basis.FromScale(new Vector3(leg.Mirror * s, s, s)) * new Basis(Vector3.Up, leg.Yaw) * AnkleOf(leg, slope, roll, toe, out _);
+        var ankle = tip + Basis.FromScale(new Vector3(leg.Mirror * s, s, s)) * new Basis(Vector3.Up, leg.Lacet) * AnkleOf(leg, slope, roll, toe, out _);
         float flat = new Vector2(hip.X - ankle.X, hip.Z - ankle.Z).LengthSquared();
         return hip.Y - ankle.Y - Mathf.Sqrt(Mathf.Max(0f, max * max - flat));
     }
@@ -567,7 +602,7 @@ public partial class ProceduralWalker : Node
         var leg = f.Leg;
         var hip = PartValidator.RelativeTransform(leg.Root, _c) * leg.Upper.Position;
         float s = leg.Scale, min = Folded(leg) * s;
-        var ankle = tip + Basis.FromScale(new Vector3(leg.Mirror * s, s, s)) * new Basis(Vector3.Up, leg.Yaw) * AnkleOf(leg, f.Tilt.X, f.Roll.X, f.Toe, out _);
+        var ankle = tip + Basis.FromScale(new Vector3(leg.Mirror * s, s, s)) * new Basis(Vector3.Up, leg.Lacet) * AnkleOf(leg, f.Tilt.X, f.Roll.X, f.Toe, out _);
         float flat = new Vector2(hip.X - ankle.X, hip.Z - ankle.Z).LengthSquared();
         // Une marge : le bassin met quelques images à remonter.
         return ankle.Y + Mathf.Sqrt(Mathf.Max(0f, min * min - flat)) - hip.Y + 0.05f * leg.Length;
@@ -646,7 +681,7 @@ public partial class ProceduralWalker : Node
         var hip = rootT * leg.Upper.Position;
         float s = leg.Scale;
         // Repère « à plat » de la patte : miroir du côté droit, puis lacet choisi au builder.
-        var level = Basis.FromScale(new Vector3(leg.Mirror * s, s, s)) * new Basis(Vector3.Up, leg.Yaw);
+        var level = Basis.FromScale(new Vector3(leg.Mirror * s, s, s)) * new Basis(Vector3.Up, leg.Lacet);
         var levelInv = level.Inverse();
         var ankle = tip + level * AnkleOf(leg, slope, roll, toe, out var rolled);
         var d = levelInv * (ankle - hip);
@@ -663,6 +698,13 @@ public partial class ProceduralWalker : Node
             dist = Mathf.Sqrt(Mathf.Max(1e-6f, l1 * l1 + l2 * l2 - 2f * l1 * l2 * Mathf.Cos(open)));
         }
         leg.Opening = _dt > 0 ? open : 0f;
+        // Pattes démesurément courtes : elles s'étirent un peu dans les bosses plutôt que de pédaler dans le vide.
+        if (_demesure)
+        {
+            float k = Mathf.Clamp(d.Length() / (full * 0.95f), 1f, 1.8f);
+            leg.Lower.Position = leg.Knee * k; leg.Foot.Position = leg.Ankle * k;
+            l1 *= k; l2 *= k; if (k > 1f) dist = Mathf.Min(d.Length(), (l1 + l2) * 0.995f);
+        }
         var dhat = d.LengthSquared() > 1e-8f ? d.Normalized() : Vector3.Down;
         // Le genou plie dans le plan de la patte, toujours du même côté, même quand le pied remonte sous le ventre.
         var perp = -leg.BendSign * Vector3.Right.Cross(dhat);
@@ -671,7 +713,11 @@ public partial class ProceduralWalker : Node
         float hgt = Mathf.Sqrt(Mathf.Max(0f, l1 * l1 - a1 * a1));
         var knee = dhat * a1 + perp * hgt;
         var lowerDir = dhat * dist - knee;
-        var q1 = new Basis(Arc(leg.Knee.Normalized(), knee.Normalized()));
+        // Patte écartée : le genou monte au-dessus de la hanche. On tourne d'abord dans le plan de la patte, sans quoi l'arc le plus court
+        // change de côté d'une image à l'autre quand le membre se retrouve à l'opposé de sa pose d'origine.
+        var haut = leg.Knee.Normalized(); var plan = Basis.Identity;
+        if (leg.Ecartee) { plan = new Basis(Vector3.Right, Mathf.Atan2(knee.Z, knee.Y) - Mathf.Atan2(haut.Z, haut.Y)); haut = plan * haut; }
+        var q1 = new Basis(Arc(haut, knee.Normalized())) * plan;
         var q2 = new Basis(Arc(leg.Ankle.Normalized(), lowerDir.Normalized()));
         leg.Upper.Basis = (rootT.Basis.Inverse() * level * q1).Orthonormalized();
         leg.Lower.Basis = q1.Inverse() * q2;
