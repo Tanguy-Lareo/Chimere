@@ -28,10 +28,14 @@ En partie, peindre ne coûte pas d'ADN.
 
 **Indifférent aux modèles.** Rien ne dépend d'une pièce ni d'un animal précis. L'aigle, le lion, le gorille, l'ours, le rhinocéros et le sanglier, arrivés après coup, se sont peints sans une ligne de plus.
 
+**Les bêtes sauvages** (`World/RobesSauvages.cs`). Chaque espèce tire sa robe avec la planète, toujours la même pour une graine : tons du sol et du pelage du pays, ventre plus clair, une marque à la fois choisie dans la table du biome. Une bête pure et chez elle garde souvent sa robe d'origine. Les prédateurs sont plus sombres et portent parfois un crâne, des membres de suie, des plaies ou une gueule brunie. Quand l'étrangeté monte, les teintes dérivent (toujours sombres et ternes), les robes se cumulent ou s'inversent, et quelques-unes luisent. Ce sont des couches ordinaires, calculées en tâche de fond avec la peau, sur un semis trois fois plus léger que celui du joueur.
+
 ## Vérifier
 
 - `godot --headless --path . res://scenes/Builder.tscn -- --essai-peinture` : 26 contrôles (peindre, annuler, changer et agrandir une pièce, sauver, recharger, comparer). Avec un affichage et `--vues=dossier`, neuf images de l'atelier et du monde.
 - `res://scenes/Peintures.tscn -- "--liste=cerf@Tigre,dragon+tete:chimpanze@Vipère" --out=dossier` : galerie de bêtes peintes.
+- `res://scenes/Peintures.tscn -- --planete=7 --etrangete=0.8 --out=dossier` : les espèces sauvages d'une planète ; avec `--mesure`, le coût de leurs robes étape par étape.
+- `res://scenes/World.tscn -- --planete=7 --essai --vie --volet=robes --vues=dossier` : les mêmes dans leur pays.
 
 ## Limites
 
@@ -45,8 +49,7 @@ En partie, peindre ne coûte pas d'ADN.
 
 ## Suites possibles
 
-1. Espèces sauvages à robes tirées au sort : `RobesPretes` et un tirage suffisent.
-2. Enregistrer ses propres robes et les appliquer à une autre bête.
-3. Camouflage : comparer la robe au biome et réduire la distance de repérage.
-4. Tampons à main levée (une rosette, une main, une balafre).
-5. Affiner le semis sur les ailes.
+1. Enregistrer ses propres robes et les appliquer à une autre bête.
+2. Camouflage : comparer la robe au biome et réduire la distance de repérage.
+3. Tampons à main levée (une rosette, une main, une balafre).
+4. Affiner le semis sur les ailes.

@@ -16,7 +16,8 @@ namespace Chimere.Creatures;
 public sealed class Toile
 {
     public const int Large = 1024;
-    const int Cible = 42000;   // mailles visées pour une bête entière
+    /// <summary>Mailles visées pour une bête entière : à l'atelier et pour le joueur, puis pour une bête sauvage, vue de plus loin et assemblée en pleine partie.</summary>
+    const int Cible = 42000, CibleSauvage = 15000;
 
     /// <summary>Une surface de la peau continue : trois coins par facette, espace créature.</summary>
     public record Etoffe(string Cle, bool Dur, Vector3[] P, Color[] C, float[] Repos, float[] Face, int[] Os, float[] Poids);
@@ -27,10 +28,10 @@ public sealed class Toile
     /// Donne à chaque facette son rang dans la toile et sa finesse, écrits dans le quatrième nombre de la place au repos (CUSTOM0).
     /// Ne dépend que de la géométrie : deux bêtes de même forme partagent leur maillage, quelle que soit leur peinture.
     /// </summary>
-    public static void Numerote(IReadOnlyList<Etoffe> l)
+    public static void Numerote(IReadOnlyList<Etoffe> l, bool sauvage = false)
     {
         double aire = 0; foreach (var e in l) for (int i = 0; i < e.P.Length; i += 3) aire += (e.P[i + 1] - e.P[i]).Cross(e.P[i + 2] - e.P[i]).Length() * 0.5;
-        float maille = Mathf.Clamp(Mathf.Sqrt((float)aire / (0.433f * Cible)), 0.011f, 0.08f); int debut = 0;
+        float maille = Mathf.Clamp(Mathf.Sqrt((float)aire / (0.433f * (sauvage ? CibleSauvage : Cible))), 0.011f, 0.08f); int debut = 0;
         foreach (var e in l)
             for (int i = 0; i < e.P.Length; i += 3)
             {

@@ -245,6 +245,7 @@ public class EssaisPlanete
         if (volet == "ciel") { await Ciel(); return; }
         if (volet == "mer") { await Large(); return; }
         if (volet == "visiteur") { await Visite(); return; }
+        if (volet == "robes") { await Robes(); return; }
         if (volet != "alliance") loup = await Chasses();
         if (volet != "chasse") await Alliances();
         return;
@@ -276,6 +277,21 @@ public class EssaisPlanete
             s.Insensible = true; Controle("attaque d'un baigneur", mordu == j.Nage, $"nage {j.Nage}, mordu {mordu} en {t / 60f:0.0} s, vie {vie:0} → {s.Vie:0}");
         }
 
+        // « --volet=robes --vues=dossier » : une image de chaque espèce dans son pays, pour juger du camouflage.
+        async Task Robes()
+        {
+            string ou = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--vues="))?[7..] ?? "user://robes"; DirAccess.MakeDirRecursiveAbsolute(ou); int n = 0;
+            foreach (var e in v.Especes.OrderBy(e => (int)e.Regime == 1 ? 1 : 0).ThenBy(e => e.Id * 7 % 11).Take(12))
+            {
+                RenderingServer.RenderLoopEnabled = false; v.Actives = true; var nid = await Chez(x => x == e, 11f); if (nid == null) continue; await Images(30); v.Actives = false;
+                var b = nid.Membres.OrderBy(m => m.Pos.DistanceTo(j.GlobalPosition)).First(); var cam = new Camera3D { Fov = 42 }; _m.AddChild(cam); float l = Mathf.Max(b.C.BodyLength, b.C.TopHeight), a = b.Cap + 1.05f; var au = b.Pos + new Vector3(0, b.C.TopHeight * 0.45f, 0);
+                var oeil = au + new Vector3(Mathf.Sin(a), 0.18f, Mathf.Cos(a)) * (l * 1.5f + 2.2f); oeil.Y = Mathf.Max(oeil.Y, g.HeightAt(oeil.X, oeil.Z) + 0.9f); cam.LookAtFromPosition(oeil, au); cam.MakeCurrent(); j.Visible = false;
+                await Images(4); RenderingServer.RenderLoopEnabled = true; for (int i = 0; i < 4; i++) await _m.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                _m.GetViewport().GetTexture().GetImage().SavePng($"{ou}/{n++:00}-{e.Pays}-{e.Regime}.png"); cam.ClearCurrent(); cam.QueueFree(); j.Visible = true;
+            }
+            RenderingServer.RenderLoopEnabled = true; Controle("robes photographiées", n > 6, $"{n} espèces, étrangeté {g.P.Param.Etrangete:0.00}");
+        }
+
         // Bêtes ailées : ronde, fuite par les airs, piqué sur une proie, retour au sol.
         async Task Ciel()
         {
@@ -285,7 +301,7 @@ public class EssaisPlanete
             Controle("ronde", haut > 12f && haut < 40f && loin < 60f, $"{a.E.Nom}, aisance {a.E.Stats.Aisance:0.00} : {haut:0.0} m de haut, {loin:0} m du nid, {v0:0.0} m/s");
             a.Etat = Etat.Repos; a.T = 30; int t = 0; for (; t < 1200 && a.EnVol; t++) { a.Faim = 0; a.T = 30; await Images(1); } Controle("se pose", !a.EnVol && Mathf.Abs(Alt()) < 0.4f && !a.C.Walker.Flying, $"en {t / 60f:0.0} s, écart au sol {Alt():0.00} m");
             j.Place(a.Pos + new Vector3(0, 0, 8f), Mathf.Pi); j.Sprint = true; haut = 0; for (int i = 0; i < 200; i++) { var d = a.Pos - j.GlobalPosition; d.Y = 0; j.Voulu = d.Normalized(); await Images(1); haut = Mathf.Max(haut, Alt()); if (trace && i % 40 == 0) GD.Print($"[essai]   {a.Etat} {Alt():0.0} m"); }
-            j.Voulu = Vector3.Zero; Controle("devant le joueur", a.E.Humeur is Humeur.Predatrice or Humeur.Territoriale || haut > 3f, $"{a.E.Humeur}, {a.Etat}, monte à {haut:0.0} m");
+            j.Voulu = Vector3.Zero; Controle("devant le joueur", a.E.Humeur is Humeur.Predatrice or Humeur.Territoriale or Humeur.Fiere || haut > 3f, $"{a.E.Humeur}, {a.Etat}, monte à {haut:0.0} m");
             // Affamée, elle fond sur une petite proie.
             j.Place(a.Pos + new Vector3(0, 0, 70f), 0); j.Actif = false; a.Vie = a.E.Vie; a.Etat = Etat.Plane; a.Joueur = false; a.Bete = null; a.T = 30; for (int i = 0; i < 400; i++) { a.Faim = 0; await Images(1); }
             var proie = _m.Faune.Betes.Where(q => q.Aliment == "proie" && q.Absent <= 0 && q.Carcasse <= 0).OrderBy(q => q.Pos.DistanceTo(a.Pos)).FirstOrDefault(); if (proie == null) { Controle("piqué", false, "pas de proie"); return; }

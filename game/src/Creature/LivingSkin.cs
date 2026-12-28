@@ -210,11 +210,11 @@ public class LivingSkin
         if (!draw) return;
         Reperes = new Gabarit(c, BackLength);
         if (peau != null && _peaux.TryGetValue(peau, out var deja)) { Partage(deja); return; }
-        _cle = peau; Lis();
+        _cle = peau; _sauvage = differe; Lis();
         if (differe) return;
         Trie(); Unit(); Soude(); Finit();
     }
-    string _cle;
+    string _cle; bool _sauvage;
     /// <summary>Vrai tant que la peau n'a pas été soudée (assemblage différé).</summary>
     public bool ACalculer => _lus != null;
 
@@ -551,7 +551,7 @@ public class LivingSkin
     void Toiles()
     {
         var l = _tissus.Select(t => new Toile.Etoffe(t.Cle.key, t.Cle.hard, t.P, t.C, t.OP, t.OF, t.OB, t.OW)).ToList();
-        Toile.Numerote(l); var p = _c.Blueprint.Peinture; if (p.Vide) return;
+        Toile.Numerote(l, _sauvage); var p = _c.Blueprint.Peinture; if (p.Vide) return;
         _toile = new Toile(Reperes, l); _toile.Peint(p);
     }
 

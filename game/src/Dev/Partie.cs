@@ -135,8 +135,7 @@ public partial class Partie : Node
             await Choisit(Slots.Queue, "crocodile_queue");
             await Choisit(Slots.Dos, "crocodile_dos");
             await Choisit(Slots.Oreilles, "corne_belier");
-            foreach (var b in new[] { Trouve(x => x.Text == "Crocodile" && x.GlobalPosition.Y > 700), Trouve(x => x.TooltipText == "Suie") })
-                if (b != null) { await Vers(b.GetGlobalRect().GetCenter(), 0.6f); await Clic(); await Temps(0.35f); } else Note("teinte ou peau absente");
+            if (Trouve(x => x.TooltipText == "Suie") is { } suie) { await Vers(suie.GetGlobalRect().GetCenter(), 0.6f); await Clic(); await Temps(0.35f); } else Note("teinte absente");
             await Temps(0.4f);
             // Un tour de la bête, au clic droit.
             await Vers(B.Stage.FreeArea.GetCenter() + new Vector2(-190, 190), 0.6f);
