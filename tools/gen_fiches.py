@@ -13,8 +13,8 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "lion": "lion"}
-ANIMAL_DE = {}      # élision
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "lion": "lion", "ours": "ours"}
+ANIMAL_DE = {"ours": "d’ours"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
 # Les extrémités (pieds, mains) sont taillées dans le modèle du membre : nœud « Foot ».
@@ -31,6 +31,8 @@ NAMES = {
     ("loup", "pied_avant"): ("pied", "Patte griffue avant de loup"), ("loup", "pied_arriere"): ("pied", "Patte griffue arrière de loup"),
     ("lion", "avant"): ("jambe", "Patte avant de lion"), ("lion", "arriere"): ("jambe", "Patte arrière de lion"),
     ("lion", "pied_avant"): ("pied", "Patte de velours avant de lion"), ("lion", "pied_arriere"): ("pied", "Patte de velours arrière de lion"),
+    ("ours", "avant"): ("jambe", "Patte avant d’ours"), ("ours", "arriere"): ("jambe", "Patte arrière d’ours"),
+    ("ours", "pied_avant"): ("pied", "Longues griffes avant d’ours"), ("ours", "pied_arriere"): ("pied", "Pied griffu arrière d’ours"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
 }
@@ -124,6 +126,21 @@ P["lion"] = {
     "pied_avant": (1.2, {"resistance": 0.5}, [], {}),
     "pied_arriere": (1.2, {"vitesse": 1}, [], {}),
     "queue": (2, {"saut": 0.5}, [], {}),
+}
+
+# Ours : masse et force, mange de tout, pêche et grimpe ; lourd et peu rapide.
+P["ours"] = {
+    "corps": (140, {"resistance": 5, "endurance": 1.5}, [], {}),
+    "cou": (28, {"resistance": 1.5}, [], {}),
+    "tete": (22, {"resistance": 1.5}, [], {}),
+    "bouche": (5, {}, [], {"diet": ["proie", "poisson", "fruit"]}),
+    "yeux": (0.1, {}, [], {}),
+    "oreilles": (0.2, {}, ["alerte"], {}),
+    "avant": (18, {"vitesse": 1.5, "resistance": 1, "nage": 0.5, "portance": 130}, ["grimpe"], {}),
+    "arriere": (22, {"vitesse": 2, "nage": 0.5, "portance": 130}, [], {}),
+    "pied_avant": (3, {"resistance": 1}, [], {}),
+    "pied_arriere": (3, {"resistance": 0.5}, [], {}),
+    "queue": (0.5, {}, [], {}),
 }
 
 # Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.
