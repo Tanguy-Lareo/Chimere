@@ -63,6 +63,7 @@ public partial class DevE2E : Node
             PiecesSeparees();
             PaireDuMilieu();
             EssaiPatte.Passe(this, Check);
+            EssaiChairs.Passe(this, Check);
             Finish();
         }
 

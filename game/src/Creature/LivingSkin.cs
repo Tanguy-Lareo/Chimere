@@ -16,7 +16,7 @@ namespace Chimere.Creatures;
 /// Les nœuds des pièces restent en place (cinématique inverse, sélection et poses du builder) ; leurs maillages
 /// ne sont simplement plus dessinés. « Repos » désigne la pose d'assemblage, dans l'espace créature.
 /// </summary>
-public class LivingSkin
+public partial class LivingSkin
 {
     const int Spine = 4, NeckBones = 3;
 
@@ -210,6 +210,7 @@ public class LivingSkin
             if (g.Rigid && mix.N == 1) continue;
             _riders.Add(new Rider { Node = mount, Bind = bind, Host = host, HostBind = Rel(host), Mix = Enumerable.Range(0, mix.N).Select(i => (mix.I[i], mix.W[i])).ToArray() });
         }
+        Pendent();
         if (!draw) return;
         Reperes = new Gabarit(c, BackLength);
         if (peau != null && _peaux.TryGetValue(peau, out var deja)) { Partage(deja); return; }
@@ -868,6 +869,7 @@ public class LivingSkin
         }
         if (_riders.Count > 0)
             for (int i = first; i < _bones.Count; i++) _bones[i].Now = Rel(_bones[i].Node) * _bones[i].BindInv;
+        Ballotte();
         for (int i = 0; i < _bones.Count; i++)
         {
             var b = _bones[i];

@@ -301,7 +301,7 @@ public partial class Survie : Node
         _tClouee -= dt; var a = _clouee;
         if (w == null || a.Carcasse <= 0 || a.Tenue || _j.VitesseSol > 1f || new Vector2(a.Pos.X - _j.GlobalPosition.X, a.Pos.Z - _j.GlobalPosition.Z).Length() > 0.8f + _j.Longueur) return false;
         w.Reach(a.Pos, MouthUse.Saisir);
-        if (!w.MouthThere && _tClouee > 0) return true;
+        if (!w.MouthThere && _tClouee > 0 && w.Mouth.DistanceTo(a.Pos) > 0.16f) return true;
         if (w.Mouth.DistanceTo(a.Pos) > 1f) return false;
         _m.Faune.Prend(a); _tenue = a; w.Holding = true; _tCible = 0;
         return false;
@@ -409,7 +409,18 @@ public partial class Survie : Node
         else if (_j.Bete.Walker.Attack == AttackKind.Patte)
         {
             if (_j.Bete.Walker.Ecrase) a.Choc = Vector3.Down * 0.4f;   // clouée au sol, elle ne vole pas
-            if (_regime.Contains(a.Aliment)) { _clouee = a; _tClouee = 1.4f; }
+            if (_regime.Contains(a.Aliment))
+            {
+                _clouee = a; _tClouee = 1.4f;
+                // Une ruade projette droit devant (le corps lancé est déjà presque sur la proie), là où le bec touchera le sol une fois la bête arrêtée.
+                if (!_j.Bete.Walker.Ecrase)
+                {
+                    var bec = _j.Bete.Walker.GrazePoint(null) - p; var av = _j.Avant with { Y = 0 }; float haut = a.Choc.Y;
+                    float vol = (haut + Mathf.Sqrt(haut * haut + 22f * Mathf.Max(0f, a.Pos.Y - p.Y - bec.Y))) / 11f;
+                    float loin = bec.Dot(av) + 0.15f + 0.05f * _j.VitesseSol - (a.Pos - p).Dot(av);
+                    a.Choc = av * Mathf.Clamp(loin / vol, 0f, 5.5f) + Vector3.Up * haut;
+                }
+            }
         }
         _tCible = 0;
     }

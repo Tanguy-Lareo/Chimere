@@ -231,7 +231,9 @@ public partial class Joueur : CharacterBody3D
                 float manque = new Vector2(v.X - pos.X, v.Z - pos.Z).Length() - Bete.Walker.StrikeReach;
                 if (_frappe > ProceduralWalker.Windup + 0.03f && Bete.Walker.Attack == AttackKind.Morsure) manque = (v - Bete.Walker.Mouth).Dot(avant);
                 float max = Mathf.Max(_elanSup, Nage ? VitNage * 1.8f : Mathf.Clamp(Course * 1.35f, 5f, 8.5f) * (pied ? 1.35f : 1f));
-                float veut = Mathf.Clamp(manque / Mathf.Max(reste, dt), 0f, max) * Mathf.Max(aligne, 0.3f);
+                // Sur une patte, elle ne finit pas sa course sur la proie : le freinage (48 m/s²) est compté dans l'élan.
+                float allure = pied ? 48f * (Mathf.Sqrt(reste * reste + Mathf.Max(0f, manque) / 24f) - reste) : manque / Mathf.Max(reste, dt);
+                float veut = Mathf.Clamp(allure, 0f, max) * Mathf.Max(aligne, 0.3f);
                 _vitesse = Mathf.MoveToward(_vitesse, veut, 75f * dt);
                 cible = _vitesse;
             }

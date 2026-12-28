@@ -336,7 +336,7 @@ public partial class ProceduralWalker : Node
         SolveArms(speed, dt);
         UpdateSecondary(dt, speed);
         UpdateTentacules(xf, dt, speed);
-        _c.Living.Commit();
+        _c.Living.Dt = dt; _c.Living.Commit();
         _c.UpdateJoints();
     }
 
