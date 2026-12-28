@@ -241,6 +241,7 @@ public partial class Monde : Node3D
         SuiviDecor(); Hud.Etiquettes(Sauvages, Cam, Joueur);
         if (_dossierCaptures == null) Ambiance.Suit(Sol, Joueur.GlobalPosition, dt);
         Ambiance.Immerge(Sol, Cam, dt);
+        if (Joueur.Bete?.Walker is { } souffle) Ambiance.Souffle(Sol, souffle.Mouth, Joueur.Plonge && Joueur.Fond > 0.3f && Joueur.Bete.Branchies != true, Survie == null ? 1f : Survie.Souffle / Mathf.Max(1f, Survie.SouffleMax), dt);
         Dangers?.Suit(dt);
         Hud.Vignette(0.16f + 0.42f * Bruit.Lisse(0.6f, 1f, Ambiance.Lourdeur));
         _tLarge -= dt;

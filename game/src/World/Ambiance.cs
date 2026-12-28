@@ -83,20 +83,17 @@ public partial class Ambiance : Node3D
         Particules();
     }
 
-    float _immerge;
-    /// <summary>Caméra sous la surface : l'eau remplace l'air, plus dense et plus noire avec la profondeur.</summary>
+    SousMarin _sousMarin; bool _immerge;
+    /// <summary>Caméra sous la surface : l'eau remplace l'air (voir <see cref="SousMarin"/>), et ce qui vole dans l'air disparaît.</summary>
     public void Immerge(Terrain sol, CameraSuivi cam, float dt)
     {
-        bool dedans = cam.SousEau; var e = Env;
-        if (!dedans) { if (_immerge > 0) { _immerge = 0; e.FogDepthCurve = 1; e.FogSkyAffect = 0f; e.FogSunScatter = 0.03f; e.FogAerialPerspective = 0.35f; Applique(_climat); } return; }
-        var p = cam.GlobalPosition; float fond = Mathf.Max(0, sol.Eau(p.X, p.Z) - p.Y); var t = sol.TeinteEau(p.X, p.Z);
-        _immerge = 1; float nuit = Mathf.Exp(-fond * 0.055f), trouble = t.A * 3f;
-        var c = new Color(t.R, t.G, t.B).Lerp(new Color(0.10f, 0.26f, 0.30f), 0.55f);
-        e.FogSkyAffect = 1f; e.FogSunScatter = 0; e.FogAerialPerspective = 0;
-        e.FogLightColor = c * (0.35f + 0.75f * nuit); e.FogDensity = 0.030f + 0.05f * trouble + 0.0012f * fond;
-        e.AmbientLightColor = c.Lerp(new Color(0.55f, 0.75f, 0.78f), 0.45f); e.AmbientLightEnergy = _climat.ForceAmbiante * (0.45f + 0.65f * nuit);
-        Soleil.LightColor = _climat.Soleil.Lerp(new Color(0.42f, 0.78f, 0.80f), 0.75f); Soleil.LightEnergy = _climat.ForceSoleil * (0.15f + 0.75f * nuit);
+        if (_sousMarin == null) AddChild(_sousMarin = new SousMarin(this));
+        bool dedans = _sousMarin.Suit(sol, cam, _climat, dt);
+        if (dedans) foreach (var (n, _, _) in _airs) n.Visible = false;
+        else if (_immerge) { Applique(_climat); if (_airs.Count > 0) Particules(); }
+        _immerge = dedans;
     }
+    public void Souffle(Terrain sol, Vector3 gueule, bool poumons, float reste, float dt) => _sousMarin?.Expire(sol, gueule, poumons, reste, dt);
 
     float _eclair;
     /// <summary>Lueur d'orage : tout le paysage blanchit un instant. Direction de l'éclair, dans la scène.</summary>
@@ -109,7 +106,7 @@ public partial class Ambiance : Node3D
         RenderingServer.GlobalShaderParameterSet("eclair", new Vector4(dir.X, dir.Y, dir.Z, force));
     }
 
-    public override void _ExitTree() { RenderingServer.GlobalShaderParameterSet("eclair", new Vector4(0, 1, 0, 0)); RenderingServer.GlobalShaderParameterSet("aurore", 0f); }
+    public override void _ExitTree() { RenderingServer.GlobalShaderParameterSet("eclair", new Vector4(0, 1, 0, 0)); RenderingServer.GlobalShaderParameterSet("aurore", 0f); RenderingServer.GlobalShaderParameterSet("dans_eau", Vector4.Zero); }
 
     static Vector3 Lin(Color c) { c = c.SrgbToLinear(); return new Vector3(c.R, c.G, c.B); }
 
