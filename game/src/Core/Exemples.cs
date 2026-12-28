@@ -10,7 +10,7 @@ public static class Exemples
 {
     public static readonly string[] Noms =
     {
-        "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "crocodile_dresse", "poney_dresse", "singe_dresse",
+        "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "crocodile_dresse", "poney_dresse", "singe_dresse",
         "dos_voute", "gueule_basse", "cyclope", "pattes_ecartees", "cornu", "herisse", "loup_garou", "poney_loup",
     };
 

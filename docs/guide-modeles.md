@@ -103,6 +103,11 @@ Piste, non essayée : aigle, `plume` par rangs, rémiges à la main.
 - Garder un pli à la patte et une longueur suffisante : trop droite, le pied s'enfonce dans les bosses au banc.
   Dans la planche, une `pose` trop écartée fait s'accroupir tout le corps.
 - Le haut de l'épaule (`Upper`) ne doit pas monter jusqu'à la ligne du dos : il la perce au galop.
+- Plumage : grandes mèches en rangs serrés, racine assombrie (0,45 à 0,65) et ton tiré au hasard plume par plume (`_teinte` de `aigle.py`).
+  Sans ces deux écarts, les plumes se fondent en une seule masse.
+- Ailes : pièce `dos`, nœuds `Aile_L` et `Aile_R` à l'épaule. Un poignet facultatif se nomme `Main_L` et `Main_R`, enfant de l'aile :
+  il a son os dans la peau vivante, mais aucune animation ne le bouge encore. Pointes des rémiges à 0,12 m du sol au moins, sinon elles y plongent en course.
+- Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
 
 ## 6. Enregistrer l'animal
 

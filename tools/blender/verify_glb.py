@@ -12,14 +12,16 @@ import struct
 import sys
 
 TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos", "cornes"]
-ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "ornements"]
-DEFINITIFS = {"chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison"}     # modèles d'après les artworks 09 à 11 et 18 : fourrure en relief, budgets plus larges
+ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "ornements"]
+DEFINITIFS = {"chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle"}     # modèles d'après les artworks 09 à 11 et 18 : fourrure en relief, budgets plus larges
 BUDGET = {"corps": 500, "tete": 800, "cou": 700, "avant": 700, "arriere": 700, "queue": 600, "bouche": 450, "dos": 650}
 BUDGET_DEFINITIF = {"corps": 3000, "cou": 2800, "tete": 3400, "bouche": 800, "yeux": 400, "oreilles": 400, "avant": 1800, "arriere": 2000,
                     "queue": 2000, "dos": 1500, "cornes": 1000}
 BUDGET_ANIMAL = 17000     # animal entier, membres et détails comptés deux fois
+BUDGET_PIECE = {"aigle_dos": 4800}     # deux ailes emplumées ; l'aigle n'a pas de membres avant, son total reste sous le budget
 PAIRES = ("yeux", "oreilles", "cornes", "avant", "arriere")
 FACULTATIVES = {"dos"}    # pièce qu'un modèle définitif peut ne pas avoir (le relief du dos fait partie du corps)
+ABSENTES = {"aigle": {"avant", "oreilles"}}     # l'animal n'a pas cette pièce
 EMPTY_PIECES = {"chimpanze_queue"}
 REQUIRED = {
     "corps": ["Anchor_cou", "Anchor_queue", "Anchor_dos", "Anchor_avant_L", "Anchor_arriere_L"],
@@ -128,7 +130,7 @@ def check(path, typ, report, budgets=BUDGET):
             for k in range(3):
                 lo[k] = min(lo[k], pa["min"][k] + off[k])
                 hi[k] = max(hi[k], pa["max"][k] + off[k])
-    budget = budgets.get(typ, 400)
+    budget = BUDGET_PIECE.get(os.path.basename(path)[:-4], budgets.get(typ, 400))
     if tris < 12 or tris > budget:
         errs.append("budget de triangles dépassé (%d > %d)" % (tris, budget))
     info = {"tris": tris, "bbox": (lo, hi), "nodes": {}}
@@ -160,7 +162,7 @@ def check_all(parts_dir, animals=ANIMALS, verbose=True):
                     print("[ERREUR] %s ne doit pas exister" % pid)
                     ok = False
                 continue
-            if not os.path.exists(path) and (a in DEFINITIFS and t in FACULTATIVES or t == "cornes"):
+            if not os.path.exists(path) and (a in DEFINITIFS and t in FACULTATIVES or t == "cornes" or t in ABSENTES.get(a, ())):
                 continue
             if not os.path.exists(path):
                 print("[ERREUR] %s : fichier manquant" % pid)
