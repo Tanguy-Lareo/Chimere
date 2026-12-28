@@ -10,6 +10,14 @@ public class LegRig
 {
     public Node3D Root, Upper, Lower, Foot, Tip;
     public bool Front, Left;
+    /// <summary>Paire portée par le corps : 0 avant, 1 milieu, 2 arrière. « Front » dit son rôle dans la marche, pas sa place.</summary>
+    public int Rang;
+    /// <summary>Patte du milieu entre deux autres paires au sol : elle suit le tronc sans régler son assiette.</summary>
+    public bool Mediane;
+    /// <summary>Paire de derrière dans la marche.</summary>
+    public bool Hind => !Front && !Mediane;
+    /// <summary>Petit bras porté replié, tel qu'il est modelé, au lieu de pendre.</summary>
+    public bool Replie;
     public Vector3 Knee, Ankle, TipOffset;   // décalages de repos (unités du modèle)
     public float Scale = 1f;                 // échelle monde de la pièce
     public float Mirror = 1f;                // -1 pour le côté droit
@@ -17,6 +25,10 @@ public class LegRig
     /// <summary>Orientation choisie par le joueur : écarte ou avance le membre, tourne le pied.</summary>
     public Quaternion Aim = Quaternion.Identity;
     public float Yaw;
+    /// <summary>Ouverture vers l'extérieur d'une patte démesurée (radians), ajoutée au choix du joueur.</summary>
+    internal float Ouvre;
+    internal bool Ecartee;
+    internal float Lacet => Yaw + Ouvre;
     /// <summary>Hanche → point de contact au repos, orientation comprise (unités du modèle).</summary>
     public Vector3 RestReach => Aim * (Knee + Ankle) + new Basis(Vector3.Up, Yaw) * TipOffset;
     /// <summary>Hauteur de repos hanche → sol, en mètres.</summary>
@@ -25,7 +37,26 @@ public class LegRig
     internal ProceduralWalker.Spring Swing;
     /// <summary>Ouverture du genou à l'image précédente (radians) ; 0 = inconnue.</summary>
     internal float Opening;
+    /// <summary>Hauteur hanche → sol, patte presque tendue à la verticale (unités du modèle).</summary>
+    public float Droite => 0.95f * (Knee.Length() + Ankle.Length()) - TipOffset.Y;
     public float Length => (Knee.Length() + Ankle.Length()) * Scale;
+    /// <summary>Bras souples de ce membre (tentacules). Genou et pied ne sont alors que des repères : ils portent le corps, les bras font le reste.</summary>
+    public readonly List<Tentacule> Bras = new();
+    public bool Souple => Bras.Count > 0;
+    /// <summary>Jusqu'où ce membre peut saisir (m).</summary>
+    public float Allonge => Souple ? Bras.Max(b => b.Longueur) : Length;
+}
+
+/// <summary>Un bras souple : son maillage, et la chaîne de nœuds (du pied à la pointe) que la marche courbe.</summary>
+public class Tentacule
+{
+    public LegRig Membre;
+    public MeshInstance3D Chair;
+    public Node3D[] Os;
+    /// <summary>D'une articulation à la suivante, au repos (unités du modèle), et rayon du bras à chacune.</summary>
+    public Vector3[] Pas; public float[] Rayon;
+    public int N => Pas.Length;
+    public float Longueur => Pas.Sum(p => p.Length()) * Membre.Scale;
 }
 
 /// <summary>Un emplacement d'ancre de la créature assemblée (pour le builder).</summary>
@@ -115,7 +146,9 @@ public partial class Creature : Node3D
         {
             float v = 2.2f + Stats[StatKeys.Vitesse] * 0.75f;
             v *= Mathf.Clamp(0.7f + 0.3f * LegLength / 1.0f, 0.7f, 1.25f);
-            return v * Stats.LoadFactor;
+            // Des bras rampent : ils tirent, ils ne courent pas.
+            if (Legs.Count > 0) v *= 1f - 0.4f * Legs.Count(l => l.Souple) / Legs.Count;
+            return v * Stats.LoadFactor * (Affalee ? 0.5f : 1f);
         }
     }
 
@@ -123,10 +156,14 @@ public partial class Creature : Node3D
     public float WalkSpeed => Mathf.Min(RunSpeed * 0.45f, 0.3f + 0.72f * Mathf.Sqrt(9.8f * LegLength));
     /// <summary>L'eau porte : le poids freine peu.</summary>
     public float SwimSpeed => (0.8f + Stats[StatKeys.Nage] * 0.45f) * Mathf.Max(0.8f, Stats.LoadFactor);
-    /// <summary>Sans appui au sol : à terre elle échoue.</summary>
-    public bool Aquatique => Legs.Count == 0 && Fins.Count > 0;
+    /// <summary>Sans appui au sol, ou portée par ses seuls tentacules et respirant dans l'eau : à terre elle échoue, ou se traîne.</summary>
+    public bool Aquatique => Legs.Count == 0 && Fins.Count > 0 || Legs.Count > 0 && Branchies && Legs.All(l => l.Souple);
+    /// <summary>Tous les bras souples, posés ou portés.</summary>
+    public IEnumerable<Tentacule> Tentacules => Legs.Concat(Arms).SelectMany(l => l.Bras);
     public bool Branchies => Stats.Has("branchies");
-    public float JumpHeight => 0.35f + Stats[StatKeys.Saut] * 0.18f;
+    /// <summary>Portée par des nageoires à un bout du corps : elle se hisse au lieu de marcher.</summary>
+    public bool Affalee => Walker?.Affalee == true;
+    public float JumpHeight => (0.35f + Stats[StatKeys.Saut] * 0.18f) * (Affalee ? 0.5f : 1f);
 
     /// <summary>Maillages des pièces, sans la peau continue qui les réunit.</summary>
     public IEnumerable<MeshInstance3D> Meshes() =>

@@ -11,18 +11,25 @@ import os
 import struct
 import sys
 
-TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos", "cornes"]
-ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "ornements"]
-DEFINITIFS = {"poney", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille"}     # modèles d'après les artworks 09 à 11 et 18 : fourrure en relief, budgets plus larges
+TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos", "cornes", "yeux2", "yeux3"]     # yeux2, yeux3 : yeux de plus
+ANIMALS = ["orque", "tortue", "poulpe", "requin", "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "raie", "hippocampe", "ornements", "coureur", "roussette", "toucan", "corbeau", "vautour", "effraie", "faucon"]
+DEFINITIFS = {"coureur", "orque", "tortue", "poulpe", "requin", "crocodile", "poney", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "raie", "hippocampe", "roussette", "toucan", "corbeau", "vautour", "effraie", "faucon"}     # modèles d'après les artworks 09 à 11 et 18 : fourrure en relief, budgets plus larges
 BUDGET = {"corps": 500, "tete": 800, "cou": 700, "avant": 700, "arriere": 700, "queue": 600, "bouche": 450, "dos": 650}
 BUDGET_DEFINITIF = {"corps": 3000, "cou": 2800, "tete": 3400, "bouche": 800, "yeux": 400, "oreilles": 400, "avant": 1800, "arriere": 2000,
                     "queue": 2000, "dos": 1500, "cornes": 1000}
 BUDGET_ANIMAL = 17000     # animal entier, membres et détails comptés deux fois
-BUDGET_PIECE = {"aigle_dos": 5400}     # deux ailes emplumées ; l'aigle n'a pas de membres avant, son total reste sous le budget
-PAIRES = ("yeux", "oreilles", "cornes", "avant", "arriere")
+BUDGET_PIECE = {"aigle_dos": 5400, "corbeau_dos": 5400, "vautour_dos": 5800, "effraie_dos": 6200, "faucon_dos": 6400, "roussette_dos": 2800, "toucan_dos": 5000, "poulpe_avant": 2900, "poulpe_arriere": 2900}     # deux ailes emplumées ; un oiseau n'a pas de membres avant, son total reste sous le budget
+PAIRES = ("yeux", "yeux2", "yeux3", "oreilles", "cornes", "avant", "arriere")
 FACULTATIVES = {"dos"}    # pièce qu'un modèle définitif peut ne pas avoir (le relief du dos fait partie du corps)
-ABSENTES = {"aigle": {"avant", "oreilles"}}     # l'animal n'a pas cette pièce
+ABSENTES = {a: {"avant", "oreilles"} for a in ("aigle", "corbeau", "vautour", "effraie", "faucon", "toucan")} | {"roussette": {"avant", "queue"}, "poulpe": {"cou", "oreilles", "queue"}}     # l'animal n'a pas cette pièce
 EMPTY_PIECES = {"chimpanze_queue", "gorille_queue"}
+# Marins : nageoires sans pied, articulées dans l'axe du membre et non dans le plan YZ ; pièces que l'animal n'a pas
+MARINS = {"requin": {"oreilles"}, "raie": {"cou", "oreilles", "arriere"}, "hippocampe": {"oreilles", "arriere"},
+          "orque": {"oreilles", "arriere"}, "tortue": {"oreilles", "dos"}}
+NAGEOIRE = ["Upper", "Lower"]
+# Bras souples : un maillage fixe par bras (Bras1, Bras2), et à côté sa chaîne de nœuds vides (Os1_0, Os1_1 ...), où le jeu passe les os
+TENTACULES = {"poulpe"}
+BRAS = ["Bras1", "Os1_0", "Os1_1", "Os1_2", "Os1_3"]
 REQUIRED = {
     "corps": ["Anchor_cou", "Anchor_queue", "Anchor_dos", "Anchor_avant_L", "Anchor_arriere_L"],
     "cou": ["Anchor_tete"],
@@ -49,6 +56,7 @@ def read_glb(path):
 def check(path, typ, report, budgets=BUDGET):
     errs = []
     g = read_glb(path)
+    souple = typ in ("avant", "arriere") and os.path.basename(path).split("_")[0] in TENTACULES
     nodes = g.get("nodes", [])
     names = [n.get("name", "") for n in nodes]
     parent = {}
@@ -66,17 +74,29 @@ def check(path, typ, report, budgets=BUDGET):
             errs.append("matrice sur « %s »" % nm)
         if "mesh" in n and ("rotation" in n or "scale" in n):
             errs.append("rotation/échelle sur le mesh « %s »" % nm)
-        if "mesh" not in n and not nm.startswith("Anchor_") and nm != "FootTip":
+        if "mesh" not in n and not nm.startswith("Anchor_") and nm != "FootTip" and not (souple and nm.startswith("Os")):
             errs.append("nœud vide inattendu « %s »" % nm)
         if nm == "FootTip" and ("rotation" in n or "scale" in n):
             errs.append("rotation/échelle sur FootTip")
-    for req in REQUIRED.get(typ, []):
+    nageoire = typ in ("avant", "arriere") and os.path.basename(path).split("_")[0] in MARINS
+    if nageoire and ("Foot" in names or "FootTip" in names):
+        errs.append("une nageoire n'a pas de pied")
+    for req in BRAS if souple else NAGEOIRE if nageoire else REQUIRED.get(typ, []):
         if req not in names:
             errs.append("nœud manquant « %s »" % req)
         elif req.startswith("Anchor_") and names.index(req) not in roots:
             errs.append("ancre « %s » pas au premier niveau" % req)
-    if typ in CHAINS and not errs:
-        ch = CHAINS[typ]
+    if souple and not errs:
+        for k in range(1, 9):
+            n = 0
+            while "Os%d_%d" % (k, n + 1) in names:
+                n += 1
+                if parent.get(names.index("Os%d_%d" % (k, n))) != names.index("Os%d_%d" % (k, n - 1)):
+                    errs.append("chaîne rompue avant « Os%d_%d »" % (k, n))
+            if ("Bras%d" % k in names) != (n >= 4):
+                errs.append("Bras%d : maillage ou chaîne manquants" % k)
+    if typ in CHAINS and not souple and not errs:
+        ch = NAGEOIRE if nageoire else CHAINS[typ]
         if names.index(ch[0]) not in roots:
             errs.append("%s n'est pas racine" % ch[0])
         if "translation" in nodes[names.index(ch[0])]:
@@ -84,7 +104,7 @@ def check(path, typ, report, budgets=BUDGET):
         for a, b in zip(ch, ch[1:]):
             if parent.get(names.index(b)) != names.index(a):
                 errs.append("« %s » n'est pas enfant de « %s »" % (b, a))
-        if typ != "queue":
+        if typ != "queue" and not nageoire:
             xs = [nodes[names.index(k)].get("translation", [0, 0, 0])[0] for k in ch[1:]]
             if any(abs(x) > 1e-5 for x in xs):
                 errs.append("articulations hors du plan YZ")
@@ -92,11 +112,11 @@ def check(path, typ, report, budgets=BUDGET):
         errs.append("Jaw n'est pas à l'origine")
     mats = [m.get("name") for m in g.get("materials", [])]
     for m in mats:
-        if m not in ("Peau", "Dur", "Robe", "Poil"):
+        if m not in ("Peau", "Dur", "Robe", "Poil", "Plume"):
             errs.append("matériau inattendu « %s »" % m)
     if not mats:
         errs.append("aucun matériau")
-    if mats == ["Poil"] and typ not in ("dos", "accessoires"):
+    if set(mats) <= {"Poil", "Plume"} and typ not in ("dos", "accessoires"):
         errs.append("des mèches sans chair dessous")
     if g.get("skins") or g.get("animations"):
         errs.append("skin ou animation présents")
@@ -162,7 +182,12 @@ def check_all(parts_dir, animals=ANIMALS, verbose=True):
                     print("[ERREUR] %s ne doit pas exister" % pid)
                     ok = False
                 continue
-            if not os.path.exists(path) and (a in DEFINITIFS and t in FACULTATIVES or t == "cornes" or t in ABSENTES.get(a, ())):
+            if t in MARINS.get(a, ()):
+                if os.path.exists(path):
+                    print("[ERREUR] %s ne doit pas exister" % pid)
+                    ok = False
+                continue
+            if not os.path.exists(path) and (a in DEFINITIFS and t in FACULTATIVES or t in ("cornes", "yeux2", "yeux3") or t in ABSENTES.get(a, ())):
                 continue
             if not os.path.exists(path):
                 print("[ERREUR] %s : fichier manquant" % pid)

@@ -69,6 +69,18 @@ public partial class Ambiance : Node3D
     public float Lourdeur => _climat.Couvert;
     readonly float[] _poids = new float[Biomes.Nb];
 
+    /// <summary>Quelque chose passe devant le ciel : 0 rien, 1 le jour s'éteint.</summary>
+    public float Ombre;
+
+    static Climat Eclipse(Climat c)
+    {
+        static Color V(Color c, Color vers, float t) => c.Lerp(vers, t);
+        c.CielHaut = V(c.CielHaut, new Color(0.055f, 0.075f, 0.085f), 0.88f); c.CielBas = V(c.CielBas, new Color(0.26f, 0.32f, 0.30f), 0.88f); c.Brume = V(c.Brume, new Color(0.22f, 0.28f, 0.27f), 0.85f);
+        c.NuageClair = V(c.NuageClair, new Color(0.24f, 0.28f, 0.27f), 0.9f); c.NuageSombre = V(c.NuageSombre, new Color(0.05f, 0.065f, 0.07f), 0.9f); c.Astre = V(c.Astre, new Color(0.30f, 0.34f, 0.32f), 0.92f);
+        c.Couvert = Mathf.Max(c.Couvert, 0.92f); c.ForceSoleil *= 0.22f; c.ForceAmbiante *= 0.62f; c.Densite = Mathf.Max(c.Densite * 1.7f, 0.006f); c.Saturation *= 0.72f; c.Soleil = V(c.Soleil, new Color(0.62f, 0.72f, 0.70f), 0.7f); c.Ambiante = V(c.Ambiante, new Color(0.45f, 0.56f, 0.55f), 0.6f);
+        return c;
+    }
+
     /// <summary>Fond le ciel, la lumière et la brume vers ceux de l'endroit ; « net » : sans transition.</summary>
     public void Suit(Terrain ile, Vector3 p, float dt, bool net = false)
     {
@@ -76,6 +88,7 @@ public partial class Ambiance : Node3D
         var but = new Climat();
         for (int i = 0; i < Biomes.Nb; i++) but.Ajoute(ile.ClimatDe(i), _poids[i]);
         but.Densite = ile.Brume(p.X, p.Z, but.Densite);
+        if (Ombre > 0.001f) but = Climat.Fondu(but, Eclipse(but), Ombre);
         if (!_pose || net) { _climat = but; _tCiel = 0; _pose = true; }
         else _climat = Climat.Fondu(_climat, but, 1f - Mathf.Exp(-0.9f * dt));
         _tCiel -= dt;
@@ -84,20 +97,17 @@ public partial class Ambiance : Node3D
         Particules();
     }
 
-    float _immerge;
-    /// <summary>Caméra sous la surface : l'eau remplace l'air, plus dense et plus noire avec la profondeur.</summary>
+    SousMarin _sousMarin; bool _immerge;
+    /// <summary>Caméra sous la surface : l'eau remplace l'air (voir <see cref="SousMarin"/>), et ce qui vole dans l'air disparaît.</summary>
     public void Immerge(Terrain sol, CameraSuivi cam, float dt)
     {
-        bool dedans = cam.SousEau; var e = Env;
-        if (!dedans) { if (_immerge > 0) { _immerge = 0; e.FogDepthCurve = 1; e.FogSkyAffect = 0f; e.FogSunScatter = 0.03f; e.FogAerialPerspective = 0.35f; Applique(_climat); } return; }
-        var p = cam.GlobalPosition; float fond = Mathf.Max(0, sol.Eau(p.X, p.Z) - p.Y); var t = sol.TeinteEau(p.X, p.Z);
-        _immerge = 1; float nuit = Mathf.Exp(-fond * 0.055f), trouble = t.A * 3f;
-        var c = new Color(t.R, t.G, t.B).Lerp(new Color(0.10f, 0.26f, 0.30f), 0.55f);
-        e.FogSkyAffect = 1f; e.FogSunScatter = 0; e.FogAerialPerspective = 0;
-        e.FogLightColor = c * (0.35f + 0.75f * nuit); e.FogDensity = 0.030f + 0.05f * trouble + 0.0012f * fond;
-        e.AmbientLightColor = c.Lerp(new Color(0.55f, 0.75f, 0.78f), 0.45f); e.AmbientLightEnergy = _climat.ForceAmbiante * (0.45f + 0.65f * nuit);
-        Soleil.LightColor = _climat.Soleil.Lerp(new Color(0.42f, 0.78f, 0.80f), 0.75f); Soleil.LightEnergy = _climat.ForceSoleil * (0.15f + 0.75f * nuit);
+        if (_sousMarin == null) AddChild(_sousMarin = new SousMarin(this));
+        bool dedans = _sousMarin.Suit(sol, cam, _climat, dt);
+        if (dedans) foreach (var (n, _, _) in _airs) n.Visible = false;
+        else if (_immerge) { Applique(_climat); if (_airs.Count > 0) Particules(); }
+        _immerge = dedans;
     }
+    public void Souffle(Terrain sol, Vector3 gueule, bool poumons, float reste, float dt) => _sousMarin?.Expire(sol, gueule, poumons, reste, dt);
 
     float _eclair;
     /// <summary>Lueur d'orage : tout le paysage blanchit un instant. Direction de l'éclair, dans la scène.</summary>
@@ -110,7 +120,7 @@ public partial class Ambiance : Node3D
         RenderingServer.GlobalShaderParameterSet("eclair", new Vector4(dir.X, dir.Y, dir.Z, force));
     }
 
-    public override void _ExitTree() { RenderingServer.GlobalShaderParameterSet("eclair", new Vector4(0, 1, 0, 0)); RenderingServer.GlobalShaderParameterSet("aurore", 0f); }
+    public override void _ExitTree() { RenderingServer.GlobalShaderParameterSet("eclair", new Vector4(0, 1, 0, 0)); RenderingServer.GlobalShaderParameterSet("aurore", 0f); RenderingServer.GlobalShaderParameterSet("dans_eau", Vector4.Zero); }
 
     static Vector3 Lin(Color c) { c = c.SrgbToLinear(); return new Vector3(c.R, c.G, c.B); }
 

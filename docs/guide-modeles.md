@@ -69,9 +69,20 @@ Piste, non essayée : aigle, `plume` par rangs, rémiges à la main.
   `dragon.ecailles` les range en quinconce sur un membre, `dragon.plastron` fait les bandes du ventre, `epine` les crêtes.
 - `coque` : grande plaque en surplomb, posée sur la jonction d'un membre (épaulière du rhinocéros). Un relief taillé
   dans la `Robe` à cet endroit est lissé par la soudure du jeu. `rhinoceros.ride` : pli de peau posé.
+- `cuirasse` : vraies plaques rangées en anneaux autour d'un axe (crocodile). La peau dessous est sombre et en retrait,
+  elle fait le joint. Alpha 0,95 partout : chaque coin de plaque suit la peau au lieu de bouger d'un bloc. Près des
+  membres, exclure les plaques avec `coins` ; un volume de patte n'existe que côté x > 0, tester avec `abs(x)`.
+- Créature toute en longs pans (coureur, planche 15) : `coureur.fut` (os à pans), `coureur.dalle` (plaque dessinée pan par pan sur les
+  points relevés de l'artwork, `vu`), `souligne` (trait clair pour `Dur` et `Poil`). Une « cage » en `Robe` garde de grands triangles que
+  le congé de soudure déforme : `fend` les recoupe à plat (5 à 10 cm). Plus fin, les pans fondent en galets. Sur une cuisse,
+  la plaque se met en `Dur` : elle suit l'os d'un bloc ; en `Poil`, chaque coin suit la peau et elle s'étire en lanières.
+- Yeux de plus : pièces `yeux2`, `yeux3`, avec `siege` comme les cornes. Petit bras qui ne porte rien : catégorie « bras » et portance 0.
+- Bout fin (queue) : baisser l'épaisseur de fusion du dernier tronçon, sinon la peau s'ouvre et laisse des lames vides.
 - Une queue modelée enroulée se déroule d'elle-même en marche. Une langue se pose sur la tête, pas sur la mâchoire.
 - Ailes : nœuds `Aile_L` et `Aile_R` dans la pièce de dos ; ils battent seuls.
 - Os d'un membre de longueurs voisines (cuisse ≥ 60 % de la jambe) : sinon la patte ne se replie pas et le pied s'enfonce.
+- Croupe et poitrail remontent au-delà des pattes : ce qui dépasse en porte-à-faux racle les bosses dans les mélanges.
+- Cheville basse (5 à 6 cm sur une patte de 35) et en retrait du genou : sinon l'animal d'à côté, dressé dessus, patine.
 - Caler les cotes : projeter les points relevés sur l'image avec la caméra de la planche fait gagner trois tours.
 
 Singes (chimpanzé, gorille) :
@@ -97,6 +108,26 @@ Singes (chimpanzé, gorille) :
 - Une crête ou une bosse propre à l'animal va dans le corps : une pièce `dos` n'est pas montée sur l'animal pur.
 - Les dents dépassent quand la gueule s'ouvre, pas quand elle est fermée.
 
+### Paire du milieu (six pattes)
+
+- Rien à modeler ni à écrire : toute patte ou pied qui va à l'avant ou à l'arrière se clipse aussi au milieu (`milieu`, `pied_milieu`).
+  L'emplacement s'ouvre sur les corps dont l'animal a des membres avant et des jambes arrière ; ni oiseaux, ni nageurs.
+- L'ancre se calcule à mi-chemin, sous la peau du flanc. Un corps dessiné pour six pattes peut poser la sienne : `Anchor_milieu_L`.
+- La patte prend la longueur que demandent les deux autres paires, et sa cuisse s'affine si elle empiète sur ses voisines. Il faut quand
+  même de la place : sur un tronc court et de grosses cuisses (crocodile), les trois se touchent.
+- Essai : `--creature=loup+milieu:ours` (banc, film, mélanges), ou un septième champ à `mix-…`.
+
+### Marins (requin, orque, tortue)
+
+- `fuseau` : tête, cou et corps taillés dans les mêmes courbes (dessus, dessous, largeur) ; ils se raccordent sans marche.
+  `voile` : nageoire en aile, bord d'attaque épais ; `rentre` l'amincit au coude, sinon la soudure y laisse un cran.
+- Une tête de marin est plus large que tout cou de terre : `col_de_nuque` resserre la nuque et la gorge derrière elle. Contrôler `loup+tete:requin`.
+- Caudale à plus de 12 cm de la dernière articulation, sinon la soudure la pince. Le jeu lit le sens du battement dans sa forme.
+- Taches franches : `tache`, plaque de couleur posée. Peinte sur la peau, leur bord est mangé près des jonctions ; peindre aussi la peau dessous.
+- Carapace : `tortue.ecu` et `tortue.marginal`, un écu par contour, liseré clair compris. Facettes d'un même écu à sommets partagés :
+  l'export oriente les faces pièce par pièce, un triangle isolé peut partir à l'envers et disparaître en jeu.
+- Nageoire : nœuds `Upper` et `Lower`, pas de `Foot`, catégorie « nageoire ». Planche : clé `flotte`, pour photographier la bête au-dessus du sol.
+
 ### Cornes, bois, sabots, oreilles (ajouts du cerf, du bouquetin et du bison)
 
 - Une corne est une pièce à part (type `cornes`, fiche de catégorie « corne », slot « oreilles »). On la dessine en place sur
@@ -118,8 +149,54 @@ Singes (chimpanzé, gorille) :
   Modeler à demi ouvert, comme sur l'artwork : le vol et le pli contre le flanc sont déduits du modèle et du corps porteur (`Ailes.cs`).
   Il faut des articulations bien placées, un bras à peu près selon x, et trois ou quatre plumes de jonction portées par le bras
   sous la main (`aigle.py`) : elles comblent l'écart quand le poignet s'ouvre. Pointes des rémiges à 0,12 m du sol au moins.
+- Une pièce `dos` ne dépasse pas 2 m d'envergure au repos : au-delà le jeu l'écarte au chargement avec un simple avertissement, et la bête apparaît sans ailes.
+- Aile de peau (roussette) : main sans aucune surface `Poil`, un doigt au bord de la voile du bras. `Ailes.Tension` tend alors cette voile entre le flanc, le bras et la main : pas de pan de jonction,
+  et le bord intérieur se modèle de l'épaule à la cuisse. Pliée, le bras pend le long du flanc et l'éventail se ferme. La pente entre `Anchor_dos` et `Anchor_queue` règle le pli et l'assiette en vol.
+- Fourrure pleine (collerette de la roussette) : une boule de la couleur du poil, puis des `fuseau` fins à six triangles semés serré. De grandes lames sur un cou sombre se lisent comme des feuilles mortes.
+- Aile de plumes pliée : `Ailes.PliePlumes` couche les plumes dans la pente du dos et raccourcit le bras. Cet étirement en biais passe par un os « tendeur » (`LivingSkin`) :
+  un os de Godot ne garde que rotation et échelle. `plie=1` dans `planche_modele.py` photographie l'oiseau ailes fermées.
+- Bec ou corne à taches nettes (toucan) : `coque`, une grille dont les arêtes suivent les limites de couleur. Découper un volume par `limites` coûtait sept fois plus de triangles, avec des bords déchirés.
 - Juger une aile : `Film.tscn` avec `--action=marche`, `mange`, `vol`, `plane`, `etire`, et sur un quadrupède (`loup+dos:aigle`).
+- Nouvel oiseau : partir de `oiseau.py` (`aile`, `eventail`, `pied`, `plumage`, `oeil_rond`), comme `corbeau.py` et `vautour.py`. Racines des plumes enfouies dans l'os : sinon
+  elles dépassent en dents de scie, aile pliée. Queue en toit (`tombe`) et inclinée d'environ 30° : de profil, un éventail plat blanchit et se relève en vol.
+- Matière « Plume » (`oiseau.plume`) : comme le poil, sans le liseré clair qui blanchissait les plumes vues par la tranche. Sur un cou, elle désigne la
+  collerette : `Collerette.cs` la remonte et l'élargit sur un corps étranger. Au repos, l'aile emplumée avance de `Ailes.Avance` ; ne pas compenser dans le modèle.
+- Rémiges barrées : `barre=(devant, dos)` dans les couleurs de `aile` et dans `eventail`. Détail plus fin que les facettes (larme de l'effraie) : un `boudin`
+  aplati posé 3 mm au-dessus de la peau ; une `limite` de couleur étroite se coupe en îlots.
+- Barres d'un plumage (ventre du faucon) : `barres` dans `faucon.py`, tirets de quatre triangles à bouts pointus, posés 3 mm au-dessus d'une peau lisse, en rangs décalés. Semées comme des mèches, elles deviennent des taches de léopard.
+- Oiseau dessiné en vol : le modeler posé, et mettre `vol=(phase, tangage, roulis)` dans `planche_modele.py` ; les vues « trois » et « tete » sont prises en vol, battement figé.
+- En vol, chaque point d'une plume de corps, de cou ou de tête suit la peau qu'il couvre (`LivingSkin`, `_plumage`), le tronc s'allonge (`Elan`) et la queue s'étale à plat (`QueueEnVol`) : rien à prévoir dans le modèle.
+- Mèches au sommet d'une bosse : les plaquer (`leve` proche de 0) et les raccourcir, sinon elles semblent flotter. Pas de racine de patte cachée sous le tronc : la patte qui recule la découvre.
+- Ailes étrangères : le jeu les agrandit selon la longueur du tronc porteur (`CreatureAssembler.MatchWings`) ; ne pas grossir le modèle pour cela.
 - Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
+
+### Marins (raie, hippocampe)
+
+- Nageoire : pièce `avant` ou `arriere`, nœuds `Upper` puis `Lower` sans `Foot`, catégorie « nageoire » dans `NAMES`. Lame d'au moins 1 cm d'épaisseur
+  près du bord : plus mince, la soudure la déchire. Au coude, chaque tronçon s'amincit de 25 % dans son voisin : deux surfaces confondues font des échardes.
+- Queue en fouet : racine en `Robe`, reste en `Dur`, trop mince pour être soudé. Le jeu ne prend pour une caudale qu'une lame d'un seul tenant,
+  dix fois plus large qu'épaisse (`PrepareNage`) ; sans elle, ce sont les nageoires avant qui rament.
+- Planche : `flotte` (ni sol ni queue relevée) et `nageoires=(x, y, z)`, rotation des ailes pour reprendre la pose de l'artwork.
+- Essais : `World.tscn -- --planete=7 --essai --volet=nage --creature=raie`, et `Film.tscn -- --creature=raie --action=nage`. La suite du banc saute les marins.
+- Cuirasse d'anneaux (`hippocampe.py`) : `cuirasse_` marque les plaques (alpha 0,8). Entre deux pièces cuirassées le congé tombe à 1,2 cm, sinon la
+  soudure fond les anneaux ; avec toute autre pièce il reste normal. L'anneau de recouvrement fait 96 % de son voisin, pas moins : l'encolure se pincerait.
+  Nervures : `toit`, deux pans posés sur l'arête, quatre triangles.
+- Dans l'eau, la queue d'un marin garde la forme modelée ; elle ne se relève qu'échouée.
+
+### Bras souples (poulpe)
+
+- Un faisceau de bras est une pièce `avant` ou `arriere`, catégorie « tentacule » dans `NAMES`, animal ajouté à `TENTACULES` dans `verify_glb.py`. Aucun pied à
+  greffer. Il se pose sur n'importe quel corps : `loup+avant:poulpe`.
+- Un bras = un maillage fermé `Bras1`, `Bras2`… et, à côté de lui (pas dessous), sa chaîne de nœuds vides `Os1_0`, `Os1_1`… du bord du corps à la pointe (au moins 5).
+  Tronçons plus courts vers la pointe, qui s'enroule. Le maillage commence dans le corps, avant `Os1_0`. Le modeler dans la pose de l'artwork : le jeu le déplie.
+- Ventouses en `pose()` : elles suivent la peau du bras sans être soudées.
+- L'assembleur ajoute des pattes imaginaires (`Charpente`) qui portent le corps dans la marche commune ; `LivingSkin.Enfile` passe les os ;
+  `ProceduralWalker.Tentacules.cs` fait le mouvement. Le banc juge les pattes imaginaires, pas les bras : regarder les films.
+- Sous une épaule haute, l'assembleur allonge les bras (`Etire`, jusqu'à 2,4 fois) pour que près de la moitié s'étale au sol. Modeler chaque ventouse en
+  volume séparé du bras : elle s'espace sans s'étirer.
+- Tête dont la bouche pend dessous (`Pendant`) : sur un cou étranger, `Coiffe` replie la bouche vers l'avant et relève l'arrière du crâne.
+- Une bête posée sur ses seuls bras et qui a des branchies est « aquatique ». Sans branchies, elle marche à terre.
+- Planche : `flotte` montre la pose modelée ; sans lui, les bras sont étalés au sol.
 
 ### Tête à grandes mèches (dromadaire)
 

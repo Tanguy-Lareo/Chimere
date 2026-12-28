@@ -58,6 +58,9 @@ void fragment() {
 	float ds = length(s);
 	float cercle = sin(ds * 9.0 - TIME * 7.0) * exp(-ds * 0.55) * smoothstep(sillage.z * 0.4, sillage.z, ds) * sillage.w;
 	pente += s / max(ds, 0.01) * cercle * 2.2;
+	// Au rasant, les rides sont plus fines qu'un pixel : on les lisse au lieu de les laisser grouiller.
+	vec2 grain = fwidth(sol * 2.9);
+	float net_ride = 1.0 - smoothstep(0.35, 1.3, max(grain.x, grain.y));
 	vec3 n = normalize(radiale + vec3(-pente.x * force, 0.0, -pente.y * force));
 
 	vec3 vue = normalize(VERTEX);                                   // caméra → surface, repère vue
@@ -65,6 +68,7 @@ void fragment() {
 	// Vue de dessous : une fenêtre sur le ciel à l'aplomb (réfraction), un miroir sombre et moiré au-delà.
 	vec3 vm = normalize((INV_VIEW_MATRIX * vec4(vue, 0.0)).xyz);
 	if (dot(vm, radiale) > 0.0) {
+		pente *= net_ride;
 		vec3 nd = normalize(radiale + vec3(-pente.x, 0.0, -pente.y) * (0.10 + force * 1.6));
 		float c = dot(vm, nd);
 		vec3 dehors = normalize(vm + (vm - nd * c) * 0.33 * smoothstep(1.0, 0.7, c));

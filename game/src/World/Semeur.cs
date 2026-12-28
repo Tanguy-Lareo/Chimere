@@ -25,7 +25,7 @@ public class Modele
 }
 
 /// <summary>Tous les modèles de décor d'une planète, teintés par sa flore. Construits une fois, partagés par les parcelles.</summary>
-public class Catalogue
+public partial class Catalogue
 {
     public readonly List<Modele> Tous = new();
     public int[] Morts, Chenes, Fruitiers, Acacias, Baobabs, Geants, Palmiers, PalmiersJungle, Sapins, Cactus, Champignons, ChampisMoyens, Rochers, Cailloux, Mesas, MesasPetites, Pics, Basaltes,
@@ -117,6 +117,7 @@ public class Catalogue
         HerbeHaute = Ajoute(2, i => Brin(Modeles.Touffe(220 + i, 11, 1.15f, 0.26f, 0.048f, true), haute, 85f));
         Roseaux = Ajoute(3, i => Brin(Modeles.Roseaux(230 + i), ros, 110f));
 
+        Marins(p);
         // Les maillages se créent sur le fil principal.
         foreach (var m in Tous)
         {
@@ -177,7 +178,7 @@ public class Champs
 }
 
 /// <summary>Sème le décor d'une parcelle : toujours le même pour la même planète.</summary>
-public class Semeur
+public partial class Semeur
 {
     readonly Planete _p; readonly Catalogue _c; readonly int _f, _a, _b;
     Random _r; Champs _ch; Semences _s; bool _merveille;
@@ -345,7 +346,7 @@ public class Semeur
         Arbres(Zone.Champignons, 18, _c.ChampisMoyens, 0.7f, 1.3f, 2.4f, 0.1f, 20f, 0.75f);
         Arbres(Zone.Neige, 6, _c.Cristaux, 0.6f, 1.5f, 3.6f, 0.5f, 40f, 0.7f);
         Arbres(Zone.Savane, 5, _c.Termitieres, 0.7f, 1.3f, 3.6f, 0.5f, 24f, 0.7f);
-        GrandsSpeciaux();
+        GrandsSpeciaux(); GrandsMarins();
         Rochers();
         // Ossements : au désert surtout.
         for (int i = 0; i < 3; i++)
@@ -438,6 +439,7 @@ public class Semeur
             Lots(_c.Eclats, 230, 0.6f, 2.1f, 11, 0.55f, k => W(k, (int)Zone.Cristal));
             Lots(_c.Croutes, 120, 0.5f, 1.6f, 12, 0.6f, k => W(k, (int)Zone.Soufre) * 0.8f);
         }
+        PetitsMarins();
         for (int q = 0; q < 4; q++) { Herbes(q, 4900, 0, Un(_c.Herbe)); Herbes(q, 560, 1, _c.HerbeLoin[0]); Herbes(q, 330, 2, Un(_c.HerbeHaute)); Herbes(q, 640, 3, Un(_c.Roseaux)); }
         return _s;
     }

@@ -156,7 +156,7 @@ public partial class InterfaceCellule : CanvasLayer
     {
         var v = Voile(out var col, 0.78f, 640); col.AddChild(Ligne(milieu switch { "eau" => "TU RESTES DANS L’EAU", "air" => "TU PRENDS L’AIR", _ => "TU GAGNES LA TERRE" }, 42, 9, Ivoire));
         col.AddChild(Ligne($"Lignée enregistrée : {h.Adn} points d’ADN, régime {h.NomRegime}, {h.Trait.ToLowerInvariant()}. {h.Morts} mort(s), {Mathf.FloorToInt(h.Duree / 60)} min {(int)h.Duree % 60:00}.", 18, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
-        if (milieu != "terre") col.AddChild(Ligne("L’eau et l’air ne sont pas encore habités : ta lignée passera d’abord par la terre.", 16, 0, new Color(0.92f, 0.74f, 0.48f)));
+        if (milieu != "terre") col.AddChild(Ligne(milieu == "eau" ? "Des nageoires, des ouïes, et le large. Tu pourras gagner la terre plus tard." : "Des ailes, et le vide sous toi. Tu pourras te poser pour de bon plus tard.", 16, 0, new Color(0.66f, 0.90f, 0.86f)));
         Bouton(col, "Choisir un monde", builder).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Recommencer", recommencer); Bouton(col, "Écran titre", quitter); Ouvre(v);
     }
 
@@ -207,7 +207,7 @@ public partial class InterfaceCellule : CanvasLayer
         if (ancienne >= 0) plan.Poses.RemoveAt(ancienne); e.Adn += rendu - f.Cout; plan.Poses.Add(new Pose(o, angle)); e.Refait(); Actualise(); return true;
     }
 
-    bool Refus(string t) { _detail.Text = t; _detail.AddThemeColorOverride("font_color", new Color(0.86f, 0.48f, 0.40f)); return false; }
+    bool Refus(string t) { Son.SonsInterface.Refuse(); _detail.Text = t; _detail.AddThemeColorOverride("font_color", new Color(0.86f, 0.48f, 0.40f)); return false; }
 
     public void Retire(int i)
     {

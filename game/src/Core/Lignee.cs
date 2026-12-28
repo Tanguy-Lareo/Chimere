@@ -66,7 +66,14 @@ public class Lignee
     /// <summary>Ce que la cellule emporte sur la terre ferme : un peu d'ADN, un trait, et l'animal le plus proche de son régime.</summary>
     public const int DonMax = 60;
     public void Herite(Cellule.Heritage h) { if (h == null || F.Generation > 0 || F.Trait != "") return; F.Trait = h.Trait; F.Adn += Mathf.Clamp(h.Adn, 0, DonMax); }
-    public static string AnimalDe(Cellule.Heritage h) => h?.Regime switch { "Chair" => "loup", "Deux" => "chimpanze", _ => "poney" };
+    public static string AnimalDe(Cellule.Heritage h) => (h?.Milieu, h?.Regime) switch
+    {
+        ("eau", "Chair") => Existe("requin", "orque"), ("eau", "Deux") => Existe("orque", "tortue", "requin"), ("eau", _) => Existe("tortue", "raie", "requin"),
+        ("air", "Chair") => Existe("aigle"), ("air", "Deux") => Existe("corbeau", "aigle"), ("air", _) => Existe("toucan", "roussette", "aigle"),
+        (_, "Chair") => "loup", (_, "Deux") => "chimpanze", _ => "poney",
+    };
+    /// <summary>Le premier de ces animaux que le bestiaire connaît.</summary>
+    static string Existe(params string[] noms) => noms.FirstOrDefault(n => PartRegistry.Animals.Contains(n)) ?? "poney";
     public bool A(string trait) => F.Trait == trait;
 
     public CreatureBlueprint Creature => string.IsNullOrEmpty(F.Creature) ? null : CreatureBlueprint.FromJson(F.Creature);
@@ -91,7 +98,11 @@ public class Lignee
     public static int Valeur(CreatureBlueprint b) => b.Parts.Values.Sum(Prix);
     public int Reste(CreatureBlueprint b) => F.Adn - Valeur(b);
 
-    public bool Connait(PartDef d) => d == null || Prix(d) < Rare(d) || d.Animal == F.Origine || F.Apprises.Contains(d.Id);
+    public bool Connait(PartDef d) => d == null || F.Apprises.Contains(d.Id) || !Catalogue.DAilleurs(d.Animal) && (Prix(d) < Rare(d) || d.Animal == F.Origine);
+    /// <summary>Ce que l'atelier laisse voir : tout, sauf les pièces venues d'ailleurs dont la lignée ignore encore l'existence.</summary>
+    public bool Soupconne(PartDef d) => !Catalogue.DAilleurs(d.Animal) || Connait(d);
+    /// <summary>Une bête d'ailleurs ne peut pas fonder une lignée.</summary>
+    public static bool Fonde(string animal) => !Catalogue.DAilleurs(animal);
     public bool Permet(CreatureBlueprint b) => Reste(b) >= 0 && b.Parts.Values.All(e => Connait(PartRegistry.Get(e.Id)));
 
     // ---------- Gains ----------
@@ -104,9 +115,12 @@ public class Lignee
     /// <summary>Savoir trouvé dans un lieu : une pièce rare au hasard, la même pour ce lieu.</summary>
     public PartDef Revele(int graine)
     {
-        var l = PartRegistry.All.Where(d => !Connait(d)).OrderBy(d => d.Id, StringComparer.Ordinal).ToList(); if (l.Count == 0) return null;
+        var l = PartRegistry.All.Where(d => !Connait(d) && !Catalogue.DAilleurs(d.Animal)).OrderBy(d => d.Id, StringComparer.Ordinal).ToList(); if (l.Count == 0) return null;
         return Retient(new[] { l[new Random(graine).Next(l.Count)] }, 1).FirstOrDefault();
     }
+
+    /// <summary>Ce que laisse le Moissonneur : n pièces qui ne sont pas de ce monde, au hasard.</summary>
+    public List<PartDef> Contact(int n, Random r) => Retient(PartRegistry.All.Where(d => Catalogue.DAilleurs(d.Animal) && d.Model != null && !Connait(d)).OrderBy(_ => r.Next()).Take(n).ToList(), n);
 
     List<PartDef> Retient(IEnumerable<PartDef> defs, int n)
     {

@@ -33,6 +33,7 @@ environment/defaults/default_clear_color=Color(0.05, 0.055, 0.06, 1)
 [autoload]
 
 Boot="*res://src/Core/Boot.cs"
+Sons="*res://src/Son/Sons.cs"
 
 [shader_globals]
 
@@ -87,4 +88,8 @@ aurore={
 eclair={
 "type": "vec4",
 "value": Vector4(0, 1, 0, 0)
+}
+dans_eau={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
 }

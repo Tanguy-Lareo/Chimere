@@ -241,7 +241,7 @@ public partial class Builder
 
     /// <summary>Ajoute un œil, une oreille, une corne ou un accessoire, sans toucher à ceux déjà posés.</summary>
     /// <param name="spot">Où le poser ; null : l'emplacement prévu par la tête, sinon une place libre voisine.</param>
-    public string AddDetail(string id, (string host, Vector3 pos)? spot = null, PartEntry model = null)
+    public string AddDetail(string id, (string host, Vector3 pos)? spot = null, PartEntry model = null, string copie = null)
     {
         var def = PartRegistry.Get(id);
         string slot = def == null ? null : Slots.Natural(def.Type);
@@ -252,10 +252,13 @@ public partial class Builder
         entry.Id = id; entry.Host = "";
         // Le premier œil et la première oreille vont d'eux-mêmes à leur place sur la tête ; les cornes se posent au-dessus.
         bool natural = key != Slots.Accessoires && key == slot && def.Category != "corne" && Blueprint.Def(Slots.Tete) != null;
+        // La première paire de cornes va à sa place sur le crâne : celle de son animal, ou en dedans des oreilles de celui-ci.
+        if (spot == null && def.Category == "corne" && Blueprint.Def(Slots.Tete) is { Model: not null } tete && Blueprint.DetailKeys(Slots.Oreilles).All(k => Blueprint.Def(k)?.Category != "corne"))
+            spot = (Slots.Tete, tete.Animal == def.Animal && def.Siege != Vector3.Zero ? def.Siege : CreatureAssembler.SiegeCorne(tete));
         if (spot == null && !natural) spot = FreeSpot(slot);
         if (spot is { } s) { entry.Host = s.host; entry.Pos = s.pos; }
         Selected = key;
-        Change(null, () => Blueprint.Parts[key] = entry);
+        Change(null, () => { Blueprint.Parts[key] = entry; if (copie != null) Blueprint.Peinture.Double(copie, key); });
         return key;
     }
 
@@ -263,7 +266,7 @@ public partial class Builder
     public void DuplicateDetail()
     {
         if (!Slots.IsDetail(Selected) || !Blueprint.Parts.TryGetValue(Selected, out var e)) return;
-        AddDetail(e.Id, FreeSpot(Slots.Base(Selected), Selected), e);
+        AddDetail(e.Id, FreeSpot(Slots.Base(Selected), Selected), e, Selected);
     }
 
     /// <summary>Place libre pour un détail de plus : près de « near » s'il est donné, sinon sur la tête ou l'échine.</summary>
@@ -335,6 +338,7 @@ public partial class Builder
     void Debut(Geste g, int prise, Vector2 mouse)
     {
         EnCours = g; Prise = prise; _sourisDepart = mouse; _sourisVoulue = null; _degresPrise = 0; _bouge = false; _lastOp = null;
+        if (!Blueprint.Peinture.Vide) Apercu.Modele = Toile;   // les pièces nues gardent leur peinture pendant le geste
     }
 
     /// <summary>La souris a bougé : appliqué une seule fois par image, dans _Process.</summary>
@@ -345,7 +349,7 @@ public partial class Builder
         if (EnCours == Geste.Aucun) return;
         ApplyDrag();
         bool rebuild = _bouge;
-        EnCours = Geste.Aucun; Prise = -1;
+        EnCours = Geste.Aucun; Prise = -1; Apercu.Modele = null;
         if (rebuild) { Rebuild(false); RefreshAll(); }   // version finale, raccords fondus
     }
 

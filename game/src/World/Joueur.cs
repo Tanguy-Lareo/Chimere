@@ -24,6 +24,8 @@ public partial class Joueur : CharacterBody3D
     public Vector3? Vise;
     /// <summary>Vrai pendant qu'elle saisit quelque chose : elle ne s'en va qu'à petits pas.</summary>
     public bool Retenu;
+    /// <summary>Soulevée par une lumière venue d'en haut : vitesse de montée imposée, vers un axe.</summary>
+    public float Porte; public Vector3 Attire;
     float _frappe = -1f, _elanSup;
     bool _surProie;
 
@@ -170,7 +172,7 @@ public partial class Joueur : CharacterBody3D
         if (!EnVol && Actif && Aisance >= 0.5f && (Nage ? SautDemande && Aisance >= 1f : !IsOnFloor() && (SautDemande && _enAir > 0.14f || ToucheSaut && Velocity.Y < -1f && Altitude > 1f)))
         { EnVol = true; Nage = false; _tVol = 0; SautDemande = false; vel.Y = Mathf.Max(vel.Y, 4.5f * Mathf.Min(1.2f, Aisance)); Envol?.Invoke(); }
         if (EnVol) { _tVol += dt; if (Nage && _tVol > 0.5f || IsOnFloor() && _tVol > 0.4f) { EnVol = false; _enAir = 0; } else Nage = false; }
-        FloorSnapLength = EnVol ? 0f : 0.45f;
+        FloorSnapLength = EnVol || Porte > 0 ? 0f : 0.45f;
 
         var voulu = Actif ? Voulu : Vector3.Zero;
         voulu.Y = 0;
@@ -254,10 +256,12 @@ public partial class Joueur : CharacterBody3D
             _enAir = 1f; float a = Mathf.Clamp(Aisance, 0.5f, 1.5f), elan = Mathf.Clamp(_vitesse / vMax, 0, 1.2f);
             // Plus haut, l'air porte moins.
             float air = 1f - Bruit.Lisse(Plafond - 25f, Plafond, pos.Y);
-            float vy = Pique ? -13f : ToucheSaut && Bat ? (Aisance >= 1f ? 4.4f * a * air : -0.5f) : EnSprint && Bat && Aisance >= 1f ? 0f : -Mathf.Lerp(4.2f, 1.15f, Mathf.Min(elan, 1f)) / a;
+            // Le piqué tombe selon la vitesse de la bête ; le redressement suit, pour se rattraper toujours en 8 m environ.
+            float chute = Mathf.Clamp(1.35f * vMax, 11f, 20f), redresse = vel.Y < 0 ? 11f * Mathf.Max(1f, chute * chute / 169f) : 11f;
+            float vy = Pique ? -chute : ToucheSaut && Bat ? (Aisance >= 1f ? 4.4f * a * air : -0.5f) : EnSprint && Bat && Aisance >= 1f ? 0f : -Mathf.Lerp(4.2f, 1.15f, Mathf.Min(elan, 1f)) / a;
             // Près du sol, elle cabre et se pose en douceur.
             if (!Pique && vy < 0 && Altitude < 3f) vy = Mathf.Max(vy, -1.7f);
-            vel.Y = Mathf.MoveToward(vel.Y, vy, (Pique ? 24f : 11f) * dt);
+            vel.Y = Mathf.MoveToward(vel.Y, vy, (Pique ? 24f : redresse) * dt);
             if (IsOnWall()) vel.Y = Mathf.Max(vel.Y, 2.4f);
         }
         else if (Nage)
@@ -294,6 +298,7 @@ public partial class Joueur : CharacterBody3D
                 vel.X = avant.X * 1.2f; vel.Z = avant.Z * 1.2f;
             }
         }
+        if (Porte > 0) { _enAir = 1f; vel.Y = Porte; var vers = Attire - pos; vel.X = vers.X * 1.5f; vel.Z = vers.Z * 1.5f; }
         // Calée contre un obstacle : on juge le chemin vraiment fait, car une bête coincée tremble sans avancer.
         _tTemoin += dt;
         if (_tTemoin > 0.35f) { float fait = new Vector2(pos.X - _temoin.X, pos.Z - _temoin.Z).Length(); _surPlace = force > 0.5f && !Nage && !EnVol && !EnGrimpe && !Retenu && _frappe < 0 && fait < 0.5f ? _surPlace + (fait < 0.13f ? _tTemoin : 0) : 0; _temoin = pos; _tTemoin = 0; }

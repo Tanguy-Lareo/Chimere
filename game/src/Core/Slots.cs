@@ -8,13 +8,17 @@ public static class Slots
     public const string Corps = "corps", Cou = "cou", Tete = "tete", Bouche = "bouche", Yeux = "yeux",
         Oreilles = "oreilles", Avant = "avant", Arriere = "arriere", Queue = "queue", Dos = "dos",
         PiedAvant = "pied_avant", PiedArriere = "pied_arriere",
+        Milieu = "milieu", PiedMilieu = "pied_milieu",   // paire de pattes facultative, entre les deux autres
         Accessoires = "accessoires";
 
     /// <summary>Pseudo-slot signalé manquant quand aucune paire de membres ne touche le sol.</summary>
     public const string Appui = "appui";
 
     /// <summary>Ordre d'affichage et d'assemblage (parents avant enfants).</summary>
-    public static readonly string[] All = { Corps, Cou, Tete, Bouche, Yeux, Oreilles, Avant, PiedAvant, Arriere, PiedArriere, Queue, Dos, Accessoires };
+    public static readonly string[] All = { Corps, Cou, Tete, Bouche, Yeux, Oreilles, Avant, PiedAvant, Milieu, PiedMilieu, Arriere, PiedArriere, Queue, Dos, Accessoires };
+
+    /// <summary>Paires de membres, d'avant en arrière ; l'indice est le rang du membre (LegRig.Rang).</summary>
+    public static readonly string[] Membres = { Avant, Milieu, Arriere };
 
     public static readonly string[] Required = { Corps, Tete, Bouche };
 
@@ -34,16 +38,16 @@ public static class Slots
         return i < 0 ? key : key[..i];
     }
 
-    public static bool IsPaired(string slot) => Base(slot) is Yeux or Oreilles or Accessoires or Avant or Arriere or PiedAvant or PiedArriere;
+    public static bool IsPaired(string slot) => Base(slot) is Yeux or Oreilles or Accessoires || IsLeg(slot) || IsFoot(slot);
 
-    public static bool IsLeg(string slot) => slot is Avant or Arriere;
+    public static bool IsLeg(string slot) => slot is Avant or Milieu or Arriere;
 
-    public static bool IsFoot(string slot) => slot is PiedAvant or PiedArriere;
+    public static bool IsFoot(string slot) => slot is PiedAvant or PiedMilieu or PiedArriere;
 
     /// <summary>Slot d'extrémité (pied ou main) d'un slot de membre.</summary>
-    public static string FootOf(string legSlot) => legSlot == Avant ? PiedAvant : PiedArriere;
+    public static string FootOf(string legSlot) => legSlot switch { Avant => PiedAvant, Milieu => PiedMilieu, _ => PiedArriere };
 
-    public static string LegOf(string footSlot) => footSlot == PiedAvant ? Avant : Arriere;
+    public static string LegOf(string footSlot) => footSlot switch { PiedAvant => Avant, PiedMilieu => Milieu, _ => Arriere };
 
     public static string Natural(PartType t) => t switch
     {
@@ -58,6 +62,7 @@ public static class Slots
         Corps => "Corps", Cou => "Cou", Tete => "Tête", Bouche => "Bouche", Yeux => "Yeux",
         Oreilles => "Oreilles / cornes", Accessoires => "Accessoires", Avant => "Membres avant", Arriere => "Membres arrière",
         Queue => "Queue", Dos => "Dos", PiedAvant => "Extrémités avant", PiedArriere => "Extrémités arrière",
+        Milieu => "Membres du milieu", PiedMilieu => "Extrémités du milieu",
         Appui => "une paire de membres posée au sol, ou des nageoires", _ => slot,
     };
 

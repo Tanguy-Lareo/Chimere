@@ -14,7 +14,7 @@ public partial class AnchorOverlay : Control
 
     public struct Dot { public string Slot; public Vector2 Pos; public bool Occupied; }
     readonly List<Dot> _dots = new();
-    string _hover;
+    string _hover; Vector2 _sousSouris;
     bool _orbiting;
     double _time;
 
@@ -36,6 +36,7 @@ public partial class AnchorOverlay : Control
     void ComputeDots()
     {
         _dots.Clear();
+        if (Builder is { ModePeinture: true }) return;
         var c = Builder?.Creature;
         var cam = Builder?.Stage?.Camera;
         if (c == null || cam == null) return;
@@ -189,6 +190,7 @@ public partial class AnchorOverlay : Control
     public override void _GuiInput(InputEvent e)
     {
         if (Builder == null) return;
+        if (Builder.ModePeinture) { Peint(e); return; }
         if (e is InputEventMouseButton mb)
         {
             switch (mb.ButtonIndex)
@@ -221,7 +223,27 @@ public partial class AnchorOverlay : Control
             _hoverRing = _orbiting || _hoverSpine >= 0 ? -1 : RingAt(mm.Position).axis;
             _hover = _orbiting || _hoverSpine >= 0 ? null : DotAt(mm.Position, _hoverRing >= 0 ? 7f : 15f);
             if (_hover != null) _hoverRing = -1;
+            // Sans pastille sous la souris : la pièce elle-même se nomme, un clic la choisit.
+            _sousSouris = mm.Position; if (_hover == null && !_orbiting && _hoverSpine < 0 && _hoverRing < 0) _hover = Builder.PickPart(mm.Position);
             MouseDefaultCursorShape = _hover != null || _hoverRing >= 0 || _hoverSpine >= 0 ? CursorShape.PointingHand : (_orbiting ? CursorShape.Drag : CursorShape.Arrow);
+        }
+    }
+
+    // ------------------------------------------------------------------ atelier de peinture
+    /// <summary>Clic gauche : peindre (Alt : prélever la teinte). Clic droit : tourner. Molette : zoom, Maj ou Ctrl : taille du pinceau.</summary>
+    void Peint(InputEvent e)
+    {
+        if (e is InputEventMouseButton mb)
+        {
+            if (mb.ButtonIndex == MouseButton.Left) { if (mb.Pressed) { Builder.PeintSurvol(mb.Position); Builder.PeintDebut(mb.Position, mb.AltPressed); } else { Builder.PeintVers(mb.Position); Builder.PeintFin(); } }
+            else if (mb.ButtonIndex is MouseButton.Right or MouseButton.Middle) { _orbiting = mb.Pressed; Builder.PeintSurvol(mb.Pressed ? null : mb.Position); }
+            else if (mb.Pressed && mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown) { int d = mb.ButtonIndex == MouseButton.WheelUp ? 1 : -1; if (mb.ShiftPressed || mb.CtrlPressed) Builder.ChangeTaille(d); else Builder.Stage.Zoom(d); }
+            AcceptEvent();
+        }
+        else if (e is InputEventMouseMotion mm)
+        {
+            if (_orbiting) Builder.Stage.Orbit(mm.Relative); else Builder.PeintSurvol(mm.Position);
+            MouseDefaultCursorShape = _orbiting ? CursorShape.Drag : CursorShape.Cross;
         }
     }
 
@@ -232,7 +254,7 @@ public partial class AnchorOverlay : Control
     public override bool _CanDropData(Vector2 at, Variant data)
     {
         var def = PartRegistry.Get(data.AsString());
-        if (def == null) return false;
+        if (def == null || Builder.ModePeinture) return false;
         _dropAt = at;
         return _dropOk = !Slots.IsDetail(Slots.Natural(def.Type)) || Builder.DetailSpot(at) != null;
     }
@@ -242,12 +264,12 @@ public partial class AnchorOverlay : Control
     public override void _Notification(int what)
     {
         if (what == NotificationDragEnd) _dropAt = null;
-        if (what == NotificationMouseExit) { _hover = null; _hoverRing = _hoverSpine = -1; }
+        if (what == NotificationMouseExit) { Builder?.PeintSurvol(null); _hover = null; _hoverRing = _hoverSpine = -1; }
     }
 
     public override void _Draw()
     {
-        if (Builder == null) return;
+        if (Builder == null || Builder.ModePeinture) return;
         var bp = Builder.Blueprint;
         float pulse = 0.5f + 0.5f * Mathf.Sin((float)_time * 3.2f);
         DrawRings();
@@ -266,11 +288,11 @@ public partial class AnchorOverlay : Control
             bool missing = !d.Occupied && System.Array.IndexOf(Slots.Required, d.Slot) >= 0;
             var col = sel ? Ui.TurquoiseVif : (missing ? Ui.Rouge.Lightened(0.15f) : Ui.Turquoise);
             if (hov && !sel) col = col.Lightened(0.25f);
-            if (Slots.IsDetail(d.Slot) && !sel && d.Occupied)
+            if (d.Occupied && !sel)
             {
-                // Les détails peuvent être nombreux : un simple point, pour ne pas cacher la créature.
+                // Une pièce en place se clique directement : un simple point. Seuls les emplacements libres font un anneau.
                 DrawCircle(d.Pos, hov ? 6f : 4.6f, new Color(0.02f, 0.03f, 0.035f, 0.6f));
-                DrawCircle(d.Pos, hov ? 4.2f : 2.8f, col);
+                DrawCircle(d.Pos, hov ? 4.2f : Slots.IsDetail(d.Slot) ? 2.6f : 3.2f, col);
                 continue;
             }
             DrawCircle(d.Pos, 9.5f, new Color(0.02f, 0.03f, 0.035f, 0.6f));
@@ -282,11 +304,12 @@ public partial class AnchorOverlay : Control
         if (_hover != null)
         {
             Vector2? at = null;
-            foreach (var d in _dots) if (d.Slot == _hover) { at = d.Pos; break; }
+            foreach (var d in _dots) if (d.Slot == _hover && (at == null || d.Pos.DistanceTo(_sousSouris) < at.Value.DistanceTo(_sousSouris))) at = d.Pos;
+            if (at == null || at.Value.DistanceTo(_sousSouris) > 15f) at = _sousSouris;
             if (at is { } p)
             {
                 var def = bp?.Def(_hover);
-                string text = Slots.Label(_hover) + (def != null ? " : " + def.DisplayName : " : libre");
+                string text = def != null ? def.DisplayName : Slots.Label(_hover) + " : libre";
                 var font = GetThemeDefaultFont();
                 var size = font.GetStringSize(text, HorizontalAlignment.Left, -1, 14);
                 var box = new Rect2(p + new Vector2(16, -12), size + new Vector2(16, 6));

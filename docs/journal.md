@@ -293,7 +293,7 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 ## 18. Bestiaire complet, vol, nage, mélanges
 
 - **Bestiaire des artworks 09 à 11 terminé** : loup, varan, bouquetin, aigle, cerf, ours, rhinocéros, sanglier, dragon, lion,
-  gorille, bison. Chimpanzé, poney et dromadaire refaits d'après l'artwork 18 ; le crocodile suit.
+  gorille, bison. Chimpanzé, poney, dromadaire et crocodile refaits d'après l'artwork 18.
 - **Mélanges** : toutes les pièces se détachent et se greffent. Entre deux animaux, les couleurs se fondent mèche par mèche
   autour du raccord (`Robes.cs`). La galerie `scenes/Melanges.tscn` sert de contrôle après chaque nouvel animal.
 - **Vol** : une aile porte un certain poids (`Voilure`). Assez légère, la bête s'envole ; trop lourde, elle plane.
@@ -303,13 +303,119 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
   dans le ciel (`Sauvages.Vol.cs`). Des cornes s'ajoutent aux oreilles de certaines espèces au lieu de les remplacer.
 - **Marche à deux pattes** : le banc complet passe à zéro défaut.
 - **Corrigé** : une bête sauvage qui naissait laissait son corps solide au centre du monde, là où se tient le joueur.
-- **Reste** : ailes repliées en marche, monde sous-marin à peupler, animaux marins et oiseaux en cours.
+- **Reste** : monde sous-marin à peupler, animaux marins et oiseaux en cours.
 
 ![](captures/28-melanges.jpg)
 ![](captures/40-gorille.jpg)
 ![](captures/44-aigle.jpg)
 
-## 19. Merveilles naturelles
+## 19. Ailes vivantes, peinture, large, visiteur
+
+- **Ailes** : elles se replient en marche, s'étirent, et battent depuis le poignet.
+- **Atelier de peinture** : pinceau, pot, motifs et robes toutes faites, posés sur la peau de la créature et gardés avec elle.
+- **Le large** : des bêtes marines sauvages croisent entre le fond et la surface, chassent le poisson et montent sur un baigneur
+  (`Sauvages.Mer.cs`). Leurs nids sont au fond. Une lignée peut naître dans l'eau ou dans l'air.
+- **Le Moissonneur** : rare, muet, il descend au-dessus d'un troupeau, prend une bête et repart. Il reste un cercle dans l'herbe
+  et un résidu à ramasser. Entrer dans sa lumière a ses conséquences (`Visiteurs.cs`).
+- **Essais** : `--essai --vie --volet=mer` et `--volet=visiteur`.
+
+![](captures/46-requin.jpg)
+![](captures/58-moissonneur.jpg)
+
+## 20. Oiseaux, marins, onglet Pièces, robes sauvages
+
+- **Oiseaux** : corbeau, vautour, effraie, toucan et roussette rejoignent l'aigle. Les ailes de plumes se rangent en glissant les
+  unes sous les autres ; les ailes de peau se referment comme un éventail (`Ailes.cs`).
+- **Marins** : requin, orque, tortue, raie, hippocampe.
+- **Cous et têtes accordés** : une pièce étrangère prend en partie la mesure de l'animal qui la porte, en comparant sa section à
+  celle de la pièce d'origine (`CreatureAssembler.Accorde`). Le reste de l'écart est gardé, et le réglage du joueur aussi.
+  Le bout du cou s'effile ou s'évase ensuite vers la tête qu'il porte (`Effile`).
+- **Onglet Pièces** : une seule grille de vignettes, une recherche, des filtres Terre, Air et Mer. Un nouvel animal se range seul.
+- **Robes sauvages** : chaque espèce tire une robe dans les tons de son pays, plus sombre chez les prédateurs
+  (`RobesSauvages.cs`).
+
+![](captures/55-toucan.jpg)
+![](captures/61-onglet-pieces.jpg)
+![](captures/62-robes-sauvages.jpg)
+
+## 21. Le premier alien
+
+- **Le Coureur** (planche 15) : bipède, trois paires d'yeux, manteau de plaques, petits bras repliés. Quatorze pièces détachables.
+- **Pas de ce monde** : aucune espèce sauvage n'en descend et une lignée ne peut pas en naître. En partie, l'atelier ne montre
+  ses pièces qu'une fois apprises du Moissonneur : deux par cercle visité, quatre pour qui entre dans sa lumière
+  (`Lignee.Contact`). Dans l'atelier libre, tout est ouvert.
+- **Ensuite** : une paire de pattes au milieu du corps, pour toutes les bêtes, puis l'alien blindé à six pattes.
+
+![](captures/60-coureur.jpg)
+
+## 22. Les premiers sons, le poulpe
+
+- **Sons** : 665 fichiers, tous fabriqués par le projet (`tools/son/`). Voix de 23 familles, pas selon le sol et le pied, bruits
+  de corps, ambiances par biome, tonnerre, lave et geysers. Une chimère a une seule voix, greffée à partir de deux animaux. Cinq
+  volumes dans la pause. Détails dans `sons.md` ; montage d'écoute dans `sons-apercu.ogg`. **Réglés sans être entendus** : à
+  valider à l'oreille.
+- **Poulpe** : huit bras souples de onze tronçons, qui se greffent par paires sur n'importe quel corps. Il nage par à-coups,
+  rampe, frappe en couronne (`ProceduralWalker.Tentacules.cs`).
+
+![](captures/57-poulpe.jpg)
+![](captures/57-poulpe-gestes.jpg)
+
+## 23. Le monde sous-marin
+
+- **Relief** : plateau côtier, talus à marches et canyons, plaine à 35-45 m, crêtes, fosses noires jusqu'à -84 m. Rien ne bouge
+  à terre ni sur le rivage (`Fonds.cs`, contrôlé par `--recette`).
+- **Milieux**, selon la profondeur et la chaleur de l'eau : prairie noyée, récif et jardins du lagon, forêt de varech, cimetière
+  des géants, grand noir, cheminées noires (`FloreMarine.cs`, `SemeurMarin.cs`). Le bandeau les nomme.
+- **Lumière** : caustiques, rais, neige marine, bulles, souffle qui s'échappe de la gueule ; le noir gagne avec la profondeur
+  (`SousMarin.cs`, `immersion.gdshader`). L'eau avait perdu son shader (erreur de compilation) : corrigé.
+- **Vie** : bancs qui s'ouvrent devant la bête (`Bancs.cs`, décor), poissons et calmars à prendre à toute profondeur, herbe marine
+  à brouter.
+- **Secrets** : la couvée cousue, sur la plaine ; l'œil au fond d'une fosse, qui s'ouvre quand on descend et suit la bête.
+- **Contrôle** : `--essai --volet=fonds` (coût des parcelles, bandeau, herbe, proie, lieux). Vues : `--seul=mer-…`.
+- **Reste** : fluidité non mesurée sur une vraie carte graphique ; l'herbier et le lagon sont les parcelles les plus chargées.
+
+![](captures/56-fonds-marins.jpg)
+
+## 24. Le faucon, des greffes plus justes
+
+- **Faucon pèlerin** : le plus rapide en piqué. Réussi posé, encore en retrait de l'artwork en vol.
+- **Ailes étrangères** : elles grandissent avec le corps qui les porte (`MatchWings`), sans changer l'aptitude au vol.
+- **Petites têtes sur grosses encolures** : le bout du cou s'amincit et recule jusqu'à son ancre ; elles ne s'y noient plus.
+
+![](captures/59-faucon.jpg)
+
+## 25. Tailles délirantes
+
+- **Molette** : la pièce choisie va de très petite à énorme (tête 40 à 300 %, pattes et corps 50 à 200 %). Un cran vaut 7 % de la taille actuelle.
+- **La marche suit** : une patte trop longue redresse la bête, puis s'ouvre, genou haut ; une patte trop courte s'étire un peu dans les bosses et soulève le ventre ; la foulée se cale sur les membres les plus courts ; une tête énorme bouge plus lentement.
+- **Poids** : une pièce gonflée pèse un peu moins que son volume, sinon une grosse tête écraserait toute bête.
+- **Contrôle** : `Banc.tscn -- --creatures=loup+avant@2,ours+pattes@0.5` juge une liste et se ferme.
+- **Limite** : à l'extrême, un genou peut encore claquer une image dans une bosse ou un virage.
+
+![](captures/66-tailles.jpg)
+
+## 26. Builder, musique, nageoires
+
+- **Premier écran** : la bête de trois quarts face, la pièce sous la souris nommée, une aide qui ne dit que l'utile, les réglages rares repliés.
+- **Robes** : « Garder celle-ci » enregistre une peinture et la repose sur une autre bête.
+- **Nageoires et pattes mêlées** : la bête se hisse sur ses nageoires. Elle court deux fois moins vite et saute deux fois moins haut.
+- **Tentacules greffés** : ils s'allongent selon la hauteur de l'épaule, sans s'épaissir. La tête de poulpe tient sur un cou étranger.
+- **Sons** : voix du coureur et du poulpe, silence du vivant au passage du Moissonneur, interface d'os et de pierre, musique rare en fragments ([écouter](sons-apercu.ogg)).
+
+![](captures/67-bete-affalee.jpg)
+![](captures/68-builder-premier-ecran.jpg)
+
+## 27. Six pattes, et un garde-fou
+
+- **Paire du milieu** : tout corps à pattes accepte une troisième paire, pattes ou bras. Au pas elles avancent en vague, à la course en trépied. Si l'avant ne touche plus le sol, on obtient un centaure.
+- **Bug corrigé** : la pose de la tête de poulpe tordait aussi celles du poney et du rhinocéros, prises pour des bouches pendantes. Aucun essai ne regardait les têtes.
+- **Garde-fou** : `parts/silhouettes.json` garde place, taille et sens de chaque pièce des animaux d'origine ; l'E2E échoue si l'une bouge. Après un modèle refait exprès : `E2E.tscn -- --silhouettes`.
+- **Cellule** : elle a ses sons, sourds et liquides, sans musique ([écouter](sons-cellule.ogg)). La voix des bêtes suit la taille de la tête et du corps.
+- **Banc** : `--suite --part=2/3` coupe la suite en morceaux à lancer côte à côte.
+
+![](captures/72-six-pattes-melange.jpg)
+
+## 28. Merveilles naturelles
 
 Demande : parmi les lieux à voir, « inventer des formations naturelles comme le grand canyon, des cascades ou autre ».
 

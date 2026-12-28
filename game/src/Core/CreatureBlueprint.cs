@@ -38,12 +38,15 @@ public class CreatureBlueprint
     /// <summary>Angle de chaque vertèbre, du bassin aux épaules, en degrés ; positif = l'avant se redresse.</summary>
     public float[] Spine = new float[SpineJoints];
 
+    /// <summary>Peinture posée par-dessus la peau, dans l'atelier.</summary>
+    public Peinture Peinture = new();
+
     public Color Tint => Color.FromHsv(Hue, Saturation, Value);
 
     public CreatureBlueprint Clone() => new()
     {
         Name = Name, Hue = Hue, Saturation = Saturation, Value = Value, Skin = Skin,
-        Spine = (float[])Spine.Clone(),
+        Spine = (float[])Spine.Clone(), Peinture = Peinture.Clone(),
         Parts = Parts.ToDictionary(kv => kv.Key, kv => kv.Value.Clone()),
     };
 
@@ -86,7 +89,8 @@ public class CreatureBlueprint
     {
         _ when Slots.IsDetail(key) => HostOf(key) != null || OnAnchor(key),
         Slots.Bouche => Def(Slots.Tete) != null,
-        Slots.PiedAvant or Slots.PiedArriere => Def(Slots.LegOf(key)) != null,
+        Slots.Milieu => PartRegistry.OuvreMilieu(Def(Slots.Corps)),
+        Slots.PiedAvant or Slots.PiedMilieu or Slots.PiedArriere => Def(Slots.LegOf(key)) is { Nageoire: false } && IsMounted(Slots.LegOf(key)),
         _ => true,
     };
 
@@ -96,12 +100,12 @@ public class CreatureBlueprint
     public List<string> Missing()
     {
         var m = Slots.Required.Where(s => Def(s) == null).ToList();
-        if (!IsGrounded(Slots.Avant) && !IsGrounded(Slots.Arriere) && !Nageuse) m.Add(Slots.Appui);
+        if (!Slots.Membres.Any(IsGrounded) && !Nageuse) m.Add(Slots.Appui);
         return m;
     }
 
     /// <summary>Vrai si ce slot de membre porte un membre posé au sol.</summary>
-    public bool IsGrounded(string legSlot) => Parts.TryGetValue(legSlot, out var e) && e.Grounded && PartRegistry.Get(e.Id) is { Model: not null, Nageoire: false };
+    public bool IsGrounded(string legSlot) => Parts.TryGetValue(legSlot, out var e) && e.Grounded && PartRegistry.Get(e.Id) is { Model: not null, Nageoire: false } && IsMounted(legSlot);
 
     /// <summary>Bête sans appui au sol mais qui a des nageoires : elle vit dans l'eau.</summary>
     public bool Nageuse => Def(Slots.Avant)?.Nageoire == true || Def(Slots.Arriere)?.Nageoire == true;
@@ -117,12 +121,12 @@ public class CreatureBlueprint
         foreach (var slot in Slots.All)
         {
             if (slot == Slots.Accessoires) continue;
-            var def = PartRegistry.All.FirstOrDefault(d => d.Animal == animal && Slots.Natural(d.Type) == slot && d.Category != "corne");
-            if (def != null) bp.Parts[slot] = new PartEntry { Id = def.Id, Scale = 1f };
+            var def = PartRegistry.All.FirstOrDefault(d => d.Animal == animal && Slots.Natural(d.Type) == slot && d.Category != "corne" && d.Siege == Vector3.Zero);
+            if (def != null) bp.Parts[slot] = new PartEntry { Id = def.Id, Scale = 1f, Grounded = !def.Atrophie };
         }
-        // Ses cornes ou ses bois s'ajoutent à ses oreilles (« oreilles#2 »), à leur place sur sa tête.
-        foreach (var c in PartRegistry.All.Where(d => d.Animal == animal && d.Category == "corne"))
-            bp.Parts[bp.FreeKey(Slots.Oreilles)] = new PartEntry { Id = c.Id, Scale = 1f, Host = Slots.Tete, Pos = c.Siege };
+        // Ses cornes ou ses bois s'ajoutent à ses oreilles (« oreilles#2 »), ses yeux de plus à ses yeux, à leur place sur sa tête.
+        foreach (var c in PartRegistry.All.Where(d => d.Animal == animal && (d.Category == "corne" || d.Siege != Vector3.Zero)))
+            bp.Parts[bp.FreeKey(Slots.Natural(c.Type))] = new PartEntry { Id = c.Id, Scale = 1f, Host = Slots.Tete, Pos = c.Siege };
         return bp;
     }
 
@@ -144,8 +148,7 @@ public class CreatureBlueprint
         // Teintes ternes : terres, ocres, verts de vase, ardoises.
         bp.Hue = rng.Randf() < 0.75f ? rng.RandfRange(0.03f, 0.22f) : rng.RandfRange(0.5f, 0.62f);
         bp.Saturation = rng.RandfRange(0.08f, 0.26f); bp.Value = rng.RandfRange(0.24f, 0.42f);
-        var skins = new[] { "cuir", "cheval", "dromadaire", "chimpanze", "crocodile" };
-        bp.Skin = skins[rng.Randi() % skins.Length];
+        bp.Skin = "naturelle";   // chaque pièce porte ses couleurs ; la teinte ne touche que les ornements
         return bp;
     }
 
@@ -166,6 +169,7 @@ public class CreatureBlueprint
             ["version"] = 3, ["name"] = Name, ["hue"] = Hue, ["saturation"] = Saturation, ["value"] = Value,
             ["skin"] = Skin, ["spine"] = new Godot.Collections.Array(Spine.Select(a => Variant.From(a))), ["parts"] = parts,
         };
+        if (!Peinture.Vide) d["peinture"] = Peinture.Ecrit();   // absente des sauvegardes plus anciennes
         return Json.Stringify(d, "  ");
     }
 
@@ -196,6 +200,7 @@ public class CreatureBlueprint
             var a = sp.AsGodotArray();
             for (int i = 0; i < SpineJoints && i < a.Count; i++) bp.Spine[i] = Mathf.Clamp(a[i].AsSingle(), -SpineLimit, SpineLimit);
         }
+        if (d.TryGetValue("peinture", out var pt)) bp.Peinture = Peinture.Lit(pt);
         if (d.TryGetValue("parts", out var p))
             foreach (var item in p.AsGodotArray())
             {

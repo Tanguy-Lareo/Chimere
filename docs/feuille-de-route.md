@@ -92,7 +92,7 @@ et ce que l'on perd en mourant.
 ## Exploration
 
 Au centre du jeu. Une planète ronde générée par le jeu, neuf biomes, des lieux mystérieux à découvrir, et des secrets
-rares : un vaisseau inconnu qui passe et enlève une bête, des apparitions, des clins d'œil cachés.
+rares : un vaisseau inconnu qui passe et enlève une bête (fait : le Moissonneur), des apparitions, des clins d’œil cachés.
 
 ## Bestiaire
 
@@ -109,6 +109,8 @@ rares : un vaisseau inconnu qui passe et enlève une bête, des apparitions, des
 
 **Pack science-fiction.** Prédateurs et aliens : carapaces, mâchoires multiples, griffes, dards, silhouettes
 inquiétantes. Designs originaux, dans l'esprit du genre ; aucun personnage ni créature sous licence.
+
+**Fait :** le coureur bipède à plusieurs yeux. Ses pièces se gagnent au contact du Moissonneur.
 
 **Aliens de la planche 15.** De gauche à droite, en haut : échassier à long bec et bois plats ; blindé à écailles
 et six pattes ; planeur à ailes de peau et double queue ; coureur bipède à plusieurs yeux ; poisson à fanons et

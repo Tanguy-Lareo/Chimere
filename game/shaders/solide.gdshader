@@ -2,6 +2,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 #include "res://shaders/monde_commun.gdshaderinc"
+#include "res://shaders/caustiques.gdshaderinc"
 
 uniform float grain = 0.16;
 uniform float humidite = 1.0;
@@ -18,7 +19,7 @@ void fragment() {
 	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float g = bruit3(ici * 2.4) * 0.6 + bruit3(ici.zxy * 9.0) * 0.4;
 	c *= 1.0 + (g - 0.5) * 2.0 * grain;
-	float mouille = humidite * smoothstep(0.55, 0.0, altitude(monde) + (g - 0.5) * 0.3);
+	float mouille = humidite * smoothstep(0.55, 0.0, altitude(monde) + (g - 0.5) * 0.3) * (dans_eau.w > 0.0 ? 1.0 - 0.65 * smoothstep(-0.4, -1.6, altitude(monde)) : 1.0);
 	c *= mix(1.0, 0.45, mouille);
 	ALBEDO = c;
 	ROUGHNESS = mix(0.95, 0.52, mouille);
@@ -26,10 +27,15 @@ void fragment() {
 	// Glace et cristaux : l'alpha du sommet porte la matité.
 	ROUGHNESS = mix(0.16, ROUGHNESS, COLOR.a);
 	SPECULAR = mix(0.55, SPECULAR, COLOR.a);
+	float prof = -altitude(monde);
+	if (prof > 0.12) {
+		ROUGHNESS = 0.92; SPECULAR = 0.12;
+		EMISSION += ALBEDO * vec3(0.85, 1.05, 0.98) * caustiques(monde.xz + defile, prof) * max((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.0) * 2.6 * (1.0 - 0.45 * couvert);
+	}
 	// Lueurs du sol des biomes spéciaux : rougeoiement au bord de la lave, veines sous le verre du cristal.
 	if (UV.x > 0.004) {
 		float f = UV.x * (0.86 + 0.14 * sin(TIME * 1.3 + ici.x * 0.21 + ici.z * 0.17));
-		EMISSION = vec3(1.0, 0.20, 0.028) * f * f * (0.35 + 1.1 * g);
+		EMISSION += vec3(1.0, 0.20, 0.028) * f * f * (0.35 + 1.1 * g);
 	}
 	if (UV.y > 0.01) {
 		float v = abs(bruit3(ici * 0.40) - 0.5);

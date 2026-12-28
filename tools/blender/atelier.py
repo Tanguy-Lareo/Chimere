@@ -13,6 +13,7 @@ voisines tombent juste, et `Animal` retranche l'origine de chacune à l'export.
 
 Deux matières s'ajoutent à « Peau » et « Dur » :
     ROBE « Robe » : la chair aux couleurs d'origine, soudée aux pièces voisines comme « Peau » ;
+    PLUME « Plume » : grandes plumes plates des ailes, de la queue, d'une collerette ; comme « Poil », liseré atténué ;
     POIL « Poil » : mèches, plumes, écailles. Jamais soudées ni décimées ; chacune suit la peau d'un bloc.
                     L'alpha de la couleur va de 0 (racine) à 1 (pointe).
 """
@@ -25,7 +26,7 @@ from mathutils import Euler, Vector
 
 import remesh
 import sculpt
-from chimlib import DUR, POIL, ROBE, Geo, Piece, srgb  # noqa: F401
+from chimlib import DUR, PLUME, POIL, ROBE, Geo, Piece, srgb  # noqa: F401
 from sculpt import Champ, Sculpt
 
 
@@ -1084,6 +1085,96 @@ def pan(vol, plaques, epais=0.006, filet=0.003, eclat=1.6):
     return g
 
 
+def cuirasse(vol, axe, anneaux, rangs, col, ref=(0, 0, 1), cotes=(1, -1), ou=None, joint=0.006, haut=0.005, leve=0.004, eclat=1.35, jupe=0.0, biseau=True, coins=None):
+    """Plaques rangées en anneaux autour d'un axe, joints sombres entre elles : crocodile, tortue, tatou (matière Poil).
+
+    axe : points 3D, de la tête vers la queue. anneaux : abscisses des joints en travers (m le long de l'axe). rangs :
+    [(a0, a1, carène)], angles en degrés depuis `ref` ; carène : hauteur (m) de l'arête, ou fonction (point) -> hauteur,
+    0 pour une plaque plate. cotes : (1, -1) des deux côtés, (1,) à gauche seulement (puis `.both()`). ou(p) : zone couverte,
+    jugée au centre de la plaque ; coins(p) : la même chose, exigée des quatre coins (près d'un membre).
+    col(p, n, i, j) : teinte de la plaque de l'anneau i, rang j ; la peau dessous, peinte sombre et un peu en retrait
+    (`Volume.releve` négatif), fait le joint. jupe : profondeur des chants, pour un écu posé sur une autre échine.
+    Triangles par plaque : 12 plate, 4 sans biseau, 8 carénée (14 avec jupe)."""
+    P = [np.asarray(p, float) for p in lisse(axe, 6)]
+    s = np.concatenate([[0], np.cumsum([np.linalg.norm(b - a) for a, b in zip(P, P[1:])])])
+    P = np.array(P)
+    ref = np.asarray(ref, float)
+    en = lambda u: np.array([np.interp(u, s, P[:, a]) for a in range(3)])
+
+    def repere(u):
+        T = _unit(en(min(u + 0.03, s[-1])) - en(max(u - 0.03, 0)))
+        S = _unit(np.cross(ref, T))
+        return en(u), S, np.cross(T, S)
+
+    def sur(u, a):
+        c, S, U = repere(u)
+        d = U * math.cos(a) + S * math.sin(a)
+        r = 0.0
+        for _ in range(40):
+            e = float(vol.d((c + d * r)[None])[0])
+            r += -e
+            if abs(e) < 0.0006:
+                break
+        return c + d * r, r
+    g = Geo()
+    for i, (u0, u1) in enumerate(zip(anneaux, anneaux[1:])):
+        for j, (a0, a1, kar) in enumerate(rangs):
+            for cote in cotes:
+                m, r = sur((u0 + u1) / 2, cote * math.radians((a0 + a1) / 2))
+                if r <= 0 or (ou is not None and not ou(Vector(m))):
+                    continue
+                da = min(0.35 * math.radians(a1 - a0), joint / 2 / max(r, 0.01))
+                b0, b1 = math.radians(a0) + da, math.radians(a1) - da
+                v0, v1 = u0 + joint / 2, u1 - joint / 2
+                q = [sur(v, cote * b)[0] for v, b in ((v0, b0), (v0, b1), (v1, b1), (v1, b0))]        # avant-haut, avant-bas, arrière-bas, arrière-haut
+                if coins is not None and not all(coins(Vector(p)) for p in q):
+                    continue
+                n = _unit(vol.grad(m[None])[0])
+                k = kar(Vector(m)) if callable(kar) else kar
+                c = col(Vector(m), Vector(n), i, j)
+                pied = -(jupe or 0.003)
+                bas = [g.vert(p + n * pied, c) for p in q]
+                e = 1 + 0.10 * _alea(Vector(m), 3)
+                ce = sum(q) / 4
+
+                def f(ids, tons, vers):
+                    va, vb, vc = (np.array(g.v[x]) for x in ids)
+                    t = list(tons)
+                    if np.cross(vb - va, vc - va).dot(vers) < 0:
+                        ids, t = (ids[0], ids[2], ids[1]), [t[0], t[2], t[1]]
+                    g.fc[len(g.f)] = [tuple(min(1.0, x) for x in y[:3]) + (0.95,) for y in t]          # 0,95 : chaque coin suit la peau (LivingSkin.Epouse)
+                    g.face(ids, POIL)
+                teinte = lambda x: tuple(y * x * e for y in c)
+                if k > 0:                                    # écu caréné : arête qui monte vers l'arrière et déborde
+                    cr = mix(tuple(min(1.0, x * 1.35) for x in c), (0.62, 0.50, 0.36), 0.35)
+                    h = [g.vert(p + n * x, c) for p, x in zip(q, (haut,) * 4 if jupe else (pied, pied, haut, haut))]
+                    F = g.vert((q[0] + q[1]) / 2 + n * (haut + 0.35 * k), c)
+                    K = g.vert((q[2] + q[3]) / 2 + n * (haut + k) + (q[3] - q[0]) * 0.10, c)
+                    f((h[0], F, K), (teinte(0.95), teinte(1.1), cr), n); f((h[0], K, h[3]), (teinte(0.95), cr, teinte(0.85)), n)
+                    f((h[1], F, K), (teinte(0.76), teinte(0.95), cr), n); f((h[1], K, h[2]), (teinte(0.76), cr, teinte(0.62)), n)
+                    f((h[3], K, h[2]), (teinte(0.42), teinte(0.85), teinte(0.42)), q[3] - q[0])
+                    f((h[0], F, h[1]), (teinte(0.9),) * 3, q[0] - q[3])
+                    top = h
+                else:
+                    z = (haut, haut * 0.8, haut + leve, haut + leve)
+                    top = [g.vert(p + n * x, c) for p, x in zip(q, (pied, pied, haut + leve, haut + leve) if biseau else z)]
+                    b = min(0.30, 0.0045 / max(1e-5, min(np.linalg.norm(q[1] - q[0]), np.linalg.norm(q[3] - q[0]))))
+                    ded = [g.vert(p + (ce - p) * 2 * b + n * (x + 0.0012), c) for p, x in zip(q, z)] if biseau else top
+                    d = 0.10 * _alea(Vector(m), 11)
+                    if (i + j) % 2:
+                        f((ded[0], ded[1], ded[2]), (teinte(1 + d),) * 3, n); f((ded[0], ded[2], ded[3]), (teinte(1 - d),) * 3, n)
+                    else:
+                        f((ded[0], ded[1], ded[3]), (teinte(1 + d),) * 3, n); f((ded[1], ded[2], ded[3]), (teinte(1 - d),) * 3, n)
+                    for x, (y, w) in enumerate(((0, 1), (1, 2), (2, 3), (3, 0)) if biseau else ()):
+                        t = teinte((1.12, 0.78, 0.80, eclat)[x])
+                        f((top[y], top[w], ded[w]), (t,) * 3, n); f((top[y], ded[w], ded[y]), (t,) * 3, n)
+                for y, w in ((1, 2), (2, 3), (3, 0)) if jupe else ((2, 3),):
+                    t = teinte(0.40 if (y, w) == (2, 3) else 0.62)
+                    vers = (q[y] + q[w]) / 2 - ce
+                    f((bas[y], bas[w], top[w]), (t,) * 3, vers); f((bas[y], top[w], top[y]), (t,) * 3, vers)
+    return g
+
+
 def lisere(pts, r, col, mat=DUR, sx=1.0, n=5):
     """Cordon fin le long de points : ligne de lèvre, bord de paupière, moustache. r : rayon, ou un par point."""
     rs = r if isinstance(r, (list, tuple)) else [r] * len(pts)
@@ -1463,3 +1554,181 @@ def sabot_plein(cx, cy, long, large, haut, talon, col, pente=0.60, n=10):
         ce = sum((m.v[i] for i in m.f[k][0]), Vector()) / 3
         m.fc[k] = tuple(min(1.0, x * (0.86 + 0.30 * pas(0.0, haut, ce.z)) * (1 + 0.13 * _alea((round(ce.x, 2), round(ce.y, 2), 0), 4))) for x in col[:3])
     return m
+
+
+# ----------------------------------------------------------------------------- 8. marins : fuseau, nageoires, dents
+def fuseau(haut, bas, large, milieu, y0, y1, ech=None, sym=True, k_bout=0.02, carre=2.0):
+    """Corps profilé décrit par ses contours : haut(y), bas(y), demi-largeur large(y), hauteur du point le plus large milieu(y).
+
+    Toutes les pièces d'un poisson se taillent dans les mêmes courbes, entre y0 et y1 : les raccords tombent juste.
+    ech(y) : facteur d'échelle, à faire descendre vers 0,9 sur le bout caché dans la pièce voisine. carre > 2 : flancs pleins."""
+    ys = np.linspace(y0 - 0.05, y1 + 0.05, 160)
+    H, B, W, M = (np.array([float(f(y)) for y in ys]) for f in (haut, bas, large, milieu))
+    E_ = np.array([float(ech(y)) if ech else 1.0 for y in ys])
+
+    def fn(p):
+        y = np.clip(p[..., 1], ys[0], ys[-1])
+        h, b, w, m = (np.interp(y, ys, c) for c in (H, B, W, M))
+        e = np.interp(y, ys, E_)
+        dz = p[..., 2] - m
+        rz = np.maximum(np.where(dz > 0, h - m, m - b) * e, 1e-3)
+        rx = np.maximum(w * e, 1e-3)
+        q = (np.abs(p[..., 0] / rx) ** carre + np.abs(dz / rz) ** carre) ** (1 / carre)
+        return (q - 1) * np.minimum(rx, rz) * 0.9
+    v = Volume(sym)
+    v._push(fn, 0, False, (-W.max(), y0, B.min()), (W.max(), y1, H.max()))
+    v.plane((0, y0, 0), (0, -1, 0), k=k_bout)
+    v.plane((0, y1, 0), (0, 1, 0), k=k_bout)
+    return v
+
+
+def voile(sections, rangs, robe, epais=1.0, nuance=0.10, graine=3, desordre=0.10, n=3, mat=ROBE):
+    """Nageoire, aileron, caudale : profil d'aile à facettes, bord d'attaque rond et bord de fuite mince.
+
+    sections : [(bord d'attaque, bord de fuite, épaisseur)] de la racine à la pointe, resserrées en `rangs` rangées.
+    robe(p, n, u, v) : u = place sur la corde (0 attaque, 1 fuite), v = place sur l'envergure. Surface fermée, soudable."""
+    A, B = (np.array([s[i] for s in sections], float) for i in (0, 1))
+    T = np.array([s[2] for s in sections], float) * epais
+    s0 = np.r_[0, np.cumsum(np.linalg.norm(np.diff((A + B) / 2, axis=0), axis=1))]
+    s0 /= s0[-1]
+    vs = np.linspace(0, 1, rangs + 1)
+    vs[1:-1] += desordre * 0.5 / rangs * np.array([_alea((v, 0.3, 0.7), graine) for v in vs[1:-1]])
+    doux = lambda C: np.array([courbe_douce(s0, C[:, i], vs) for i in range(3)]).T
+    a, b, t = doux(A), doux(B), np.interp(vs, s0, T)
+    us = {2: (0.12, 0.45), 3: (0.07, 0.30, 0.64), 4: (0.05, 0.20, 0.46, 0.75)}[n]
+    prof = {2: (0.75, 1.0), 3: (0.62, 1.0, 0.62), 4: (0.55, 0.95, 0.95, 0.5)}[n]
+    secs, plan = [], []
+    for i in range(rangs + 1):
+        env = _unit((a + b)[min(i + 1, rangs)] - (a + b)[max(i - 1, 0)])
+        c = b[i] - a[i]
+        no = _unit(np.cross(c, env))
+        ligne = [(a[i], 0.0)]
+        for cote in (1, -1):
+            pts = []
+            for u, f in zip(us, prof):
+                bouge = 0.0 if i in (0, rangs) else desordre * _alea((i * 0.37, u, cote * 0.2), graine)
+                uu = min(0.92, max(0.03, u + bouge * (u > 0.1)))
+                pts.append((a[i] + c * uu + no * cote * t[i] * f * 0.5, uu))
+            ligne += pts if cote > 0 else [None] + pts[::-1]
+        ligne = [(b[i], 1.0) if q is None else q for q in ligne]
+        secs.append([q[0] for q in ligne])
+        plan += [(q[1], vs[i]) for q in ligne]
+    m = cage(secs, mat)
+    plan += [(0.5, 0.0), (0.5, 1.0)]
+    for k, (idx, _) in enumerate(m.f):
+        p, q, r = (m.v[i] for i in idx)
+        nn = (q - p).cross(r - p)
+        nn = nn.normalized() if nn.length > 1e-12 else Vector((0, 0, 1))
+        uv = [sum(plan[i][j] for i in idx) / 3 for j in (0, 1)]
+        c = robe((p + q + r) / 3, nn, *uv)
+        m.fc[k] = tuple(min(1.0, x * (1 + nuance * _alea((p + q + r) / 3, graine))) for x in c[:3])
+    return m
+
+
+def courbe_douce(x, y, q):
+    """Interpolation cubique monotone (Fritsch-Carlson) : pas de rebond entre deux points relevés."""
+    x, y, q = np.asarray(x, float), np.asarray(y, float), np.asarray(q, float)
+    h, d = np.diff(x), np.diff(y) / np.maximum(np.diff(x), 1e-9)
+    m = np.r_[d[0], [0 if a * b <= 0 else 2 * a * b / (a + b) for a, b in zip(d, d[1:])], d[-1]]
+    i = np.clip(np.searchsorted(x, q) - 1, 0, len(h) - 1)
+    t = np.clip((q - x[i]) / h[i], 0, 1)
+    return (2 * t**3 - 3 * t**2 + 1) * y[i] + (t**3 - 2 * t**2 + t) * h[i] * m[i] + (3 * t**2 - 2 * t**3) * y[i + 1] + (t**3 - t**2) * h[i] * m[i + 1]
+
+
+def dent(base, bout, large, sens, col, pointe, epais=0.5):
+    """Dent de requin : lame triangulaire plate. sens : direction de la largeur (le long de la mâchoire)."""
+    b, t = np.asarray(base, float), np.asarray(bout, float)
+    s = _unit(np.asarray(sens, float))
+    n = _unit(np.cross(t - b, s)) * large * epais * 0.5
+    g = Geo()
+    i = [g.vert(p, col) for p in (b + s * large / 2, b + n, b - s * large / 2, b - n)]
+    h = g.vert(t, pointe)
+    for k in range(4):
+        g.face((i[k], i[(k + 1) % 4], h), DUR)
+    return g
+
+
+def arcade(vol, y1, z, dz, n, y0=0.652, xs1=0.26, nez=((0, 1), (0.10, 0.150), (0.045, 0.098), (0.012, 0.045), (0, 0.0))):
+    """Points réguliers de la commissure au milieu, pris sur la peau de `vol` au bord de la lèvre : [(position, tangente)], tracé.
+
+    z(y) : hauteur de la lèvre ; dz : où la peau est mesurée. nez : [(recul depuis la pointe y1, demi-largeur la plus grande)]."""
+    ys = np.r_[np.linspace(y0, y1 - 0.08, 30), y1 - 0.08 + 0.08 * np.sin(np.linspace(0.06, math.pi / 2, 30))]
+    P = []
+    for y in ys:
+        xs = np.linspace(0, xs1, 260)
+        q = vol.d(np.stack([xs, np.full(260, y), np.full(260, z(y) + dz)], 1))
+        P.append((float(xs[q < 0].max()) if (q < 0).any() else 0.0, y, z(y)))
+    P = np.array(P)
+    P[:, 0] = np.minimum(P[:, 0], np.interp(ys, [y0 - 0.05] + [y1 - q[0] for q in nez[1:]], [q[1] for q in nez]))
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    q = (np.arange(n) + 0.5) / n * s[-1]
+    pts = np.array([np.interp(q, s, P[:, i]) for i in range(3)]).T
+    return [(p, np.array([np.interp(x + 0.004, s, P[:, i]) - np.interp(x - 0.004, s, P[:, i]) for i in range(3)])) for p, x in zip(pts, q)], P
+
+
+def masse(c, r, n=10):
+    """Ellipsoïde simple, matière Dur : fond de gorge, langue."""
+    secs = [[(c[0] + r[0] * math.cos(a) * math.cos(math.tau * j / n), c[1] + r[1] * math.cos(a) * math.sin(math.tau * j / n), c[2] + r[2] * math.sin(a)) for j in range(n)] for a in (-1.35, -0.8, 0.0, 0.8, 1.35)]
+    return cage(secs, DUR)
+
+
+def entre(sec, x0, x1):
+    """Tronçon d'une nageoire entre deux places d'envergure (0 à 1)."""
+    A_, B_, T = (np.array([s[i] for s in sec], float) for i in (0, 1, 2))
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff((A_ + B_) / 2, axis=0), axis=1))]
+    s /= s[-1]
+    q = sorted({x0, x1, *[float(x) for x in s if x0 < x < x1]})
+    f = lambda C: np.array([courbe_douce(s, C[:, i], q) for i in range(3)]).T
+    return [(tuple(a), tuple(b), t) for a, b, t in zip(f(A_), f(B_), np.interp(q, s, T))]
+
+
+def rentre(sec, fin=False, k=0.035):
+    """Rétrécit la première section (ou la dernière), pour que le bout du tronçon se cache dans l'autre."""
+    if fin:
+        return rentre(sec[::-1], False, k)[::-1]
+    a, b, t = (np.array(x) if i < 2 else x for i, x in enumerate(sec[0]))
+    return [(tuple(a + (b - a) * k), tuple(b + (a - b) * k), t * max(0.6, 1 - 4 * abs(k)))] + sec[1:]
+
+
+def tache(vol, contour, col, haut=0.004, pas_=0.055, nuance=0.08, graine=2, cote=0.6):
+    """Tache nette posée sur la peau (œil et flanc de l'orque) : plaque mince au contour dessiné de côté, en (y, z).
+
+    Là où deux pièces se soudent, le jeu retaille les facettes et mange le bord des zones ; une plaque garde le sien."""
+    C = [np.array(p, float) for p in contour]
+    n = len(C)
+    c = sum(C) / n
+    kr = max(1, int(round(max(np.linalg.norm(p - c) for p in C) / pas_ / 1.6)))
+    anneaux = [[c + (p - c) * (1 - i / (kr + 0.6)) for p in C] for i in range(kr + 1)]
+    g = Geo()
+
+    def point(q, h):
+        p, no = vol.poser((cote, q[0], q[1]))
+        for _ in range(4):                       # reste à la place voulue vu de côté
+            p, no = vol.poser((p[0], q[0], q[1]))
+        return tuple(np.array((p[0], q[0], q[1])) + np.asarray(no) * h)
+    rangs = [[point(p, -haut * 1.5) for p in C]] + [[point(p, haut * (0.55 if i == 0 else 1.0)) for p in a] for i, a in enumerate(anneaux)]
+    ids = [[g.vert(p, (1, 1, 1)) for p in r] for r in rangs]
+    o = g.vert(point(c, haut), (1, 1, 1))
+    for a, b in zip(ids, ids[1:]):
+        for j in range(n):
+            k = (j + 1) % n
+            g.face((a[j], a[k], b[k]), ROBE)
+            g.face((a[j], b[k], b[j]), ROBE)
+    for j in range(n):
+        g.face((ids[-1][j], ids[-1][(j + 1) % n], o), ROBE)
+    for k, (t, m) in enumerate(g.f):
+        p, q, r = (g.v[i] for i in t)
+        if (q - p).cross(r - p).x < 0:
+            g.f[k] = ((t[0], t[2], t[1]), m)
+        ce = (p + q + r) / 3
+        g.fc[k] = tuple(min(1.0, x * (1 + nuance * _alea(ce, graine))) for x in (col(ce) if callable(col) else col)[:3])
+    return pose(g)
+
+
+def col_de_nuque(f, *pts):
+    """Prolonge vers l'arrière une courbe de fuseau : f devant le premier point, puis la courbe des points (y décroissant).
+
+    La tête d'un marin est plus large que tout cou de terre : sa nuque et sa gorge doivent se resserrer derrière elle."""
+    x, y = zip(*sorted(pts))
+    y = y[:-1] + (float(f(x[-1])),)
+    return lambda q: float(f(q)) if q >= x[-1] else float(courbe_douce(x, y, np.array([max(q, x[0])]))[0])

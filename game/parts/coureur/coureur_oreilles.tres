@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/coureur/coureur_oreilles.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "coureur_oreilles"
+DisplayName = "Lame de nuque du coureur"
+Animal = "coureur"
+Type = 5
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("oreilles")
+MinScale = 0.4
+MaxScale = 3.0
+Weight = 0.2
+Stats = {}
+Capabilities = PackedStringArray("alerte")
+Diet = PackedStringArray()
+Posture = 0
+Category = "oreille"

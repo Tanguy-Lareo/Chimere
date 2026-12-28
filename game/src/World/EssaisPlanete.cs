@@ -26,7 +26,7 @@ public class EssaisPlanete
         if (_m.Survie != null) _m.Survie.Insensible = true;
         await Images(20);
         float h0 = j.GlobalPosition.Y - g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z);
-        Controle("posé au départ", Mathf.Abs(h0) < 0.35f && j.ProfondeurEau < 0.1f, $"écart {h0:0.00} m");
+        Controle("posé au départ", _m.Joueur.Aquatique ? _m.Joueur.ProfondeurEau > 1f : Mathf.Abs(h0) < 0.35f && j.ProfondeurEau < 0.1f, $"écart {h0:0.00} m");
 
         bool vie = OS.GetCmdlineUserArgs().Contains("--vie");
         if (OS.GetCmdlineUserArgs().Contains("--merveilles")) { if (_m.Sauvages != null) _m.Sauvages.Actives = false; await new EssaisMerveilles(_m, Controle, Images).Lance(); }
@@ -38,6 +38,7 @@ public class EssaisPlanete
             if (V("balade")) await Balade(duree);
             if (V("vol")) await Vol();
             if (V("nage")) await Nage();
+            if (V("fonds")) await EssaisFonds.Lance(_m, Controle, Images);
             if (V("faune")) { await Faune(); await Carte(); }
         }
         GD.Print($"[essai] planète {p.Param.Nom} terminée, {_echecs} échec(s)");
@@ -146,7 +147,7 @@ public class EssaisPlanete
             if (but == null || x.Carnet.Lieux.Contains(but.Id) || tBut > 45)
             {
                 if (but != null && !x.Carnet.Lieux.Contains(but.Id)) { ignore.Add(but.Id); abandons++; }
-                var ici = g.Ici(j.GlobalPosition); but = p.Lieux.Where(l => !x.Carnet.Lieux.Contains(l.Id) && !ignore.Contains(l.Id)).OrderBy(l => l.Dir.DistanceTo(ici)).FirstOrDefault(); tBut = 0;
+                var ici = g.Ici(j.GlobalPosition); but = p.Lieux.Where(l => !l.Marin && !x.Carnet.Lieux.Contains(l.Id) && !ignore.Contains(l.Id)).OrderBy(l => l.Dir.DistanceTo(ici)).FirstOrDefault(); tBut = 0;
                 if (but == null) break;
             }
             var v = g.Coeur(but) - j.GlobalPosition; v.Y = 0; v = v.Normalized();
@@ -203,6 +204,7 @@ public class EssaisPlanete
         Controle("flotte", j.Nage && !j.Plonge && Mathf.Abs(j.GlobalPosition.Y + j.HauteurCorps * 0.86f) < 0.25f, $"{j.GlobalPosition.Y:0.00} m, corps à {j.HauteurCorps:0.00} m, posée {j.IsOnFloor()} {(j.GetSlideCollisionCount() > 0 ? j.GetSlideCollision(0).GetCollider() : null)}");
         j.Pique = true; await Images(200); j.Pique = false; float bas = j.Fond;
         Controle("plongée", j.Plonge && bas > 2.5f, $"{bas:0.0} m sous la surface, fond à {j.ProfondeurEau:0.0} m, souffle {s.Souffle:0}/{s.SouffleMax:0} s");
+        await Images(60);   // l'élan de la plongée s'éteint
         float y0 = j.GlobalPosition.Y; j.Voulu = Vector3.Forward; j.Pente = 0; await Images(120);
         Controle("entre deux eaux", j.Plonge && Mathf.Abs(j.GlobalPosition.Y - y0) < (eau ? 0.7f : 1.8f) && j.VitesseSol > 0.8f, $"{j.GlobalPosition.Y - y0:0.0} m d'écart, {j.VitesseSol:0.0} m/s");
         s.Insensible = false; s.Souffle = 0.5f; s.Vie = s.VieMax; await Images(120);
@@ -213,7 +215,7 @@ public class EssaisPlanete
             for (int i = 0; i < 80 && !bond; i++) await Images(4);
             for (int i = 0; i < 30; i++) { await Images(2); haut = Mathf.Max(haut, j.GlobalPosition.Y); }
             j.Bond -= Oui; j.Sprint = j.ToucheSaut = false; await Images(60);
-            Controle("bond", bond && haut > 0.4f && j.Nage, $"{haut:0.0} m au-dessus de l'eau, de retour à l'eau : {j.Nage}");
+            Controle("bond", j.VitNage > 2.2f ? bond && haut > 0.4f && j.Nage : !bond && j.Nage, j.VitNage <= 2.2f ? $"trop lente pour bondir ({j.VitNage:0.0} m/s)" : $"{haut:0.0} m au-dessus de l'eau, de retour à l'eau : {j.Nage}");
         }
         else
         {
@@ -230,7 +232,7 @@ public class EssaisPlanete
     {
         var g = _m.Globe; var v = _m.Sauvages; var j = _m.Joueur; var s = _m.Survie; s.Insensible = true; v.Presse = true;
         foreach (var e in v.Especes) GD.Print($"[espece] {Biomes.Nom(e.Pays),-20} {e.Nom,-24} {Combat.Dit(e.Regime),-10} {e.Humeur,-12} vie {e.Vie:0} coup {e.Degats:0} poids {e.Poids:0} groupe {e.Min}-{e.Max} : {string.Join(" ", e.Plan.Parts.Values.Select(x => x.Id.Split('_')[0]).Distinct())}");
-        int nh = v.Nids.Count(n => n.E.Regime == Regime.Herbivore), nc = v.Nids.Count(n => n.E.Regime == Regime.Carnivore);
+        int nh = v.Nids.Count(n => n.E.Regime == Regime.Herbivore), nc = v.Nids.Count(n => n.E.Regime == Regime.Carnivore && n.E.Pays != Zone.Mer);
         Controle("chaîne alimentaire", nh > nc * 1.5f && nc > 5 && v.Especes.Select(e => e.Regime).Distinct().Count() == 3, $"{v.Nids.Count} nids : {nh} d'herbivores, {v.Nids.Count - nh - nc} d'omnivores, {nc} de carnivores");
         bool trace = OS.GetCmdlineUserArgs().Contains("--trace");
         async Task<Nid> Chez(Func<Espece, bool> f, float recul)
@@ -245,9 +247,54 @@ public class EssaisPlanete
         // « --volet=chasse » ou « --volet=alliance » : une moitié de l'essai seulement, pour les lancer côte à côte.
         string volet = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--volet="))?[8..]; Sauvage loup = null;
         if (volet == "ciel") { await Ciel(); return; }
+        if (volet == "mer") { await Large(); return; }
+        if (volet == "visiteur") { await Visite(); return; }
+        if (volet == "robes") { await Robes(); return; }
         if (volet != "alliance") loup = await Chasses();
         if (volet != "chasse") await Alliances();
         return;
+
+        // Le visiteur : il vient, prend une bête, laisse un cercle ; dans la lumière, il soulève puis relâche le joueur.
+        async Task Visite()
+        {
+            var nid = await Chez(e => e.Regime == Regime.Herbivore, 45f); var w = _m.Visiteurs; var proie = nid.Membres[0]; int n0 = nid.Membres.Count; j.Place(proie.Pos + new Vector3(0, 0, 24f), Mathf.Pi); await Images(5);
+            bool vient = w.Vient(proie); float haut = 0; int fuient = 0, t = 0; for (; t < 2000 && w.Ou != Visiteurs.Phase.Loin; t++) { await Images(1); if (w.Proie != null) haut = Mathf.Max(haut, proie.Pos.Y - g.HeightAt(proie.Pos.X, proie.Pos.Z)); fuient = Math.Max(fuient, v.Betes.Count(b => b.Etat == Etat.Fuit)); }
+            Controle("enlèvement", vient && w.Prises == 1 && haut > 12f && nid.Morts >= 1 && !v.Betes.Contains(proie), $"{proie.E.Nom} montée à {haut:0} m, {fuient} bêtes en fuite, {t / 60f:0.0} s");
+            var c = g.VersScene(w.Cercle * (g.P.Rayon + g.P.Altitude(w.Cercle))); _m.Hud.Note(""); j.Place(c, 0); await Images(20); Controle("cercle dans l'herbe", _m.Hud.DerniereNote != "", $"{_m.Hud.DerniereNote} ; à {j.GlobalPosition.DistanceTo(g.VersScene(w.Cercle * (g.P.Rayon + g.P.Altitude(w.Cercle)))):0.0} m, {w.Ou}, cueilli {w.Cueilli}, trace {w.ATrace}");
+            proie = v.Betes.FirstOrDefault(b => b.Vivante && !b.Marine && !b.EnVol && !b.Allie); if (proie == null) { nid = await Chez(e => e.Regime == Regime.Herbivore && e != nid.E, 45f); proie = nid.Membres[0]; }
+            w.Vient(proie); haut = 0; for (t = 0; t < 2400 && w.Ou != Visiteurs.Phase.Loin; t++) { if (w.Ou == Visiteurs.Phase.Leve && !w.Gouta && j.Porte <= 0) j.Place(new Vector3(proie.Pos.X + 1f, 0, proie.Pos.Z), 0); await Images(1); if (j.Porte > 0) haut = Mathf.Max(haut, j.Altitude); }
+            await Images(200); Controle("le joueur dans la lumière", w.Gouta && haut > 6f && j.IsOnFloor() && v.Betes.Contains(proie) && !proie.Pris, $"soulevé à {haut:0.0} m, {_m.Hud.DerniereNote}");
+        }
+
+        // Bêtes marines : croisière entre fond et surface, chasse au poisson, attaque d'un baigneur, jamais à sec.
+        async Task Large()
+        {
+            var nid = v.Nids.Where(n => n.E.Pays == Zone.Mer && n.Id < 100000).OrderBy(n => n.Dir.DistanceTo(g.P.Depart)).FirstOrDefault(); if (nid == null) { Controle("nid en mer", false, "aucun"); return; }
+            var b0 = Planete.Base(nid.Dir); g.Rejoint(g.P.EauLibre((nid.Dir + b0.Z * 45f / g.P.Rayon).Normalized(), 3f), nid.Dir); j.Place(Vector3.Zero, 0); await Images(200); if (nid.Membres.Count == 0) { Controle("naissance en mer", false, $"{nid.E.Nom}"); return; }
+            var a = nid.Membres[0]; float basse = 99, haute = 99, sec = 0, loin = 0, vmax = 0, arret = 0; float Sol() => g.HeightAt(a.Pos.X, a.Pos.Z); float Eau() => g.Eau(a.Pos.X, a.Pos.Z);
+            for (int i = 0; i < 1500; i++) { a.Faim = 0; await Images(1); basse = Mathf.Min(basse, a.Pos.Y - Sol()); haute = Mathf.Min(haute, Eau() - a.Pos.Y); if (Eau() - Sol() < 1f) sec++; loin = Mathf.Max(loin, a.Pos.DistanceTo(v.Place(nid))); vmax = Mathf.Max(vmax, a.Vitesse); if (a.Vitesse < 0.15f) arret++; }
+            Controle("croisière", basse > 0.1f && haute > 0.1f && sec == 0 && loin < 75f && arret < 200, $"{a.E.Nom} : au plus près {basse:0.0} m du fond et {haute:0.0} m de la surface, {loin:0} m du nid, {vmax:0.0} m/s, {arret / 60f:0.0} s à l'arrêt");
+            Controle("nage animée", a.C.Walker.Swimming && !a.C.Walker.Airborne && Mathf.Abs(a.Tangage) < 1f, $"tangage {a.Tangage:0.00}");
+            // Un baigneur à portée.
+            var but = a.Pos; j.Place(new Vector3(but.X, 0, but.Z) + new Vector3(0, 0, 14f), Mathf.Pi); await Images(30); float vie = s.Vie; s.Insensible = false; a.Faim = 1; a.Souffle = 1; a.Joueur = true; a.Bete = null; a.Etat = Etat.Traque; a.T = 40; bool mordu = false; int t = 0;
+            for (; t < 1500 && !mordu; t++) { if (a.Etat is not (Etat.Traque or Etat.Attaque)) { a.Joueur = true; a.Etat = Etat.Traque; a.T = 40; } a.Souffle = 1; await Images(1); mordu = s.Vie < vie - 3f; if (trace && t % 30 == 0) GD.Print($"[essai]   {a.Etat} à {a.Pos.DistanceTo(j.GlobalPosition):0.0} m, prof {Eau() - a.Pos.Y:0.0}, {a.Vitesse:0.0} m/s"); }
+            s.Insensible = true; Controle("attaque d'un baigneur", mordu == j.Nage, $"nage {j.Nage}, mordu {mordu} en {t / 60f:0.0} s, vie {vie:0} → {s.Vie:0}");
+        }
+
+        // « --volet=robes --vues=dossier » : une image de chaque espèce dans son pays, pour juger du camouflage.
+        async Task Robes()
+        {
+            string ou = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--vues="))?[7..] ?? "user://robes"; DirAccess.MakeDirRecursiveAbsolute(ou); int n = 0;
+            foreach (var e in v.Especes.OrderBy(e => (int)e.Regime == 1 ? 1 : 0).ThenBy(e => e.Id * 7 % 11).Take(12))
+            {
+                RenderingServer.RenderLoopEnabled = false; v.Actives = true; var nid = await Chez(x => x == e, 11f); if (nid == null) continue; await Images(30); v.Actives = false;
+                var b = nid.Membres.OrderBy(m => m.Pos.DistanceTo(j.GlobalPosition)).First(); var cam = new Camera3D { Fov = 42 }; _m.AddChild(cam); float l = Mathf.Max(b.C.BodyLength, b.C.TopHeight), a = b.Cap + 1.05f; var au = b.Pos + new Vector3(0, b.C.TopHeight * 0.45f, 0);
+                var oeil = au + new Vector3(Mathf.Sin(a), 0.18f, Mathf.Cos(a)) * (l * 1.5f + 2.2f); oeil.Y = Mathf.Max(oeil.Y, g.HeightAt(oeil.X, oeil.Z) + 0.9f); cam.LookAtFromPosition(oeil, au); cam.MakeCurrent(); j.Visible = false;
+                await Images(4); RenderingServer.RenderLoopEnabled = true; for (int i = 0; i < 4; i++) await _m.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                _m.GetViewport().GetTexture().GetImage().SavePng($"{ou}/{n++:00}-{e.Pays}-{e.Regime}.png"); cam.ClearCurrent(); cam.QueueFree(); j.Visible = true;
+            }
+            RenderingServer.RenderLoopEnabled = true; Controle("robes photographiées", n > 6, $"{n} espèces, étrangeté {g.P.Param.Etrangete:0.00}");
+        }
 
         // Bêtes ailées : ronde, fuite par les airs, piqué sur une proie, retour au sol.
         async Task Ciel()
@@ -258,7 +305,7 @@ public class EssaisPlanete
             Controle("ronde", haut > 12f && haut < 40f && loin < 60f, $"{a.E.Nom}, aisance {a.E.Stats.Aisance:0.00} : {haut:0.0} m de haut, {loin:0} m du nid, {v0:0.0} m/s");
             a.Etat = Etat.Repos; a.T = 30; int t = 0; for (; t < 1200 && a.EnVol; t++) { a.Faim = 0; a.T = 30; await Images(1); } Controle("se pose", !a.EnVol && Mathf.Abs(Alt()) < 0.4f && !a.C.Walker.Flying, $"en {t / 60f:0.0} s, écart au sol {Alt():0.00} m");
             j.Place(a.Pos + new Vector3(0, 0, 8f), Mathf.Pi); j.Sprint = true; haut = 0; for (int i = 0; i < 200; i++) { var d = a.Pos - j.GlobalPosition; d.Y = 0; j.Voulu = d.Normalized(); await Images(1); haut = Mathf.Max(haut, Alt()); if (trace && i % 40 == 0) GD.Print($"[essai]   {a.Etat} {Alt():0.0} m"); }
-            j.Voulu = Vector3.Zero; Controle("devant le joueur", a.E.Humeur is Humeur.Predatrice or Humeur.Territoriale || haut > 3f, $"{a.E.Humeur}, {a.Etat}, monte à {haut:0.0} m");
+            j.Voulu = Vector3.Zero; Controle("devant le joueur", a.E.Humeur is Humeur.Predatrice or Humeur.Territoriale or Humeur.Fiere || haut > 3f, $"{a.E.Humeur}, {a.Etat}, monte à {haut:0.0} m");
             // Affamée, elle fond sur une petite proie.
             j.Place(a.Pos + new Vector3(0, 0, 70f), 0); j.Actif = false; a.Vie = a.E.Vie; a.Etat = Etat.Plane; a.Joueur = false; a.Bete = null; a.T = 30; for (int i = 0; i < 400; i++) { a.Faim = 0; await Images(1); }
             var proie = _m.Faune.Betes.Where(q => q.Aliment == "proie" && q.Absent <= 0 && q.Carcasse <= 0).OrderBy(q => q.Pos.DistanceTo(a.Pos)).FirstOrDefault(); if (proie == null) { Controle("piqué", false, "pas de proie"); return; }

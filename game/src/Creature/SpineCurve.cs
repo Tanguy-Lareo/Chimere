@@ -211,11 +211,11 @@ public static class Surface
     /// <summary>Triangles d'un maillage sans ses mèches, plumes ou écailles : un œil se pose sur la peau, pas sur un poil.</summary>
     public static Vector3[] Flesh(Mesh m)
     {
-        if (!Enumerable.Range(0, m.GetSurfaceCount()).Any(s => SoftNormals.MatterOf(m, s) == SoftNormals.Matter.Poil)) return m.GetFaces();
+        if (!Enumerable.Range(0, m.GetSurfaceCount()).Any(s => SoftNormals.MatterOf(m, s) >= SoftNormals.Matter.Poil)) return m.GetFaces();
         var res = new List<Vector3>();
         for (int s = 0; s < m.GetSurfaceCount(); s++)
         {
-            if (SoftNormals.MatterOf(m, s) == SoftNormals.Matter.Poil) continue;
+            if (SoftNormals.MatterOf(m, s) >= SoftNormals.Matter.Poil) continue;
             var a = m.SurfaceGetArrays(s);
             var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             if (a[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil) res.AddRange(v);

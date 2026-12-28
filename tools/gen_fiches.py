@@ -13,8 +13,8 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille"}
-ANIMAL_DE = {"ours": "d’ours"}      # élision
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "poulpe": "poulpe", "faucon": "faucon"}
+ANIMAL_DE = {"ours": "d’ours", "hippocampe": "d’hippocampe"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
 # Les extrémités (pieds, mains) sont taillées dans le modèle du membre : nœud « Foot ».
@@ -50,13 +50,33 @@ NAMES = {
     ("aigle", "arriere"): ("jambe", "Patte emplumée d'aigle"), ("aigle", "pied_arriere"): ("pied", "Serre d'aigle"), ("aigle", "dos"): ("", "Ailes d'aigle"),
     ("aigle", "corps"): ("", "Corps d'aigle"), ("aigle", "cou"): ("", "Cou d'aigle"), ("aigle", "tete"): ("", "Tête d'aigle"), ("aigle", "bouche"): ("", "Bec d'aigle"),
     ("aigle", "yeux"): ("", "Yeux d'aigle"), ("aigle", "queue"): ("", "Queue d'aigle"),
+    ("toucan", "arriere"): ("jambe", "Patte de toucan"), ("toucan", "pied_arriere"): ("pied", "Pied grimpeur de toucan"), ("toucan", "dos"): ("", "Ailes de toucan"), ("toucan", "bouche"): ("", "Bec de toucan"),
+    ("roussette", "arriere"): ("jambe", "Patte de roussette"), ("roussette", "pied_arriere"): ("pied", "Pied crochu de roussette"),
+    ("roussette", "cou"): ("", "Collerette de roussette"), ("roussette", "dos"): ("", "Ailes de roussette"),
     ("gorille", "avant"): ("bras", "Bras de gorille"), ("gorille", "arriere"): ("jambe", "Jambe de gorille"),
     ("gorille", "pied_avant"): ("main", "Poing de gorille"), ("gorille", "pied_arriere"): ("pied", "Pied de gorille"),
+    ("raie", "avant"): ("nageoire", "Aile de raie manta"), ("raie", "queue"): ("", "Fouet de raie manta"),
+    ("hippocampe", "avant"): ("nageoire", "Nageoire pectorale d’hippocampe"), ("hippocampe", "dos"): ("", "Dorsale d’hippocampe"), ("hippocampe", "queue"): ("", "Queue préhensile d’hippocampe"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
+    ("poulpe", "avant"): ("tentacule", "Bras avant de poulpe"), ("poulpe", "arriere"): ("tentacule", "Bras arrière de poulpe"), ("poulpe", "tete"): ("", "Tête et manteau de poulpe"), ("poulpe", "bouche"): ("", "Bec de poulpe"), ("poulpe", "corps"): ("", "Ombrelle de poulpe"),
+    ("coureur", "avant"): ("bras", "Bras atrophié du coureur"), ("coureur", "arriere"): ("jambe", "Échasse du coureur"), ("coureur", "pied_avant"): ("main", "Crochet du coureur"), ("coureur", "pied_arriere"): ("pied", "Serre du coureur"),
+    ("coureur", "corps"): ("", "Corps du coureur"), ("coureur", "cou"): ("", "Cou du coureur"), ("coureur", "tete"): ("", "Tête du coureur"), ("coureur", "bouche"): ("", "Mâchoire du coureur"), ("coureur", "queue"): ("", "Queue du coureur"),
+    ("coureur", "yeux"): ("", "Grand œil du coureur"), ("coureur", "yeux2"): ("", "Œil médian du coureur"), ("coureur", "yeux3"): ("", "Œil de museau du coureur"), ("coureur", "oreilles"): ("oreille", "Lame de nuque du coureur"), ("coureur", "cornes"): ("corne", "Lame de front du coureur"),
+    ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
+    ("orque", "avant"): ("nageoire", "Nageoire pectorale d’orque"),
+    ("tortue", "avant"): ("nageoire", "Battoir avant de tortue"), ("tortue", "arriere"): ("nageoire", "Battoir arrière de tortue"),
+    ("corbeau", "arriere"): ("jambe", "Patte de corbeau"), ("corbeau", "pied_arriere"): ("pied", "Griffes de corbeau"), ("corbeau", "dos"): ("", "Ailes de corbeau"), ("corbeau", "bouche"): ("", "Bec de corbeau"),
+    ("vautour", "arriere"): ("jambe", "Patte à culotte de vautour"), ("vautour", "pied_arriere"): ("pied", "Serre de vautour"), ("vautour", "dos"): ("", "Ailes de vautour"), ("vautour", "bouche"): ("", "Bec de vautour"),
+    ("faucon", "arriere"): ("jambe", "Patte de faucon"), ("faucon", "pied_arriere"): ("pied", "Serre de faucon"), ("faucon", "dos"): ("", "Ailes en faux de faucon"), ("faucon", "bouche"): ("", "Bec de faucon"),
+    ("effraie", "arriere"): ("jambe", "Patte d’effraie"), ("effraie", "pied_arriere"): ("pied", "Serre d’effraie"), ("effraie", "dos"): ("", "Ailes d’effraie"), ("effraie", "bouche"): ("", "Bec d’effraie"),
+    ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
 }
-TYPE_OF = {"cornes": "oreilles"}     # cornes et bois d'un animal : pièce du slot « oreilles », catégorie « corne »
-SCALE = {"cornes": (0.5, 2.0), "yeux": (0.6, 3.0), "oreilles": (0.6, 2.5), "accessoires": (0.5, 2.5)}
+TYPE_OF = {"cornes": "oreilles", "yeux2": "yeux", "yeux3": "yeux"}     # cornes et bois d'un animal : pièce du slot « oreilles », catégorie « corne »
+# Bornes de la molette, volontairement larges : le joueur gonfle ou réduit chaque pièce comme il l'entend.
+SCALE = {"corps": (0.5, 2.0), "cou": (0.4, 2.5), "tete": (0.4, 3.0), "bouche": (0.5, 2.0), "avant": (0.5, 2.0), "arriere": (0.5, 2.0),
+         "queue": (0.4, 2.5), "dos": (0.4, 2.5), "cornes": (0.3, 3.0), "yeux": (0.4, 3.5), "yeux2": (0.4, 3.5), "yeux3": (0.4, 3.5),
+         "oreilles": (0.4, 3.0), "accessoires": (0.3, 3.0)}
 
 # animal -> type -> (poids kg, stats, capacités, extra)
 P = {
@@ -287,6 +307,84 @@ P["aigle"] = {
     "dos": (3.5, {"saut": 4, "vitesse": 2, "endurance": 1}, ["vole"], {"voilure": 130}),
 }
 
+# Corbeau : le plus léger des volants, vif et rusé, mange de tout. Ses ailes n'enlèvent qu'un petit corps.
+P["corbeau"] = {
+    "corps": (2.6, {"endurance": 2.5, "vitesse": 1}, [], {}),
+    "cou": (0.5, {"portee": 0.5}, [], {}),
+    "tete": (0.6, {"endurance": 1}, [], {}),
+    "bouche": (0.2, {"portee": 0.5}, [], {"diet": ["proie", "fruit", "poisson"]}),
+    "yeux": (0.05, {}, ["vision_large"], {}),
+    "arriere": (0.5, {"vitesse": 2.5, "saut": 4, "portance": 9}, [], {}),
+    "pied_arriere": (0.15, {"vitesse": 0.5}, ["saisie"], {}),
+    "queue": (0.2, {"vitesse": 1}, [], {}),
+    "dos": (1.1, {"saut": 3, "vitesse": 2.5, "endurance": 2}, ["vole"], {"voilure": 60}),
+}
+
+# Vautour : lent, increvable, plane des heures vers la charogne. Large voilure, faible à terre.
+P["vautour"] = {
+    "corps": (12, {"endurance": 4.5, "resistance": 0.5}, [], {}),
+    "cou": (2, {"portee": 2}, [], {}),
+    "tete": (1.8, {"endurance": 1}, [], {}),
+    "bouche": (0.6, {"resistance": 1.5}, [], {"diet": ["proie"]}),
+    "yeux": (0.1, {}, ["vision_precise"], {}),
+    "arriere": (2, {"vitesse": 1, "saut": 2, "portance": 34}, [], {}),
+    "pied_arriere": (0.5, {"resistance": 0.5}, [], {}),
+    "queue": (0.8, {"endurance": 1}, [], {}),
+    "dos": (5, {"endurance": 5, "saut": 2}, ["vole"], {"voilure": 190}),
+}
+
+# Effraie : chasse à l'ouïe, dans le noir et sans bruit. Fragile, vive, mais vite épuisée.
+P["effraie"] = {
+    "corps": (2.0, {"endurance": 1.5, "vitesse": 1}, [], {}),
+    "cou": (0.4, {"portee": 0.5}, [], {}),
+    "tete": (0.7, {}, ["alerte"], {}),
+    "bouche": (0.1, {"resistance": 0.5}, [], {"diet": ["proie"]}),
+    "yeux": (0.05, {}, ["vision_precise"], {}),
+    "arriere": (0.4, {"vitesse": 2, "saut": 4, "portance": 8}, [], {}),
+    "pied_arriere": (0.15, {"vitesse": 0.5}, ["saisie"], {}),
+    "queue": (0.15, {"vitesse": 0.5}, [], {}),
+    "dos": (0.9, {"saut": 4, "vitesse": 3}, ["vole"], {"voilure": 50}),
+}
+
+# Faucon pèlerin : la bête la plus rapide du ciel. Tout pour la vitesse, rien pour le souffle ni pour encaisser.
+P["faucon"] = {
+    "corps": (1.6, {"vitesse": 3, "endurance": 1}, [], {}),
+    "cou": (0.3, {"vitesse": 0.5}, [], {}),
+    "tete": (0.4, {"vitesse": 0.5}, [], {}),
+    "bouche": (0.1, {"resistance": 0.5}, [], {"diet": ["proie"]}),
+    "yeux": (0.05, {}, ["vision_precise"], {}),
+    "arriere": (0.35, {"vitesse": 1.5, "saut": 3, "portance": 7}, [], {}),
+    "pied_arriere": (0.15, {"resistance": 0.5}, ["saisie"], {}),
+    "queue": (0.15, {"vitesse": 2}, [], {}),
+    "dos": (0.8, {"vitesse": 4, "saut": 3}, ["vole"], {"voilure": 42}),
+}
+
+# Toucan : un bec démesuré au bout d'un petit corps. Cueille loin, grimpe bien, vole court et mange les fruits comme les œufs.
+P["toucan"] = {
+    "corps": (3.0, {"endurance": 2, "vitesse": 0.5}, [], {}),
+    "cou": (0.5, {"portee": 0.5}, [], {}),
+    "tete": (0.9, {"portee": 1.5, "endurance": 0.5}, [], {}),
+    "bouche": (0.3, {"portee": 1.5, "resistance": 0.5}, [], {"diet": ["fruit", "proie"]}),
+    "yeux": (0.05, {}, ["vision_large"], {}),
+    "arriere": (0.5, {"vitesse": 1.5, "saut": 3.5, "portance": 10}, [], {}),
+    "pied_arriere": (0.15, {}, ["saisie", "grimpe"], {}),
+    "queue": (0.2, {"saut": 1}, [], {}),
+    "dos": (0.9, {"saut": 3.5, "vitesse": 1.5, "endurance": 1}, ["vole"], {"voilure": 50}),
+}
+
+# Roussette géante : bipède voûté, fragile, portée par une grande voilure ; elle voit et entend tout, croque fruits et bêtes. Ni membres avant ni queue.
+P["roussette"] = {
+    "corps": (10, {"endurance": 2.5, "vitesse": 0.5}, [], {}),
+    "cou": (1.5, {"portee": 0.5}, [], {}),
+    "tete": (1.8, {"endurance": 1}, [], {}),
+    "bouche": (0.4, {"resistance": 0.5}, [], {"diet": ["fruit", "proie"]}),
+    "yeux": (0.1, {}, ["vision_precise"], {}),
+    "oreilles": (0.1, {}, ["alerte"], {}),
+    "arriere": (1.4, {"vitesse": 1.5, "saut": 3, "portance": 26}, [], {}),
+    "pied_arriere": (0.4, {}, ["saisie", "grimpe"], {}),
+    "dos": (4.2, {"saut": 4, "vitesse": 2, "endurance": 1.5}, ["vole"], {"voilure": 165}),
+}
+
 # Gorille : masse et poigne, encaisse tout ; saute mal et s'essouffle vite.
 P["gorille"] = {
     "corps": (95, {"resistance": 4.5, "endurance": 2}, [], {"posture": 1}),
@@ -300,6 +398,94 @@ P["gorille"] = {
     "pied_avant": (1.5, {"resistance": 1}, ["saisie"], {}),
     "pied_arriere": (1.2, {}, [], {}),
     "queue": (0, {}, [], {"empty": True}),
+}
+
+# Coureur d'ailleurs (artwork 15) : bipède de course qui voit partout à la fois. Fragile ; ses bras ne portent rien (portance 0).
+P["coureur"] = {
+    "corps": (44, {"endurance": 3.5, "vitesse": 2, "resistance": 1}, [], {}),
+    "cou": (6, {"portee": 2}, [], {}),
+    "tete": (5, {"resistance": 0.5}, [], {}),
+    "bouche": (1.5, {"resistance": 0.5}, [], {"diet": ["proie"]}),
+    "yeux": (0.1, {}, ["vision_large"], {}),
+    "yeux2": (0.1, {}, ["vision_precise"], {"siege": (0.0585, 0.0356, 0.1898)}),
+    "yeux3": (0.1, {}, ["eau_trouble"], {"siege": (0.0486, 0.0085, 0.2757)}),
+    "oreilles": (0.2, {}, ["alerte"], {}),
+    "cornes": (0.4, {"resistance": 0.5}, [], {"siege": (0.0000, 0.1086, 0.0798)}),
+    "avant": (1.5, {"portance": 0}, [], {}),
+    "arriere": (9, {"vitesse": 4.5, "saut": 4.5, "portance": 60}, [], {}),
+    "pied_avant": (0.3, {"resistance": 0.5}, [], {}),
+    "pied_arriere": (1.2, {"vitesse": 1.5}, [], {}),
+    "queue": (4, {"vitesse": 0.5, "endurance": 0.5}, [], {}),
+}
+
+# Marins (artwork 13) : aucun pied, des nageoires qui ne portent rien à terre. Pas d'oreilles.
+# Requin blanc : le plus vif, il respire dans l'eau ; tout est dans la queue et la mâchoire.
+P["requin"] = {
+    "corps": (90, {"nage": 1.5, "resistance": 2.5, "endurance": 2}, ["branchies"], {}),
+    "cou": (18, {"nage": 0.5, "resistance": 1}, [], {}),
+    "tete": (20, {"nage": 0.5, "resistance": 1}, [], {}),
+    "bouche": (6, {"resistance": 1}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble"], {}),
+    "avant": (5, {"nage": 1, "portance": 0}, [], {}),
+    "arriere": (1, {"nage": 1, "portance": 0}, [], {}),
+    "queue": (16, {"nage": 4, "vitesse": 1}, ["nage"], {}),
+    "dos": (4, {"nage": 0.5, "resistance": 0.5}, [], {}),
+}
+
+# Raie manta : grande nageuse paisible, elle filtre l'eau. Rapide sous la surface, sans défense, échouée à terre.
+P["raie"] = {
+    "corps": (62, {"nage": 2, "endurance": 6, "resistance": 2.5}, ["branchies", "nage"], {}),
+    "tete": (12, {"endurance": 3, "resistance": 1}, [], {}),
+    "bouche": (2, {"endurance": 2}, [], {"diet": ["poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble", "vision_large"], {}),
+    "avant": (14, {"nage": 5, "endurance": 4, "portance": 0}, [], {}),
+    "queue": (2, {"nage": 1}, [], {}),
+}
+
+# Hippocampe : lent, cuirassé d'anneaux ; il s'accroche par la queue et aspire de petites proies.
+P["hippocampe"] = {
+    "corps": (16, {"resistance": 4, "endurance": 2, "nage": 0.5}, ["branchies", "nage"], {}),
+    "cou": (4, {"resistance": 1.5, "portee": 1}, [], {}),
+    "tete": (4, {"resistance": 1.5, "endurance": 1}, [], {}),
+    "bouche": (0.4, {"portee": 1}, [], {"diet": ["poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble", "vision_large"], {}),
+    "avant": (0.4, {"nage": 1.5, "portance": 0}, [], {}),
+    "queue": (6, {"resistance": 1, "endurance": 1}, ["saisie"], {}),
+    "dos": (0.6, {"nage": 2.5}, [], {}),
+}
+
+# Poulpe : tout en bras. Il respire dans l'eau, rampe à terre, saisit, et rompt le combat plutôt qu'il n'encaisse.
+P["poulpe"] = {
+    "corps": (6, {"nage": 2, "endurance": 2}, ["branchies", "nage"], {}),
+    "tete": (14, {"nage": 1.5, "endurance": 1}, [], {}),
+    "bouche": (0.4, {"resistance": 0.5}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.1, {}, ["vision_precise", "eau_trouble"], {}),
+    "avant": (5, {"nage": 1.5, "portee": 2.5, "portance": 60}, ["saisie"], {}),
+    "arriere": (5, {"nage": 2, "saut": 1, "portance": 60}, ["grimpe"], {}),
+}
+
+# Orque : moins vive que le requin, plus lourde et plus dure ; elle respire à la surface. Pas de membres arrière.
+P["orque"] = {
+    "corps": (150, {"nage": 1, "resistance": 4.5, "endurance": 3}, [], {}),
+    "cou": (30, {"nage": 0.5, "resistance": 1.5}, [], {}),
+    "tete": (35, {"nage": 0.5, "resistance": 2}, [], {}),
+    "bouche": (12, {"resistance": 1}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble"], {}),
+    "avant": (9, {"nage": 1, "resistance": 0.5, "portance": 0}, [], {}),
+    "queue": (28, {"nage": 3, "vitesse": 1, "resistance": 1}, ["nage"], {}),
+    "dos": (6, {"nage": 0.5, "resistance": 1}, [], {}),
+}
+
+# Tortue marine : lente, cuirassée, endurante ; elle broute, happe un poisson, et remonte respirer.
+P["tortue"] = {
+    "corps": (95, {"nage": 0.5, "resistance": 8, "endurance": 4, "reserve_eau": 1}, [], {}),
+    "cou": (6, {"portee": 1, "resistance": 1}, [], {}),
+    "tete": (7, {"resistance": 2.5}, [], {}),
+    "bouche": (2, {"resistance": 1}, [], {"diet": ["herbe", "poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble"], {}),
+    "avant": (6, {"nage": 1.5, "resistance": 0.5, "portance": 0}, ["nage"], {}),
+    "arriere": (3, {"nage": 1, "resistance": 0.5, "portance": 0}, [], {}),
+    "queue": (0.6, {"resistance": 0.5}, [], {}),
 }
 
 # Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.

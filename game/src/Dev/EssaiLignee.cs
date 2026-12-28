@@ -43,11 +43,13 @@ public static class EssaiLignee
             var t = Lignee.Ouvre(ParamPlanete.Hasard(8)); var h = new Cellule.Heritage { Adn = 90, Regime = "Chair", Trait = "Véloce" }; t.Herite(h); t.Herite(h); var anc = t.Ancetre(Lignee.AnimalDe(h));
             V("héritage de la cellule", t.Adn == Lignee.Depart + Lignee.DonMax && t.A("Véloce") && t.F.Origine == "loup" && t.Permet(anc), $"{t.Adn} ADN, {t.F.Trait}, {t.F.Origine}");
             V("ancêtre abordable", L.Permet(b.Blueprint), $"{Lignee.Valeur(b.Blueprint)} sur {L.Adn}");
+            var ail = PartRegistry.All.Where(d => Core.Catalogue.DAilleurs(d.Animal) && d.Model != null).ToList(); bool cache = ail.Count > 0 && ail.All(d => !t.Connait(d) && !t.Soupconne(d)); bool jamais = Enumerable.Range(0, 60).All(i => t.Revele(i) is not { } d || !Core.Catalogue.DAilleurs(d.Animal));
+            var dons = t.Contact(2, new System.Random(5)); V("pièces d’ailleurs", cache && jamais && dons.Count == 2 && dons.All(d => t.Connait(d) && t.Soupconne(d)), $"{ail.Count} cachées, puis {string.Join(", ", dons.Select(d => d.DisplayName))}");
             string avant = b.Blueprint.ToJson(); b.PlacePart(Slots.Corps, "crocodile_corps"); V("pièce inconnue refusée", b.Blueprint.ToJson() == avant);
             int r0 = L.Reste(b.Blueprint); b.RemovePart(Slots.Queue); int r1 = L.Reste(b.Blueprint); b.PlacePart(Slots.Queue, "poney_queue"); V("retirer rend l’ADN", r1 > r0 && L.Reste(b.Blueprint) == r0, $"{r0} -> {r1} -> {L.Reste(b.Blueprint)}");
             for (int i = 0; i < 30; i++) b.AddDetail("acc_plaque"); V("budget jamais dépassé", L.Reste(b.Blueprint) >= 0 && b.Blueprint.DetailCount > 3, $"{b.Blueprint.DetailCount} détails, reste {L.Reste(b.Blueprint)}");
             b.SelectSlot(Slots.Corps); b.SetScale(1.4f); V("agrandir coûte", L.Reste(b.Blueprint) >= 0, $"échelle {b.Blueprint.ScaleOf(Slots.Corps):0.00}");
-            foreach (var a in PartRegistry.Animals.Where(a => PartRegistry.Get(a + "_corps") != null).ToList()) { b.LoadPure(a); V($"naître {a}", b.Blueprint.IsPlayable && L.Permet(b.Blueprint) && b.Blueprint.Def(Slots.Corps)?.Animal == a, $"{Lignee.Valeur(b.Blueprint)} ADN, {b.Blueprint.Parts.Count} pièces"); }
+            foreach (var a in PartRegistry.Animals.Where(a => Lignee.Fonde(a) && PartRegistry.Get(a + "_corps") != null).ToList()) { b.LoadPure(a); V($"naître {a}", b.Blueprint.IsPlayable && L.Permet(b.Blueprint) && b.Blueprint.Def(Slots.Corps)?.Animal == a, $"{Lignee.Valeur(b.Blueprint)} ADN, {b.Blueprint.Parts.Count} pièces"); }
             b.LoadPure("crocodile"); b.Rename("Vasard"); b.SelectSlot(Slots.Arriere); await Vue(b, "naissance", 16); b.ChoisitMonde(); await Suite(arbre); return;
         }
         if (_phase == 3)
