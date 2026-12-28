@@ -116,6 +116,23 @@ Singes (chimpanzé, gorille) :
 - La patte prend la longueur que demandent les deux autres paires, et sa cuisse s'affine si elle empiète sur ses voisines. Il faut quand
   même de la place : sur un tronc court et de grosses cuisses (crocodile), les trois se touchent.
 - Essai : `--creature=loup+milieu:ours` (banc, film, mélanges), ou un septième champ à `mix-…`.
+- Animal né à six pattes (`blinde.py`) : le corps pose son `Anchor_milieu_L`, et la fiche de la patte et du pied portent `milieu` (`AuMilieu`) dans `gen_fiches.py`.
+- Trop courte pour toucher le sol (moins de 85 % de ses voisines), la paire du milieu pend sous le ventre comme de petits bras (`Pend`).
+
+### Carapace de tuiles (blindé)
+
+- Pièce `dos` de catégorie « carapace » : chaque tuile est un volume fermé d'un seul bloc, en `Poil`, alpha 0,5, racine à l'avant, pointe vers l'arrière ;
+  l'échine pointe vers le haut du modèle. Sur un autre corps, `Carapace.cs` replante chaque tuile sur la peau et la met à sa mesure : rien à prévoir dans le modèle.
+- Le corps, dessous, est complet et peint : la carapace s'enlève.
+- `blinde.PROFIL` décrit cou, tronc et queue d'un seul trait ; `peau(y, u)` en donne un point, `tuile` y pose une tuile.
+
+### Volets et antennes (veilleur)
+
+- Volet mobile : un maillage `Volet1`, `Volet2`… posé sur sa charnière, et sous lui deux nœuds vides, `Ferme1` et `Ouvert1`. Le jeu le tourne de la première
+  direction vers la seconde : aucun angle à écrire. Sur une tête ou une bouche, c'est une porte : elle s'écarte aussi pour manger. Ailleurs, elle s'ouvre à la menace et au coup.
+- Antenne : un bras souple comme celui du poulpe (`Bras1` et sa chaîne `Os1_0`…), sur une pièce posée (`cornes`). Elle garde sa pose modelée et ondule.
+- Une pièce à plusieurs nœuds posée sur une tête passe par `veilleur.en_place`, qui affiche aussi son `siege`.
+- Ouvert, un volet montre la même face que fermé. Ce qui doit surprendre se cache dessous : des lames de chair, qui paraissent entre les volets.
 
 ### Marins (requin, orque, tortue)
 
@@ -164,6 +181,10 @@ Singes (chimpanzé, gorille) :
 - En vol, `Ailes.Tend` met la main dans l'axe du bras : un poignet modelé plié s'ouvre donc largement. `charniere=(nombre, angle)` cache sous les
   secondaires des plumes de la main qui ferment la fente ; 3 à 5 suffisent, de trop elles font une bosse en haut de l'aile pliée. `barre` peut être une fonction du rang.
 - Échasses (serpentaire) : jambe / corps > 0,5, elles traînent tendues sous la queue en vol. Talon peu en retrait de la hanche (8 cm pour 0,73 m), sinon le corps avance sur ses pieds.
+- Patte qui tue (serpentaire, casoar) : l'inscrire dans `Frappeuses` (`ProceduralWalker.Patte.cs`) ; vrai = elle rue vers l'avant, faux = elle s'abat. Le geste vient avec la patte,
+  sur n'importe quel corps à deux pattes sans bras. Épreuve : `EssaiPatte.cs`, dans l'E2E.
+- Plumage noir (casoar) : trois ardoises tirées au sort lame par lame (`_hasard`), jamais un noir pur ; à juger au marais et sous les champignons (`World.tscn -- --shot=dossier`).
+  Près d'une jonction, raccourcir les lames : le raccord les entraîne, et elles se dressent quand la bête penche le cou.
 - Rémiges barrées : `barre=(devant, dos)` dans les couleurs de `aile` et dans `eventail`. Détail plus fin que les facettes (larme de l'effraie) : un `boudin`
   aplati posé 3 mm au-dessus de la peau ; une `limite` de couleur étroite se coupe en îlots.
 - Barres d'un plumage (ventre du faucon) : `barres` dans `faucon.py`, tirets de quatre triangles à bouts pointus, posés 3 mm au-dessus d'une peau lisse, en rangs décalés. Semées comme des mèches, elles deviennent des taches de léopard.
@@ -252,3 +273,16 @@ godot --headless --fixed-fps 30 --path game res://scenes/E2E.tscn
 
 Regarder aussi : `Film.tscn -- --creature=loup --action=course|attaque`, `Builder.tscn -- --vitrine=/dossier --creature=loup`,
 et au moins un mélange avec un ancien animal (`poney_loup`, `loup_garou`).
+
+Deux contrôles tournent aussi sans affichage :
+
+```
+godot --headless --path game res://scenes/Builder.tscn -- --gestes=/dossier                                # anneaux, vertèbres, glisser-déposer
+godot --headless --fixed-fps 60 --path game res://scenes/E2E.tscn -- --peaux                               # 246 bêtes, environ 2 min
+godot --headless --fixed-fps 60 --path game res://scenes/E2E.tscn -- "--peaux=lynx,lynx+queue@1.6^-35"     # celles-là seulement
+```
+
+`--peaux` compare chaque triangle entre la pose de soudure et la pose debout, et donne la part de peau étirée (‰) et entre quelles pièces ;
+il compte aussi les mèches plantées sur un autre membre. Un animal d'origine doit rester à zéro (l'E2E le vérifie). Dans un nom de mélange,
+`@1.6` est la taille et `^-35` ou `^0_70_0` l'angle (tangage, lacet, roulis) : `loup+queue@1.6^-35`. Ce contrôle ne voit pas un trou :
+regarder aussi le mélange en marche avec `Film.tscn`.

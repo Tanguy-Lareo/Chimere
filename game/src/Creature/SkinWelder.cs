@@ -126,15 +126,17 @@ public static class SkinWelder
     }
 
     /// <summary>
-    /// Ajoute à une peau celle d'une autre couche, dont on ne garde que certaines facettes. Les pièces invitées dans cette couche n'y
-    /// laissent que le congé qui les relie aux siennes, relevé d'un cheveu pour passer devant leur propre peau.
+    /// Ajoute à une peau celle d'une autre couche. Les pièces invitées dans cette couche y passent un cheveu devant leur propre peau. Le tronc
+    /// n'y laisse que le congé qui le relie aux siennes ; un haut de patte y reste entier : le tronc l'a peut-être mangé dans sa couche à lui,
+    /// et on verrait à travers une fois la patte écartée.
     /// </summary>
     /// <param name="invitee">Vrai pour une étiquette déjà présente dans une couche précédente.</param>
-    public static void Ajoute(Result r, Result couche, Func<int, bool> invitee)
+    /// <param name="tronc">Vrai pour une étiquette du tronc.</param>
+    public static void Ajoute(Result r, Result couche, Func<int, bool> invitee, Func<int, bool> tronc)
     {
         var nrm = new Vector3[couche.P.Count];
         foreach (var (a, b, c, _) in couche.T) { var n = Normal(couche.P[a], couche.P[b], couche.P[c]); nrm[a] += n; nrm[b] += n; nrm[c] += n; }
-        couche.T.RemoveAll(t => invitee(couche.Tag(t.src)) && Mathf.Min(couche.D[t.a], Mathf.Min(couche.D[t.b], couche.D[t.c])) > Active);
+        couche.T.RemoveAll(t => invitee(couche.Tag(t.src)) && tronc(couche.Tag(t.src)) && Mathf.Min(couche.D[t.a], Mathf.Min(couche.D[t.b], couche.D[t.c])) > Active);
         for (int i = 0; i < couche.P.Count; i++) if (invitee(couche.Own[i]) && nrm[i].LengthSquared() > 1e-16f) couche.P[i] += nrm[i].Normalized() * 0.0008f;
         Compact(couche);
         int v = r.P.Count, s = r.Src.Count;

@@ -27,7 +27,7 @@ public partial class Globe : Terrain
 
     class Parcelle
     {
-        public int F, A, B, Pas; public Vector3 Dir; public float Dist = 1e9f;
+        public int F, A, B, Pas; public bool Fine; public Vector3 Dir; public float Dist = 1e9f;
         public MeshInstance3D Sol; public Node3D Grands, Petits; public StaticBody3D Corps, Obstacles;
         public Champs Ch; public Semences Semis; public bool Occupee, OmbreVivres; public Reglage RGrands, RPetits;
         public readonly List<PointRessource> Vivres = new();
@@ -54,10 +54,10 @@ public partial class Globe : Terrain
         _brume = Mat("brume"); _brume.RenderPriority = 4; _quadBrume = new QuadMesh { Size = Vector2.One, Material = _brume };
         Catalogue = new Catalogue(p, (portee, vent) => { var m = Mat("herbe"); m.SetShaderParameter("portee", portee); m.SetShaderParameter("vent", vent); Herbes.Add(m); return m; }, _solide, _feuillage, _lueur, _cristal); Herbes.AddRange(Catalogue.Algues);
         _toutes = new Parcelle[6 * p.NP * p.NP];
-        for (int f = 0; f < 6; f++) for (int a = 0; a < p.NP; a++) for (int b = 0; b < p.NP; b++) _toutes[p.Cle(f, a, b)] = new Parcelle { F = f, A = a, B = b, Dir = p.Centre(f, a, b) };
+        for (int f = 0; f < 6; f++) for (int a = 0; a < p.NP; a++) for (int b = 0; b < p.NP; b++) _toutes[p.Cle(f, a, b)] = new Parcelle { F = f, A = a, B = b, Dir = p.Centre(f, a, b), Fine = p.Merveilles.Pres(p.Centre(f, a, b), 46f) };
         _lieux = p.Lieux.Select(_ => new LieuPose()).ToArray();
         Oriente(Arrivee, DirectionDepart());
-        PoseEau(); PoseLunes();
+        PrepareMerveilles(); PoseEau(); PoseLunes();
         RenderingServer.GlobalShaderParameterSet("rayon_planete", _r);
     }
 
@@ -142,19 +142,20 @@ public partial class Globe : Terrain
         float y = 0;
         for (int i = 0; i < 6; i++)
         {
-            var p = new Vector3(x, y + _r, z); float l = p.Length(), e = l - _r - P.Altitude(_inv * (p / l));
+            var p = new Vector3(x, y + _r, z); float l = p.Length(), e = l - _r - P.Marche(_inv * (p / l));
             y -= e * l / p.Y;
             if (Mathf.Abs(e) < 5e-4f) break;
         }
         return y;
     }
     public override float Eau(float x, float z) => Mathf.Sqrt(Mathf.Max(0, _r * _r - x * x - z * z)) - _r;
-    public override Color TeinteEau(float x, float z) { var d = Dir(x, z); Span<float> w = stackalloc float[Biomes.Nb]; P.Poids(d, w, out _); return P.Eau(w, Bruit.Lisse(0.05f, 0.9f, P.Mer(d))); }
+    public override Color TeinteEau(float x, float z) { var d = Dir(x, z); Span<float> w = stackalloc float[Biomes.Nb]; P.Poids(d, w, out _); return P.Merveilles.Eau(d, P.Eau(w, Bruit.Lisse(0.05f, 0.9f, P.Mer(d)))); }
     public override Zone ZoneAt(float x, float z) => P.ZoneAt(Dir(x, z));
     public override void Poids(float x, float z, Span<float> w) => P.Poids(Dir(x, z), w, out _);
     public override float Mer(float x, float z) => P.Mer(Dir(x, z));
     public override bool Mortel(float x, float z) { var d = Dir(x, z); return P.Danger(d) < 1f; }
     public override bool Salee(float x, float z) => P.Salee(Dir(x, z));
+    public override float Brume(float x, float z, float densite) => P.Merveilles.Brume(Dir(x, z), densite);
     public override Climat ClimatDe(int zone) => P.Climats[zone];
     public Region RegionAt(float x, float z) => P.RegionAt(Dir(x, z));
 
@@ -173,7 +174,7 @@ public partial class Globe : Terrain
             for (int i = 0; i < n; i++)
             {
                 var d = Face(f, (i + 0.5f) / n * 2 - 1, (j + 0.5f) / n * 2 - 1).Normalized();
-                P.Poids(d, w, out _); float mer = Bruit.Lisse(0.05f, 0.9f, P.Mer(d)); var c = P.Eau(w, mer); int o = j * n + i;
+                P.Poids(d, w, out _); float mer = Bruit.Lisse(0.05f, 0.9f, P.Mer(d)); var c = P.Merveilles.Eau(d, P.Eau(w, mer)); int o = j * n + i;
                 oct[f][o * 4] = (byte)(c.R * 255); oct[f][o * 4 + 1] = (byte)(c.G * 255); oct[f][o * 4 + 2] = (byte)(c.B * 255); oct[f][o * 4 + 3] = (byte)(c.A * 255);
                 oce[f][o] = (byte)(mer * (1 - w[(int)Zone.Lagon]) * 255);
             }
@@ -270,7 +271,7 @@ public partial class Globe : Terrain
         p.Sol = null; p.Grands = null; p.RGrands = null; p.Corps = null; p.Obstacles = null; p.Pas = 0; p.Semis = null; p.Ch = null;
     }
 
-    static int PasVoulu(Parcelle p) => p.Dist < PorteeFin || (p.Pas == 1 && p.Dist < PorteeFin * 1.12f) ? 1 : p.Dist < PorteeMoyen || (p.Pas is 1 or 2 && p.Dist < PorteeMoyen * 1.08f) ? 2 : 4;
+    static int PasVoulu(Parcelle p) => p.Fine || p.Dist < PorteeFin || (p.Pas == 1 && p.Dist < PorteeFin * 1.12f) ? 1 : p.Dist < PorteeMoyen || (p.Pas is 1 or 2 && p.Dist < PorteeMoyen * 1.08f) ? 2 : 4;
 
     /// <summary>Prochain travail à faire pour une parcelle : calcul (hors du fil principal) puis pose. Rien si elle est complète.</summary>
     (Action calcul, Action pose)? Travail(Parcelle p)
@@ -314,8 +315,8 @@ public partial class Globe : Terrain
             Parallel.ForEach(l, x => x.t.Value.calcul());
             foreach (var x in l) x.t.Value.pose();
         }
-        for (int i = 0; i < _lieux.Length; i++) if (P.Lieux[i].Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(PorteeLieu / _r) && _lieux[i].N == null) { _lieux[i].M = Modele(P.Lieux[i]); PoseLieu(i); }
-        SuitFormes(true); SuitLieux(); SuitContrees(true); SuitSources();
+        for (int i = 0; i < _lieux.Length; i++) if (P.Lieux[i].Merveille == null && P.Lieux[i].Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(PorteeLieu / _r) && _lieux[i].N == null) { _lieux[i].M = Modele(P.Lieux[i]); PoseLieu(i); }
+        SuitMerveilles(true); SuitFormes(true); SuitLieux(); SuitContrees(true); SuitSources();
     }
 
     // ---------- Pose ----------
@@ -457,15 +458,17 @@ public partial class Globe : Terrain
     /// <summary>Position du cœur d'un lieu, dans la scène.</summary>
     public Vector3 Coeur(Lieu l)
     {
+        if (l.Merveille != null) return CoeurMerveille(l.Merveille);
         var t = new Transform3D(Planete.Base(l.Dir) * new Basis(Vector3.Up, l.Graine % 628 * 0.01f), l.Dir * (_r + l.Altitude));
         return VersScene(t * (_lieux[l.Id].M?.Coeur ?? Vector3.Zero));
     }
 
     void SuitLieux()
     {
-        var haut = _inv * Vector3.Up; float cos = Mathf.Cos(PorteeLieu / _r), cosLoin = Mathf.Cos(PorteeLieu * 1.2f / _r);
+        SuitMerveilles(); var haut = _inv * Vector3.Up; float cos = Mathf.Cos(PorteeLieu / _r), cosLoin = Mathf.Cos(PorteeLieu * 1.2f / _r);
         for (int i = 0; i < _lieux.Length; i++)
         {
+            if (P.Lieux[i].Merveille != null) continue;
             var q = _lieux[i]; float c = P.Lieux[i].Dir.Dot(haut);
             if (q.N != null)
             {
@@ -483,6 +486,7 @@ public partial class Globe : Terrain
     /// <summary>Lieu non découvert dont on touche le cœur, s'il y en a un.</summary>
     public Lieu Touche(Vector3 scene, float rayon, HashSet<int> connus = null)
     {
+        if (ToucheMerveille(scene, rayon, connus ?? Decouverts) is { } m) return m;
         foreach (var l in P.Lieux)
             if (!(connus ?? Decouverts).Contains(l.Id) && _lieux[l.Id].M != null && l.Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(90f / _r) && Coeur(l).DistanceTo(scene) < rayon + Mathf.Min(l.Emprise * 0.6f, 11f)) return l;
         return null;

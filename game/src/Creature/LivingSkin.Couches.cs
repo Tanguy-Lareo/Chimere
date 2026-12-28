@@ -59,7 +59,7 @@ public partial class LivingSkin
     SkinWelder.Result Reunit(List<SkinWelder.Result> couches)
     {
         if (couches.Any(c => c == null)) return null;
-        for (int i = 1; i < couches.Count; i++) { var invites = _couches[i].invites; SkinWelder.Ajoute(couches[0], couches[i], invites.Contains); }
+        for (int i = 1; i < couches.Count; i++) { var invites = _couches[i].invites; SkinWelder.Ajoute(couches[0], couches[i], invites.Contains, tag => _maitres[tag].g.Up == null); }
         return couches[0];
     }
 

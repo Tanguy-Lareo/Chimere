@@ -52,6 +52,7 @@ public partial class Survie : Node
     Animal _gibier;   // bête visée par l'attaque en cours
     Sauvage _ennemi, _carcasse, _priseCarcasse; float _tBlesse = 99f, _tAppel;
     Animal _tenue;    // proie que la gueule tient
+    Animal _clouee; float _tClouee;   // tuée du pied : la gueule descend la ramasser
 
     readonly (string nom, Color col, ColorRect barre)[] _jauges = new (string, Color, ColorRect)[5];
     const float LargeurJauge = 190f;
@@ -271,6 +272,8 @@ public partial class Survie : Node
             if (_gibier is { Carcasse: <= 0, Absent: <= 0 }) { w.Aim(_gibier.Pos + new Vector3(0, 0.12f, 0)); _j.Vise = _gibier.Pos; }
             return;
         }
+        if (_clouee != null && !front && Ramasse(dt, w)) return;
+        _clouee = null;
         if (front && _priseFixe == null && _priseBete == null && _priseCarcasse == null)
         {
             if (_genre == Genre.Carcasse && _carcasse.Viande > 0) { Repose(); _priseCarcasse = _carcasse; _tPrise = 0; }
@@ -290,6 +293,18 @@ public partial class Survie : Node
         if (_tBroute > 0) w?.Chew(0.4f);
         if (boit) Soif = Mathf.Min(SoifMax, Soif + 24f * dt);
         if (broute) Faim = Mathf.Min(FaimMax, Faim + 6f * dt);
+    }
+
+    /// <summary>Après un coup de patte, la gueule prend la proie sous le pied. Faux : elle y renonce (le joueur repart, ou c'est trop loin).</summary>
+    bool Ramasse(float dt, ProceduralWalker w)
+    {
+        _tClouee -= dt; var a = _clouee;
+        if (w == null || a.Carcasse <= 0 || a.Tenue || _j.VitesseSol > 1f || new Vector2(a.Pos.X - _j.GlobalPosition.X, a.Pos.Z - _j.GlobalPosition.Z).Length() > 0.8f + _j.Longueur) return false;
+        w.Reach(a.Pos, MouthUse.Saisir);
+        if (!w.MouthThere && _tClouee > 0) return true;
+        if (w.Mouth.DistanceTo(a.Pos) > 1f) return false;
+        _m.Faune.Prend(a); _tenue = a; w.Holding = true; _tCible = 0;
+        return false;
     }
 
     /// <summary>La bête se tourne vers sa nourriture, y porte la bouche, la prend et la mâche.</summary>
@@ -391,6 +406,11 @@ public partial class Survie : Node
         _m.Faune.Tue(a, sens.LengthSquared() > 0.01f ? sens.Normalized() : new Vector3(Mathf.Sin(_j.Cap), 0, Mathf.Cos(_j.Cap)));
         // Une mâchoire garde ce qu'elle a mordu ; cornes et griffes projettent.
         if (_j.Bete.Walker.Attack == AttackKind.Morsure && _regime.Contains(a.Aliment)) { _m.Faune.Prend(a); _tenue = a; _j.Bete.Walker.Holding = true; }
+        else if (_j.Bete.Walker.Attack == AttackKind.Patte)
+        {
+            if (_j.Bete.Walker.Ecrase) a.Choc = Vector3.Down * 0.4f;   // clouée au sol, elle ne vole pas
+            if (_regime.Contains(a.Aliment)) { _clouee = a; _tClouee = 1.4f; }
+        }
         _tCible = 0;
     }
 

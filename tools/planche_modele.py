@@ -19,7 +19,7 @@ warnings.simplefilter("ignore")
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = {9: "09-definitif-aigle-gorille-varan-bouquetin.png", 10: "10-definitif-cerf-ours-rhinoceros-sanglier.png",
-       11: "11-definitif-dragon-lion-loup-bison.png", 12: "12-definitif-volants.png", 13: "13-definitif-marins.png", 18: "18-bestiaire-premiers-animaux.png"}
+       11: "11-definitif-dragon-lion-loup-bison.png", 12: "12-definitif-volants.png", 13: "13-definitif-marins.png", 14: "14-marins-2.png", 15: "15-aliens.png", 16: "16-oiseaux-2.png", 18: "18-bestiaire-premiers-animaux.png"}
 HG, HD, BG, BD = (3, 3, 833, 467), (839, 3, 1669, 467), (3, 473, 833, 938), (839, 473, 1669, 938)
 
 # corps, tete : cadres dans l'artwork (px). pose : avance des pieds avG, avD, arG, arD (m), à lire sur l'image.
@@ -57,6 +57,8 @@ ANIMAUX = {
                       trois=(-48, 3, 0.077, 0.517, 1.156), tete_cam=(-48, 3, 0.457, 0.868, 0.411)),
     "poney": dict(art=18, corps=(130, 473, 700, 915), tete=(400, 473, 690, 690), pose=(-0.02, -0.02, 0.10, -0.08), trois=(-50, 1, 0.090, 0.714, 1.567), tete_cam=(-50, 1, 0.690, 1.110, 0.77), regard=-5),
     "dromadaire": dict(art=18, corps=(839, 3, 1669, 467), tete=(1369, 3, 1539, 153), pose=(0.20, -0.10, 0.24, -0.14), trois=(-65, 1, 0.395, 0.978, 2.32), tete_cam=(-65, 1, 1.500, 1.763, 0.75), regard=8),
+    "blinde": dict(art=15, corps=(360, 130, 707, 360), tete=(585, 215, 707, 350), pose=(0, 0, 0.20, -0.30), trois=(-62, 11, 0.04, 0.31, 1.06), tete_cam=(-62, 11, 0.57, 0.36, 0.622)),
+    "veilleur": dict(art=15, corps=(3, 478, 354, 818), tete=(120, 490, 354, 700), pose=(0, 0, 0.10, -0.10), trois=(-50, 10, -0.02, 0.62, 1.66), tete_cam=(-50, 10, 0.60, 0.80, 0.95)),
     "coureur": dict(art=15, corps=(1068, 30, 1416, 410), tete=(1270, 42, 1410, 162), pose=(0, 0, 0.26, -0.36), trois=(-65, 6, 0.05, 0.67, 1.69), tete_cam=(-65, 6, 0.56, 1.19, 0.53)),
     "requin": dict(art=13, corps=(3, 3, 555, 467), tete=(400, 130, 555, 310), trois=(-55, 2, 0.055, 0.327, 1.60), tete_cam=(-55, 2, 0.80, 0.38, 0.612), flotte=1.9),
     "orque": dict(art=13, corps=(560, 3, 1114, 467), tete=(900, 150, 1114, 330), trois=(-55, 2, -0.075, 0.32, 1.72), tete_cam=(-55, 2, 0.60, 0.31, 0.667), flotte=1.75),
@@ -64,6 +66,7 @@ ANIMAUX = {
     "poulpe": dict(art=13, corps=(560, 473, 1115, 937), tete=(700, 495, 930, 685), trois=(-48, 12, -0.060, 0.600, 1.50), tete_cam=(-48, 12, -0.10, 0.955, 0.60), flotte=2.3),
     "corbeau": dict(art=12, corps=(3, 3, 556, 467), tete=(370, 20, 550, 180), trois=(-50, 3, -0.055, 0.262, 0.80), tete_cam=(-50, 3, 0.215, 0.503, 0.276)),
     "faucon": dict(art=12, corps=(1116, 3, 1669, 467), tete=(1440, 195, 1580, 315), vol=(2.75, -2, -16), trois=(-46, -8, -0.01, 0.40, 0.90), tete_cam=(-46, -6, 0.315, 0.322, 0.23)),
+    "casoar": dict(art=16, corps=(3, 473, 556, 938), tete=(320, 473, 440, 640), trois=(-74, 2, 0.075, 0.765, 1.64), tete_cam=(-74, 2, 0.495, 1.240, 0.56), pose=(0, 0, 0.20, -0.10)),
     "serpentaire": dict(art=16, corps=(1117, 3, 1669, 467), tete=(1420, 5, 1580, 105), trois=(-72, 2, -0.085, 0.665, 1.40), tete_cam=(-72, 2, 0.225, 1.185, 0.300), pose=(0, 0, 0.12, -0.15), plie=1),
     "effraie": dict(art=12, corps=(562, 3, 1111, 467), tete=(840, 20, 1010, 170), trois=(-50, 3, -0.022, 0.278, 0.761), tete_cam=(-50, 3, 0.115, 0.503, 0.246), regard=-12),
     "vautour": dict(art=12, corps=(3, 473, 556, 938), tete=(300, 480, 490, 650), trois=(-50, 3, -0.066, 0.360, 1.012), tete_cam=(-50, 3, 0.185, 0.663, 0.37)),

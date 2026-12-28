@@ -29,6 +29,9 @@ public partial class PartDef : Resource
     /// <summary>Corne, bois ou œil de plus d'un animal : son point de pose sur la tête de cet animal (repère de la tête). Ailleurs, on le pose où l'on veut.</summary>
     [Export] public Vector3 Siege { get; set; }
 
+    /// <summary>L'animal d'origine a six pattes : il porte cette patte (ou ce pied) au milieu aussi.</summary>
+    [Export] public bool AuMilieu { get; set; }
+
     /// <summary>Membre qui nage au lieu de marcher : jamais posé au sol, sans extrémité.</summary>
     public bool Nageoire => Category == "nageoire";
 

@@ -66,6 +66,7 @@ public partial class ProceduralWalker : Node
         public float Ahead, Toe, Slope; // avance du pied sur sa place (pattes), longueur d'orteil, pente du sol dessous
         public Spring Roll, Tilt;       // déroulé du pied, et inclinaison selon le sol
         public float Under;            // hauteur du sol sous le pied levé (monde)
+        public float Serre;            // doigts refermés en l'air (échassiers), de 0 à 1
         public float Stretch;          // ce qui manque à la patte tendue pour atteindre son appui (m)
     }
 
@@ -132,7 +133,7 @@ public partial class ProceduralWalker : Node
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
         SetupLife();
-        PrepareTentacules(); PrepareFile();
+        PrepareTentacules(); PrepareAntennes(); PrepareFile();
     }
 
     /// <summary>
@@ -286,7 +287,7 @@ public partial class ProceduralWalker : Node
         _dt = 0;
         foreach (var f in _feet) SolveLeg(f.Leg, f.HomeLocal);
         SolveArms(0f, 0f);
-        PoseTentacules(); PoseFileRepos();
+        PoseTentacules(); PoseAntennes(); PoseFileRepos();
         _c.Living.Commit();
     }
 
@@ -298,6 +299,7 @@ public partial class ProceduralWalker : Node
         _reachAt = t * _reachAt;
         _capVu += Mathf.Atan2(t.Basis.Z.X, t.Basis.Z.Z); if (_file.Length > 0) System.Array.Fill(_fileSol, float.NaN);
         if (_strikeAt is { } s) _strikeAt = t * s;
+        foreach (var b in _guets) for (int i = 0; i < b.D.Length; i++) { b.D[i] = t.Basis * b.D[i]; b.V[i] = t.Basis * b.V[i]; }
         foreach (var b in _brins) { b.Appui = t * b.Appui; b.De = t * b.De; b.A = t * b.A; b.Avant = t * b.Avant; b.Allure = t.Basis * b.Allure; for (int i = 0; i < b.D.Length; i++) { b.D[i] = t.Basis * b.D[i]; b.V[i] = t.Basis * b.V[i]; } }
     }
 
@@ -331,9 +333,11 @@ public partial class ProceduralWalker : Node
         FinishHead(dt);
         var inv = xf.AffineInverse();
         foreach (var f in _feet) SolveLeg(f.Leg, inv * f.Pos, FootPitch(f, dt), f.Toe, f.Tilt.Step(f.Stepping && f.T < 0.6f ? 0f : f.Slope, 30f, dt));
+        Doigts(dt);
         SolveArms(speed, dt);
         UpdateSecondary(dt, speed);
         UpdateTentacules(xf, dt, speed);
+        UpdateAntennes(xf, dt);
         _c.Living.Commit();
         _c.UpdateJoints();
     }
@@ -379,6 +383,7 @@ public partial class ProceduralWalker : Node
         foreach (var f in _feet)
         {
             var home = xf * f.HomeLocal;
+            if (PoserPatte(f, xf)) continue;
             if (f.Stepping)
             {
                 f.T += dt / f.Duration;
@@ -389,7 +394,7 @@ public partial class ProceduralWalker : Node
                 float e = t * t * (3 - 2 * t);
                 var p = f.From.Lerp(f.To, e);
                 // Le pied monte vite puis redescend en s'allongeant ; plus haut quand l'allure s'anime.
-                p.Y += Mathf.Pow(Mathf.Sin(Mathf.Pow(t, 0.85f) * Mathf.Pi), 1.4f) * Mathf.Clamp((0.09f + 0.08f * trot + 0.04f * run) * leg * (_elong > 1.6f ? 0.8f : 1f), 0.03f, 0.3f);
+                p.Y += Mathf.Pow(Mathf.Sin(Mathf.Pow(t, 0.85f) * Mathf.Pi), 1.4f) * Mathf.Clamp((0.09f + 0.08f * trot + 0.04f * run + LeverHaut(run)) * leg * (_elong > 1.6f ? 0.8f : 1f), 0.03f, 0.3f);
                 f.Under = Ground(p, xf.Origin.Y).Y;
                 if (_six) f.Under = Mathf.Max(f.Under, Ground(p + f.HomeVel * 0.03f, xf.Origin.Y).Y);   // levers plus brefs : le pied voit venir la marche
                 p.Y = Mathf.Max(p.Y, f.Under);   // passe par-dessus une marche ou une bosse

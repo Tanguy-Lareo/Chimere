@@ -72,6 +72,7 @@ public static partial class CreatureAssembler
 
         RememberRest(c);
         PlaceDetails(c, bp);
+        Eveille(c);
         Ailes.Plie(c);
         Degage(c, bp);
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
@@ -592,7 +593,7 @@ public static partial class CreatureAssembler
             var inst = Place(c, def, scale, anchor, slot);
             if (slot == Slots.Dos)
             {
-                BendBack(c, anchor, inst);
+                if (def.Category != "carapace") BendBack(c, anchor, inst);   // ses tuiles se replantent une à une (Carapace)
                 Ailes.Declare(c, def, inst);
                 if (c.Wings.Count > 0) inst.Scale *= MatchWings(def, bp.Def(Slots.Corps));
             }
@@ -789,7 +790,7 @@ public static partial class CreatureAssembler
         string slot = Slots.FootOf(legSlot);
         var def = bp.Def(slot);
         bool souple = bp.Def(legSlot).Tentacule, nageoire = bp.Def(legSlot).Nageoire, has = !souple && !nageoire && def != null && def.Accepts(slot) && def.Model != null;   // ni nageoire ni bras souple n'a de pied
-        bool grounded = bp.IsGrounded(legSlot);
+        bool grounded = bp.IsGrounded(legSlot) && !Pend(bp, legSlot);
         float scale = bp.ScaleOf(slot);
         var info = new AnchorInfo { Slot = slot, Occupied = has };
         foreach (var (leg, left) in new[] { (legL, true), (legR, false) })

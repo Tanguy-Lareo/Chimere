@@ -1,0 +1,104 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Chimere.Core;
+
+namespace Chimere.Creatures;
+
+/// <summary>
+/// Ce qui guette et ce qui s'ouvre. Les antennes sont des bras souples (mêmes brins, mêmes ressorts que les tentacules) plantés sur une
+/// pièce posée : elles gardent leur pose modelée, l'air les couche, elles ondulent, se dressent à la menace et fouettent la proie.
+/// Les volets (collerette, portes d'une gueule) s'ouvrent à la menace, à l'attaque, et pour manger. Rien ici ne suppose un veilleur.
+/// </summary>
+public partial class ProceduralWalker
+{
+    readonly List<Brin> _guets = new();
+    Spring _ouvre, _porte, _dresse;
+    float _menace;
+    Vector3 _curieux; float _tCurieux;
+
+    /// <summary>La bête menace : ce qui peut s'ouvrir ou se dresser le fait, un moment.</summary>
+    public void Menace(float secondes = 2.4f) => _menace = Mathf.Max(_menace, secondes);
+
+    /// <summary>Ouverture de la collerette, de 0 (plaquée) à 1.</summary>
+    public float Ouverture => _ouvre.X;
+
+    /// <summary>Une « corne » faite de bras souples ou de volets n'est pas une arme : la bête ne charge pas tête baissée avec.</summary>
+    static bool Inerte(Node3D piece) => piece.FindChild("Bras1", true, false) != null || piece.FindChild("Volet1", true, false) != null;
+
+    void PrepareAntennes()
+    {
+        _guets.Clear(); _ouvre = _porte = _dresse = default; _menace = 0; int k = 0;
+        foreach (var t in _c.Antennes)
+        {
+            var b = new Brin { T = t, Long = new float[t.N], U = new float[t.N], D = new Vector3[t.N], V = new Vector3[t.N], Phase = Mathf.PosMod(k++ * 0.382f, 1f), Sens = t.Membre.Left ? 1f : -1f };
+            for (int i = 0; i < t.N; i++) { b.Long[i] = t.Pas[i].Length() * t.Membre.Scale; b.U[i] = b.L + b.Long[i] * 0.5f; b.L += b.Long[i]; }
+            for (int i = 0; i < t.N; i++) b.U[i] /= b.L;
+            _guets.Add(b);
+        }
+    }
+
+    /// <summary>Pose figée : antennes telles que modelées, volets clos.</summary>
+    void PoseAntennes()
+    {
+        foreach (var b in _guets) { foreach (var o in b.T.Os) o.Basis = Basis.Identity; System.Array.Clear(b.D); }
+        foreach (var v in _c.Volets) v.Node.Basis = v.Repos;
+    }
+
+    void UpdateAntennes(Transform3D xf, float dt)
+    {
+        if (_guets.Count == 0 && _c.Volets.Count == 0) return;
+        _menace = Mathf.Max(0, _menace - dt);
+        bool frappe = Striking && _strikeT < Impact + 0.22f, garde = _menace > 0;
+        _ouvre.Step(frappe || garde ? 1f : 0f, frappe ? 24f : garde ? 11f : 3.2f, dt);
+        _porte.Step(frappe || _reachHold > 0 ? 1f : garde ? 0.62f : Mathf.Clamp(_jaw.X / 0.35f, 0f, 0.8f), frappe ? 26f : 12f, dt);
+        _dresse.Step(garde && !frappe ? 1f : 0f, 8f, dt);
+        // Grande ouverte, la collerette tremble ; au repos, elle suit le souffle.
+        float tremble = 0.035f * _ouvre.X * Mathf.Sin(_time * 34f), souffle = 0.02f * (1f + Mathf.Sin(_breath));
+        for (int i = 0; i < _c.Volets.Count; i++)
+        {
+            var v = _c.Volets[i]; float o = v.Porte ? _porte.X : _ouvre.X + souffle * (1 - _ouvre.X) + tremble * (i % 2 == 0 ? 1 : -1);
+            v.Node.Basis = new Basis(v.Axe, v.Angle * Mathf.Clamp(o, 0f, 1.08f)) * v.Repos;
+        }
+        if (_guets.Count == 0) return;
+
+        var inv = xf.AffineInverse(); var tourne = xf.Basis.Orthonormalized(); var detourne = tourne.Inverse();
+        // De temps en temps, toutes se tournent vers un même point : quelque chose a bougé.
+        _tCurieux -= dt; if (_tCurieux <= 0) { _tCurieux = _rng.RandfRange(2.2f, 6.5f); _curieux = _rng.Randf() < 0.35f ? Vector3.Zero : new Vector3(_rng.RandfRange(-1f, 1f), _rng.RandfRange(-0.1f, 0.5f), _rng.RandfRange(0.1f, 1f)).Normalized(); }
+        var vent = (detourne * -Velocity * 0.055f).LimitLength(0.42f);
+        float elan = Striking ? Mathf.SmoothStep(0f, 0.12f, _strikeT) * (1 - Mathf.SmoothStep(Windup, Windup + 0.06f, _strikeT)) : 0f;
+        float fouet = Striking ? Mathf.SmoothStep(Windup, Impact, _strikeT) * (1 - Mathf.SmoothStep(Impact + 0.10f, StrikeEnd, _strikeT)) : 0f;
+        bool mange = _reachHold > 0 && !Striking; var bouche = MouthPoint();
+        var proie = Striking ? _strikeAt is { } w0 ? inv * w0 : bouche + new Vector3(0, 0, 0.5f) : mange ? inv * _reachAt : bouche;
+
+        foreach (var b in _guets)
+        {
+            var racine = PartValidator.RelativeTransform(b.T.Membre.Root, _c); var p = racine * b.T.Os[0].Position; int n = b.T.N;
+            var axe = Dir(proie - p, Vector3.Back); var loin = Dir(new Vector3(p.X, 0, 0) + Vector3.Up * 0.02f, Vector3.Up);
+            // Sol : seulement s'il est à portée du bras.
+            float? bas = p.Y < b.L + 0.05f && !Swimming && !Airborne ? Ground(xf * p, xf.Origin.Y).Y - xf.Origin.Y : null;
+            float t0 = _time * 1.1f + b.Phase * 6.28f, tend = mange ? 0.55f * Mathf.Clamp(1.4f - (proie - p).Length() / b.L, 0, 1) : 0f;
+            var avant = Quaternion.Identity; var miroir = racine.Basis.Inverse();
+            for (int i = 0; i < n; i++)
+            {
+                float u = b.U[i];
+                var repos = (racine.Basis * b.T.Pas[i]).Normalized(); var cote = Dir(repos.Cross(Vector3.Up), Vector3.Right); var dessus = cote.Cross(repos);
+                var veut = repos + (cote * 0.20f * Mathf.Sin(t0 - 2.6f * u) + dessus * 0.16f * Mathf.Sin(t0 * 0.73f - 2.2f * u + 1f)) * (0.2f + u) + vent * (0.3f + u) + _curieux * 0.24f * u * _calme;
+                if (_dresse.X > 0.01f)   // menace : dressées en éventail, bourgeons vers l'avant, elles vibrent
+                    veut = veut.Lerp(Vector3.Up * (1.05f - 0.75f * u) + loin * (0.75f - 0.5f * u) + Vector3.Back * (1.35f * u * u) + cote * 0.10f * u * Mathf.Sin(_time * 27f + b.Phase * 6.28f), 0.85f * _dresse.X);
+                if (elan > 0.01f) veut = veut.Lerp(Vector3.Forward * 0.8f + Vector3.Up * 0.7f + loin * 0.5f, 0.8f * elan);
+                if (fouet > 0.01f) veut = veut.Lerp(axe * (0.6f + 0.6f * u) + loin * (0.7f - 0.9f * u) + Vector3.Up * (0.35f - 0.5f * u), 0.92f * fouet);
+                if (tend > 0.01f) veut = veut.Lerp(axe + loin * (0.8f - 1.1f * u), tend);
+                veut = Dir(veut, repos);
+                Suit(b, i, tourne * veut, Mathf.Lerp(Mathf.Lerp(17f, 7.5f, u), Mathf.Lerp(42f, 24f, u), Mathf.Max(fouet, elan)), dt);
+                var d = detourne * b.D[i]; var q = p + d * b.Long[i]; float r = b.T.Rayon[i + 1] * b.T.Membre.Scale;
+                if (bas is { } y && q.Y < y + r)
+                {
+                    float dy = Mathf.Clamp((y + r - p.Y) / b.Long[i], -1, 1);
+                    d = Dir(new Vector3(d.X, 0, d.Z), Vector3.Back) * Mathf.Sqrt(1 - dy * dy) + Vector3.Up * dy; q = p + d * b.Long[i];
+                }
+                Plie(b, i, miroir, d, ref avant); p = q;
+            }
+        }
+    }
+}

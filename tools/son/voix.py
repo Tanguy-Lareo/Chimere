@@ -1,5 +1,5 @@
 """
-Les voix du bestiaire : vingt-cinq familles, cinq cris (appel, menace, douleur, mort, réponse), à la taille naturelle
+Les voix du bestiaire : vingt-six familles, cinq cris (appel, menace, douleur, mort, réponse), à la taille naturelle
 de l'animal. Le jeu les transpose selon le poids de la bête et les greffe l'une sur l'autre quand elle est mêlée.
 
 Repères acoustiques (ordres de grandeur connus) : lion 40-250 Hz, formants serrés ; loup, hurlement 150-780 Hz presque
@@ -587,6 +587,42 @@ def jet(b, d=.7, force=1.):
     return suite((0, passe(x, None, 2600, 1)), (.05, bulles(b.r, d * .8, 220, 1100, 22), .10))
 
 
+def plaques(b, dts, f=215., poids=1., gains=None):
+    """Des tuiles de pierre qui retombent l'une sur l'autre : un choc mat, une résonance d'os épais, jamais deux fois la même tuile."""
+    m, t, n = [], 0., int(.26 * SR)
+    for i, dt in enumerate(dts):
+        h = b.u(.80, 1.26)
+        x = modes(b.r, n, [f * h, f * 1.62 * h, f * 2.71 * h, f * 4.9 * h, f * 8.3 * h], [.050, .034, .020, .010, .005], [1, .8, .6, .42, .28], desaccord=.05)
+        x += .80 * passe(blanc(b.r, n), 300, 5200) * expo(n, .0050) + .30 * passe(blanc(b.r, n), 900, 5200) * expo(n, .030) * poids
+        m.append((t, x / np.abs(x).max(), b.u(.6, 1) * (gains(i / max(1, len(dts) - 1)) if gains else 1)))
+        t += dt * b.u(.84, 1.16)
+    return suite(*m)
+
+
+def blinde(b, cri):
+    # Une masse creuse sous des tuiles : la voix vient de très bas, presque un éboulement ; ce sont les plaques qui parlent au-dessus.
+    def fond(d, f0, **k):
+        q = dict(amp=((0, 0), (.25, .8), (.6, 1), (1, 0)), oq=.42, rug=.55, frug=13, sub=.55, chaos=.16, souffle=.30, tilt=1500, ouv=((0, .05), (.5, .35), (1, .05)), pousse=2.)
+        x = b(d, f0, **{**q, **k})
+        x = x + .5 * passe(x, 90, 420)
+        return x / np.abs(x).max()
+    if cri == "appel":
+        d = b.u(1.5, 1.9)
+        onde = plaques(b, np.geomspace(.16, .055, int(b.r.integers(9, 13))), 190, gains=lambda t: .45 + .55 * np.sin(np.pi * min(1, t * 1.1)))
+        return suite((0, fond(d, [(0, 27), (.35, 43), (.7, 39), (1, 23)]), .75), (d * .72, onde, .95), (d * .72 + len(onde) / SR + .10, plaques(b, (.3,), 120, 1.6), 1.), (d * .85, fond(.9, [(0, 31), (1, 21)]), .4))
+    if cri == "menace":
+        # La carapace se dresse : un frisson de tuiles qui court de la nuque à la queue, puis claque.
+        n = int(b.r.integers(13, 18))
+        r = plaques(b, np.geomspace(.105, .040, n), 235, gains=lambda t: .35 + .65 * t)
+        return suite((0, fond(len(r) / SR + .35, [(0, 29), (.6, 41), (1, 34)], rug=.8, chaos=.24), .5), (.10, r, 1.), (.10 + len(r) / SR - .16, plaques(b, (.05, .3), 135, 1.5), 1.))
+    if cri == "douleur":
+        return suite((0, plaques(b, (.028, .05, .2), 170, 1.5), .85), (.02, b(.55, [(0, 74), (.22, 128), (.6, 92), (1, 44)], amp=TOMBE, rug=.6, frug=36, sub=.55, chaos=.42, souffle=.45, oq=.45, pousse=2., ouv=((0, .3), (.25, .9), (1, .1))), 1.))
+    if cri == "mort":
+        # Les tuiles retombent une à une, de plus en plus tard.
+        return suite((0, fond(1.9, [(0, 78), (.25, 56), (.7, 32), (1, 17)], amp=MEURT, chaos=.32), .7), (.45, plaques(b, np.geomspace(.07, .46, 8), 175, 1.2, gains=lambda t: 1 - .55 * t), 1.))
+    return suite((0, fond(.5, [(0, 32), (.4, 49), (1, 27)], amp=ARC), .8), (.34, plaques(b, (.09, .13, .1)[:int(b.r.integers(2, 4))], 225), .8))
+
+
 def poulpe(b, cri):
     # Pas de poumon, pas de gorge : un sac de muscle, un siphon, un bec. On entend de l'eau forcée, de la peau, et de la corne.
     def bec(k, dt, f=880):
@@ -615,9 +651,9 @@ FAMILLES = dict(
     lion=(lion, 40, {}), ours=(ours, 36, {}), loup=(loup, 23, {}), cerf=(cerf, 52, {}), bison=(bison, 58, {}), bouquetin=(bouquetin, 24, {}), poney=(poney, 46, {}),
     dromadaire=(dromadaire, 54, {}), sanglier=(sanglier, 34, {}), rhinoceros=(rhinoceros, 66, {}), gorille=(gorille, 25, {}), chimpanze=(chimpanze, 18, {}),
     crocodile=(crocodile, 48, {}), varan=(varan, 24, {}), dragon=(dragon, 74, {}), aigle=(aigle, 10, {}), corbeau=(corbeau, 13, {}), vautour=(vautour, 16, {}),
-    effraie=(effraie, 10, {}), roussette=(roussette, 7, {}), orque=(orque, 20, {}), abysse=(abysse, 70, {}), phoque=(phoque, 30, {}), coureur=(coureur, 30, {}), poulpe=(poulpe, 30, {}),
+    effraie=(effraie, 10, {}), roussette=(roussette, 7, {}), orque=(orque, 20, {}), abysse=(abysse, 70, {}), phoque=(phoque, 30, {}), coureur=(coureur, 30, {}), blinde=(blinde, 82, {}), poulpe=(poulpe, 30, {}),
 )
-GRAVES = {"lion", "ours", "bison", "rhinoceros", "gorille", "crocodile", "abysse", "dragon", "dromadaire", "phoque", "sanglier", "loup", "cerf", "chimpanze", "bouquetin", "corbeau"}      # rien d'utile au-dessus de 11 kHz
+GRAVES = {"blinde", "lion", "ours", "bison", "rhinoceros", "gorille", "crocodile", "abysse", "dragon", "dromadaire", "phoque", "sanglier", "loup", "cerf", "chimpanze", "bouquetin", "corbeau"}      # rien d'utile au-dessus de 11 kHz
 LARGE_BANDE = {"aigle", "effraie", "roussette", "orque", "vautour", "varan", "coureur"}
 
 

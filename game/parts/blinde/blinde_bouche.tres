@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/blinde/blinde_bouche.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "blinde_bouche"
+DisplayName = "Mâchoire du blindé"
+Animal = "blinde"
+Type = 3
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("bouche")
+MinScale = 0.5
+MaxScale = 2.0
+Weight = 3.0
+Stats = {"resistance": 0.5}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray("proie", "charogne")
+Posture = 0

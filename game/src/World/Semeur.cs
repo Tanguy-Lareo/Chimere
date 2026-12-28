@@ -173,7 +173,7 @@ public class Champs
             Mer[k] = pl.Mer(d); Sentier[k] = pl.Sentier(d); Alt[k] = P[k].Length() - pl.Rayon;
             var u = P[Mathf.Min(i + 1, L - 1) * L + j] - P[Mathf.Max(i - 1, 0) * L + j]; var v = P[i * L + Mathf.Min(j + 1, L - 1)] - P[i * L + Mathf.Max(j - 1, 0)];
             var n = u.Cross(v).Normalized(); if (n.Dot(d) < 0) n = -n;
-            N[k] = n; Aplomb[k] = n.Dot(d);
+            N[k] = n; Aplomb[k] = n.Dot(d); Alt[k] = pl.Merveilles.Vue(d, Alt[k]);
         }
     }
     public ReadOnlySpan<float> Poids(int k) => W.AsSpan(k * Biomes.Nb, Biomes.Nb);
@@ -183,7 +183,7 @@ public class Champs
 public partial class Semeur
 {
     readonly Planete _p; readonly Catalogue _c; readonly int _f, _a, _b;
-    Random _r; Champs _ch; Semences _s;
+    Random _r; Champs _ch; Semences _s; bool _merveille;
 
     Semeur(Planete p, Catalogue c, int f, int a, int b) { _p = p; _c = c; _f = f; _a = a; _b = b; }
 
@@ -208,6 +208,7 @@ public partial class Semeur
     bool Libre(Vector3 p, float r)
     {
         if (_dangers && _p.Danger(p.Normalized()) < 1.2f + r * 0.35f) return false;
+        if (_merveille) { if (!_p.Merveilles.Libre(p, r)) return false; p = Sol(p.Normalized()); }
         foreach (var (q, s) in _s.Occupe) if (q.DistanceSquaredTo(p) < (r + s) * (r + s)) return false;
         return true;
     }
@@ -231,7 +232,8 @@ public partial class Semeur
         _s = new Semences { Centre = _p.Centre(_f, _a, _b) * _p.Rayon };
         _dangers = _p.Danger(_p.Centre(_f, _a, _b), 60f);
         // Les lieux et le point de départ restent dégagés.
-        foreach (var l in _p.Lieux) if (l.Dir.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 75f + l.Emprise) _s.Occupe.Add((l.Dir * (_p.Rayon + l.Altitude), l.Emprise));
+        _merveille = _p.Merveilles.Pres(_s.Centre / _p.Rayon, 50f);
+        foreach (var l in _p.Lieux) if (l.Merveille == null && l.Dir.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 75f + l.Emprise) _s.Occupe.Add((l.Dir * (_p.Rayon + l.Altitude), l.Emprise));
         if (_p.Depart.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 80f) _s.Occupe.Add((_p.Sol(_p.Depart), 3.4f));
         return _s;
     }
@@ -278,13 +280,14 @@ public partial class Semeur
     }
 
     /// <summary>Grand relief isolé, s'il y a de la place et du plat.</summary>
+    // Sur une pente raide, le relief laisserait derrière lui un creux d’où une bête ne sort plus : terrain presque plat seulement.
     void Relief(float chance, int[] m, Func<int, bool> ici, float enfonce)
     {
         if (A(0, 1) > chance) return;
         for (int e = 0; e < 5; e++)
         {
             var d = Point(out int k); int q = Un(m); float r = _c.Tous[q].RayonTronc;
-            if (!ici(k) || _ch.Sentier[k] < r * 1.6f + 2f || _ch.Aplomb[k] < 0.80f || !Libre(Sol(d), r * 1.3f)) continue;
+            if (!ici(k) || _ch.Sentier[k] < r * 1.6f + 2f || _ch.Aplomb[k] < 0.92f || !Libre(Sol(d), r * 1.3f)) continue;
             var o = Assise(d, r * 0.9f) - d * enfonce; var t = new Transform3D(Tourne(d, A(0, Mathf.Tau)), o);
             _s.Ajoute(q, t, Colors.White); _s.Obstacles.Add((q, t)); _s.Occupe.Add((o, r * 1.25f));
             return;
@@ -363,7 +366,7 @@ public partial class Semeur
         {
             var d = Point(out int k); var w = _ch.Poids(k);
             if (A(0, 1) > w[1] * 0.9f + w[4] * 0.35f + w[8] * 0.4f + w[3] * 0.12f + w[6] * 0.12f + w[(int)Zone.Soufre] * 0.4f + w[(int)Zone.Foudre] * 0.3f + w[(int)Zone.Cristal] * 0.2f) continue;
-            float h = Mathf.Lerp(A(6, 11), A(7, 13), w[1]); _s.Brumes.Add((d * (_p.Rayon + Mathf.Max(_ch.Alt[k], 0) + h * 0.28f), A(38, 68), h));
+            float h = Mathf.Lerp(A(6, 11), A(7, 13), w[1]); _s.Brumes.Add((d * (_p.Rayon + Mathf.Max(_merveille ? _p.Altitude(d) : _ch.Alt[k], 0) + h * 0.28f), A(38, 68), h));
         }
         if (_s.Lianes.V.Count == 0) _s.Lianes = null;
         return _s;
@@ -460,8 +463,9 @@ public partial class Semeur
             var p = d * _p.Rayon;
             float amas = Bruit.Perlin(p / 7f, 301) * 0.5f + 0.5f, large = Bruit.Fbm(p / 26f, 2, 303) * 0.5f + 0.5f, dens, s;
             float piste = type == 3 ? 1f : Bruit.Lisse(1.2f, 2.6f, _ch.Sentier[k]);
-            h = _p.Altitude(d);
-            float greve = Bruit.Lisse(1.0f, 1.9f, h + 1.6f * Bruit.Lisse(0.04f, 0f, _ch.Mer[k])) * Bruit.Lisse(34f, 26f, h);
+            h = _p.Altitude(d); if (_merveille && !_p.Merveilles.Herbe(d, h)) continue;
+            float vue = _merveille ? _p.Merveilles.Vue(d, h) : h;
+            float greve = Bruit.Lisse(1.0f, 1.9f, h + 1.6f * Bruit.Lisse(0.04f, 0f, _ch.Mer[k])) * Bruit.Lisse(34f, 26f, vue);
             if (type == 3) { dens = Bruit.Lisse(-0.8f, -0.25f, h) * Bruit.Lisse(0.42f, 0.1f, h) * (w[1] + w[0] * 0.8f + w[3] * 0.8f + w[4] * 0.45f) * Bruit.Lisse(0.42f, 0.66f, amas) * 1.3f; s = Mathf.Lerp(0.6f, 1.15f, s0); }
             else if (h < 0.1f) continue;
             else if (type == 2) { dens = dense * Bruit.Lisse(0.55f, 0.8f, amas) * greve * piste; s = Mathf.Lerp(0.55f, 1.15f, s0); }

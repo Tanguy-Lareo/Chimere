@@ -1734,7 +1734,7 @@ public static partial class Mysteres
         // Colonnes tombées, moignons devant l'ouverture.
         for (int i = 0; i < 7; i++)
         {
-            float a = Mathf.Pi / 2 + (i - 3) * 0.42f + rng.R(-0.1f, 0.1f), d = rng.R(9.5f, 14f); if (i == 3) continue; var p = Rond(a, d);
+            float a = Mathf.Pi / 2 + (i - 3) * 0.42f + rng.R(-0.1f, 0.1f), d = rng.R(9.5f, 14f); if (i == 3) continue; var p = Rond(a, i % 2 == 0 ? d : Mathf.Min(d, 12.3f));   // couchée, elle reste dans l’emprise
             if (i % 2 == 0) { Colonne(m.Solide, rng, p, c, rng.R(0.6f, 2.4f), col, false); continue; }
             var f = new Facettes(); Colonne(f, rng, Vector3.Zero, c, rng.R(2.5f, 4.5f), col, true, 0); m.Solide.Ajoute(f, new Transform3D(new Basis(Vector3.Up, rng.R(0, 6)) * new Basis(Vector3.Right, 1.5f), p + V(0, 0.4f, 0)));
         }
