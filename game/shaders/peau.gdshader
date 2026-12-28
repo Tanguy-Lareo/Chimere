@@ -15,6 +15,8 @@ uniform float pattern_scale = 9.0;
 uniform float rough = 0.9;
 uniform float highlight = 0.0; // sélection dans le builder
 uniform float filet = 0.0021;  // demi-largeur (m) des traits clairs posés sur les arêtes du cuir et des écailles
+uniform float herisse = 0.0;   // menace : pelage et tuiles se dressent, de 0 à 1
+uniform float echine = 0.5;    // hauteur du dos au repos (m)
 uniform float naturel = 0.0;   // 1 : les pièces « Robe » et « Poil » gardent les couleurs de leur modèle ; 0 : la teinte les recouvre
 
 // Articulations (monde) : xyz = centre, w = rayon. L'éclairage y est fondu pour masquer les raccords.
@@ -59,6 +61,11 @@ vec2 voronoi(vec3 p) {
 void vertex() {
 	// Peau articulée : la place et l'orientation au repos sont gardées à part, le motif ne glisse pas quand elle plie.
 	bool vivante = CUSTOM1.w > 0.5;
+	if (herisse > 0.0 && CUSTOM1.w > 2.5 && UV2.y < 0.5) {
+		// La mèche s'écarte du corps par la pointe, sur l'échine et le cou ; le ventre reste lisse. Un frisson la parcourt.
+		vec3 q = CUSTOM0.xyz; float haut = smoothstep(echine - 0.22, echine + 0.02, q.y);
+		VERTEX += normalize(vec3(q.x * 1.6, max(q.y - echine, 0.0) + 0.12, 0.0)) * UV2.x * haut * herisse * (1.0 + 0.10 * sin(TIME * 38.0 + q.z * 17.0 + q.x * 9.0));
+	}
 	lpos = vivante ? CUSTOM0.xyz : VERTEX;
 	fpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	lnrm = vivante ? CUSTOM1.xyz : NORMAL;

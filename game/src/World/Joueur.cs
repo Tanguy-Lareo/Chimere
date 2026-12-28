@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 using Chimere.Core;
 using Chimere.Creatures;
@@ -54,6 +55,11 @@ public partial class Joueur : CharacterBody3D
     /// <summary>Elle vient de crever la surface d'un bond.</summary>
     public event System.Action Bond;
     float _bond;
+    /// <summary>Un corps creux et gras (« flotte ») repose sur l'eau au lieu d'y tremper jusqu'au dos : il s'y tient sans se fatiguer.</summary>
+    public bool Flotte { get; private set; }
+    /// <summary>Hauteur de la bête sous la ligne d'eau quand elle nage en surface (m).</summary>
+    public float Flottaison { get; private set; } = 0.77f;
+
     /// <summary>En vol : ailes déployées. <see cref="Aisance"/> dit si elle s'élève (1 et plus) ou plane seulement (0,5 à 1).</summary>
     public bool EnVol { get; private set; }
     public float Aisance { get; private set; }
@@ -99,6 +105,12 @@ public partial class Joueur : CharacterBody3D
             HauteurCorps = Mathf.Max(Bete.StandHeight, 0.2f); Longueur = Mathf.Max(Bete.BodyLength, 0.6f); Largeur = Mathf.Max(Bete.BodyWidth, 0.25f);
             float vif = Trait("Véloce") ? 1.1f : 1f; Course = Bete.RunSpeed * vif; Marche = Bete.WalkSpeed * vif; VitNage = Bete.SwimSpeed; Saut = Bete.JumpHeight; Portee = Bete.Reach; Sommet = Bete.TopHeight;
             Aquatique = Bete.Aquatique; _grimpe = Bete.Stats.Has("grimpe"); Aisance = Bete.Wings.Count > 0 ? Bete.Stats.Aisance : 0f;
+            Flotte = Bete.Stats.Has("flotte") && !Aquatique; Flottaison = HauteurCorps * 0.86f;
+            if (Flotte && Bete.Parts.TryGetValue(Slots.Corps, out var tronc))
+            {
+                var b = SeamFuser.OwnMeshes(tronc).Select(m => PartValidator.RelativeTransform(m, Bete) * m.GetAabb()).Aggregate((x, y) => x.Merge(y));
+                Flottaison = Mathf.Clamp(b.Position.Y + 0.44f * b.Size.Y, 0.1f, Flottaison);
+            }
             Bete.Walker.GroundProbe = p => SolSous(p);
             _visuel = Bete;
         }
@@ -129,7 +141,7 @@ public partial class Joueur : CharacterBody3D
     /// <param name="dedans">Vrai : sur l'étage de p.Y, qui peut être celui d'une galerie ; faux : toujours dehors.</param>
     public void Place(Vector3 p, float cap, bool dedans = false)
     {
-        p.Y = Mathf.Max(dedans ? _ile.HeightAt(p.X, p.Z, p.Y) : _ile.HeightAt(p.X, p.Z), -HauteurCorps * 0.85f) + 0.05f;
+        p.Y = Mathf.Max(dedans ? _ile.HeightAt(p.X, p.Z, p.Y) : _ile.HeightAt(p.X, p.Z), -Flottaison) + 0.05f;
         GlobalPosition = p; _posAvant = _posApres = _temoin = p; _surPlace = _degage = 0;
         EnVol = Plonge = false; _monte = _bond = 0; _roulis = _tangue = 0; _cap = _capAffiche = cap; Velocity = Vector3.Zero; _vitesse = 0;
         _visuel.GlobalTransform = new Transform3D(new Basis(Vector3.Up, cap), p);
@@ -167,8 +179,8 @@ public partial class Joueur : CharacterBody3D
         var vel = Velocity;
         float sol = _ile.HeightAt(pos.X, pos.Z, pos.Y);
         ProfondeurEau = Mathf.Max(0, _ile.Eau(pos.X, pos.Z) - sol);
-        float seuil = HauteurCorps * (Nage ? 0.52f : 0.62f);
-        bool dansEau = ProfondeurEau > seuil && pos.Y < -HauteurCorps * 0.4f;
+        float seuil = Flotte ? Flottaison * (Nage ? 1f : 1.15f) : HauteurCorps * (Nage ? 0.52f : 0.62f);
+        bool dansEau = ProfondeurEau > seuil && pos.Y < -Flottaison * 0.465f;
         _bond -= dt; if (_bond > 0) dansEau = false;
         if (dansEau != Nage) { Nage = dansEau; if (!Nage) Plonge = false; else if (Aquatique && vel.Y < -2f) Plonge = true; }
         if (Nage && !Plonge && Actif && Pique && ProfondeurEau > HauteurCorps * 1.2f + 0.5f) Plonge = true;
@@ -201,7 +213,7 @@ public partial class Joueur : CharacterBody3D
         var avant = new Vector3(Mathf.Sin(_cap), 0, Mathf.Cos(_cap));
 
         if (force <= 0.05f && !tourne) _virage = 0;
-        float cible, vMax = Mathf.Clamp(Course * 1.55f, 9f, 17f);
+        float cible, vMax = Mathf.Clamp(Course * 1.55f, Flotte ? 7f : 9f, 17f);   // un corps creux et gras vole lentement
         if (EnVol)
         {
             // Jamais à l'arrêt : sans élan, plus de portance. Le piqué accélère.
@@ -236,7 +248,9 @@ public partial class Joueur : CharacterBody3D
                 float manque = new Vector2(v.X - pos.X, v.Z - pos.Z).Length() - Bete.Walker.StrikeReach;
                 if (_frappe > ProceduralWalker.Windup + 0.03f && Bete.Walker.Attack == AttackKind.Morsure) manque = (v - Bete.Walker.Mouth).Dot(avant);
                 float max = Mathf.Max(_elanSup, Nage ? VitNage * 1.8f : Mathf.Clamp(Course * 1.35f, 5f, 8.5f) * (pied ? 1.35f : 1f));
-                float veut = Mathf.Clamp(manque / Mathf.Max(reste, dt), 0f, max) * Mathf.Max(aligne, 0.3f);
+                // Sur une patte, elle ne finit pas sa course sur la proie : le freinage (48 m/s²) est compté dans l'élan.
+                float allure = pied ? 48f * (Mathf.Sqrt(reste * reste + Mathf.Max(0f, manque) / 24f) - reste) : manque / Mathf.Max(reste, dt);
+                float veut = Mathf.Clamp(allure, 0f, max) * Mathf.Max(aligne, 0.3f);
                 _vitesse = Mathf.MoveToward(_vitesse, veut, 75f * dt);
                 cible = _vitesse;
             }
@@ -272,7 +286,7 @@ public partial class Joueur : CharacterBody3D
         }
         else if (Nage)
         {
-            float flotte = -HauteurCorps * 0.86f;
+            float flotte = -Flottaison;
             if (Plonge)
             {
                 // Le regard donne la pente ; Espace remonte, Ctrl descend. Une bête de terre remonte d'elle-même, lentement.

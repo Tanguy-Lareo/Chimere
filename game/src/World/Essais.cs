@@ -105,6 +105,8 @@ public class Essais
         // 4. Grand tour : jamais sous le terrain, pieds au sol, pas de blocage durable.
         if (s != null) s.ProcessMode = Node.ProcessModeEnum.Disabled;
         var tour = new List<Vector3> { new(-30, 0, 0), new(-92, 0, 6), new(-60, 0, -40), new(-10, 0, -78), new(28, 0, -62), new(95, 0, -10), new(100, 0, 40), new(160, 0, 160), new(60, 0, 175), new(10, 0, 215), new(-120, 0, 130), new(-60, 0, 60), new(4, 0, 12), new(-30, 0, -60), new(-140, 0, -130), new(-20, 0, -130), new(130, 0, -140), new(60, 0, -40), new(4, 0, 12) };
+        // Une bête lente (poulpe à terre) mettrait une demi-heure à faire ce kilomètre : trois étapes, de l'herbe au marais et retour, lui suffisent.
+        if (j.CourseTerre < 2f) { j.Voulu = Vector3.Zero; j.Place(new Vector3(4, 0, 12), 0); await Images(20); tour = new() { new(-28, 0, 2), new(-66, 0, 4), new(-20, 0, -8) }; }
         float sous = 0, ecartPied = 0; int nage = 0, mesures = 0, piedsHauts = 0; bool bloque = false;
         foreach (var but in tour)
         {

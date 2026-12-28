@@ -126,6 +126,20 @@ Singes (chimpanzé, gorille) :
 - Le corps, dessous, est complet et peint : la carapace s'enlève.
 - `blinde.PROFIL` décrit cou, tronc et queue d'un seul trait ; `peau(y, u)` en donne un point, `tuile` y pose une tuile.
 
+### Volets et antennes (veilleur)
+
+- Volet mobile : un maillage `Volet1`, `Volet2`… posé sur sa charnière, et sous lui deux nœuds vides, `Ferme1` et `Ouvert1`. Le jeu le tourne de la première
+  direction vers la seconde : aucun angle à écrire. Sur une tête ou une bouche, c'est une porte : elle s'écarte aussi pour manger. Ailleurs, elle s'ouvre à la menace et au coup.
+- Antenne : un bras souple comme celui du poulpe (`Bras1` et sa chaîne `Os1_0`…), sur une pièce posée (`cornes`). Elle garde sa pose modelée et ondule.
+- Une pièce à plusieurs nœuds posée sur une tête passe par `veilleur.en_place`, qui affiche aussi son `siege`.
+- Ouvert, un volet montre la même face que fermé. Ce qui doit surprendre se cache dessous : des lames de chair, qui paraissent entre les volets.
+
+### Se hérisser (menace)
+
+- Rien à modeler : toute mèche de `POIL` et toute tuile se dresse toute seule quand la bête menace (`LivingSkin.Herisse.cs`). La mèche pivote de sa racine (alpha 0) à sa pointe (alpha 1), la tuile tient par l'avant.
+- Les gestes viennent des pièces portées (`ProceduralWalker.Menace.cs`) : collerette, tuiles, ailes, crins, crocs, cornes, sabots, tentacules. Une pièce nouvelle n'a rien à déclarer.
+- Voir : `Film.tscn -- --creature=lion --action=menace`. Effet en jeu : `World.tscn -- --planete=7 --essai --vie --volet=menace`.
+
 ### Marins (requin, orque, tortue)
 
 - `fuseau` : tête, cou et corps taillés dans les mêmes courbes (dessus, dessous, largeur) ; ils se raccordent sans marche.
@@ -165,6 +179,10 @@ Singes (chimpanzé, gorille) :
 - Aile de plumes pliée : `Ailes.PliePlumes` couche les plumes dans la pente du dos et raccourcit le bras. Cet étirement en biais passe par un os « tendeur » (`LivingSkin`) :
   un os de Godot ne garde que rotation et échelle. `plie=1` dans `planche_modele.py` photographie l'oiseau ailes fermées.
 - Bec ou corne à taches nettes (toucan) : `coque`, une grille dont les arêtes suivent les limites de couleur. Découper un volume par `limites` coûtait sept fois plus de triangles, avec des bords déchirés.
+- Aile lisse, à grands plans (toucan, pélican) : `nappe` pose sur le dos de l'aile une seule feuille facettée. Repliées, des couvertures séparées font des rayures ; la nappe reste unie.
+- Chair molle : un maillage de plus dans la pièce, son origine à la racine. `Mou…` pend et balance (barbillons du casoar) ; `Poche…` reste cousue par le haut et ballotte
+  (bec du pélican, origine au milieu de la couture). Rien à déclarer, elle suit sa pièce sur toute créature (`LivingSkin.Mou.cs`, `EssaiChairs`).
+- Capacité « flotte » sur un corps : la bête repose sur l'eau, s'y délasse, y pêche sans plonger, et vole plus lentement. `--shot=dossier --seul=flotte` la photographie.
 - Juger une aile : `Film.tscn` avec `--action=marche`, `mange`, `vol`, `plane`, `etire`, et sur un quadrupède (`loup+dos:aigle`).
 - Nouvel oiseau : partir de `oiseau.py` (`aile`, `eventail`, `pied`, `plumage`, `oeil_rond`), comme `corbeau.py` et `vautour.py`. Racines des plumes enfouies dans l'os : sinon
   elles dépassent en dents de scie, aile pliée. Queue en toit (`tombe`) et inclinée d'environ 30° : de profil, un éventail plat blanchit et se relève en vol.
@@ -265,3 +283,16 @@ godot --headless --fixed-fps 30 --path game res://scenes/E2E.tscn
 
 Regarder aussi : `Film.tscn -- --creature=loup --action=course|attaque`, `Builder.tscn -- --vitrine=/dossier --creature=loup`,
 et au moins un mélange avec un ancien animal (`poney_loup`, `loup_garou`).
+
+Deux contrôles tournent aussi sans affichage :
+
+```
+godot --headless --path game res://scenes/Builder.tscn -- --gestes=/dossier                                # anneaux, vertèbres, glisser-déposer
+godot --headless --fixed-fps 60 --path game res://scenes/E2E.tscn -- --peaux                               # 246 bêtes, environ 2 min
+godot --headless --fixed-fps 60 --path game res://scenes/E2E.tscn -- "--peaux=lynx,lynx+queue@1.6^-35"     # celles-là seulement
+```
+
+`--peaux` compare chaque triangle entre la pose de soudure et la pose debout, et donne la part de peau étirée (‰) et entre quelles pièces ;
+il compte aussi les mèches plantées sur un autre membre. Un animal d'origine doit rester à zéro (l'E2E le vérifie). Dans un nom de mélange,
+`@1.6` est la taille et `^-35` ou `^0_70_0` l'angle (tangage, lacet, roulis) : `loup+queue@1.6^-35`. Ce contrôle ne voit pas un trou :
+regarder aussi le mélange en marche avec `Film.tscn`.

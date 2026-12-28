@@ -84,11 +84,12 @@ def chair(ys, L, k0=None, k1=None):
 
 
 # ----------------------------------------------------------------------------- les tuiles
-def tuile(g, a, b, W, leve, ton, biais=0.0, dos=0.035, epais=0.015, mat=POIL):
+def tuile(g, a, b, W, leve, ton, biais=0.0, dos=0.035, epais=0.015, mat=POIL, peau=peau, dehors=dehors, teinte=None, forme=None):
     """Une tuile : feuille de pierre à arête, rebord clair, tranche épaisse, pointe décollée vers l'arrière.
 
     a, b : (y, u) de la racine et de la pointe sur la peau. W : largeur (m). leve : décollement de la pointe. biais : pointe rejetée
-    vers le haut (+) ou le bas (-), en part de W. ton : 0 ardoise, 1 rouille en bas de tuile, 2 rouille. Une seule maille : le jeu la porte d'un bloc."""
+    vers le haut (+) ou le bas (-), en part de W. ton : 0 ardoise, 1 rouille en bas de tuile, 2 rouille. Une seule maille : le jeu la porte d'un bloc.
+    Pour une autre bête : peau, dehors (sa peau), teinte(t, bas, alea) à la place de ton, forme : contour [(t, s)] de 7 points."""
     ech = lambda y, u: max(0.02, float(np.linalg.norm(peau(y, u + 0.5) - peau(y, u - 0.5))))
     L = float(np.linalg.norm(peau(*a) - peau(*b)))
     e0 = ech((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
@@ -105,6 +106,7 @@ def tuile(g, a, b, W, leve, ton, biais=0.0, dos=0.035, epais=0.015, mat=POIL):
         return peau(y, u) + dehors(y, u) * h
     ha = lambda t: -0.012 + (dos - 0.002) * pas(0, 0.45, t) + leve * max(0.0, (t - 0.35) / 0.65) ** 1.5
     C = [(0.0, 0.36), (0.34, 0.56), (0.72, 0.38 + 0.50 * biais), (1.0, biais), (0.70, -0.40 + 0.45 * biais), (0.34, -0.54), (0.0, -0.36)]
+    C = [(t, s + (biais if t == 1.0 else 0.0)) for t, s in forme] if forme else C
     P = [pt(t, s, ha(t) - 0.010 * (abs(s) > 0.3 and 0 < t < 1)) for t, s in C]
     R = [pt(t, s, ha(t) + k) for t, s, k in ((0.05, 0, 0.004), (0.42, 0.04, 0.017), (0.80, 0.55 * biais, 0.012))]
     ce = sum(P) / len(P)
@@ -125,6 +127,8 @@ def tuile(g, a, b, W, leve, ton, biais=0.0, dos=0.035, epais=0.015, mat=POIL):
 
     def pierre(t, k, bas):
         """Ton d'un pan : t avance vers la pointe ; bas : côté du ventre."""
+        if teinte:
+            return tuple(x * (1 + 0.10 * al(k + 7)) for x in teinte(t, bas, al(k)))
         c = mix(BLEU_S, BLEU, 0.75 + 0.35 * al(k)) if bas else mix(BLEU, BLEU_C, 0.42 + 0.40 * al(k))
         r = mix(ROUILLE, ROUILLE_C, 0.35 + 0.35 * al(k + 3)) if not bas else mix(ROUILLE_S, ROUILLE, 0.70 + 0.3 * al(k + 3))
         part = {0: 0.10 if t > 0.7 else 0.0, 1: (0.0, 0.42, 0.95)[int(t * 2.9)], 2: 0.90}[ton]
@@ -310,14 +314,14 @@ def patte(H, K, C, gros, x1, x2):
         r = mix(r, VERT, 0.55 * pas(0.36, 0.44, c.z + 0.02 * _alea(c, 6)))
         return mix(r, OS_S, 0.45 * pas(-0.2, -0.9, n.z))
     haut = filets(fend(colore(fut([sur(h_, k_, -0.05), sur(h_, k_, 0.28), sur(h_, k_, 0.62), sur(h_, k_, 0.92), sur(h_, k_, 1.06)], PANS,
-                                  [(0.070 * gros, 0.060 * gros), (0.088 * gros, 0.078 * gros), (0.082 * gros, 0.072 * gros), (0.064 * gros, 0.060 * gros), (0.042 * gros, 0.040 * gros)], (0, 1, 0.5)), 6, ch, 0.10), 0.130))
+                                  [(0.084 * gros, 0.068 * gros), (0.112 * gros, 0.092 * gros), (0.106 * gros, 0.090 * gros), (0.082 * gros, 0.074 * gros), (0.050 * gros, 0.046 * gros)], (0, 1, 0.5)), 6, ch, 0.10), 0.180))
 
     def cb(i, j, n, c):                                                          # avant-bras : ardoise verte, plaques de rouille
         r = mix(VERT, BLEU, 0.35) if j in (0, 1) else mix(OS, VERT, 0.35) if j == 5 else mix(BLEU_S, VERT, 0.4)
         return mix(r, ROUILLE, 0.65 * pas(0.05, 0.45, _alea(Vector((round(c.y, 2), i, j)), 12))) if i in (1, 2) else mix(r, ROUILLE, 0.35)
     bas_ = filets(fend(colore(fut([sur(k_, c_, -0.10), sur(k_, c_, 0.10), sur(k_, c_, 0.42), sur(k_, c_, 0.80), sur(k_, c_, 1.02)], PANS,
-                                  [(0.040 * gros, 0.040 * gros), (0.066 * gros, 0.062 * gros), (0.066 * gros, 0.061 * gros), (0.058 * gros, 0.053 * gros), (0.044 * gros, 0.043 * gros)], (0, 1, 0.6)), 6, cb, 0.12), 0.130))
-    return haut, bas_, main(c_, gros)
+                                  [(0.048 * gros, 0.046 * gros), (0.086 * gros, 0.078 * gros), (0.086 * gros, 0.077 * gros), (0.074 * gros, 0.068 * gros), (0.056 * gros, 0.054 * gros)], (0, 1, 0.6)), 6, cb, 0.10), 0.180))
+    return haut, bas_, main(c_, gros * 1.12)
 
 
 def main(c, gros):

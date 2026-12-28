@@ -92,7 +92,7 @@ public partial class ProceduralWalker : Node
         var tailles = new[] { Slots.Corps, Slots.Avant, Slots.Arriere }.Where(c.Blueprint.Parts.ContainsKey).Select(c.Blueprint.ScaleOf).ToList();
         _demesure = tailles.Count > 1 && tailles.Max() > 1.3f * tailles.Min();
         _calme = 1f / Mathf.Pow(Mathf.Max(1f, c.Blueprint.ScaleOf(Slots.Tete) * 0.9f), 0.8f);
-        SolvePosture(); PrepareNage(); PrepareAiles();
+        SolvePosture(); PrepareNage(); PrepareAiles(); PrepareMenace();
         _hips = Vector3.Zero; _crouch = _crouchHold = 0; _crouchS = default;
         foreach (var leg in c.Legs) _hips += PartValidator.RelativeTransform(leg.Root, c.BodyPivot) * leg.Upper.Position / c.Legs.Count;
         _six = c.Legs.Any(l => l.Mediane);
@@ -133,7 +133,7 @@ public partial class ProceduralWalker : Node
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
         SetupLife();
-        PrepareTentacules(); PrepareFile();
+        PrepareTentacules(); PrepareAntennes(); PrepareFile();
     }
 
     /// <summary>
@@ -287,7 +287,7 @@ public partial class ProceduralWalker : Node
         _dt = 0;
         foreach (var f in _feet) SolveLeg(f.Leg, f.HomeLocal);
         SolveArms(0f, 0f);
-        PoseTentacules(); PoseFileRepos();
+        PoseTentacules(); PoseAntennes(); PoseFileRepos();
         _c.Living.Commit();
     }
 
@@ -299,6 +299,7 @@ public partial class ProceduralWalker : Node
         _reachAt = t * _reachAt;
         _capVu += Mathf.Atan2(t.Basis.Z.X, t.Basis.Z.Z); if (_file.Length > 0) System.Array.Fill(_fileSol, float.NaN);
         if (_strikeAt is { } s) _strikeAt = t * s;
+        foreach (var b in _guets) for (int i = 0; i < b.D.Length; i++) { b.D[i] = t.Basis * b.D[i]; b.V[i] = t.Basis * b.V[i]; }
         foreach (var b in _brins) { b.Appui = t * b.Appui; b.De = t * b.De; b.A = t * b.A; b.Avant = t * b.Avant; b.Allure = t.Basis * b.Allure; for (int i = 0; i < b.D.Length; i++) { b.D[i] = t.Basis * b.D[i]; b.V[i] = t.Basis * b.V[i]; } }
     }
 
@@ -326,6 +327,7 @@ public partial class ProceduralWalker : Node
         if (Swimming || Airborne) UpdateFloating(xf, dt, speed);
         else UpdateSteps(xf, dt);
 
+        UpdateMenace(dt, speed);
         UpdateLife(xf, dt, speed);
         UpdateGestures(xf, dt);
         UpdateBody(xf, dt, speed);
@@ -336,7 +338,8 @@ public partial class ProceduralWalker : Node
         SolveArms(speed, dt);
         UpdateSecondary(dt, speed);
         UpdateTentacules(xf, dt, speed);
-        _c.Living.Commit();
+        UpdateAntennes(xf, dt);
+        _c.Living.Dt = dt; _c.Living.Commit();
         _c.UpdateJoints();
     }
 
@@ -381,7 +384,7 @@ public partial class ProceduralWalker : Node
         foreach (var f in _feet)
         {
             var home = xf * f.HomeLocal;
-            if (PoserPatte(f, xf)) continue;
+            if (PoserPatte(f, xf) || Martele(f, xf)) continue;
             if (f.Stepping)
             {
                 f.T += dt / f.Duration;

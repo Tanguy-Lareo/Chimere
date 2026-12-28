@@ -198,7 +198,7 @@ public partial class ProceduralWalker
         float ferme = Mathf.SmoothStep(Windup - 0.03f, Impact + 0.05f, _strikeT);
         bool saisit = _reachHold > 0 && !Striking && !Airborne; _prend.Step(saisit || _chew > 0 ? 1f : 0f, 7f, dt);
         var coeur = _c.BodyPivot.Transform * _hips;
-        var proie = Striking ? (_strikeAt is { } w0 ? inv * w0 : coeur + new Vector3(0, -0.15f, 1f)) : saisit ? inv * _reachAt : coeur + new Vector3(0, -0.6f, 0.45f);
+        var proie = Striking ? (_strikeAt is { } w0 ? inv * w0 : coeur + new Vector3(0, -0.15f, 1f)) : saisit ? inv * _reachAt : coeur + new Vector3(0, Mathf.Lerp(-0.6f, 0.75f, _garde.X), Mathf.Lerp(0.45f, 1f, _garde.X));
 
         foreach (var b in _brins)
         {
@@ -213,7 +213,7 @@ public partial class ProceduralWalker
             // Couronne : l'éventail des bras bascule du dessous du corps vers la cible.
             var axe = Dir(proie - p0, Vector3.Back); var visee = Dir(proie - coeur, Vector3.Back); visee = Dir(visee + new Vector3(0, -0.12f, 0), Vector3.Back);
             var rayon = new Quaternion(Vector3.Down, visee) * b.Vers;
-            float tient = leg.Front || !sol ? 1f : 0.12f, wAtt = _couronne * tient, wPrend = _prend.X * (leg.Front ? b.Vers.Z > 0.7f ? 0.95f : 0.55f : 0f) * (sol ? 1f : 0.9f);
+            float tient = leg.Front || !sol ? 1f : 0.12f, wAtt = Mathf.Max(_couronne, 0.85f * _garde.X * (leg.Front ? 1f : sol ? 0f : 0.6f)) * tient, wPrend = _prend.X * (leg.Front ? b.Vers.Z > 0.7f ? 0.95f : 0.55f : 0f) * (sol ? 1f : 0.9f);
             float tire = 0.5f + 0.5f * Mathf.Sin(_time * 5.2f + b.Phase * 6.28f);
             float t0 = _time * (1.35f + 0.5f * ardeur) + b.Phase * 6.28f; var cote = new Vector3(b.Vers.Z, 0, -b.Vers.X);
 
@@ -248,9 +248,7 @@ public partial class ProceduralWalker
                 // Retard de proche en proche : ferme au corps, mou à la pointe.
                 float vif = Mathf.Lerp(Mathf.Lerp(15f, 6.5f, u), Mathf.Lerp(30f, 11f, u), aSol); vif = Mathf.Lerp(vif, Mathf.Lerp(38f, 20f, u), Mathf.Max(wAtt, 0.4f * serres * (1 - aSol)));
                 var but = tourne * veut;
-                if (b.D[i] == Vector3.Zero || dt > 0.2f) { b.D[i] = but; b.V[i] = Vector3.Zero; }
-                float f = 1 + 2 * dt * vif, oo = vif * vif, det = 1 / (f + dt * dt * oo);
-                var x = (f * b.D[i] + dt * b.V[i] + dt * dt * oo * but) * det; b.V[i] = (b.V[i] + dt * oo * (but - b.D[i])) * det; b.D[i] = Dir(x, but);
+                Suit(b, i, but, vif, dt);
 
                 var d = detourne * b.D[i]; var q = p + d * b.Long[i];
                 // Rien ne passe sous le sol.
@@ -270,6 +268,14 @@ public partial class ProceduralWalker
         }
     }
     Vector3[] _but = new Vector3[12];
+
+    /// <summary>Ressort amorti du tronçon i vers la direction « but » (monde).</summary>
+    static void Suit(Brin b, int i, Vector3 but, float vif, float dt)
+    {
+        if (b.D[i] == Vector3.Zero || dt > 0.2f) { b.D[i] = but; b.V[i] = Vector3.Zero; }
+        float f = 1 + 2 * dt * vif, oo = vif * vif, det = 1 / (f + dt * dt * oo);
+        var x = (f * b.D[i] + dt * b.V[i] + dt * dt * oo * but) * det; b.V[i] = (b.V[i] + dt * oo * (but - b.D[i])) * det; b.D[i] = Dir(x, but);
+    }
 
     /// <summary>Oriente le tronçon i vers « d » (espace créature) par le plus court chemin depuis le précédent : le bras se courbe sans se tordre.</summary>
     static void Plie(Brin b, int i, Basis miroir, Vector3 d, ref Quaternion avant)

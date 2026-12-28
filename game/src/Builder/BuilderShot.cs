@@ -23,7 +23,13 @@ public partial class BuilderShot : Node
     {
         // Essai des gestes : seule la logique compte, la 3D est rendue en petit pour aller vite.
         if (Gestes) GetViewport().Scaling3DScale = 0.25f;
-        _ = Vitrine != null ? RunVitrine() : Gestes ? RunGestes() : Run();
+        _ = Mene(Vitrine != null ? RunVitrine() : Gestes ? RunGestes() : Run());
+    }
+
+    /// <summary>Une erreur au milieu d'un scénario se voit et l'arrête, au lieu de laisser la fenêtre attendre pour rien.</summary>
+    async Task Mene(Task scenario)
+    {
+        try { await scenario; } catch (System.Exception x) { GD.PrintErr($"[gestes] ÉCHEC scénario interrompu : {x}"); GetTree().Quit(1); }
     }
 
     async Task RunVitrine()
@@ -232,10 +238,11 @@ public partial class BuilderShot : Node
 
     async Task Shot(string name, double settle = 1.2)
     {
+        if (DisplayServer.GetName() == "headless") { _index++; await Frames(4); return; }   // rien n'est dessiné : le signal de rendu n'arriverait jamais
         await Wait(settle);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         string path = $"{OutDir}/{++_index:00}-{name}.png";
-        if (DisplayServer.GetName() != "headless") GetViewport().GetTexture().GetImage().SavePng(path);
+        GetViewport().GetTexture().GetImage().SavePng(path);
         GD.Print("capture ", path);
     }
 

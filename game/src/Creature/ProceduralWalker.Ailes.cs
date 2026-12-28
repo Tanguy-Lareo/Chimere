@@ -68,12 +68,13 @@ public partial class ProceduralWalker
         if (_etire >= 0f) { _etire += dt / 3.4f; if (_etire >= 1f || !calme) { _etire = -1f; _etireDans = _rng.RandfRange(9f, 26f); } }
         else if (calme && (_etireDans -= dt) <= 0f) _etire = 0f;
         float geste = _etire < 0f ? 0f : Mathf.SmoothStep(0f, 0.25f, _etire) * (1f - Mathf.SmoothStep(0.72f, 1f, _etire));
+        if (_garde.X > 0.02f && !Airborne && !Swimming && !Striking) { _aBouge = true; geste = Mathf.Max(geste, _garde.X); }
         float voulu = !_aBouge || Airborne ? 0f : Striking ? 0.25f : 1f - geste;
         _wingPli = Mathf.Lerp(_wingPli, voulu, 1 - Mathf.Exp(-(Airborne ? 11f : Striking ? 9f : voulu > _wingPli ? 5f : 4f) * dt));
         float pli = Mathf.SmoothStep(0f, 1f, _wingPli);
 
         // Repos : l'aile respire. Saut sans vol : elle bat à demi ouverte.
-        float lift = Mathf.Sin(_wingBeat) * Mathf.Lerp(0.030f + 0.025f * run, 0.42f, _wingAir) - 0.10f * _wingAir + 0.30f * geste;
+        float lift = Mathf.Sin(_wingBeat) * Mathf.Lerp(0.030f + 0.025f * run, 0.42f, _wingAir) - 0.10f * _wingAir + 0.30f * geste + _garde.X * (0.16f + 0.10f * Mathf.Sin(_time * 9f)) * (1f - _wingAir);
         // L'abattée est plus lente et plus ample que la remontée. « descend » : 1 pendant l'abattée.
         float ph = _wingBeat, b = Mathf.Sin(ph - 0.30f * Mathf.Cos(ph)), db = Mathf.Cos(ph - 0.30f * Mathf.Cos(ph));
         float descend = Mathf.SmoothStep(-0.35f, 0.45f, -db), force = _wingPush;

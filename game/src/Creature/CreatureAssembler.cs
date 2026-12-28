@@ -72,24 +72,26 @@ public static partial class CreatureAssembler
 
         RememberRest(c);
         PlaceDetails(c, bp);
-        Ailes.Plie(c);
+        Eveille(c);
+        Ailes.Plie(c, peau);
         Degage(c, bp);
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
         if (!fuse) SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
         if (peau != null && !bp.Peinture.Vide) peau += "/" + bp.Peinture.Empreinte;   // même corps, autre peinture : autre peau
         c.Living = new LivingSkin(c, fuse, fuse ? peau : null, differe);
         if (!fuse) Apercu.Peins(c, c.Living.BackLength);
-        return c.Living.ACalculer ? c : Acheve(c, animated);
+        return c.Living.ACalculer || differe && peau != null ? c : Acheve(c, animated);
     }
 
     /// <summary>Fin d'un assemblage différé, une fois la peau calculée (« Living.Calcule ») : peau, marche, mesures.</summary>
-    public static Creature Acheve(Creature c, bool animated = true)
+    public static Creature Acheve(Creature c, bool animated = true, bool separe = true)
     {
         if (c.Living.ACalculer) c.Living.Finit();
         c.Walker = new ProceduralWalker { Name = "Walker", Animated = animated };
         c.AddChild(c.Walker);
         c.Walker.Setup(c);
         Measure(c);
+        if (separe) c.Living.Separe();
         return c;
     }
 
@@ -851,6 +853,8 @@ public static partial class CreatureAssembler
         root.AddChild(haut); haut.AddChild(bas); bas.AddChild(foot); foot.AddChild(new Node3D { Name = "FootTip" });
     }
 
+    static readonly Dictionary<string, float[]> _rayons = new();
+
     /// <summary>Relève les chaînes d'os des bras d'un faisceau.</summary>
     static void Enfile(LegRig l)
     {
@@ -860,10 +864,12 @@ public static partial class CreatureAssembler
             while (l.Root.FindChild($"Os{k}_{os.Count}", true, false) is Node3D o) os.Add(o);
             if (os.Count < 5) continue;
             var t = new Tentacule { Membre = l, Chair = chair, Os = os.ToArray(), Pas = os.Skip(1).Select(o => o.Position).ToArray(), Rayon = new float[os.Count] };
-            // Rayon à chaque articulation : écart des sommets voisins à l'axe du bras.
+            // Rayon à chaque articulation : écart des sommets voisins à l'axe du bras. Relu sur le modèle une seule fois, un geste le demande à chaque image.
+            string cle = $"{l.Root.GetMeta("part_id")}/{k}"; if (_rayons.TryGetValue(cle, out var deja)) { t.Rayon = (float[])deja.Clone(); l.Bras.Add(t); continue; }
             var ou = os.Select(o => PartValidator.RelativeTransform(o, l.Root).Origin - chair.Position).ToArray(); var d = os.Select(_ => new List<float>()).ToArray();
             foreach (var v in Surface.Flesh(chair.Mesh)) { int m = 0; for (int i = 1; i < ou.Length; i++) if (v.DistanceSquaredTo(ou[i]) < v.DistanceSquaredTo(ou[m])) m = i; var axe = (ou[Mathf.Min(m + 1, ou.Length - 1)] - ou[Mathf.Max(m - 1, 0)]).Normalized(); d[m].Add((v - ou[m]).Cross(axe).Length()); }
             for (int i = 0; i < d.Length; i++) { d[i].Sort(); t.Rayon[i] = d[i].Count > 0 ? d[i][d[i].Count / 2] : i > 0 ? t.Rayon[i - 1] : 0.05f; }
+            _rayons[cle] = (float[])t.Rayon.Clone();
             l.Bras.Add(t);
         }
     }

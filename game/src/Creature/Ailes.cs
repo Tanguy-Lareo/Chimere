@@ -202,9 +202,25 @@ public static class Ailes
     /// Cherche le pli de chaque aile : couchée le long du flanc, dans la pente du dos, juste assez écartée pour ne pas
     /// entrer dans le corps qui la porte, quel qu'il soit.
     /// </summary>
-    public static void Plie(Creature c)
+    public static void Plie(Creature c, string espece = null)
     {
         if (c.Wings.Count == 0) return;
+        if (espece != null && _plis.TryGetValue(espece, out var su) && su.Length == c.Wings.Count)
+        {
+            for (int i = 0; i < su.Length; i++) { var (a, q) = (c.Wings[i], su[i]); (a.Pli, a.Ecart, a.Serre, a.BrasPlie, a.MainPlie, a.DoigtsFermes) = (q.Pli, q.Ecart, q.Serre, q.BrasPlie, q.MainPlie, q.DoigtsFermes); }
+            return;
+        }
+        Range(c);
+        if (espece != null) _plis[espece] = c.Wings.ToArray();
+    }
+
+    /// <summary>Ailes déjà rangées, par espèce : chercher où une aile se loge le long du flanc est long, et deux sœurs la rangent pareil.</summary>
+    static readonly Dictionary<string, Aile[]> _plis = new();
+    /// <summary>Oublie les plis partagés (changement de monde).</summary>
+    public static void Vide() => _plis.Clear();
+
+    static void Range(Creature c)
+    {
         var flanc = new Flanc(c);
         float tau = Mathf.Max(0f, Pente(c) * 0.88f - 0.06f);
         // Sur un dos plat, des plumes rangées à l'horizontale se dresseraient en éventail au-dessus de la croupe : elles plongent un peu.

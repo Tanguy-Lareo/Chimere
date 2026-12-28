@@ -10,6 +10,7 @@ Ton : sombre et hostile, pas mignon.
 - [Guide des modèles 3D](docs/guide-modeles.md)
 - [Les sons](docs/sons.md)
 - [Journal d'avancement](docs/journal.md)
+- [Contribuer](CONTRIBUTING.md)
 - Concept arts : `docs/concept-art/`
 
 Les concept arts donnent l'intention visuelle. En cas d'écart, la pré-spec fait foi
@@ -43,7 +44,7 @@ Il faut **Godot 4.5.1 .NET** (la version « .NET », pas la standard) et le **SD
 
 Pendant une partie : C appelle les bêtes, N montre le nid (ou fait évoluer la créature quand on y est).
 
-Commandes dans le monde : ZQSD / WASD, souris = caméra, Maj = sprint, Espace = saut (deux fois : vol, si la bête a des ailes ; Ctrl pour piquer), dans l’eau Ctrl = plonger et Espace = remonter, E = manger / boire, clic gauche ou F = attaquer, Échap = pause.
+Commandes dans le monde : ZQSD / WASD, souris = caméra, Maj = sprint, Espace = saut (deux fois : vol, si la bête a des ailes ; Ctrl pour piquer), dans l’eau Ctrl = plonger et Espace = remonter, E = manger / boire, clic gauche ou F = attaquer, X = menacer, Échap = pause.
 
 ## Contenu et outils
 

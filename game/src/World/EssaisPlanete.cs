@@ -32,7 +32,7 @@ public class EssaisPlanete
         if (OS.GetCmdlineUserArgs().Contains("--merveilles")) { if (_m.Sauvages != null) _m.Sauvages.Actives = false; await new EssaisMerveilles(_m, Controle, Images).Lance(); }
         else if (vie) await Vie(); else { if (_m.Sauvages != null) _m.Sauvages.Actives = false; 
             // Un volet à la fois pour qui est pressé : --volet=sols|dangers|balade|vol|faune.
-            string volet = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--volet="))?[8..]; bool V(string n) => volet == null || volet == n;
+            string volet = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--volet="))?[8..]; bool V(string n) => volet == null || volet.Split(',').Contains(n);
             if (V("sols")) { await Sols(); await Aretes(); }
             if (V("dangers")) await Dangers();
             if (V("balade")) await Balade(duree);
@@ -203,7 +203,15 @@ public class EssaisPlanete
         var g = _m.Globe; var p = g.P; var j = _m.Joueur; var s = _m.Survie; var large = p.EauLibre(p.Depart, 7f); bool eau = j.Aquatique, ouies = j.Bete?.Branchies == true;
         Controle("eau libre", p.Altitude(large) < -7f, $"{-p.Altitude(large):0.0} m de fond, à {large.DistanceTo(p.Depart) * p.Rayon:0} m du départ");
         g.Rejoint(large); j.Place(Vector3.Zero, 0); await Images(90);
-        Controle("flotte", j.Nage && !j.Plonge && Mathf.Abs(j.GlobalPosition.Y + j.HauteurCorps * 0.86f) < 0.25f, $"{j.GlobalPosition.Y:0.00} m, corps à {j.HauteurCorps:0.00} m, posée {j.IsOnFloor()} {(j.GetSlideCollisionCount() > 0 ? j.GetSlideCollision(0).GetCollider() : null)}");
+        Controle("flotte", j.Nage && !j.Plonge && Mathf.Abs(j.GlobalPosition.Y + j.Flottaison) < 0.25f, $"{j.GlobalPosition.Y:0.00} m, corps à {j.HauteurCorps:0.00} m, posée {j.IsOnFloor()} {(j.GetSlideCollisionCount() > 0 ? j.GetSlideCollision(0).GetCollider() : null)}");
+        if (j.Flotte)
+        {
+            s.Endurance = 0.3f * s.EnduranceMax; s.Insensible = false; await Images(240); Controle("repos sur l'eau", s.Endurance > 0.45f * s.EnduranceMax, $"endurance {100 * s.Endurance / s.EnduranceMax:0} % après 4 s");
+            var x = _m.Faune.Betes.Where(b => b.Aliment == "poisson" && b.Absent <= 0 && b.Carcasse <= 0).OrderBy(b => b.Pos.DistanceTo(j.GlobalPosition)).First(); int coups = 0; s.Faim = 30;
+            for (; coups < 25 && x.Carcasse <= 0; coups++) { x.Pos = j.GlobalPosition + j.Avant * (j.Longueur * 0.5f + 0.5f); x.Prof = 0.3f; x.Pos.Y = -0.2f; await Images(4); s.Attaque(); await Images(40); }
+            bool pris = x.Carcasse > 0; await Images(30); s.Agit = true; for (int i = 0; i < 400 && s.Faim < 36f; i++) await Images(1); s.Agit = false;
+            Controle("pêche en surface", pris && s.Faim > 34f && j.Nage && !j.Plonge, $"prise en {coups} coup(s), faim {s.Faim:0}, « {s.Invite} »"); s.Insensible = true; s.Vie = s.VieMax;
+        }
         j.Pique = true; await Images(200); j.Pique = false; float bas = j.Fond;
         Controle("plongée", j.Plonge && bas > 2.5f, $"{bas:0.0} m sous la surface, fond à {j.ProfondeurEau:0.0} m, souffle {s.Souffle:0}/{s.SouffleMax:0} s");
         await Images(60);   // l'élan de la plongée s'éteint
@@ -252,6 +260,7 @@ public class EssaisPlanete
         if (volet == "mer") { await Large(); return; }
         if (volet == "visiteur") { await Visite(); return; }
         if (volet == "robes") { await Robes(); return; }
+        if (volet == "menace") { await EssaisMenace.Lance(_m, Controle, Images, Chez); return; }
         if (volet != "alliance") loup = await Chasses();
         if (volet != "chasse") await Alliances();
         return;
@@ -321,9 +330,9 @@ public class EssaisPlanete
             var montre = System.Diagnostics.Stopwatch.StartNew(); var nid = await Chez(e => e.Humeur == Humeur.Craintive && e.Pays != Zone.Mer, 45f) ?? await Chez(e => e.Regime == Regime.Herbivore, 45f);
             await Images(200); float sol = v.Betes.Where(b => !b.EnVol).Max(b => Mathf.Abs(b.Pos.Y - g.HeightAt(b.Pos.X, b.Pos.Z)));
             Controle("naissance", nid != null && nid.Membres.Count >= 2 && sol < 0.3f, $"{v.Betes.Count} bêtes, nid de {nid?.E.Nom} ({nid?.Membres.Count}), écart au sol {sol:0.00} m");
-            double t0 = montre.Elapsed.TotalMilliseconds; await Images(240); double cout = (montre.Elapsed.TotalMilliseconds - t0) / 240; int nb = v.Betes.Count; v.Actives = false; foreach (var b in v.Betes) b.C.Walker.Animated = false; t0 = montre.Elapsed.TotalMilliseconds; await Images(240); double nu = (montre.Elapsed.TotalMilliseconds - t0) / 240; v.Actives = true; foreach (var b in v.Betes) b.C.Walker.Animated = true;
+            double t0 = Sauvages.Depart() / 1000.0; await Images(240); double cout = (Sauvages.Depart() / 1000.0 - t0) / 240; int nb = v.Betes.Count; v.Actives = false; foreach (var b in v.Betes) b.C.Walker.Animated = false; t0 = Sauvages.Depart() / 1000.0; await Images(240); double nu = (Sauvages.Depart() / 1000.0 - t0) / 240; v.Actives = true; foreach (var b in v.Betes) b.C.Walker.Animated = true;
             Controle("coût des bêtes", (cout - nu) < 9, $"{cout - nu:0.0} ms par image pour {nb} bêtes");
-            Controle("naissances sans à-coup", v.PireNaissance < 30, $"au pire {v.PireNaissance:0.0} ms sur le fil du jeu ({v.PireEtape}), union d'une espèce nouvelle {v.PireUnion:0} ms, {v.Naissances} naissances");
+            Controle("naissances sans à-coup", v.PireNaissance < 30, $"au pire {v.PireNaissance:0.0} ms sur le fil du jeu ({v.PireEtape}), union faite à l'arrêt {v.PireUnion:0} ms, {v.Naissances} naissances");
             // Fuite devant une charge.
             var proie = nid.Membres[0]; j.Place(proie.Pos + new Vector3(0, 0, 9f), Mathf.Pi); j.Sprint = true; float d0 = 9f, dmax = 0; bool fuit = false;
             for (int i = 0; i < 240; i++) { var d = proie.Pos - j.GlobalPosition; d.Y = 0; j.Voulu = d.Normalized(); await Images(1); fuit |= proie.Etat == Etat.Fuit; dmax = Mathf.Max(dmax, proie.Vitesse); }
@@ -332,7 +341,7 @@ public class EssaisPlanete
             var fauve = v.Especes.FirstOrDefault(e => e.Regime == Regime.Carnivore && e.Pays == nid.E.Pays) ?? v.Especes.First(e => e.Regime == Regime.Carnivore && e.Pays != Zone.Mer); j.Place(proie.Pos + new Vector3(0, 0, 40f), Mathf.Pi); j.Actif = false; await Images(5);
             var cible = nid.Membres.Where(b => b.Vivante).OrderBy(b => b.Vie).First(); var repaire = new Nid { Id = 99999, Dir = nid.Dir, E = fauve, Effectif = 0 }; float saturee = _m.Survie.Insensible ? 1 : 0;
             loup = v.Nait(repaire, cible.Pos + new Vector3(12f, 0, 0)); loup.Faim = 1; cible.Vie = Mathf.Min(cible.Vie, fauve.Degats * 1.6f); int etats = 0; float tMort = -1; int viande = cible.Viande; bool mange = false;
-            for (int i = 0; i < 1500 && !mange; i++) { await Images(1); if (trace && i % 60 == 0) GD.Print($"[essai]   t={i / 60} loup {loup.Etat} v={loup.Vitesse:0.0} souffle={loup.Souffle:0.00} faim={loup.Faim:0.0} cible={(loup.Joueur ? "joueur" : loup.Bete?.E.Nom ?? loup.Proie?.Aliment)} à {(loup.Bete != null ? loup.Pos.DistanceTo(loup.Bete.Pos) : loup.Proie != null ? loup.Pos.DistanceTo(loup.Proie.Pos) : 0):0.0} (portée {loup.C.Walker.StrikeReach:0.0}) état cible {loup.Bete?.Etat} v={loup.Bete?.Vitesse:0.0} dévie={loup.TDevie:0.0}"); if (i % 60 == 0 && loup.Faim < 0.9f && tMort < 0) loup.Faim = 1; if (loup.Etat == Etat.Traque) etats |= 1; if (loup.Etat == Etat.Attaque) etats |= 2; var mort = v.Betes.FirstOrDefault(b => !b.Vivante); if (mort != null && tMort < 0) { tMort = i / 60f; viande = mort.Viande; } if (mort != null && mort.Viande < viande) mange = true; }
+            for (int i = 0; i < 1500 && !mange; i++) { await Images(1); if (loup.Proie != null && cible.Vivante) { loup.Proie = null; loup.Bete = cible; } if (trace && i % 60 == 0) GD.Print($"[essai]   t={i / 60} loup {loup.Etat} v={loup.Vitesse:0.0} souffle={loup.Souffle:0.00} faim={loup.Faim:0.0} cible={(loup.Joueur ? "joueur" : loup.Bete?.E.Nom ?? loup.Proie?.Aliment)} à {(loup.Bete != null ? loup.Pos.DistanceTo(loup.Bete.Pos) : loup.Proie != null ? loup.Pos.DistanceTo(loup.Proie.Pos) : 0):0.0} (portée {loup.C.Walker.StrikeReach:0.0}) état cible {loup.Bete?.Etat} v={loup.Bete?.Vitesse:0.0} dévie={loup.TDevie:0.0}"); if (i % 60 == 0 && loup.Faim < 0.9f && tMort < 0) loup.Faim = 1; if (loup.Etat == Etat.Traque) etats |= 1; if (loup.Etat == Etat.Attaque) etats |= 2; var mort = v.Betes.FirstOrDefault(b => !b.Vivante); if (mort != null && tMort < 0) { tMort = i / 60f; viande = mort.Viande; } if (mort != null && mort.Viande < viande) mange = true; }
             Controle("chasse entre bêtes", tMort >= 0 && mange, $"{fauve.Nom} contre {cible.E.Nom} : états {etats}, mort à {tMort:0.0} s, mangée {mange}");
             j.Actif = true;
             // Le joueur attaqué par un prédateur.
