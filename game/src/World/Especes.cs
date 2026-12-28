@@ -57,7 +57,7 @@ public static class Especes
         ["loup"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Prairie, Zone.Foudre }, ["bison"] = new[] { Zone.Prairie, Zone.Neige }, ["cerf"] = new[] { Zone.Bosquet, Zone.Prairie, Zone.Cristal },
         ["ours"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Champignons, Zone.Cristal }, ["lion"] = new[] { Zone.Savane, Zone.Desert }, ["rhinoceros"] = new[] { Zone.Savane, Zone.Marais, Zone.Feu },
         ["sanglier"] = new[] { Zone.Bosquet, Zone.Marais, Zone.Champignons, Zone.Foudre }, ["bouquetin"] = new[] { Zone.Neige, Zone.Desert, Zone.Feu, Zone.Foudre }, ["gorille"] = new[] { Zone.Jungle, Zone.Champignons },
-        ["varan"] = new[] { Zone.Desert, Zone.Lagon, Zone.Jungle, Zone.Feu, Zone.Soufre }, ["dragon"] = Array.Empty<Zone>(), ["aigle"] = Array.Empty<Zone>(),
+        ["varan"] = new[] { Zone.Desert, Zone.Lagon, Zone.Jungle, Zone.Feu, Zone.Soufre }, ["dragon"] = new[] { Zone.Feu }, ["aigle"] = Array.Empty<Zone>(),
     };
     static readonly string[] Cornes = { "corne_belier", "corne_bois", "corne_bouc", "corne_rhino", "corne_spirale", "corne_taureau" };
 
@@ -73,7 +73,7 @@ public static class Especes
     {
         var r = new Random(p.Graine * 17 + 4001); var res = new List<Espece>();
         var animaux = PartRegistry.Animals.Where(a => a.Length > 0).OrderBy(a => a, StringComparer.Ordinal).ToList();
-        // Le marin et le volant viendront avec leurs propres milieux.
+        // Le marin et le volant viendront avec leurs propres milieux ; le dragon, lui, marche dans la cendre.
         var terre = animaux.Where(a => !Pays.TryGetValue(a, out var z) || z.Length > 0).ToList();
         foreach (int z in Biomes.Terres)
             foreach (var voulu in new[] { Regime.Herbivore, Regime.Omnivore, Regime.Carnivore })

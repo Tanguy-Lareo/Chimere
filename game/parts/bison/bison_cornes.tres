@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/bison/bison_cornes.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "bison_cornes"
+DisplayName = "Corne de bison"
+Animal = "bison"
+Type = 5
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("oreilles")
+MinScale = 0.5
+MaxScale = 2.0
+Weight = 4.0
+Stats = {"resistance": 1.5}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray()
+Posture = 0
+Category = "corne"
+Siege = Vector3(0.1582, 0.0863, 0.1261)

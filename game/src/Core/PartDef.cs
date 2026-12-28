@@ -29,5 +29,8 @@ public partial class PartDef : Resource
     /// <summary>Corne ou bois d'un animal : son point de pose sur la tête de cet animal (repère de la tête). Ailleurs, on la pose où l'on veut.</summary>
     [Export] public Vector3 Siege { get; set; }
 
+    /// <summary>Poids que cette paire d'ailes soulève en vol (kg, à l'échelle 1) ; 0 : ce ne sont pas des ailes.</summary>
+    [Export] public float Voilure { get; set; }
+
     public bool Accepts(string slot) => System.Array.IndexOf(AcceptedAnchors, Slots.Base(slot)) >= 0;
 }

@@ -73,7 +73,7 @@ public static class EssaiLignee
         {
             _phase = 3; for (int i = 0; i < 240 && a.Foyer.Membres.Count == 0; i++) await Images(m, 1);
             V("nid et famille", a.Distance < 14f && a.Foyer.Membres.Count > 0, $"à {a.Distance:0.0} m, {a.Foyer.Membres.Count} des siens");
-            await Images(m, 60); await Vue(m, "nid", 5); int d0 = L.Adn; m.Survie.Appelle(); await Images(m, 5); V("les siens suivent", m.Sauvages.Betes.Any(b => b.Allie && b.E == a.Foyer.E) && L.Adn == d0);
+            await Images(m, 60); await Vue(m, "nid", 5); int d0 = L.Adn; m.Survie.Appelle(); await Images(m, 5); V("les siens suivent", m.Sauvages.Betes.Any(b => b.Allie && b.E == a.Foyer.E) && L.Adn == d0, $"ADN {d0} -> {L.Adn}, siens {string.Join(", ", a.Foyer.Membres.Select(q => $"{q.Etat} à {q.Pos.DistanceTo(j.GlobalPosition):0} m"))}, « {m.Hud.DerniereNote} »");
             // Un lieu, une victoire, une alliance.
             var l = m.Globe.P.Lieux.First(); m.Globe.Rejoint(l.Dir); j.Place(m.Globe.Coeur(l), 0); await Images(m, 40); V("lieu payé", L.Adn >= d0 + 20 && L.F.Apprises.Count >= 1, $"{d0} -> {L.Adn}, {string.Join(" ", L.F.Apprises)}"); d0 = L.Adn;
             var nid = m.Sauvages.Nids.First(n => n != a.Foyer && n.E.Plan.Parts.Values.Any(e => !L.Connait(PartRegistry.Get(e.Id)))); m.Globe.Rejoint(nid.Dir); j.Place(Vector3.Zero, 0); var b0 = m.Sauvages.Nait(nid, new Vector3(3, 0, 0)); int su = L.F.Apprises.Count;

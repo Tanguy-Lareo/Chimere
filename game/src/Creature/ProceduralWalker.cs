@@ -21,6 +21,10 @@ public partial class ProceduralWalker : Node
     public bool Swimming;
     /// <summary>Vrai en l'air (saut, chute) : les pattes se replient.</summary>
     public bool Airborne;
+    /// <summary>Vrai en vol : ailes déployées, pattes repliées vers l'arrière.</summary>
+    public bool Flying;
+    /// <summary>Force du battement, de 0 (elle plane) à 1 (elle monte).</summary>
+    public float Flap;
     /// <summary>Hauteur du sol (monde) sous un point ; null = lancer de rayon sur le masque GroundMask.</summary>
     public Func<Vector3, float?> GroundProbe;
     public uint GroundMask = 1;
@@ -386,8 +390,8 @@ public partial class ProceduralWalker : Node
             }
             else
             {
-                local.Y = RestHeight - len * 0.8f;   // replié en l'air
-                local.Z += (f.Leg.Front ? 0.2f : -0.2f) * len;
+                local.Y = RestHeight - len * (Flying ? f.Leg.Front ? 0.62f : 0.48f : 0.8f);   // replié en l'air
+                local.Z += (f.Leg.Front ? Flying ? -0.1f : 0.2f : Flying ? -0.72f : -0.2f) * len;
             }
             var target = xf * local;
             f.Pos = f.Pos.Lerp(target, 1f - Mathf.Exp(-14f * dt));
@@ -459,6 +463,12 @@ public partial class ProceduralWalker : Node
             foreach (var f in _feet) if (f.Stepping) lift += Mathf.Sin(Mathf.Clamp(f.T, 0, 1) * Mathf.Pi);
             _bob = Mathf.Lerp(_bob, lift / _feet.Count * 0.09f * _c.LegLength * (0.4f + _gaitEnergy), 1f - Mathf.Exp(-18f * dt));
             targetY += _bob - 0.012f * _gaitEnergy;
+        }
+        else if (Flying)
+        {
+            // Le tronc monte quand les ailes descendent.
+            targetY -= Mathf.Sin(_wingBeat - 0.6f) * 0.05f * _c.LegLength * _wingPush;
+            pitch = PosturePitch * 0.3f;
         }
         else if (Swimming)
         {

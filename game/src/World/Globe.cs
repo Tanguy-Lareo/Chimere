@@ -480,7 +480,7 @@ public partial class Globe : Terrain
     public Lieu Touche(Vector3 scene, float rayon, HashSet<int> connus = null)
     {
         foreach (var l in P.Lieux)
-            if (!(connus ?? Decouverts).Contains(l.Id) && _lieux[l.Id].M != null && l.Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(90f / _r) && Coeur(l).DistanceTo(scene) < rayon + Mathf.Min(l.Emprise * 0.45f, 7f)) return l;
+            if (!(connus ?? Decouverts).Contains(l.Id) && _lieux[l.Id].M != null && l.Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(90f / _r) && Coeur(l).DistanceTo(scene) < rayon + Mathf.Min(l.Emprise * 0.6f, 11f)) return l;
         return null;
     }
 }

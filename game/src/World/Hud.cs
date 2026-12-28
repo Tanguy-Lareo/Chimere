@@ -185,6 +185,8 @@ public partial class Hud : CanvasLayer
         _monde = nom; _btnMonde.Visible = nom != null;
         if (nom != null) _aide.Text = _aide.Text.Replace("Molette  distance", "C  appeler     M  carte");
     }
+    /// <summary>La bête a des ailes : l'aide le dit.</summary>
+    public void AideVol(bool vole) => _aide.Text = _aide.Text.Replace("Espace  saut", vole ? "Espace  saut, puis vol     Ctrl  piquer" : "Espace  saut, puis planer     Ctrl  piquer");
     public void Invite(string texte) { if (_invite.Text != texte) _invite.Text = texte; }
     public void LeveNoir() => _tNoir = 0.999f;
     public void NoirImmediat(bool noir) { _tNoir = noir ? 1f : 0f; _noir.Color = _noir.Color with { A = _tNoir }; }

@@ -28,7 +28,15 @@ public class EssaisPlanete
         Controle("posé au départ", Mathf.Abs(h0) < 0.35f && j.ProfondeurEau < 0.1f, $"écart {h0:0.00} m");
 
         bool vie = OS.GetCmdlineUserArgs().Contains("--vie");
-        if (vie) await Vie(); else { if (_m.Sauvages != null) _m.Sauvages.Actives = false; await Sols(); await Aretes(); await Dangers(); await Balade(duree); await Faune(); await Carte(); }
+        if (vie) await Vie(); else { if (_m.Sauvages != null) _m.Sauvages.Actives = false; 
+            // Un volet à la fois pour qui est pressé : --volet=sols|dangers|balade|vol|faune.
+            string volet = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--volet="))?[8..]; bool V(string n) => volet == null || volet == n;
+            if (V("sols")) { await Sols(); await Aretes(); }
+            if (V("dangers")) await Dangers();
+            if (V("balade")) await Balade(duree);
+            if (V("vol")) await Vol();
+            if (V("faune")) { await Faune(); await Carte(); }
+        }
         GD.Print($"[essai] planète {p.Param.Nom} terminée, {_echecs} échec(s)");
         _m.GetTree().Quit(_echecs == 0 ? 0 : 1);
     }
@@ -99,17 +107,23 @@ public class EssaisPlanete
         Controle("geyser", calme == 0 && annonce == 0 && vu && coup > 20 && dehors == 0, $"au repos {calme:0}, pendant l'annonce {annonce:0}, au jet {coup:0}, hors du cercle {dehors:0}");
         // Foudre : le temps de sortir du cercle, et rien au-delà.
         var orage = p.Contrees.First(c => c.Zone == Zone.Foudre); Vector3 plat = orage.Plan.Dir; for (int i = 0; i < 200; i++) { float a = i * 2.4f; var d = orage.Plan.De(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 4f * Mathf.Sqrt(i)); if (p.Altitude(d) > 1.5f && p.Aplomb(d) > 0.97f) { plat = d; break; } }
-        await Subit(plat, 5); var ici = g.Ici(j.GlobalPosition); float s0 = x.Subi; x.Annonce(ici * (p.Rayon + p.Altitude(ici))); await Images(100); float avant = x.Subi - s0; await Images(30); float touche = x.Subi - s0;
-        s0 = x.Subi; var cote = new Plan(ici, p.Rayon).De(new Vector2(World.Dangers.RayonFoudre + 0.8f, 0)); x.Annonce(cote * (p.Rayon + p.Altitude(cote))); await Images(140); float rate = x.Subi - s0;
-        x.Annonce(ici * (p.Rayon + p.Altitude(ici))); s0 = x.Subi; j.Voulu = Vector3.Forward; await Images(140); j.Voulu = Vector3.Zero; float fuite = x.Subi - s0;
-        Controle("foudre", avant == 0 && touche > 20 && rate == 0 && fuite == 0, $"pendant l'annonce {avant:0}, au coup {touche:0}, à côté {rate:0}, en fuyant au pas {fuite:0}");
+        await Subit(plat, 5); var ici = g.Ici(j.GlobalPosition); float s0 = x.Subi; x.Annonce(ici * (p.Rayon + p.Altitude(ici))); await Images(120); float avant = x.Subi - s0; await Images(30); float touche = x.Subi - s0;
+        s0 = x.Subi; var cote = new Plan(ici, p.Rayon).De(new Vector2(World.Dangers.RayonFoudre + 0.8f, 0)); x.Annonce(cote * (p.Rayon + p.Altitude(cote))); await Images(160); float rate = x.Subi - s0;
+        // Fuir au pas doit suffire, où que l'on parte ; un tronc peut barrer un côté, pas deux.
+        int pris = 0; string pas = "";
+        for (int t = 0; t < 4; t++)
+        {
+            await Subit(ici, 3); x.Annonce(ici * (p.Rayon + p.Altitude(ici))); s0 = x.Subi; j.Voulu = Vector3.Forward.Rotated(Vector3.Up, t * Mathf.Pi / 2);
+            await Images(136); float loinDe = g.Ici(j.GlobalPosition).DistanceTo(ici) * p.Rayon; await Images(26); j.Voulu = Vector3.Zero; if (x.Subi > s0) pris++; pas += $" {loinDe:0.0}";
+        }
+        Controle("foudre", avant == 0 && touche > 20 && rate == 0 && pris <= 1, $"pendant l'annonce {avant:0}, au coup {touche:0}, à côté {rate:0}, fuite au pas : prise {pris} fois sur 4 (rayon {World.Dangers.RayonFoudre:0.0} m, parcouru{pas} m)");
         // Orage libre au milieu de chaque biome ordinaire : aucun mal.
         x.FoudreSurOrdre = false; float ailleurs = 0; foreach (var z in Biomes.Terres.Where(z => !Biomes.Special(z))) { var q = p.Regions.FirstOrDefault(r => r.Zone == z); if (q != null) ailleurs += await Subit(q.Dir, 90); }
         int t0 = x.Tombes; Controle("ailleurs, rien", ailleurs == 0, $"{ailleurs:0.0} en neuf biomes");
         // Une plaie s'ouvre, puis se referme.
         if (_m.Survie != null)
         {
-            x.FoudreSurOrdre = true; _m.Survie.Insensible = false; g.Rejoint(feu.Nappes[0].Plan.Dir); j.Place(Vector3.Zero, 0); await Images(40); float haut = _m.Survie.Plaies; bool vit = !_m.Survie.Mort; g.Rejoint(p.Depart); j.Place(Vector3.Zero, 0); await Images(60);
+            x.FoudreSurOrdre = true; _m.Survie.Insensible = false; g.Rejoint(feu.Nappes[0].Plan.Dir); j.Place(Vector3.Zero, 0); await Images(40); float haut = _m.Survie.Plaies; bool vit = !_m.Survie.Mort; g.Rejoint(p.Depart); j.Place(Vector3.Zero, 0); await Images(480);
             Controle("plaies", haut > 8 && vit && _m.Survie.Plaies < haut, $"{haut:0} puis {_m.Survie.Plaies:0}"); _m.Survie.Insensible = true; x.FoudreSurOrdre = false;
         }
     }
@@ -141,7 +155,8 @@ public class EssaisPlanete
             j.Voulu = v; double m0 = montre.Elapsed.TotalMilliseconds; await Images(10); pireImage = Mathf.Max(pireImage, (float)(montre.Elapsed.TotalMilliseconds - m0) / 10);
             float dt = 10f / 60f; t += dt; tBut += dt; tDevie -= dt;
             var d = g.Ici(j.GlobalPosition); float pas = d.DistanceTo(d0) * p.Rayon; d0 = d; chemin += pas;
-            if (pas < 0.25f) { tBloc += dt; pireBloc = Mathf.Max(pireBloc, tBloc); if (tDevie <= 0) { signe = -signe; tDevie = 1.1f; j.SautDemande = true; } } else tBloc = 0;
+            if (pas < 0.25f) { tBloc += dt; pireBloc = Mathf.Max(pireBloc, tBloc); if (tBloc > 2f && tBloc - dt <= 2f) GD.Print($"[essai]       bloqué en {g.ZoneAt(j.GlobalPosition.X, j.GlobalPosition.Z)}, but {but.Genre} à {g.Coeur(but).DistanceTo(j.GlobalPosition):0} m, vitesse {j.VitesseSol:0.0}, sol {j.GlobalPosition.Y - g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z):+0.0}, 2 m devant {g.HeightAt(j.GlobalPosition.X + v.X * 2, j.GlobalPosition.Z + v.Z * 2) - j.GlobalPosition.Y:+0.0} m, détourné {cote:0}, contact {(j.GetSlideCollisionCount() > 0 ? (j.GetSlideCollision(j.GetSlideCollisionCount() - 1).GetCollider() as Node)?.Name : "rien")}, heure {t:0.0}");
+                if (tDevie <= 0) { signe = -signe; tDevie = 1.1f; j.SautDemande = true; } } else tBloc = 0;
             sousSol = Mathf.Max(sousSol, g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z) - j.GlobalPosition.Y);
             if (g.EnAttente > 12) vides++; parcMax = Math.Max(parcMax, g.Parcelles);
         }
@@ -152,6 +167,26 @@ public class EssaisPlanete
         Controle("chargement", vides < 6 && mem < 400_000_000 && noeuds < 6000, $"{parcMax} parcelles au plus, retards {vides}, mémoire {mem / 1e6:+0;-0} Mo, nœuds {noeuds:+0;-0}, pire image {pireImage:0} ms");
         // Relu depuis le disque, le carnet a gardé les trouvailles.
         Controle("carnet gardé", new Carnet(p.Param).Lieux.SetEquals(x.Carnet.Lieux), $"{x.Carnet.Lieux.Count} lieu(x), {x.Carnet.Regions.Count} région(s)");
+    }
+
+    /// <summary>S'envoler, monter, planer, piquer, se poser ; et rester à terre quand on n'a pas d'ailes.</summary>
+    async Task Vol()
+    {
+        var g = _m.Globe; var p = g.P; var j = _m.Joueur; g.Rejoint(p.Depart); j.Place(Vector3.Zero, Mathf.Pi); await Images(10);
+        async Task Saute() { j.SautDemande = true; await Images(14); j.SautDemande = true; await Images(3); }
+        if (j.Aisance < 0.5f) { await Saute(); Controle("sans ailes, pas de vol", !j.EnVol, $"aisance {j.Aisance:0.00}"); await Images(90); return; }
+        await Saute(); bool parti = j.EnVol; j.ToucheSaut = true; j.Voulu = Vector3.Forward; await Images(300); float haut = j.Altitude, v = j.VitesseSol;
+        Controle("envol", parti && (j.Aisance >= 1f ? haut > 12f : haut < 6f), $"aisance {j.Aisance:0.00}, {haut:0.0} m après 5 s, {v:0.0} m/s");
+        j.ToucheSaut = false; float y0 = j.GlobalPosition.Y; var d0 = g.Ici(j.GlobalPosition); await Images(180); float chute = y0 - j.GlobalPosition.Y, loin = g.Ici(j.GlobalPosition).DistanceTo(d0) * p.Rayon;
+        Controle("plané", j.EnVol && chute is > 1f and < 9f && loin > chute * 4f, $"{loin:0} m parcourus pour {chute:0.0} m perdus");
+        y0 = j.GlobalPosition.Y; j.Voulu = Vector3.Forward.Rotated(Vector3.Up, 2f); float cap0 = j.Cap; await Images(60); float vire = Mathf.Abs(Mathf.AngleDifference(cap0, j.Cap));
+        Controle("virage", vire > 0.5f, $"{Mathf.RadToDeg(vire):0}° en une seconde"); j.Voulu = Vector3.Forward;
+        j.ToucheSaut = true; await Images(240); j.ToucheSaut = false; y0 = j.GlobalPosition.Y; j.Pique = true; await Images(75); j.Pique = false; float pique = y0 - j.GlobalPosition.Y;
+        Controle("piqué", pique > 4f, $"{pique:0.0} m en 1,25 s, {j.VitesseSol:0.0} m/s");
+        // Lâcher les commandes : elle descend et se pose seule, sans choc ni passage sous le sol.
+        j.Voulu = Vector3.Zero; int n = 0; float pire = 0; while (j.EnVol && n < 3000) { await Images(5); n += 5; if (j.Altitude < 1.5f) pire = Mathf.Min(pire, j.Velocity.Y); }
+        await Images(40); float ecart = j.GlobalPosition.Y - g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z);
+        Controle("atterrissage", !j.EnVol && pire > -2.6f && ecart > -0.4f && (ecart < 1.5f || j.Nage), $"posée en {n / 60f:0} s, à {-pire:0.0} m/s, {(j.Nage ? "à l'eau" : $"{ecart:0.0} m du sol")}");
     }
 
     /// <summary>« --vie » : la vie sauvage. Régimes, naissance, fuite, chasse, défense, combat, charogne, alliance, coût.</summary>

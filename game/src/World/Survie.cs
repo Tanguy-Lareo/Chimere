@@ -138,6 +138,7 @@ public partial class Survie : Node
         bool faible = Faim < FaimMax * 0.25f || Soif < SoifMax * 0.25f;
         float gain = (_j.VitesseSol < 0.3f ? 15f : 8f) * (1f + 0.05f * _endu) * (faible ? 0.4f : 1f) * (pays?.Repos ?? 1f);
         if (_j.EnGrimpe) gain = -9f;
+        else if (_j.EnVol) gain = _j.Bat ? -7.5f / Mathf.Clamp(_j.Aisance, 0.6f, 1.6f) / (1f + 0.04f * _endu) : 3f;
         else if (_j.Nage) gain = (_capNage ? -0.5f : -6f / (1f + 0.22f * _nage)) * (effort ? 2f : 1f) * (zone == Zone.Mer ? 1.6f : 1f);
         else if (effort) gain = -8.5f;
         Endurance = Mathf.Clamp(Endurance + gain * dt, 0, EnduranceMax);

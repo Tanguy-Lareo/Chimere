@@ -98,6 +98,7 @@ public partial class Monde : Node3D
         if (Globe != null) { Dangers = new Dangers { Name = "Dangers" }; AddChild(Dangers); Dangers.Prepare(this); }
         if (Globe != null) { Exploration = new Exploration { Name = "Exploration" }; AddChild(Exploration); Exploration.Prepare(this); }
         Hud.Monde(Globe?.P.Param.Nom);
+        if (Joueur.Aisance >= 0.5f) Hud.AideVol(Joueur.Aisance >= 1f);
         if (Globe != null && _survie && Session.Lignee != null) { Aventure = new Aventure { Name = "Aventure" }; AddChild(Aventure); Aventure.Prepare(this, Session.Lignee); }
         Hud.Reprendre += () => Pause(false);
         Hud.AutreMonde += () => { GetTree().Paused = false; GetTree().ChangeSceneToFile("res://scenes/Generateur.tscn"); };
@@ -231,7 +232,7 @@ public partial class Monde : Node3D
                 var (av, dr) = Cam.Plan();
                 var v = av * y + dr * x;
                 Joueur.Voulu = v.LengthSquared() > 1 ? v.Normalized() : v;
-                Joueur.Sprint = Input.IsPhysicalKeyPressed(Key.Shift);
+                Joueur.Sprint = Input.IsPhysicalKeyPressed(Key.Shift); Joueur.ToucheSaut = Input.IsPhysicalKeyPressed(Key.Space); Joueur.Pique = Input.IsPhysicalKeyPressed(Key.Ctrl);
                 if (Survie != null) Survie.Agit = Input.IsPhysicalKeyPressed(Key.E);
             }
         }
