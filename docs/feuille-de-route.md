@@ -1,0 +1,54 @@
+# Feuille de route
+
+Vision donnée par l'auteur le 28 décembre 2026. Ce document fixe le cap ; il ne change pas le périmètre du POC (`pre-spec.md`).
+
+## Esprit
+
+Un jeu gratuit et 100 % open source, sans prétention, pour les nostalgiques des jeux d'évolution. Mécaniques plus
+poussées et rendu un peu plus réaliste. On doit pouvoir créer du drôle comme du très sombre : un dragon prédateur
+qui dévore tout le monde est une créature légitime.
+
+Le jeu s'inspire d'un genre. Nom, univers, modèles, interface et textes restent originaux.
+
+## Phases
+
+| Phase | Contenu | État |
+| --- | --- | --- |
+| 1. Cellule | Petits organismes mous dans l'eau, commandes très simples : manger, fuir, grossir. | À faire |
+| 2. Créature | Choix du milieu (eau, air, terre), création de la bête, repas, points d'ADN, achat de pièces. | En cours : builder, marche, survie |
+| 3. Civilisation | Seulement quand la phase créature est entièrement jouable et sans bogue. | Plus tard |
+
+### Passage de l'eau à la créature
+
+À la fin de la phase cellule, le joueur choisit où évoluer : **dans l'eau, dans l'air ou sur terre**. Il peut changer
+de milieu plus tard.
+
+### Milieux et pièces
+
+Chaque pièce déclare les milieux où elle fonctionne. Une pièce hors de son milieu reste posable mais ne sert à rien, ou
+gêne : une patte de cheval ne propulse pas sous l'eau.
+
+| Milieu | Déplacement | Exemples de pièces |
+| --- | --- | --- |
+| Terre | marche, course, saut, grimpe | pattes, sabots, mains |
+| Eau | nage en trois dimensions, plongée, apnée ou branchies | nageoires, queue de poisson, tentacules |
+| Air | vol battu, plané, posé | ailes de plumes, ailes de peau |
+
+### Points d'ADN
+
+Se nourrir rapporte des points d'ADN, qui achètent des pièces. À trancher : le barème par aliment, le prix des pièces,
+et ce que l'on perd en mourant.
+
+## Exploration
+
+Au centre du jeu. Une planète ronde générée par le jeu, neuf biomes, des lieux mystérieux à découvrir, et des secrets
+rares : un vaisseau inconnu qui passe et enlève une bête, des apparitions, des clins d'œil cachés.
+
+## Bestiaire
+
+| Lot | Animaux | Images |
+| --- | --- | --- |
+| Base | poney, crocodile, dromadaire, chimpanzé | `concept-art/01` à `08` |
+| Terrestre (définitif) | aigle, gorille, varan, bouquetin, cerf, ours, rhinocéros, sanglier, dragon, lion, loup, bison | `concept-art/09` à `11` |
+| Marin et aviaire | à définir | images pas encore reçues |
+| Packs suivants | dinosaures, puis science-fiction | voir `spec-poc.md` §10 |
