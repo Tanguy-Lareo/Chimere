@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Chimere.Son;
@@ -28,6 +29,7 @@ public partial class Sons : Node
 
     class Lecteur { public AudioStreamPlayer3D N; public Node3D Suit; public Vector3 Ecart; public int Poids; public ulong Depuis; public string Nom; }
 
+    public Musique Partition { get; private set; }
     /// <summary>Nombre de sons lancés, et de sons écartés faute de place (essais).</summary>
     public int Joues { get; private set; } public int Refuses { get; private set; }
     /// <summary>Derniers sons lancés, du plus ancien au plus récent (essais).</summary>
@@ -59,7 +61,7 @@ public partial class Sons : Node
             var n = new AudioStreamPlayer3D { ProcessMode = ProcessModeEnum.Pausable, Bus = Betes, AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance, PanningStrength = 0.8f, MaxDb = 3f };
             AddChild(n); _l3.Add(new Lecteur { N = n });
         }
-        AddChild(new SonsInterface());
+        AddChild(new SonsInterface()); AddChild(Partition = new Musique());
         for (int i = 0; i < Places2D; i++) { var n = new AudioStreamPlayer(); AddChild(n); _l2.Add((n, 0)); }
     }
 
@@ -169,7 +171,8 @@ public partial class Sons : Node
     }
 
     public override void _ExitTree()
-    {
+    { if (DisplayServer.GetName() == "headless" && Joues + Partition.Fragments.Count > 0) GD.Print("[son] interface : " + string.Join(", ", Compte.Where(x => x.Key.StartsWith("interface/")).Select(x => $"{x.Key[10..]} {x.Value}")) + " ; musique : " + string.Join(", ", Partition.Fragments.Select(x => $"{x.n} à {x.t:0} s").Take(40)));
+       
         foreach (var l in _l3) { l.N.Stop(); l.N.Stream = null; } foreach (var (n, _) in _l2) { n.Stop(); n.Stream = null; }
         _variantes.Clear(); Greffe.Vide(); Moi = null;
         // Les sons décodés vivent côté C# : on les rend avant que le moteur ne compte ce qui reste.

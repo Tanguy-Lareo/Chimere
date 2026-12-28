@@ -29,7 +29,7 @@ public partial class SonsMonde : Node
 
     public override void _Ready()
     {
-        _j = _m.Joueur; ProcessPriority = 50; ProcessMode = ProcessModeEnum.Always; AddChild(_lieux = new SonsLieux(_m));
+        _j = _m.Joueur; Sons.Moi?.Partition.Monde(true); ProcessPriority = 50; ProcessMode = ProcessModeEnum.Always; AddChild(_lieux = new SonsLieux(_m));
         if (_j.Bete != null)
         {
             _moi = new Bruiteur(_j.Bete, _m.Sol, 7) { Gain = -4f };
@@ -42,15 +42,15 @@ public partial class SonsMonde : Node
             s.Mange += (quoi, e) => _moi?.Mache(quoi is "fruit" or "plante_coriace" ? "fruit" : quoi == "herbe" ? "herbe" : "chair");
             s.Appel += Appelle;
         }
-        if (_m.Exploration is { } x) x.Trouve += _ => { Sons.Moi?.Plat("interface/decouverte"); _tAdn = 1.6f; };
+        if (_m.Exploration is { } x) x.Trouve += _ => { Sons.Moi?.Plat("interface/decouverte"); _tAdn = 1.6f; Sons.Moi?.Partition.Lieu(); };
         if (_m.Sauvages is { } sv) sv.Alliance += e => { foreach (var b in sv.Betes.Where(b => b.E == e && b.Vivante).Take(3)) _attente.Add((R(1.2f, 2.6f), b, Cri.Appel, -2f)); };
     }
 
     public override void _ExitTree()
     {
         // Bilan d'essai : ce qui a sonné, pour repérer un son muet ou une mitraille.
-        if (Sons.Moi is { } s && OS.GetCmdlineUserArgs().Contains("--essai")) GD.Print($"[son] {s.Joues} joués, {s.Refuses} écartés, en {_duree:0} s de jeu ; " + string.Join(", ", s.Compte.OrderByDescending(x => x.Value).Take(40).Select(x => $"{x.Key} {x.Value}")) + $" ; {_tics * 1e6 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, _images):0} µs par image" + " ; nappes : " + string.Join(", ", _lieux.Entendues));
-        _moi?.Detache(); foreach (var b in _corps.Values) b.Detache(); Sons.Moi?.Silence();
+        if (Sons.Moi is { } s && OS.GetCmdlineUserArgs().Contains("--essai")) GD.Print($"[son] {s.Joues} joués, {s.Refuses} écartés, en {_duree:0} s de jeu ; " + string.Join(", ", s.Compte.OrderByDescending(x => x.Value).Take(40).Select(x => $"{x.Key} {x.Value}")) + $" ; {_tics * 1e6 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, _images):0} µs par image" + " ; musique : " + string.Join(", ", s.Partition.Evenements.Select(x => $"{x.G} {x.De:0}-{x.A:0} s")) + " ; nappes : " + string.Join(", ", _lieux.Entendues));
+        _moi?.Detache(); foreach (var b in _corps.Values) b.Detache(); Sons.Moi?.Silence(); Sons.Moi?.Partition.Monde(false);
     }
 
     /// <summary>L'appel du joueur, puis la réponse des bêtes touchées : une alliée répond franchement, une inconnue à mi-voix.</summary>
@@ -72,7 +72,7 @@ public partial class SonsMonde : Node
         float dt = (float)delta; if (Sons.Moi == null || dt <= 0) return; _duree += dt; long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         Sons.Moi.Immerge(Mathf.MoveToward(_eau, _m.Cam.SousEau ? 1f : 0f, dt * 6f)); _eau = Mathf.MoveToward(_eau, _m.Cam.SousEau ? 1f : 0f, dt * 6f);
         _lieux.Suit(dt); if (GetTree().Paused) return;
-        Lignee(dt);
+        Lignee(dt); if ((_tHumeur -= dt) <= 0) { _tHumeur = 0.25f; Humeur(Sons.Moi.Partition); }
         Joueur(dt); Betes(dt);
         for (int i = _attente.Count - 1; i >= 0; i--)
         {
@@ -82,6 +82,19 @@ public partial class SonsMonde : Node
         _tics += System.Diagnostics.Stopwatch.GetTimestamp() - t0; _images++;
     }
     float _eau, _duree;
+
+    float _tHumeur;
+    /// <summary>Ce que la musique doit savoir : qui en veut à la bête, et s'il fait sombre. Le jour qui l'emporte est celui de la lumière réelle.</summary>
+    void Humeur(Musique q)
+    {
+        float d = 0; if (_m.Sauvages is { } sv) foreach (var s in sv.Betes)
+        {
+            if (!s.Joueur || !s.Vivante || s.Etat is not (Etat.Menace or Etat.Traque or Etat.Attaque)) continue;
+            float f = (s.Etat switch { Etat.Attaque => 0.85f, Etat.Traque => 0.62f, _ => 0.42f }) * Mathf.Clamp(1.35f - s.Pos.DistanceTo(_j.GlobalPosition) / 45f, 0, 1) * Mathf.Clamp(Mathf.Pow(s.E.Poids / Mathf.Max(1, _j.Bete?.Stats.Weight ?? 100), 0.25f), 0.6f, 1.2f); d = Mathf.Max(d, f) + 0.12f * Mathf.Min(d, f);
+        }
+        if (d > 0.3f && _m.Survie is { } v) d += 0.3f * (1 - v.Vie / v.VieMax); if (_mort) d = 0;
+        q.Danger = Mathf.Clamp(d, 0, 1); q.Interdite = _lieux.Tait; q.Obscurite = Mathf.Clamp((2.1f - _m.Ambiance.Soleil.LightEnergy) / 1.3f + 0.25f * _m.Ambiance.Lourdeur, 0, 1);
+    }
 
     int _adn = -1, _age; float _tAdn;
     /// <summary>L'ADN gagné et l'âge franchi, lus sur la lignée. Un gain qui suit une découverte attend qu'elle ait fini de parler.</summary>
@@ -101,7 +114,7 @@ public partial class SonsMonde : Node
         {
             // Un vrai coup fait crier ; la faim et la soif rongent en silence.
             float perdu = _vie - sv.Vie; _vie = sv.Vie;
-            if (mort && !_mort) { _moi.Crie(Cri.Mort); _moi.Tombe(); }
+            if (mort && !_mort) { _moi.Crie(Cri.Mort); _moi.Tombe(); Sons.Moi.Partition.Mort(); }
             else if (!mort && perdu > sv.VieMax * 0.004f)
             {
                 _brule += perdu; bool coup = perdu > sv.VieMax * 0.03f;
