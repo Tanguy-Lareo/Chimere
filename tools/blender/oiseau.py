@@ -109,7 +109,7 @@ def rang(g, os_, bouts, n, long, W, dy, couleur, dos=None, profil=COUVERTURE, gr
         plume(g, a + o * (0.5 if dy < 0 else 0.85), a + (b - a) * L + o * 1.15, W(t) if callable(W) else W, DEVANT, couleur(t, i), dos(t, i) if dos else None, profil, graine=graine + i, epais=0.05)
 
 
-def aile(bras_, main_, sec, pri, larges, couleurs, etages, jonction, k=1.0, n_sec=7, profil=REMIGE, alule=None):
+def aile(bras_, main_, sec, pri, larges, couleurs, etages, jonction, k=1.0, n_sec=7, profil=REMIGE, alule=None, profil_sec=None, charniere=None):
     """Aile gauche à demi ouverte -> (bras, main).
 
     bras_, main_ : points (x, y, z, rayon) de l'os charnu ; bras_[1] est l'épaule, main_[1] le poignet.
@@ -117,10 +117,11 @@ def aile(bras_, main_, sec, pri, larges, couleurs, etages, jonction, k=1.0, n_se
     larges : (secondaires, primaires, couvertures). k : échelle des épaisseurs.
     couleurs : fonctions (t, i) « sec », « pri », « dessus » (dos des rémiges) et « peau »(t, j, p) ; « barre », facultatif : (devant, dos) des barres.
     etages : [(longueur bras, longueur main, couleur bras, couleur main, côté)] ; côté 1 dessous, -1 dessus, du plus long au plus court.
-    jonction : bouts des plumes portées par le bras sous la main, qui comblent l'écart quand le poignet s'ouvre."""
+    jonction : bouts des plumes portées par le bras sous la main, qui comblent l'écart quand le poignet s'ouvre.
+    charniere : (nombre, angle) de plumes de la main cachées sous les secondaires ; en vol, le poignet tendu les étale et ferme l'échancrure."""
     B, M = Geo(), Geo()
     barre = couleurs.get("barre")
-    prof_sec = BARREE if barre else REMIGE
+    prof_sec = profil_sec or (BARREE if barre else REMIGE)
     P = lambda q: np.asarray(q[:3], float)
     ob = [P(q) for q in bras_[1:] if q[0] <= main_[1][0] + 1e-6]
     om = [P(q) for q in main_[1:3]]
@@ -142,6 +143,20 @@ def aile(bras_, main_, sec, pri, larges, couleurs, etages, jonction, k=1.0, n_se
         for lb, lm, cb, cm, cote in (etages[0], next(e for e in etages if e[4] < 0)):
             e = np.array((0, (0.008 if cote > 0 else -0.034) * k, 0))
             plume(B, o + e * (0.5 if cote < 0 else 1.0), o + (b - o) * lb * 0.95 + e, wc, DEVANT, cb(1, i), None, COUVERTURE, graine=i + 24, epais=0.05)
+    if charniere:
+        nc, ouvre = charniere
+        d0 = P(pri[0]) - o0
+        u = om[0] - ob[0]
+        L0, L1 = np.linalg.norm(d0), np.linalg.norm(P(sec[-1]) - o0)
+        d0 = d0 / L0
+        u = u - d0 * u.dot(d0)
+        u /= np.linalg.norm(u)
+        for i in range(nc):
+            q = (i + 1) / (nc + 0.6)
+            a = math.radians(ouvre) * q
+            for lg, w, prof, c, d, br, dy in ((1.0, ws, prof_sec, couleurs["sec"](1, i), couleurs["dessus"](1, i), barre, -0.004), (etages[0][0], wc, COUVERTURE, etages[0][2](1, i), None, None, 0.004), (0.5, wc, COUVERTURE, couleurs["dessus"](1, i), None, None, -0.012)):
+                o = o0 + np.array((0, (dy - 0.0015 * i) * k, 0))
+                plume(M, o, o + (d0 * math.cos(a) - u * math.sin(a)) * (L0 + (L1 - L0) * q) * lg, w, DEVANT, c, d, prof, graine=i + 50, epais=0.04, barre=br)
     rgs = {1: 0, -1: 0}
     for q, (lb, lm, cb, cm, cote) in enumerate(etages):
         r = rgs[cote]

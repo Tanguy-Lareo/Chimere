@@ -77,6 +77,8 @@ public partial class ProceduralWalker
         float leve = 0.07f + b * Mathf.Lerp(0.025f, 0.70f, force) + 0.14f * force;
         float vrille = Mathf.Lerp(0f, -0.20f * db, force);                      // l'aile mord l'air en descendant
         float ouvre = Mathf.Lerp(0.40f, Mathf.Lerp(-0.22f, 0.62f, descend), force);   // poignet : tendu à l'abattée, plié à la remontée
+        // Aile de plumes : tendue dès le haut du battement et jusqu'en bas ; le poignet ne se plie qu'en pleine remontée.
+        float tendue = Mathf.Lerp(0.88f, Mathf.Lerp(0.30f, 1f, Mathf.SmoothStep(-0.95f, -0.15f, -db)), force);
         float flechit = Mathf.Lerp(0.09f + 0.02f * Mathf.Sin(_time * 2.3f), Mathf.Lerp(-0.42f, 0.34f, descend), force);
         float recule = Mathf.Lerp(0f, 0.22f * (1f - descend), force);           // à la remontée, le bras se rapproche du corps
         float serre = Mathf.Lerp(1f, Mathf.Lerp(0.80f, 1f, descend), force);
@@ -95,11 +97,11 @@ public partial class ProceduralWalker
             a.Node.Transform = new Transform3D(new Basis(q) * large * Basis.FromScale(Vector3.One * ample), a.Origine + a.Ecart * pli * (1 - _wingFly));
             if (a.Main == null) continue;
             // Main : dans le repère du bras, dont on défait le resserrement pour ne pas la cisailler.
-            float ferme = Mathf.Lerp(0.25f * geste, ouvre, _wingFly);
-            float bout = Mathf.Lerp(0.10f * Mathf.Sin(_wingBeat - 1f) * _wingAir, flechit, _wingFly);
+            float ferme = Mathf.Lerp(0.25f * geste, a.Plumes ? 0f : ouvre, _wingFly);
+            float bout = Mathf.Lerp(0.10f * Mathf.Sin(_wingBeat - 1f) * _wingAir, a.Plumes ? 0.45f * flechit : flechit, _wingFly);
             float largeMain = Mathf.Lerp(1f, serre, _wingFly);
             // Flexion autour de l'axe des plumes : positive, la pointe monte (l'air la pousse).
-            var h = new Basis(Vector3.Up, s * bout) * new Basis(Vector3.Back, s * ferme) * Basis.FromScale(new Vector3(largeMain, 1, 1));
+            var h = new Basis(Vector3.Up, s * bout) * new Basis(Vector3.Back, s * ferme) * new Basis(Quaternion.Identity.Slerp(a.MainTendue, tendue * _wingFly)) * Basis.FromScale(new Vector3(largeMain, 1, 1));
             h = new Basis(Quaternion.Identity.Slerp(a.MainPlie, range)) * Ailes.Mele(Basis.Identity, a.DoigtsFermes, range) * h;
             a.Main.Basis = large.Inverse() * h;
         }
