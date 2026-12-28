@@ -208,7 +208,7 @@ def crane():
 def _tete_t(p, n):
     c = chair(p, n, 0.55)
     if p.y < -0.10:
-        c = mix(c, OLIVE, 0.62 * pas(0.05, -0.75, n.z))
+        c = mix(c, OLIVE, 0.78 * pas(0.30, -0.60, n.z))
     o = math.dist((abs(p.x), p.y, p.z), OEIL)
     c = mix(c, mix(CLAIR, OLIVE, 0.35), 0.45 * pas(0.075, 0.045, o))
     return mix(c, SOMBRE, 0.35 * pas(0.74, 0.62, p.z))
@@ -223,9 +223,9 @@ def siphon(v):
     g = Geo()
     for s in (1, -1):
         f = np.array((s, 1, 1))
-        secs = [[tuple((p + n * h + (a * math.cos(math.tau * j / 9) * 0.86 + b * math.sin(math.tau * j / 9)) * r) * f) for j in range(9)][::s] for h, r in ((-0.030, 0.054), (0.008, 0.050), (0.021, 0.041), (0.012, 0.032), (-0.012, 0.024))]
+        secs = [[tuple((p + n * h + (a * math.cos(math.tau * j / 12) * 0.80 + b * math.sin(math.tau * j / 12)) * r) * f) for j in range(12)][::s] for h, r in ((-0.034, 0.062), (0.010, 0.057), (0.024, 0.048), (0.021, 0.041), (0.013, 0.031))]
         m = cage(secs)
-        tons = lambda q, k, c=p: mix(mix(OLIVE, ROUGE, 0.35), NUIT, pas(0.040, 0.031, math.dist((abs(q.x), q.y, q.z), c)))
+        tons = lambda q, k, c=p: mix(mix(OLIVE, ROUGE, 0.20), mix(NUIT, OLIVE, 0.12), pas(0.050, 0.043, math.dist((abs(q.x), q.y, q.z), c)))
         g.add(peindre(m, tons, 0.12))
     return g
 
@@ -257,8 +257,8 @@ def tete():
 def yeux():
     # fente couchée sous une paupière lourde : le regard pèse
     dehors = [(0.049, -0.004), (0.042, 0.020), (0.023, 0.034), (-0.003, 0.038), (-0.031, 0.030), (-0.048, 0.007), (-0.045, -0.022), (-0.026, -0.042), (0.002, -0.047), (0.031, -0.033)]
-    dedans = [(0.0365, -0.004), (0.0310, 0.0130), (0.016, 0.0190), (-0.004, 0.0205), (-0.023, 0.0170), (-0.0365, 0.004), (-0.0340, -0.0175), (-0.0195, -0.0325), (0.002, -0.0365), (0.0245, -0.0255)]
-    return oeil_amande(0.0445, srgb("#c79a3e"), srgb("#8a6226"), dehors, dedans, srgb("#7c5540"), fente=True, reflet=0.10, pupille=0.70, galbe=5.0)
+    dedans = [(0.0395, -0.004), (0.0340, 0.0140), (0.018, 0.0205), (-0.004, 0.0225), (-0.025, 0.0190), (-0.0395, 0.004), (-0.0370, -0.0185), (-0.0210, -0.0345), (0.002, -0.0390), (0.0265, -0.0275)]
+    return oeil_amande(0.0475, srgb("#c79a3e"), srgb("#8a6226"), dehors, dedans, srgb("#7c5540"), fente=True, reflet=0.10, pupille=0.70, galbe=5.0)
 
 
 def bouche():

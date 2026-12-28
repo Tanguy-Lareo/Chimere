@@ -119,7 +119,9 @@ public static class CreatureAssembler
                 float sol = (r * ferme.Upper.Position).Y - Mathf.Max(0.05f, -(ferme.Knee + ferme.Ankle + ferme.TipOffset).Y) * Mathf.Abs(r.Basis.Scale.Y);
                 haut = Mathf.Clamp(((Rel(l) * l.Upper.Position).Y - sol) / s, 0.6f * haut, 3.1f * haut);
             }
-            l.Lower.Position = l.Knee = new Vector3(0, -0.5f * haut, l.Knee.Z); l.Foot.Position = l.Ankle = new Vector3(l.Ankle.X, -0.5f * haut, l.Ankle.Z);
+            // Genou imaginaire bien plié : un bras a de la réserve, le corps passe marches et côtes sans décoller ses appuis.
+            float vers = l.Front ? 1f : -1f, pli = 0.65f * haut * vers;
+            l.Lower.Position = l.Knee = new Vector3(0, -0.5f * haut, pli); l.Foot.Position = l.Ankle = new Vector3(0, -0.5f * haut, 0.12f * vers - pli); l.BendSign = vers;
         }
     }
 

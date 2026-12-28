@@ -27,6 +27,7 @@ public partial class ProceduralWalker
         public float Pas = 1f, Duree = 0.3f, Attente; public bool Leve;
         public Vector3 Avant, Allure; public bool Connu;   // place précédente et vitesse de la place (monde)
         public float SolPied, SolLoin;     // sol sous le corps et sous la pointe (monde), relevés à tour de rôle
+        public float[] Sols, Vus;          // sol sous chaque articulation (monde), suivi en douceur : marches, pierres
     }
 
     readonly List<Brin> _brins = new();
@@ -48,7 +49,8 @@ public partial class ProceduralWalker
         foreach (var t in _c.Tentacules)
         {
             var racine = PartValidator.RelativeTransform(t.Membre.Root, _c);
-            var b = new Brin { T = t, Long = new float[t.N], U = new float[t.N], D = new Vector3[t.N], V = new Vector3[t.N], Q = new Quaternion[t.N], Repos = new Vector3[t.N] };
+            var b = new Brin { T = t, Long = new float[t.N], U = new float[t.N], D = new Vector3[t.N], V = new Vector3[t.N], Q = new Quaternion[t.N], Repos = new Vector3[t.N], Sols = new float[t.N], Vus = new float[t.N] };
+            System.Array.Fill(b.Sols, float.MinValue); System.Array.Fill(b.Vus, float.MinValue);
             var somme = Vector3.Zero;
             for (int i = 0; i < t.N; i++)
             {
@@ -164,7 +166,7 @@ public partial class ProceduralWalker
         bool sol = !Swimming && !Airborne;
         _aTerre.Step(sol ? 1f : 0f, sol ? 12f : 9f, dt);
         if (sol) Rampe(xf, dt);
-        else foreach (var b in _brins) { b.Appui = xf * b.Place; b.Leve = false; b.Connu = false; }
+        else foreach (var b in _brins) { b.Appui = xf * b.Place; b.Leve = false; b.Connu = false; System.Array.Fill(b.Sols, float.MinValue); }
 
         // Nage par à-coups : les bras se ferment d'un coup, filent serrés, puis se rouvrent.
         float ardeur = Swimming ? Mathf.Clamp(_ardeur * 1.25f + 0.5f * Mathf.Abs(Gouverne), 0, 1) : 0f, taille = Mathf.Sqrt(Mathf.Max(0.3f, _brins.Max(b => b.L)));
@@ -245,6 +247,11 @@ public partial class ProceduralWalker
                 var d = detourne * b.D[i]; var q = p + d * b.Long[i];
                 // Rien ne passe sous le sol.
                 float? plancher = sol ? Mathf.Lerp(pied, appui.Y < Mathf.Min(pied, loin) || !b.Leve ? appui.Y : Mathf.Max(pied, loin), Mathf.Min(1, new Vector2(q.X - p0.X, q.Z - p0.Z).Length() / b.R)) : fond is { } y0 ? y0 - xf.Origin.Y : null;
+                if (sol)
+                {
+                    if ((_tour + i) % n == 0) b.Vus[i] = Ground(xf * q, xf.Origin.Y).Y;
+                    if (b.Vus[i] > float.MinValue) { b.Sols[i] = Mathf.Abs(b.Sols[i] - b.Vus[i]) > 1f ? b.Vus[i] : Mathf.MoveToward(b.Sols[i], b.Vus[i], 1.6f * dt); plancher = Mathf.Max(plancher ?? -9f, b.Sols[i] - xf.Origin.Y); }
+                }
                 if (plancher is { } bas && q.Y < bas + b.T.Rayon[i + 1] * sc * 0.8f)
                 {
                     float dy = Mathf.Clamp((bas + b.T.Rayon[i + 1] * sc * 0.8f - p.Y) / b.Long[i], -1, 1); var h = Dir(new Vector3(d.X, 0, d.Z), b.Vers);

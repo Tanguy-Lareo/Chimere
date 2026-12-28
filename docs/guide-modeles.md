@@ -145,6 +145,18 @@ Singes (chimpanzé, gorille) :
   Nervures : `toit`, deux pans posés sur l'arête, quatre triangles.
 - Dans l'eau, la queue d'un marin garde la forme modelée ; elle ne se relève qu'échouée.
 
+### Bras souples (poulpe)
+
+- Un faisceau de bras est une pièce `avant` ou `arriere`, catégorie « tentacule » dans `NAMES`, animal ajouté à `TENTACULES` dans `verify_glb.py`. Aucun pied à
+  greffer. Il se pose sur n'importe quel corps : `loup+avant:poulpe`.
+- Un bras = un maillage fermé `Bras1`, `Bras2`… et, à côté de lui (pas dessous), sa chaîne de nœuds vides `Os1_0`, `Os1_1`… du bord du corps à la pointe (au moins 5).
+  Tronçons plus courts vers la pointe, qui s'enroule. Le maillage commence dans le corps, avant `Os1_0`. Le modeler dans la pose de l'artwork : le jeu le déplie.
+- Ventouses en `pose()` : elles suivent la peau du bras sans être soudées.
+- L'assembleur ajoute des pattes imaginaires (`Charpente`) qui portent le corps dans la marche commune ; `LivingSkin.Enfile` passe les os ;
+  `ProceduralWalker.Tentacules.cs` fait le mouvement. Le banc juge les pattes imaginaires, pas les bras : regarder les films.
+- Une bête posée sur ses seuls bras et qui a des branchies est « aquatique ». Sans branchies, elle marche à terre.
+- Planche : `flotte` montre la pose modelée ; sans lui, les bras sont étalés au sol.
+
 ### Tête à grandes mèches (dromadaire)
 
 - Relief dessiné point par point (narine ourlée, paupières, cils, sillon) : `dromadaire.bandes`, posé sur la maille elle-même par `_sur` (lancer de rayon).
