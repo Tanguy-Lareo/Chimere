@@ -27,6 +27,8 @@ public partial class DevSon : Node
         foreach (var sem in new[] { "sabot", "patte", "griffe", "pied", "ventouse" }) foreach (var sol in new[] { "herbe", "sable", "neige", "roche", "boue", "eau" }) { int n = s.Variantes($"pas/{sem}_{sol}").Length; V(n >= 4, $"pas/{sem}_{sol} : {n} variantes"); pas += n; }
         foreach (var (nom, min) in new[] { ("lourd", 4), ("respire", 4), ("mache_herbe", 4), ("mache_chair", 4), ("mache_fruit", 4), ("boit", 4), ("morsure", 4), ("cornes", 4), ("griffes", 4), ("recu", 4), ("chute", 4), ("elan", 4), ("aile_plume", 4), ("aile_peau", 4), ("envol_plume", 3), ("envol_peau", 3), ("brasse", 4), ("ondule", 4), ("plonge", 3), ("surface", 3), ("retombe", 3), ("bulles", 4), ("glisse", 4), ("rampe", 4), ("jet", 4), ("etreinte", 4) })
         { int n = s.Variantes("corps/" + nom).Length; V(n >= min, $"corps/{nom} : {n} variantes"); }
+        foreach (var n in new[] { "pose_os", "pose_peau", "retire", "tourne", "refuse", "bouton", "survol", "curseur", "adn" }) V(s.Variantes("interface/" + n).Length >= 4, $"interface/{n}");
+        foreach (var n in new[] { "decouverte", "age" }) V(s.Variantes("interface/" + n).Length >= 2, $"interface/{n}");
         foreach (var n in SonsLieux.Nappes) V(Sons.Boucle("ambiance/" + n) != null, $"ambiance/{n} absente");
         foreach (var n in SonsLieux.Isoles) V(s.Variantes("loin/" + n).Length >= 2, $"loin/{n} absent");
         var animaux = PartRegistry.All.Select(p => p.Animal).Where(a => !string.IsNullOrEmpty(a)).Distinct().OrderBy(a => a).ToList();

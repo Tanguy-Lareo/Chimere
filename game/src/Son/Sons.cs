@@ -59,6 +59,7 @@ public partial class Sons : Node
             var n = new AudioStreamPlayer3D { ProcessMode = ProcessModeEnum.Pausable, Bus = Betes, AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance, PanningStrength = 0.8f, MaxDb = 3f };
             AddChild(n); _l3.Add(new Lecteur { N = n });
         }
+        AddChild(new SonsInterface());
         for (int i = 0; i < Places2D; i++) { var n = new AudioStreamPlayer(); AddChild(n); _l2.Add((n, 0)); }
     }
 

@@ -42,6 +42,7 @@ public partial class SonsMonde : Node
             s.Mange += (quoi, e) => _moi?.Mache(quoi is "fruit" or "plante_coriace" ? "fruit" : quoi == "herbe" ? "herbe" : "chair");
             s.Appel += Appelle;
         }
+        if (_m.Exploration is { } x) x.Trouve += _ => { Sons.Moi?.Plat("interface/decouverte"); _tAdn = 1.6f; };
         if (_m.Sauvages is { } sv) sv.Alliance += e => { foreach (var b in sv.Betes.Where(b => b.E == e && b.Vivante).Take(3)) _attente.Add((R(1.2f, 2.6f), b, Cri.Appel, -2f)); };
     }
 
@@ -71,6 +72,7 @@ public partial class SonsMonde : Node
         float dt = (float)delta; if (Sons.Moi == null || dt <= 0) return; _duree += dt; long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         Sons.Moi.Immerge(Mathf.MoveToward(_eau, _m.Cam.SousEau ? 1f : 0f, dt * 6f)); _eau = Mathf.MoveToward(_eau, _m.Cam.SousEau ? 1f : 0f, dt * 6f);
         _lieux.Suit(dt); if (GetTree().Paused) return;
+        Lignee(dt);
         Joueur(dt); Betes(dt);
         for (int i = _attente.Count - 1; i >= 0; i--)
         {
@@ -80,6 +82,16 @@ public partial class SonsMonde : Node
         _tics += System.Diagnostics.Stopwatch.GetTimestamp() - t0; _images++;
     }
     float _eau, _duree;
+
+    int _adn = -1, _age; float _tAdn;
+    /// <summary>L'ADN gagné et l'âge franchi, lus sur la lignée. Un gain qui suit une découverte attend qu'elle ait fini de parler.</summary>
+    void Lignee(float dt)
+    {
+        if (_m.Aventure?.L is not { } l) return; if (_adn < 0) { _adn = l.Adn; _age = l.Age; } _tAdn -= dt;
+        if (l.Age > _age) { _age = l.Age; _adn = l.Adn; _tAdn = 4f; Sons.Moi.Plat("interface/age"); }
+        else if (l.Adn < _adn) _adn = l.Adn;
+        else if (l.Adn > _adn && _tAdn <= 0) { Sons.Moi.Plat("interface/adn", Mathf.Clamp((l.Adn - _adn) * 0.4f - 3f, -3f, 2f)); _adn = l.Adn; _tAdn = 0.5f; }
+    }
 
     void Joueur(float dt)
     {

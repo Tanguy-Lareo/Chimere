@@ -123,7 +123,7 @@ public partial class Builder
 
     public void Toast(string text, bool alert = false)
     {
-        _toast.Text = text;
+        _toast.Text = text; if (alert) Son.SonsInterface.Refuse();
         _toast.AddThemeColorOverride("font_color", alert ? Ui.Rouge.Lightened(0.25f) : Ui.Os);
         _toast.Visible = true;
         _toast.Modulate = Colors.White;

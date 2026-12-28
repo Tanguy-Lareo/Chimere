@@ -280,7 +280,7 @@ public partial class Builder : Node3D
         bool note = op == null || op != _lastOp;
         if (note) { SnapshotPrevious(); Note(); }
         _lastOp = op;
-        var avant = L != null ? Blueprint.Clone() : null;
+        var avant = L != null ? Blueprint.Clone() : null; var pieces = Son.SonsInterface.Pieces(Blueprint);
         mutate();
         if (avant != null && !Accepte(avant))
         {
@@ -288,7 +288,7 @@ public partial class Builder : Node3D
             if (note) OublieDernier();
             RefreshAll(); return;
         }
-        _bouge = true; _couche = -1;
+        _bouge = true; _couche = -1; Son.SonsInterface.Change(pieces, Blueprint);
         Rebuild(false);
         RefreshAll();
     }

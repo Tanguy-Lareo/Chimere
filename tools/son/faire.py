@@ -11,10 +11,10 @@ from multiprocessing import Pool
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from noyau import *
-import ambiances, bruitages, voix
+import ambiances, bruitages, interface, voix
 
-DOSSIERS = dict(corps=("pas/", "corps/"), ambiance=("ambiance/", "loin/"))
-MODULES = dict(voix=voix, corps=bruitages, ambiance=ambiances)
+DOSSIERS = dict(corps=("pas/", "corps/"), ambiance=("ambiance/", "loin/"), interface=("interface/",))
+MODULES = dict(voix=voix, corps=bruitages, ambiance=ambiances, interface=interface)
 LOTS = [("voix", fam) for fam in voix.FAMILLES] + [(g, None) for g in MODULES if g != "voix"]
 
 
