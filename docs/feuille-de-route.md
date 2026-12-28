@@ -50,5 +50,20 @@ rares : un vaisseau inconnu qui passe et enlève une bête, des apparitions, des
 | --- | --- | --- |
 | Base | poney, crocodile, dromadaire, chimpanzé | `concept-art/01` à `08` |
 | Terrestre (définitif) | aigle, gorille, varan, bouquetin, cerf, ours, rhinocéros, sanglier, dragon, lion, loup, bison | `concept-art/09` à `11` |
-| Marin et aviaire | à définir | images pas encore reçues |
+| Aviaire (définitif) | corbeau, effraie, faucon pèlerin, vautour, toucan, chauve-souris (roussette) | `concept-art/12` |
+| Marin (définitif) | requin blanc, orque, tortue marine, raie manta, poulpe, hippocampe | `concept-art/13` |
 | Packs suivants | dinosaures, puis science-fiction | voir `spec-poc.md` §10 |
+
+### Ce que les nouveaux lots demandent
+
+**Aviaire.** Ailes articulées (bras, avant-bras, main) qui se plient au repos et battent en vol ; rémiges et couvertures
+en couches ; ailes de peau tendues entre les doigts (roussette, dragon). Pattes fines à serres, queue en éventail.
+Le corps doit pouvoir se tenir sur deux pattes au sol et s'allonger en vol.
+
+**Marin.** Nage par ondulation du corps (requin à l'horizontale, orque et raie à la verticale), nageoires, caudale,
+carapace. Deux cas à part : le poulpe, sans squelette, à huit bras souples ; l'hippocampe, dressé, à queue enroulée.
+
+**Types de pièces à créer.** `Aile`, `Nageoire`, `Caudale`, `Carapace`, `Tentacule`. Chacune déclare ses milieux.
+
+**Ordre proposé.** Les 12 animaux terrestres, puis les volants (aile de plumes et aile de peau servent aussi à
+l'aigle et au dragon), puis les marins.
