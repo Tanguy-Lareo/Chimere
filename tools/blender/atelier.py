@@ -13,6 +13,7 @@ voisines tombent juste, et `Animal` retranche l'origine de chacune à l'export.
 
 Deux matières s'ajoutent à « Peau » et « Dur » :
     ROBE « Robe » : la chair aux couleurs d'origine, soudée aux pièces voisines comme « Peau » ;
+    PLUME « Plume » : grandes plumes plates des ailes, de la queue, d'une collerette ; comme « Poil », liseré atténué ;
     POIL « Poil » : mèches, plumes, écailles. Jamais soudées ni décimées ; chacune suit la peau d'un bloc.
                     L'alpha de la couleur va de 0 (racine) à 1 (pointe).
 """
@@ -25,7 +26,7 @@ from mathutils import Euler, Vector
 
 import remesh
 import sculpt
-from chimlib import DUR, POIL, ROBE, Geo, Piece, srgb  # noqa: F401
+from chimlib import DUR, PLUME, POIL, ROBE, Geo, Piece, srgb  # noqa: F401
 from sculpt import Champ, Sculpt
 
 

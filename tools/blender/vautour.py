@@ -37,6 +37,7 @@ DOS = (0, 0.010, 0.545)
 AILE, MAIN = (0.105, 0.065, 0.585), (0.460, 0.090, 0.745)
 OEIL = (0.0385, 0.3260, 0.7830)
 OREILLE = (0.042, 0.255, 0.775)
+COLLIER = [(0.0, 0.55), (0.34, 0.95), (0.62, 1.0), (0.85, 0.62)]
 AXE_COU = np.array((0, 0.52, 0.854))      # direction du cou à la collerette
 
 
@@ -108,24 +109,24 @@ def peau(p):
 def cou():
     v = encolure()
     m = fini(v, 260, 0.007, lambda p, n: peau(p), doux=0.45, regul=0.05, nuance=0.16)
-    # collerette : trois couronnes de plumes ébouriffées, longues sur la nuque, courtes sous le jabot
+    # collerette : deux couronnes de plumes larges qui se chevauchent, en coupe autour du cou
     n = AXE_COU / np.linalg.norm(AXE_COU)
     dev = np.array((0, n[2], -n[1]))
     cote = np.array((1.0, 0, 0))
-    for r_, (nb, bas, L0, leve, W) in enumerate(((17, -0.010, 0.150, -0.62, 0.044), (17, 0.006, 0.138, -0.28, 0.040), (15, 0.018, 0.112, 0.10, 0.034))):
+    for r_, (nb, bas, L0, leve, W) in enumerate(((19, -0.010, 0.142, -0.30, 0.060), (19, 0.002, 0.124, -0.06, 0.055), (17, 0.012, 0.098, 0.22, 0.048))):
         for i in range(nb):
             f = 2 * math.pi * (i + 0.5 * (r_ % 2)) / nb
-            ca = math.cos(f)            # 1 devant, -1 sur la nuque
-            if ca > 0.62:
+            ca, sa = math.cos(f), abs(math.sin(f))            # ca : 1 devant, -1 sur la nuque
+            if ca > 0.72:
                 continue                # sous le jabot, le poitrail les cacherait
             rad = dev * ca + cote * math.sin(f)
-            o = np.array((0, 0.196, 0.604)) + n * (bas - 0.012 * ca) + rad * (0.046 + 0.012 * ca + 0.012 * abs(math.sin(f)))
+            o = np.array((0, 0.196, 0.604)) + n * (bas - 0.012 * ca) + rad * (0.044 + 0.012 * ca + 0.010 * sa)
             h = _hasard(Point(o))
-            L = L0 * (0.80 - 0.26 * ca) * (0.82 + 0.36 * h)
-            d = rad * (1.0 - 0.45 * max(0.0, ca)) + n * (leve - 0.55 * max(0.0, ca) + 0.25 * (h - 0.5)) + cote * 0.25 * (h - 0.5) + np.array((0, -0.30, -0.42)) * abs(math.sin(f))
+            L = L0 * (0.94 - 0.16 * ca) * (0.88 + 0.24 * h)
+            d = rad + n * leve + np.array((0, -0.24, -0.34)) * sa
             d = d / np.linalg.norm(d)
-            c = mix(CREME, SABLE, 0.10 + 0.30 * h if r_ else 0.30 + 0.30 * h)
-            plume(m, o, o + d * L + n * -0.022, W * (0.85 + 0.3 * h), tuple(n + rad * 0.35), c, mix(c, SABLE, 0.35), COUVERTURE, graine=i + 20 * r_, epais=0.10, galbe=0.10)
+            c = mix(CREME, SABLE, (0.22, 0.10, 0.0)[r_] + 0.16 * h)
+            plume(m, o, o + d * L + n * 0.012, W * (0.95 + 0.1 * h), tuple(n + rad * -0.25), c, mix(c, SABLE, 0.40), COLLIER, graine=i + 20 * r_, epais=0.05, galbe=0.11)
     return m
 
 
@@ -145,8 +146,6 @@ def tete():
             return mix(FACE, CORNE, 0.35)
         return mix(peau(p), FACE, 0.90 * pas(0.285, 0.325, p.y + 0.35 * (p.z - 0.77)))
     m = fini(v, 420, 0.0032, face, doux=0.4, nuance=0.12, regul=0.05, limites=[(cerne, 0.12, 0.008), (calotte, 0.10, 0.012)])
-    r = plumage(lambda p, n: 1.0 if calotte(p) > 0.004 and p.y < 0.250 and p.z > 0.68 else 0.0, 0.034, 0.030, lambda p: (0, -0.75, -1.0), lambda p: mix(DUVET, CREME, 0.4), k=0.90, ecart=0.20, leve=0.0, enfonce=0.006, pas=(0.46, 0.78))
-    m.add(meches(v, r, nuage(v, 0.005), 5, ensemble()))
     # bec : haut, bossu, crochet sombre
     axe = lisse([(0, 0.352, 0.7670, 0.0290), (0, 0.388, 0.7655, 0.0290), (0, 0.420, 0.7580, 0.0250), (0, 0.442, 0.7440, 0.0175), (0, 0.4515, 0.7270, 0.0090), (0, 0.4495, 0.7110, 0.0006)], 2)
     sec = [(1.0, 0.0), (0.76, 0.40), (0.15, 0.58), (-0.58, 0.54), (-0.62, 0.0), (-0.58, -0.54), (0.15, -0.58), (0.76, -0.40)]

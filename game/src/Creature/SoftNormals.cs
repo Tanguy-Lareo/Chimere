@@ -20,18 +20,18 @@ public static class SoftNormals
 
     /// <summary>
     /// Matière d'une surface, d'après le nom du matériau du .glb. « Peau » : teinte de la créature modulée par le
-    /// modèle. « Robe » : chair aux couleurs d'origine de l'animal. « Poil » : mèches, plumes, écailles posées, jamais
-    /// soudées. « Dur » : cornes, griffes, dents, yeux. Les numéros sont lus par le shader de peau (CUSTOM1.w).
+    /// modèle. « Robe » : chair aux couleurs d'origine de l'animal. « Poil » : mèches, écailles, duvet posés, jamais
+    /// soudés. « Plume » : grandes plumes plates (ailes, queue, collerette), comme « Poil » mais presque sans liseré. « Dur » : cornes, griffes, dents, yeux. Les numéros sont lus par le shader de peau (CUSTOM1.w).
     /// </summary>
-    public enum Matter { Hard = 0, Peau = 1, Robe = 2, Poil = 3 }
+    public enum Matter { Hard = 0, Peau = 1, Robe = 2, Poil = 3, Plume = 4 }
 
     public static Matter MatterOf(Mesh m, int surface)
     {
         string n = m.SurfaceGetMaterial(surface)?.ResourceName ?? "";
-        return n.StartsWith("Dur") ? Matter.Hard : n.StartsWith("Robe") ? Matter.Robe : n.StartsWith("Poil") ? Matter.Poil : Matter.Peau;
+        return n.StartsWith("Dur") ? Matter.Hard : n.StartsWith("Robe") ? Matter.Robe : n.StartsWith("Poil") ? Matter.Poil : n.StartsWith("Plume") ? Matter.Plume : Matter.Peau;
     }
 
-    public static float SoftOf(Matter k) => k switch { Matter.Hard => Hard, Matter.Robe => Robe, Matter.Poil => Poil, _ => Skin };
+    public static float SoftOf(Matter k) => k switch { Matter.Hard => Hard, Matter.Robe => Robe, Matter.Poil or Matter.Plume => Poil, _ => Skin };
 
     public static readonly Mesh.ArrayFormat RestFormat = (Mesh.ArrayFormat)(((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift)
         | ((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift));
@@ -65,7 +65,7 @@ public static class SoftNormals
                 arr[(int)Mesh.ArrayType.Vertex] = data[s].P;
                 arr[(int)Mesh.ArrayType.Normal] = data[s].N;
                 if (data[s].C != null) arr[(int)Mesh.ArrayType.Color] = data[s].C;
-                if (data[s].Kind is Matter.Robe or Matter.Poil)
+                if (data[s].Kind is Matter.Robe or Matter.Poil or Matter.Plume)
                 {
                     // Aperçu d'une pièce seule : le shader lit la matière au même endroit que sur la peau continue.
                     var c0 = new float[data[s].P.Length * 4]; var c1 = new float[c0.Length];

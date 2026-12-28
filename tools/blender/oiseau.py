@@ -48,7 +48,7 @@ def plume(g, base, bout, W, face, c, dos=None, profil=REMIGE, epais=0.07, galbe=
 
     def f(ids, j):
         g.fc[len(g.f)] = tons[j]
-        g.face(ids, POIL)
+        g.face(ids, PLUME)
     r = rows[0]
     f((r[0], r[1], r[2]), 1); f((r[0], r[2], r[3]), 2)
     for p, q in zip(rows, rows[1:]):

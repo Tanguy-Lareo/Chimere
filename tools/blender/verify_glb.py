@@ -98,11 +98,11 @@ def check(path, typ, report, budgets=BUDGET):
         errs.append("Jaw n'est pas à l'origine")
     mats = [m.get("name") for m in g.get("materials", [])]
     for m in mats:
-        if m not in ("Peau", "Dur", "Robe", "Poil"):
+        if m not in ("Peau", "Dur", "Robe", "Poil", "Plume"):
             errs.append("matériau inattendu « %s »" % m)
     if not mats:
         errs.append("aucun matériau")
-    if mats == ["Poil"] and typ not in ("dos", "accessoires"):
+    if set(mats) <= {"Poil", "Plume"} and typ not in ("dos", "accessoires"):
         errs.append("des mèches sans chair dessous")
     if g.get("skins") or g.get("animations"):
         errs.append("skin ou animation présents")
