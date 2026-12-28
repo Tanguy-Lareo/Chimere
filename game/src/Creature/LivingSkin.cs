@@ -146,6 +146,7 @@ public partial class LivingSkin
                 var j = head.Up; j.Fore = Rel(c.Head).Basis.Z.Normalized();
                 j.F1 = (Rel(c.Jaw).Origin - at).Dot(j.Fore) + 0.1f * r; j.F0 = j.F1 - 0.6f * r;
             }
+            foreach (var v in c.Volets) if (v.Porte) Segment(v.Node);
             if (c.Parts.TryGetValue(Slots.Bouche, out var mouth)) _groups[mouth] = head;
             if (c.Jaw != null) Segment(c.Jaw);
         }
@@ -211,7 +212,9 @@ public partial class LivingSkin
             _riders.Add(new Rider { Node = mount, Bind = bind, Host = host, HostBind = Rel(host), Mix = Enumerable.Range(0, mix.N).Select(i => (mix.I[i], mix.W[i])).ToArray() });
         }
         Pendent();
-        if (!draw) return;
+        foreach (var v in c.Volets) Segment(v.Node);
+        foreach (var a in c.Antennes) Enfile(a.Chair, a.Os, libre: true);
+        if (!draw) { Assouplit(); return; }
         Reperes = new Gabarit(c, BackLength);
         if (peau != null && _peaux.TryGetValue(peau, out var deja)) { Partage(deja); return; }
         _cle = peau; _sauvage = differe; Lis();
@@ -312,7 +315,7 @@ public partial class LivingSkin
     }
 
     /// <summary>Bras souple : une file d'os sous un seul maillage. Chaque sommet suit les deux os les plus proches le long du bras, enroulements compris.</summary>
-    void Enfile(Node3D chair, Node3D[] os, bool memeBete = false)
+    void Enfile(Node3D chair, Node3D[] os, bool memeBete = false, bool libre = false)
     {
         int n = os.Length - 1, b0 = _bones.Count; const int Fin = 5;
         var j = os.Select(o => Rel(o).Origin).ToArray();
@@ -335,6 +338,8 @@ public partial class LivingSkin
         }
         var g = new Group { Base = (x, w, m) => Along(Ou(x) - 0.5f, n, b0, w, m) };
         _groups[chair] = g; foreach (var o in os) _groups[o] = g;
+        _files.Add((chair, g, b0, n));
+        if (libre) return;   // planté sur une pièce posée : rien à fondre
         var dir = (j[1] - j[0]).Normalized(); float r = Radius(chair, j[0], dir, -0.05f, 0.08f);
         if (memeBete) Link(_body, g, j[0], dir, 0.5f * r, -r, r);   // même corps qui continue : la section entière tourne, voile dorsale comprise
         else Link(_body, g, j[0], dir, 0.6f * r, -0.4f * r, 0.9f * r, r * 1.05f, r * 1.7f);
@@ -459,7 +464,7 @@ public partial class LivingSkin
     /// <summary>Surface calculée, prête à être confiée au moteur.</summary>
     record Tissu((string key, bool hard) Cle, Material Mat, Vector3[] P, Vector3[] N, Color[] C, Vector2[] U, Vector2[] U2, int[] OB, float[] OW, float[] OP, float[] OF);
     List<Lue> _lus; List<Tissu> _tissus; readonly Dictionary<string, string> _animaux = new(); readonly HashSet<string> _plumage = new();
-    Vector3 _hinge, _fore; bool _gueule; readonly List<(Vector3 at, float r)> _orbites = new(); (Vector3 bas, Vector3 haut)? _col;
+    Vector3 _hinge, _fore; bool _gueule; readonly List<(Vector3 at, float r)> _orbites = new(); (Vector3 bas, Vector3 haut)? _col; Carapace _carapace;
 
     /// <summary>Premier temps, sur le fil du jeu : lit les maillages et les repères des pièces.</summary>
     void Lis()
@@ -488,6 +493,14 @@ public partial class LivingSkin
         if (!_c.Blueprint.Peinture.Vide) Reperes.Prepare(_c.Blueprint.Peinture);
         _gueule = _c.Jaw != null && _c.Head != null;
         _col = _c.Neck != null && _c.Head != null ? (Rel(_c.Neck).Origin, Rel(_c.Head).Origin) : null;
+        _carapace = null;
+        if (_c.Parts.TryGetValue(Slots.Dos, out var tuiles) && _c.Blueprint.Def(Slots.Dos)?.Category == "carapace"
+            && _c.Anchors.FirstOrDefault(a => a.Slot == Slots.Queue)?.Node is { } q && _c.Anchors.FirstOrDefault(a => a.Slot == Slots.Cou)?.Node is { } n)
+        {
+            float taille = _c.Blueprint.ScaleOf(Slots.Dos);
+            _carapace = new Carapace { Taille = taille, VersModele = Rel(tuiles).AffineInverse(), Queue = Rel(q).Origin, Cou = Rel(n).Origin,
+                Chez = _animaux.GetValueOrDefault(Slots.Dos) == _animaux.GetValueOrDefault(Slots.Corps) && (_c.Spine == null || _c.Spine.Straight) };
+        }
         // Tête coiffée sur un cou étranger : le congé, large, raserait la tourelle de ses yeux.
         if (_c.Neck != null && CreatureAssembler.Pendant(_c.Blueprint.Def(Slots.Tete)) > 0)
             foreach (var y in new[] { Slots.Yeux, Slots.Yeux + "_R" }) if (_c.Parts.TryGetValue(y, out var o) && _c.Head.IsAncestorOf(o)) _orbites.Add((Rel(o).Origin, 0.095f * Mathf.Abs(Rel(_c.Head).Basis.Scale.Y)));
@@ -527,9 +540,11 @@ public partial class LivingSkin
             }
             parts.Add(rest);
         }
+        Vector3[] Corps() => shells.Where(s => owners[s.Tag].key == Slots.Corps).SelectMany(s => s.P).ToArray();
+        if (_carapace != null) foreach (var t in tufts) if (t.Key == Slots.Dos) _carapace.Pose(t.P, Corps(), shells.Where(s => owners[s.Tag].key is { } k && Slots.IsLeg(k.EndsWith("_R") ? k[..^2] : k)).SelectMany(s => s.P).Concat(tufts.Where(x => x.Key == Slots.Corps).SelectMany(x => x.P)).ToArray());
         // Collerette sur un corps qui n'est pas le sien : elle remonte et s'élargit pour ne pas y disparaître.
         if (_col is not { } col || _animaux.GetValueOrDefault(Slots.Corps) == _animaux.GetValueOrDefault(Slots.Cou)) return;
-        var corps = shells.Where(s => owners[s.Tag].key == Slots.Corps).SelectMany(s => s.P).ToArray();
+        var corps = Corps();
         foreach (var t in tufts) if (t.Key == Slots.Cou && t.Kind == SoftNormals.Matter.Plume) Collerette.Pose(t.P, corps, col.bas, col.haut);
     }
 
@@ -853,7 +868,7 @@ public partial class LivingSkin
         }
         // Les segments d'abord, puis les détails, qui suivent la peau de leur hôte.
         for (int i = first; i < _bones.Count; i++) _bones[i].Now = Rel(_bones[i].Node) * _bones[i].BindInv;
-        if (Mesh == null) return;
+        if (Mesh == null) { PoseSouples(); return; }
         foreach (var r in _riders)
         {
             Vector3 x = Vector3.Zero, y = Vector3.Zero, z = Vector3.Zero, p = Vector3.Zero;

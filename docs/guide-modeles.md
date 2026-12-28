@@ -116,6 +116,23 @@ Singes (chimpanzé, gorille) :
 - La patte prend la longueur que demandent les deux autres paires, et sa cuisse s'affine si elle empiète sur ses voisines. Il faut quand
   même de la place : sur un tronc court et de grosses cuisses (crocodile), les trois se touchent.
 - Essai : `--creature=loup+milieu:ours` (banc, film, mélanges), ou un septième champ à `mix-…`.
+- Animal né à six pattes (`blinde.py`) : le corps pose son `Anchor_milieu_L`, et la fiche de la patte et du pied portent `milieu` (`AuMilieu`) dans `gen_fiches.py`.
+- Trop courte pour toucher le sol (moins de 85 % de ses voisines), la paire du milieu pend sous le ventre comme de petits bras (`Pend`).
+
+### Carapace de tuiles (blindé)
+
+- Pièce `dos` de catégorie « carapace » : chaque tuile est un volume fermé d'un seul bloc, en `Poil`, alpha 0,5, racine à l'avant, pointe vers l'arrière ;
+  l'échine pointe vers le haut du modèle. Sur un autre corps, `Carapace.cs` replante chaque tuile sur la peau et la met à sa mesure : rien à prévoir dans le modèle.
+- Le corps, dessous, est complet et peint : la carapace s'enlève.
+- `blinde.PROFIL` décrit cou, tronc et queue d'un seul trait ; `peau(y, u)` en donne un point, `tuile` y pose une tuile.
+
+### Volets et antennes (veilleur)
+
+- Volet mobile : un maillage `Volet1`, `Volet2`… posé sur sa charnière, et sous lui deux nœuds vides, `Ferme1` et `Ouvert1`. Le jeu le tourne de la première
+  direction vers la seconde : aucun angle à écrire. Sur une tête ou une bouche, c'est une porte : elle s'écarte aussi pour manger. Ailleurs, elle s'ouvre à la menace et au coup.
+- Antenne : un bras souple comme celui du poulpe (`Bras1` et sa chaîne `Os1_0`…), sur une pièce posée (`cornes`). Elle garde sa pose modelée et ondule.
+- Une pièce à plusieurs nœuds posée sur une tête passe par `veilleur.en_place`, qui affiche aussi son `siege`.
+- Ouvert, un volet montre la même face que fermé. Ce qui doit surprendre se cache dessous : des lames de chair, qui paraissent entre les volets.
 
 ### Marins (requin, orque, tortue)
 
@@ -156,6 +173,10 @@ Singes (chimpanzé, gorille) :
 - Aile de plumes pliée : `Ailes.PliePlumes` couche les plumes dans la pente du dos et raccourcit le bras. Cet étirement en biais passe par un os « tendeur » (`LivingSkin`) :
   un os de Godot ne garde que rotation et échelle. `plie=1` dans `planche_modele.py` photographie l'oiseau ailes fermées.
 - Bec ou corne à taches nettes (toucan) : `coque`, une grille dont les arêtes suivent les limites de couleur. Découper un volume par `limites` coûtait sept fois plus de triangles, avec des bords déchirés.
+- Aile lisse, à grands plans (toucan, pélican) : `nappe` pose sur le dos de l'aile une seule feuille facettée. Repliées, des couvertures séparées font des rayures ; la nappe reste unie.
+- Chair molle : un maillage de plus dans la pièce, son origine à la racine. `Mou…` pend et balance (barbillons du casoar) ; `Poche…` reste cousue par le haut et ballotte
+  (bec du pélican, origine au milieu de la couture). Rien à déclarer, elle suit sa pièce sur toute créature (`LivingSkin.Mou.cs`, `EssaiChairs`).
+- Capacité « flotte » sur un corps : la bête repose sur l'eau, s'y délasse, y pêche sans plonger, et vole plus lentement. `--shot=dossier --seul=flotte` la photographie.
 - Juger une aile : `Film.tscn` avec `--action=marche`, `mange`, `vol`, `plane`, `etire`, et sur un quadrupède (`loup+dos:aigle`).
 - Nouvel oiseau : partir de `oiseau.py` (`aile`, `eventail`, `pied`, `plumage`, `oeil_rond`), comme `corbeau.py` et `vautour.py`. Racines des plumes enfouies dans l'os : sinon
   elles dépassent en dents de scie, aile pliée. Queue en toit (`tombe`) et inclinée d'environ 30° : de profil, un éventail plat blanchit et se relève en vol.
@@ -200,6 +221,9 @@ Singes (chimpanzé, gorille) :
 - Tronc, cou et queue : mêmes courbes `haut`, `bas`, `large`, en `cuirasse_` (alpha 0,8 ou 0,7), pour que rien ne marque leur limite.
 - `murene.mouchetures` : taches rognées au bord des facettes, à 1,2 mm de la peau ; plus haut, elles flottent près des soudures.
 - Planche : clé `gueule` (degrés) pour ouvrir la mâchoire comme sur l'artwork. `flotte` prend le corps lové.
+- Voile dorsale (alpha 0,1) : modelée continue sur le corps, le cou et la queue. Au contact d'une pièce étrangère, ou si la queue est tournée de plus de 8°, `CreatureAssembler.Voile` l'abaisse en pointe avant le raccord : ne pas la tailler dans le modèle.
+- Mouchetures d'une tête : elle se gonfle jusqu'à ×3. Traits fins (`fines=True`), fondus dans la robe à 30-60 %, un quart seulement de vifs ; sinon ils deviennent des éclats.
+- Geste du builder (peau non soudée) : une chair sur file d'os (queue souple, bras de poulpe) reçoit son petit squelette dans `LivingSkin.Souple.cs`. Un maillage déformé à l'assemblage doit être nommé (`SoftNormals.Nomme`), sinon il est recalculé à chaque image du geste.
 
 ### Bras souples (poulpe)
 

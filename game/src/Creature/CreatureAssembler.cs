@@ -66,11 +66,13 @@ public static partial class CreatureAssembler
             MatchLimbs(c, bp);
             AffineMilieu(c, bp);
             Raccorde(c, body);
+            Voile(c, bp, body);
         }
         c.Anchors.Insert(0, new AnchorInfo { Slot = Slots.Corps, Node = c.BodyPivot, Occupied = bodyDef != null });
 
         RememberRest(c);
         PlaceDetails(c, bp);
+        Eveille(c);
         Ailes.Plie(c);
         Degage(c, bp);
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
@@ -167,7 +169,7 @@ public static partial class CreatureAssembler
             var bouts = new Dictionary<Vector3I, (Vector3 S, int N)>();
             foreach (var v in f) { var a = Chef(Cle(v)); var (s, n) = bouts.GetValueOrDefault(a); bouts[a] = (s + v, n + 1); }
             int gros = bouts.Values.Max(b => b.N); var pousse = bouts.Where(b => b.Value.N < gros).ToDictionary(b => b.Key, b => b.Value.S / b.Value.N); float gonfle = Mathf.Pow(k, 0.5f);
-            _fitted[key] = mesh = SpineCurve.Warp(t.Chair.Mesh, v => pousse.TryGetValue(Chef(Cle(v)), out var o) ? o + Axe(o) + (v - o) * gonfle : v + Axe(v));
+            _fitted[key] = mesh = SoftNormals.Nomme(SpineCurve.Warp(t.Chair.Mesh, v => pousse.TryGetValue(Chef(Cle(v)), out var o) ? o + Axe(o) + (v - o) * gonfle : v + Axe(v)), $"{key}");
         }
         t.Chair.Mesh = mesh;
     }
@@ -299,8 +301,62 @@ public static partial class CreatureAssembler
         if (Mathf.Abs(k - 1f) < 0.12f) return;
         var key = (c.Blueprint.Def(Slots.Queue).Id, $"racine {k:0.00}", 0);
         if (!_fitted.TryGetValue(key, out var mesh))
-            _fitted[key] = mesh = SpineCurve.Warp(chair.Mesh, v => { float e = Mathf.Lerp(k, 1f, Mathf.SmoothStep(0f, loin, -v.Z)); return new Vector3(v.X * e, v.Y * e, v.Z); });
+            _fitted[key] = mesh = (ArrayMesh)SoftNormals.Nomme(SpineCurve.Warp(chair.Mesh, v => { float e = Mathf.Lerp(k, 1f, Mathf.SmoothStep(0f, loin, -v.Z)); return new Vector3(v.X * e, v.Y * e, v.Z); }), $"{SoftNormals.Cle(chair.Mesh)}|{key}");
         chair.Mesh = mesh;
+    }
+
+    static readonly System.Collections.Generic.Dictionary<string, bool> _longs = new();
+
+    /// <summary>Vrai pour un animal dont la queue est une file d'os (murène) : sa voile dorsale court d'un bout à l'autre, sur plusieurs pièces.</summary>
+    static bool Long(string animal)
+    {
+        lock (_longs) if (_longs.TryGetValue(animal, out bool v)) return v;
+        bool r = false; if (PartRegistry.Get($"{animal}_{Slots.Queue}")?.Model?.Instantiate<Node3D>() is { } n) { r = n.FindChild("Seg6", true, false) != null; n.Free(); }
+        lock (_longs) return _longs[animal] = r;
+    }
+
+    /// <summary>Voile dorsale interrompue par une pièce étrangère : elle s'abaisse en pointe avant le raccord au lieu d'être coupée net.</summary>
+    static void Voile(Creature c, CreatureBlueprint bp, Node3D corps)
+    {
+        string A(string slot) => bp.Def(slot)?.Animal; string tronc = A(Slots.Corps), queue = A(Slots.Queue);
+        // Même animal d'un bout à l'autre, mais queue tournée : la crête s'efface à mesure que l'angle la casse.
+        float plie = queue != tronc ? 1f : Mathf.SmoothStep(8f, 25f, bp.RotOf(Slots.Queue).AngleTo(Quaternion.Identity) * 180f / Mathf.Pi);
+        if (Long(tronc)) foreach (var m in SeamFuser.OwnMeshes(corps)) { if (A(Slots.Cou) != tronc) Pointe(m, 0.25f, 0); if (plie > 0) Pointe(m, 0, 0.5f, plie); }
+        if (c.QueueSouple && plie > 0 && c.TailSegments[0] is MeshInstance3D t) Pointe(t, 0.28f, 0, plie);
+        if (c.Neck != null && A(Slots.Cou) is { } cou && cou != tronc && Long(cou)) foreach (var m in SeamFuser.OwnMeshes(c.Neck)) Pointe(m, 0, 0.9f);
+    }
+
+    /// <summary>Abaisse la voile d'un maillage vers ses bouts, sur la part donnée de sa longueur ; « force » dose l'effet. La voile se reconnaît à son alpha de pièce posée (0,1).</summary>
+    static void Pointe(MeshInstance3D m, float avant, float arriere, float force = 1f)
+    {
+        // Pendant un geste du builder, la même crête revient à chaque image : elle est gardée, à un dixième de force près.
+        force = Mathf.Snapped(force, 0.1f); if (force <= 0) return;
+        string nom = SoftNormals.Cle(m.Mesh); var cle = (nom, $"voile {avant:0.00} {arriere:0.00} {force:0.0}", 0);
+        if (nom != "" && _fitted.TryGetValue(cle, out var deja)) { m.Mesh = deja; return; }
+        var voile = new HashSet<Vector3>();
+        for (int s = 0; s < m.Mesh.GetSurfaceCount(); s++)
+        {
+            var a = m.Mesh.SurfaceGetArrays(s); if (SoftNormals.MatterOf(m.Mesh, s) != SoftNormals.Matter.Robe || a[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil) continue;
+            var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var col = a[(int)Mesh.ArrayType.Color].AsColorArray();
+            for (int i = 0; i < v.Length; i++) if (Mathf.Abs(col[i].A - 0.1f) < 0.03f) voile.Add(v[i]);
+        }
+        if (voile.Count == 0) return;
+        // Pied de la voile, tranche par tranche : c'est vers lui qu'elle descend.
+        float z0 = voile.Min(v => v.Z), z1 = voile.Max(v => v.Z), L = Mathf.Max(0.01f, z1 - z0); const int N = 10;
+        var pied = new float[N + 1]; System.Array.Fill(pied, float.MaxValue);
+        foreach (var v in voile) { int k = Mathf.RoundToInt((v.Z - z0) / L * N); pied[k] = Mathf.Min(pied[k], v.Y); }
+        for (int k = 1; k <= N; k++) if (pied[k] == float.MaxValue) pied[k] = pied[k - 1];
+        for (int k = N - 1; k >= 0; k--) if (pied[k] == float.MaxValue) pied[k] = pied[k + 1];
+        m.Mesh = SpineCurve.Warp(m.Mesh, v =>
+        {
+            if (!voile.Contains(v)) return v;
+            float u = (v.Z - z0) / L * N, e = 1f; int k = Mathf.Min((int)u, N - 1); float y = Mathf.Lerp(pied[k], pied[k + 1], u - k);
+            if (avant > 0) e *= Mathf.SmoothStep(0, 1, Mathf.Min(1, (z1 - v.Z) / (avant * L)));
+            if (arriere > 0) e *= Mathf.SmoothStep(0, 1, Mathf.Min(1, (v.Z - z0) / (arriere * L)));
+            e = Mathf.Lerp(1f, e, force);
+            return new Vector3(v.X * Mathf.Lerp(0.6f, 1f, e), y + (v.Y - y) * e, v.Z);
+        });
+        if (nom != "") _fitted[cle] = (ArrayMesh)SoftNormals.Nomme(m.Mesh, $"{nom}|{cle.Item2}");
     }
 
     static readonly System.Collections.Generic.Dictionary<string, float> _troncs = new();
@@ -536,7 +592,7 @@ public static partial class CreatureAssembler
             var inst = Place(c, def, scale, anchor, slot);
             if (slot == Slots.Dos)
             {
-                BendBack(c, anchor, inst);
+                if (def.Category != "carapace") BendBack(c, anchor, inst);   // ses tuiles se replantent une à une (Carapace)
                 Ailes.Declare(c, def, inst);
                 if (c.Wings.Count > 0) inst.Scale *= MatchWings(def, bp.Def(Slots.Corps));
             }
@@ -733,7 +789,7 @@ public static partial class CreatureAssembler
         string slot = Slots.FootOf(legSlot);
         var def = bp.Def(slot);
         bool souple = bp.Def(legSlot).Tentacule, nageoire = bp.Def(legSlot).Nageoire, has = !souple && !nageoire && def != null && def.Accepts(slot) && def.Model != null;   // ni nageoire ni bras souple n'a de pied
-        bool grounded = bp.IsGrounded(legSlot);
+        bool grounded = bp.IsGrounded(legSlot) && !Pend(bp, legSlot);
         float scale = bp.ScaleOf(slot);
         var info = new AnchorInfo { Slot = slot, Occupied = has };
         foreach (var (leg, left) in new[] { (legL, true), (legR, false) })

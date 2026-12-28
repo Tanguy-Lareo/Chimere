@@ -134,7 +134,7 @@ public partial class ProceduralWalker
         {
             string slot = key.EndsWith("_R") ? key[..^2] : key;
             if (Slots.Base(slot) != Slots.Oreilles || c.Blueprint.Def(slot) is not { } def) continue;
-            if (def.Category == "corne") { if (c.Blueprint.HostOf(slot) is null or Slots.Tete or Slots.Bouche) { horns = true; cornes.Add(def.Animal); } }
+            if (def.Category == "corne") { if (Inerte(node)) continue; if (c.Blueprint.HostOf(slot) is null or Slots.Tete or Slots.Bouche) { horns = true; cornes.Add(def.Animal); } }
             else _ears.Add((node, node.Basis, !key.EndsWith("_R")));
         }
         // Une bête de proie cornue (dragon) mord d'abord ; ses cornes ne servent d'arme que sur une autre gueule.

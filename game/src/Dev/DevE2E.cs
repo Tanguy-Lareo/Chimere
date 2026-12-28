@@ -110,6 +110,7 @@ public partial class DevE2E : Node
             foreach (var animal in PartRegistry.Animals)
             {
                 var pur = CreatureBlueprint.Pure(animal); bool quatre = pur.IsGrounded(Slots.Arriere) && pur.Def(Slots.Avant) is { Category: "jambe" or "bras" };
+                pur.Parts.Remove(Slots.Milieu); pur.Parts.Remove(Slots.PiedMilieu);   // le blindé naît avec les siennes
                 var bp = CreatureBlueprint.Pure(animal); bp.Parts[Slots.Milieu] = new PartEntry { Id = "loup_arriere" }; bp.Parts[Slots.PiedMilieu] = new PartEntry { Id = "loup_pied_arriere" };
                 var la = Presentes(bp); bool pese = CreatureStats.Compute(bp).Weight > CreatureStats.Compute(pur).Weight;
                 Check($"{animal} : le milieu est {(quatre ? "ouvert" : "fermé")}", la.Contains(Slots.Milieu) == quatre && la.Contains(Slots.PiedMilieu) == quatre && pese == quatre);
@@ -126,6 +127,16 @@ public partial class DevE2E : Node
             Check("milieu seul : un bipède", Roles(b => { b.Parts.Remove(Slots.Arriere); b.Parts.Remove(Slots.Avant); }) == (2, 0, 0, false));
             var six = Exemples.Get("loup+milieu:ours"); var relu = CreatureBlueprint.FromJson(six.ToJson());
             Check("la paire du milieu survit à la sauvegarde", relu.ToJson() == six.ToJson() && relu.IsGrounded(Slots.Milieu));
+            var ne = Creatures.CreatureAssembler.Build(CreatureBlueprint.Pure("blinde"), animated: false, fuse: false); Check("le blindé naît avec six pattes", ne.Legs.Count == 6 && ne.Legs.Count(l => l.Mediane) == 2); ne.Free();
+            bool Eclot(string nom, int volets, int antennes)
+            {
+                var c = Creatures.CreatureAssembler.Build(Exemples.Get(nom), fuse: false); c.Walker.GroundProbe = _ => 0f; AddChild(c); var w = c.Walker;
+                bool compte = c.Volets.Count == volets && c.Antennes.Count == antennes; void Passe(int n) { for (int i = 0; i < n; i++) w._Process(1 / 60.0); }
+                Passe(20); bool clos = w.Ouverture < 0.05f; w.Menace(); Passe(40); bool ouvert = w.Ouverture > 0.9f; Passe(300); bool reclos = w.Ouverture < 0.05f; w.Strike(null); Passe(20); bool frappe = w.Ouverture > 0.9f;
+                c.Free(); return compte && clos && ouvert && reclos && frappe;
+            }
+            Check("la collerette du veilleur s'ouvre à la menace et au coup, puis se replie", Eclot("veilleur", 14, 6) && Eclot("loup+oreilles:veilleur", 12, 6));
+            Check("milieu trop court : il pend au lieu de courir dans le vide", Roles(b => b.Parts[Slots.Milieu].Scale = 0.5f) == (4, 2, 0, false));
             Check("une bête sans milieu s'écrit comme avant", !CreatureBlueprint.Pure("loup").ToJson().Contains("milieu"));
         }
 

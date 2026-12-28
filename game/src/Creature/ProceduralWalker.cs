@@ -133,7 +133,7 @@ public partial class ProceduralWalker : Node
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
         SetupLife();
-        PrepareTentacules(); PrepareFile();
+        PrepareTentacules(); PrepareAntennes(); PrepareFile();
     }
 
     /// <summary>
@@ -287,7 +287,7 @@ public partial class ProceduralWalker : Node
         _dt = 0;
         foreach (var f in _feet) SolveLeg(f.Leg, f.HomeLocal);
         SolveArms(0f, 0f);
-        PoseTentacules(); PoseFileRepos();
+        PoseTentacules(); PoseAntennes(); PoseFileRepos();
         _c.Living.Commit();
     }
 
@@ -299,6 +299,7 @@ public partial class ProceduralWalker : Node
         _reachAt = t * _reachAt;
         _capVu += Mathf.Atan2(t.Basis.Z.X, t.Basis.Z.Z); if (_file.Length > 0) System.Array.Fill(_fileSol, float.NaN);
         if (_strikeAt is { } s) _strikeAt = t * s;
+        foreach (var b in _guets) for (int i = 0; i < b.D.Length; i++) { b.D[i] = t.Basis * b.D[i]; b.V[i] = t.Basis * b.V[i]; }
         foreach (var b in _brins) { b.Appui = t * b.Appui; b.De = t * b.De; b.A = t * b.A; b.Avant = t * b.Avant; b.Allure = t.Basis * b.Allure; for (int i = 0; i < b.D.Length; i++) { b.D[i] = t.Basis * b.D[i]; b.V[i] = t.Basis * b.V[i]; } }
     }
 
@@ -336,6 +337,7 @@ public partial class ProceduralWalker : Node
         SolveArms(speed, dt);
         UpdateSecondary(dt, speed);
         UpdateTentacules(xf, dt, speed);
+        UpdateAntennes(xf, dt);
         _c.Living.Dt = dt; _c.Living.Commit();
         _c.UpdateJoints();
     }

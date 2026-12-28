@@ -446,3 +446,50 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 
 ![](captures/64-serpentaire.jpg)
 ![](captures/75-serpentaire-melanges.jpg)
+
+## 30. Décor allégé, rapaces à combattre
+
+- **Images trois à cinq fois plus légères** : chaque modèle a une forme proche, moyenne et lointaine. La pire vue reste sous 1,2 million de triangles (`--essai --volet=bilan`).
+- **Rapaces sauvages** : après son coup, un oiseau reprend pied un instant, et tombe s'il est touché en l'air. Avant, il remontait aussitôt et restait intouchable. Il s'envole aussi pour rattraper une proie lointaine.
+- **Mesas** : plus jamais sur une pente, où elles laissaient un creux sans issue.
+
+![](captures/76-allegement.jpg)
+
+## 31. Merveilles naturelles
+
+Demande : parmi les lieux à voir, « inventer des formations naturelles comme le grand canyon, des cascades ou autre ».
+
+- **Sept merveilles**, sculptées dans le relief de la planète puis habillées de maillages (`Merveilles.cs`, `MerveillesFormes.cs`) :
+  - **Grand canyon** : une gorge de 300 à 400 m, parois à strates et vires, rivière au fond, deux rampes, un pont naturel.
+  - **Grande cascade** : trois sauts dans un cirque, bassin, et une galerie à sec derrière le rideau.
+  - **Champ de geysers** : tertre de vasques en gradins, sources colorées, jets qui partent à leur heure.
+  - **Caldeira** : couronne de basalte, lac, îlot qui fume ; une rampe et une brèche.
+  - **Forêt de pitons** : une vingtaine de colonnes dans la brume, dont une se gravit et mène à un pont.
+  - **Gouffre bleu** : un puits de 34 m, rampe en colimaçon, ruisseau qui s'y jette, racines pendantes.
+  - **Arches** : grande arche, arche double, deux buttes reliées par un pont.
+- Ce sont des lieux comme les autres : nom, récit, découverte, carte. De 2 ou 3 sur une petite planète à 12 sur une grande.
+- Loin du départ, des autres lieux, de la lave et des bassins ; ni arbre ni nid sur les parois ou au-dessus du vide.
+- `--recette` contrôle les raccords, le coût, et qu'on peut ressortir de partout. `--essai --merveilles` refait chaque
+  promenade à pied. Captures : `--seul=merveille-canyon-fond` ; `--eruption` force les jets.
+- **Reste** : fluidité non mesurée sur une vraie carte graphique ; aucun son ; ni basalte en orgues ni glacier.
+
+![](captures/21-merveilles.jpg)
+
+## 32. Casoar, alien blindé
+
+- **Alien blindé** d'après la planche 15 : six pattes, trois rangs de tuiles. Sa carapace se greffe tuile par tuile sur n'importe quel corps.
+- **Casoar** d'après la planche 16. Il ne vole pas.
+- **Coup de patte** : les échassiers frappent du pied. Le serpentaire l'abat, le casoar rue vers l'avant. Le geste vient avec les pattes, greffées comprises.
+- **Poulpe à terre** : il rampe à 1 m/s et sèche deux fois moins vite qu'un poisson ; il peut rejoindre l'eau.
+
+![](captures/73-blinde.jpg)
+![](captures/65-casoar.jpg)
+![](captures/79-blinde-casoar-melanges.jpg)
+
+## 33. Le veilleur
+
+- **Deuxième alien quadrupède** de la planche 15. Au repos, un masque d'os clos et six pédoncules qui guettent. À l'attaque, la collerette s'ouvre en couronne de lames rouges et le masque s'écarte sur la gueule.
+- **Volets** : une pièce peut contenir des parties qui s'ouvrent (`Volet`, `Ferme`, `Ouvert`), réutilisables pour d'autres bêtes.
+- **Blindé** : pattes plus épaisses, et une voix à lui, avec ses tuiles qui claquent.
+
+![](captures/77-veilleur.jpg)

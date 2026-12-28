@@ -11,17 +11,17 @@ import os
 import struct
 import sys
 
-TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos", "cornes", "yeux2", "yeux3"]     # yeux2, yeux3 : yeux de plus
-ANIMALS = ["orque", "tortue", "poulpe", "requin", "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "raie", "hippocampe", "ornements", "coureur", "roussette", "toucan", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "casoar", "pelican", "murene"]
-DEFINITIFS = {"coureur", "orque", "tortue", "poulpe", "requin", "crocodile", "poney", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "raie", "hippocampe", "roussette", "toucan", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "casoar", "pelican", "murene"}     # modèles d'après les artworks 09 à 11 et 18 : fourrure en relief, budgets plus larges
+TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos", "cornes", "plaque", "yeux2", "yeux3"]     # yeux2, yeux3 : yeux de plus
+ANIMALS = ["blinde", "veilleur", "orque", "tortue", "poulpe", "requin", "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "raie", "hippocampe", "ornements", "coureur", "roussette", "toucan", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "casoar", "pelican", "murene"]
+DEFINITIFS = {"blinde", "veilleur", "coureur", "orque", "tortue", "poulpe", "requin", "crocodile", "poney", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "raie", "hippocampe", "roussette", "toucan", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "casoar", "pelican", "murene"}     # modèles d'après les artworks 09 à 11 et 18 : fourrure en relief, budgets plus larges
 BUDGET = {"corps": 500, "tete": 800, "cou": 700, "avant": 700, "arriere": 700, "queue": 600, "bouche": 450, "dos": 650}
 BUDGET_DEFINITIF = {"corps": 3000, "cou": 2800, "tete": 3400, "bouche": 800, "yeux": 400, "oreilles": 400, "avant": 1800, "arriere": 2000,
-                    "queue": 2000, "dos": 1500, "cornes": 1000}
+                    "queue": 2000, "dos": 1500, "cornes": 1000, "plaque": 200}
 BUDGET_ANIMAL = 17000     # animal entier, membres et détails comptés deux fois
-BUDGET_PIECE = {"aigle_dos": 5400, "corbeau_dos": 5600, "vautour_dos": 5800, "effraie_dos": 6200, "faucon_dos": 7300, "serpentaire_dos": 5900, "pelican_dos": 5900, "roussette_dos": 2800, "toucan_dos": 5000, "poulpe_avant": 2900, "poulpe_arriere": 2900, "murene_corps": 5000, "murene_queue": 4900, "murene_bouche": 1700, "murene_tete": 3700}     # deux ailes emplumées ; un oiseau n'a pas de membres avant, son total reste sous le budget
-PAIRES = ("yeux", "yeux2", "yeux3", "oreilles", "cornes", "avant", "arriere")
+BUDGET_PIECE = {"aigle_dos": 5400, "corbeau_dos": 5600, "vautour_dos": 5800, "effraie_dos": 6200, "faucon_dos": 7300, "serpentaire_dos": 5900, "pelican_dos": 5900, "roussette_dos": 2800, "toucan_dos": 5000, "poulpe_avant": 2900, "poulpe_arriere": 2900, "murene_corps": 5000, "murene_queue": 4900, "murene_bouche": 1700, "murene_tete": 4000, "blinde_dos": 2600, "veilleur_cornes": 1300, "veilleur_plaque": 900}     # deux ailes emplumées ; un oiseau n'a pas de membres avant, son total reste sous le budget
+PAIRES = ("yeux", "yeux2", "yeux3", "oreilles", "cornes", "plaque", "avant", "arriere")
 FACULTATIVES = {"dos"}    # pièce qu'un modèle définitif peut ne pas avoir (le relief du dos fait partie du corps)
-ABSENTES = {a: {"avant", "oreilles"} for a in ("aigle", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "casoar", "pelican", "toucan")} | {"roussette": {"avant", "queue"}, "poulpe": {"cou", "oreilles", "queue"}}     # l'animal n'a pas cette pièce
+ABSENTES = {a: {"avant", "oreilles"} for a in ("aigle", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "casoar", "pelican", "toucan")} | {"roussette": {"avant", "queue"}, "poulpe": {"cou", "oreilles", "queue"}, "blinde": {"oreilles"}, "veilleur": {"oreilles"}}     # l'animal n'a pas cette pièce
 EMPTY_PIECES = {"chimpanze_queue", "gorille_queue"}
 # Marins : nageoires sans pied, articulées dans l'axe du membre et non dans le plan YZ ; pièces que l'animal n'a pas
 MARINS = {"requin": {"oreilles"}, "raie": {"cou", "oreilles", "arriere"}, "hippocampe": {"oreilles", "arriere"},
@@ -77,7 +77,7 @@ def check(path, typ, report, budgets=BUDGET):
             errs.append("matrice sur « %s »" % nm)
         if "mesh" in n and ("rotation" in n or "scale" in n):
             errs.append("rotation/échelle sur le mesh « %s »" % nm)
-        if "mesh" not in n and not nm.startswith("Anchor_") and nm != "FootTip" and not (souple and nm.startswith("Os")) and not (file_ and nm.startswith("Seg")):
+        if "mesh" not in n and not nm.startswith("Anchor_") and nm != "FootTip" and not nm.startswith(("Ferme", "Ouvert")) and not ((souple or typ == "cornes") and nm.startswith("Os")) and not (file_ and nm.startswith("Seg")):
             errs.append("nœud vide inattendu « %s »" % nm)
         if nm == "FootTip" and ("rotation" in n or "scale" in n):
             errs.append("rotation/échelle sur FootTip")
@@ -89,7 +89,7 @@ def check(path, typ, report, budgets=BUDGET):
             errs.append("nœud manquant « %s »" % req)
         elif req.startswith("Anchor_") and names.index(req) not in roots:
             errs.append("ancre « %s » pas au premier niveau" % req)
-    if souple and not errs:
+    if (souple or typ == "cornes") and not errs:
         for k in range(1, 9):
             n = 0
             while "Os%d_%d" % (k, n + 1) in names:
@@ -98,6 +98,9 @@ def check(path, typ, report, budgets=BUDGET):
                     errs.append("chaîne rompue avant « Os%d_%d »" % (k, n))
             if ("Bras%d" % k in names) != (n >= 4):
                 errs.append("Bras%d : maillage ou chaîne manquants" % k)
+    for k in range(1, 9):     # volets mobiles : leurs deux directions, fermée et ouverte
+        if "Volet%d" % k in names and any(n not in names or parent.get(names.index(n)) != names.index("Volet%d" % k) for n in ("Ferme%d" % k, "Ouvert%d" % k)):
+            errs.append("Volet%d : « Ferme%d » ou « Ouvert%d » manquant" % (k, k, k))
     if typ in CHAINS and not souple and not errs:
         ch = NAGEOIRE if nageoire else ["Seg%d" % k for k in range(1, 1 + sum(n.startswith("Seg") for n in names))] if file_ else CHAINS[typ]
         if file_ and len(ch) < 6:
@@ -192,7 +195,7 @@ def check_all(parts_dir, animals=ANIMALS, verbose=True):
                     print("[ERREUR] %s ne doit pas exister" % pid)
                     ok = False
                 continue
-            if not os.path.exists(path) and (a in DEFINITIFS and t in FACULTATIVES or t in ("cornes", "yeux2", "yeux3") or t in ABSENTES.get(a, ())):
+            if not os.path.exists(path) and (a in DEFINITIFS and t in FACULTATIVES or t in ("cornes", "plaque", "yeux2", "yeux3") or t in ABSENTES.get(a, ())):
                 continue
             if not os.path.exists(path):
                 print("[ERREUR] %s : fichier manquant" % pid)

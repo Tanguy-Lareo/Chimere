@@ -144,7 +144,7 @@ public partial class Survie : Node
 
         if (_j.Aquatique && _j.Nage) Soif = SoifMax;
         // Souffle : à bout, la vie s'en va vite.
-        Souffle = Mathf.Clamp(Souffle + (Etouffe ? -dt * (_j.Echouee ? 2f : 1f) : dt * SouffleMax * 0.35f), 0, SouffleMax);
+        Souffle = Mathf.Clamp(Souffle + (Etouffe ? -dt * (_j.Echouee && !_j.Rampe ? 2f : 1f) : dt * SouffleMax * 0.35f), 0, SouffleMax);
         if (Souffle <= 0 && !Insensible) { Vie -= VieMax * 0.09f * dt; _tBlesse = 0; if (Vie <= 0) { Meurt(_j.Echouee ? "Échouée, séchée au soleil." : "Noyée."); return; } }
 
         // Endurance.

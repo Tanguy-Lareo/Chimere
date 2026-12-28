@@ -63,6 +63,14 @@ public class Tentacule
     public float Longueur => Pas.Sum(p => p.Length()) * Membre.Scale;
 }
 
+/// <summary>Un pan mobile, qui tourne de « Ferme » (repos) vers « Ouvert ».</summary>
+public class Volet
+{
+    public Node3D Node; public Basis Repos; public Vector3 Axe; public float Angle;
+    /// <summary>Porte de la gueule : elle s'écarte aussi dès que la mâchoire s'ouvre.</summary>
+    public bool Porte;
+}
+
 /// <summary>Un emplacement d'ancre de la créature assemblée (pour le builder).</summary>
 public class AnchorInfo
 {
@@ -166,6 +174,10 @@ public partial class Creature : Node3D
     public bool Aquatique => Legs.Count == 0 && Fins.Count > 0 || Legs.Count > 0 && Branchies && Legs.All(l => l.Souple);
     /// <summary>Tous les bras souples, posés ou portés.</summary>
     public IEnumerable<Tentacule> Tentacules => Legs.Concat(Arms).SelectMany(l => l.Bras);
+    /// <summary>Bras souples d'une pièce posée (pédoncules, antennes) : ils guettent, ils ne portent rien. Voir ProceduralWalker.Antennes.</summary>
+    public readonly List<Tentacule> Antennes = new();
+    /// <summary>Pans mobiles d'une pièce (nœuds « Volet1 »...) : collerette, portes d'une gueule.</summary>
+    public readonly List<Volet> Volets = new();
     public bool Branchies => Stats.Has("branchies");
     /// <summary>Portée par des nageoires à un bout du corps : elle se hisse au lieu de marcher.</summary>
     public bool Affalee => Walker?.Affalee == true;
