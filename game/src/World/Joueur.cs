@@ -223,13 +223,14 @@ public partial class Joueur : CharacterBody3D
         // plante ses pattes et reste dessus. Dans le vide : elle se ramasse, puis se jette en avant.
         if (_frappe >= 0 && _surProie)
         {
-            float reste = ProceduralWalker.Impact - _frappe;
+            bool pied = Bete.Walker.Attack == AttackKind.Patte;   // elle s'arrête sur sa patte d'appui, puis frappe
+            float reste = ProceduralWalker.Impact - (pied ? 0.09f : 0f) - _frappe;
             if (reste > 0 && Vise is { } v)
             {
                 // Pendant l'armé, on vise d'après la longueur du cou tendu ; ensuite, d'après la gueule réelle.
                 float manque = new Vector2(v.X - pos.X, v.Z - pos.Z).Length() - Bete.Walker.StrikeReach;
                 if (_frappe > ProceduralWalker.Windup + 0.03f && Bete.Walker.Attack == AttackKind.Morsure) manque = (v - Bete.Walker.Mouth).Dot(avant);
-                float max = Mathf.Max(_elanSup, Nage ? VitNage * 1.8f : Mathf.Clamp(Course * 1.35f, 5f, 8.5f));
+                float max = Mathf.Max(_elanSup, Nage ? VitNage * 1.8f : Mathf.Clamp(Course * 1.35f, 5f, 8.5f) * (pied ? 1.35f : 1f));
                 float veut = Mathf.Clamp(manque / Mathf.Max(reste, dt), 0f, max) * Mathf.Max(aligne, 0.3f);
                 _vitesse = Mathf.MoveToward(_vitesse, veut, 75f * dt);
                 cible = _vitesse;

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/murene/murene_queue.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "murene_queue"
+DisplayName = "Queue ondulante de murène"
+Animal = "murene"
+Type = 8
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("queue")
+MinScale = 0.4
+MaxScale = 2.5
+Weight = 18.0
+Stats = {"nage": 4.5, "vitesse": 1.0, "endurance": 2.0}
+Capabilities = PackedStringArray("nage")
+Diet = PackedStringArray()
+Posture = 0

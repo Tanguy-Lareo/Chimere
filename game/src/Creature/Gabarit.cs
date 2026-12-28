@@ -78,7 +78,7 @@ public sealed class Gabarit
         {
             var pts = new[] { Rel(l.Upper).Origin, Rel(l.Lower).Origin, Rel(l.Foot).Origin, Rel(l.Tip).Origin };
             if (l.Souple) { var b = l.Bras[0].Os; pts = new[] { b[0], b[b.Length / 4], b[b.Length / 2], b[^1] }.Select(n => Rel(n).Origin).ToArray(); }
-            string cle = (l.Front ? Slots.Avant : Slots.Arriere), pied = Slots.FootOf(cle), cote = l.Left ? "" : "_R";
+            string cle = Slots.Membres[l.Rang], pied = Slots.FootOf(cle), cote = l.Left ? "" : "_R";
             Membres[cle + cote] = pts; Membres[pied + cote] = pts;
         }
         foreach (var (cle, piece) in c.Parts) if (Slots.Base(cle.EndsWith("_R") ? cle[..^2] : cle) == Slots.Yeux) Yeux.Add(Rel(piece).Origin);

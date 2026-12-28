@@ -699,7 +699,7 @@ def tout():
         yield f"ambiance/{nom}", niveau(f(alea("lieu " + nom)), l, -2), dict(q=1, sr=24000 if nom in SOMBRES else 32000, boucle=True)
     for nom, (f, l, k) in PONCTUELS.items():
         for i in range(k):
-            yield f"loin/{nom}_{i + 1}", np.pad(bords(taille_queue(niveau(f(alea(f"loin {nom} {i}")), l), -48), .004, .15), (int(.012 * SR), 0)), dict(q=0, sr=24000)
+            yield f"loin/{nom}_{i + 1}", np.pad(bords(taille_queue(niveau(f(alea(f"loin {nom} {i}")), l), -48), .004, .15), (int(.012 * SR), 0)), dict(q=0, sr=24000 if nom in ("branche", "plouf") else 16000)      # au loin, plus rien n'arrive au-dessus de 8 kHz (mesuré sous -40 dB)
     for i in range(3):
         yield f"loin/tonnerre_pres_{i + 1}", bords(niveau(tonnerre(alea(f"tonnerre pres {i}"), True), -14, -1), .001, .4), dict(q=1)
     for i in range(4):

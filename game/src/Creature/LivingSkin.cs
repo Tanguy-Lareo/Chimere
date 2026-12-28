@@ -169,7 +169,7 @@ public class LivingSkin
         }
         foreach (var leg in c.Legs.Concat(c.Arms).Concat(c.Fins))
         {
-            if (leg.Souple) { foreach (var b in leg.Bras) Enfile(b); continue; }
+            if (leg.Souple) { foreach (var b in leg.Bras) Enfile(b.Chair, b.Os); continue; }
             Group u = Segment(leg.Upper), l = Segment(leg.Lower), f = Segment(leg.Foot);
             Vector3 hip = Rel(leg.Upper).Origin, knee = Rel(leg.Lower).Origin, ankle = Rel(leg.Foot).Origin;
             Vector3 d1 = (knee - hip).Normalized(), d2 = (ankle - knee).Normalized();
@@ -185,7 +185,8 @@ public class LivingSkin
             Link(l, f, ankle, d2, 0.7f * ra, -0.8f * ra, 0.8f * ra);
         }
         Group prev = _body; Vector3 at0 = Vector3.Zero;
-        for (int i = 0; i < c.TailSegments.Count; i++)
+        if (c.QueueSouple) Enfile(c.TailSegments[0], c.TailSegments.ToArray(), c.Blueprint.Def(Slots.Queue)?.Animal == c.Blueprint.Def(Slots.Corps)?.Animal);
+        else for (int i = 0; i < c.TailSegments.Count; i++)
         {
             var seg = c.TailSegments[i];
             var g = Segment(seg);
@@ -310,11 +311,11 @@ public class LivingSkin
     }
 
     /// <summary>Bras souple : une file d'os sous un seul maillage. Chaque sommet suit les deux os les plus proches le long du bras, enroulements compris.</summary>
-    void Enfile(Tentacule t)
+    void Enfile(Node3D chair, Node3D[] os, bool memeBete = false)
     {
-        int n = t.N, b0 = _bones.Count; const int Fin = 5;
-        var j = t.Os.Select(o => Rel(o).Origin).ToArray();
-        for (int i = 0; i < n; i++) _bones.Add(new Bone { Node = t.Os[i], BindInv = Rel(t.Os[i]).AffineInverse() });
+        int n = os.Length - 1, b0 = _bones.Count; const int Fin = 5;
+        var j = os.Select(o => Rel(o).Origin).ToArray();
+        for (int i = 0; i < n; i++) _bones.Add(new Bone { Node = os[i], BindInv = Rel(os[i]).AffineInverse() });
         var axe = new Vector3[n * Fin + 1];
         for (int i = 0; i < axe.Length; i++)
         {
@@ -332,9 +333,10 @@ public class LivingSkin
             return u;
         }
         var g = new Group { Base = (x, w, m) => Along(Ou(x) - 0.5f, n, b0, w, m) };
-        _groups[t.Chair] = g; foreach (var o in t.Os) _groups[o] = g;
-        var dir = (j[1] - j[0]).Normalized(); float r = Radius(t.Chair, j[0], dir, -0.05f, 0.08f);
-        Link(_body, g, j[0], dir, 0.6f * r, -0.4f * r, 0.9f * r, r * 1.05f, r * 1.7f);
+        _groups[chair] = g; foreach (var o in os) _groups[o] = g;
+        var dir = (j[1] - j[0]).Normalized(); float r = Radius(chair, j[0], dir, -0.05f, 0.08f);
+        if (memeBete) Link(_body, g, j[0], dir, 0.5f * r, -r, r);   // même corps qui continue : la section entière tourne, voile dorsale comprise
+        else Link(_body, g, j[0], dir, 0.6f * r, -0.4f * r, 0.9f * r, r * 1.05f, r * 1.7f);
     }
 
     static void Link(Group parent, Group child, Vector3 at, Vector3 axis, float soft, float lo, float hi, float r1 = float.MaxValue, float r2 = float.MaxValue)
