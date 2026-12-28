@@ -79,8 +79,22 @@ public partial class Ambiance : Node3D
         else _climat = Climat.Fondu(_climat, but, 1f - Mathf.Exp(-0.9f * dt));
         _tCiel -= dt;
         Applique(_climat);
+        _eclair = 0;
         Particules();
     }
+
+    float _eclair;
+    /// <summary>Lueur d'orage : tout le paysage blanchit un instant. Direction de l'éclair, dans la scène.</summary>
+    public void Eclair(float force, Vector3 dir)
+    {
+        if (force < 0.002f && _eclair < 0.002f) return;
+        _eclair = force; var c = _climat; var froid = new Color(0.74f, 0.83f, 1f);
+        Env.AmbientLightEnergy = c.ForceAmbiante * (1 + 1.6f * force); Env.AmbientLightColor = c.Ambiante.Lerp(froid, 0.7f * force);
+        Soleil.LightEnergy = c.ForceSoleil * (1 + 0.8f * force); Env.FogLightColor = c.Brume.Lerp(froid, 0.42f * force);
+        RenderingServer.GlobalShaderParameterSet("eclair", new Vector4(dir.X, dir.Y, dir.Z, force));
+    }
+
+    public override void _ExitTree() { RenderingServer.GlobalShaderParameterSet("eclair", new Vector4(0, 1, 0, 0)); RenderingServer.GlobalShaderParameterSet("aurore", 0f); }
 
     static Vector3 Lin(Color c) { c = c.SrgbToLinear(); return new Vector3(c.R, c.G, c.B); }
 
@@ -93,7 +107,7 @@ public partial class Ambiance : Node3D
         // Le reflet du ciel est recalculé quand il change : quelques fois par seconde au plus.
         if (_tCiel > 0) return;
         _tCiel = 0.25f;
-        var v = (Lin(c.CielHaut), Lin(c.CielBas), Lin(c.Brume), c.Couvert);
+        var v = (Lin(c.CielHaut), Lin(c.CielBas), Lin(c.Brume), c.Couvert + 10f * c.Aurore);
         if (v == _cielPose) return;
         _cielPose = v;
         RenderingServer.GlobalShaderParameterSet("ciel_haut", v.Item1);
@@ -102,7 +116,7 @@ public partial class Ambiance : Node3D
         RenderingServer.GlobalShaderParameterSet("nuage_clair", Lin(c.NuageClair));
         RenderingServer.GlobalShaderParameterSet("nuage_sombre", Lin(c.NuageSombre));
         RenderingServer.GlobalShaderParameterSet("astre", Lin(c.Astre));
-        RenderingServer.GlobalShaderParameterSet("couvert", c.Couvert);
+        RenderingServer.GlobalShaderParameterSet("couvert", c.Couvert); RenderingServer.GlobalShaderParameterSet("aurore", c.Aurore);
         _ciel.SetShaderParameter("energie", 1f + 1e-5f * (++_versionCiel % 2));   // marque le ciel comme changé
     }
     (Vector3, Vector3, Vector3, float) _cielPose;
@@ -121,6 +135,12 @@ public partial class Ambiance : Node3D
             Air(480, 0.055f, new Color(0.55f, 1f, 0.92f, 0.95f), new Vector3(0.1f, 0.22f, 0.05f), w => P(w, Zone.Champignons));
             Air(300, 0.030f, new Color(1f, 0.92f, 0.62f, 0.8f), new Vector3(0.35f, 0.05f, 0.2f), w => 0.6f * P(w, Zone.Prairie) + 0.7f * P(w, Zone.Bosquet) + P(w, Zone.Jungle));
             Air(480, 0.030f, new Color(0.95f, 0.76f, 0.52f, 0.55f), new Vector3(3.2f, 0.12f, 1.9f), w => 0.9f * P(w, Zone.Desert) + 0.6f * P(w, Zone.Savane));
+            // Biomes spéciaux : cendres et braises, brume jaune, poussière de cristal, pluie.
+            Air(1100, 0.050f, new Color(0.50f, 0.46f, 0.45f, 0.85f), new Vector3(0.7f, -0.75f, 0.35f), w => P(w, Zone.Feu));
+            Air(260, 0.036f, new Color(1f, 0.42f, 0.10f, 1f), new Vector3(0.9f, 1.15f, 0.4f), w => P(w, Zone.Feu)).SetShaderParameter("force", 3.4f);
+            Air(260, 0.032f, new Color(0.94f, 0.86f, 0.46f, 0.6f), new Vector3(0.8f, 0.25f, 0.5f), w => P(w, Zone.Soufre));
+            var eclat = Air(760, 0.046f, new Color(0.60f, 0.84f, 1f, 1f), new Vector3(0.10f, -0.10f, 0.06f), w => P(w, Zone.Cristal)); eclat.SetShaderParameter("force", 2.6f); eclat.SetShaderParameter("scintille", 1f);
+            Air(1500, 0.011f, new Color(0.62f, 0.68f, 0.80f, 0.30f), new Vector3(2.2f, -13f, 1.2f), w => P(w, Zone.Foudre)).SetShaderParameter("etire", 0.62f);
         }
         foreach (var (n, m, part) in _airs)
         {
@@ -130,7 +150,7 @@ public partial class Ambiance : Node3D
         }
     }
 
-    void Air(int nombre, float taille, Color col, Vector3 vent, Func<float[], float> part)
+    ShaderMaterial Air(int nombre, float taille, Color col, Vector3 vent, Func<float[], float> part)
     {
         var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/air.gdshader"), RenderPriority = 5 };
         mat.SetShaderParameter("taille", taille); mat.SetShaderParameter("teinte", col); mat.SetShaderParameter("vent", vent);
@@ -140,6 +160,7 @@ public partial class Ambiance : Node3D
         var n = new MultiMeshInstance3D { Multimesh = mm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(-4000, -4000, -4000, 8000, 8000, 8000) };
         AddChild(n);
         _airs.Add((n, mat, part));
+        return mat;
     }
 
     /// <summary>Nappes de brume basses, plus denses sur le marais, au pied du bosquet et au large.</summary>

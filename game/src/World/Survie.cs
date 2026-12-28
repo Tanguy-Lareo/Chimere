@@ -21,6 +21,16 @@ public partial class Survie : Node
     public bool Mort { get; private set; }
     public string Invite { get; private set; } = "";
     public string CauseMort { get; private set; } = "";
+    /// <summary>Blessures, de 0 à 100 ; à 100 la bête succombe. Elles se referment seules.</summary>
+    public float Plaies { get; private set; }
+
+    /// <summary>Une atteinte extérieure (lave, geyser, foudre) : ouvre une plaie et coupe le souffle.</summary>
+    public void Blesse(float points, string cause)
+    {
+        if (Mort || Insensible) return;
+        Plaies += points; Endurance = Mathf.Max(0.02f, Endurance - points * 0.5f);
+        if (Plaies >= 100f) Meurt(cause);
+    }
 
     Monde _m;
     Joueur _j;
@@ -77,7 +87,7 @@ public partial class Survie : Node
         return b;
     }
 
-    void Remplit() { Faim = FaimMax * 0.85f; Soif = SoifMax * 0.85f; Endurance = EnduranceMax; _essouffle = false; }
+    void Remplit() { Faim = FaimMax * 0.85f; Soif = SoifMax * 0.85f; Endurance = EnduranceMax; _essouffle = false; Plaies = 0; }
 
     void Renait()
     {
@@ -109,6 +119,8 @@ public partial class Survie : Node
         }
         if (Mort) return;
         if (Insensible) { Faim = FaimMax; Soif = SoifMax; Endurance = EnduranceMax; }
+
+        Plaies = Mathf.Max(0, Plaies - 3.5f * dt);
 
         var p = _j.GlobalPosition;
         var zone = _m.Sol.ZoneAt(p.X, p.Z);

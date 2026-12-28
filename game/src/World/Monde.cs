@@ -24,6 +24,8 @@ public partial class Monde : Node3D
     public Faune Faune;
     public Survie Survie;
     public Exploration Exploration;
+    /// <summary>Lave, geysers, foudre : seulement sur une planète.</summary>
+    public Dangers Dangers;
 
     string _dossierCaptures, _animal = "poney";
     bool _auto, _pret, _pause, _essai, _survie = true;
@@ -90,6 +92,7 @@ public partial class Monde : Node3D
             Survie.Prepare(this);
         }
 
+        if (Globe != null) { Dangers = new Dangers { Name = "Dangers" }; AddChild(Dangers); Dangers.Prepare(this); }
         if (Globe != null) { Exploration = new Exploration { Name = "Exploration" }; AddChild(Exploration); Exploration.Prepare(this); }
         Hud.Monde(Globe?.P.Param.Nom);
         Hud.Reprendre += () => Pause(false);
@@ -228,6 +231,7 @@ public partial class Monde : Node3D
         }
         SuiviDecor();
         if (_dossierCaptures == null) Ambiance.Suit(Sol, Joueur.GlobalPosition, dt);
+        Dangers?.Suit(dt);
         Hud.Vignette(0.16f + 0.42f * Bruit.Lisse(0.6f, 1f, Ambiance.Lourdeur));
         _tLarge -= dt;
 

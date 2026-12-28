@@ -13,6 +13,10 @@ public class Modele
     public readonly List<Mesh> Mailles = new();
     /// <summary>Matière imposée (herbes) ; nulle : solide, feuillage, lueur.</summary>
     public Material Matiere;
+    /// <summary>Matière de la partie lumineuse, si ce n'est pas la lueur ordinaire (cristaux).</summary>
+    public Material Eclat;
+    /// <summary>Cime qui attire la foudre (m au-dessus du pied, 0 : aucune) ; couleur de la lumière portée alentour.</summary>
+    public float Cime; public Color Foyer = new(0, 0, 0, 0);
     public float RayonTronc, HauteurTronc, Portee = 270f;
     public bool Ombre = true;
     public List<Vector3> Fruits = new();
@@ -25,7 +29,7 @@ public class Catalogue
 {
     public readonly List<Modele> Tous = new();
     public int[] Morts, Chenes, Fruitiers, Acacias, Baobabs, Geants, Palmiers, PalmiersJungle, Sapins, Cactus, Champignons, ChampisMoyens, Rochers, Cailloux, Mesas, MesasPetites, Pics, Basaltes,
-        Cristaux, Termitieres, Coriaces, Carcasses, Cranes, Fougeres, GrandesFeuilles, Buissons, BuissonsSecs, Fleurs, Epis, FleursHautes, Nenuphars, Coraux, Bouquets, Herbe, HerbeLoin, HerbeHaute, Roseaux;
+        Cristaux, Termitieres, Coriaces, Carcasses, Cranes, Fougeres, GrandesFeuilles, Buissons, BuissonsSecs, Fleurs, Epis, FleursHautes, Nenuphars, Calcines, Bombes, BasaltesNoirs, Cheminees, Croutes, Blanchis, GrandsCristaux, CristauxMoyens, ArbresCristal, Eclats, Fendus, Paratonnerres, Fulgurites, Coraux, Bouquets, Herbe, HerbeLoin, HerbeHaute, Roseaux;
     public Mesh Fruit;
     public Material Solide, Feuillage, Lueur;
 
@@ -39,7 +43,7 @@ public class Catalogue
     static Modele Vert(Facettes f, float portee, bool ombre = true) => new() { Feuilles = f, Portee = portee, Ombre = ombre };
     static Modele Brin(Facettes f, Material m, float portee) => new() { Bois = f, Matiere = m, Portee = portee, Ombre = false };
 
-    public Catalogue(Planete p, Func<float, float, ShaderMaterial> matHerbe, Material solide, Material feuillage, Material lueur)
+    public Catalogue(Planete p, Func<float, float, ShaderMaterial> matHerbe, Material solide, Material feuillage, Material lueur, Material cristal)
     {
         Solide = solide; Feuillage = feuillage; Lueur = lueur;
         Morts = Ajoute(7, i => { var a = Modeles.Arbre(500 + i * 13, 8.5f + i % 4 * 1.7f, 0.42f + 0.07f * (i % 3), 0.25f, new Color(0.19f, 0.175f, 0.16f)); return new Modele { Bois = a.Bois, RayonTronc = a.RayonTronc, HauteurTronc = a.HauteurTronc }; });
@@ -81,6 +85,23 @@ public class Catalogue
         Color[] cor = { new(0.92f, 0.42f, 0.38f), new(0.95f, 0.64f, 0.34f), new(0.82f, 0.44f, 0.70f), new(0.90f, 0.82f, 0.62f), new(0.46f, 0.52f, 0.86f) };
         Coraux = Ajoute(10, i => Dur(Modeles.Corail(90 + i, cor[i / 2]), 75f, false));
 
+        // ---------- Biomes spéciaux ----------
+        static float Cime(Facettes f) { float h = 0; foreach (var v in f.V) h = Mathf.Max(h, v.Y); return h; }
+        Calcines = Ajoute(6, i => { var m = De(Modeles.Calcine(700 + i, 5.5f + i * 0.9f), 300f); m.Cime = Cime(m.Bois); return m; });
+        Bombes = Ajoute(5, i => De(Modeles.Bombe(720 + i, 0.8f + i * 0.45f), 200f));
+        BasaltesNoirs = Ajoute(5, i => { var f = Modeles.Basalte(740 + i, 4 + i * 1.8f, 1.05f + i * 0.08f, 5 + i * 3.6f, 1.25f, 0.42f); return new Modele { Bois = f, Concave = true, RayonTronc = 4 + i * 1.8f, Portee = 520f }; });
+        Cheminees = Ajoute(5, i => De(Modeles.Cheminee(760 + i, 1.5f + i * 0.65f), 260f));
+        Croutes = Ajoute(4, i => Dur(Modeles.Croute(780 + i), 90f, false));
+        Blanchis = Ajoute(4, i => { var a = Modeles.Arbre(800 + i * 13, 6.5f + i * 1.1f, 0.30f + 0.05f * i, 0.1f, new Color(0.62f, 0.57f, 0.47f)); return new Modele { Bois = a.Bois, RayonTronc = a.RayonTronc, HauteurTronc = a.HauteurTronc }; });
+        Color[] cc = { new(0.34f, 0.70f, 0.96f), new(0.58f, 0.42f, 0.96f), new(0.30f, 0.86f, 0.90f), new(0.46f, 0.52f, 0.98f), new(0.72f, 0.40f, 0.90f), new(0.36f, 0.62f, 0.98f) }, cs = { new(0.62f, 0.44f, 0.98f), new(0.36f, 0.80f, 0.96f), new(0.50f, 0.56f, 0.98f), new(0.95f, 0.46f, 0.78f), new(0.40f, 0.66f, 0.98f), new(0.30f, 0.90f, 0.86f) };
+        GrandsCristaux = Ajoute(6, i => { var m = De(Modeles.GrandCristal(820 + i, 7f + i * 2.0f, cc[i], cs[i]), 420f); m.Eclat = cristal; m.Foyer = cc[i]; return m; });
+        CristauxMoyens = Ajoute(6, i => { var m = De(Modeles.GrandCristal(840 + i, 1.5f + i * 0.55f, cc[(i + 3) % 6], cs[(i + 3) % 6]), 230f); m.Eclat = cristal; return m; });
+        ArbresCristal = Ajoute(6, i => { var m = De(Modeles.ArbreCristal(860 + i, 6f + i * 1.0f, cc[(i + 1) % 6], cs[(i + 1) % 6]), 330f); m.Eclat = cristal; return m; });
+        Eclats = Ajoute(4, i => new Modele { Lueur = Modeles.Eclats(880 + i, cc[i]), Portee = 95f, Ombre = false });
+        Fendus = Ajoute(6, i => { var m = De(Modeles.Fendu(900 + i, 6.5f + i * 0.9f), 300f); m.Cime = Cime(m.Bois); return m; });
+        Paratonnerres = Ajoute(5, i => { var m = De(Modeles.Paratonnerre(920 + i, 6f + i * 2.1f), 460f); m.Cime = Cime(m.Bois); return m; });
+        Fulgurites = Ajoute(5, i => De(Modeles.Fulgurite(940 + i, 1.1f + i * 0.42f), 170f));
+
         // La flore prend la teinte de la planète ; roches, os et lueurs gardent la leur.
         foreach (var m in Tous) foreach (var f in new[] { m.Bois, m.Feuilles }) if (f != null) for (int i = 0; i < f.C.Count; i++) f.C[i] = p.Flore(f.C[i]);
 
@@ -98,7 +119,7 @@ public class Catalogue
         foreach (var m in Tous)
         {
             void M(Facettes f, Material mat) { if (f is { V.Count: > 0 }) m.Mailles.Add(f.Maillage(mat)); }
-            M(m.Bois, m.Matiere ?? solide); M(m.Feuilles, feuillage); M(m.Lueur, lueur);
+            M(m.Bois, m.Matiere ?? solide); M(m.Feuilles, feuillage); M(m.Lueur, m.Eclat ?? lueur);
         }
         Fruit = Modeles.Fruit(3).Maillage(solide);
     }
@@ -114,6 +135,8 @@ public class Semences
     public readonly List<(Vector3 p, float large, float haut)> Brumes = new();
     public readonly List<(Vector3 p, float r)> Occupe = new();
     public Facettes Lianes = new();
+    /// <summary>Cimes qui attirent la foudre ; objets qui éclairent alentour (position, couleur).</summary>
+    public readonly List<Vector3> Cimes = new(); public readonly List<(Vector3 p, Color c)> Foyers = new();
     /// <summary>Origine des lots : centre de la parcelle.</summary>
     public Vector3 Centre;
 
@@ -131,6 +154,8 @@ public class Champs
 {
     public const int L = Planete.C + 1;
     public readonly float[] W = new float[L * L * Biomes.Nb], Mer = new float[L * L], Sentier = new float[L * L], Aplomb = new float[L * L], Alt = new float[L * L];
+    /// <summary>Un biome spécial est présent ici.</summary>
+    public readonly bool Speciale;
     public readonly Vector3[] P; public readonly Vector3[] N = new Vector3[L * L];
 
     public Champs(Planete pl, int f, int a, int b)
@@ -139,7 +164,7 @@ public class Champs
         for (int i = 0; i < L; i++) for (int j = 0; j < L; j++)
         {
             int k = i * L + j; var d = P[k].Normalized();
-            pl.Poids(d, W.AsSpan(k * Biomes.Nb, Biomes.Nb), out _);
+            pl.Poids(d, W.AsSpan(k * Biomes.Nb, Biomes.Nb), out _); foreach (var z in Biomes.Speciaux) Speciale |= W[k * Biomes.Nb + (int)z] > 0.01f;
             Mer[k] = pl.Mer(d); Sentier[k] = pl.Sentier(d); Alt[k] = P[k].Length() - pl.Rayon;
             var u = P[Mathf.Min(i + 1, L - 1) * L + j] - P[Mathf.Max(i - 1, 0) * L + j]; var v = P[i * L + Mathf.Min(j + 1, L - 1)] - P[i * L + Mathf.Max(j - 1, 0)];
             var n = u.Cross(v).Normalized(); if (n.Dot(d) < 0) n = -n;
@@ -169,8 +194,12 @@ public class Semeur
         return _p.Direction(_f, (_a + u) / _p.NP * 2 - 1, (_b + v) / _p.NP * 2 - 1);
     }
 
+    /// <summary>Vrai si une contrée spéciale touche cette parcelle : ses dangers restent dégagés.</summary>
+    bool _dangers;
+
     bool Libre(Vector3 p, float r)
     {
+        if (_dangers && _p.Danger(p.Normalized()) < 1.2f + r * 0.35f) return false;
         foreach (var (q, s) in _s.Occupe) if (q.DistanceSquaredTo(p) < (r + s) * (r + s)) return false;
         return true;
     }
@@ -192,6 +221,7 @@ public class Semeur
         _r = new Random(unchecked(_p.Param.Graine * 92821 + _p.Cle(_f, _a, _b) * 131 + sel));
         _ch ??= new Champs(_p, _f, _a, _b);
         _s = new Semences { Centre = _p.Centre(_f, _a, _b) * _p.Rayon };
+        _dangers = _p.Danger(_p.Centre(_f, _a, _b), 60f);
         // Les lieux et le point de départ restent dégagés.
         foreach (var l in _p.Lieux) if (l.Dir.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 75f + l.Emprise) _s.Occupe.Add((l.Dir * (_p.Rayon + l.Altitude), l.Emprise));
         if (_p.Depart.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 80f) _s.Occupe.Add((_p.Sol(_p.Depart), 3.4f));
@@ -201,7 +231,7 @@ public class Semeur
     // ---------- Grands objets : arbres, rochers, reliefs ----------
 
     /// <summary>Pose jusqu'à « nombre » arbres (moyenne par parcelle entièrement couverte par le biome).</summary>
-    void Arbres(Zone zone, float nombre, int[] m, float emin, float emax, float libre, float solMin, float solMax, float pente = 0.86f, float amas = 0f, bool fruits = false)
+    void Arbres(Zone zone, float nombre, int[] m, float emin, float emax, float libre, float solMin, float solMax, float pente = 0.86f, float amas = 0f, bool fruits = false, Func<Vector3, Color> teinte = null)
     {
         int n = (int)(nombre * 1.5f + A(0, 1));
         for (int i = 0; i < n; i++)
@@ -211,17 +241,19 @@ public class Semeur
             if (t1 > w * w || h < solMin || h > solMax || _ch.Aplomb[k] < pente || _ch.Sentier[k] < 2.6f) continue;
             if (amas > 0 && t2 < amas && Bruit.Perlin(d * _p.Rayon / 23f, 88 + (int)zone) < 0.1f) continue;
             if (!Libre(d * (_p.Rayon + h), libre)) continue;
-            Plante(q, d, e, tour, fruits);
+            Plante(q, d, e, tour, fruits, teinte?.Invoke(d));
         }
     }
 
-    void Plante(int modele, Vector3 d, float ech, float tour, bool fruits)
+    void Plante(int modele, Vector3 d, float ech, float tour, bool fruits, Color? teinte = null)
     {
         var m = _c.Tous[modele];
         var o = Assise(d, Mathf.Max(0.4f, m.RayonTronc * ech));
         var t = new Transform3D(Tourne(d, tour).Scaled(Vector3.One * ech), o);
         t.Basis = Tourne(d, tour) * Basis.FromScale(Vector3.One * ech);
-        _s.Ajoute(modele, t, Colors.White);
+        _s.Ajoute(modele, t, teinte ?? Colors.White);
+        if (m.Cime > 0) _s.Cimes.Add(o + d * m.Cime * ech * 0.98f);
+        if (m.Foyer.A > 0) _s.Foyers.Add((o + d * 2.2f * ech, m.Foyer * (teinte ?? Colors.White)));
         if (m.RayonTronc > 0) { _s.Obstacles.Add((modele, t)); _s.Occupe.Add((o, m.RayonTronc * ech * 1.6f)); }
         if (!fruits) return;
         int pose = 0;
@@ -268,7 +300,7 @@ public class Semeur
             var d = Point(out int k); var w = _ch.Poids(k); float h = _ch.Alt[k], tir = A(0, 1), t = Mathf.Pow(A(0, 1), 2.2f);
             if (h < -2.4f) continue;
             float rive = _ch.Mer[k] > 0.02f && h < 0.9f ? 0.9f : 0f, haut = Bruit.Lisse(12, 26, h);
-            float p = w[3] * 0.9f + w[0] * 0.20f + w[1] * 0.35f + w[2] * 0.20f + w[4] * 0.35f + w[5] * 0.32f + w[6] * 0.5f + w[7] * 0.22f + w[8] * 0.3f + rive + haut * 0.6f;
+            float p = w[3] * 0.9f + w[0] * 0.20f + w[1] * 0.35f + w[2] * 0.20f + w[4] * 0.35f + w[5] * 0.32f + w[6] * 0.5f + w[7] * 0.22f + w[8] * 0.3f + w[(int)Zone.Feu] * 0.5f + w[(int)Zone.Soufre] * 0.22f + w[(int)Zone.Cristal] * 0.12f + w[(int)Zone.Foudre] * 0.45f + rive + haut * 0.6f;
             if (tir > p * 0.6f) continue;
             t = Mathf.Lerp(0.9f, w[3] > 0.5f ? 7.0f : rive > 0 || w[6] > 0.5f || haut > 0.5f ? 5f : 3.4f, t);
             var s = d * (_p.Rayon + h);
@@ -309,23 +341,47 @@ public class Semeur
         Arbres(Zone.Champignons, 18, _c.ChampisMoyens, 0.7f, 1.3f, 2.4f, 0.1f, 20f, 0.75f);
         Arbres(Zone.Neige, 6, _c.Cristaux, 0.6f, 1.5f, 3.6f, 0.5f, 40f, 0.7f);
         Arbres(Zone.Savane, 5, _c.Termitieres, 0.7f, 1.3f, 3.6f, 0.5f, 24f, 0.7f);
+        GrandsSpeciaux();
         Rochers();
         // Ossements : au désert surtout.
         for (int i = 0; i < 3; i++)
         {
             var d = Point(out int k); var w = _ch.Poids(k); bool grand = i == 0; int q = Un(grand ? _c.Carcasses : _c.Cranes);
-            if (A(0, 1) > (w[2] * 0.6f + w[1] * 0.15f + w[5] * 0.25f) * (grand ? 0.5f : 1f) || _ch.Alt[k] < 0.3f || !Libre(Sol(d), 2.5f)) continue;
+            if (A(0, 1) > (w[2] * 0.6f + w[1] * 0.15f + w[5] * 0.25f + 0.22f * (w[(int)Zone.Feu] + w[(int)Zone.Soufre] + w[(int)Zone.Foudre])) * (grand ? 0.5f : 1f) || _ch.Alt[k] < 0.3f || !Libre(Sol(d), 2.5f)) continue;
             var o = Sol(d); _s.Ajoute(q, new Transform3D(Tourne(_p.Normale(o, 1.5f), A(0, Mathf.Tau)), o - d * (grand ? 0.3f : 0.05f)), Colors.White); _s.Occupe.Add((o, 1.8f));
         }
         // Brume basse des pays humides.
         for (int i = 0; i < 3; i++)
         {
             var d = Point(out int k); var w = _ch.Poids(k);
-            if (A(0, 1) > w[1] * 0.9f + w[4] * 0.35f + w[8] * 0.4f + w[3] * 0.12f + w[6] * 0.12f) continue;
+            if (A(0, 1) > w[1] * 0.9f + w[4] * 0.35f + w[8] * 0.4f + w[3] * 0.12f + w[6] * 0.12f + w[(int)Zone.Soufre] * 0.4f + w[(int)Zone.Foudre] * 0.3f + w[(int)Zone.Cristal] * 0.2f) continue;
             float h = Mathf.Lerp(A(6, 11), A(7, 13), w[1]); _s.Brumes.Add((d * (_p.Rayon + Mathf.Max(_ch.Alt[k], 0) + h * 0.28f), A(38, 68), h));
         }
         if (_s.Lianes.V.Count == 0) _s.Lianes = null;
         return _s;
+    }
+
+    /// <summary>Décor des biomes spéciaux.</summary>
+    void GrandsSpeciaux()
+    {
+        float W(int k, Zone z) => _ch.Poids(k)[(int)z];
+        if (!_ch.Speciale) return;
+        Relief(0.34f, _c.BasaltesNoirs, k => W(k, Zone.Feu) > 0.75f && _ch.Alt[k] is > 1f and < 14f, 1.4f);
+        Arbres(Zone.Feu, 9, _c.Calcines, 0.75f, 1.35f, 4.6f, 0.8f, 26f, 0.80f, 0.5f);
+        Arbres(Zone.Feu, 9, _c.Bombes, 0.6f, 1.3f, 3f, 0.6f, 70f, 0.66f);
+        Arbres(Zone.Soufre, 9, _c.Cheminees, 0.7f, 1.35f, 4.2f, 0.7f, 30f, 0.8f, 0.45f);
+        Arbres(Zone.Soufre, 4, _c.Blanchis, 0.7f, 1.1f, 6f, 0.8f, 30f, 0.86f, 0.5f);
+        // Le bois de cristal change de couleur par grandes nappes.
+        Color Nappe(Vector3 d) { float t = Bruit.Lisse(-0.28f, 0.28f, Bruit.Perlin(d * _p.Rayon / 58f, 91)); return new Color(0.62f, 1.06f, 1.02f).Lerp(new Color(1.18f, 0.74f, 1.04f), t); }
+        Arbres(Zone.Cristal, 5, _c.GrandsCristaux, 0.75f, 1.35f, 8.5f, 0.6f, 40f, 0.74f, 0f, false, Nappe);
+        Arbres(Zone.Cristal, 14, _c.ArbresCristal, 0.75f, 1.3f, 5.2f, 0.6f, 40f, 0.74f, 0.35f, false, Nappe);
+        Arbres(Zone.Cristal, 18, _c.CristauxMoyens, 0.6f, 1.3f, 3f, 0.4f, 40f, 0.68f, 0.3f, false, Nappe);
+        // Aiguilles ferreuses et arbres fendus : plus nombreux sur les buttes.
+        Arbres(Zone.Foudre, 4, _c.Paratonnerres, 0.75f, 1.3f, 9f, 4.2f, 30f, 0.70f);
+        Arbres(Zone.Foudre, 1.2f, _c.Paratonnerres, 0.6f, 0.95f, 10f, 0.8f, 30f, 0.76f);
+        Arbres(Zone.Foudre, 10, _c.Fendus, 0.7f, 1.25f, 5.2f, 0.7f, 30f, 0.78f, 0.35f);
+        Arbres(Zone.Foudre, 3, _c.Morts, 0.55f, 0.85f, 7f, 0.4f, 30f, 0.78f);
+        Arbres(Zone.Foudre, 11, _c.Fulgurites, 0.6f, 1.4f, 3.2f, 0.5f, 30f, 0.76f);
     }
 
     // ---------- Petits objets : herbes, fleurs, sous-bois ----------
@@ -359,7 +415,7 @@ public class Semeur
         for (int i = 0; i < 9; i++)
         {
             var d = Point(out int k); int q = Un(_c.Coriaces); float e = A(0.8f, 1.5f), tour = A(0, Mathf.Tau);
-            if (A(0, 1) > W(k, D) * 0.8f + W(k, S) * 0.35f || _ch.Alt[k] < 1f || !Libre(Sol(d), 2.2f)) continue;
+            if (A(0, 1) > W(k, D) * 0.8f + W(k, S) * 0.35f + 0.22f * (W(k, (int)Zone.Feu) + W(k, (int)Zone.Foudre) + W(k, (int)Zone.Soufre)) || _ch.Alt[k] < 1f || !Libre(Sol(d), 2.2f)) continue;
             var o = Sol(d); _s.Vivres.Add(("plante_coriace", new Transform3D(Tourne(d, tour) * Basis.FromScale(Vector3.One * e), o - d * 0.03f), q)); _s.Occupe.Add((o, 0.8f));
         }
         Lots(_c.Fougeres, 260, 0.7f, 1.5f, 1, 0.5f, k => (W(k, J) + 0.5f * W(k, B)) * Sec(k));
@@ -373,6 +429,11 @@ public class Semeur
         Lots(_c.Coraux, 130, 0.6f, 1.5f, 20, 0.7f, k => _ch.Alt[k] is < -0.7f and > -4.5f ? W(k, L) + 0.25f * (_ch.Mer[k] > 0.05f && W(k, N) + W(k, M) < 0.2f ? 1 : 0) : 0);
         Lots(_c.Bouquets, 95, 0.7f, 1.7f, 9, 0.5f, k => (W(k, H) + 0.05f * W(k, J)) * Sec(k));
         Lots(_c.Cailloux, 260, 0.10f, 0.42f, 10, 0.6f, k => _ch.Alt[k] < -0.6f ? 0 : 0.35f + W(k, B) * 0.4f + (_ch.Mer[k] > 0.02f ? 0.5f : 0), new Color[] { new(0.9f, 0.88f, 0.86f), new(0.75f, 0.74f, 0.74f), new(1.05f, 1f, 0.95f) });
+        if (_ch.Speciale)
+        {
+            Lots(_c.Eclats, 230, 0.6f, 2.1f, 11, 0.55f, k => W(k, (int)Zone.Cristal));
+            Lots(_c.Croutes, 120, 0.5f, 1.6f, 12, 0.6f, k => W(k, (int)Zone.Soufre) * 0.8f);
+        }
         for (int q = 0; q < 4; q++) { Herbes(q, 4900, 0, Un(_c.Herbe)); Herbes(q, 560, 1, _c.HerbeLoin[0]); Herbes(q, 330, 2, Un(_c.HerbeHaute)); Herbes(q, 640, 3, Un(_c.Roseaux)); }
         return _s;
     }

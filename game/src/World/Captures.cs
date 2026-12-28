@@ -128,12 +128,46 @@ public class Captures
         Enregistre(nom);
     }
 
+    /// <summary>Biomes spéciaux : de près, de loin, et leurs dangers à l'œuvre.</summary>
+    async Task Speciaux()
+    {
+        var g = _m.Globe; var p = g.P; var x = _m.Dangers; if (x == null) return; x.FoudreSurOrdre = true; float dt = 1f / 30;
+        Vector3 Sec(Plan pl, Vector2 u, float de) { for (float l = de; l < de + 60; l += 1.5f) { var d = pl.De(u * l); if (p.Danger(d) > 2.2f && p.Altitude(d) > 0.8f && p.Aplomb(d) > 0.86f) return d; } return pl.De(u * de); }
+        async Task Net(string nom, Vector3 d, float lacet, float tangage, float dist, Vector3 vers, int n = 0, float cap = 2.6f)
+        {
+            if (!Voulue(nom)) return;
+            g.Rejoint(d, vers); _m.Joueur.Place(Vector3.Zero, cap); x.Net(); await Sur(nom, d, lacet, tangage, dist, cap, vers, n);
+        }
+        var feu = p.Contrees.Where(c => c.Zone == Zone.Feu).OrderByDescending(c => c.Coulees.Count).First(); var v = feu.Volcans[0];
+        var lac = feu.Nappes.Where(n => !n.Cratere).OrderBy(n => n.Plan.Dir.DistanceTo(v.Plan.Dir)).First(); var vl = v.Plan.Vers(lac.Plan.Dir); var ul = vl.Normalized();
+        await Net("feu", Sec(v.Plan, ul, vl.Length() + lac.Rayon + 4), 0.12f, 0.03f, 7f, v.Plan.Dir);
+        await Net("feu-coulee", Sec(v.Plan, ul.Rotated(0.16f), v.R * 0.62f), 0.5f, 0.16f, 7f, v.Plan.Dir);
+        await Net("feu-loin", v.Plan.De(ul.Rotated(0.5f) * 300f), 0f, 0.0f, 7f, v.Plan.Dir);
+        await Net("feu-cratere", v.Plan.De(ul.Rotated(1.6f) * v.Rc * 1.06f), 0.1f, 0.22f, 7f, v.Plan.Dir);
+        await Net("feu-pays", Endroit(p, Zone.Feu), 0.4f, 0.06f, 7f, feu.Plan.De(new Vector2(0, 60)));
+        var so = p.Contrees.Where(c => c.Zone == Zone.Soufre).OrderByDescending(c => c.Geysers.Count).First(); var ba = so.Nappes[0]; var gy = so.Geysers.OrderBy(q => q.Dir.DistanceTo(ba.Plan.Dir)).First(); var ug = ba.Plan.Vers(gy.Dir).Normalized();
+        float Avant(float s) => gy.Periode - gy.Duree - s - gy.Phase;
+        x.Temps = Avant(-1.8f + 26 * dt); await Net("soufre", Sec(ba.Plan, -ug, ba.Rayon + 3), 0.10f, 0.16f, 7f, gy.Dir, 26);
+        x.Temps = Avant(0.6f + 14 * dt); await Net("soufre-annonce", new Plan(gy.Dir, p.Rayon).De(new Vector2(0, 8.5f)), 0.4f, 0.12f, 7f, gy.Dir, 14);
+        x.Temps = Avant(-2f + 26 * dt); await Net("soufre-loin", new Plan(gy.Dir, p.Rayon).De(-ug * 120f), 0f, 0.02f, 7f, gy.Dir, 26);
+        await Net("soufre-bassin", Sec(ba.Plan, ug.Rotated(1.4f), ba.Rayon + 2), 0f, 0.42f, 9f, ba.Plan.Dir);
+        var cr = p.Contrees.First(c => c.Zone == Zone.Cristal); var ce = Endroit(p, Zone.Cristal);
+        await Net("cristal", ce, 0.5f, 0.06f, 7f, cr.Plan.De(new Vector2(0, 60))); await Net("cristal-2", ce, 2.6f, 0.02f, 6f, cr.Plan.De(new Vector2(0, 60)));
+        await Net("cristal-loin", cr.Plan.De(new Vector2(0, 190)), 0f, 0.02f, 7f, cr.Plan.Dir);
+        var fo = p.Contrees.First(c => c.Zone == Zone.Foudre); var fe = Endroit(p, Zone.Foudre); var pf = new Plan(fe, p.Rayon); var but = pf.De(new Vector2(0, -26));
+        async Task Coup(string nom, float s, int n, float lacet) { if (!Voulue(nom)) return; g.Rejoint(fe, but); _m.Joueur.Place(Vector3.Zero, 2.6f); await Images(2); var cimes = new System.Collections.Generic.List<Vector3>(); g.Cimes(fe * (p.Rayon + p.Altitude(fe)), 60, cimes); var c = cimes.Where(c => (c.Normalized() - fe).Dot((but - fe).Normalized()) * p.Rayon > 12).OrderByDescending(c => (c.Normalized() - fe).Normalized().Dot((but - fe).Normalized()) * 20 + c.Length() - p.Rayon - p.Altitude(c)).DefaultIfEmpty(but * (p.Rayon + p.Altitude(but))).First(); g.Rejoint(fe, c.Normalized()); x.Annonce(c); await Sur(nom, fe, lacet, 0.02f, 7f, 2.6f, c.Normalized(), n); await Images(100); }
+        await Coup("foudre", 0, Mathf.CeilToInt((World.Dangers.PreavisFoudre + 0.02f) / dt) + 2, 0.12f); await Coup("foudre-annonce", 0, (int)(World.Dangers.PreavisFoudre * 0.75f / dt), 0.12f);
+        await Net("foudre-calme", fe, 0.9f, 0.05f, 7f, but);
+        if (Voulue("foudre-loin")) { var d = fo.Plan.De(new Vector2(0, 260)); g.Rejoint(d, fo.Plan.Dir); x.Eclair(fo.Plan.Dir * (p.Rayon + p.Altitude(fo.Plan.Dir)), 0.6f); await Sur("foudre-loin", d, 0f, 0.0f, 7f, 2.6f, fo.Plan.Dir, 5); }
+    }
+
     async Task Planete()
     {
         var g = _m.Globe; var p = g.P;
         await Sur("depart", p.Depart, 0.1f, 0.10f, 5.5f);
         foreach (var (nom, z, lacet) in new[] { ("prairie", Zone.Prairie, 0.4f), ("marais", Zone.Marais, 0.9f), ("desert", Zone.Desert, -0.9f), ("bosquet", Zone.Bosquet, 0.2f), ("jungle", Zone.Jungle, -0.6f), ("savane", Zone.Savane, 0.7f), ("neige", Zone.Neige, -0.75f), ("lagon", Zone.Lagon, 0.5f), ("spores", Zone.Champignons, 0.8f) })
             await Sur(nom, Endroit(p, z), lacet, 0.08f);
+        await Speciaux();
         // Un lieu de chaque genre, vu de loin puis de près.
         foreach (var l in p.Lieux.GroupBy(l => l.Genre).Select(x => x.First()))
         {

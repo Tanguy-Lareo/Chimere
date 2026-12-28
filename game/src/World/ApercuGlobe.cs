@@ -12,7 +12,7 @@ public partial class ApercuGlobe : Node3D
 {
     public Planete P { get; private set; }
     public Node3D Tourne { get; private set; }
-    MeshInstance3D _sol, _air, _nuages; Node3D _decor; ShaderMaterial _matSol, _matAir, _matNuages;
+    MeshInstance3D _sol, _air, _nuages; Node3D _decor; ShaderMaterial _matSol, _matAir, _matNuages, _matLueur;
     int _demande; bool _parti;
     /// <summary>Régions connues ; nul : tout est montré.</summary>
     public HashSet<int> Connues;
@@ -40,19 +40,20 @@ public partial class ApercuGlobe : Node3D
     public async Task Montre(ParamPlanete param, int maille = 72, bool complet = true)
     {
         int id = Interlocked.Increment(ref _demande); EnCalcul = true;
-        var (p, f, bois, feuilles) = await Task.Run(() =>
+        var (p, f, bois, feuilles, lueurs) = await Task.Run(() =>
         {
             var p = new Planete(param, Planete.Pas, complet);
-            if (id != _demande) return (null, null, null, null);
+            if (id != _demande) return (null, null, null, null, null);
             var connues = Connues;
-            var (b, v) = complet ? Forets(p, connues) : (null, null);
-            return (p, Globe(p, maille, connues), b, v);
+            var (b, v, u) = complet ? Forets(p, connues) : (null, null, null);
+            return (p, Globe(p, maille, connues), b, v, u);
         });
         if (p == null || id != _demande || _parti) return;
         P = p; EnCalcul = false;
         _sol.Mesh = f.Maillage(_matSol);
         foreach (var n in _decor.GetChildren()) n.QueueFree();
         if (bois != null) foreach (var g in new[] { bois, feuilles }) if (g.V.Count > 0) _decor.AddChild(new MeshInstance3D { Mesh = g.Maillage(_matSol) });
+        if (lueurs?.V.Count > 0) _decor.AddChild(new MeshInstance3D { Mesh = lueurs.Maillage(_matLueur ??= Mat("lueur")), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         var c = p.Climats[0]; _matAir.SetShaderParameter("teinte", c.CielHaut.Lerp(c.CielBas, 0.35f)); _matNuages.SetShaderParameter("graine", param.Graine % 97 * 1.7f); _matNuages.SetShaderParameter("part", Mathf.Lerp(0f, 0.6f, param.Humidite)); _matNuages.SetShaderParameter("teinte", c.NuageClair.Lerp(new Color(0.93f, 0.96f, 1f), 0.75f));
         Pret?.Invoke();
     }
@@ -99,9 +100,9 @@ public partial class ApercuGlobe : Node3D
     }
 
     /// <summary>Arbres géants vus de l'espace : la silhouette de chaque biome.</summary>
-    static (Facettes bois, Facettes feuilles) Forets(Planete p, HashSet<int> connues)
+    static (Facettes bois, Facettes feuilles, Facettes lueurs) Forets(Planete p, HashSet<int> connues)
     {
-        var bois = new Facettes(); var feuilles = new Facettes(); var r = new Random(p.Param.Graine + 5);
+        var bois = new Facettes(); var feuilles = new Facettes(); var lueurs = new Facettes(); var r = new Random(p.Param.Graine + 5);
         ModelePlante F(ModelePlante m) { for (int i = 0; i < m.Feuilles.C.Count; i++) m.Feuilles.C[i] = p.Flore(m.Feuilles.C[i]); return m; }
         ModelePlante M(Facettes f) => new() { Bois = f };
         var vert = new Color(0.36f, 0.45f, 0.17f);
@@ -116,6 +117,10 @@ public partial class ApercuGlobe : Node3D
             [Zone.Champignons] = (new[] { Modeles.Champignon(211, 7f, new Color(0.20f, 0.33f, 0.40f), new Color(0.36f, 0.84f, 0.86f), 0.7f), Modeles.Champignon(212, 8.5f, new Color(0.56f, 0.25f, 0.19f), new Color(0.96f, 0.64f, 0.32f), 1f) }, 0.4f, 7f),
             [Zone.Marais] = (new[] { new ModelePlante { Bois = Modeles.Arbre(513, 9f, 0.55f, 0.25f, new Color(0.19f, 0.175f, 0.16f)).Bois } }, 0.4f, 7f),
             [Zone.Desert] = (new[] { F(Modeles.Cactus(191, 3.4f)) }, 0.08f, 5f),
+            [Zone.Feu] = (new[] { Modeles.Calcine(702, 7f) }, 0.22f, 5.5f),
+            [Zone.Soufre] = (new[] { Modeles.Cheminee(762, 3f) }, 0.25f, 3.5f),
+            [Zone.Cristal] = (new[] { Modeles.GrandCristal(821, 9f, new Color(0.34f, 0.70f, 0.96f), new Color(0.62f, 0.44f, 0.98f)), Modeles.GrandCristal(824, 9f, new Color(0.62f, 0.44f, 0.96f), new Color(0.36f, 0.80f, 0.96f)) }, 0.7f, 8f),
+            [Zone.Foudre] = (new[] { Modeles.Paratonnerre(922, 9f), Modeles.Fendu(902, 8f) }, 0.32f, 6.5f),
         };
         const int n = 2600; Span<float> w = stackalloc float[Biomes.Nb];
         for (int i = 0; i < n; i++)
@@ -127,10 +132,23 @@ public partial class ApercuGlobe : Node3D
             var mo = m[r.Next(m.Length)]; float hm = 1f; foreach (var v in mo.Bois.V) hm = Mathf.Max(hm, v.Y); foreach (var v in mo.Feuilles.V) hm = Mathf.Max(hm, v.Y);
             float s = haut * (float)ech / hm * 0.0085f;
             var t = new Transform3D(Planete.Base(d) * new Basis(Vector3.Up, (float)tour) * Basis.FromScale(Vector3.One * s), d * (1 + Accent(h, p.Rayon) - 0.002f));
-            bois.Ajoute(mo.Bois, t); feuilles.Ajoute(mo.Feuilles, t); feuilles.Ajoute(mo.Lueur, t);
+            bois.Ajoute(mo.Bois, t); feuilles.Ajoute(mo.Feuilles, t); (Biomes.Special((Zone)z) ? lueurs : feuilles).Ajoute(mo.Lueur, t);
         }
         for (int i = 0; i < feuilles.C.Count; i++) feuilles.C[i] = feuilles.C[i] with { A = 1 };
-        return (bois, feuilles);
+        // Volcans, lacs de lave et bassins, à leur vraie place.
+        foreach (var c in p.Contrees)
+        {
+            if (connues != null && !connues.Contains(c.Region)) continue;
+            foreach (var v in c.Volcans) if (v.Actif) { var d = v.Plan.Dir; float s = 2.0f * v.R / p.Rayon * 0.62f; var t = new Transform3D(Planete.Base(d) * Basis.FromScale(new Vector3(s, s * 1.15f, s)), d * (1 + Accent(v.Plaine, p.Rayon) - 0.002f)); var m = Modeles.VolcanDeLoin(v.Graine); bois.Ajoute(m.Bois, t); lueurs.Ajoute(m.Lueur, t); }
+            foreach (var na in c.Nappes)
+            {
+                if (na.Cratere) continue;
+                const int k = 12; var o = na.Plan.Dir * (1 + Accent(p.Hauteur(na.Plan.Dir) + na.Creux + 0.8f, p.Rayon) + 0.004f); var col = na.Lave ? new Color(1f, 0.40f, 0.08f, 0f) : new Color(0.10f, 0.62f, 0.68f, 0.4f); var bord = na.Lave ? new Color(0.85f, 0.18f, 0.03f, 0.1f) : new Color(0.90f, 0.62f, 0.14f, 0.6f);
+                Vector3 B(int i) { float a = i % k * Mathf.Tau / k; return o + (na.Plan.X * Mathf.Cos(a) + na.Plan.Z * Mathf.Sin(a)) * na.Rive(Mathf.Cos(a), Mathf.Sin(a)) * 1.35f / p.Rayon; }
+                for (int i = 0; i < k; i++) lueurs.TriDehors(o, B(i), B(i + 1), Vector3.Zero, col, bord, bord);
+            }
+        }
+        return (bois, feuilles, lueurs);
     }
 
     /// <summary>Direction (planète) sous un rayon de la caméra ; rien si l'on vise l'espace.</summary>
