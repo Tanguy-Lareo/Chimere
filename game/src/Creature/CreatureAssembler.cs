@@ -29,8 +29,8 @@ public static class CreatureAssembler
         _ => "cuir",
     };
 
-    /// <summary>Peau d'un animal pur. Les modèles d'après les artworks 09 à 11 portent leurs propres couleurs.</summary>
-    public static string SkinOfAnimal(string animal) => animal is not "chimpanze" && NormalizeSkin(animal) is var s and not "cuir" ? s : "naturelle";
+    /// <summary>Peau d'un animal pur. Les modèles définitifs (artworks 09 à 11 et 18) portent leurs propres couleurs.</summary>
+    public static string SkinOfAnimal(string animal) => animal is "crocodile" ? animal : "naturelle";
 
     /// <summary>Teinte naturelle d'une peau (teinte, saturation, valeur).</summary>
     public static (float h, float s, float v) SkinTint(string skin) => NormalizeSkin(skin) switch

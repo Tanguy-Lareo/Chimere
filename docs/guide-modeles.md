@@ -118,6 +118,15 @@ Singes (chimpanzé, gorille) :
   il a son os dans la peau vivante, mais aucune animation ne le bouge encore. Pointes des rémiges à 0,12 m du sol au moins, sinon elles y plongent en course.
 - Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
 
+### Pattes et crins (poney)
+
+Membres : le pli du genou est borné en vitesse. Un haut de patte trop court face au bas (25 cm pour 49) laisse le pied racler les bosses ; une
+patte presque tendue au repos décolle quand la bête se penche pour manger. Vise deux segments de longueurs proches (rapport de 1 à 2 au plus)
+et 7 à 14 % de réserve entre la patte tendue et la patte au repos, mais garde le pivot au ras de la chair :
+le congé de soudure se mesure depuis lui, et un genou posé trop en avant écrase le jarret (à regarder en image, le banc ne le voit pas).
+Callosité, corne, ongle : en `Dur` quand ils tombent près d'une jointure, sinon la soudure déchiquette leur contour peint.
+Crins : `crin` + `drape` posent une mèche large sur un volume ; décolle-la de 1 à 2 cm de plus au garrot, où la soudure gonfle la peau.
+
 ## 6. Enregistrer l'animal
 
 1. `tools/blender/<animal>.py` avec `pieces()` et `animal(seulement)`.
