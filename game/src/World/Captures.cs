@@ -156,7 +156,7 @@ public class Captures
             var n = v.Nids.Where(n => n.E.Regime == reg && p.Aplomb(n.Dir) > 0.96f && n.E.Pays is not (Zone.Marais or Zone.Lagon)).OrderBy(n => n.Dir.DistanceTo(p.Depart)).ElementAt(OS.GetCmdlineUserArgs().Contains("--autre") ? 2 : 0);
             var b = World.Planete.Base(n.Dir); g.Rejoint((n.Dir + b.Z * recul / p.Rayon).Normalized(), n.Dir); _m.Joueur.Place(Vector3.Zero, Mathf.Pi); RenderingServer.RenderLoopEnabled = false;
             _m.Cam.Cadre(_m.Joueur, g); _m.Cam.Lacet = 0.55f; _m.Cam.Tangage = 0.16f; _m.Ambiance.Suit(g, Vector3.Zero, 0, true); v.Actives = true;
-            await Images(110); int rang = 0; foreach (var q in n.Membres) { q.Pos = new Vector3(-3.4f + rang * 2.3f, 0, -5.5f - (rang % 2) * 2.6f); q.Cap = 1.2f + rang * 1.1f; q.Etat = rang % 2 == 0 ? Etat.Mange : Etat.Repos; q.T = 20; q.Pense = 20; rang++; }
+            v.Presse = true; await Images(110); int rang = 0; foreach (var q in n.Membres) { q.Pos = new Vector3(-3.4f + rang * 2.3f, 0, -5.5f - (rang % 2) * 2.6f); q.Cap = 1.2f + rang * 1.1f; q.Etat = rang % 2 == 0 ? Etat.Mange : Etat.Repos; q.T = 20; q.Pense = 20; rang++; }
             await Images(50); if (reg == Regime.Carnivore) { var f = n.Membres[0]; f.Pos = new Vector3(-0.6f, 0, -4.2f); f.Joueur = true; f.Etat = Etat.Menace; f.T = 9; await Images(26); }
             RenderingServer.RenderLoopEnabled = true; await Images(8); Enregistre(nom);
         }
