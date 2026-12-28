@@ -171,21 +171,30 @@ public partial class Sauvages : Node3D
             return (e, c, t: c.Living.ACalculer ? System.Threading.Tasks.Task.Run(c.Living.Trie) : null);
         }).ToList();
         var peaux = suite.Select(q => { if (q.t == null) return null; try { q.t.Wait(); q.c.Living.Unit(); return new System.Threading.Tasks.Task(q.c.Living.Soude); } catch (AggregateException x) { return System.Threading.Tasks.Task.FromException(x); } }).ToList();
-        for (int i = 0; i < suite.Count; i++) _enCours.Add((suite[i].e, suite[i].c, peaux[i] ?? System.Threading.Tasks.Task.CompletedTask));
+        for (int i = 0; i < suite.Count; i++) _enCours.Add((suite[i].e, suite[i].c, peaux[i] ?? System.Threading.Tasks.Task.CompletedTask, 0));
         // Les voisines d'abord, prêtes au premier pas ; les lointaines finissent pendant la promenade.
         void Lance(IEnumerable<System.Threading.Tasks.Task> l) { foreach (var t in l) if (t is { Status: System.Threading.Tasks.TaskStatus.Created }) t.Start(); }
-        Lance(peaux.Take(Voisines)); for (int i = 0; i < Voisines && _enCours.Count > 0; i++) Leve(0);
+        Lance(peaux.Take(Voisines)); for (int i = 0; i < Voisines && _enCours.Count > 0; i++) Leve(0, true);
         Lance(peaux);
         PireNaissance = PireUnion = 0; PireEtape = "";
     }
 
-    readonly List<(Espece e, Creature c, System.Threading.Tasks.Task t)> _enCours = new();
+    /// <summary>Bêtes dont la peau se calcule en tâche de fond. Étape 0 : la première peau ; 1 et 2 : la reprise de celles dont deux pièces se la disputent.</summary>
+    readonly List<(Espece e, Creature c, System.Threading.Tasks.Task t, int etape)> _enCours = new();
 
-    /// <summary>Met debout une bête dont la peau se soudait en tâche de fond.</summary>
-    void Leve(int i)
+    /// <summary>Fait avancer d'une étape une bête dont la peau se calculait en tâche de fond, ou la termine (« entiere »).</summary>
+    void Leve(int i, bool entiere = false)
     {
-        var (e, c, t) = _enCours[i]; _enCours.RemoveAt(i);
-        try { t.Wait(); var garde = _prepare; _prepare = e; Range(CreatureAssembler.Acheve(c)); _prepare = garde; }
+        var (e, c, t, etape) = _enCours[i]; _enCours.RemoveAt(i);
+        try
+        {
+            t.Wait();
+            if (etape == 0) { CreatureAssembler.Acheve(c, separe: false); if (c.Living.Defait()) (t, etape) = (System.Threading.Tasks.Task.Run(c.Living.Trie), 1); }
+            else if (etape == 1) { c.Living.Unit(); (t, etape) = (System.Threading.Tasks.Task.Run(c.Living.Soude), 2); }
+            else { c.Living.Finit(); c.Living.Commit(); etape = 0; }
+            if (etape > 0) { _enCours.Insert(i, (e, c, t, etape)); if (entiere) Leve(i, true); return; }
+            var garde = _prepare; _prepare = e; Range(c); _prepare = garde;
+        }
         catch (AggregateException x) { GD.PushError($"bête non assemblée ({e.Nom}) : {x.InnerException}"); c.QueueFree(); }
     }
 
@@ -223,7 +232,7 @@ public partial class Sauvages : Node3D
         }
     }
 
-    public override void _ExitTree() { while (_enCours.Count > 0) Leve(0); Recolte(true); foreach (var t in _reserve.Values) foreach (var (c, _) in t) if (c.GetParent() == null) c.QueueFree(); LivingSkin.VidePeaux(); }
+    public override void _ExitTree() { foreach (var q in _enCours) { try { q.t.Wait(); } catch (AggregateException) { } q.c.QueueFree(); } _enCours.Clear(); Recolte(true); foreach (var t in _reserve.Values) foreach (var (c, _) in t) if (c.GetParent() == null) c.QueueFree(); LivingSkin.VidePeaux(); }
 
     AnimatableBody3D Habille(Creature c)
     {
@@ -236,7 +245,7 @@ public partial class Sauvages : Node3D
     public Sauvage Nait(Nid n, Vector3? ou)
     {
         var e = n.E; Creature c; AnimatableBody3D k; ulong t0 = Depart(); Naissances++;
-        if (!EnReserve(e) && _enCours.FindIndex(q => q.e == e) is >= 0 and var pret) Leve(pret);
+        if (!EnReserve(e) && _enCours.FindIndex(q => q.e == e) is >= 0 and var pret) Leve(pret, true);
         if (!EnReserve(e)) Recolte(true);
         if (_reserve.TryGetValue(e.Id, out var tas) && tas.Count > 0) (c, k) = tas.Pop();
         else

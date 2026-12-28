@@ -84,14 +84,14 @@ public static partial class CreatureAssembler
     }
 
     /// <summary>Fin d'un assemblage différé, une fois la peau calculée (« Living.Calcule ») : peau, marche, mesures.</summary>
-    public static Creature Acheve(Creature c, bool animated = true)
+    public static Creature Acheve(Creature c, bool animated = true, bool separe = true)
     {
         if (c.Living.ACalculer) c.Living.Finit();
         c.Walker = new ProceduralWalker { Name = "Walker", Animated = animated };
         c.AddChild(c.Walker);
         c.Walker.Setup(c);
         Measure(c);
-        c.Living.Separe();
+        if (separe) c.Living.Separe();
         return c;
     }
 
