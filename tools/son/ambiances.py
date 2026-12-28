@@ -614,16 +614,82 @@ def coque(rng):
     return loin(rng, signal.resample(x, int(len(x) * 1.7)), .75, 2.6)
 
 
+# ---------------------------------------------------------------- le Moissonneur
+
+def moisson(rng):
+    """Presque rien : une pression sous le seuil de l'ouïe, qui bat très lentement. Juste assez de second rang pour qu'un petit
+    haut-parleur laisse deviner que quelque chose est là."""
+    d = 41
+    n = d * SR
+    t = np.arange(n) / SR
+    y = np.zeros((2, n))
+    for f, g in ((27.4, 1), (29.05, .9), (36.6, .55), (54.9, .20), (58.2, .17), (87.7, .055)):
+        k = round(f * d)
+        e = np.clip(.6 + .4 * onde(rng, n, 1, 6), .1, 2)
+        for c in range(2):
+            y[c] += g * e * np.sin(2 * np.pi * k * t / d + rng.uniform(0, 6))
+    for c in range(2):
+        y[c] += .22 * tourne(pente(rng, n, -1.5, 40), 45, 115) * np.clip(.5 + .5 * onde(rng, n, 1, 5), 0, 2)
+    return y
+
+
+def faisceau(rng):
+    """Sous la lumière : l'herbe se dresse, la poussière monte, l'air tient debout comme dans un tuyau."""
+    d = 13
+    n = d * SR
+    y = np.zeros(n)
+    for f, g in ((117, 1), (251, .5), (397, .30), (683, .12)):
+        y += g * balaie(pente(rng, n, -.5, 60), f * (1 + .012 * onde(rng, n, 3, 20)), 24, "bande") * np.clip(.7 + .3 * onde(rng, n, 2, 14), .1, 2) * 1.6
+    e = np.clip(.5 + .6 * onde(rng, n, 4, 50), 0, 2)
+    y += .22 * grains(rng, n, 60 + 240 * e, 1700, 6000, (.0005, .003), loi=2.4, tour=True)
+    return y + .16 * balaie(pente(rng, n, -.6, 200), 1300 + 260 * onde(rng, n, 3, 18), 1.2, "bande") * e
+
+
+def os(rng, f, d=.5):
+    """Une très grande plaque d'os qui bouge contre une autre."""
+    n = int(d * SR)
+    x = modes(rng, n, [f, f * 1.58, f * 2.41, f * 3.9, f * 5.7], [.11, .07, .04, .018, .009], [1, .8, .6, .35, .2], desaccord=.05)
+    return x + .4 * balaye(blanc(rng, n), f * 5, 1.5, "bande") * expo(n, .012)
+
+
+def frotte(rng, d, f0, f1, res=(170, 390, 720)):
+    """Os contre os, à force lente : accroche, lâche, accroche."""
+    n = int(d * SR)
+    f = np.geomspace(f0, f1, n) * (1 + .22 * lent(rng, n, 7))
+    p = np.clip(np.sin(2 * np.pi * np.cumsum(f) / SR), 0, 1) ** 16 * (1 + .4 * lent(rng, n, 25))
+    return sum(g * balaye(p, r * (1 + .04 * lent(rng, n, 2)), 13, "bande") for r, g in zip(res, (1, .7, .4))) * courbe([(0, 0), (.15, 1), (.8, .8), (1, 0)], n)
+
+
+def faisceau_ouvre(rng):
+    """La gorge s'ouvre : les côtes s'écartent, une membrane se tend et cède, l'air est happé vers le haut."""
+    a = frotte(rng, 1.5, 14, 46)
+    m = int(1.1 * SR)
+    peau = balaye(blanc(rng, m), courbe([(0, 180), (.8, 900), (1, 1500)], m), 3, "bande") * np.linspace(0, 1, m) ** 2.2
+    peau[-int(.02 * SR):] *= np.linspace(1, 0, int(.02 * SR))
+    k = int(3 * SR)
+    air = balaye(pente(rng, k, -1, 40), courbe([(0, 1700), (.15, 700), (1, 130)], k), 1.1) * courbe([(0, 0), (.02, 1), (.25, .5), (1, 0)], k)
+    y = suite((0, a, 2.4), (.55, os(rng, 74), .7), (.95, os(rng, 61), .8), (.4, peau, .8), (1.5, os(rng, 49, .9), 1), (1.49, air, .7))
+    return espace(y, rng, 1.6, .35, 1100, queue=3)
+
+
+def faisceau_ferme(rng):
+    """Elle se referme : trois plaques, puis l'air qui retombe à sa place."""
+    k = int(1.8 * SR)
+    air = balaye(pente(rng, k, -1.4, 30), courbe([(0, 90), (.12, 420), (1, 70)], k), .8) * courbe([(0, 0), (.06, 1), (.3, .4), (1, 0)], k)
+    y = suite((0, frotte(rng, .55, 40, 17), 2.), (.35, os(rng, 82), .6), (.52, os(rng, 66), .7), (.78, os(rng, 47, 1.), 1), (.8, air, .9))
+    return espace(y, rng, 1.6, .3, 900, queue=3)
+
+
 NAPPES = dict(vent_plaine=(vent_plaine, -27), vent_herbes=(vent_herbes, -30), vent_feuilles=(vent_feuilles, -29), vent_sable=(vent_sable, -27), vent_glace=(vent_glace, -26), altitude=(altitude, -25), vol=(vol, -25),
               insectes_secs=(insectes_secs, -36), insectes_nuit=(insectes_nuit, -34), marais=(marais, -30), champignons=(champignons, -29), ressac=(ressac, -26), sous_eau=(sous_eau, -26),
-              feu=(feu, -26), soufre=(soufre, -28), cristal=(cristal, -30), pluie=(pluie, -27))
-LIEUX = dict(lave=(lave, -23), geyser_gronde=(geyser_gronde, -22), geyser_jet=(geyser_jet, -19))
+              feu=(feu, -26), soufre=(soufre, -28), cristal=(cristal, -30), pluie=(pluie, -27), moisson=(moisson, -30))
+LIEUX = dict(lave=(lave, -23), geyser_gronde=(geyser_gronde, -22), geyser_jet=(geyser_jet, -19), faisceau=(faisceau, -27))
 PONCTUELS = dict(plainte=(plainte_loin, -28, 3), corbeaux=(corbeaux, -30, 3), butor=(butor, -29, 3), grenouilles=(grenouilles, -30, 4), plouf=(plouf, -28, 3), hurleurs=(hurleurs, -28, 3), oiseau=(oiseau, -31, 4),
                  branche=(branche, -28, 4), grince=(grince, -29, 4), dune=(dune, -27, 3), pierre=(pierre, -28, 4), glace=(glace, -26, 4), avalanche=(avalanche, -28, 2), goutte=(goutte_creux, -30, 4), creux=(creux, -29, 3),
-                 hulotte=(hulotte, -31, 3), whoop=(whoop, -30, 3), explosion=(explosion, -24, 3), boue=(boue, -27, 4), cristal=(cristal_chante, -29, 4), baleine=(baleine, -27, 3), coque=(coque, -29, 3))
+                 hulotte=(hulotte, -31, 3), whoop=(whoop, -30, 3), explosion=(explosion, -24, 3), boue=(boue, -27, 4), cristal=(cristal_chante, -29, 4), baleine=(baleine, -27, 3), coque=(coque, -29, 3), faisceau_ouvre=(faisceau_ouvre, -22, 2), faisceau_ferme=(faisceau_ferme, -23, 2))
 
 
-SOMBRES = ("sous_eau", "feu", "champignons", "altitude", "vol", "vent_plaine", "lave", "geyser_gronde")      # rien au-dessus de 11 kHz qui mérite d'être gardé
+SOMBRES = ("sous_eau", "feu", "champignons", "altitude", "vol", "vent_plaine", "lave", "geyser_gronde", "moisson")      # rien au-dessus de 11 kHz qui mérite d'être gardé
 
 
 def tout():

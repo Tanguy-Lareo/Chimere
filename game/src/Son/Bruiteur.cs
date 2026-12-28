@@ -20,16 +20,18 @@ public class Bruiteur
     /// <summary>Retenue générale (dB) : les bruits du joueur, toujours tout près, restent discrets.</summary>
     public float Gain;
     /// <summary>Hors service : bête morte ou rangée.</summary>
+    /// <summary>La bête retient sa bouche : elle ne broute ni ne boit plus à portée d'oreille.</summary>
+    public bool Fige;
     public bool Muet { get => _muet; set { _muet = value; if (value) _neuf = true; } }
     bool _muet, _neuf = true;   // neuf : on prend la bête en route, sans saluer d'un plongeon celle qui nageait déjà
-    readonly Terrain _sol; readonly ProceduralWalker _w; readonly string _avant, _arriere; readonly bool _peau; readonly float _ton, _force; readonly Random _r;
-    float _tNage, _tBouche, _tSouffle, _chuteMax, _enAir, _yAvant; int _coupAile; bool _nageait, _volait, _airAvant; string _regime;
+    readonly Terrain _sol; readonly ProceduralWalker _w; readonly string _avant, _arriere; readonly bool _peau, _souple; readonly float _ton, _force; readonly Random _r;
+    float _tNage, _tRampe, _tBouche, _tSouffle, _chuteMax, _enAir, _yAvant; int _coupAile; bool _nageait, _volait, _airAvant; string _regime;
 
     public Bruiteur(Creature c, Terrain sol, int graine)
     {
         C = c; _sol = sol; _w = c.Walker; Poids = Mathf.Max(1, c.Stats.Weight); _r = new Random(graine); Voix = new Voix(c.Blueprint, c.Stats, graine); Voix.Prepare();
         _avant = Semelle(Slots.PiedAvant, Slots.Avant); _arriere = Semelle(Slots.PiedArriere, Slots.Arriere); _peau = c.Blueprint.Def(Slots.Dos)?.Animal is { } a && Peaux.Contains(a);
-        _ton = Mathf.Clamp(Mathf.Pow(110f / Poids, 0.13f), 0.72f, 1.45f); _force = Mathf.Clamp(Mathf.Log(Poids / 110f) * 3.2f, -9f, 5f);
+        _souple = _avant == "ventouse" || _arriere == "ventouse"; _ton = Mathf.Clamp(Mathf.Pow(110f / Poids, 0.13f), 0.72f, 1.45f); _force = Mathf.Clamp(Mathf.Log(Poids / 110f) * 3.2f, -9f, 5f);
         _regime = c.Stats.Diet.Contains("herbe") || !c.Stats.Diet.Contains("proie") ? "herbe" : "chair";
         _w.PiedPose += Pas; _yAvant = c.GlobalPosition.Y;
     }
@@ -38,6 +40,7 @@ public class Bruiteur
 
     string Semelle(string pied, string patte)
     {
+        if (C.Blueprint.Def(patte)?.Category == "tentacule") return "ventouse";
         string a = C.Blueprint.Def(pied)?.Animal; if (string.IsNullOrEmpty(a)) a = C.Blueprint.Def(patte)?.Animal ?? "";
         return Sabots.Contains(a) ? "sabot" : Pattes.Contains(a) ? "patte" : Pieds.Contains(a) ? "pied" : "griffe";
     }
@@ -52,6 +55,7 @@ public class Bruiteur
         return z switch { Zone.Neige => "neige", Zone.Desert or Zone.Lagon or Zone.Mer => "sable", Zone.Marais => "boue", Zone.Feu or Zone.Soufre or Zone.Cristal or Zone.Foudre => "roche", _ => "herbe" };
     }
 
+    float R(float a, float b) => a + (float)_r.NextDouble() * (b - a);
     static float Loin(Vector3 p) => Sons.Moi?.GetViewport()?.GetCamera3D() is { } c ? c.GlobalPosition.DistanceTo(p) : 0;
 
     /// <param name="elan">Vitesse du pied pendant le pas (m/s).</param>
@@ -62,7 +66,7 @@ public class Bruiteur
         // Un pas posé en marchant s'entend à peine ; au galop, il frappe.
         float vif = Mathf.Clamp(Mathf.Sqrt(elan / 5f), 0.28f, 1.35f), db = Gain + _force + Mathf.LinearToDb(vif);
         s.Joue($"pas/{sem}_{sol}", p, db, _ton * (0.97f + 0.05f * vif), 4.5f, 0, null, 0.07f);
-        if (Poids > 170f && sol != "eau") s.Joue("corps/lourd", p, Gain + Mathf.Clamp(Mathf.Log(Poids / 170f) * 5f - 13f, -13f, 0f) + Mathf.LinearToDb(vif), Mathf.Clamp(Mathf.Pow(320f / Poids, 0.12f), 0.75f, 1.2f), 7f, 0, null, 0.06f);
+        if (Poids > 170f && sol != "eau" && sem != "ventouse") s.Joue("corps/lourd", p, Gain + Mathf.Clamp(Mathf.Log(Poids / 170f) * 5f - 13f, -13f, 0f) + Mathf.LinearToDb(vif), Mathf.Clamp(Mathf.Pow(320f / Poids, 0.12f), 0.75f, 1.2f), 7f, 0, null, 0.06f);
     }
 
     /// <summary>À chaque image. « effort » : 0 au calme, 1 hors d'haleine. « sousEau » : corps entier dessous.</summary>
@@ -99,12 +103,15 @@ public class Bruiteur
         {
             if (!_nageait) { float k = Mathf.Clamp(-vy / 8f, 0f, 1f); s.Joue(k > 0.45f ? "corps/retombe" : "corps/plonge", p, Gain + _force - 8f + 9f * k, _ton, 7f, 3, null, 0.08f); _tNage = 0.5f; }
             _tNage -= dt * (0.45f + v * 0.35f);
-            if (_tNage <= 0 && v > 0.35f) { _tNage = 0.95f * (0.85f + 0.3f * (float)_r.NextDouble()) * Mathf.Clamp(C.BodyLength * 0.55f, 0.8f, 1.8f); s.Joue(sousEau ? "corps/ondule" : "corps/brasse", dos, Gain + _force - 3f + Mathf.Clamp(v, 0, 5), _ton, 5f, 1, C, 0.1f); if (sousEau && _r.NextDouble() < 0.25) s.Joue("corps/bulles", _w.Mouth, Gain - 4f, 1f, 4f, 0, C, 0.2f); }
+            if (_tNage <= 0 && v > 0.35f) { _tNage = 0.95f * (0.85f + 0.3f * (float)_r.NextDouble()) * Mathf.Clamp(C.BodyLength * 0.55f, 0.8f, 1.8f); s.Joue(_souple ? "corps/jet" : sousEau ? "corps/ondule" : "corps/brasse", dos, Gain + _force - 3f + Mathf.Clamp(v, 0, 5), _ton, 5f, 1, C, 0.1f); if (sousEau && _r.NextDouble() < 0.25) s.Joue("corps/bulles", _w.Mouth, Gain - 4f, 1f, 4f, 0, C, 0.2f); }
         }
         _nageait = _w.Swimming;
 
+        // Bras souples : ce qui traîne derrière le pas.
+        if (_souple && !_w.Swimming && !_w.Airborne && v > 0.2f && (_tRampe -= dt) <= 0) { _tRampe = R(0.7f, 1.15f); s.Joue("corps/rampe", p, Gain - 3f + Mathf.Clamp(v, 0, 3), _ton, 4f, 0, C, 0.08f); }
+
         // Brouter et boire : tant que la bouche y est.
-        _tBouche -= dt;
+        if (Fige) _tBouche = 1.5f; _tBouche -= dt;
         if (_w.Bouche is MouthUse.Brouter or MouthUse.Boire && _tBouche <= 0) { bool boit = _w.Bouche == MouthUse.Boire; _tBouche = (boit ? 0.75f : 1.15f) * (0.85f + 0.35f * (float)_r.NextDouble()); s.Joue(boit ? "corps/boit" : "corps/mache_herbe", _w.Mouth, Gain - 2f, _ton, 3.2f, 1, C, 0.08f); }
 
         // Souffle court.
@@ -118,7 +125,7 @@ public class Bruiteur
     public void Crie(Cri c, float db = 0) { if (!Muet || c == Cri.Mort) Voix.Crie(c, _w.Mouth, C, db); }
 
     /// <summary>Elle se jette : l'air, et parfois la voix.</summary>
-    public void SElance() { Sons.Moi?.Joue("corps/elan", _w.Mouth, Gain + _force * 0.5f, _ton, 4.5f, 1, C); }
+    public void SElance() { if (_souple) Sons.Moi?.Joue("corps/etreinte", _w.Mouth, Gain - 4f, _ton, 5f, 2, C); Sons.Moi?.Joue("corps/elan", _w.Mouth, Gain + _force * 0.5f, _ton, 4.5f, 1, C); }
 
     /// <summary>Un coup la touche.</summary>
     public void Touchee(AttackKind par, float force = 0)

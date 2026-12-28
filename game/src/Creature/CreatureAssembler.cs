@@ -897,7 +897,7 @@ public static class CreatureAssembler
                 box = box == null ? b : box.Value.Merge(b);
             }
             if (box is not { } bb) continue;
-            float w = def.Weight * Mathf.Pow(c.Blueprint.ScaleOf(slot), 3);
+            float w = def.Weight * CreatureStats.Masse(c.Blueprint.ScaleOf(slot));
             mass += w; sum += w * bb.GetCenter().Z;
         }
         return mass > 0 ? sum / mass : 0f;
@@ -913,7 +913,8 @@ public static class CreatureAssembler
             float z = PartValidator.RelativeTransform(l.Tip, c).Origin.Z, half = 0.09f * l.Scale;
             min = Mathf.Min(min, z - half); max = Mathf.Max(max, z + half);
         }
+        if (c.Walker != null) foreach (var a in c.Walker.AppuisNageoires) { min = Mathf.Min(min, a.Z); max = Mathf.Max(max, a.Z); }
         c.Balance = com - (min + max) * 0.5f;
-        c.BalanceMargin = Mathf.Min(com - min, max - com);
+        c.BalanceMargin = Mathf.Min(com - min, max - com); if (c.Affalee) c.BalanceMargin = Mathf.Max(c.BalanceMargin, 0f);   // au pire, la poitrine repose au sol
     }
 }

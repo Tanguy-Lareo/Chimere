@@ -18,7 +18,7 @@ public partial class ProceduralWalker
 
     void PrepareNage()
     {
-        _plate = false; _caudale = 0; _voilure = 0;
+        _plate = false; _caudale = 0; _voilure = 0; if (_affale) _pli = 1f;
         foreach (var f in _c.Fins) if (f.Front) _voilure = Mathf.Max(_voilure, f.Length);
         if (_c.QueueSouple) { _caudale = _c.Fins.Count > 0 ? 1 : 0; return; }
         if (_c.Fins.Count == 0 || _c.TailSegments.LastOrDefault() is not MeshInstance3D { Mesh: { } bout }) return;
@@ -93,5 +93,6 @@ public partial class ProceduralWalker
             f.Upper.Basis = new Basis(f.Aim) * new Basis(Vector3.Up, balaie) * new Basis(Vector3.Back, leve) * new Basis(Vector3.Right, vrille);
             f.Lower.Basis = new Basis(Vector3.Back, rame * fort * 0.35f * suit + plane * 0.04f * Mathf.Sin(_time * 1.3f - 0.7f));
         }
+        PlanteNageoires(speed, dt);
     }
 }

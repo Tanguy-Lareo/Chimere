@@ -42,6 +42,9 @@ public static class EssaiPieces
         V("recherche", N("loup") > 5 && N("Têtes de bison") == 1 && N("corn") > 5 && N("aile") >= 2 && N("griffu crocodile") >= 1 && N("zzz") == 0, $"loup {N("loup")}, corn {N("corn")}, aile {N("aile")}");
 
         b.LoadPure("loup"); b.SelectSlot(null); b.Stage.SetView(60, 8); await Vue(b, "1-betes");
+        // Viser : ce que l'on montre du doigt, pas la boîte qui l'entoure.
+        { var cam = b.Stage.Camera; string A(Node3D n, Vector3 d) => b.PickPart(cam.UnprojectPosition(n.GlobalPosition + d)); var c = b.Creature; await Images(b, 2); ulong u = Time.GetTicksUsec(); string t0 = A(c.Head, c.Head.GlobalBasis.Z * 0.1f), t1 = b.PickPart(new Vector2(3, 3)); u = Time.GetTicksUsec() - u;
+          var milieu = (c.Legs[0].Foot.GlobalPosition + c.Legs[^1].Foot.GlobalPosition) / 2; V("viser une pièce", Slots.Base(t0) is Slots.Tete or Slots.Bouche or Slots.Oreilles or Slots.Yeux && t1 == null && b.PickPart(cam.UnprojectPosition(milieu)) == null, $"{t0}, vide {t1 ?? "rien"}, {u / 1000f:0.0} ms"); }
         b.Filtre("", Milieu.Mer); await Vue(b, "2-betes-mer");
         b.Filtre("corne"); await Vue(b, "3-recherche");
         V("recherche générale", b.TileRect("dragon_cornes") != null && b.TileRect("loup_tete") == null);
@@ -72,6 +75,11 @@ public static class EssaiPieces
         b.SetSkin("naturelle"); V("robes rendues", b.Blueprint.Skin == "naturelle"); await Vue(b, "12-rendue"); DirAccess.RemoveAbsolute(CreatureBlueprint.PathFor(vieux.Name));
         b.LoadPure("requin"); b.SelectSlot(Slots.PiedAvant); b.SelectSlot(Slots.Queue); b.Stage.SetView(60, 8); await Images(b, 3); await Vue(b, "13-requin");
         V("bête de l'eau", b.Creature.Aquatique && b.Blueprint.IsPlayable); b.SelectSlot(Slots.Avant); await Vue(b, "14-requin-membres");
+        if (Vues != null)
+        {
+            var t = b.GetNode<PartThumbnailer>("Vignettes"); int avant = t.Relues; PartThumbnailer.Oublie(); b.SelectSlot(null); b.Filtre("", Milieu.Terre); ulong t0 = Time.GetTicksMsec(); int n = 0; b.GetViewport().Disable3D = true;
+            while (n++ < 600 && t.Relues < avant + 9) await Images(b, 1); b.GetViewport().Disable3D = false; V("vignettes relues sur le disque", t.Relues >= avant + 9, $"{t.Relues - avant} en {n} images"); b.Filtre("");
+        }
         GD.Print($"[pieces] pire image pour une bête en vignette : {b.GetNode<PartThumbnailer>("Vignettes").Pire:0} ms");
     }
 }

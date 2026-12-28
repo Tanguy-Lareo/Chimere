@@ -130,7 +130,7 @@ public static class Especes
         foreach (var e in b.Parts.Values) { var d = PartRegistry.Get(e.Id); e.Scale = Mathf.Clamp(e.Scale * t, d.MinScale, d.MaxScale); }
         // Des ailes assez larges pour la porter, si elles peuvent l'être.
         if (b.Parts.TryGetValue(Slots.Dos, out var ailes) && PartRegistry.Get(ailes.Id) is { Voilure: > 0 } da)
-            for (int i = 0; i < 12 && CreatureStats.Compute(b).Aisance < 1.08f && ailes.Scale < da.MaxScale; i++) ailes.Scale = Mathf.Min(da.MaxScale, ailes.Scale * 1.06f);
+            for (int i = 0; i < 12 && CreatureStats.Compute(b).Aisance < 1.08f && ailes.Scale < 1.4f; i++) ailes.Scale = Mathf.Min(1.4f, ailes.Scale * 1.06f);
         var pays = z == Zone.Mer ? Zone.Lagon : z;
         // Robe : celle du pays (voir RobesSauvages) ; cette teinte-ci ne touche que les cornes et les ornements.
         var sol = Biomes.Tous[(int)pays].Sol1.Lerp(Biomes.Tous[(int)pays].Pelage with { A = 1 }, Biomes.Tous[(int)pays].Pelage.A * 0.5f).Lerp(b.Tint, 0.45f); sol.ToHsv(out float h, out float sa, out float v);
