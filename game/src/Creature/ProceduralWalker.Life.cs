@@ -548,6 +548,8 @@ public partial class ProceduralWalker
             float lift = Mathf.Clamp((-f.Ahead - 0.08f) / 0.30f, 0, 1) * _gaitEnergyFast;
             goal = Mathf.Min(lift * 0.5f, f.Toe * f.Leg.Scale > 0.01f ? 0.045f / (f.Toe * f.Leg.Scale) : 0.5f);
         }
+        // Un pied démesuré se remet à plat avant de toucher, sinon il se pose sur la pointe, talon en l'air.
+        if (_libre && f.Stepping && f.T > 0.45f && f != _patte) goal = Mathf.Min(goal, 0.045f / Mathf.Max(0.01f, f.Toe * f.Leg.Scale));
         return f.Roll.Step(goal, 30f, dt);
     }
     float _gaitEnergyFast;
