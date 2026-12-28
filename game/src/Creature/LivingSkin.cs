@@ -16,7 +16,7 @@ namespace Chimere.Creatures;
 /// Les nœuds des pièces restent en place (cinématique inverse, sélection et poses du builder) ; leurs maillages
 /// ne sont simplement plus dessinés. « Repos » désigne la pose d'assemblage, dans l'espace créature.
 /// </summary>
-public class LivingSkin
+public partial class LivingSkin
 {
     const int Spine = 4, NeckBones = 3;
 
@@ -210,7 +210,7 @@ public class LivingSkin
             if (g.Rigid && mix.N == 1) continue;
             _riders.Add(new Rider { Node = mount, Bind = bind, Host = host, HostBind = Rel(host), Mix = Enumerable.Range(0, mix.N).Select(i => (mix.I[i], mix.W[i])).ToArray() });
         }
-        if (!draw) return;
+        if (!draw) { Assouplit(); return; }
         Reperes = new Gabarit(c, BackLength);
         if (peau != null && _peaux.TryGetValue(peau, out var deja)) { Partage(deja); return; }
         _cle = peau; _sauvage = differe; Lis();
@@ -334,6 +334,7 @@ public class LivingSkin
         }
         var g = new Group { Base = (x, w, m) => Along(Ou(x) - 0.5f, n, b0, w, m) };
         _groups[chair] = g; foreach (var o in os) _groups[o] = g;
+        _files.Add((chair, g, b0, n));
         var dir = (j[1] - j[0]).Normalized(); float r = Radius(chair, j[0], dir, -0.05f, 0.08f);
         if (memeBete) Link(_body, g, j[0], dir, 0.5f * r, -r, r);   // même corps qui continue : la section entière tourne, voile dorsale comprise
         else Link(_body, g, j[0], dir, 0.6f * r, -0.4f * r, 0.9f * r, r * 1.05f, r * 1.7f);
@@ -852,7 +853,7 @@ public class LivingSkin
         }
         // Les segments d'abord, puis les détails, qui suivent la peau de leur hôte.
         for (int i = first; i < _bones.Count; i++) _bones[i].Now = Rel(_bones[i].Node) * _bones[i].BindInv;
-        if (Mesh == null) return;
+        if (Mesh == null) { PoseSouples(); return; }
         foreach (var r in _riders)
         {
             Vector3 x = Vector3.Zero, y = Vector3.Zero, z = Vector3.Zero, p = Vector3.Zero;

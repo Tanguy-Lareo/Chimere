@@ -75,11 +75,12 @@ def robe(p, n=None):
     h, y = _h(p), p[1]
     c = mix(FLANC, DOS, pas(0.45, 0.85, h))
     c = mix(c, VENTRE, pas(-0.35, -0.80, h))
-    c = mix(c, JOUE, 0.75 * pas(0.20, 0.42, y) * pas(-0.8, -0.2, h) * pas(0.95, 0.55, h))
+    c = mix(c, JOUE, 0.50 * pas(0.20, 0.42, y) * pas(-0.8, -0.2, h) * pas(0.95, 0.55, h))
     c = mix(c, PALE, 0.42 * pas(0.215, 0.245, y) * pas(0.36, 0.28, y) * pas(-0.7, -0.2, h) * pas(0.8, 0.4, h))      # joue claire devant le pli des ouïes
+    c = mix(c, PALE, 0.20 * _joue(p))
     c = mix(c, VIOLET, 0.42 * pas(0.27, 0.50, y) * pas(0.35, 0.70, h))
     c = mix(c, OCRE, max(0.0, 0.38 * _al(p, 11)) * (0.4 + 0.6 * _avant_(y)) * pas(-0.9, -0.3, h) * pas(0.95, 0.6, h))
-    return mix(c, SOMBRE, 0.55 * (1 - _avant_(y)) + 0.30 * _al(p, 3))
+    return mix(c, SOMBRE, 0.55 * (1 - _avant_(y)) + 0.14 * pas(0.30, 0.45, y) + 0.30 * _al(p, 3))
 
 
 # ----------------------------------------------------------------------------- tronc, nuque et queue
@@ -187,10 +188,11 @@ def _rogne(poly, tri):
     return poly
 
 
-def mouchetures(m, nombre, regle, graine=1, haut_=0.0012, garde=None, voile_=False):
+def mouchetures(m, nombre, regle, graine=1, haut_=0.0012, garde=None, voile_=False, fines=False):
     """Taches allongées posées sur les facettes d'une peau, rognées au bord de chacune : le plan reste net dessous.
 
     regle(p, n, rng) -> (couleur, longueur, largeur, penchant en radians) ou None. Alpha 0,95 : chaque coin suit la peau.
+    fines : coups de pinceau, en fuseau à quatre coins, au lieu de gouttes.
     voile_ : taches de la dorsale, qui ne touche pas la peau ; elles suivent les os comme elle."""
     rng = np.random.default_rng(graine)
     T = [(k, [np.array(m.v[i]) for i in idx]) for k, (idx, mat) in enumerate(m.f) if mat == ROBE and len(idx) == 3]
@@ -216,9 +218,9 @@ def mouchetures(m, nombre, regle, graine=1, haut_=0.0012, garde=None, voile_=Fal
         d, e = u * math.cos(pen) + v * math.sin(pen), -u * math.sin(pen) + v * math.cos(pen)
         # goutte irrégulière à cinq ou six coins
         S = []
-        nb = int(rng.integers(4, 6))
+        nb = 4 if fines else int(rng.integers(4, 6))
         for q in range(nb):
-            an = 2 * math.pi * (q + rng.uniform(-0.28, 0.28)) / nb
+            an = 2 * math.pi * (q + rng.uniform(-0.28, 0.28) * (0.5 if fines and q % 2 == 0 else 1)) / nb
             S.append(np.array((0.5 * L * math.cos(an) * rng.uniform(0.75, 1.15), 0.5 * W * math.sin(an) * rng.uniform(0.75, 1.15))))
         tri = [np.array((np.dot(x - p, d), np.dot(x - p, e))) for x in t]
         S = _rogne(S, tri)
@@ -243,6 +245,8 @@ def mouchetures(m, nombre, regle, graine=1, haut_=0.0012, garde=None, voile_=Fal
 def _tache(p, n, rng):
     """Mouchetures de l'artwork : or et ocre sur les flancs, brun sombre entre elles, traits gris violacé sur le dessus."""
     h, y = _h(p), p[1]
+    if y > 0.30 and rng.random() < pas(0.30, 0.44, y):      # la nuque passe peu à peu aux traits fins de la tête
+        return _tache_t(p, n, rng)
     av = _avant_(y)
     amas = 0.5 + 0.5 * _al(p * np.array((1, 0.8, 0.8)), 11)
     pen = rng.normal(0.95, 0.35)
@@ -338,8 +342,8 @@ def tete():
     v = crane()
     m = taille(v, 74, 0.0062, lambda p, n: GUEULE if _bouche(p, n) else robe(p, n), _zone_t, nuance=0.12, compact=0.06, doux=0.3, tol=0.10)
     cuirasse_(m, 0.45)
-    ok = lambda p: p[1] > 0.460 and (p[2] > _sup(p[1]) + 0.008) and math.dist(p[1:], OEIL[1:]) > 0.030 and math.dist(p[1:], (0.722, 0.222)) > 0.016
-    m.add(mouchetures(m, 470, _tache_t, 7, garde=ok))
+    ok = lambda p: p[1] > 0.365 and (p[2] > _sup(p[1]) + 0.008) and math.dist(p[1:], OEIL[1:]) > 0.030 and math.dist(p[1:], (0.722, 0.222)) > 0.016
+    m.add(mouchetures(m, 640, _tache_t, 7, garde=ok, fines=True))
     g = Geo()
     # crocs : effilés, espacés, inclinés vers la gorge
     d, P = arcade(v, 0.746, _sup, 0.004, 24, y0=0.48, xs1=0.12, nez=((0, 1), (0.05, 0.05), (0.02, 0.036), (0.006, 0.020), (0, 0.0)))
@@ -364,17 +368,29 @@ def tete():
     return m
 
 
-def _tache_t(p, n, rng):
+def _joue(p):
+    """Tache claire de l'artwork, derrière la joue : au fond de la tête et sur la nuque, qu'elles se suivent ou non."""
     h, y = _h(p), p[1]
+    return pas(0.33, 0.39, y) * pas(0.54, 0.47, y) * pas(-0.75, -0.25, h) * pas(0.62, 0.25, h)
+
+
+def _tache_t(p, n, rng):
+    """Tête : coups de pinceau fins et fondus, en amas, penchés vers l'arrière ; quelques traits vifs seulement. Une tête gonflée les agrandit
+    d'autant : plus gros ou plus francs, ils deviendraient des éclats."""
+    h, y = _h(p), p[1]
+    L, W = rng.uniform(0.016, 0.040), rng.uniform(0.0038, 0.0080)
+    amas = 0.5 + 0.5 * _al(p * np.array((1, 1.3, 1.3)), 5)
+    j = _joue(p)
     if h > 0.55:
-        if rng.random() > 0.6:
+        if rng.random() > 0.35 + 0.5 * amas:
             return None
-        return mix(robe(p), PALE if rng.random() < 0.5 else SOMBRE, rng.uniform(0.25, 0.55)), rng.uniform(0.014, 0.036), rng.uniform(0.004, 0.009), rng.normal(0.2, 0.5)
-    if rng.random() < 0.25:
-        return mix(robe(p), srgb("#33281f"), 0.6), rng.uniform(0.012, 0.028), rng.uniform(0.004, 0.009), rng.normal(0.9, 0.5)
-    if rng.random() > 0.35 + 0.6 * pas(0.66, 0.50, y):
+        return mix(robe(p), OCRE if rng.random() < 0.55 else SOMBRE, rng.uniform(0.25, 0.50)), L, W * 0.8, rng.normal(0.35, 0.3)
+    if rng.random() < 0.26 * (1 - j):
+        return mix(robe(p), srgb("#33281f"), rng.uniform(0.35, 0.60)), L, W, rng.normal(0.85, 0.3)
+    if rng.random() > 0.10 + 1.1 * max(amas ** 1.5, j):
         return None
-    return mix(robe(p), OR if rng.random() < 0.65 else PALE, rng.uniform(0.25, 0.72)), rng.uniform(0.014, 0.040), rng.uniform(0.006, 0.013), rng.normal(0.9, 0.5)
+    vif = rng.uniform(0.60, 0.80) if rng.random() < 0.25 else rng.uniform(0.32, 0.60)
+    return mix(robe(p), PALE if rng.random() < 0.25 + 0.6 * j else OCRE if rng.random() < 0.6 else OR, min(0.8, vif + 0.12 * j)), L * (1 + 0.3 * j), W * (1 + 0.4 * j), rng.normal(0.85, 0.3)
 
 
 def croc(p, L, sens):
@@ -395,7 +411,7 @@ def bouche():
     m = taille(v, 62, 0.0062, lambda p, n: GUEULE if dedans(p, n) else robe((p.x, p.y, min(p.z, 0.168)), n), lambda p, n: "gueule" if dedans(p, n) else "peau", nuance=0.10, compact=0.08, doux=0.3)
     cuirasse_(m, 0.45)
     ok = lambda p: p[1] > 0.455 and p[2] < 0.163
-    m.add(mouchetures(m, 210, _tache_t, 9, garde=ok))
+    m.add(mouchetures(m, 230, _tache_t, 9, garde=ok, fines=True))
     g = Geo()
     d, P = arcade(v, 0.739, _inf, -0.004, 24, y0=0.48, xs1=0.12, nez=((0, 1), (0.05, 0.048), (0.02, 0.034), (0.006, 0.018), (0, 0.0)))
     for i, L in ((7, 0.012), (10, 0.016), (13, 0.022), (16, 0.019), (19, 0.031), (22, 0.026)):

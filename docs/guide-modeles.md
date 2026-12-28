@@ -193,6 +193,9 @@ Singes (chimpanzé, gorille) :
 - Tronc, cou et queue : mêmes courbes `haut`, `bas`, `large`, en `cuirasse_` (alpha 0,8 ou 0,7), pour que rien ne marque leur limite.
 - `murene.mouchetures` : taches rognées au bord des facettes, à 1,2 mm de la peau ; plus haut, elles flottent près des soudures.
 - Planche : clé `gueule` (degrés) pour ouvrir la mâchoire comme sur l'artwork. `flotte` prend le corps lové.
+- Voile dorsale (alpha 0,1) : modelée continue sur le corps, le cou et la queue. Au contact d'une pièce étrangère, ou si la queue est tournée de plus de 8°, `CreatureAssembler.Voile` l'abaisse en pointe avant le raccord : ne pas la tailler dans le modèle.
+- Mouchetures d'une tête : elle se gonfle jusqu'à ×3. Traits fins (`fines=True`), fondus dans la robe à 30-60 %, un quart seulement de vifs ; sinon ils deviennent des éclats.
+- Geste du builder (peau non soudée) : une chair sur file d'os (queue souple, bras de poulpe) reçoit son petit squelette dans `LivingSkin.Souple.cs`. Un maillage déformé à l'assemblage doit être nommé (`SoftNormals.Nomme`), sinon il est recalculé à chaque image du geste.
 
 ### Bras souples (poulpe)
 
