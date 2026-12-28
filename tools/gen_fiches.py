@@ -388,11 +388,11 @@ P["pelican"] = {
     "cou": (1.0, {"portee": 1.5}, [], {}),
     "tete": (1.2, {"portee": 1}, [], {}),
     "bouche": (0.6, {"portee": 1.5}, [], {"diet": ["poisson"]}),
-    "yeux": (0.1, {}, ["vision_precise"], {}),
+    "yeux": (0.1, {}, ["vision_precise", "eau_trouble"], {}),
     "arriere": (1.2, {"vitesse": 0.5, "nage": 1, "saut": 2, "portance": 24}, [], {}),
     "pied_arriere": (0.4, {"nage": 2}, [], {}),
     "queue": (0.4, {"endurance": 1}, [], {}),
-    "dos": (4.2, {"endurance": 4, "saut": 2.5}, ["vole"], {"voilure": 175}),
+    "dos": (4.2, {"endurance": 5, "saut": 2.5}, ["vole"], {"voilure": 175}),
 }
 
 # Casoar : il ne vole pas, il charge. Court, bondit, encaisse, et ouvre un ventre d'un coup de pied. Mange les fruits tombés, et la chair.
