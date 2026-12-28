@@ -128,7 +128,7 @@ public partial class Globe : Terrain
     Vector3 DirectionDepart(Vector3? de = null)
     {
         var d = de ?? Arrivee;
-        return P.Lieux.Count == 0 ? Planete.Base(d).Z : P.Lieux.OrderBy(l => Mathf.Abs(l.Dir.DistanceTo(d) * _r - 150f)).First().Dir;
+        return P.Lieux.Count == 0 ? Planete.Base(d).Z : P.Lieux.Where(l => !l.Marin).OrderBy(l => Mathf.Abs(l.Dir.DistanceTo(d) * _r - 150f)).First().Dir;
     }
 
     // ---------- Terrain, dans le repère de la scène ----------
@@ -456,6 +456,7 @@ public partial class Globe : Terrain
         q.Corps = new StaticBody3D { Name = "Lieu", CollisionLayer = 1, CollisionMask = 0 };
         if (m.Solide.V.Count > 0) q.Corps.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = m.Solide.V.ToArray(), BackfaceCollision = true } });
         q.N.AddChild(q.Corps);
+        if (l.Marin) PoseLieuMarin(l, q.N);
         AddChild(q.N);
     }
     ShaderMaterial _appel;

@@ -275,7 +275,7 @@ public partial class Monde : Node3D
     /// <summary>Marche automatique sur la planète : d'un lieu à l'autre.</summary>
     void MarcheVersLieux()
     {
-        var l = Globe.P.Lieux.Where(l => !Globe.Decouverts.Contains(l.Id)).OrderBy(l => Globe.Coeur(l).DistanceTo(Joueur.GlobalPosition)).FirstOrDefault();
+        var l = Globe.P.Lieux.Where(l => !l.Marin && !Globe.Decouverts.Contains(l.Id)).OrderBy(l => Globe.Coeur(l).DistanceTo(Joueur.GlobalPosition)).FirstOrDefault();
         if (l == null) return;
         var d = Globe.Coeur(l) - Joueur.GlobalPosition; d.Y = 0;
         Joueur.Voulu = d.Normalized(); Joueur.Sprint = true;

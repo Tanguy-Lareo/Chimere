@@ -68,6 +68,8 @@ public class Lieu
     public float Altitude, Emprise;
     public string Nom, Recit;
     public int Region;
+    /// <summary>Au fond de la mer : il faut plonger.</summary>
+    public bool Marin;
 }
 
 /// <summary>
@@ -116,7 +118,7 @@ public partial class Planete
         _teinteFlore = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.5f; _teinteCiel = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.28f;
         for (int i = 0; i < Biomes.Nb; i++) Climats[i] = TeinteClimat(Biomes.Tous[i].Climat);
         Continents(); PlaceRegions(r); Relie(); ChoisitDepart(); PlaceSpeciaux(); if (complet) PlaceLieux();
-        PlaceFonds();
+        PlaceFonds(); if (complet) PlaceLieuxMarins();
     }
 
     // ---------- Couleurs de la planète ----------

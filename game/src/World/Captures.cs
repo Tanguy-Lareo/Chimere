@@ -190,7 +190,7 @@ public class Captures
             await Sur(nom, Endroit(p, z), lacet, 0.08f);
         await Speciaux();
         // Un lieu de chaque genre, vu de loin puis de près.
-        foreach (var l in p.Lieux.GroupBy(l => l.Genre).Select(x => x.First()))
+        foreach (var l in p.Lieux.Where(l => !l.Marin).GroupBy(l => l.Genre).Select(x => x.First()))
         {
             var b = World.Planete.Base(l.Dir);
             foreach (var (suf, recul) in new[] { ("", 2.6f), ("-loin", 7f) })
@@ -223,6 +223,7 @@ public class Captures
             await Images(10); j.Pique = true; for (int i = 0; i < 200 && j.Fond < (j.ProfondeurEau - j.HauteurCorps * 1.5f) * bas; i++) await Images(1); j.Pique = false;
             j.Voulu = new Vector3(Mathf.Sin(0.6f), 0, Mathf.Cos(0.6f)); await Images(40); RenderingServer.RenderLoopEnabled = true; await Images(6); Enregistre(nom); j.Voulu = Vector3.Zero;
         }
+        await CapturesFonds.Lance(_m, Voulue, Images, Enregistre);
         if (Voulue("carte"))
         {
             for (int i = 0; i < p.Regions.Count; i += 2) _m.Exploration.Carnet.Regions.Add(i); for (int i = 0; i < p.Lieux.Count; i += 5) _m.Exploration.Carnet.Lieux.Add(i);

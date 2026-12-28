@@ -85,7 +85,7 @@ public static class Recette
         }
         // Un modèle par genre : il tient dans l'emprise prévue.
         foreach (var l in p.Lieux.GroupBy(l => l.Genre).Select(g => g.ElementAt(p.Param.Graine % g.Count()))) if (Mysteres.Construit(l.Genre, l.Graine, p.Regions[l.Region].Zone).Emprise is var e && e > l.Emprise + 0.5f) mal.Add($"{l.Genre} : emprise {e:0.0} m pour {l.Emprise:0} m prévus");
-        int mur = p.Lieux.Count(l => !Accessible(p, l)); V(mur <= p.Lieux.Count / 12, $"{mur} lieux enclavés sur {p.Lieux.Count}");
+        int mur = p.Lieux.Count(l => !l.Marin && !Accessible(p, l)); V(mur <= p.Lieux.Count / 12, $"{mur} lieux enclavés sur {p.Lieux.Count}");
         return mal;
     }
 

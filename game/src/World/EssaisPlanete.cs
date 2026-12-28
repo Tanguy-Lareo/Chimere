@@ -36,6 +36,7 @@ public class EssaisPlanete
             if (V("balade")) await Balade(duree);
             if (V("vol")) await Vol();
             if (V("nage")) await Nage();
+            if (V("fonds")) await EssaisFonds.Lance(_m, Controle, Images);
             if (V("faune")) { await Faune(); await Carte(); }
         }
         GD.Print($"[essai] planète {p.Param.Nom} terminée, {_echecs} échec(s)");
@@ -142,7 +143,7 @@ public class EssaisPlanete
             if (but == null || x.Carnet.Lieux.Contains(but.Id) || tBut > 45)
             {
                 if (but != null && !x.Carnet.Lieux.Contains(but.Id)) { ignore.Add(but.Id); abandons++; }
-                var ici = g.Ici(j.GlobalPosition); but = p.Lieux.Where(l => !x.Carnet.Lieux.Contains(l.Id) && !ignore.Contains(l.Id)).OrderBy(l => l.Dir.DistanceTo(ici)).FirstOrDefault(); tBut = 0;
+                var ici = g.Ici(j.GlobalPosition); but = p.Lieux.Where(l => !l.Marin && !x.Carnet.Lieux.Contains(l.Id) && !ignore.Contains(l.Id)).OrderBy(l => l.Dir.DistanceTo(ici)).FirstOrDefault(); tBut = 0;
                 if (but == null) break;
             }
             var v = g.Coeur(but) - j.GlobalPosition; v.Y = 0; v = v.Normalized();
