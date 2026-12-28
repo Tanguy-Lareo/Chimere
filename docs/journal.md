@@ -412,5 +412,24 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Garde-fou** : `parts/silhouettes.json` garde place, taille et sens de chaque pièce des animaux d'origine ; l'E2E échoue si l'une bouge. Après un modèle refait exprès : `E2E.tscn -- --silhouettes`.
 - **Cellule** : elle a ses sons, sourds et liquides, sans musique ([écouter](sons-cellule.ogg)). La voix des bêtes suit la taille de la tête et du corps.
 - **Banc** : `--suite --part=2/3` coupe la suite en morceaux à lancer côte à côte.
+- **Pieds larges** : deux pieds qui se touchaient étaient soudés par la peau. La paire s’écarte maintenant avant la soudure, au milieu comme à l’avant et à l’arrière.
 
+![](captures/74-centaure.jpg)
 ![](captures/72-six-pattes-melange.jpg)
+
+## 28. Murène
+
+- **Modèle** d'après la planche 14. Elle rampe : la queue repasse où la tête est passée ; au repos elle se love, à l'attaque elle se détend d'un coup.
+- **Queue souple** : elle se greffe partout, prend la section de la croupe et traîne au sol. Prête pour un futur serpent.
+- **Extrêmes** : tête de 0,4 à 3, queue de 0,4 à 2,5 regardées en images. Le crocodile à tête ×3 penche un peu mais marche.
+
+![](captures/63-murene.jpg)
+
+## 29. Serpentaire, aile du faucon
+
+- **Serpentaire** d'après la planche 16 : grands pas, tête calme ; en vol ses longues pattes traînent sous la queue.
+- **Ailes à plumes** : le poignet se déplie en vol, l'aile est tendue et ne plie qu'à la remontée. Vaut pour tous les oiseaux.
+- **Faucon** : ses ailes donnent moins de vitesse à terre (4 → 2). Il reste le plus rapide en piqué.
+
+![](captures/64-serpentaire.jpg)
+![](captures/75-serpentaire-melanges.jpg)

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/serpentaire/serpentaire_dos.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "serpentaire_dos"
+DisplayName = "Ailes de serpentaire"
+Animal = "serpentaire"
+Type = 9
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("dos")
+MinScale = 0.4
+MaxScale = 2.5
+Weight = 1.8
+Stats = {"saut": 2.0, "endurance": 1.0}
+Capabilities = PackedStringArray("vole")
+Diet = PackedStringArray()
+Posture = 0
+Voilure = 85.0

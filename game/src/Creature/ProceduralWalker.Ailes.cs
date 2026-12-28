@@ -15,6 +15,8 @@ public partial class ProceduralWalker
     public float Battement => _wingBeat; public float Poussee => _wingPush;
     float _wingPli, _etire = -1f, _etireDans = 6f, _dive;
     bool _aBouge, _eventail; float _queuePente;
+    /// <summary>0 : pattes courtes d'oiseau, serrées sous le ventre en vol ; 1 : échasses, qui traînent tendues derrière lui.</summary>
+    static float Echasse(LegRig l, float corps) => Mathf.SmoothStep(0.42f, 0.56f, l.RestDrop / Mathf.Max(0.05f, corps));
     /// <summary>Battement arrêté à cette phase (planches de jugement) ; NaN : il bat.</summary>
     public float PhaseFigee = float.NaN;
 
@@ -28,7 +30,8 @@ public partial class ProceduralWalker
         if (_c.Wings.Count > 0 && _c.TailSegments.Count > 1 && _c.TailSegments[1] is MeshInstance3D { Mesh: not null } m)
         {
             var b = m.GetAabb().Size;
-            _eventail = b.X > 0.65f * new Vector2(b.Y, b.Z).Length();
+            // Celle d'un oiseau aussi, même longue et étroite (serpentaire).
+            _eventail = b.X > 0.65f * new Vector2(b.Y, b.Z).Length() || _c.Parts.TryGetValue(Slots.Queue, out var q) && Ailes.Oiseau(PartRegistry.Get(q.GetMeta("part_id", "").AsString())?.Animal ?? "");
             var d = PartValidator.RelativeTransform(m, _c.BodyPivot) * m.GetAabb().GetCenter() - PartValidator.RelativeTransform(_c.TailSegments[0], _c.BodyPivot).Origin;
             _queuePente = Mathf.Atan2(-d.Y, Mathf.Max(0.01f, -d.Z));
         }
@@ -77,6 +80,8 @@ public partial class ProceduralWalker
         float leve = 0.07f + b * Mathf.Lerp(0.025f, 0.70f, force) + 0.14f * force;
         float vrille = Mathf.Lerp(0f, -0.20f * db, force);                      // l'aile mord l'air en descendant
         float ouvre = Mathf.Lerp(0.40f, Mathf.Lerp(-0.22f, 0.62f, descend), force);   // poignet : tendu à l'abattée, plié à la remontée
+        // Aile de plumes : tendue dès le haut du battement et jusqu'en bas ; le poignet ne se plie qu'en pleine remontée.
+        float tendue = Mathf.Lerp(0.88f, Mathf.Lerp(0.30f, 1f, Mathf.SmoothStep(-0.95f, -0.15f, -db)), force);
         float flechit = Mathf.Lerp(0.09f + 0.02f * Mathf.Sin(_time * 2.3f), Mathf.Lerp(-0.42f, 0.34f, descend), force);
         float recule = Mathf.Lerp(0f, 0.22f * (1f - descend), force);           // à la remontée, le bras se rapproche du corps
         float serre = Mathf.Lerp(1f, Mathf.Lerp(0.80f, 1f, descend), force);
@@ -95,11 +100,11 @@ public partial class ProceduralWalker
             a.Node.Transform = new Transform3D(new Basis(q) * large * Basis.FromScale(Vector3.One * ample), a.Origine + a.Ecart * pli * (1 - _wingFly));
             if (a.Main == null) continue;
             // Main : dans le repère du bras, dont on défait le resserrement pour ne pas la cisailler.
-            float ferme = Mathf.Lerp(0.25f * geste, ouvre, _wingFly);
-            float bout = Mathf.Lerp(0.10f * Mathf.Sin(_wingBeat - 1f) * _wingAir, flechit, _wingFly);
+            float ferme = Mathf.Lerp(0.25f * geste, a.Plumes ? 0f : ouvre, _wingFly);
+            float bout = Mathf.Lerp(0.10f * Mathf.Sin(_wingBeat - 1f) * _wingAir, a.Plumes ? 0.45f * flechit : flechit, _wingFly);
             float largeMain = Mathf.Lerp(1f, serre, _wingFly);
             // Flexion autour de l'axe des plumes : positive, la pointe monte (l'air la pousse).
-            var h = new Basis(Vector3.Up, s * bout) * new Basis(Vector3.Back, s * ferme) * Basis.FromScale(new Vector3(largeMain, 1, 1));
+            var h = new Basis(Vector3.Up, s * bout) * new Basis(Vector3.Back, s * ferme) * new Basis(Quaternion.Identity.Slerp(a.MainTendue, tendue * _wingFly)) * Basis.FromScale(new Vector3(largeMain, 1, 1));
             h = new Basis(Quaternion.Identity.Slerp(a.MainPlie, range)) * Ailes.Mele(Basis.Identity, a.DoigtsFermes, range) * h;
             a.Main.Basis = large.Inverse() * h;
         }

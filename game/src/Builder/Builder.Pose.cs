@@ -185,18 +185,18 @@ public partial class Builder
 
     public void ArchSpine() => Change(null, () => Blueprint.Spine = new[] { 12f, -18f, -18f, 10f });
 
-    /// <summary>Met le corps debout. S'il reste des pattes arrière posées, les membres avant sont portés.</summary>
+    /// <summary>Met le corps debout sur sa paire de pattes la plus en arrière ; celles de devant et du milieu sont portées.</summary>
     public void StandUp()
     {
-        bool lift = Blueprint.IsGrounded(Slots.Avant) && Blueprint.IsGrounded(Slots.Arriere);
+        var portes = Slots.Membres.Where(Blueprint.IsGrounded).SkipLast(1).ToList();
         Change(null, () =>
         {
             // Le corps du chimpanzé penche déjà : on ne rajoute que ce qui manque pour être dressé.
             float need = Mathf.Clamp(80f - Mathf.RadToDeg(Creature?.Spine?.Tilt ?? 0f), 10f, 90f);
             Blueprint.Spine = new[] { need * 0.33f, need * 0.31f, need * 0.23f, need * 0.13f }.Select(a => Mathf.Snapped(a, 0.5f)).ToArray();
-            if (lift) Blueprint.Parts[Slots.Avant].Grounded = false;
+            foreach (var s in portes) Blueprint.Parts[s].Grounded = false;
         });
-        if (lift) Toast("Corps dressé : les membres avant ne touchent plus le sol.");
+        if (portes.Count > 0) Toast(portes.Contains(Slots.Milieu) ? "Corps dressé : seules les pattes arrière touchent encore le sol." : "Corps dressé : les membres avant ne touchent plus le sol.");
     }
 
     // ------------------------------------------------------------------ détails posés librement

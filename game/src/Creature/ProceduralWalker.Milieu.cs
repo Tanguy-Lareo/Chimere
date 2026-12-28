@@ -29,7 +29,7 @@ public partial class ProceduralWalker
             var l = f.Leg; var hanche = PartValidator.RelativeTransform(l.Root, _c) * l.Upper.Position;
             // Pas plus loin que la patte ne peut aller en gardant du pli.
             float bas = hanche.Y + l.TipOffset.Y * l.Scale, loin = Mathf.Sqrt(Mathf.Max(0f, Mathf.Pow(0.94f * l.Length, 2) - bas * bas)), x = Mathf.Abs(hanche.X);
-            f.HomeLocal.X = l.Mirror * Mathf.Min(Mathf.Max(Mathf.Abs(f.HomeLocal.X), Mathf.Min(large, x + 0.45f * l.RestDrop)) + 0.09f * l.RestDrop, x + loin);
+            f.HomeLocal.X = l.Mirror * Mathf.Min(Mathf.Max(Mathf.Max(Mathf.Abs(f.HomeLocal.X), Mathf.Min(large, x + 0.45f * l.RestDrop)) + 0.09f * l.RestDrop, Mathf.Abs(f.HomeLocal.X) + l.Voie), x + loin);
         }
         var z = _feet.GroupBy(f => f.Leg.Rang).Select(g => g.Average(f => f.HomeLocal.Z)).OrderBy(v => v).ToArray();
         _entraxe = z.Zip(z.Skip(1), (a, b) => b - a).Min();

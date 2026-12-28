@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "poulpe": "poulpe", "faucon": "faucon", "murene": "murène"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène"}
 ANIMAL_DE = {"ours": "d’ours", "hippocampe": "d’hippocampe"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
@@ -70,6 +70,7 @@ NAMES = {
     ("corbeau", "arriere"): ("jambe", "Patte de corbeau"), ("corbeau", "pied_arriere"): ("pied", "Griffes de corbeau"), ("corbeau", "dos"): ("", "Ailes de corbeau"), ("corbeau", "bouche"): ("", "Bec de corbeau"),
     ("vautour", "arriere"): ("jambe", "Patte à culotte de vautour"), ("vautour", "pied_arriere"): ("pied", "Serre de vautour"), ("vautour", "dos"): ("", "Ailes de vautour"), ("vautour", "bouche"): ("", "Bec de vautour"),
     ("faucon", "arriere"): ("jambe", "Patte de faucon"), ("faucon", "pied_arriere"): ("pied", "Serre de faucon"), ("faucon", "dos"): ("", "Ailes en faux de faucon"), ("faucon", "bouche"): ("", "Bec de faucon"),
+    ("serpentaire", "arriere"): ("jambe", "Échasse de serpentaire"), ("serpentaire", "pied_arriere"): ("pied", "Serre de serpentaire"), ("serpentaire", "dos"): ("", "Ailes de serpentaire"), ("serpentaire", "bouche"): ("", "Bec de serpentaire"),
     ("effraie", "arriere"): ("jambe", "Patte d’effraie"), ("effraie", "pied_arriere"): ("pied", "Serre d’effraie"), ("effraie", "dos"): ("", "Ailes d’effraie"), ("effraie", "bouche"): ("", "Bec d’effraie"),
     ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
 }
@@ -357,7 +358,20 @@ P["faucon"] = {
     "arriere": (0.35, {"vitesse": 1.5, "saut": 3, "portance": 7}, [], {}),
     "pied_arriere": (0.15, {"resistance": 0.5}, ["saisie"], {}),
     "queue": (0.15, {"vitesse": 2}, [], {}),
-    "dos": (0.8, {"vitesse": 4, "saut": 3}, ["vole"], {"voilure": 42}),
+    "dos": (0.8, {"vitesse": 2, "saut": 3}, ["vole"], {"voilure": 42}),
+}
+
+# Serpentaire : le rapace qui marche. Il arpente la savane tout le jour et tue du pied ; il vole, mais lourdement.
+P["serpentaire"] = {
+    "corps": (4.2, {"endurance": 3, "vitesse": 1}, [], {}),
+    "cou": (0.8, {"portee": 2}, [], {}),
+    "tete": (0.6, {}, ["alerte"], {}),
+    "bouche": (0.2, {"resistance": 0.5}, [], {"diet": ["proie"]}),
+    "yeux": (0.05, {}, ["vision_precise"], {}),
+    "arriere": (0.8, {"vitesse": 3, "saut": 4, "endurance": 1, "portance": 16}, [], {}),
+    "pied_arriere": (0.3, {"vitesse": 1, "resistance": 1}, [], {}),
+    "queue": (0.3, {"endurance": 1}, [], {}),
+    "dos": (1.8, {"saut": 2, "endurance": 1}, ["vole"], {"voilure": 85}),
 }
 
 # Toucan : un bec démesuré au bout d'un petit corps. Cueille loin, grimpe bien, vole court et mange les fruits comme les œufs.

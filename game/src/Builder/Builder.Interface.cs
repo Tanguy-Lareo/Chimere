@@ -493,6 +493,8 @@ public partial class Builder
     void RefreshAll()
     {
         if (_ui == null || Creature == null) return;
+        // Corps changé pour un oiseau ou un nageur : l'emplacement du milieu n'existe plus, sa liste se referme.
+        if (Selected is Slots.Milieu or Slots.PiedMilieu && !PartRegistry.OuvreMilieu(Blueprint.Def(Slots.Corps))) { Selected = null; ApplyHighlight(); }
         RefreshLeft();
         RefreshRight();
         RefreshBottom();
