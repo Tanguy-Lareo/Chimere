@@ -242,9 +242,25 @@ public class EssaisPlanete
         // « --volet=chasse » ou « --volet=alliance » : une moitié de l'essai seulement, pour les lancer côte à côte.
         string volet = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--volet="))?[8..]; Sauvage loup = null;
         if (volet == "ciel") { await Ciel(); return; }
+        if (volet == "robes") { await Robes(); return; }
         if (volet != "alliance") loup = await Chasses();
         if (volet != "chasse") await Alliances();
         return;
+
+        // « --volet=robes --vues=dossier » : une image de chaque espèce dans son pays, pour juger du camouflage.
+        async Task Robes()
+        {
+            string ou = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--vues="))?[7..] ?? "user://robes"; DirAccess.MakeDirRecursiveAbsolute(ou); int n = 0;
+            foreach (var e in v.Especes.OrderBy(e => (int)e.Regime == 1 ? 1 : 0).ThenBy(e => e.Id * 7 % 11).Take(12))
+            {
+                RenderingServer.RenderLoopEnabled = false; v.Actives = true; var nid = await Chez(x => x == e, 11f); if (nid == null) continue; await Images(30); v.Actives = false;
+                var b = nid.Membres.OrderBy(m => m.Pos.DistanceTo(j.GlobalPosition)).First(); var cam = new Camera3D { Fov = 42 }; _m.AddChild(cam); float l = Mathf.Max(b.C.BodyLength, b.C.TopHeight), a = b.Cap + 1.05f; var au = b.Pos + new Vector3(0, b.C.TopHeight * 0.45f, 0);
+                var oeil = au + new Vector3(Mathf.Sin(a), 0.18f, Mathf.Cos(a)) * (l * 1.5f + 2.2f); oeil.Y = Mathf.Max(oeil.Y, g.HeightAt(oeil.X, oeil.Z) + 0.9f); cam.LookAtFromPosition(oeil, au); cam.MakeCurrent(); j.Visible = false;
+                await Images(4); RenderingServer.RenderLoopEnabled = true; for (int i = 0; i < 4; i++) await _m.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                _m.GetViewport().GetTexture().GetImage().SavePng($"{ou}/{n++:00}-{e.Pays}-{e.Regime}.png"); cam.ClearCurrent(); cam.QueueFree(); j.Visible = true;
+            }
+            RenderingServer.RenderLoopEnabled = true; Controle("robes photographiées", n > 6, $"{n} espèces, étrangeté {g.P.Param.Etrangete:0.00}");
+        }
 
         // Bêtes ailées : ronde, fuite par les airs, piqué sur une proie, retour au sol.
         async Task Ciel()
