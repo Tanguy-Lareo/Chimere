@@ -107,6 +107,8 @@ public static class Ailes
         if (c.Wings.Count == 0) return;
         var flanc = new Flanc(c);
         float tau = Mathf.Max(0f, Pente(c) * 0.88f - 0.06f);
+        // Sur un dos plat, des plumes rangées à l'horizontale se dresseraient en éventail au-dessus de la croupe : elles plongent un peu.
+        if (Emplumee(c.Wings[0].Node)) tau = Mathf.Max(tau, 0.30f);
         var arriere = new Vector3(0, -Mathf.Sin(tau), -Mathf.Cos(tau));
         var bas = new Vector3(0, -Mathf.Cos(tau), Mathf.Sin(tau));
         foreach (var a in c.Wings)

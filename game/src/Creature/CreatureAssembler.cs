@@ -128,6 +128,31 @@ public static class CreatureAssembler
         return a < 0.01f || b < 0.01f ? 1f : Mathf.Clamp(Mathf.Sqrt(b / a), 0.75f, 1.55f);
     }
 
+    static readonly System.Collections.Generic.Dictionary<string, float> _troncs = new();
+
+    /// <summary>
+    /// Accorde des ailes étrangères au corps qui les porte : celles d'une chouette grandissent sur un ours au lieu de lui pendre au
+    /// dos comme un ornement. L'écart de longueur n'est rattrapé qu'en partie, et jamais à la baisse. Rien que l'image : la voilure,
+    /// donc l'aptitude au vol, reste celle de la fiche.
+    /// </summary>
+    static float MatchWings(PartDef dos, PartDef corps)
+    {
+        if (corps == null || dos.Animal == corps.Animal) return 1f;
+        // Longueur du tronc, dressé ou couché.
+        float Tronc(string animal)
+        {
+            lock (_troncs) if (_troncs.TryGetValue(animal, out float v)) return v;
+            float r = 0; if (PartRegistry.Get(animal + "_corps")?.Model?.Instantiate<Node3D>() is { } n)
+            {
+                foreach (var m in SeamFuser.OwnMeshes(n)) { var t = m.GetAabb().Size; r = Mathf.Max(r, new Vector2(t.Y, t.Z).Length()); }
+                n.Free();
+            }
+            lock (_troncs) _troncs[animal] = r; return r;
+        }
+        float a = Tronc(dos.Animal), b = Tronc(corps.Animal);
+        return a < 0.01f || b < 0.01f ? 1f : Mathf.Clamp(Mathf.Pow(b / a, 0.75f), 1f, 2.4f);
+    }
+
     /// <summary>Plie le corps le long de sa colonne : maillage et ancres.</summary>
     static void BendBody(Creature c, CreatureBlueprint bp, Node3D body)
     {
@@ -337,6 +362,7 @@ public static class CreatureAssembler
             {
                 BendBack(c, anchor, inst);
                 Ailes.Declare(c, def, inst);
+                if (c.Wings.Count > 0) inst.Scale *= MatchWings(def, bp.Def(Slots.Corps));
             }
             // Colonne redressée : le cou en rattrape une part, la tête le reste, pour que le regard porte devant.
             if (slot == Slots.Cou && MatchNeck(def, bp.Def(Slots.Corps)) is var kc and not 1f) inst.Scale *= kc;
