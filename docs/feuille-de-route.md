@@ -10,6 +10,16 @@ qui dévore tout le monde est une créature légitime.
 
 Le jeu s'inspire d'un genre. Nom, univers, modèles, interface et textes restent originaux.
 
+## Priorités (28 décembre 2026)
+
+1. Intégrer le nouveau bestiaire : les animaux terrestres et le dragon.
+2. Créer le générateur de monde, pour pouvoir jouer de premières parties.
+3. Interactions entre animaux : intelligence, nourriture, herbivores, omnivores, carnivores. Le mode créature complet, jouable.
+4. Intégrer les animaux volants et marins.
+5. Le mode cellule.
+
+L'ordre peut changer pour des raisons pratiques ; plusieurs chantiers avancent en parallèle.
+
 ## Phases
 
 | Phase | Contenu | État |
@@ -53,6 +63,9 @@ rares : un vaisseau inconnu qui passe et enlève une bête, des apparitions, des
 | Aviaire (définitif) | corbeau, effraie, faucon pèlerin, vautour, toucan, chauve-souris (roussette) | `concept-art/12` |
 | Marin (définitif) | requin blanc, orque, tortue marine, raie manta, poulpe, hippocampe | `concept-art/13` |
 | Packs suivants | dinosaures, puis science-fiction | voir `spec-poc.md` §10 |
+
+**Pack science-fiction.** Prédateurs et aliens : carapaces, mâchoires multiples, griffes, dards, silhouettes
+inquiétantes. Designs originaux, dans l'esprit du genre ; aucun personnage ni créature sous licence.
 
 ### Ce que les nouveaux lots demandent
 

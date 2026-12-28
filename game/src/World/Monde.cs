@@ -8,17 +8,19 @@ namespace Chimere.World;
 /// <summary>
 /// Scène du monde jouable (spec §7). Options en ligne de commande, après « -- » :
 /// --shot=/dossier : captures automatiques puis sortie ; --autowalk : marche automatique ;
+/// --planete ou --planete=graine : mini-planète procédurale au lieu de l'île de test ;
 /// --creature=poney : animal pur à jouer si aucune créature n'est en session ; --sans-survie : exploration seule.
 /// </summary>
 public partial class Monde : Node3D
 {
-    public Ile Ile;
-    public Decor Decor;
+    /// <summary>Sol du jeu : l'île de test ou la planète.</summary>
+    public Terrain Sol;
+    public Ile Ile => Sol as Ile;
+    public Globe Globe => Sol as Globe;
     public Ambiance Ambiance;
     public Joueur Joueur;
     public CameraSuivi Cam;
     public Hud Hud;
-    public ShaderMaterial Eau;
     public Faune Faune;
     public Survie Survie;
 
@@ -31,11 +33,15 @@ public partial class Monde : Node3D
 
     public override async void _Ready()
     {
+        ProcessPriority = -90;   // avant la bête, la caméra et la faune
         foreach (var a in OS.GetCmdlineUserArgs())
         {
             if (a.StartsWith("--shot=")) _dossierCaptures = a[7..];
             if (a == "--autowalk") _auto = true;
             if (a.StartsWith("--creature=")) _animal = a[11..];
+            if (a == "--recette") { GetTree().Quit(Recette.Lance() == 0 ? 0 : 1); return; }
+            if (a == "--planete") Session.Planete ??= new ParamPlanete();
+            if (a.StartsWith("--planete=")) Session.Planete = int.Parse(a[10..]) is var g && g == new ParamPlanete().Graine ? new ParamPlanete() : ParamPlanete.Hasard(g);
             if (a == "--sans-survie") _survie = false;
             if (a == "--essai") _essai = true;
         }
@@ -56,38 +62,22 @@ public partial class Monde : Node3D
     void Construit()
     {
         ulong t0 = Time.GetTicksMsec();
-        var solide = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/solide.gdshader") };
         Ambiance = new Ambiance { Name = "Ambiance" };
         AddChild(Ambiance);
-        Ile = new Ile();
-        AddChild(Ile);
-        Ile.Genere(solide);
+        if (Session.Planete != null) ConstruitPlanete(); else ConstruitIle();
         ulong t1 = Time.GetTicksMsec();
-        Decor = new Decor();
-        AddChild(Decor);
-        Decor.Pose(Ile, solide);
-        Ambiance.PoseBrume(Ile);
-
-        Eau = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/eau.gdshader") };
-        Eau.SetShaderParameter("carte", Ile.CarteEau());
-        Eau.SetShaderParameter("demi", Ile.Demi);
-        AddChild(new MeshInstance3D
-        {
-            Name = "Eau", Mesh = new PlaneMesh { Size = new Vector2(3200, 3200), SubdivideWidth = 24, SubdivideDepth = 24 },
-            MaterialOverride = Eau, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = new Vector3(0, Ile.NiveauEau, 0),
-        });
 
         Joueur = new Joueur();
         AddChild(Joueur);
         var bp = Session.Current ?? (_animal == "melange" ? Melange() : Exemples.Get(_animal));
-        Joueur.Prepare(bp, Ile);
-        Joueur.Place(new Vector3(Ile.Depart.X, 0, Ile.Depart.Y), Mathf.Pi * 0.92f);
+        Joueur.Prepare(bp, Sol);
+        Joueur.Place(Sol.PointDepart, Sol.CapDepart);
         Joueur.AuLarge += () => { if (_tLarge <= 0) Hud.AnnonceZone("Le courant te ramène"); _tLarge = 6f; };
         Cam = new CameraSuivi { Name = "Camera" };
         AddChild(Cam);
-        Cam.Cadre(Joueur, Ile);
+        Cam.Cadre(Joueur, Sol);
         Cam.MakeCurrent();
-        Ambiance.Suit(Ile, Joueur.GlobalPosition, 0, true);
+        Ambiance.Suit(Sol, Joueur.GlobalPosition, 0, true);
 
         if (_survie)
         {
@@ -102,7 +92,42 @@ public partial class Monde : Node3D
         Hud.Reprendre += () => Pause(false);
         Hud.Quitter += () => GetTree().Quit();
         Hud.RetourBuilder += VersBuilder;
-        GD.Print($"[monde] île {t1 - t0} ms, décor {Time.GetTicksMsec() - t1} ms, {Decor.Ressources.Count} ressources fixes");
+        GD.Print($"[monde] {(Globe == null ? "île" : "planète " + Globe.P.Param.Nom)} {t1 - t0} ms, créature et faune {Time.GetTicksMsec() - t1} ms, {Sol.Ressources.Count} ressources fixes");
+    }
+
+    void ConstruitIle()
+    {
+        var solide = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/solide.gdshader") };
+        var ile = new Ile(); Sol = ile;
+        AddChild(ile);
+        ile.Genere(solide);
+        var decor = new Decor();
+        AddChild(decor);
+        decor.Pose(ile, solide);
+        Ambiance.PoseBrume(ile);
+        ile.MatEau = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/eau.gdshader") };
+        ile.MatEau.SetShaderParameter("carte", ile.CarteEau());
+        ile.MatEau.SetShaderParameter("demi", Ile.Demi);
+        AddChild(new MeshInstance3D
+        {
+            Name = "Eau", Mesh = new PlaneMesh { Size = new Vector2(3200, 3200), SubdivideWidth = 24, SubdivideDepth = 24 },
+            MaterialOverride = ile.MatEau, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = new Vector3(0, Ile.NiveauEau, 0),
+        });
+    }
+
+    void ConstruitPlanete()
+    {
+        var g = new Globe(new Planete(Session.Planete)); Sol = g;
+        AddChild(g);
+        g.Charge(true);
+    }
+
+    /// <summary>La planète roule pour garder la bête au sommet ; tout ce qui vit dans la scène suit le même mouvement.</summary>
+    void Roule(float dt)
+    {
+        if (Globe == null) return;
+        if (Globe.Ramene(Joueur.GlobalPosition) is { } t) { Joueur.Rebase(t); Cam.Rebase(t); Faune?.Rebase(t); }
+        Globe.Suit(dt);
     }
 
     /// <summary>Chimère de l'image 07 (essais et captures) : corps de dromadaire, tête et queue de crocodile, pattes de poney.</summary>
@@ -126,9 +151,10 @@ public partial class Monde : Node3D
     /// <summary>Retour au point de départ, face au bosquet et à la trouée.</summary>
     public void AuDepart()
     {
-        Joueur.Place(new Vector3(Ile.Depart.X, 0, Ile.Depart.Y), Mathf.Pi * 0.92f);
-        Cam.Cadre(Joueur, Ile);
-        Ambiance.Suit(Ile, Joueur.GlobalPosition, 0, true);
+        Globe?.Rejoint(Globe.P.Depart);
+        Joueur.Place(Sol.PointDepart, Sol.CapDepart);
+        Cam.Cadre(Joueur, Sol);
+        Ambiance.Suit(Sol, Joueur.GlobalPosition, 0, true);
     }
 
     void Attaque() { if (Survie != null) Survie.Attaque(); else Joueur.Frappe(null); }
@@ -170,6 +196,7 @@ public partial class Monde : Node3D
     {
         if (!_pret) return;
         float dt = (float)delta;
+        Roule(dt);
         if (_dossierCaptures == null && !_essai)
         {
             if (_auto) MarcheAuto();
@@ -188,13 +215,13 @@ public partial class Monde : Node3D
             }
         }
         SuiviDecor();
-        if (_dossierCaptures == null) Ambiance.Suit(Ile, Joueur.GlobalPosition, dt);
+        if (_dossierCaptures == null) Ambiance.Suit(Sol, Joueur.GlobalPosition, dt);
         Hud.Vignette(0.16f + 0.42f * Bruit.Lisse(0.6f, 1f, Ambiance.Lourdeur));
         _tLarge -= dt;
 
         // Zone courante, avec un délai pour ne pas clignoter sur les frontières.
         var pj = Joueur.GlobalPosition;
-        var z = Ile.ZoneAt(pj.X, pj.Z);
+        var z = Sol.ZoneAt(pj.X, pj.Z);
         if (z != _zoneCandidate) { _zoneCandidate = z; _tZone = 0; }
         _tZone += dt;
         if (_zoneCandidate != _zone && (_tZone > 0.8f || (int)_zone < 0)) { _zone = _zoneCandidate; Hud.AnnonceZone(Biomes.Nom(_zone)); }
@@ -205,9 +232,9 @@ public partial class Monde : Node3D
     {
         var p = Joueur.PositionAffichee;
         float r = Mathf.Clamp(Joueur.Longueur * 0.42f, 0.5f, 1.5f);
-        foreach (var m in Decor.Herbes) { m.SetShaderParameter("joueur", p); m.SetShaderParameter("rayon", r); }
+        foreach (var m in Sol.Herbes) { m.SetShaderParameter("joueur", p); m.SetShaderParameter("rayon", r); }
         float f = Joueur.ProfondeurEau > 0.03f ? Mathf.Clamp(0.15f + Joueur.VitesseSol * 0.25f, 0, 1) : 0f;
-        Eau.SetShaderParameter("sillage", new Vector4(p.X, p.Z, r, f));
+        Sol.MatEau.SetShaderParameter("sillage", new Vector4(p.X, p.Z, r, f));
     }
 
     static readonly Vector3[] Parcours =
@@ -215,8 +242,19 @@ public partial class Monde : Node3D
         new(-30, 0, 0), new(-92, 0, 6), new(-60, 0, -40), new(-10, 0, -80), new(30, 0, -60), new(95, 0, -10), new(100, 0, 40), new(20, 0, 60), new(4, 0, 12),
     };
 
+    /// <summary>Marche automatique sur la planète : d'un lieu à l'autre.</summary>
+    void MarcheVersLieux()
+    {
+        var l = Globe.P.Lieux.Where(l => !Globe.Decouverts.Contains(l.Id)).OrderBy(l => Globe.Coeur(l).DistanceTo(Joueur.GlobalPosition)).FirstOrDefault();
+        if (l == null) return;
+        var d = Globe.Coeur(l) - Joueur.GlobalPosition; d.Y = 0;
+        Joueur.Voulu = d.Normalized(); Joueur.Sprint = true;
+        Cam.Lacet = Mathf.LerpAngle(Cam.Lacet, Mathf.Atan2(-d.X, -d.Z), 0.02f);
+    }
+
     void MarcheAuto()
     {
+        if (Globe != null) { MarcheVersLieux(); return; }
         _butAuto = Parcours[_etapeAuto % Parcours.Length];
         var d = _butAuto - Joueur.GlobalPosition; d.Y = 0;
         if (d.Length() < 4f) _etapeAuto++;

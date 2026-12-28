@@ -216,6 +216,15 @@ public partial class ProceduralWalker : Node
         _c.Living.Commit();
     }
 
+    /// <summary>Le monde a bougé d'un bloc autour de la créature : appuis et vitesses mémorisés suivent, sans déclencher de pas.</summary>
+    public void Rebase(Transform3D t)
+    {
+        foreach (var f in _feet) { f.Pos = t * f.Pos; f.From = t * f.From; f.To = t * f.To; f.LastHome = t * f.LastHome; f.HomeVel = t.Basis * f.HomeVel; }
+        _lastPos = t * _lastPos; _lastOy = _lastPos.Y; Velocity = t.Basis * Velocity;
+        _reachAt = t * _reachAt;
+        if (_strikeAt is { } s) _strikeAt = t * s;
+    }
+
     public override void _Process(double delta)
     {
         if (_c == null || !Animated || !_c.IsInsideTree()) return;

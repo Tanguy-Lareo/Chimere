@@ -149,11 +149,11 @@ public class Essais
                 bool permis = j.Bete?.Stats.Diet.Contains(aliment) ?? false;
                 if (aliment is "fruit" or "plante_coriace")
                 {
-                    var r = _m.Decor.Ressources.Where(q => q.Aliment == aliment && ile.HeightAt(q.Position.X, q.Position.Z) > 0.3f).OrderBy(q => q.Position.Y - ile.HeightAt(q.Position.X, q.Position.Z)).First();
+                    var r = _m.Sol.Ressources.Where(q => q.Aliment == aliment && ile.HeightAt(q.Position.X, q.Position.Z) > 0.3f).OrderBy(q => q.Position.Y - ile.HeightAt(q.Position.X, q.Position.Z)).First();
                     float ha = r.Position.Y - ile.HeightAt(r.Position.X, r.Position.Z);
                     j.Place(r.Position, 0); s.Faim = 40; await Images(15); inv = s.Invite;
                     s.Agit = true; await Images(110); s.Agit = false;
-                    bool mange = !r.Noeud.Visible, portee = ha <= j.Portee + 0.3f;
+                    bool mange = !r.Present, portee = ha <= j.Portee + 0.3f;
                     Controle(aliment, mange == (permis && portee), $"permis={permis} hauteur={ha:0.0} portée={j.Portee:0.0} mangé={mange} « {inv} »");
                 }
                 else

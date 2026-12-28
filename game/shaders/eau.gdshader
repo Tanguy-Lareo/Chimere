@@ -7,6 +7,10 @@ uniform sampler2D ecran : hint_screen_texture, repeat_disable, filter_linear_mip
 uniform sampler2D profondeur : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D carte : source_color, repeat_disable, filter_linear;
 uniform float demi = 360.0;       // demi-côté de la carte (m)
+uniform bool globe = false;
+uniform samplerCube carte_globe : source_color, filter_linear;
+uniform samplerCube mer_globe : filter_linear;
+uniform mat3 vers_planete;
 uniform int pas_reflet = 26;
 uniform vec4 sillage = vec4(0.0, 0.0, 0.0, 0.0); // xz joueur, z = rayon, w = force
 
@@ -27,14 +31,25 @@ void vertex() {
 
 void fragment() {
 	float dist = length(VERTEX);
-	vec4 eau = texture(carte, monde.xz / (2.0 * demi) + 0.5);
+	vec4 eau;
+	float large;
+	vec3 radiale = vec3(0.0, 1.0, 0.0);
+	if (globe) {
+		radiale = normalize(monde + vec3(0.0, rayon_planete, 0.0));
+		vec3 d = vers_planete * radiale;
+		eau = textureLod(carte_globe, d, 0.0);
+		large = textureLod(mer_globe, d, 0.0).r;
+	} else {
+		eau = texture(carte, monde.xz / (2.0 * demi) + 0.5);
+		large = smoothstep(255.0, 320.0, length(monde.xz));
+	}
+	vec2 sol = monde.xz + defile;
 	vec3 teinte = eau.rgb;
 	float absorption = eau.a * 3.0;
-	float large = smoothstep(255.0, 320.0, length(monde.xz));
 	// Risées : plaques ridées entre des plages lisses comme un miroir.
-	float risee = smoothstep(0.38, 0.68, fbm2(monde.xz * 0.075 + TIME * 0.018, 3));
-	float force = mix(0.007 + 0.040 * risee, 0.13, large);
-	vec2 p = monde.xz * vec2(2.1, 2.9) * mix(1.0, 0.45, large);
+	float risee = smoothstep(0.38, 0.68, fbm2(sol * 0.075 + TIME * 0.018, 3));
+	float force = mix(0.007 + 0.040 * risee, globe ? 0.085 : 0.13, large);
+	vec2 p = sol * vec2(2.1, 2.9) * mix(1.0, 0.45, large);
 	float e = 0.12;
 	float o0 = onde(p);
 	vec2 pente = vec2(onde(p + vec2(e, 0.0)) - o0, onde(p + vec2(0.0, e)) - o0) / e;
@@ -43,7 +58,7 @@ void fragment() {
 	float ds = length(s);
 	float cercle = sin(ds * 9.0 - TIME * 7.0) * exp(-ds * 0.55) * smoothstep(sillage.z * 0.4, sillage.z, ds) * sillage.w;
 	pente += s / max(ds, 0.01) * cercle * 2.2;
-	vec3 n = normalize(vec3(-pente.x * force, 1.0, -pente.y * force));
+	vec3 n = normalize(radiale + vec3(-pente.x * force, 0.0, -pente.y * force));
 
 	vec3 vue = normalize(VERTEX);                                   // caméra → surface, repère vue
 	vec3 nv = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
@@ -90,7 +105,7 @@ void fragment() {
 	vec3 dessous = mix(teinte, textureLod(ecran, uvr, 0.0).rgb * mix(vec3(0.75), vec3(0.62, 0.95, 0.95), smoothstep(0.05, 0.25, teinte.g)), exp(-epais * absorption));
 	vec3 col = mix(dessous, reflet * 0.92, fres);
 	// Liseré d'écume grise, seulement côté mer.
-	float ecume = large * smoothstep(0.75, 0.0, epais) * smoothstep(0.5, 0.75, bruit2(monde.xz * 1.7 + TIME * 0.35));
+	float ecume = large * smoothstep(0.75, 0.0, epais) * smoothstep(0.5, 0.75, bruit2(sol * 1.7 + TIME * 0.35));
 	col += mix(brume_air, vec3(0.75), 0.3) * ecume;
 	// Bord fondu contre la rive.
 	ALBEDO = col;

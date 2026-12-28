@@ -6,7 +6,7 @@ namespace Chimere.World;
 public partial class CameraSuivi : Camera3D
 {
     public Joueur Cible;
-    public Ile Ile;
+    public Terrain Sol;
     /// <summary>Faux : caméra posée à la main (captures).</summary>
     public bool Suit = true;
     public float Lacet = 0.35f, Tangage = 0.14f, Distance = 5.5f;
@@ -14,9 +14,9 @@ public partial class CameraSuivi : Camera3D
     Vector3 _pivot;
     bool _init;
 
-    public void Cadre(Joueur j, Ile ile)
+    public void Cadre(Joueur j, Terrain sol)
     {
-        Cible = j; Ile = ile;
+        Cible = j; Sol = sol;
         Fov = 58; Near = 0.08f; Far = 1400f;
         float gabarit = Mathf.Max(j.Longueur, j.Sommet * 1.15f);
         Distance = _dist = Mathf.Clamp(gabarit * 1.3f + 1.6f, 3.2f, 9f);
@@ -39,6 +39,9 @@ public partial class CameraSuivi : Camera3D
         return (a, new Vector3(-a.Z, 0, a.X));
     }
 
+    /// <summary>La planète a roulé : le pivot suit.</summary>
+    public void Rebase(Transform3D t) => _pivot = t * _pivot;
+
     public override void _Process(double delta)
     {
         if (!Suit || Cible == null) return;
@@ -57,7 +60,7 @@ public partial class CameraSuivi : Camera3D
         if (hit.Count > 0) d = Mathf.Max(0.9f, _pivot.DistanceTo(hit["position"].AsVector3()) - 0.35f);
         _dist = d < _dist ? Mathf.Lerp(_dist, d, 1f - Mathf.Exp(-18f * dt)) : Mathf.Lerp(_dist, d, 1f - Mathf.Exp(-3.5f * dt));
         var p = _pivot + dir * _dist;
-        float min = Mathf.Max(Ile.HeightAt(p.X, p.Z), Ile.NiveauEau) + 0.38f;
+        float min = Mathf.Max(Sol.HeightAt(p.X, p.Z), Sol.Eau(p.X, p.Z)) + 0.38f;
         if (p.Y < min) p.Y = min;
         GlobalPosition = p;
         LookAt(_pivot + Vector3.Up * _dist * 0.07f, Vector3.Up);

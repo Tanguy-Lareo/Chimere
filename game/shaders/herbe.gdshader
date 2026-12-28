@@ -14,13 +14,14 @@ void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	vec3 cam = INV_VIEW_MATRIX[3].xyz;
 	float d = distance(o.xz, cam.xz);
-	float ech = 1.0 - smoothstep(portee * 0.7, portee, d + hash21(o.xz) * portee * 0.15);
+	float alea = COLOR.a; // tiré à la pose : stable quand la planète roule
+	float ech = 1.0 - smoothstep(portee * 0.7, portee, d + alea * portee * 0.15);
 	ech *= approche > 0.0 ? smoothstep(approche * 0.6, approche, d) : 1.0;
 	ech *= smoothstep(0.5, 1.7, distance(o.xz, cam.xz)); // rien devant l'objectif
 	vec3 w = mix(o, VERTEX, ech);
 	float haut = max(w.y - o.y, 0.0);
-	float rafale = bruit2(o.xz * 0.07 + vec2(TIME * 0.55, TIME * 0.21));
-	float fremi = sin(TIME * 2.3 + o.x * 1.7 + o.z * 2.1 + VERTEX.x * 5.0);
+	float rafale = bruit2((o.xz + defile) * 0.07 + vec2(TIME * 0.55, TIME * 0.21));
+	float fremi = sin(TIME * 2.3 + alea * 40.0 + (VERTEX.x - o.x) * 5.0);
 	vec2 v = vec2(0.85, 0.5) * (rafale * 1.7 - 0.35) + vec2(fremi, -fremi) * 0.16;
 	w.xz += v * vent * haut * haut * 2.4 / (0.45 + haut);
 	vec2 e = w.xz - joueur.xz;

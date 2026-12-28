@@ -5,20 +5,9 @@ using Godot;
 
 namespace Chimere.World;
 
-/// <summary>Un objet comestible posé par le décor (fruit, plante coriace).</summary>
-public class PointRessource
-{
-    public string Aliment;
-    public Vector3 Position;
-    public Node3D Noeud;
-}
-
 /// <summary>Pose du décor sur l'île : arbres, rochers, orgues basaltiques, herbes, roseaux, ossements.</summary>
 public partial class Decor : Node3D
 {
-    public readonly List<PointRessource> Ressources = new();
-    public readonly List<ShaderMaterial> Herbes = new();
-
     Ile _ile;
     Material _solide, _feuillage, _lueur;
     StaticBody3D _obstacles;
@@ -206,7 +195,7 @@ public partial class Decor : Node3D
             m.Rotation = new Vector3(0, R(0, Mathf.Tau), 0);
             m.Scale = Vector3.One * R(0.8f, 1.5f);
             _occupe.Add((new Vector2(x, z), 0.8f));
-            Ressources.Add(new PointRessource { Aliment = "plante_coriace", Position = m.Position + Vector3.Up * 0.3f, Noeud = m });
+            _ile.Ressources.Add(new PointRessource { Aliment = "plante_coriace", Leve = 0.3f, Noeud = m });
             n++;
         }
     }
@@ -218,7 +207,7 @@ public partial class Decor : Node3D
         var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/herbe.gdshader") };
         m.SetShaderParameter("portee", portee);
         m.SetShaderParameter("vent", vent);
-        Herbes.Add(m);
+        _ile.Herbes.Add(m);
         return m;
     }
 
@@ -288,7 +277,7 @@ public partial class Decor : Node3D
                     buf.Add(cs); buf.Add(0); buf.Add(sn); buf.Add(x);
                     buf.Add(0); buf.Add(sy); buf.Add(0); buf.Add(h);
                     buf.Add(-sn); buf.Add(0); buf.Add(cs); buf.Add(z);
-                    buf.Add(col.R * t); buf.Add(col.G * t); buf.Add(col.B * t); buf.Add(1);
+                    buf.Add(col.R * t); buf.Add(col.G * t); buf.Add(col.B * t); buf.Add(Bruit.Alea(c, i, 11));
                 }
                 return buf.ToArray();
             }

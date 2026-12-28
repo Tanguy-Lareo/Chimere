@@ -70,16 +70,16 @@ public partial class Ambiance : Node3D
     readonly float[] _poids = new float[Biomes.Nb];
 
     /// <summary>Fond le ciel, la lumière et la brume vers ceux de l'endroit ; « net » : sans transition.</summary>
-    public void Suit(Ile ile, Vector3 p, float dt, bool net = false)
+    public void Suit(Terrain ile, Vector3 p, float dt, bool net = false)
     {
         ile.Poids(p.X, p.Z, _poids);
         var but = new Climat();
-        for (int i = 0; i < Biomes.Nb; i++) but.Ajoute(Biomes.Tous[i].Climat, _poids[i]);
+        for (int i = 0; i < Biomes.Nb; i++) but.Ajoute(ile.ClimatDe(i), _poids[i]);
         if (!_pose || net) { _climat = but; _tCiel = 0; _pose = true; }
         else _climat = Climat.Fondu(_climat, but, 1f - Mathf.Exp(-0.9f * dt));
         _tCiel -= dt;
         Applique(_climat);
-        Particules(p, dt);
+        Particules();
     }
 
     static Vector3 Lin(Color c) { c = c.SrgbToLinear(); return new Vector3(c.R, c.G, c.B); }
@@ -109,50 +109,37 @@ public partial class Ambiance : Node3D
 
     // ---------- Neige, spores, pollen, sable ----------
 
-    readonly List<(GpuParticles3D p, Func<float[], float> part)> _airs = new();
+    readonly List<(MultiMeshInstance3D n, ShaderMaterial m, Func<float[], float> part)> _airs = new();
 
-    void Particules(Vector3 p, float dt)
+    void Particules()
     {
         if (DisplayServer.GetName() == "headless") return;
         if (_airs.Count == 0)
         {
             float P(float[] w, Zone z) => w[(int)z];
-            _airs.Add((Air(1500, 0.045f, new Color(0.95f, 0.97f, 1f, 0.9f), new Vector3(0.9f, -1.7f, 0.5f), 0.5f, 9f, false), w => P(w, Zone.Neige)));
-            _airs.Add((Air(420, 0.055f, new Color(0.55f, 1f, 0.92f, 0.95f), new Vector3(0.1f, 0.22f, 0.05f), 0.25f, 9f, true), w => P(w, Zone.Champignons)));
-            _airs.Add((Air(260, 0.030f, new Color(1f, 0.92f, 0.62f, 0.8f), new Vector3(0.35f, 0.05f, 0.2f), 0.25f, 9f, true), w => 0.6f * P(w, Zone.Prairie) + 0.7f * P(w, Zone.Bosquet) + P(w, Zone.Jungle)));
-            _airs.Add((Air(420, 0.030f, new Color(0.95f, 0.76f, 0.52f, 0.55f), new Vector3(3.2f, 0.12f, 1.9f), 0.8f, 5f, false), w => 0.9f * P(w, Zone.Desert) + 0.6f * P(w, Zone.Savane)));
+            Air(1700, 0.045f, new Color(0.95f, 0.97f, 1f, 0.9f), new Vector3(0.9f, -1.7f, 0.5f), w => P(w, Zone.Neige));
+            Air(480, 0.055f, new Color(0.55f, 1f, 0.92f, 0.95f), new Vector3(0.1f, 0.22f, 0.05f), w => P(w, Zone.Champignons));
+            Air(300, 0.030f, new Color(1f, 0.92f, 0.62f, 0.8f), new Vector3(0.35f, 0.05f, 0.2f), w => 0.6f * P(w, Zone.Prairie) + 0.7f * P(w, Zone.Bosquet) + P(w, Zone.Jungle));
+            Air(480, 0.030f, new Color(0.95f, 0.76f, 0.52f, 0.55f), new Vector3(3.2f, 0.12f, 1.9f), w => 0.9f * P(w, Zone.Desert) + 0.6f * P(w, Zone.Savane));
         }
-        foreach (var (a, part) in _airs)
+        foreach (var (n, m, part) in _airs)
         {
             float w = part(_poids);
-            a.Visible = w > 0.03f; a.Emitting = a.Visible;
-            if (!a.Visible) continue;
-            a.AmountRatio = Mathf.Clamp(w, 0.05f, 1f);
-            a.GlobalPosition = p + Vector3.Up * 4f;
+            n.Visible = w > 0.03f;
+            if (n.Visible) m.SetShaderParameter("part", Mathf.Clamp(w, 0f, 1f));
         }
     }
 
-    GpuParticles3D Air(int nombre, float taille, Color col, Vector3 vent, float ecart, float vie, bool lueur)
+    void Air(int nombre, float taille, Color col, Vector3 vent, Func<float[], float> part)
     {
-        var mat = new StandardMaterial3D
-        {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = col, BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha, DisableFog = lueur, DistanceFadeMode = BaseMaterial3D.DistanceFadeModeEnum.PixelAlpha, DistanceFadeMinDistance = 1.2f, DistanceFadeMaxDistance = 4f, VertexColorUseAsAlbedo = true,
-            BlendMode = lueur ? BaseMaterial3D.BlendModeEnum.Add : BaseMaterial3D.BlendModeEnum.Mix,
-        };
-        // Losange : une facette de plus dans un monde de facettes.
-        var quad = new QuadMesh { Size = Vector2.One * taille, Material = mat };
-        var fondu = new Curve(); fondu.AddPoint(new Vector2(0, 0)); fondu.AddPoint(new Vector2(0.15f, 1)); fondu.AddPoint(new Vector2(0.85f, 1)); fondu.AddPoint(new Vector2(1, 0));
-        var pm = new ParticleProcessMaterial
-        {
-            EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box, EmissionBoxExtents = new Vector3(20, 6, 20),
-            Direction = vent.Normalized(), Spread = 18f, InitialVelocityMin = vent.Length() * (1 - ecart), InitialVelocityMax = vent.Length() * (1 + ecart), Gravity = Vector3.Zero,
-            ScaleMin = 0.5f, ScaleMax = 1.4f, AngleMin = 0, AngleMax = 360, TurbulenceEnabled = true, TurbulenceNoiseStrength = 0.6f, TurbulenceNoiseScale = 4f, TurbulenceInfluenceMin = 0.03f, TurbulenceInfluenceMax = 0.10f,
-            ScaleCurve = new CurveTexture { Curve = fondu },
-        };
-        var g = new GpuParticles3D { Amount = nombre, Lifetime = vie, Preprocess = vie, ProcessMaterial = pm, DrawPass1 = quad, LocalCoords = false, VisibilityAabb = new Aabb(-40, -20, -40, 80, 40, 80), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        AddChild(g);
-        return g;
+        var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/air.gdshader"), RenderPriority = 5 };
+        mat.SetShaderParameter("taille", taille); mat.SetShaderParameter("teinte", col); mat.SetShaderParameter("vent", vent);
+        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = new QuadMesh { Size = Vector2.One, Material = mat }, InstanceCount = nombre };
+        var r = new Random(nombre);
+        for (int i = 0; i < nombre; i++) { mm.SetInstanceTransform(i, Transform3D.Identity); mm.SetInstanceCustomData(i, new Color((float)r.NextDouble(), (float)r.NextDouble(), (float)r.NextDouble(), (float)r.NextDouble())); }
+        var n = new MultiMeshInstance3D { Multimesh = mm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(-4000, -4000, -4000, 8000, 8000, 8000) };
+        AddChild(n);
+        _airs.Add((n, mat, part));
     }
 
     /// <summary>Nappes de brume basses, plus denses sur le marais, au pied du bosquet et au large.</summary>

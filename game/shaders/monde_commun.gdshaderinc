@@ -40,6 +40,49 @@ global uniform vec3 astre;
 global uniform vec3 brume_air;
 global uniform float couvert;
 
+// Planète : chemin parcouru dans le plan (m), rayon (0 = monde plat), lunes (direction, cosinus du rayon apparent).
+global uniform vec2 defile;
+global uniform float rayon_planete;
+global uniform vec4 lune_a;
+global uniform vec4 lune_b;
+
+float hash31(vec3 p) {
+	p = fract(p * 0.1031);
+	p += dot(p, p.zyx + 31.32);
+	return fract((p.x + p.y) * p.z);
+}
+
+float bruit3(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash31(i), hash31(i + vec3(1, 0, 0)), f.x), mix(hash31(i + vec3(0, 1, 0)), hash31(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(hash31(i + vec3(0, 0, 1)), hash31(i + vec3(1, 0, 1)), f.x), mix(hash31(i + vec3(0, 1, 1)), hash31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+
+// Altitude d'un point de la scène au-dessus du niveau de l'eau.
+float altitude(vec3 p) {
+	if (rayon_planete < 1.0) return p.y;
+	return length(p + vec3(0.0, rayon_planete, 0.0)) - rayon_planete;
+}
+
+// Lune pâle dans le ciel de jour : croissant éclairé par le soleil, mers sombres.
+vec3 lune(vec3 col, vec3 d, vec4 l) {
+	if (l.w > 1.0) return col;
+	float c = dot(d, l.xyz);
+	if (c < l.w) return col;
+	vec3 u = normalize(cross(l.xyz, vec3(0.13, 0.99, 0.07)));
+	vec3 v = cross(u, l.xyz);
+	float r = sqrt(max(1.0 - l.w * l.w, 1e-6));
+	vec2 q = vec2(dot(d, u), dot(d, v)) / r;
+	float z = sqrt(max(1.0 - dot(q, q), 0.0));
+	vec3 n = normalize(u * q.x + v * q.y - l.xyz * z);
+	float jour = smoothstep(-0.08, 0.45, dot(n, DIR_SOLEIL));
+	float mers = 0.72 + 0.28 * smoothstep(0.42, 0.58, fbm2(q * 2.6 + l.xz * 40.0, 3));
+	float bord = smoothstep(0.0, 0.05, 1.0 - length(q));
+	return mix(col, mix(nuage_clair, vec3(0.92), 0.4) * mers, jour * bord * 0.62);
+}
+
 // Ciel peint : dégradé, nuages à bords francs quand il est dégagé, plafond lourd et trouée pâle quand il est couvert.
 vec3 ciel(vec3 d, int octaves) {
 	float y = max(d.y, 0.0);
@@ -54,6 +97,7 @@ vec3 ciel(vec3 d, int octaves) {
 	float vers = max(dot(d, DIR_SOLEIL), 0.0);
 
 	vec3 col = mix(ciel_bas, ciel_haut, smoothstep(0.0, 0.62, pow(y, 0.72)));
+	col = lune(lune(col, d, lune_b), d, lune_a);
 	float seuil = mix(0.66, 0.40, couvert);
 	float franc = smoothstep(seuil, seuil + 0.055, n);
 	float mou = clamp(smoothstep(0.36, 0.66, n) * 0.92 + (detail - 0.5) * 0.42, 0.0, 1.0);

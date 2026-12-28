@@ -101,13 +101,14 @@ public partial class Survie : Node
         for (int i = _repousse.Count - 1; i >= 0; i--)
         {
             var (r, t) = _repousse[i];
-            if (t - dt <= 0) { r.Noeud.Visible = true; _repousse.RemoveAt(i); }
+            if (!GodotObject.IsInstanceValid(r.Noeud)) _repousse.RemoveAt(i);
+            else if (t - dt <= 0) { r.Noeud.Visible = true; _repousse.RemoveAt(i); }
             else _repousse[i] = (r, t - dt);
         }
         if (Mort) return;
 
         var p = _j.GlobalPosition;
-        var zone = _m.Ile.ZoneAt(p.X, p.Z);
+        var zone = _m.Sol.ZoneAt(p.X, p.Z);
         var pays = Biomes.De(zone);
         bool effort = _j.EnSprint && _j.VitesseSol > 1f;
         Faim -= dt * 100f / 480f * (effort ? 1.9f : 1f) * (pays?.Faim ?? 1f) / (1f + 0.07f * _resistance);
@@ -152,9 +153,9 @@ public partial class Survie : Node
         }
         string refus = null; Animal chasse = null;
         float allonge = 0.8f + _j.Longueur * 0.55f, mieux = 99f;
-        foreach (var r in _m.Decor.Ressources)
+        foreach (var r in _m.Sol.Ressources)
         {
-            if (!r.Noeud.Visible) continue;
+            if (!r.Present) continue;
             float d = new Vector2(r.Position.X - p.X, r.Position.Z - p.Z).Length();
             if (d > allonge + (r.Aliment == "fruit" ? 0.5f : 0f) || d >= mieux) continue;
             if (!_regime.Contains(r.Aliment)) { refus ??= "Ta bouche ne peut pas manger ça"; continue; }
@@ -180,8 +181,8 @@ public partial class Survie : Node
         bool boire = false, sale = false;
         var av = new Vector3(Mathf.Sin(_j.Cap), 0, Mathf.Cos(_j.Cap)) * (_j.Longueur * 0.55f + 0.3f);
         foreach (var q in new[] { p, p + av })
-            if (_m.Ile.HeightAt(q.X, q.Z) < -0.05f) { if (_m.Ile.EauDouce(q.X, q.Z)) boire = true; else sale = true; }
-        bool herbe = Biomes.De(zone)?.Broute == true && _m.Ile.HeightAt(p.X, p.Z) > 0.2f && !_j.Nage;
+            if (_m.Sol.HeightAt(q.X, q.Z) < _m.Sol.Eau(q.X, q.Z) - 0.05f) { if (_m.Sol.EauDouce(q.X, q.Z)) boire = true; else sale = true; }
+        bool herbe = Biomes.De(zone)?.Broute == true && _m.Sol.HeightAt(p.X, p.Z) > 0.2f && !_j.Nage;
 
         if (_genre is Genre.Fixe or Genre.Bete) Invite = $"E   manger {Nom(_fixe?.Aliment ?? _bete.Aliment)}";
         else if (chasse != null) Invite = $"Clic gauche   attaquer {Nom(chasse.Aliment)}";
@@ -206,7 +207,7 @@ public partial class Survie : Node
         }
         if (front && _priseFixe == null && _priseBete == null)
         {
-            if (_genre == Genre.Fixe && _fixe.Noeud.Visible) { _priseFixe = _fixe; _tPrise = 0; }
+            if (_genre == Genre.Fixe && _fixe.Present) { _priseFixe = _fixe; _tPrise = 0; }
             // La proie tenue est d'abord posée, puis mangée.
             else if (_genre == Genre.Bete && _bete.Carcasse > 0) { Repose(); _priseBete = _bete; _tPrise = 0; }
         }
@@ -215,7 +216,7 @@ public partial class Survie : Node
         // Boire et brouter : tant que la touche est tenue, une fois la bouche en bas.
         if (!Agit || _j.VitesseSol > 0.6f || _genre == Genre.Fixe || _genre == Genre.Bete) return;
         bool boit = _genre == Genre.Eau, broute = _genre == Genre.Herbe;
-        w?.Reach(w.GrazePoint(boit ? Ile.NiveauEau : null), boit ? MouthUse.Boire : broute ? MouthUse.Brouter : MouthUse.Flairer);
+        w?.Reach(w.GrazePoint(boit ? _m.Sol.Eau(_j.GlobalPosition.X, _j.GlobalPosition.Z) : null), boit ? MouthUse.Boire : broute ? MouthUse.Brouter : MouthUse.Flairer);
         if (w is { MouthThere: false }) return;
         if (boit) Soif = Mathf.Min(SoifMax, Soif + 24f * dt);
         if (broute) Faim = Mathf.Min(FaimMax, Faim + 6f * dt);
@@ -224,10 +225,11 @@ public partial class Survie : Node
     /// <summary>La bête se tourne vers sa nourriture, y porte la bouche, la prend et la mâche.</summary>
     void Saisit(float dt, ProceduralWalker w)
     {
-        var at = _priseFixe?.Position ?? _priseBete.Pos;
         _tPrise += dt;
-        bool perdue = _priseFixe != null ? !_priseFixe.Noeud.Visible : _priseBete.Carcasse <= 0;
-        if (perdue || _j.Nage && _priseFixe != null || new Vector2(at.X - _j.GlobalPosition.X, at.Z - _j.GlobalPosition.Z).Length() > 1.8f + _j.Longueur) { Lache(); return; }
+        bool perdue = _priseFixe != null ? !_priseFixe.Present : _priseBete.Carcasse <= 0;
+        if (perdue) { Lache(); return; }
+        var at = _priseFixe?.Position ?? _priseBete.Pos;
+        if (_j.Nage && _priseFixe != null || new Vector2(at.X - _j.GlobalPosition.X, at.Z - _j.GlobalPosition.Z).Length() > 1.8f + _j.Longueur) { Lache(); return; }
         _j.Vise = at; _j.Retenu = true;
         w?.Reach(at, MouthUse.Saisir);
         if (w is { MouthThere: false } && _tPrise < 1.3f) return;

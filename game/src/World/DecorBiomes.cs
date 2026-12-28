@@ -146,7 +146,7 @@ public partial class Decor
                 var f = new MeshInstance3D { Mesh = fruit, VisibilityRangeEnd = 110f };
                 AddChild(f);
                 f.Position = g + Vector3.Down * 0.40f; f.Rotation = new Vector3(0, R(0, Mathf.Tau), 0); f.Scale = Vector3.One * R(0.95f, 1.3f);
-                Ressources.Add(new PointRessource { Aliment = "fruit", Position = f.Position, Noeud = f });
+                _ile.Ressources.Add(new PointRessource { Aliment = "fruit", Noeud = f });
                 pose++;
             }
         }
@@ -192,7 +192,7 @@ public partial class Decor
             if (grappe > 0) p *= Bruit.Lisse(0.5f - grappe * 0.5f, 0.5f + grappe * 0.35f, Bruit.Perlin(x / 9f, z / 9f, graine + 400) * 0.5f + 0.5f);
             if (A(0, 1) > p || !Libre(x, z, 0.25f) || (h > 0 && (_ile.Sentier(x, z) < 1.9f || _ile.NormalAt(x, z).Y < 0.74f))) continue;
             float e = A(emin, emax);
-            lots[rng.Next(m.Length)].Add(new Transform3D(new Basis(Vector3.Up, A(0, Mathf.Tau)).Scaled(Vector3.One * e), new Vector3(x, float.IsNaN(niveau) ? h - 0.03f : niveau, z)), teinte?.Invoke(rng) ?? Colors.White);
+            lots[rng.Next(m.Length)].Add(new Transform3D(new Basis(Vector3.Up, A(0, Mathf.Tau)).Scaled(Vector3.One * e), new Vector3(x, float.IsNaN(niveau) ? h - 0.03f : niveau, z)), teinte == null ? Colors.White : teinte(rng) with { A = Bruit.Alea(essai, graine, 12) });
             k++;
         }
         for (int i = 0; i < m.Length; i++) Lot(m[i], lots[i], portee, ombre);

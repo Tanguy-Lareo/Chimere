@@ -47,14 +47,14 @@ public partial class Joueur : CharacterBody3D
     bool _grimpe;
     float _rayon, _cap, _capAffiche, _tourMax, _vitesse, _enAir, _grimpeTemps, _cale;
     Vector3 _posAvant, _posApres;
-    Ile _ile;
+    Terrain _ile;
     Node3D _visuel;
     const float Gravite = 17f;
 
     public Vector3 PositionAffichee => _visuel?.GlobalPosition ?? GlobalPosition;
     public float Cap => _cap;
 
-    public void Prepare(CreatureBlueprint bp, Ile ile)
+    public void Prepare(CreatureBlueprint bp, Terrain ile)
     {
         Name = "Joueur";
         _ile = ile;
@@ -113,6 +113,16 @@ public partial class Joueur : CharacterBody3D
         return r.Count > 0 ? Mathf.Max(h, r["position"].AsVector3().Y) : h;
     }
 
+    /// <summary>La planète a roulé sous la bête : tout ce qui est mémorisé dans la scène suit le même mouvement.</summary>
+    public void Rebase(Transform3D t)
+    {
+        GlobalPosition = t * GlobalPosition; Velocity = t.Basis * Velocity;
+        _posAvant = t * _posAvant; _posApres = t * _posApres;
+        if (Vise is { } v) Vise = t * v;
+        _visuel.GlobalPosition = t * _visuel.GlobalPosition;
+        Bete?.Walker.Rebase(t);
+    }
+
     public override void _PhysicsProcess(double delta)
     {
         if (_ile == null) return;
@@ -121,7 +131,7 @@ public partial class Joueur : CharacterBody3D
         var pos = GlobalPosition;
         var vel = Velocity;
         float sol = _ile.HeightAt(pos.X, pos.Z);
-        ProfondeurEau = Mathf.Max(0, Ile.NiveauEau - sol);
+        ProfondeurEau = Mathf.Max(0, _ile.Eau(pos.X, pos.Z) - sol);
         float seuil = HauteurCorps * (Nage ? 0.52f : 0.62f);
         bool dansEau = ProfondeurEau > seuil && pos.Y < -HauteurCorps * 0.4f;
         if (dansEau != Nage) Nage = dansEau;
@@ -184,7 +194,7 @@ public partial class Joueur : CharacterBody3D
         vel.X = avant.X * _vitesse; vel.Z = avant.Z * _vitesse;
         // Courant au large.
         float r = new Vector2(pos.X, pos.Z).Length();
-        if (r > 355f)
+        if (r > 355f && _ile is Ile)
         {
             var retour = -new Vector3(pos.X, 0, pos.Z) / r * (r - 355f) * 0.25f;
             vel += new Vector3(retour.X, 0, retour.Z);

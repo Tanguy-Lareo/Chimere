@@ -11,7 +11,7 @@ public enum Zone { Prairie, Marais, Desert, Bosquet, Jungle, Savane, Neige, Lago
 /// Île procédurale : carte de hauteur (bruit + masque insulaire + biomes), maillage facetté à grille
 /// irrégulière, collision. Le niveau de l'eau (mer et marais) est y = 0. Nord = -Z, est = +X.
 /// </summary>
-public partial class Ile : Node3D
+public partial class Ile : Terrain
 {
     public const float NiveauEau = 0f;
     public const int Cellules = 288;
@@ -25,6 +25,7 @@ public partial class Ile : Node3D
     public static readonly Vector2 CentreMarais = Biomes.Tous[(int)Zone.Marais].Centre, CentreDesert = Biomes.Tous[(int)Zone.Desert].Centre,
         CentreBosquet = Biomes.Tous[(int)Zone.Bosquet].Centre, CentreNeige = Biomes.Tous[(int)Zone.Neige].Centre;
     public static readonly Vector2 Depart = new(4, 12);
+    public override Vector3 PointDepart => new(Depart.X, 0, Depart.Y);
 
     readonly int _graine;
     readonly Vector3[,] _p = new Vector3[Cellules + 1, Cellules + 1];
@@ -35,7 +36,7 @@ public partial class Ile : Node3D
     // ---------- Fonctions continues ----------
 
     /// <summary>Poids des biomes (somme = 1), frontières déformées par du bruit. w : Biomes.Nb cases.</summary>
-    public void Poids(float x, float z, Span<float> w)
+    public override void Poids(float x, float z, Span<float> w)
     {
         float wx = x + 26f * Bruit.Fbm(x / 62f, z / 62f, 2, _graine + 5), wz = z + 26f * Bruit.Fbm(x / 62f, z / 62f, 2, _graine + 9);
         float s = w[0] = 1f;
@@ -51,7 +52,7 @@ public partial class Ile : Node3D
     }
 
     /// <summary>Submersion par la mer : 0 à l'intérieur des terres, 1 au large.</summary>
-    public float Mer(float x, float z)
+    public override float Mer(float x, float z)
     {
         float r = Mathf.Sqrt(x * x + z * z);
         if (r < 190f) return 0;
@@ -61,7 +62,7 @@ public partial class Ile : Node3D
         return Bruit.Lisse(bord - large, bord + large * 0.45f, r);
     }
 
-    public Zone ZoneAt(float x, float z)
+    public override Zone ZoneAt(float x, float z)
     {
         if (Mer(x, z) > 0.3f && HeightAt(x, z) < -0.5f) return Zone.Mer;
         Span<float> w = stackalloc float[Biomes.Nb];
@@ -225,7 +226,7 @@ public partial class Ile : Node3D
     // ---------- Requêtes ----------
 
     /// <summary>Hauteur exacte du maillage (mêmes triangles que l'affichage et la collision).</summary>
-    public float HeightAt(float x, float z)
+    public override float HeightAt(float x, float z)
     {
         int ci = Mathf.FloorToInt((x + Demi) / Pas), cj = Mathf.FloorToInt((z + Demi) / Pas);
         if (ci < 1 || cj < 1 || ci >= Cellules - 1 || cj >= Cellules - 1) return -11f;
@@ -252,13 +253,7 @@ public partial class Ile : Node3D
         return false;
     }
 
-    public Vector3 NormalAt(float x, float z, float e = 0.9f) =>
-        new Vector3(HeightAt(x - e, z) - HeightAt(x + e, z), 2 * e, HeightAt(x, z - e) - HeightAt(x, z + e)).Normalized();
-
-    /// <summary>Eau douce (buvable) : marais, ruisseau et mares ; ni la mer, ni le lagon.</summary>
-    public bool EauDouce(float x, float z) => HeightAt(x, z) < -0.05f && !Salee(x, z);
-
-    public bool Salee(float x, float z)
+    public override bool Salee(float x, float z)
     {
         if (Mer(x, z) > 0.02f) return true;
         Span<float> w = stackalloc float[Biomes.Nb];

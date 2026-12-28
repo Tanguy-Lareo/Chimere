@@ -5,11 +5,12 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 
 uniform sampler2D profondeur : hint_depth_texture, repeat_disable, filter_nearest;
 uniform float opacite = 0.34;
+instance uniform float graine_nappe = -1.0;
 varying flat float graine;
 
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
-	graine = hash21(o.xz) * 57.0;
+	graine = graine_nappe < 0.0 ? hash21(o.xz) * 57.0 : graine_nappe;
 	vec3 v = INV_VIEW_MATRIX[3].xyz - o;
 	vec2 f = normalize(v.xz + 1e-4);
 	vec2 taille = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));

@@ -255,5 +255,7 @@ public class CreatureBlueprint
 /// <summary>Créature en cours, partagée entre le builder et le monde.</summary>
 public static class Session
 {
+    /// <summary>Planète choisie dans le générateur ; nulle : l'île de test.</summary>
+    public static World.ParamPlanete Planete;
     public static CreatureBlueprint Current;
 }

@@ -9,8 +9,8 @@ uniform float contre_jour = 0.30;
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	float haut = max(VERTEX.y - o.y, 0.0);
-	float rafale = bruit2(o.xz * 0.05 + TIME * 0.35) - 0.4;
-	float fremi = sin(TIME * 1.7 + VERTEX.x * 0.9 + VERTEX.z * 1.1 + VERTEX.y * 0.7);
+	float rafale = bruit2((o.xz + defile) * 0.05 + TIME * 0.35) - 0.4;
+	float fremi = sin(TIME * 1.7 + (VERTEX.x + defile.x) * 0.9 + (VERTEX.z + defile.y) * 1.1 + VERTEX.y * 0.7);
 	VERTEX.xz += vec2(0.85, 0.5) * (rafale + fremi * 0.22) * vent * min(haut, 7.0) * 0.35;
 	VERTEX.y += fremi * vent * 0.12 * min(haut, 3.0);
 }

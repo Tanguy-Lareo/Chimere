@@ -64,3 +64,19 @@ couvert={
 "type": "float",
 "value": 1.0
 }
+defile={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+rayon_planete={
+"type": "float",
+"value": 0.0
+}
+lune_a={
+"type": "vec4",
+"value": Vector4(0, -1, 0, 2)
+}
+lune_b={
+"type": "vec4",
+"value": Vector4(0, -1, 0, 2)
+}

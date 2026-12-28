@@ -1,0 +1,49 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace Chimere.World;
+
+/// <summary>
+/// Sol sur lequel se déroule le jeu, vu dans le repère de la scène : Y vers le haut, X et Z dans le plan du sol.
+/// Deux mondes : l'île de test (<see cref="Ile"/>, fixe) et la planète (<see cref="Globe"/>, qui roule sous la bête).
+/// </summary>
+public abstract partial class Terrain : Node3D
+{
+    public abstract float HeightAt(float x, float z);
+    public abstract Zone ZoneAt(float x, float z);
+    /// <summary>Poids des biomes (somme = 1).</summary>
+    public abstract void Poids(float x, float z, Span<float> w);
+    /// <summary>Submersion par la mer : 0 à terre, 1 au large.</summary>
+    public abstract float Mer(float x, float z);
+    public abstract bool Salee(float x, float z);
+    public abstract Vector3 PointDepart { get; }
+    public virtual float CapDepart => Mathf.Pi * 0.92f;
+    /// <summary>Altitude de la surface de l'eau à la verticale d'un point.</summary>
+    public virtual float Eau(float x, float z) => 0f;
+    public virtual Climat ClimatDe(int zone) => Biomes.Tous[zone].Climat;
+
+    public Vector3 NormalAt(float x, float z, float e = 0.9f) =>
+        new Vector3(HeightAt(x - e, z) - HeightAt(x + e, z), 2 * e, HeightAt(x, z - e) - HeightAt(x, z + e)).Normalized();
+    /// <summary>Hauteur du sol au-dessus de l'eau.</summary>
+    public float Emerge(float x, float z) => HeightAt(x, z) - Eau(x, z);
+    /// <summary>Eau douce, buvable.</summary>
+    public bool EauDouce(float x, float z) => Emerge(x, z) < -0.05f && !Salee(x, z);
+
+    /// <summary>Aliments fixes à portée de jeu.</summary>
+    public readonly List<PointRessource> Ressources = new();
+    /// <summary>Matières des herbes, qui s'écartent devant la bête.</summary>
+    public readonly List<ShaderMaterial> Herbes = new();
+    public ShaderMaterial MatEau;
+}
+
+/// <summary>Un objet comestible posé par le décor (fruit, plante coriace).</summary>
+public class PointRessource
+{
+    public string Aliment;
+    public Node3D Noeud;
+    /// <summary>Hauteur de la prise au-dessus de l'origine de l'objet.</summary>
+    public float Leve;
+    public Vector3 Position => Noeud.GlobalPosition + Vector3.Up * Leve;
+    public bool Present => GodotObject.IsInstanceValid(Noeud) && Noeud.IsInsideTree() && Noeud.Visible;
+}

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 
@@ -42,10 +43,10 @@ public class Captures
         if (!Voulue(nom)) return;
         _m.Joueur.Voulu = Vector3.Zero;
         _m.Joueur.Place(new Vector3(x, 0, z), cap);
-        _m.Cam.Cadre(_m.Joueur, _m.Ile);
+        _m.Cam.Cadre(_m.Joueur, _m.Sol);
         _m.Cam.Suit = true; _m.Cam.Lacet = lacet; _m.Cam.Tangage = tangage;
         if (dist > 0) _m.Cam.Distance = dist;
-        _m.Ambiance.Suit(_m.Ile, _m.Joueur.GlobalPosition, 0, true);
+        _m.Ambiance.Suit(_m.Sol, _m.Joueur.GlobalPosition, 0, true);
         await Images(_images);
         Enregistre(nom);
     }
@@ -54,10 +55,10 @@ public class Captures
     {
         if (!Voulue(nom)) return;
         _m.Joueur.Place(new Vector3(x, 0, z), Mathf.Atan2(dir.X, dir.Z));
-        _m.Cam.Cadre(_m.Joueur, _m.Ile);
+        _m.Cam.Cadre(_m.Joueur, _m.Sol);
         _m.Cam.Suit = true; _m.Cam.Lacet = lacet; _m.Cam.Tangage = tangage;
         _m.Joueur.Sprint = sprint; _m.Joueur.Voulu = dir.Normalized();
-        _m.Ambiance.Suit(_m.Ile, _m.Joueur.GlobalPosition, 0, true);
+        _m.Ambiance.Suit(_m.Sol, _m.Joueur.GlobalPosition, 0, true);
         await Images(images);
         Enregistre(nom);
         _m.Joueur.Voulu = Vector3.Zero;
@@ -77,7 +78,7 @@ public class Captures
         DirAccess.MakeDirRecursiveAbsolute(_dossier);
         _m.Hud.NoirImmediat(false);
         await Images(4);
-        var i = _m.Ile;
+        if (_m.Globe != null) { await Planete(); _m.GetTree().Quit(); return; }
         await Pose("depart", 4, 12, 2.4f, 0.1f, 0.10f);
         await Marche("marche", 0, 30, new Vector3(0.6f, 0, -1), true, -0.9f, 0.10f, 60);
         await Pose("marais", -44, -10, -1.9f, 0.9f, 0.10f);
@@ -95,9 +96,65 @@ public class Captures
         if (Voulue("mort")) { _m.Hud.MontreMort("Noyée, à bout de forces."); await Images(3); Enregistre("mort"); _m.Hud.CacheMort(); }
         _m.Hud.Visible = Voulue("hud");
         // Vues aériennes : brume allégée, sinon on ne voit rien (jamais le cas en jeu).
-        _m.Ambiance.Suit(_m.Ile, new Vector3(Ile.Depart.X, 0, Ile.Depart.Y), 0, true); _m.Ambiance.BrumeLibre = true; _m.Ambiance.Env.FogDensity = 0.0005f;
+        _m.Ambiance.Suit(_m.Sol, new Vector3(Ile.Depart.X, 0, Ile.Depart.Y), 0, true); _m.Ambiance.BrumeLibre = true; _m.Ambiance.Env.FogDensity = 0.0005f;
         await Libre("ensemble", new Vector3(60, 190, 430), new Vector3(0, 0, 20), 60);
         await Libre("dessus", new Vector3(0, 640, 40), new Vector3(0, 0, 0), 60);
         _m.GetTree().Quit();
+    }
+
+    /// <summary>Un bon endroit pour montrer un biome : au cœur d'une région, sur un sol dégagé.</summary>
+    static Vector3 Endroit(Planete p, Zone z, int rang = 0)
+    {
+        var q = p.Regions.Where(r => r.Zone == z).OrderBy(r => r.Mer).ThenBy(r => r.Dir.DistanceTo(p.Depart)).ElementAt(rang);
+        var b = World.Planete.Base(q.Dir); var mieux = q.Dir; float note = 1e9f; bool eau = z is Zone.Lagon;
+        for (int i = 0; i < 260; i++)
+        {
+            float a = i * 2.4f, l = 9f * Mathf.Sqrt(i) / p.Rayon; var d = (q.Dir + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * l).Normalized();
+            if (p.ZoneAt(d) != z) continue;
+            float h = p.Altitude(d), n = eau ? Mathf.Abs(h + 0.9f) : (h < 0.6f ? 5 : 0) + (1 - p.Aplomb(d)) * 20 + Mathf.Max(0, h - 14) * 0.2f + p.Sentier(d) * 0.05f;
+            if (n + l * 4 < note) { note = n + l * 4; mieux = d; }
+        }
+        return mieux;
+    }
+
+    async Task Sur(string nom, Vector3 dir, float lacet, float tangage, float dist = 7f, float cap = 2.4f, Vector3? vers = null, int images = 0)
+    {
+        if (!Voulue(nom)) return;
+        var g = _m.Globe; _m.Joueur.Voulu = Vector3.Zero;
+        g.Rejoint(dir, vers); _m.Joueur.Place(Vector3.Zero, cap);
+        _m.Cam.Cadre(_m.Joueur, g); _m.Cam.Suit = true; _m.Cam.Lacet = lacet; _m.Cam.Tangage = tangage; _m.Cam.Distance = dist;
+        _m.Ambiance.Suit(g, Vector3.Zero, 0, true);
+        await Images(images > 0 ? images : _images);
+        Enregistre(nom);
+    }
+
+    async Task Planete()
+    {
+        var g = _m.Globe; var p = g.P;
+        await Sur("depart", p.Depart, 0.1f, 0.10f, 5.5f);
+        foreach (var (nom, z, lacet) in new[] { ("prairie", Zone.Prairie, 0.4f), ("marais", Zone.Marais, 0.9f), ("desert", Zone.Desert, -0.9f), ("bosquet", Zone.Bosquet, 0.2f), ("jungle", Zone.Jungle, -0.6f), ("savane", Zone.Savane, 0.7f), ("neige", Zone.Neige, -0.75f), ("lagon", Zone.Lagon, 0.5f), ("spores", Zone.Champignons, 0.8f) })
+            await Sur(nom, Endroit(p, z), lacet, 0.08f);
+        // Un lieu de chaque genre, vu de loin puis de près.
+        foreach (var l in p.Lieux.GroupBy(l => l.Genre).Select(x => x.First()))
+        {
+            var b = World.Planete.Base(l.Dir);
+            foreach (var (suf, recul) in new[] { ("", 2.6f), ("-loin", 7f) })
+            {
+                var d = (l.Dir + b.Z * (l.Emprise * recul + 4f) / p.Rayon).Normalized();
+                await Sur("lieu-" + l.Genre.ToString().ToLowerInvariant() + suf, d, 0f, 0.05f, 7f, Mathf.Pi, l.Dir);
+            }
+        }
+        if (Voulue("marche"))
+        {
+            g.Rejoint(Endroit(p, Zone.Prairie)); _m.Joueur.Place(Vector3.Zero, Mathf.Pi); _m.Cam.Cadre(_m.Joueur, g); _m.Cam.Suit = true; _m.Cam.Lacet = -0.8f; _m.Cam.Tangage = 0.1f;
+            _m.Joueur.Voulu = Vector3.Forward; _m.Joueur.Sprint = true; await Images(75); Enregistre("marche"); _m.Joueur.Voulu = Vector3.Zero;
+        }
+        _m.Hud.Visible = false; _m.Ambiance.BrumeLibre = true;
+        if (Voulue("haut") || Voulue("orbite"))
+        {
+            g.Rejoint(p.Depart); _m.Ambiance.Suit(g, Vector3.Zero, 0, true); _m.Ambiance.Env.FogDensity = 0.0006f;
+            await Libre("haut", new Vector3(0, 130, 230), new Vector3(0, -10, -40), 62);
+            await Libre("orbite", new Vector3(0, 520, 700), new Vector3(0, -350, 0), 62);
+        }
     }
 }
