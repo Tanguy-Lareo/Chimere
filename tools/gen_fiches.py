@@ -148,7 +148,7 @@ P["dragon"] = {
     "pied_avant": (1.5, {"resistance": 0.5}, ["grimpe"], {}),
     "pied_arriere": (1.5, {"vitesse": 1}, [], {}),
     "queue": (16, {"resistance": 1.5, "nage": 1}, [], {}),
-    "dos": (14, {"saut": 4, "endurance": 1}, [], {}),
+    "dos": (14, {"saut": 4, "endurance": 1}, ["vole"], {"voilure": 330}),
 }
 
 # Cerf : grand coureur des bois, bond puissant, cou haut ; peu armé hors de ses bois, et craintif.
@@ -220,7 +220,7 @@ def psa(items):
     return "PackedStringArray(" + ", ".join(f'"{i}"' for i in items) + ")"
 
 
-def fiche(path, pid, name, animal, t, glb, scale, weight, stats, caps=(), diet=(), posture=0, category="", siege=None):
+def fiche(path, pid, name, animal, t, glb, scale, weight, stats, caps=(), diet=(), posture=0, category="", siege=None, voilure=0):
     """Écrit une fiche .tres ; glb : chemin res:// du modèle, ou None."""
     lines = [f'[gd_resource type="Resource" script_class="PartDef" load_steps={3 if glb else 2} format=3]\n',
              '[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]']
@@ -237,6 +237,8 @@ def fiche(path, pid, name, animal, t, glb, scale, weight, stats, caps=(), diet=(
         lines.append(f'Category = "{category}"')
     if siege:
         lines.append("Siege = Vector3(%s)" % ", ".join(str(v) for v in siege))
+    if voilure:
+        lines.append(f"Voilure = {float(voilure)}")     # kg soulevés en vol
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 
@@ -256,7 +258,7 @@ def main():
             category, name = NAMES.get((animal, t), ("oreille" if t == "oreilles" else "", f"{TYPE_LABEL.get(t, t)} de {ANIMAL_LABEL[animal]}"))
             fiche(os.path.join(ROOT, animal, pid + ".tres"), pid, "Aucune queue" if empty else name, animal, TYPE_OF.get(t, t),
                   f"res://parts/{animal}/{model}.glb" if has_model else None, SCALE.get(t, (0.7, 1.4)), weight, stats, caps,
-                  extra.get("diet", []), extra.get("posture", 0), category, extra.get("siege"))
+                  extra.get("diet", []), extra.get("posture", 0), category, extra.get("siege"), extra.get("voilure", 0))
             n += 1
     for pid, (t, name, weight, stats, category) in ORNEMENTS.items():
         fiche(os.path.join(ROOT, "ornements", pid + ".tres"), pid, name, "", t, f"res://parts/ornements/{pid}.glb", SCALE[t], weight, stats,

@@ -29,11 +29,12 @@ public class EssaisPlanete
 
         bool vie = OS.GetCmdlineUserArgs().Contains("--vie");
         if (vie) await Vie(); else { if (_m.Sauvages != null) _m.Sauvages.Actives = false; 
-            // Un volet à la fois pour qui est pressé : --volet=sols|dangers|balade|faune.
+            // Un volet à la fois pour qui est pressé : --volet=sols|dangers|balade|vol|faune.
             string volet = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--volet="))?[8..]; bool V(string n) => volet == null || volet == n;
             if (V("sols")) { await Sols(); await Aretes(); }
             if (V("dangers")) await Dangers();
             if (V("balade")) await Balade(duree);
+            if (V("vol")) await Vol();
             if (V("faune")) { await Faune(); await Carte(); }
         }
         GD.Print($"[essai] planète {p.Param.Nom} terminée, {_echecs} échec(s)");
@@ -166,6 +167,26 @@ public class EssaisPlanete
         Controle("chargement", vides < 6 && mem < 400_000_000 && noeuds < 6000, $"{parcMax} parcelles au plus, retards {vides}, mémoire {mem / 1e6:+0;-0} Mo, nœuds {noeuds:+0;-0}, pire image {pireImage:0} ms");
         // Relu depuis le disque, le carnet a gardé les trouvailles.
         Controle("carnet gardé", new Carnet(p.Param).Lieux.SetEquals(x.Carnet.Lieux), $"{x.Carnet.Lieux.Count} lieu(x), {x.Carnet.Regions.Count} région(s)");
+    }
+
+    /// <summary>S'envoler, monter, planer, piquer, se poser ; et rester à terre quand on n'a pas d'ailes.</summary>
+    async Task Vol()
+    {
+        var g = _m.Globe; var p = g.P; var j = _m.Joueur; g.Rejoint(p.Depart); j.Place(Vector3.Zero, Mathf.Pi); await Images(10);
+        async Task Saute() { j.SautDemande = true; await Images(14); j.SautDemande = true; await Images(3); }
+        if (j.Aisance < 0.5f) { await Saute(); Controle("sans ailes, pas de vol", !j.EnVol, $"aisance {j.Aisance:0.00}"); await Images(90); return; }
+        await Saute(); bool parti = j.EnVol; j.ToucheSaut = true; j.Voulu = Vector3.Forward; await Images(300); float haut = j.Altitude, v = j.VitesseSol;
+        Controle("envol", parti && (j.Aisance >= 1f ? haut > 12f : haut < 6f), $"aisance {j.Aisance:0.00}, {haut:0.0} m après 5 s, {v:0.0} m/s");
+        j.ToucheSaut = false; float y0 = j.GlobalPosition.Y; var d0 = g.Ici(j.GlobalPosition); await Images(180); float chute = y0 - j.GlobalPosition.Y, loin = g.Ici(j.GlobalPosition).DistanceTo(d0) * p.Rayon;
+        Controle("plané", j.EnVol && chute is > 1f and < 9f && loin > chute * 4f, $"{loin:0} m parcourus pour {chute:0.0} m perdus");
+        y0 = j.GlobalPosition.Y; j.Voulu = Vector3.Forward.Rotated(Vector3.Up, 2f); float cap0 = j.Cap; await Images(60); float vire = Mathf.Abs(Mathf.AngleDifference(cap0, j.Cap));
+        Controle("virage", vire > 0.5f, $"{Mathf.RadToDeg(vire):0}° en une seconde"); j.Voulu = Vector3.Forward;
+        j.ToucheSaut = true; await Images(240); j.ToucheSaut = false; y0 = j.GlobalPosition.Y; j.Pique = true; await Images(75); j.Pique = false; float pique = y0 - j.GlobalPosition.Y;
+        Controle("piqué", pique > 4f, $"{pique:0.0} m en 1,25 s, {j.VitesseSol:0.0} m/s");
+        // Lâcher les commandes : elle descend et se pose seule, sans choc ni passage sous le sol.
+        j.Voulu = Vector3.Zero; int n = 0; float pire = 0; while (j.EnVol && n < 3000) { await Images(5); n += 5; if (j.Altitude < 1.5f) pire = Mathf.Min(pire, j.Velocity.Y); }
+        await Images(40); float ecart = j.GlobalPosition.Y - g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z);
+        Controle("atterrissage", !j.EnVol && pire > -2.6f && ecart > -0.4f && (ecart < 1.5f || j.Nage), $"posée en {n / 60f:0} s, à {-pire:0.0} m/s, {(j.Nage ? "à l'eau" : $"{ecart:0.0} m du sol")}");
     }
 
     /// <summary>« --vie » : la vie sauvage. Régimes, naissance, fuite, chasse, défense, combat, charogne, alliance, coût.</summary>

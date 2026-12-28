@@ -41,6 +41,13 @@ nouveaux modèles, ils paraissent « beaucoup plus fades ». Même méthode que 
 côte à côte. Artwork reçu, qui fait foi : `docs/concept-art/18-bestiaire-premiers-animaux.png` (les planches 01 à 08 ne comptent plus
 pour ces quatre animaux).
 
+Rappel du même jour : **toutes les pièces restent détachables et mélangeables**, nouveaux animaux compris (« un cerf à tête de
+bison », « le corps de dragon avec une tête de chimpanzé »), et **les jonctions doivent rester naturelles**. Contrôle : la galerie
+de mélanges (`scenes/Melanges.tscn`), à regarder après chaque nouvel animal.
+
+**Atelier de peinture** : peindre et texturer soi-même sa créature dans la partie création, au-delà d'une texture à cliquer. À
+réfléchir puis à prototyper dans le builder.
+
 L'ordre peut changer pour des raisons pratiques ; plusieurs chantiers avancent en parallèle.
 
 ## Biomes spéciaux

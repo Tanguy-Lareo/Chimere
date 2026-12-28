@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Chimere.Core;
@@ -13,6 +14,26 @@ public static class Exemples
         "dos_voute", "gueule_basse", "cyclope", "pattes_ecartees", "cornu", "herisse", "loup_garou", "poney_loup",
     };
 
+    /// <summary>Un mélange dit en une ligne : « cerf+tete:bison+pattes:lion ». « tete » emmène gueule, yeux, oreilles et cornes ;
+    /// « pattes » les quatre membres et leurs pieds ; sinon, un emplacement à la fois.</summary>
+    public static CreatureBlueprint Melange(string dit)
+    {
+        var mots = dit.Split('+'); var b = CreatureBlueprint.Pure(mots[0]); b.Name = dit;
+        foreach (var m in mots.Skip(1))
+        {
+            var (quoi, animal) = (m.Split(':')[0], m.Split(':')[1]); var q = CreatureBlueprint.Pure(animal);
+            string[] slots = quoi switch
+            {
+                "tete" => new[] { Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Oreilles }, "avant" => new[] { Slots.Avant, Slots.PiedAvant },
+                "arriere" => new[] { Slots.Arriere, Slots.PiedArriere }, "pattes" => new[] { Slots.Avant, Slots.PiedAvant, Slots.Arriere, Slots.PiedArriere }, _ => new[] { quoi },
+            };
+            bool Vise(string k) => slots.Contains(k) || slots.Contains(Slots.Oreilles) && Slots.Base(k) == Slots.Oreilles;
+            foreach (var k in b.Parts.Keys.Where(Vise).ToList()) b.Parts.Remove(k);
+            foreach (var (k, e) in q.Parts) if (Vise(k)) b.Parts[k] = e;
+        }
+        return b;
+    }
+
     public static CreatureBlueprint Get(string nom)
     {
         CreatureBlueprint b;
@@ -21,6 +42,7 @@ public static class Exemples
         // Ajoute un détail posé librement, sans remplacer ceux qui y sont.
         void Pose(string id, string on, float x, float y, float z, float scale) =>
             b.Parts[b.FreeKey(Slots.Natural(PartRegistry.Get(id).Type))] = new PartEntry { Id = id, Host = on, Pos = new Vector3(x, y, z), Scale = scale };
+        if (nom.Contains('+')) return Melange(nom);
         switch (nom)
         {
             case "crocodile_dresse":

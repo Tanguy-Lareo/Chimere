@@ -8,7 +8,9 @@ namespace Chimere.Core;
 public class CreatureStats
 {
     public Dictionary<string, float> Values = new();
-    public float Weight, Portance;
+    public float Weight, Portance, Voilure;
+    /// <summary>Aisance en vol : 1 et plus, la bête s'envole ; de 0,5 à 1, trop lourde, elle plane seulement.</summary>
+    public float Aisance => Weight > 0 ? Voilure / Weight : 0f;
     public HashSet<string> Capabilities = new();
     public HashSet<string> Diet = new();
     public Posture Posture;
@@ -42,6 +44,7 @@ public class CreatureStats
             float share = 1f;
             if (Slots.IsDetail(slot)) { rank.TryGetValue(Slots.Base(slot), out int n); rank[Slots.Base(slot)] = ++n; share = 1f / n; }
             s.Weight += def.Weight * sc * sc * sc * count;
+            s.Voilure += def.Voilure * sc * sc;
             foreach (var (k, v) in def.Stats)
             {
                 if (hanging && (k == StatKeys.Portance || k == StatKeys.Vitesse || k == StatKeys.Saut)) continue;

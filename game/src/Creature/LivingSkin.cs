@@ -314,7 +314,7 @@ public class LivingSkin
     }
 
     /// <summary>Sépare un volume en morceaux d'un seul tenant (une crinière est faite de mèches posées).</summary>
-    static List<int[]> Pieces(Vector3[] p)
+    internal static List<int[]> Pieces(Vector3[] p)
     {
         var id = new Dictionary<Vector3I, int>(); var up = new List<int>();
         int Find(int x) { while (up[x] != x) x = up[x] = up[up[x]]; return x; }
@@ -337,13 +337,14 @@ public class LivingSkin
     record Lue(string Key, Group G, Material Mat, SoftNormals.Matter Kind, bool Posee, Vector3[] P, Color[] C);
     /// <summary>Surface calculée, prête à être confiée au moteur.</summary>
     record Tissu((string key, bool hard) Cle, Material Mat, Vector3[] P, Vector3[] N, Color[] C, Vector2[] U, Vector2[] U2, int[] OB, float[] OW, float[] OP, float[] OF);
-    List<Lue> _lus; List<Tissu> _tissus;
+    List<Lue> _lus; List<Tissu> _tissus; readonly Dictionary<string, string> _animaux = new();
     Vector3 _hinge, _fore; bool _gueule;
 
     /// <summary>Premier temps, sur le fil du jeu : lit les maillages et les repères des pièces.</summary>
     void Lis()
     {
-        _lus = new();
+        _lus = new(); _animaux.Clear();
+        foreach (var (key, piece) in _c.Parts) _animaux[key] = PartRegistry.Get(piece.GetMeta("part_id", "").AsString())?.Animal ?? "";
         foreach (var (key, piece) in _c.Parts)
             foreach (var m in SeamFuser.OwnMeshes(piece).ToList())
             {
@@ -443,6 +444,7 @@ public class LivingSkin
             Plant(tufts, null, null, owners);
         }
         parts.AddRange(tufts);
+        if (weld != null) Robes.Mele(parts.Where(p => p.Kind is SoftNormals.Matter.Robe or SoftNormals.Matter.Poil).Select(p => new Robes.Pan(p.Key, _animaux.GetValueOrDefault(p.Key), p.Kind == SoftNormals.Matter.Poil, p.P, p.C, p.Vert)).ToList());
         Parallel.ForEach(parts, Compute);
         _tissus = parts.GroupBy(p => (p.Key, p.Hard)).Select(g => new Tissu(g.Key, g.First().Mat, g.SelectMany(p => p.P).ToArray(), g.SelectMany(p => p.N).ToArray(),
             g.SelectMany(p => p.C).ToArray(), g.SelectMany(p => p.U ?? new Vector2[p.P.Length]).ToArray(), g.SelectMany(p => p.U2 ?? new Vector2[p.P.Length]).ToArray(), g.SelectMany(p => p.OB).ToArray(), g.SelectMany(p => p.OW).ToArray(), g.SelectMany(p => p.OP).ToArray(), g.SelectMany(p => p.OF).ToArray())).ToList();

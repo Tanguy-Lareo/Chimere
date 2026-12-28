@@ -50,6 +50,9 @@ public partial class Sauvages : Node3D
     readonly Dictionary<int, Stack<(Creature c, AnimatableBody3D k)>> _reserve = new();
     Material _matNid;
     float R(float a, float b) => a + (float)_r.NextDouble() * (b - a);
+    /// <summary>Le joueur vole trop haut pour les bêtes à terre.</summary>
+    bool HorsPortee => _j.EnVol && _j.Altitude > 3.2f;
+
     static float Plat(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
 
     public void Peuple(Monde m)
@@ -270,7 +273,7 @@ public partial class Sauvages : Node3D
 
     void Reflechit(Sauvage s)
     {
-        var pj = _j.GlobalPosition; float dj = Plat(s.Pos, pj); bool joueur = _m.Survie?.Mort != true && !s.Allie; var e = s.E;
+        var pj = _j.GlobalPosition; float dj = Plat(s.Pos, pj); bool joueur = _m.Survie?.Mort != true && !s.Allie && !HorsPortee; var e = s.E;
         // Déjà engagée : on suit ou on lâche.
         if (s.Etat is Etat.Traque or Etat.Attaque)
         {
@@ -345,7 +348,7 @@ public partial class Sauvages : Node3D
 
     Vector3? Cible(Sauvage s)
     {
-        if (s.Joueur) return _m.Survie?.Mort == true ? null : _j.GlobalPosition;
+        if (s.Joueur) return _m.Survie?.Mort == true || HorsPortee ? null : _j.GlobalPosition;
         if (s.Bete != null) return s.Bete.Vivante ? s.Bete.Pos : null;
         if (s.Proie != null) return s.Proie.Absent <= 0 && s.Proie.Carcasse <= 0 ? s.Proie.Pos : null;
         return null;
@@ -492,7 +495,7 @@ public partial class Sauvages : Node3D
     void Porte(Sauvage s)
     {
         if (!s.Vivante) return;
-        if (s.Joueur) { if (Plat(s.Pos, _j.GlobalPosition) < Portee(s) + 0.7f) { _m.Survie?.Blesse(s.E.Degats * R(0.85f, 1.15f), s); if (_m.Survie?.Trait("Hérissée") == true) Blesse(s, s.E.Vie * 0.08f, null); } }
+        if (s.Joueur) { if (!HorsPortee && Plat(s.Pos, _j.GlobalPosition) < Portee(s) + 0.7f) { _m.Survie?.Blesse(s.E.Degats * R(0.85f, 1.15f), s); if (_m.Survie?.Trait("Hérissée") == true) Blesse(s, s.E.Vie * 0.08f, null); } }
         else if (s.Bete is { Vivante: true } b) { if (Plat(s.Pos, b.Pos) < Portee(s) + 0.8f) Blesse(b, s.E.Degats * R(0.9f, 1.2f), s); }
         else if (s.Proie is { Carcasse: <= 0, Absent: <= 0 } a && Plat(s.Pos, a.Pos) < Portee(s) + 0.9f)
         { var c = a.Pos - s.Pos; c.Y = 0; _m.Faune.Tue(a, c.Normalized()); _m.Faune.Mange(a); s.Faim = Mathf.Max(0, s.Faim - 0.45f); s.C.Walker.Chew(2.2f); Oublie(s); Passe(s, Etat.Repos, 3.5f); }
