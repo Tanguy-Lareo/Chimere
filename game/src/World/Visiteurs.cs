@@ -93,7 +93,7 @@ public partial class Visiteurs : Node
         if (Ou == Phase.Loin)
         {
             if (!_cueilli && _trace != null && _g.VersPlanete(_m.Joueur.GlobalPosition).DistanceTo(Cercle * (_g.P.Rayon + _g.P.Altitude(Cercle))) < 3.5f)
-            { _cueilli = true; _m.Aventure?.Recoit(8, "un résidu qui n'est pas d'ici"); if (_m.Aventure == null) _m.Hud.Note("L’herbe est couchée en cercle. Il y fait froid."); }
+            { _cueilli = true; _m.Aventure?.Contact(8, "un résidu qui n'est pas d'ici", 2, _r); if (_m.Aventure == null) _m.Hud.Note("L’herbe est couchée en cercle. Il y fait froid."); }
             Attente -= dt; if (Attente <= 0) Attente = Vient() ? 420f + 360f * (float)_r.NextDouble() : 20f;
             return;
         }
@@ -116,7 +116,7 @@ public partial class Visiteurs : Node
                 var axe = _g.VersScene(_dir * (_g.P.Rayon + _y0)); var pj = j.GlobalPosition; float d = new Vector2(pj.X - axe.X, pj.Z - axe.Z).Length();
                 // Le joueur entre dans la lumière : c'est lui qu'elle prend, goûte, et relâche.
                 if (!_porte && !Gouta && _t is > 1f and < 5f && d < RayonSol * 0.85f && !j.EnVol && !j.Nage && _m.Survie?.Mort != true) { _porte = true; _t = 1f; Proie.Pris = false; Proie = null; _m.Hud.Note("La lumière te soulève"); }
-                if (_porte) { j.Porte = _t < 7f ? 2.6f : 0; j.Attire = axe; if (_t >= 7f) { j.Porte = 0; _porte = false; Gouta = true; _t = 8.3f; _m.Aventure?.Recoit(14, "Elle t’a goûtée, puis rejetée"); if (_m.Aventure == null) _m.Hud.Note("Elle t’a goûtée, puis rejetée"); } }
+                if (_porte) { j.Porte = _t < 7f ? 2.6f : 0; j.Attire = axe; if (_t >= 7f) { j.Porte = 0; _porte = false; Gouta = true; _t = 8.3f; _m.Aventure?.Contact(14, "Elle t’a goûtée, puis rejetée", 4, _r); if (_m.Aventure == null) _m.Hud.Note("Elle t’a goûtée, puis rejetée"); } }
                 else if (Proie != null)
                 {
                     float k = Mathf.Clamp((_t - 1.2f) / 6.6f, 0, 1); k = k * k * (3 - 2 * k); var s = Proie; s.Cap += dt * (0.25f + 0.9f * k); var but = axe; but.Y = Mathf.Lerp(_g.HeightAt(axe.X, axe.Z), axe.Y + Haut - 3f, k);

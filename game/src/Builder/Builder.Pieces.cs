@@ -182,7 +182,7 @@ public partial class Builder
         if (ChoixBete)
         {
             string pur = AnimalPur();
-            var betes = PartRegistry.Animals.Where(a => Catalogue.Vit(a, _milieu) && Catalogue.Trouve(Catalogue.Mots(Ui.Animal(a)), mots)).OrderBy(a => Ui.Animal(a), StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("fr-FR"), true)).ToList();
+            var betes = PartRegistry.Animals.Where(a => (L == null || Lignee.Fonde(a)) && Catalogue.Vit(a, _milieu) && Catalogue.Trouve(Catalogue.Mots(Ui.Animal(a)), mots)).OrderBy(a => Ui.Animal(a), StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("fr-FR"), true)).ToList();
             if (betes.Count > 0 && mots.Length > 0) _piecesBox.AddChild(Ui.Intertitre("Bêtes entières"));
             if (betes.Count > 0) { var g = Grille(); foreach (var a in betes) g.AddChild(VignetteBete(a, a == pur)); n += betes.Count; }
             if (mots.Length == 0) { if (n == 0) Rien(); return; }
@@ -190,7 +190,7 @@ public partial class Builder
         else if (mots.Length == 0) { _piecesBox.AddChild(Wrapped("Clique une partie de la créature, choisis un emplacement ci-dessus ou cherche une pièce par son nom.", Ui.OsTerne)); return; }
 
         int reste = MaxResultats; bool coupe = false;
-        foreach (var g in PartRegistry.All.Where(d => Catalogue.Vit(d.Animal, _milieu) && Catalogue.Trouve(d, mots, Ui.Capacite)).GroupBy(d => d.Category == Corne ? "Cornes" : Slots.Natural(d.Type) == Slots.Oreilles ? "Oreilles" : Slots.Label(Slots.Natural(d.Type))))
+        foreach (var g in PartRegistry.All.Where(d => L?.Soupconne(d) != false && Catalogue.Vit(d.Animal, _milieu) && Catalogue.Trouve(d, mots, Ui.Capacite)).GroupBy(d => d.Category == Corne ? "Cornes" : Slots.Natural(d.Type) == Slots.Oreilles ? "Oreilles" : Slots.Label(Slots.Natural(d.Type))))
         {
             if (reste <= 0) { coupe = true; break; }
             var l = Tri(g).ToList(); coupe |= l.Count > reste; _piecesBox.AddChild(Ui.Intertitre(g.Key)); var grille = Grille();
@@ -205,7 +205,7 @@ public partial class Builder
     void Pieces(string[] mots)
     {
         string slot = Slots.Base(Selected), actuelle = Blueprint.Parts.TryGetValue(Selected, out var cur) ? cur.Id : null;
-        var ici = PartRegistry.ForSlot(slot).ToList();
+        var ici = PartRegistry.ForSlot(slot).Where(d => L?.Soupconne(d) != false).ToList();
         var sortes = ici.Select(Catalogue.Sorte).Where(s => s != "").Distinct().OrderBy(s => s switch { "jambe" or "pied" or "aile" => 0, "bras" or "main" => 1, _ => 2 }).ToList();
         foreach (var c in _sortes.GetChildren()) { _sortes.RemoveChild(c); c.QueueFree(); }
         _sortes.Visible = slot != Slots.Oreilles && sortes.Count > 1;

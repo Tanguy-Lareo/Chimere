@@ -98,7 +98,11 @@ public class Lignee
     public static int Valeur(CreatureBlueprint b) => b.Parts.Values.Sum(Prix);
     public int Reste(CreatureBlueprint b) => F.Adn - Valeur(b);
 
-    public bool Connait(PartDef d) => d == null || Prix(d) < Rare(d) || d.Animal == F.Origine || F.Apprises.Contains(d.Id);
+    public bool Connait(PartDef d) => d == null || F.Apprises.Contains(d.Id) || !Catalogue.DAilleurs(d.Animal) && (Prix(d) < Rare(d) || d.Animal == F.Origine);
+    /// <summary>Ce que l'atelier laisse voir : tout, sauf les pièces venues d'ailleurs dont la lignée ignore encore l'existence.</summary>
+    public bool Soupconne(PartDef d) => !Catalogue.DAilleurs(d.Animal) || Connait(d);
+    /// <summary>Une bête d'ailleurs ne peut pas fonder une lignée.</summary>
+    public static bool Fonde(string animal) => !Catalogue.DAilleurs(animal);
     public bool Permet(CreatureBlueprint b) => Reste(b) >= 0 && b.Parts.Values.All(e => Connait(PartRegistry.Get(e.Id)));
 
     // ---------- Gains ----------
@@ -111,9 +115,12 @@ public class Lignee
     /// <summary>Savoir trouvé dans un lieu : une pièce rare au hasard, la même pour ce lieu.</summary>
     public PartDef Revele(int graine)
     {
-        var l = PartRegistry.All.Where(d => !Connait(d)).OrderBy(d => d.Id, StringComparer.Ordinal).ToList(); if (l.Count == 0) return null;
+        var l = PartRegistry.All.Where(d => !Connait(d) && !Catalogue.DAilleurs(d.Animal)).OrderBy(d => d.Id, StringComparer.Ordinal).ToList(); if (l.Count == 0) return null;
         return Retient(new[] { l[new Random(graine).Next(l.Count)] }, 1).FirstOrDefault();
     }
+
+    /// <summary>Ce que laisse le Moissonneur : n pièces qui ne sont pas de ce monde, au hasard.</summary>
+    public List<PartDef> Contact(int n, Random r) => Retient(PartRegistry.All.Where(d => Catalogue.DAilleurs(d.Animal) && d.Model != null && !Connait(d)).OrderBy(_ => r.Next()).Take(n).ToList(), n);
 
     List<PartDef> Retient(IEnumerable<PartDef> defs, int n)
     {

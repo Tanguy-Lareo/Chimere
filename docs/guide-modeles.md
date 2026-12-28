@@ -72,6 +72,11 @@ Piste, non essayée : aigle, `plume` par rangs, rémiges à la main.
 - `cuirasse` : vraies plaques rangées en anneaux autour d'un axe (crocodile). La peau dessous est sombre et en retrait,
   elle fait le joint. Alpha 0,95 partout : chaque coin de plaque suit la peau au lieu de bouger d'un bloc. Près des
   membres, exclure les plaques avec `coins` ; un volume de patte n'existe que côté x > 0, tester avec `abs(x)`.
+- Créature toute en longs pans (coureur, planche 15) : `coureur.fut` (os à pans), `coureur.dalle` (plaque dessinée pan par pan sur les
+  points relevés de l'artwork, `vu`), `souligne` (trait clair pour `Dur` et `Poil`). Une « cage » en `Robe` garde de grands triangles que
+  le congé de soudure déforme : `fend` les recoupe à plat (5 à 10 cm). Plus fin, les pans fondent en galets. Sur une cuisse,
+  la plaque se met en `Dur` : elle suit l'os d'un bloc ; en `Poil`, chaque coin suit la peau et elle s'étire en lanières.
+- Yeux de plus : pièces `yeux2`, `yeux3`, avec `siege` comme les cornes. Petit bras qui ne porte rien : catégorie « bras » et portance 0.
 - Bout fin (queue) : baisser l'épaisseur de fusion du dernier tronçon, sinon la peau s'ouvre et laisse des lames vides.
 - Une queue modelée enroulée se déroule d'elle-même en marche. Une langue se pose sur la tête, pas sur la mâchoire.
 - Ailes : nœuds `Aile_L` et `Aile_R` dans la pièce de dos ; ils battent seuls.

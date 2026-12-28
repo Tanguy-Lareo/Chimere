@@ -338,3 +338,13 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 ![](captures/55-toucan.jpg)
 ![](captures/61-onglet-pieces.jpg)
 ![](captures/62-robes-sauvages.jpg)
+
+## 21. Le premier alien
+
+- **Le Coureur** (planche 15) : bipède, trois paires d'yeux, manteau de plaques, petits bras repliés. Quatorze pièces détachables.
+- **Pas de ce monde** : aucune espèce sauvage n'en descend et une lignée ne peut pas en naître. En partie, l'atelier ne montre
+  ses pièces qu'une fois apprises du Moissonneur : deux par cercle visité, quatre pour qui entre dans sa lumière
+  (`Lignee.Contact`). Dans l'atelier libre, tout est ouvert.
+- **Ensuite** : une paire de pattes au milieu du corps, pour toutes les bêtes, puis l'alien blindé à six pattes.
+
+![](captures/60-coureur.jpg)

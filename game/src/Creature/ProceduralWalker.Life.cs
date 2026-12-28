@@ -137,7 +137,7 @@ public partial class ProceduralWalker
         }
         // Une bête de proie cornue (dragon) mord d'abord ; ses cornes ne servent d'arme que sur une autre gueule.
         if (horns && c.Blueprint.Def(Slots.Bouche) is { } gueule && gueule.Diet.Contains("proie")) horns = cornes.Any(a => a != gueule.Animal);
-        Attack = horns ? AttackKind.Cornes : c.Arms.Any(a => a.Front && !a.Souple) ? AttackKind.Griffes : AttackKind.Morsure;
+        Attack = horns ? AttackKind.Cornes : c.Arms.Any(a => a.Front && !a.Souple && !a.Replie) ? AttackKind.Griffes : AttackKind.Morsure;
         foreach (var f in _feet) f.Toe = ToeLength(f.Leg);
     }
 

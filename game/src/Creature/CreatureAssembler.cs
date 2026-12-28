@@ -618,6 +618,7 @@ public static class CreatureAssembler
                     tip.Position = new Vector3(tip.Position.X, Lowest(piece), tip.Position.Z);
             }
             AddLeg(c, leg, legSlot == Slots.Avant, left, grounded, bp.Parts[legSlot].Rot);
+            if (!grounded && bp.Def(legSlot).Atrophie && c.Arms.Count > 0 && c.Arms[^1].Root == leg) c.Arms[^1].Replie = true;
             if (bp.Def(legSlot).Nageoire && c.Arms.Count > 0 && c.Arms[^1].Root == leg) { c.Fins.Add(c.Arms[^1]); c.Arms.RemoveAt(c.Arms.Count - 1); }
         }
         if (info.Node != null && !nageoire) c.Anchors.Add(info);
