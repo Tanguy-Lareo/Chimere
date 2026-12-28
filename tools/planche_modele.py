@@ -49,6 +49,7 @@ ANIMAUX = {
     "chimpanze": dict(art=18, corps=(180, 3, 660, 453), tete=(440, 3, 620, 163), pose=(0.19, 0.02, 0.06, -0.15), regard=-18,
                       trois=(-48, 3, 0.077, 0.517, 1.156), tete_cam=(-48, 3, 0.457, 0.868, 0.411)),
     "requin": dict(art=13, corps=(3, 3, 555, 467), tete=(400, 130, 555, 310), trois=(-55, 2, 0.055, 0.327, 1.60), tete_cam=(-55, 2, 0.80, 0.38, 0.612), flotte=1.9),
+    "orque": dict(art=13, corps=(560, 3, 1114, 467), tete=(900, 150, 1114, 330), trois=(-55, 2, -0.075, 0.32, 1.72), tete_cam=(-55, 2, 0.60, 0.31, 0.667), flotte=1.75),
 }
 VUES = ["trois", "tete", "profil", "face", "dos"]
 
