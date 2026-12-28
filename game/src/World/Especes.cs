@@ -1,0 +1,131 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Chimere.Core;
+
+namespace Chimere.World;
+
+public enum Regime { Herbivore, Omnivore, Carnivore }
+
+/// <summary>Tempérament : ce que fait une bête quand on l'approche ou qu'on la blesse.</summary>
+public enum Humeur { Craintive, Fiere, Territoriale, Predatrice }
+
+/// <summary>Une espèce sauvage d'une planète : sa fiche de créature, son régime, son caractère, son pays.</summary>
+public class Espece
+{
+    public int Id;
+    public string Nom;
+    public CreatureBlueprint Plan;
+    public CreatureStats Stats;
+    public Regime Regime;
+    public Humeur Humeur;
+    public Zone Pays;
+    /// <summary>Taille d'un groupe.</summary>
+    public int Min, Max;
+    public float Vie, Degats;
+    public float Poids => Stats.Weight;
+    public bool Chasse => Regime != Regime.Herbivore;
+    /// <summary>Points d'ADN gagnés à la vaincre, une bouchée à la fois.</summary>
+    public int Adn => Mathf.Clamp(Mathf.RoundToInt(2 + Vie * 0.03f + Degats * 0.08f), 2, 14);
+}
+
+/// <summary>Règles de combat communes au joueur et aux bêtes sauvages : tout vient de la fiche de la créature.</summary>
+public static class Combat
+{
+    public static float Vie(CreatureStats s) => Mathf.Clamp(38f + s[StatKeys.Resistance] * 7f + s.Weight * 0.09f, 35f, 280f);
+
+    public static float Degats(CreatureBlueprint b, CreatureStats s)
+    {
+        float cornes = b.DetailKeys(Slots.Oreilles).Count(k => b.Def(k)?.Category == "corne"), d = 6f + Mathf.Sqrt(s.Weight) * 0.55f;
+        if (s.Diet.Contains("proie")) d += s.Diet.Contains("fruit") ? 4f : 9f;
+        return d + Mathf.Min(cornes, 4) * 3f + (s.Has("saisie") ? 2f : 0f);
+    }
+
+    public static Regime Regime(CreatureStats s) => !s.Diet.Contains("proie") ? World.Regime.Herbivore : s.Diet.Contains("fruit") || s.Diet.Contains("herbe") ? World.Regime.Omnivore : World.Regime.Carnivore;
+
+    public static string Dit(Regime r) => r switch { World.Regime.Herbivore => "herbivore", World.Regime.Omnivore => "omnivore", _ => "carnivore" };
+}
+
+/// <summary>Invente la faune d'une planète, toujours la même pour une graine. Les nouveaux animaux du registre y entrent d'eux-mêmes.</summary>
+public static class Especes
+{
+    static readonly Dictionary<string, Zone[]> Pays = new()
+    {
+        ["poney"] = new[] { Zone.Prairie, Zone.Savane, Zone.Bosquet }, ["dromadaire"] = new[] { Zone.Desert, Zone.Savane },
+        ["crocodile"] = new[] { Zone.Marais, Zone.Lagon, Zone.Jungle }, ["chimpanze"] = new[] { Zone.Jungle, Zone.Bosquet, Zone.Champignons },
+        ["loup"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Prairie }, ["bison"] = new[] { Zone.Prairie, Zone.Neige }, ["cerf"] = new[] { Zone.Bosquet, Zone.Prairie },
+        ["ours"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Champignons }, ["lion"] = new[] { Zone.Savane, Zone.Desert }, ["rhinoceros"] = new[] { Zone.Savane, Zone.Marais },
+        ["sanglier"] = new[] { Zone.Bosquet, Zone.Marais, Zone.Champignons }, ["bouquetin"] = new[] { Zone.Neige, Zone.Desert }, ["gorille"] = new[] { Zone.Jungle, Zone.Champignons },
+        ["varan"] = new[] { Zone.Desert, Zone.Lagon, Zone.Jungle }, ["dragon"] = Array.Empty<Zone>(), ["aigle"] = Array.Empty<Zone>(),
+    };
+    static readonly string[] Cornes = { "corne_belier", "corne_bois", "corne_bouc", "corne_rhino", "corne_spirale", "corne_taureau" };
+
+    static string Lieu(Zone z) => z switch
+    {
+        Zone.Prairie => "des prairies", Zone.Marais => "des vases", Zone.Desert => "des sables", Zone.Bosquet => "des bois", Zone.Jungle => "des lianes",
+        Zone.Savane => "des braises", Zone.Neige => "des neiges", Zone.Lagon => "des lagunes", Zone.Champignons => "des spores", _ => "errant",
+    };
+
+    /// <summary>Par biome : des herbivores en troupe, une bête de caractère, un prédateur.</summary>
+    public static List<Espece> Genere(ParamPlanete p)
+    {
+        var r = new Random(p.Graine * 17 + 4001); var res = new List<Espece>();
+        var animaux = PartRegistry.Animals.Where(a => a.Length > 0).OrderBy(a => a, StringComparer.Ordinal).ToList();
+        // Le marin et le volant viendront avec leurs propres milieux.
+        var terre = animaux.Where(a => !Pays.TryGetValue(a, out var z) || z.Length > 0).ToList();
+        for (int z = 0; z < Biomes.Nb; z++)
+            foreach (var voulu in new[] { Regime.Herbivore, Regime.Omnivore, Regime.Carnivore })
+            {
+                if (voulu == Regime.Omnivore && r.NextDouble() < 0.35) continue;
+                res.Add(Invente(r, p, (Zone)z, voulu, terre, res.Count));
+            }
+        return res;
+    }
+
+    static Regime? De(string animal) => PartRegistry.All.FirstOrDefault(d => d.Animal == animal && d.Type == PartType.Bouche) is { } b
+        ? !b.Diet.Contains("proie") ? Regime.Herbivore : b.Diet.Contains("fruit") || b.Diet.Contains("herbe") ? Regime.Omnivore : Regime.Carnivore : null;
+
+    static Espece Invente(Random r, ParamPlanete p, Zone z, Regime voulu, List<string> animaux, int id)
+    {
+        string Tire(IEnumerable<string> l) { var t = l.ToList(); return t[r.Next(t.Count)]; }
+        var gueules = animaux.Where(a => De(a) == voulu).ToList(); if (gueules.Count == 0) gueules = animaux;
+        var chezEux = animaux.Where(a => Pays.TryGetValue(a, out var q) && q.Contains(z)).ToList(); if (chezEux.Count == 0) chezEux = animaux;
+        // La gueule fait le régime ; le corps vient du pays, ou de la même bête quand elle y vit déjà.
+        var g = gueules.Where(chezEux.Contains).ToList(); var tete = Tire(g.Count > 0 && r.NextDouble() < 0.9 ? g : gueules);
+        // Des bêtes crédibles d'abord ; les mélanges se multiplient avec l'étrangeté du monde.
+        bool pur = r.NextDouble() > 0.12 + 0.75 * p.Etrangete;
+        var corps = pur ? tete : Tire(chezEux);
+        var b = CreatureBlueprint.Pure(corps); b.Name = "";
+        void Prend(string animal, params string[] slots)
+        {
+            var q = CreatureBlueprint.Pure(animal);
+            foreach (var s in slots) if (q.Parts.TryGetValue(s, out var e)) b.Parts[s] = e; else if (!Slots.Required.Contains(s)) b.Parts.Remove(s);
+        }
+        if (tete != corps) Prend(tete, Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Oreilles);
+        if (!pur)
+        {
+            if (r.NextDouble() < 0.35) Prend(Tire(chezEux), Slots.Queue);
+            if (r.NextDouble() < 0.30) Prend(Tire(animaux), Slots.Dos);
+            if (r.NextDouble() < 0.30) Prend(Tire(chezEux), Slots.Arriere, Slots.PiedArriere, Slots.Avant, Slots.PiedAvant);
+        }
+        foreach (var s in new[] { Slots.Avant, Slots.Arriere }) if (b.Parts.TryGetValue(s, out var e)) e.Grounded = true;
+        if (voulu != Regime.Carnivore && r.NextDouble() < 0.4 && Cornes.Where(c => PartRegistry.Get(c) != null).ToList() is { Count: > 0 } cs) b.Parts[Slots.Oreilles] = new PartEntry { Id = cs[r.Next(cs.Count)], Scale = 0.9f + 0.7f * (float)r.NextDouble() };
+        // Taille de l'espèce.
+        float t = 0.82f + 0.4f * (float)r.NextDouble();
+        foreach (var e in b.Parts.Values) { var d = PartRegistry.Get(e.Id); e.Scale = Mathf.Clamp(e.Scale * t, d.MinScale, d.MaxScale); }
+        // Robe : celle du pays, sombre chez les prédateurs.
+        var sol = Biomes.Tous[(int)z].Sol1.Lerp(Biomes.Tous[(int)z].Pelage with { A = 1 }, Biomes.Tous[(int)z].Pelage.A * 0.5f).Lerp(b.Tint, 0.45f); sol.ToHsv(out float h, out float sa, out float v);
+        b.Hue = Mathf.PosMod(h + ((float)r.NextDouble() - 0.5f) * (0.06f + 0.4f * p.Etrangete), 1f); b.Saturation = Mathf.Clamp(sa * (0.7f + 0.5f * (float)r.NextDouble()) + 0.15f * p.Etrangete, 0.05f, 0.5f);
+        b.Value = Mathf.Clamp(v * (voulu == Regime.Carnivore ? 0.68f : 0.95f), 0.17f, 0.62f);
+        var st = CreatureStats.Compute(b); var reg = Combat.Regime(st); bool grosse = st.Weight > 430f || b.Def(Slots.Oreilles)?.Category == "corne";
+        var esp = new Espece
+        {
+            Id = id, Plan = b, Stats = st, Regime = reg, Pays = z, Nom = $"{Noms.Mot(r)} {Lieu(z)}", Vie = Combat.Vie(st), Degats = Combat.Degats(b, st) * 0.62f,
+            Humeur = reg switch { Regime.Carnivore => Humeur.Predatrice, Regime.Omnivore => Humeur.Territoriale, _ => grosse ? Humeur.Fiere : Humeur.Craintive },
+            Min = reg == Regime.Herbivore ? 3 : reg == Regime.Omnivore ? 2 : 1, Max = reg == Regime.Herbivore ? 5 : reg == Regime.Omnivore ? 3 : 2,
+        };
+        b.Name = esp.Nom;
+        return esp;
+    }
+}

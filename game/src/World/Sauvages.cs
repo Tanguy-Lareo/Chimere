@@ -1,0 +1,474 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Chimere.Core;
+using Chimere.Creatures;
+
+namespace Chimere.World;
+
+public enum Etat { Repos, Erre, Mange, Rentre, Fuit, Menace, Traque, Attaque, Suit, Mort }
+
+/// <summary>Un nid : une espèce y vit, y revient et le défend. Posé sur la planète, toujours au même endroit.</summary>
+public class Nid
+{
+    public int Id, Effectif, Morts; public Vector3 Dir; public Espece E; public Node3D Noeud;
+    public float Repeuple; public bool Leve; public readonly List<Sauvage> Membres = new();
+}
+
+/// <summary>Une bête sauvage : même corps et même marche que la créature du joueur, conduite par ses besoins.</summary>
+public class Sauvage
+{
+    public Espece E; public Nid Nid; public Creature C; public AnimatableBody3D Corps;
+    public Vector3 Pos, But; public float Cap, Vitesse, Vie, Faim, Souffle = 1f, Rayon;
+    public Etat Etat; public float T, Age, TCoup, TDevie, Devie, TRayon, TBlesse = 99f, Pense; public Vector3 Recul;
+    /// <summary>Ce qu'elle chasse ou fuit : une autre bête, une petite proie, ou le joueur.</summary>
+    public Sauvage Bete; public Animal Proie; public bool Joueur;
+    public int Viande; public float Couche; public int Sens = 1;
+    public bool Allie, Vivante = true;
+    public bool Libre => Vivante && !Allie;
+    public float Course => C.RunSpeed; public float Marche => C.WalkSpeed;
+}
+
+/// <summary>
+/// Vie sauvage de la planète : nids, troupeaux, chasse, fuite, défense du territoire, charognes, alliances.
+/// Les bêtes naissent à portée du joueur et s'effacent au loin ; les nids, les morts et les liens restent.
+/// </summary>
+public partial class Sauvages : Node3D
+{
+    public readonly List<Espece> Especes = new();
+    public readonly List<Nid> Nids = new();
+    public readonly List<Sauvage> Betes = new();
+    /// <summary>Lien du joueur avec chaque espèce, de -1 (ennemie) à 1 (alliée).</summary>
+    public readonly Dictionary<int, float> Liens = new();
+    public event Action<Sauvage, bool> Tuee;   // (bête, par le joueur)
+    public event Action<Espece> Alliance;
+    public bool Actives = true;
+
+    const float Naissance = 125f, Oubli = 185f, PorteeNid = 210f; const int MaxBetes = 11, MaxAllies = 3;
+    Monde _m; Globe _g; Joueur _j; readonly Random _r = new(77); Regime _regimeJoueur; float _tNids, _tNaissance;
+    readonly Dictionary<int, Stack<(Creature c, AnimatableBody3D k)>> _reserve = new();
+    Material _matNid;
+    float R(float a, float b) => a + (float)_r.NextDouble() * (b - a);
+    static float Plat(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
+
+    public void Peuple(Monde m)
+    {
+        _m = m; _g = m.Globe; _j = m.Joueur; Especes.AddRange(World.Especes.Genere(_g.P.Param));
+        _regimeJoueur = _j.Bete != null ? Combat.Regime(_j.Bete.Stats) : Regime.Herbivore;
+        _matNid = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/solide.gdshader") };
+        PoseNids();
+    }
+
+    /// <summary>Nids répartis sur toute la planète, à terre, loin les uns des autres et de l'arrivée.</summary>
+    void PoseNids()
+    {
+        var p = _g.P; var r = new Random(p.Param.Graine * 29 + 11); int n = Mathf.RoundToInt(4 * Mathf.Pi * p.Rayon * p.Rayon / (105f * 105f)); Span<float> w = stackalloc float[Biomes.Nb];
+        for (int i = 0; i < n; i++)
+        {
+            float y = 1 - 2 * (i + 0.5f) / n, k = i * 2.39996f, h = Mathf.Sqrt(1 - y * y); var d = new Vector3(Mathf.Cos(k) * h, y, Mathf.Sin(k) * h);
+            var b = Planete.Base(d); float a = (float)r.NextDouble() * Mathf.Tau, l = (float)r.NextDouble() * 34f; double tir = r.NextDouble(); int graine = r.Next();
+            d = (d * p.Rayon + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * l).Normalized();
+            float alt = p.Hauteur(d); if (alt < 1f || alt > 26f || d.DistanceTo(_g.Arrivee) * p.Rayon < 55f) continue;
+            if (p.Lieux.Any(q => q.Dir.DistanceTo(d) * p.Rayon < q.Emprise + 12f)) continue;
+            p.Poids(d, w, out _); int z = 0; for (int j = 1; j < w.Length; j++) if (w[j] > w[z]) z = j;
+            var ici = Especes.Where(e => (int)e.Pays == z).ToList(); if (ici.Count == 0) continue;
+            // Une chaîne alimentaire tient avec bien plus de mangés que de mangeurs.
+            var reg = tir < 0.55 ? Regime.Herbivore : tir < 0.77 ? Regime.Omnivore : Regime.Carnivore;
+            var esp = ici.FirstOrDefault(e => e.Regime == reg) ?? ici[0];
+            Nids.Add(new Nid { Id = Nids.Count, Dir = d, E = esp, Effectif = esp.Min + graine % (esp.Max - esp.Min + 1) });
+        }
+    }
+
+    public Vector3 Place(Nid n) { var v = _g.VersScene(n.Dir * (_g.P.Rayon + 0.02f)); v.Y = _g.HeightAt(v.X, v.Z); return v; }
+
+    // ---------- Naissance et oubli ----------
+
+    void SuitNids(float dt)
+    {
+        _tNids -= dt; _tNaissance -= dt; var haut = _g.Ici(_j.GlobalPosition);
+        if (_tNids <= 0)
+        {
+            _tNids = 0.5f;
+            foreach (var n in Nids)
+            {
+                float d = n.Dir.DistanceTo(haut) * _g.P.Rayon;
+                if (n.Noeud == null && d < PorteeNid) LeveNid(n); else if (n.Noeud != null && d > PorteeNid * 1.15f) { n.Noeud.QueueFree(); n.Noeud = null; }
+                if (n.Morts > 0) { n.Repeuple -= 0.5f; if (n.Repeuple <= 0) { n.Morts--; n.Repeuple = 150f; } }
+            }
+            for (int i = Betes.Count - 1; i >= 0; i--)
+            {
+                var b = Betes[i]; float d = Plat(b.Pos, _j.GlobalPosition);
+                if (d > Oubli && !b.Allie || !b.Vivante && (b.Viande <= 0 && b.Age > 6f || b.Age > 110f && d > 14f)) Retire(b);
+            }
+        }
+        // Une naissance à la fois : assembler une bête prend un instant.
+        if (_tNaissance > 0 || Betes.Count >= MaxBetes) return;
+        var nid = Nids.Where(n => n.Noeud != null && n.Membres.Count < n.Effectif - n.Morts).Select(n => (n, d: n.Dir.DistanceTo(haut) * _g.P.Rayon)).Where(x => x.d < Naissance && (x.d > 38f || Age < 2f)).OrderBy(x => x.d).Select(x => x.n).FirstOrDefault();
+        if (nid == null) { _tNaissance = 0.4f; return; }
+        Nait(nid, null); _tNaissance = 0.25f;
+    }
+    float Age;
+
+    public Sauvage Nait(Nid n, Vector3? ou)
+    {
+        var e = n.E; Creature c; AnimatableBody3D k;
+        if (_reserve.TryGetValue(e.Id, out var tas) && tas.Count > 0) (c, k) = tas.Pop();
+        else
+        {
+            c = CreatureAssembler.Build(e.Plan); c.Walker.GroundProbe = p => _g.HeightAt(p.X, p.Z); c.TopLevel = true;
+            k = new AnimatableBody3D { CollisionLayer = 4, CollisionMask = 0, SyncToPhysics = false, TopLevel = true }; float ry = Mathf.Clamp(Mathf.Max(c.BodyWidth * 0.5f, c.BodyLength * 0.16f), 0.2f, 0.8f), h = Mathf.Max(ry * 2.05f, c.StandHeight + ry * 0.5f);
+            k.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = ry, Height = h }, Position = new Vector3(0, h * 0.5f, 0) }); c.AddChild(k);
+        }
+        var s = new Sauvage { E = e, Nid = n, C = c, Corps = k, Vie = e.Vie, Faim = R(0.1f, 0.75f), Cap = R(0, Mathf.Tau), Rayon = Mathf.Clamp(c.BodyLength * 0.32f, 0.3f, 1.2f), Viande = Mathf.Clamp(Mathf.RoundToInt(e.Poids / 55f), 2, 6), T = R(0.5f, 3f) };
+        var centre = Place(n); s.Pos = ou ?? centre;
+        if (ou == null) for (int i = 0; i < 20; i++) { float a = R(0, Mathf.Tau), l = R(2.5f, 11f); var q = centre + new Vector3(Mathf.Cos(a) * l, 0, Mathf.Sin(a) * l); if (Passe(s, q)) { s.Pos = q; break; } }
+        s.Pos.Y = _g.HeightAt(s.Pos.X, s.Pos.Z); s.But = s.Pos;
+        c.Transform = new Transform3D(new Basis(Vector3.Up, s.Cap), s.Pos); c.Visible = true; c.ProcessMode = ProcessModeEnum.Inherit; c.Walker.Animated = true; k.CollisionLayer = 4;
+        if (c.GetParent() == null) AddChild(c);
+        c.Transform = new Transform3D(new Basis(Vector3.Up, s.Cap), s.Pos);
+        _coups[c.Walker] = s; if (_branches.Add(c.Walker)) { var w = c.Walker; w.StrikeLands += () => { if (_coups.TryGetValue(w, out var q)) Porte(q); }; }
+        n.Membres.Add(s); Betes.Add(s);
+        return s;
+    }
+    readonly Dictionary<ProceduralWalker, Sauvage> _coups = new(); readonly HashSet<ProceduralWalker> _branches = new();
+
+    void Retire(Sauvage s)
+    {
+        Betes.Remove(s); s.Nid.Membres.Remove(s); _coups.Remove(s.C.Walker);
+        foreach (var b in Betes) if (b.Bete == s) { b.Bete = null; if (b.Etat is Etat.Traque or Etat.Attaque or Etat.Fuit) Passe(b, Etat.Repos, 1f); }
+        s.C.Visible = false; s.C.ProcessMode = ProcessModeEnum.Disabled; s.Corps.CollisionLayer = 0;
+        if (!_reserve.TryGetValue(s.E.Id, out var tas)) _reserve[s.E.Id] = tas = new();
+        // Une bête morte garde la pose de sa chute : on ne la réemploie pas.
+        if (s.Vivante && tas.Count < 4 && _reserve.Values.Sum(x => x.Count) < 14) tas.Push((s.C, s.Corps)); else { _branches.Remove(s.C.Walker); s.C.QueueFree(); }
+    }
+
+    void LeveNid(Nid n)
+    {
+        var f = new Facettes(); var r = new Random(n.Id * 7 + 3); var c = Biomes.Tous[(int)n.E.Pays]; float rayon = Mathf.Clamp(1.1f + n.E.Poids * 0.003f, 1.2f, 2.6f);
+        var bois = c.Roche.Lerp(new Color(0.24f, 0.19f, 0.15f), 0.65f); var os = new Color(0.72f, 0.68f, 0.58f);
+        for (int i = 0; i < 26; i++)
+        {
+            float a = i * Mathf.Tau / 26 + (float)r.NextDouble() * 0.2f, q = rayon * (0.88f + 0.26f * (float)r.NextDouble()), t = 0.45f + 0.35f * (float)r.NextDouble(), y = 0.05f + 0.10f * (i % 3);
+            Vector3 P(float da, float dq, float dy) => new(Mathf.Cos(a + da) * (q + dq), y + dy, Mathf.Sin(a + da) * (q + dq));
+            bool o = n.E.Chasse && r.NextDouble() < 0.3; f.Tube(new[] { P(-t / rayon, 0.06f, 0), P(0, 0.12f, 0.11f), P(t / rayon, -0.02f, 0.02f) }, new[] { 0.035f, o ? 0.045f : 0.055f, 0.02f }, 5, Facettes.Nuance(o ? os : bois, 0.8f + 0.4f * (float)r.NextDouble()), r);
+        }
+        var p = _g.P; float alt = p.Altitude(n.Dir); n.Noeud = new Node3D { Name = "Nid" + n.Id, Transform = new Transform3D(Planete.Base(n.Dir), n.Dir * (p.Rayon + alt)) };
+        n.Noeud.AddChild(new MeshInstance3D { Mesh = f.Maillage(_matNid), VisibilityRangeEnd = 120f }); _g.AddChild(n.Noeud);
+    }
+
+    public void Rebase(Transform3D t)
+    {
+        foreach (var s in Betes) { s.Pos = t * s.Pos; s.But = t * s.But; s.C.GlobalPosition = t * s.C.GlobalPosition; s.C.Walker.Rebase(t); }
+    }
+
+    // ---------- Terrain ----------
+
+    bool Passe(Sauvage s, Vector3 p)
+    {
+        float h = _g.Emerge(p.X, p.Z); if (h < -s.C.StandHeight * 0.55f) return false;
+        return _g.HeightAt(p.X, p.Z) - s.Pos.Y < 1.15f * Mathf.Max(0.6f, Plat(p, s.Pos)) + 0.1f;
+    }
+
+    // ---------- Décisions ----------
+
+    static void Passe(Sauvage s, Etat e, float t) { s.Etat = e; s.T = t; }
+
+    public float Lien(Espece e) => Liens.TryGetValue(e.Id, out var v) ? v : _regimeJoueur == Regime.Carnivore && e.Regime == Regime.Herbivore ? -0.25f : 0f;
+
+    /// <summary>Le joueur inquiète-t-il cette bête, et de combien de mètres ?</summary>
+    float Inquietude(Sauvage s)
+    {
+        if (s.Allie || Lien(s.E) >= 1f || _m.Survie?.Mort == true) return 0;
+        float v = _j.VitesseSol, d = 3f + v * 1.7f;
+        if (_regimeJoueur == Regime.Herbivore) d *= 0.6f; if (Lien(s.E) < -0.2f) d += 6f;
+        return d * (1f - 0.6f * Mathf.Clamp(Lien(s.E), 0, 1));
+    }
+
+    void Reflechit(Sauvage s)
+    {
+        var pj = _j.GlobalPosition; float dj = Plat(s.Pos, pj); bool joueur = _m.Survie?.Mort != true && !s.Allie; var e = s.E;
+        // Déjà engagée : on suit ou on lâche.
+        if (s.Etat is Etat.Traque or Etat.Attaque)
+        {
+            var c = Cible(s); if (c == null) { Oublie(s); return; }
+            float d = Plat(c.Value, s.Pos), chezSoi = Plat(s.Pos, Place(s.Nid));
+            if (s.Souffle < 0.06f || d > 55f || chezSoi > 90f && !s.Allie || s.T <= 0) { s.Souffle = Mathf.Min(s.Souffle, 0.3f); s.Faim = Mathf.Max(0, s.Faim - 0.12f); Oublie(s); Passe(s, Etat.Rentre, 14f); }
+            return;
+        }
+        if (s.Etat == Etat.Menace)
+        {
+            if (dj > 14f || !joueur) { Oublie(s); return; }
+            if (s.T <= 0) { if (dj < 9f) { s.Joueur = true; Passe(s, Etat.Attaque, 9f); } else Oublie(s); }
+            return;
+        }
+        // Un danger ? Un prédateur qui rôde, ou le joueur.
+        if (e.Humeur is Humeur.Craintive or Humeur.Fiere || s.Vie < e.Vie * 0.3f)
+        {
+            Sauvage loup = null; float dl = 99f;
+            foreach (var o in Betes) if (o.Vivante && o.E != e && o.E.Regime == Regime.Carnivore && o.Etat is Etat.Traque or Etat.Attaque && o.Joueur == false && Plat(o.Pos, s.Pos) is var d && d < (o.Vitesse > o.Marche * 1.4f ? 13f : 4.5f) && d < dl) { loup = o; dl = d; }
+            if (loup != null && !s.Allie) { Panique(s, loup, false); return; }
+            if (joueur && dj < Inquietude(s) && !(e.Humeur == Humeur.Fiere && s.Vie > e.Vie * 0.5f && Lien(e) > -0.5f)) { Panique(s, null, true); return; }
+        }
+        if (s.Etat == Etat.Fuit) { if (s.T <= 0) Oublie(s); return; }
+        if (s.Allie) { Accompagne(s, dj); return; }
+        // Une bête fière ou territoriale ne laisse pas approcher ses petits.
+        if (joueur && Lien(e) < 0.45f && e.Humeur is Humeur.Territoriale or Humeur.Fiere && dj < (e.Humeur == Humeur.Territoriale ? 7.5f : 4f) * (1f - Mathf.Clamp(Lien(e), 0, 1)) && s.Vie > e.Vie * 0.35f)
+        { s.Joueur = true; Passe(s, Etat.Menace, e.Humeur == Humeur.Territoriale ? 2.4f : 3.4f); return; }
+        // La faim : charogne d'abord, puis petite proie, troupeau, ou le joueur.
+        if (e.Chasse && s.Faim > 0.4f && s.Souffle > 0.5f)
+        {
+            if (Betes.Where(o => !o.Vivante && o.Viande > 0 && Plat(o.Pos, s.Pos) < 32f).OrderBy(o => Plat(o.Pos, s.Pos)).FirstOrDefault() is { } mort) { s.Bete = mort; Passe(s, Etat.Mange, 20f); return; }
+            float mieux = 34f; Sauvage b = null; Animal a = null; bool moi = false;
+            if (_m.Faune != null) foreach (var q in _m.Faune.Betes) if (q.Aliment == "proie" && q.Absent <= 0 && q.Carcasse <= 0 && Plat(q.Pos, s.Pos) is var d && d < mieux) { mieux = d; a = q; }
+            if (e.Regime == Regime.Carnivore)
+            {
+                foreach (var o in Betes) if (o.Vivante && o.E != e && o.E.Regime == Regime.Herbivore && o.E.Vie < e.Vie * 1.8f && Plat(o.Pos, s.Pos) * 0.75f is var d && d < mieux) { mieux = d; b = o; a = null; }
+                if (joueur && Lien(e) < 0.45f && dj * (Lien(e) < -0.2f ? 0.7f : 1f) < Mathf.Min(mieux, 26f)) { moi = true; b = null; a = null; }
+            }
+            if (moi || b != null || a != null) { s.Joueur = moi; s.Bete = b; s.Proie = a; Passe(s, Etat.Traque, 16f); return; }
+        }
+        if (s.T > 0) return;
+        // Vie ordinaire.
+        var nid = Place(s.Nid); float loin = Plat(nid, s.Pos);
+        if (loin > 42f) { s.But = nid; Passe(s, Etat.Rentre, 25f); }
+        else if (e.Regime != Regime.Carnivore && R(0, 1) < 0.55f && _g.Emerge(s.Pos.X, s.Pos.Z) > 0.1f) Passe(s, Etat.Mange, R(4, 10));
+        else if (R(0, 1) < 0.6f)
+        {
+            float a = R(0, Mathf.Tau), l = R(4, 17); var q = s.Pos + new Vector3(Mathf.Cos(a) * l, 0, Mathf.Sin(a) * l);
+            if (loin > 24f) q = q.Lerp(nid, 0.6f);
+            s.But = Passe(s, q) ? q : nid; Passe(s, Etat.Erre, l / 1.2f + 3f);
+        }
+        else Passe(s, Etat.Repos, R(2, 6));
+    }
+
+    void Oublie(Sauvage s) { s.Bete = null; s.Proie = null; s.Joueur = false; Passe(s, Etat.Repos, R(0.8f, 2.5f)); }
+
+    /// <summary>Une bête s'enfuit, et son groupe avec elle.</summary>
+    void Panique(Sauvage s, Sauvage cause, bool joueur)
+    {
+        foreach (var o in s.Nid.Membres)
+            if (o.Vivante && !o.Allie && Plat(o.Pos, s.Pos) < 18f && (o == s || o.Etat != Etat.Fuit)) { o.Bete = cause; o.Joueur = joueur; o.Proie = null; Passe(o, Etat.Fuit, R(3f, 4.5f)); }
+    }
+
+    void Accompagne(Sauvage s, float dj)
+    {
+        // L'alliée se bat aux côtés du joueur.
+        var ennemi = Betes.Where(o => o.Vivante && !o.Allie && o.Joueur && o.Etat is Etat.Attaque or Etat.Traque && Plat(o.Pos, _j.GlobalPosition) < 16f).OrderBy(o => Plat(o.Pos, s.Pos)).FirstOrDefault() ?? (_cibleJoueur is { Vivante: true, Allie: false } c && Plat(c.Pos, s.Pos) < 20f ? c : null);
+        if (ennemi != null && s.Vie > s.E.Vie * 0.3f) { s.Bete = ennemi; Passe(s, Etat.Attaque, 12f); return; }
+        s.Etat = Etat.Suit;
+    }
+    Sauvage _cibleJoueur;
+
+    Vector3? Cible(Sauvage s)
+    {
+        if (s.Joueur) return _m.Survie?.Mort == true ? null : _j.GlobalPosition;
+        if (s.Bete != null) return s.Bete.Vivante ? s.Bete.Pos : null;
+        if (s.Proie != null) return s.Proie.Absent <= 0 && s.Proie.Carcasse <= 0 ? s.Proie.Pos : null;
+        return null;
+    }
+
+    // ---------- Corps ----------
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_g == null) return;
+        float dt = (float)delta; Age += dt;
+        SuitNids(dt); if (!Actives) return;
+        foreach (var s in Betes.ToArray())
+        {
+            s.Age += dt; s.TBlesse += dt; s.T -= dt; s.TCoup -= dt; s.Pense -= dt;
+            if (!s.Vivante) { Git(s, dt); continue; }
+            s.Faim = Mathf.Min(1f, s.Faim + dt / 150f); if (s.TBlesse > 12f) s.Vie = Mathf.Min(s.E.Vie, s.Vie + s.E.Vie * 0.012f * dt);
+            if (s.Pense <= 0) { s.Pense = 0.2f + R(0, 0.06f); Reflechit(s); }
+            Agit(s, dt);
+        }
+    }
+
+    void Agit(Sauvage s, float dt)
+    {
+        var w = s.C.Walker; var voulu = Vector3.Zero; float allure = 0; Vector3? regarde = null;
+        switch (s.Etat)
+        {
+            case Etat.Erre or Etat.Rentre:
+                voulu = s.But - s.Pos; allure = s.Marche * (s.Etat == Etat.Rentre ? 1.15f : 0.8f); voulu.Y = 0; if (voulu.Length() < 1.6f) { allure = 0; s.T = Mathf.Min(s.T, 0); }
+                break;
+            case Etat.Fuit:
+                var de = s.Joueur ? _j.GlobalPosition : s.Bete?.Pos ?? s.Pos; voulu = s.Pos - de; voulu.Y = 0;
+                // On fuit loin du danger, mais plutôt vers les siens.
+                voulu = voulu.Normalized() + (Place(s.Nid) - s.Pos).Normalized() * 0.25f + new Vector3(Mathf.Sin(s.Age * 1.3f + s.Rayon * 9), 0, Mathf.Cos(s.Age * 1.1f)) * 0.3f; allure = s.Course * Mathf.Lerp(0.55f, 0.96f, s.Souffle) * Mathf.Lerp(0.55f, 1f, Mathf.Clamp(s.Vie / s.E.Vie * 1.25f, 0, 1));   // blessée, elle boite
+                break;
+            case Etat.Menace:
+                regarde = _j.GlobalPosition; if (s.T > 0.5f && s.TCoup <= 0) { w.Chew(0.5f); s.TCoup = 1.1f; }
+                break;
+            case Etat.Traque or Etat.Attaque:
+                if (Cible(s) is not { } c) { Oublie(s); break; }
+                voulu = c - s.Pos; voulu.Y = 0; float d = voulu.Length(), portee = Portee(s); regarde = c;
+                // À l'affût d'abord, au galop ensuite.
+                bool fuyarde = s.Bete is { Etat: Etat.Fuit } || s.Proie is { Peur: > 0 }, affut = s.Etat == Etat.Traque && d > (s.Joueur ? 11f : 7f) && !fuyarde;
+                allure = affut ? s.Marche : s.Course * Mathf.Lerp(0.6f, s.Joueur ? 1f : 1.12f, s.Souffle);
+                // La détente : quelques secondes au-dessus de sa vitesse de course, pour les bêtes qui chassent.
+                if (!affut && s.E.Regime == Regime.Carnivore && s.Souffle > 0.6f) allure = Mathf.Max(allure, Mathf.Clamp(s.Course * 1.45f, 4.5f, s.Joueur ? Mathf.Max(4.5f, _j.Course * 1.08f) : 8.5f));
+                if (d < portee + 0.5f) allure = Mathf.Min(allure, Mathf.Max(0, (d - portee * 0.75f) * 5f) + (s.Joueur ? _j.VitesseSol : s.Bete?.Vitesse ?? s.Proie?.Vitesse ?? 0) * 0.95f);
+                if (d < portee + 0.25f && s.TCoup <= 0 && Mathf.Abs(Mathf.AngleDifference(s.Cap, Mathf.Atan2(voulu.X, voulu.Z))) < 0.6f && w.Strike(c + Vector3.Up * 0.3f)) { s.TCoup = R(1.5f, 2.3f); s.Etat = Etat.Attaque; }
+                if (w.Striking) { w.Aim(c + Vector3.Up * 0.3f); }
+                break;
+            case Etat.Suit:
+                voulu = _j.GlobalPosition - s.Pos; voulu.Y = 0; float dj = voulu.Length(), place = 3.2f + _j.Longueur + s.Rayon + (Betes.IndexOf(s) % 3) * 1.2f; regarde = _j.GlobalPosition;
+                allure = dj > place + 0.4f ? Mathf.Clamp((dj - place) * 1.6f, 0.6f, s.Course) : 0; if (dj > 70f) Rejoint(s);
+                break;
+            case Etat.Mange:
+                if (s.Bete != null) MangeCarcasse(s, ref voulu, ref allure, ref regarde, dt);
+                else { w.Reach(w.GrazePoint(), MouthUse.Brouter); s.Faim = Mathf.Max(0, s.Faim - dt * 0.05f); if (s.T <= 0) w.Chew(1.2f); }
+                break;
+        }
+        bool effort = allure > s.Marche * 1.3f; s.Souffle = Mathf.Clamp(s.Souffle + (effort ? -dt / 11f : dt / 14f), 0, 1);
+        Deplace(s, voulu, allure, regarde, dt);
+    }
+
+    static float Portee(Sauvage s) => s.C.Walker.StrikeReach + 0.15f + (s.Bete != null ? s.Bete.Rayon * 0.8f : s.Joueur ? 0.35f : 0.1f);
+
+    void MangeCarcasse(Sauvage s, ref Vector3 voulu, ref float allure, ref Vector3? regarde, float dt)
+    {
+        var m = s.Bete; if (m.Viande <= 0) { Oublie(s); return; }
+        voulu = m.Pos - s.Pos; voulu.Y = 0; float d = voulu.Length(); regarde = m.Pos;
+        if (d > s.C.Walker.StrikeReach + m.Rayon * 0.9f) { allure = s.Marche * 1.2f; return; }
+        s.C.Walker.Reach(m.Pos + Vector3.Up * 0.15f, MouthUse.Saisir);
+        if (s.C.Walker.MouthThere && s.TCoup <= 0) { s.TCoup = 2.6f; m.Viande--; s.Faim = Mathf.Max(0, s.Faim - 0.35f); s.Vie = Mathf.Min(s.E.Vie, s.Vie + s.E.Vie * 0.1f); s.C.Walker.Chew(1.6f); if (s.Faim < 0.1f) Oublie(s); }
+    }
+
+    /// <summary>Alliée distancée : elle rattrape le joueur hors de sa vue.</summary>
+    void Rejoint(Sauvage s)
+    {
+        for (int i = 0; i < 12; i++) { float a = _j.Cap + Mathf.Pi + R(-0.7f, 0.7f), l = R(16, 26); var q = _j.GlobalPosition + new Vector3(Mathf.Sin(a) * l, 0, Mathf.Cos(a) * l); q.Y = _g.HeightAt(q.X, q.Z); if (_g.Emerge(q.X, q.Z) > 0.1f) { s.Pos = q; return; } }
+    }
+
+    void Deplace(Sauvage s, Vector3 voulu, float allure, Vector3? regarde, float dt)
+    {
+        voulu.Y = 0; bool va = allure > 0.05f && voulu.LengthSquared() > 1e-4f;
+        // Chacun garde sa place : on s'écarte des voisins.
+        var ecart = Vector3.Zero;
+        foreach (var o in Betes) { if (o == s || !o.Vivante && o != s.Bete) continue; var d = s.Pos - o.Pos; d.Y = 0; float l = d.Length(), min = s.Rayon + o.Rayon + 0.35f; if (l < min && l > 0.01f && !(o == s.Bete && s.Etat is Etat.Attaque)) ecart += d / l * (min - l); }
+        float cap = s.Cap;
+        if (va)
+        {
+            var dir = (voulu.Normalized() + ecart * 0.8f).Normalized(); cap = Mathf.Atan2(dir.X, dir.Z);
+            s.TRayon -= dt; s.TDevie -= dt;
+            if (s.TRayon <= 0)
+            {
+                s.TRayon = 0.18f; float l = s.Rayon + 0.9f + s.Vitesse * 0.45f; var o = s.Pos + Vector3.Up * Mathf.Max(0.45f, s.C.StandHeight * 0.7f); var f = new Vector3(Mathf.Sin(cap), 0, Mathf.Cos(cap));
+                using var q = PhysicsRayQueryParameters3D.Create(o, o + f * l, 1); using var hit = GetWorld3D().DirectSpaceState.IntersectRay(q);
+                if (hit.Count > 0 && hit["normal"].AsVector3() is var nn && nn.Y < 0.6f)
+                {
+                    // Contourne du côté où la paroi s'ouvre.
+                    if (s.TDevie <= 0) s.Sens = new Vector3(nn.X, 0, nn.Z).Cross(f).Y > 0 ? -1 : 1; s.TDevie = 0.55f;
+                }
+            }
+            if (s.TDevie > 0) cap += s.Sens * 1.15f;
+            // Eau profonde, falaise : la meilleure direction voisine.
+            bool trouve = false;
+            for (int k = 0; k < 9; k++)
+            {
+                float c = cap + (k + 1) / 2 * (k % 2 == 0 ? 0.42f : -0.42f) * s.Sens; if (!Passe(s, s.Pos + new Vector3(Mathf.Sin(c), 0, Mathf.Cos(c)) * (0.9f + s.Vitesse * 0.25f))) continue;
+                cap = c; trouve = true; break;
+            }
+            if (!trouve) { allure = 0; if (s.Etat is Etat.Erre or Etat.Rentre) s.T = 0; }
+        }
+        else if (regarde is { } r) cap = Mathf.Atan2(r.X - s.Pos.X, r.Z - s.Pos.Z);
+        if (s.C.Walker.Striking && regarde is { } v) cap = Mathf.Atan2(v.X - s.Pos.X, v.Z - s.Pos.Z);
+        float tour = Mathf.Clamp(5.6f - s.C.BodyLength * 0.75f - s.E.Poids * 0.003f, 1.6f, 5f), a = Mathf.AngleDifference(s.Cap, cap); s.Cap += Mathf.Clamp(a * 7f * dt, -tour * dt, tour * dt);
+        float cible = va ? allure * Mathf.Max(0.15f, Mathf.Cos(a)) : 0; float eau = -_g.Emerge(s.Pos.X, s.Pos.Z); if (eau > 0) cible *= 1f - 0.5f * Mathf.Clamp(eau / s.C.StandHeight, 0, 1);
+        s.Vitesse = Mathf.MoveToward(s.Vitesse, cible, (cible > s.Vitesse ? 6.5f : 10f) * dt);
+        var pas = new Vector3(Mathf.Sin(s.Cap), 0, Mathf.Cos(s.Cap)) * s.Vitesse * dt + s.Recul * dt; s.Recul *= Mathf.Exp(-6f * dt);
+        if (!va && ecart.LengthSquared() > 0.01f) pas += ecart * Mathf.Min(1f, 1.2f * dt);
+        // Le joueur ne se laisse pas traverser.
+        var pj = s.Pos + pas - _j.GlobalPosition; pj.Y = 0; float dj = pj.Length(), mini = s.Rayon + _j.Largeur * 0.5f + 0.1f; if (dj < mini && dj > 0.01f && !_j.Nage) pas += pj / dj * Mathf.Min(mini - dj, 2.5f * dt);
+        var n = s.Pos + pas; if (Passe(s, n)) s.Pos = n; else s.Vitesse *= 0.6f;
+        float y = Mathf.Max(_g.HeightAt(s.Pos.X, s.Pos.Z), _g.Eau(s.Pos.X, s.Pos.Z) - s.C.StandHeight * 0.8f); s.Pos.Y = Mathf.Lerp(s.Pos.Y, y, 1f - Mathf.Exp(-14f * dt)); if (s.Pos.Y < y - 0.3f) s.Pos.Y = y - 0.3f;
+        // Très loin : la bête glisse sans remuer, le brouillard la couvre.
+        float vu = Plat(s.Pos, _j.GlobalPosition); s.C.Walker.Animated = vu < 95f; s.C.Walker.Every = vu < 24f || s.C.Walker.Striking ? 1 : vu < 48f ? 2 : 3;
+        s.C.GlobalTransform = new Transform3D(new Basis(Vector3.Up, s.Cap), s.Pos); s.Corps.GlobalTransform = s.C.GlobalTransform;
+    }
+
+    /// <summary>Morte : elle s'affaisse sur le flanc et reste là, à la merci des charognards.</summary>
+    void Git(Sauvage s, float dt)
+    {
+        s.Couche = Mathf.Min(1f, s.Couche + dt / 0.65f); float k = s.Couche * s.Couche * (3 - 2 * s.Couche);
+        s.Vitesse = Mathf.MoveToward(s.Vitesse, 0, 9f * dt); var n = s.Pos + new Vector3(Mathf.Sin(s.Cap), 0, Mathf.Cos(s.Cap)) * s.Vitesse * dt + s.Recul * dt; s.Recul *= Mathf.Exp(-5f * dt);
+        if (_g.Emerge(n.X, n.Z) > -0.6f) s.Pos = n;
+        // Vidée de sa chair, elle s'enfonce dans le sol.
+        float fond = s.Viande <= 0 || s.Age > 100f ? Mathf.Clamp((s.Viande <= 0 ? s.Age - 2.5f : s.Age - 100f) * 0.25f, 0, 1.2f) : 0; if (s.Viande <= 0 && s.Age > 6f) s.Age = Mathf.Max(s.Age, 6.01f);
+        var h = _g.NormalAt(s.Pos.X, s.Pos.Z); s.Pos.Y = _g.HeightAt(s.Pos.X, s.Pos.Z);
+        var b = new Basis(new Quaternion(Vector3.Up, Vector3.Up.Slerp(h, k))) * new Basis(Vector3.Up, s.Cap) * new Basis(Vector3.Back, s.Sens * k * 1.42f);
+        s.C.GlobalTransform = new Transform3D(b, s.Pos + Vector3.Up * (k * s.C.BodyWidth * 0.36f - fond) ); s.Corps.CollisionLayer = 0;
+    }
+
+    // ---------- Coups ----------
+
+    /// <summary>Le coup d'une bête porte : la cible est touchée si elle est encore à portée.</summary>
+    void Porte(Sauvage s)
+    {
+        if (!s.Vivante) return;
+        if (s.Joueur) { if (Plat(s.Pos, _j.GlobalPosition) < Portee(s) + 0.7f) _m.Survie?.Blesse(s.E.Degats * R(0.85f, 1.15f), s); }
+        else if (s.Bete is { Vivante: true } b) { if (Plat(s.Pos, b.Pos) < Portee(s) + 0.8f) Blesse(b, s.E.Degats * R(0.9f, 1.2f), s); }
+        else if (s.Proie is { Carcasse: <= 0, Absent: <= 0 } a && Plat(s.Pos, a.Pos) < Portee(s) + 0.9f)
+        { var c = a.Pos - s.Pos; c.Y = 0; _m.Faune.Tue(a, c.Normalized()); _m.Faune.Mange(a); s.Faim = Mathf.Max(0, s.Faim - 0.45f); s.C.Walker.Chew(2.2f); Oublie(s); Passe(s, Etat.Repos, 3.5f); }
+    }
+
+    /// <param name="par">Bête qui frappe ; nulle : le joueur.</param>
+    public void Blesse(Sauvage s, float degats, Sauvage par)
+    {
+        if (!s.Vivante) return;
+        s.Vie -= degats; s.TBlesse = 0; var de = par?.Pos ?? _j.GlobalPosition; var sens = s.Pos - de; sens.Y = 0; sens = sens.LengthSquared() > 1e-4f ? sens.Normalized() : Vector3.Back; s.Recul = sens * Mathf.Clamp(260f / Mathf.Max(60f, s.E.Poids), 0.6f, 2.6f);
+        if (par == null) { _cibleJoueur = s; Liens[s.E.Id] = Mathf.Max(-1f, Lien(s.E) - (s.Allie ? 1f : 0.35f)); s.Allie = false; }
+        if (s.Vie <= 0) { Meurt(s, par); return; }
+        // Touchée : les craintives détalent, les autres rendent les coups, et le groupe s'en mêle.
+        bool lache = s.E.Humeur == Humeur.Craintive || s.Vie < s.E.Vie * 0.25f;
+        if (lache) { Panique(s, par, par == null); return; }
+        foreach (var o in s.Nid.Membres.Where(o => o.Vivante && !o.Allie && (o == s || Plat(o.Pos, s.Pos) < 14f && o.Etat is not (Etat.Attaque or Etat.Fuit))).Take(3)) { o.Joueur = par == null; o.Bete = par; o.Proie = null; Passe(o, Etat.Attaque, 12f); }
+    }
+
+    void Meurt(Sauvage s, Sauvage par)
+    {
+        s.Vie = 0; s.Vivante = false; s.Etat = Etat.Mort; s.Age = 0; s.Sens = R(0, 1) < 0.5f ? 1 : -1; s.C.Walker.Animated = false; s.Nid.Morts++; s.Nid.Repeuple = 150f;
+        if (_cibleJoueur == s) _cibleJoueur = null;
+        foreach (var o in Betes) if (o.Bete == s && o.Vivante) { if (o.E.Chasse && !o.Allie) { o.Joueur = false; Passe(o, Etat.Mange, 25f); } else Oublie(o); }
+        Tuee?.Invoke(s, par == null);
+    }
+
+    // ---------- Liens ----------
+
+    /// <summary>Cri d'appel du joueur : les bêtes calmes à portée répondent et s'habituent à lui. Rend l'espèce touchée.</summary>
+    public Espece Appelle(float portee, float force)
+    {
+        Espece touchee = null;
+        foreach (var s in Betes.Where(s => s.Libre && Plat(s.Pos, _j.GlobalPosition) < portee).OrderBy(s => Plat(s.Pos, _j.GlobalPosition)))
+        {
+            if (s.Etat is Etat.Attaque or Etat.Fuit or Etat.Traque) continue;
+            if (touchee != null && s.E != touchee) continue;
+            s.Joueur = true; if (s.Etat != Etat.Menace || s.T > 0.8f) Passe(s, Etat.Repos, 3f); s.But = _j.GlobalPosition; s.C.Walker.Chew(0.9f); touchee ??= s.E;
+        }
+        if (touchee == null) return null;
+        // Un prédateur se laisse moins facilement apprivoiser ; un mangeur d'herbe se méfie d'une gueule à crocs.
+        float k = touchee.Regime == Regime.Carnivore ? 0.55f : _regimeJoueur == Regime.Carnivore && touchee.Regime == Regime.Herbivore ? 0.6f : 1f; float avant = Lien(touchee); Liens[touchee.Id] = Mathf.Min(1f, avant + force * k);
+        if (avant < 1f && Liens[touchee.Id] >= 1f) Alliance?.Invoke(touchee);
+        if (Liens[touchee.Id] >= 1f)
+        {
+            int n = Betes.Count(b => b.Allie && b.Vivante);
+            foreach (var s in Betes.Where(s => s.Libre && s.E == touchee).OrderBy(s => Plat(s.Pos, _j.GlobalPosition)).Take(Mathf.Clamp(MaxAllies - n, 0, 1))) { s.Allie = true; s.Joueur = false; s.Bete = null; s.Etat = Etat.Suit; }
+        }
+        return touchee;
+    }
+
+    /// <summary>Bête vivante la plus proche devant le joueur : celle que l'on vise, que l'on nomme.</summary>
+    public Sauvage Devant(float portee, float angle = 1.3f)
+    {
+        Sauvage m = null; float mieux = 99f;
+        foreach (var s in Betes)
+        {
+            if (!s.Vivante) continue; var d = s.Pos - _j.GlobalPosition; float l = new Vector2(d.X, d.Z).Length() - s.Rayon, e = Mathf.Abs(Mathf.AngleDifference(_j.Cap, Mathf.Atan2(d.X, d.Z)));
+            if (l > portee || e > angle && l > 0.8f) continue; float q = l + e * 0.8f; if (q < mieux) { mieux = q; m = s; }
+        }
+        return m;
+    }
+}

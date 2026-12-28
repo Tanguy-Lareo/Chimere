@@ -30,6 +30,10 @@ public partial class CameraSuivi : Camera3D
         Tangage = Mathf.Clamp(Tangage + rel.Y * 0.0022f, -0.35f, 1.25f);
     }
 
+    /// <summary>Secousse d'un coup donné ou reçu, de 0 à 1.</summary>
+    public void Secoue(float force) => _secousse = Mathf.Max(_secousse, force);
+    float _secousse, _tSec;
+
     public void Molette(float pas) => Distance = Mathf.Clamp(Distance * Mathf.Pow(1.12f, pas), _distMin, _distMax);
 
     /// <summary>Vecteurs avant et droite de la caméra dans le plan du sol.</summary>
@@ -64,5 +68,10 @@ public partial class CameraSuivi : Camera3D
         if (p.Y < min) p.Y = min;
         GlobalPosition = p;
         LookAt(_pivot + Vector3.Up * _dist * 0.07f, Vector3.Up);
+        if (_secousse > 0.01f)
+        {
+            _tSec += dt; _secousse *= Mathf.Exp(-7f * dt); float a = _secousse * 0.035f;
+            RotateObjectLocal(Vector3.Right, a * Mathf.Sin(_tSec * 61f)); RotateObjectLocal(Vector3.Up, a * Mathf.Sin(_tSec * 47f + 1f)); RotateObjectLocal(Vector3.Back, a * 0.6f * Mathf.Sin(_tSec * 53f + 2f));
+        }
     }
 }

@@ -57,6 +57,10 @@ public partial class Hud : CanvasLayer
         var vig = new ColorRect { Material = _vignette = new ShaderMaterial { Shader = sh }, MouseFilter = Control.MouseFilterEnum.Ignore };
         vig.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _racine.AddChild(vig);
+        _sang = new ColorRect { Material = new ShaderMaterial { Shader = new Shader { Code = "shader_type canvas_item; uniform float force = 0.0; void fragment(){ vec2 u=(UV-0.5)*vec2(1.0,0.92); float d=length(u)*1.42; COLOR=vec4(0.42,0.03,0.02, smoothstep(0.35,1.05,d)*force); }" } }, MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        _sang.SetAnchorsPreset(Control.LayoutPreset.FullRect); _racine.AddChild(_sang);
+        _etiquettes = new Etiquette { MouseFilter = Control.MouseFilterEnum.Ignore }; _etiquettes.SetAnchorsPreset(Control.LayoutPreset.FullRect); _racine.AddChild(_etiquettes);
+        _note = Texte(18, 1, new Color(0.62f, 0.90f, 0.86f)); _note.HorizontalAlignment = HorizontalAlignment.Center; _note.SetAnchorsPreset(Control.LayoutPreset.BottomWide); _note.OffsetTop = -186; _note.OffsetBottom = -160; _racine.AddChild(_note);
 
         _zone = Texte(34, 12, Ivoire);
         _zone.HorizontalAlignment = HorizontalAlignment.Center;
@@ -137,6 +141,36 @@ public partial class Hud : CanvasLayer
     }
 
     public void AnnonceZone(string nom, string sous = "") { _zone.Text = nom.ToUpperInvariant(); _sousZone.Text = sous; _tZone = 0; }
+    /// <summary>Coup reçu : les bords rougissent.</summary>
+    public void Coup(float force) => _coup = Mathf.Max(_coup, force);
+    float _coup, _tNote = 99; ColorRect _sang; Label _note; Etiquette _etiquettes;
+    /// <summary>Message court, au-dessus de l'invite.</summary>
+    public void Note(string texte) { _note.Text = texte; _tNote = 0; }
+    public string DerniereNote => _note.Text;
+
+    public void Etiquettes(Sauvages s, Camera3D cam, Joueur j) { _etiquettes.S = s; _etiquettes.Cam = cam; _etiquettes.J = j; if (s != null) _etiquettes.QueueRedraw(); }
+
+    /// <summary>Nom, régime et vie des bêtes proches ou blessées.</summary>
+    partial class Etiquette : Control
+    {
+        public Sauvages S; public Camera3D Cam; public Joueur J; readonly Font _p = Police(1);
+        public override void _Draw()
+        {
+            if (S == null || Cam == null || !GodotObject.IsInstanceValid(Cam)) return;
+            var vise = S.Devant(7f, 1.1f);
+            foreach (var b in S.Betes)
+            {
+                if (!b.Vivante) continue; float d = b.Pos.DistanceTo(J.GlobalPosition); bool nomme = b == vise || b.Allie && d < 9f, combat = b.TBlesse < 6f || b.Joueur && b.Etat is Etat.Attaque or Etat.Traque or Etat.Menace && d < 26f; if (!nomme && !combat || d > 40f) continue;
+                var tete = b.Pos + Vector3.Up * (b.C.TopHeight + 0.35f); if (Cam.IsPositionBehind(tete)) continue; var e = Cam.UnprojectPosition(tete); float a = Mathf.Clamp((40f - d) / 12f, 0, 1);
+                var c = b.Allie ? new Color(0.62f, 0.90f, 0.86f, a) : b.Joueur && b.Etat is Etat.Attaque or Etat.Traque or Etat.Menace ? new Color(0.95f, 0.45f, 0.34f, a) : new Color(0.96f, 0.94f, 0.88f, a);
+                if (nomme || combat) DrawStringOutline(_p, e + new Vector2(-150, -9), $"{b.E.Nom}", HorizontalAlignment.Center, 300, 16, 6, new Color(0.02f, 0.02f, 0.03f, 0.5f * a));
+                DrawString(_p, e + new Vector2(-150, -9), $"{b.E.Nom}", HorizontalAlignment.Center, 300, 16, c);
+                if (nomme) { var t = b.Allie ? "alliée" : Combat.Dit(b.E.Regime); DrawStringOutline(_p, e + new Vector2(-150, 6), t, HorizontalAlignment.Center, 300, 13, 5, new Color(0.02f, 0.02f, 0.03f, 0.5f * a)); DrawString(_p, e + new Vector2(-150, 6), t, HorizontalAlignment.Center, 300, 13, c with { A = 0.85f * a }); }
+                if (b.Vie < b.E.Vie - 0.5f || combat) { DrawRect(new Rect2(e.X - 36, e.Y + 11, 72, 5), new Color(0.02f, 0.024f, 0.028f, 0.7f * a)); DrawRect(new Rect2(e.X - 35, e.Y + 12, 70 * Mathf.Clamp(b.Vie / b.E.Vie, 0, 1), 3), new Color(0.80f, 0.26f, 0.22f, a)); }
+                float l = S.Lien(b.E); if (nomme && !b.Allie && l > 0.02f) { DrawRect(new Rect2(e.X - 36, e.Y + 19, 72, 4), new Color(0.02f, 0.024f, 0.028f, 0.6f * a)); DrawRect(new Rect2(e.X - 35, e.Y + 20, 70 * l, 2), new Color(0.45f, 0.85f, 0.78f, a)); }
+            }
+        }
+    }
     public void Compteur(string texte) => _compteur.Text = texte;
     public void Decouverte(string nom, string recit, string rang) { _rangLieu.Text = $"DÉCOUVERTE  {rang}"; _nomLieu.Text = nom; _recit.Text = recit; _tLieu = 0; }
     public bool DecouverteVisible => _tLieu < 9f;
@@ -144,7 +178,7 @@ public partial class Hud : CanvasLayer
     public void Monde(string nom)
     {
         _monde = nom; _btnMonde.Visible = nom != null;
-        if (nom != null) _aide.Text = _aide.Text.Replace("Molette  distance", "M  carte");
+        if (nom != null) _aide.Text = _aide.Text.Replace("Molette  distance", "C  appeler     M  carte");
     }
     public void Invite(string texte) { if (_invite.Text != texte) _invite.Text = texte; }
     public void LeveNoir() => _tNoir = 0.999f;
@@ -176,6 +210,8 @@ public partial class Hud : CanvasLayer
         _tZone += dt; _tAide += dt;
         float a = Mathf.Min(Bruit.Lisse(0f, 1.2f, _tZone), Bruit.Lisse(5f, 3.2f, _tZone));
         _zone.Modulate = _sousZone.Modulate = new Color(1, 1, 1, a);
+        _coup = Mathf.MoveToward(_coup, 0, dt * 1.6f); _sang.Visible = _coup > 0.01f; ((ShaderMaterial)_sang.Material).SetShaderParameter("force", _coup);
+        _tNote += dt; _note.Modulate = new Color(1, 1, 1, Bruit.Lisse(3.2f, 2.3f, _tNote));
         _tLieu += dt; float d = Mathf.Min(Bruit.Lisse(0f, 0.8f, _tLieu), Bruit.Lisse(9f, 7.4f, _tLieu)); _panneau.Modulate = new Color(1, 1, 1, d); _invite.Modulate = new Color(1, 1, 1, 1 - d);
         _aide.Modulate = new Color(1, 1, 1, AideVisible ? Mathf.Lerp(0.32f, 1f, Bruit.Lisse(16f, 11f, _tAide)) : 0f);
         if (_tNoir < 1f && _tNoir > 0f) { _tNoir = Mathf.Max(0, _tNoir - dt * 0.8f); _noir.Color = _noir.Color with { A = _tNoir }; }

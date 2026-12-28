@@ -14,6 +14,9 @@ namespace Chimere.Creatures;
 public partial class ProceduralWalker : Node
 {
     public bool Animated = true;
+    /// <summary>Une image sur N : allège les bêtes lointaines, dont les pas se lisent moins.</summary>
+    public int Every = 1;
+    int _skipped; double _skippedTime;
     /// <summary>Vrai quand la créature flotte : les pattes pagayent.</summary>
     public bool Swimming;
     /// <summary>Vrai en l'air (saut, chute) : les pattes se replient.</summary>
@@ -228,6 +231,8 @@ public partial class ProceduralWalker : Node
     public override void _Process(double delta)
     {
         if (_c == null || !Animated || !_c.IsInsideTree()) return;
+        if (Every > 1) { _skippedTime += delta; if (++_skipped < Every) return; delta = _skippedTime; }
+        _skipped = 0; _skippedTime = 0;
         float dt = (float)delta;
         if (dt <= 0) return;
         _time += dt; _dt = Mathf.Min(dt, 0.05f);

@@ -59,7 +59,7 @@ public partial class Joueur : CharacterBody3D
     {
         Name = "Joueur";
         _ile = ile;
-        CollisionLayer = 2; CollisionMask = 1;
+        CollisionLayer = 2; CollisionMask = 1 | 4;
         if (bp != null && bp.IsPlayable) Bete = CreatureAssembler.Build(bp);
         if (Bete != null)
         {

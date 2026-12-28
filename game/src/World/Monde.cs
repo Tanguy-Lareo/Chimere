@@ -22,6 +22,7 @@ public partial class Monde : Node3D
     public CameraSuivi Cam;
     public Hud Hud;
     public Faune Faune;
+    public Sauvages Sauvages;
     public Survie Survie;
     public Exploration Exploration;
 
@@ -85,6 +86,7 @@ public partial class Monde : Node3D
             Faune = new Faune { Name = "Faune" };
             AddChild(Faune);
             Faune.Peuple(this);
+            if (Globe != null) { Sauvages = new Sauvages { Name = "Sauvages" }; AddChild(Sauvages); Sauvages.Peuple(this); }
             Survie = new Survie { Name = "Survie" };
             AddChild(Survie);
             Survie.Prepare(this);
@@ -130,7 +132,7 @@ public partial class Monde : Node3D
     void Roule(float dt)
     {
         if (Globe == null) return;
-        if (Globe.Ramene(Joueur.GlobalPosition) is { } t) { Joueur.Rebase(t); Cam.Rebase(t); Faune?.Rebase(t); }
+        if (Globe.Ramene(Joueur.GlobalPosition) is { } t) { Joueur.Rebase(t); Cam.Rebase(t); Faune?.Rebase(t); Sauvages?.Rebase(t); }
         Globe.Suit(dt);
     }
 
@@ -187,6 +189,7 @@ public partial class Monde : Node3D
             if (k.PhysicalKeycode == Key.Escape && !_pause && Survie?.Mort != true) { Pause(true); GetViewport().SetInputAsHandled(); }
             else if (k.PhysicalKeycode == Key.Space) Joueur.SautDemande = true;
             else if (k.PhysicalKeycode == Key.F && !_pause) Attaque();
+            else if (k.PhysicalKeycode == Key.C && !_pause) Survie?.Appelle();
         }
         if (Input.MouseMode != Input.MouseModeEnum.Captured) return;
         if (e is InputEventMouseMotion m) Cam.Souris(m.ScreenRelative);
@@ -226,7 +229,7 @@ public partial class Monde : Node3D
                 if (Survie != null) Survie.Agit = Input.IsPhysicalKeyPressed(Key.E);
             }
         }
-        SuiviDecor();
+        SuiviDecor(); Hud.Etiquettes(Sauvages, Cam, Joueur);
         if (_dossierCaptures == null) Ambiance.Suit(Sol, Joueur.GlobalPosition, dt);
         Hud.Vignette(0.16f + 0.42f * Bruit.Lisse(0.6f, 1f, Ambiance.Lourdeur));
         _tLarge -= dt;

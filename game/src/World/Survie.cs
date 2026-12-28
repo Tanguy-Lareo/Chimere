@@ -12,6 +12,7 @@ namespace Chimere.World;
 /// </summary>
 public partial class Survie : Node
 {
+    public float Vie, VieMax = 100f, Degats = 15f;
     public float Faim, Soif, Endurance;
     public float FaimMax = 100f, SoifMax = 100f, EnduranceMax = 100f;
     /// <summary>Touche d'action maintenue.</summary>
@@ -29,16 +30,17 @@ public partial class Survie : Node
     bool _sobre, _capNage, _essouffle, _agitAvant;
     readonly List<(PointRessource r, float retour)> _repousse = new();
 
-    enum Genre { Rien, Refus, Eau, Herbe, Fixe, Bete }
+    enum Genre { Rien, Refus, Eau, Herbe, Fixe, Bete, Carcasse }
     Genre _genre;
     PointRessource _fixe;
     Animal _bete;
     // Ce que la bouche est en train de saisir, et depuis quand.
     PointRessource _priseFixe; Animal _priseBete; float _tPrise;
     Animal _gibier;   // bête visée par l'attaque en cours
+    Sauvage _ennemi, _carcasse, _priseCarcasse; float _tBlesse = 99f, _tAppel;
     Animal _tenue;    // proie que la gueule tient
 
-    readonly (string nom, Color col, ColorRect barre)[] _jauges = new (string, Color, ColorRect)[3];
+    readonly (string nom, Color col, ColorRect barre)[] _jauges = new (string, Color, ColorRect)[4];
     const float LargeurJauge = 190f;
 
     public void Prepare(Monde m)
@@ -51,13 +53,15 @@ public partial class Survie : Node
             _sobre = s.Has("sobre"); _capNage = s.Has("nage");
             SoifMax = 70f + s[StatKeys.ReserveEau] * 14f;
             EnduranceMax = 55f + _endu * 9f;
+            VieMax = Combat.Vie(s); Degats = Combat.Degats(_j.Bete.Blueprint, s);
         }
         else _regime.Add("herbe");
         Remplit();
         _jauges[0] = ("Faim", new Color(0.82f, 0.42f, 0.24f), null);
         _jauges[1] = ("Soif", new Color(0.36f, 0.64f, 0.80f), null);
         _jauges[2] = ("Endurance", new Color(0.66f, 0.72f, 0.34f), null);
-        for (int i = 0; i < 3; i++) _jauges[i].barre = Jauge(_jauges[i].nom, _jauges[i].col);
+        _jauges[3] = ("Vie", new Color(0.80f, 0.26f, 0.22f), null);
+        foreach (int i in _m.Sauvages != null ? new[] { 3, 0, 1, 2 } : new[] { 0, 1, 2 }) _jauges[i].barre = Jauge(_jauges[i].nom, _jauges[i].col);
         m.Hud.Reapparaitre += Renait;
         if (_j.Bete != null) _j.Bete.Walker.StrikeLands += Porte;
     }
@@ -77,7 +81,7 @@ public partial class Survie : Node
         return b;
     }
 
-    void Remplit() { Faim = FaimMax * 0.85f; Soif = SoifMax * 0.85f; Endurance = EnduranceMax; _essouffle = false; }
+    void Remplit() { Faim = FaimMax * 0.85f; Soif = SoifMax * 0.85f; Endurance = EnduranceMax; Vie = VieMax; _tBlesse = 99f; _essouffle = false; }
 
     void Renait()
     {
@@ -108,7 +112,9 @@ public partial class Survie : Node
             else _repousse[i] = (r, t - dt);
         }
         if (Mort) return;
-        if (Insensible) { Faim = FaimMax; Soif = SoifMax; Endurance = EnduranceMax; }
+        if (Insensible) { Faim = FaimMax; Soif = SoifMax; Endurance = EnduranceMax; Vie = VieMax; }
+        // Les plaies se referment, plus vite le ventre plein et loin des coups.
+        _tBlesse += dt; _tAppel -= dt; if (_tBlesse > 5f && Faim > FaimMax * 0.2f) Vie = Mathf.Min(VieMax, Vie + VieMax * (Faim > FaimMax * 0.6f ? 0.022f : 0.011f) * dt);
 
         var p = _j.GlobalPosition;
         var zone = _m.Sol.ZoneAt(p.X, p.Z);
@@ -138,6 +144,24 @@ public partial class Survie : Node
         Action(dt);
     }
 
+    /// <summary>Un coup reçu.</summary>
+    public void Blesse(float degats, Sauvage par)
+    {
+        if (Mort) return;
+        Vie -= degats; _tBlesse = 0; _m.Hud.Coup(Mathf.Clamp(degats / VieMax * 3.5f, 0.35f, 1f)); _m.Cam.Secoue(Mathf.Clamp(degats / 30f, 0.25f, 1f)); Repose();
+        if (Insensible) { Vie = Mathf.Max(1, Vie); return; }
+        if (Vie <= 0) { Vie = 0; Meurt(par == null ? "Morte de ses blessures." : $"Abattue par un {par.E.Nom}."); }
+    }
+
+    /// <summary>Cri d'appel : gagne peu à peu la confiance des bêtes calmes alentour.</summary>
+    public void Appelle()
+    {
+        if (Mort || _tAppel > 0 || _m.Sauvages == null || _j.Bete == null || _j.Bete.Walker.Striking) return;
+        _tAppel = 1.5f; _j.Bete.Walker.Chew(0.8f);
+        var e = _m.Sauvages.Appelle(13f, _j.VitesseSol < 0.4f ? 0.17f : 0.09f); if (e == null) return;
+        float l = _m.Sauvages.Lien(e); if (l < 1f) _m.Hud.Note(l < 0.4f ? $"Le {e.Nom} t’écoute." : l < 0.75f ? $"Le {e.Nom} te répond." : $"Le {e.Nom} s’approche de toi.");
+    }
+
     // ---------- Cible ----------
 
     static string Nom(string aliment) => aliment switch
@@ -147,7 +171,7 @@ public partial class Survie : Node
 
     void Cherche(Vector3 p, Zone zone)
     {
-        _genre = Genre.Rien; _fixe = null; _bete = null;
+        _genre = Genre.Rien; _fixe = null; _bete = null; _carcasse = null;
         if (_tenue is { Tenue: true })
         {
             _genre = Genre.Bete; _bete = _tenue; Invite = $"E   manger {Nom(_tenue.Aliment)}";
@@ -180,6 +204,13 @@ public partial class Survie : Node
                 if (!_regime.Contains(a.Aliment)) { refus ??= "Ta bouche ne peut pas manger ça"; continue; }
                 mieux = d; _genre = Genre.Bete; _bete = a;
             }
+        if (_m.Sauvages != null)
+            foreach (var s in _m.Sauvages.Betes)
+            {
+                if (s.Vivante || s.Viande <= 0) continue; float d = new Vector2(s.Pos.X - p.X, s.Pos.Z - p.Z).Length() - s.Rayon; if (d > allonge + 0.5f || d >= mieux) continue;
+                if (!_regime.Contains("proie")) { refus ??= "Ta bouche ne peut pas manger ça"; continue; }
+                mieux = d; _genre = Genre.Carcasse; _carcasse = s; _fixe = null; _bete = null;
+            }
         // Eau : sous la bête ou juste devant elle.
         bool boire = false, sale = false;
         var av = new Vector3(Mathf.Sin(_j.Cap), 0, Mathf.Cos(_j.Cap)) * (_j.Longueur * 0.55f + 0.3f);
@@ -188,6 +219,7 @@ public partial class Survie : Node
         bool herbe = Biomes.De(zone)?.Broute == true && _m.Sol.HeightAt(p.X, p.Z) > 0.2f && !_j.Nage;
 
         if (_genre is Genre.Fixe or Genre.Bete) Invite = $"E   manger {Nom(_fixe?.Aliment ?? _bete.Aliment)}";
+        else if (_genre == Genre.Carcasse) Invite = $"E   manger la carcasse  ({_carcasse.Viande} bouchée{(_carcasse.Viande > 1 ? "s" : "")})";
         else if (chasse != null) Invite = $"Clic gauche   attaquer {Nom(chasse.Aliment)}";
         else if (boire && Soif < SoifMax * 0.97f) { _genre = Genre.Eau; Invite = "E   boire"; }
         else if (refus != null) { _genre = Genre.Refus; Invite = refus; }
@@ -205,19 +237,22 @@ public partial class Survie : Node
         if (w is { Striking: true })
         {
             Lache();
+            if (_ennemi is { Vivante: true }) { var v = Flanc(_ennemi); w.Aim(v + Vector3.Up * _ennemi.C.StandHeight * 0.6f); _j.Vise = v; }
             if (_gibier is { Carcasse: <= 0, Absent: <= 0 }) { w.Aim(_gibier.Pos + new Vector3(0, 0.12f, 0)); _j.Vise = _gibier.Pos; }
             return;
         }
-        if (front && _priseFixe == null && _priseBete == null)
+        if (front && _priseFixe == null && _priseBete == null && _priseCarcasse == null)
         {
+            if (_genre == Genre.Carcasse && _carcasse.Viande > 0) { Repose(); _priseCarcasse = _carcasse; _tPrise = 0; }
             if (_genre == Genre.Fixe && _fixe.Present) { _priseFixe = _fixe; _tPrise = 0; }
             // La proie tenue est d'abord posée, puis mangée.
             else if (_genre == Genre.Bete && _bete.Carcasse > 0) { Repose(); _priseBete = _bete; _tPrise = 0; }
         }
+        if (_priseCarcasse != null) { Depece(dt, w); return; }
         if (_priseFixe != null || _priseBete != null) { Saisit(dt, w); return; }
 
         // Boire et brouter : tant que la touche est tenue, une fois la bouche en bas.
-        if (!Agit || _j.VitesseSol > 0.6f || _genre == Genre.Fixe || _genre == Genre.Bete) return;
+        if (!Agit || _j.VitesseSol > 0.6f || _genre == Genre.Fixe || _genre == Genre.Bete || _genre == Genre.Carcasse) return;
         bool boit = _genre == Genre.Eau, broute = _genre == Genre.Herbe;
         w?.Reach(w.GrazePoint(boit ? _m.Sol.Eau(_j.GlobalPosition.X, _j.GlobalPosition.Z) : null), boit ? MouthUse.Boire : broute ? MouthUse.Brouter : MouthUse.Flairer);
         if (w is { MouthThere: false }) return;
@@ -248,6 +283,24 @@ public partial class Survie : Node
         Lache(); _tCible = 0;
     }
 
+    /// <summary>Point du corps d'une bête le plus proche du joueur.</summary>
+    Vector3 Flanc(Sauvage s) { var d = _j.GlobalPosition - s.Pos; d.Y = 0; return s.Pos + d.Normalized() * Mathf.Min(s.Rayon * 0.7f, d.Length() * 0.5f); }
+
+    /// <summary>Une bouchée de carcasse par appui ; touche tenue : la bête continue.</summary>
+    void Depece(float dt, ProceduralWalker w)
+    {
+        _tPrise += dt; var c = _priseCarcasse; var at = Flanc(c) + Vector3.Up * 0.15f;
+        if (c.Viande <= 0 || new Vector2(at.X - _j.GlobalPosition.X, at.Z - _j.GlobalPosition.Z).Length() > 1.8f + _j.Longueur) { Lache(); return; }
+        _j.Vise = at; _j.Retenu = true; w?.Reach(at, MouthUse.Saisir);
+        if (w is { MouthThere: false } && _tPrise < 1.3f) return;
+        c.Viande--; if (c.Viande <= 0) c.Age = 0; Faim = Mathf.Min(FaimMax, Faim + 18f * (_regime.Contains("fruit") ? 0.7f : 1f)); Vie = Mathf.Min(VieMax, Vie + VieMax * 0.06f); w?.Chew(1.1f);
+        Mange?.Invoke("carcasse", c.E); _tPrise = -0.7f; _tCible = 0;
+        if (!Agit || c.Viande <= 0) Lache();
+    }
+
+    /// <summary>Un repas vient d'être pris (aliment, espèce dépecée ou rien).</summary>
+    public event Action<string, Espece> Mange;
+
     /// <summary>Laisse tomber la proie tenue.</summary>
     void Repose()
     {
@@ -256,7 +309,7 @@ public partial class Survie : Node
         if (_j.Bete != null) _j.Bete.Walker.Holding = false;
     }
 
-    void Lache() { _priseFixe = null; _priseBete = null; _j.Retenu = false; if (_j.Bete?.Walker.Striking != true) _j.Vise = null; }
+    void Lache() { _priseFixe = null; _priseBete = null; _priseCarcasse = null; _j.Retenu = false; if (_j.Bete?.Walker.Striking != true) _j.Vise = null; }
 
     // ---------- Attaque ----------
 
@@ -267,7 +320,7 @@ public partial class Survie : Node
     public bool Attaque()
     {
         if (Mort || _essouffle || _j.Bete == null || _j.Bete.Walker.Striking) return false;
-        Lache(); Repose(); _gibier = null;
+        Lache(); Repose(); _gibier = null; _ennemi = null;
         float mieux = 99f;
         var p = _j.GlobalPosition;
         if (_m.Faune != null)
@@ -280,7 +333,8 @@ public partial class Survie : Node
                 float note = d.Length() + ecart * 0.8f;
                 if (note < mieux) { mieux = note; _gibier = a; }
             }
-        if (!_j.Frappe(_gibier?.Pos)) return false;
+        if (_m.Sauvages?.Devant(Elan + 0.3f) is { Allie: false } s && s.Pos.DistanceTo(p) - s.Rayon < mieux) { _ennemi = s; _gibier = null; }
+        if (!_j.Frappe(_ennemi != null ? Flanc(_ennemi) : _gibier?.Pos)) return false;
         if (_gibier != null) _gibier.Fige = 0.42f;   // sursaut : la proie se tasse avant de détaler
         Endurance = Mathf.Max(0.02f, Endurance - 6f);
         return true;
@@ -289,6 +343,12 @@ public partial class Survie : Node
     /// <summary>Instant de l'impact : la bête visée est abattue si la gueule, les cornes ou les griffes l'atteignent.</summary>
     void Porte()
     {
+        if (_ennemi is { Vivante: true } e)
+        {
+            var q = Flanc(e); var g = _j.Bete.Walker.Mouth; _ennemi = null;
+            if (new Vector2(q.X - g.X, q.Z - g.Z).Length() < 0.95f || new Vector2(q.X - _j.GlobalPosition.X, q.Z - _j.GlobalPosition.Z).Length() < 0.5f + _j.Longueur * 0.5f) { _m.Sauvages.Blesse(e, Degats, null); _m.Cam.Secoue(0.22f); }
+            _tCible = 0; return;
+        }
         var a = _gibier; _gibier = null;
         if (a == null || a.Absent > 0 || a.Carcasse > 0) return;
         var p = _j.GlobalPosition; var m = _j.Bete.Walker.Mouth;
@@ -309,15 +369,16 @@ public partial class Survie : Node
         {
             "fruit" => (16f, 6f), "plante_coriace" => (24f, 9f), "proie" => (45f * chair, 4f), "poisson" => (32f * chair, 2f), _ => (5f, 0f),
         };
+        Mange?.Invoke(aliment, null);
         Faim = Mathf.Min(FaimMax, Faim + f); Soif = Mathf.Min(SoifMax, Soif + s);
     }
 
     public override void _Process(double delta)
     {
-        float[] v = { Faim / FaimMax, Soif / SoifMax, Endurance / EnduranceMax };
-        for (int i = 0; i < 3; i++)
+        float[] v = { Faim / FaimMax, Soif / SoifMax, Endurance / EnduranceMax, Vie / VieMax };
+        for (int i = 0; i < 4; i++)
         {
-            var (_, col, b) = _jauges[i];
+            var (_, col, b) = _jauges[i]; if (b == null) continue;
             b.Size = new Vector2(LargeurJauge * Mathf.Clamp(v[i], 0, 1), 5);
             // Sous 25 %, la jauge palpite.
             float alerte = v[i] < 0.25f ? 0.5f + 0.5f * Mathf.Sin(Time.GetTicksMsec() * 0.006f) : 0f;

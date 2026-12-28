@@ -27,9 +27,8 @@ public class EssaisPlanete
         float h0 = j.GlobalPosition.Y - g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z);
         Controle("posé au départ", Mathf.Abs(h0) < 0.35f && j.ProfondeurEau < 0.1f, $"écart {h0:0.00} m");
 
-        await Sols(); await Aretes();
-        await Balade(duree);
-        await Faune(); await Carte();
+        bool vie = OS.GetCmdlineUserArgs().Contains("--vie");
+        if (vie) await Vie(); else { if (_m.Sauvages != null) _m.Sauvages.Actives = false; await Sols(); await Aretes(); await Balade(duree); await Faune(); await Carte(); }
         GD.Print($"[essai] planète {p.Param.Nom} terminée, {_echecs} échec(s)");
         _m.GetTree().Quit(_echecs == 0 ? 0 : 1);
     }
@@ -107,6 +106,67 @@ public class EssaisPlanete
         Controle("chargement", vides < 6 && mem < 400_000_000 && noeuds < 6000, $"{parcMax} parcelles au plus, retards {vides}, mémoire {mem / 1e6:+0;-0} Mo, nœuds {noeuds:+0;-0}, pire image {pireImage:0} ms");
         // Relu depuis le disque, le carnet a gardé les trouvailles.
         Controle("carnet gardé", new Carnet(p.Param).Lieux.SetEquals(x.Carnet.Lieux), $"{x.Carnet.Lieux.Count} lieu(x), {x.Carnet.Regions.Count} région(s)");
+    }
+
+    /// <summary>« --vie » : la vie sauvage. Régimes, naissance, fuite, chasse, défense, combat, charogne, alliance, coût.</summary>
+    async Task Vie()
+    {
+        var g = _m.Globe; var v = _m.Sauvages; var j = _m.Joueur; var s = _m.Survie; s.Insensible = true;
+        foreach (var e in v.Especes) GD.Print($"[espece] {Biomes.Nom(e.Pays),-20} {e.Nom,-24} {Combat.Dit(e.Regime),-10} {e.Humeur,-12} vie {e.Vie:0} coup {e.Degats:0} poids {e.Poids:0} groupe {e.Min}-{e.Max} : {string.Join(" ", e.Plan.Parts.Values.Select(x => x.Id.Split('_')[0]).Distinct())}");
+        int nh = v.Nids.Count(n => n.E.Regime == Regime.Herbivore), nc = v.Nids.Count(n => n.E.Regime == Regime.Carnivore);
+        Controle("chaîne alimentaire", nh > nc * 1.5f && nc > 5 && v.Especes.Select(e => e.Regime).Distinct().Count() == 3, $"{v.Nids.Count} nids : {nh} d'herbivores, {v.Nids.Count - nh - nc} d'omnivores, {nc} de carnivores");
+        bool trace = OS.GetCmdlineUserArgs().Contains("--trace");
+        async Task<Nid> Chez(Func<Espece, bool> f, float recul)
+        {
+            foreach (var n in v.Nids.Where(n => f(n.E) && g.P.Aplomb(n.Dir) > 0.93f && n.Morts == 0).OrderBy(n => n.Dir.DistanceTo(g.P.Depart)).Take(8))
+            {
+                var b = Planete.Base(n.Dir); var ou = (n.Dir + b.Z * recul / g.P.Rayon).Normalized(); if (g.P.Altitude(ou) < 0.6f || g.P.Aplomb(ou) < 0.9f) continue;
+                j.Voulu = Vector3.Zero; g.Rejoint(ou, n.Dir); j.Place(Vector3.Zero, Mathf.Pi); await Images(150); if (n.Membres.Count > 0) return n;
+            }
+            return null;
+        }
+        // Naissance et tenue au sol.
+        var montre = System.Diagnostics.Stopwatch.StartNew(); var nid = await Chez(e => e.Humeur == Humeur.Craintive, 45f) ?? await Chez(e => e.Regime == Regime.Herbivore, 45f);
+        await Images(200); float sol = v.Betes.Max(b => Mathf.Abs(b.Pos.Y - g.HeightAt(b.Pos.X, b.Pos.Z)));
+        Controle("naissance", nid != null && nid.Membres.Count >= 2 && sol < 0.3f, $"{v.Betes.Count} bêtes, nid de {nid?.E.Nom} ({nid?.Membres.Count}), écart au sol {sol:0.00} m");
+        double t0 = montre.Elapsed.TotalMilliseconds; await Images(240); double cout = (montre.Elapsed.TotalMilliseconds - t0) / 240; int nb = v.Betes.Count; v.Actives = false; foreach (var b in v.Betes) b.C.Walker.Animated = false; t0 = montre.Elapsed.TotalMilliseconds; await Images(240); double nu = (montre.Elapsed.TotalMilliseconds - t0) / 240; v.Actives = true; foreach (var b in v.Betes) b.C.Walker.Animated = true;
+        Controle("coût des bêtes", (cout - nu) < 9, $"{cout - nu:0.0} ms par image pour {nb} bêtes");
+        // Fuite devant une charge.
+        var proie = nid.Membres[0]; j.Place(proie.Pos + new Vector3(0, 0, 9f), Mathf.Pi); j.Sprint = true; float d0 = 9f, dmax = 0; bool fuit = false;
+        for (int i = 0; i < 240; i++) { var d = proie.Pos - j.GlobalPosition; d.Y = 0; j.Voulu = d.Normalized(); await Images(1); fuit |= proie.Etat == Etat.Fuit; dmax = Mathf.Max(dmax, proie.Vitesse); }
+        j.Voulu = Vector3.Zero; Controle("fuite", proie.E.Humeur == Humeur.Fiere || fuit && dmax > proie.Course * 0.6f, $"{proie.E.Nom} ({proie.E.Humeur}) {dmax:0.0} m/s sur {proie.Course:0.0}, partie de {d0:0} m, finit à {proie.Pos.DistanceTo(j.GlobalPosition):0} m");
+        // Un prédateur affamé abat une bête du troupeau et la mange.
+        var fauve = v.Especes.FirstOrDefault(e => e.Regime == Regime.Carnivore && e.Pays == nid.E.Pays) ?? v.Especes.First(e => e.Regime == Regime.Carnivore); j.Place(proie.Pos + new Vector3(0, 0, 40f), Mathf.Pi); j.Actif = false; await Images(5);
+        var cible = nid.Membres.Where(b => b.Vivante).OrderBy(b => b.Vie).First(); var repaire = new Nid { Id = 99999, Dir = nid.Dir, E = fauve, Effectif = 0 }; float saturee = _m.Survie.Insensible ? 1 : 0;
+        var loup = v.Nait(repaire, cible.Pos + new Vector3(12f, 0, 0)); loup.Faim = 1; cible.Vie = Mathf.Min(cible.Vie, fauve.Degats * 1.6f); int etats = 0; float tMort = -1; int viande = cible.Viande; bool mange = false;
+        for (int i = 0; i < 1500 && !mange; i++) { await Images(1); if (trace && i % 60 == 0) GD.Print($"[essai]   t={i / 60} loup {loup.Etat} v={loup.Vitesse:0.0} souffle={loup.Souffle:0.00} faim={loup.Faim:0.0} cible={(loup.Joueur ? "joueur" : loup.Bete?.E.Nom ?? loup.Proie?.Aliment)} à {(loup.Bete != null ? loup.Pos.DistanceTo(loup.Bete.Pos) : loup.Proie != null ? loup.Pos.DistanceTo(loup.Proie.Pos) : 0):0.0} (portée {loup.C.Walker.StrikeReach:0.0}) état cible {loup.Bete?.Etat} v={loup.Bete?.Vitesse:0.0} dévie={loup.TDevie:0.0}"); if (i % 60 == 0 && loup.Faim < 0.9f && tMort < 0) loup.Faim = 1; if (loup.Etat == Etat.Traque) etats |= 1; if (loup.Etat == Etat.Attaque) etats |= 2; var mort = v.Betes.FirstOrDefault(b => !b.Vivante); if (mort != null && tMort < 0) { tMort = i / 60f; viande = mort.Viande; } if (mort != null && mort.Viande < viande) mange = true; }
+        Controle("chasse entre bêtes", tMort >= 0 && mange, $"{fauve.Nom} contre {cible.E.Nom} : états {etats}, mort à {tMort:0.0} s, mangée {mange}");
+        j.Actif = true;
+        // Le joueur attaqué par un prédateur.
+        s.Insensible = false; var v0 = s.Vie; loup.Vie = fauve.Vie; loup.Faim = 1; loup.Souffle = 1; loup.Bete = null; loup.Joueur = true; loup.Etat = Etat.Attaque; loup.T = 15; loup.Pos = j.GlobalPosition + new Vector3(6, 0, 0); loup.Pos.Y = g.HeightAt(loup.Pos.X, loup.Pos.Z); float bas = v0;
+        for (int i = 0; i < 600 && bas >= v0; i++) { await Images(1); bas = Mathf.Min(bas, s.Vie); if (loup.Etat != Etat.Attaque) { loup.Joueur = true; loup.Etat = Etat.Attaque; loup.T = 15; loup.Souffle = 1; } }
+        Controle("attaque du joueur", bas < v0 - 3, $"vie {v0:0} -> {bas:0} sur {s.VieMax:0}"); s.Insensible = true;
+        // Le joueur riposte jusqu'à la mort de la bête, puis mange s'il le peut.
+        int coups = 0; s.Vie = s.VieMax; for (int i = 0; i < 40 && loup.Vivante; i++) { if (loup.Pos.DistanceTo(j.GlobalPosition) > 4f) { loup.Pos = j.GlobalPosition + j.Avant * 2.4f; } var d = loup.Pos - j.GlobalPosition; j.Voulu = new Vector3(d.X, 0, d.Z).Normalized() * 0.3f; await Images(12); if (s.Attaque()) coups++; await Images(48); }
+        j.Voulu = Vector3.Zero; Controle("combat", !loup.Vivante && coups <= 30, $"{fauve.Nom} (vie {fauve.Vie:0}) abattu en {coups} coups de {s.Degats:0}");
+        await Images(60);
+        if (j.Bete.Stats.Diet.Contains("proie") && !loup.Vivante)
+        {
+            s.Insensible = false; s.Faim = 30; int m0 = loup.Viande; j.Place(loup.Pos + new Vector3(0, 0, loup.Rayon + j.Longueur * 0.45f), Mathf.Pi); await Images(20); s.Agit = true; await Images(260); s.Agit = false;
+            Controle("carcasse", loup.Viande < m0 && s.Faim > 35, $"{m0} -> {loup.Viande} bouchées, faim {s.Faim:0}, invite « {s.Invite} »"); s.Insensible = true;
+        }
+        // Alliance : des appels patients, sans brusquer.
+        var ami = await Chez(e => e.Humeur != Humeur.Predatrice, 11f); int appels = 0;
+        if (ami != null) for (; appels < 40 && v.Lien(ami.E) < 1f; appels++) { var b = ami.Membres.Where(b => b.Vivante).OrderBy(b => b.Pos.DistanceTo(j.GlobalPosition)).FirstOrDefault(); if (b == null) break; if (b.Pos.DistanceTo(j.GlobalPosition) > 11f) { var q = b.Pos + new Vector3(0, 0, 9f); j.Place(q, Mathf.Pi); } s.Appelle(); await Images(96); }
+        await Images(60); int allies = v.Betes.Count(b => b.Allie); Controle("alliance", ami != null && v.Lien(ami.E) >= 1f && allies >= 1, $"{ami?.E.Nom} ({ami?.E.Humeur}) après {appels} appels, {allies} alliée(s)");
+        if (allies > 0)
+        {
+            var a = v.Betes.First(b => b.Allie); j.Sprint = false; for (int i = 0; i < 420; i++) { j.Voulu = Vector3.Forward; await Images(1); } j.Voulu = Vector3.Zero; await Images(200);
+            Controle("alliée qui suit", a.Pos.DistanceTo(j.GlobalPosition) < 22f, $"à {a.Pos.DistanceTo(j.GlobalPosition):0} m");
+        }
+        // Une bête forte tue le joueur : écran de mort, puis renaissance.
+        s.Insensible = false; s.Blesse(9999, loup); await Images(5); bool mortJ = s.Mort; string cause = s.CauseMort; _m.Hud.Emet(); await Images(30);
+        Controle("mort et renaissance", mortJ && !s.Mort && s.Vie > s.VieMax * 0.9f, cause); s.Insensible = true;
     }
 
     async Task Faune()
