@@ -77,7 +77,8 @@ public static class PartValidator
             box = box == null ? b : box.Value.Merge(b);
         }
         float ext = box.Value.GetLongestAxisSize();
-        if (ext > MaxExtent(def.Type)) errs.Add($"trop grand pour son type ({ext:0.00} m > {MaxExtent(def.Type):0.00} m)");
+        float max = def.Category == "corne" ? 1.4f : MaxExtent(def.Type);   // les bois d'un cerf dépassent toute oreille
+        if (ext > max) errs.Add($"trop grand pour son type ({ext:0.00} m > {max:0.00} m)");
         if (ext < 0.01f) errs.Add("maillage dégénéré");
     }
 

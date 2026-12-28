@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import chimlib  # noqa: E402
 
-PAIRES = {"yeux", "oreilles", "avant", "arriere"}
+PAIRES = {"yeux", "oreilles", "cornes", "avant", "arriere"}
 # nom : (azimut en degrés, 0 = de face et 90 = côté gauche ; élévation ; centre ; largeur cadrée en m ; pixels)
 # « trois » et « tete » reprennent le cadrage du loup de l'artwork 11 : même angle, même échelle.
 VUES = {
@@ -91,7 +91,7 @@ def main():
     out = opts.get("out", "/tmp")
     os.makedirs(out, exist_ok=True)
     mod = importlib.import_module(nom)
-    types = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos"]
+    types = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos", "cornes"]
     veut = opts["pieces"].split(",") if "pieces" in opts else types
     a = mod.animal(veut)
     bpy.ops.wm.read_factory_settings(use_empty=True)

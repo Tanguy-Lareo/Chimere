@@ -330,6 +330,7 @@ class Pelage:
 FORMES = {
     "meche": [(0.0, 0.62, 0.6), (0.36, 1.0, 1.0), (0.70, 0.66, 0.75)],       # poil : feuille pointue
     "meche_courte": [(0.0, 0.70, 0.6), (0.45, 1.0, 1.0)],                    # petite mèche, deux fois moins de triangles
+    "lame": [(0.0, 0.16, 0.3), (0.30, 0.80, 1.0), (0.62, 1.0, 0.85)],         # racine effilée elle aussi : grandes lames d'une fraise
     "plume": [(0.0, 0.55, 0.5), (0.30, 1.0, 0.8), (0.78, 0.92, 0.6)],        # plume : bords parallèles, bout ogival
     "ecaille": [(0.0, 0.85, 0.5), (0.55, 1.0, 1.0)],                         # écaille : losange bombé
 }
@@ -602,8 +603,181 @@ class Animal:
         self.origine.setdefault(typ, o)
         return p
 
+    def cornes(self, typ, corne, tete, p, origine_tete):
+        """Corne décrite sur l'animal, posée sur sa tête au point p. Affiche le « Siege » à recopier dans gen_fiches.py."""
+        g, at = sur_siege(corne, tete, p)
+        n = siege(tete, p)[1]
+        self.piece(typ, (0, 0, 0), [("Corne", g, (0, 0, 0), None)])
+        self.origine[typ], self.rotation[typ] = at, Vector((0, 0, 1)).rotation_difference(n).to_matrix()
+        s = at - Vector(origine_tete)
+        print("[cornes] %s_%s : siege=(%.4f, %.4f, %.4f)" % (self.nom, typ, s.x, s.z, s.y))
+
     def pose(self, typ, origine, pitch=0.0, roll=0.0, yaw=0.0):
         """Pièce modelée à l'origine (œil) : où et comment l'ancre la pose. Sert au rendu de contrôle et à l'ancre."""
         self.origine[typ] = Vector(origine)
         self.rotation[typ] = (Euler((math.radians(pitch), -math.radians(roll), math.radians(yaw)))).to_matrix()
         return dict(pitch=pitch, roll=roll, yaw=yaw)
+
+
+# ----------------------------------------------------------------------------- 6. ongulés : cornes, sabots, oreilles, yeux
+def lisse(pts, m=4):
+    """Points passant par pts, m par intervalle (Catmull-Rom). Un point peut porter plus de trois valeurs (rayon...)."""
+    P = [np.asarray(p, float) for p in pts]
+    out = []
+    for i in range(len(P) - 1):
+        a, b, c, d = P[max(i - 1, 0)], P[i], P[i + 1], P[min(i + 2, len(P) - 1)]
+        for j in range(m):
+            t = j / m
+            out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return out + [P[-1]]
+
+
+def boudin(pts, couleur, n=6, plat=1.0, axe=(1, 0, 0), section=None, mat=DUR, nuance=0.10, tour=0.0, graine=3):
+    """Corne, andouiller : section portée le long de pts = [(x, y, z, rayon)], pointe au dernier point.
+
+    couleur(t, j, p) -> couleur d'une facette (t de 0 à 1, j = côté). axe : direction du premier point de la section.
+    section : [(u, v)] à la place d'un polygone régulier. plat < 1 : écrasée dans l'autre sens."""
+    P = [np.asarray(p, float) for p in pts]
+    if section is None:
+        section = [(math.cos(2 * math.pi * (j + tour) / n), plat * math.sin(2 * math.pi * (j + tour) / n)) for j in range(n)]
+    n, m = len(section), len(P) - 1
+    g = Maille()
+    rows, prev = [], _unit(np.asarray(axe, float))
+    for i, q in enumerate(P):
+        ax = _unit(P[min(i + 1, m)][:3] - P[max(i - 1, 0)][:3])
+        prev = _unit(prev - ax * np.dot(prev, ax))
+        w = np.cross(ax, prev)
+        rows.append([g.vert(q[:3], (1, 1, 1))] * n if i == m else [g.vert(q[:3] + (prev * u + w * v) * q[3], (1, 1, 1)) for u, v in section])
+
+    def f(ids, i, j):
+        if len(set(ids)) < 3:
+            return
+        ce = sum((g.v[k] for k in ids), Vector()) / 3
+        g.fc[len(g.f)] = tuple(min(1.0, x * (1 + nuance * _alea(ce, graine))) for x in couleur((i + 0.5) / m, j, ce)[:3])
+        g.face(ids, mat)
+    for i, (a, b) in enumerate(zip(rows, rows[1:])):
+        for j in range(n):
+            k = (j + 1) % n
+            f((a[j], a[k], b[k]), i, j)
+            f((a[j], b[k], b[j]), i, j)
+    for j in range(1, n - 1):
+        f((rows[0][0], rows[0][j + 1], rows[0][j]), 0, 0)
+    return g
+
+
+def sabot(cx, cy, long, large, haut, col, pente=0.55, ecart=0.004, recul=0.42, ouvre=0.0):
+    """Sabot fendu : deux onglons (matière Dur), pointe en avant, posés à z = 0. cy : milieu de la couronne.
+
+    pente : avancée du bout en part de la hauteur ; ouvre : écartement des pointes ; recul : part de la longueur derrière cy."""
+    g = Maille()
+    for s in (1, -1):
+        secs = []
+        for z, k, fwd in ((0.0, 1.0, 1.0), (0.45 * haut, 0.97, 0.55), (haut, 0.84, 0.0)):
+            y0, y1 = cy - recul * long * k + fwd * pente * haut * 0.35, cy + (1 - recul) * long * k + (fwd - 0.35) * pente * haut
+            w, o = large / 2 * k, ouvre * fwd
+            f = lambda t: y0 + (y1 - y0) * t
+            secs.append([(cx + s * (x + o * tt), f(tt), z) for x, tt in ((ecart, 0.02), (w * 0.62, 0.0), (w, 0.26), (w * 0.94, 0.58), (w * 0.55, 0.93), (ecart + w * 0.16, 1.0), (ecart, 0.90))])
+        m = cage(secs, DUR)
+        for k in range(len(m.f)):
+            ce = sum((m.v[i] for i in m.f[k][0]), Vector()) / 3
+            m.fc[k] = tuple(min(1.0, x * (0.80 + 0.45 * pas(0.0, haut, ce.z)) * (1 + 0.12 * _alea(ce, 4))) for x in col[:3])
+        g.add(m)
+    return g
+
+
+def feuille(base, bout, ouvre, profil, dos, dedans, bord, fond):
+    """Oreille en feuille creuse. profil : [(t, largeur, creux, épaisseur du bord)] ; t < 0 : racine enfouie.
+
+    ouvre : direction où regarde le pavillon. Couleurs : dos (ou f(t)), dedans, bord, fond du creux."""
+    b, e, ouvre = (np.asarray(v, float) for v in (base, bout, ouvre))
+    ax = _unit(e - b)
+    ouvre = _unit(ouvre - ax * np.dot(ouvre, ax))
+    cote = np.cross(ax, ouvre)
+    secs = []
+    for t, w, pr, ep in profil:
+        c = b + (e - b) * t
+        w = w / 2
+        P = lambda u, d: tuple(c + cote * u * w + ouvre * d)
+        r = min(0.45, ep / max(w, 1e-6) * 1.3)
+        secs.append([P(1.0, 0.0), P(0.80, -pr * 0.62), P(0.30, -pr), P(-0.30, -pr), P(-0.80, -pr * 0.62), P(-1.0, 0.0),
+                     P(-1.0 + r, ep * 0.4), P(-0.36, -pr + ep * 1.6), P(0.36, -pr + ep * 1.6), P(1.0 - r, ep * 0.4)])
+    m = cage(secs)
+    for k in range(len(m.f)):
+        i = k // 20
+        if k >= 20 * (len(secs) - 1):
+            m.fc[k] = bord
+            continue
+        t, j = (profil[i][0] + profil[i + 1][0]) / 2, (k // 2) % 10
+        c = (dos(t) if callable(dos) else dos) if j < 5 else bord if j in (5, 9) else fond if j == 7 else dedans
+        if j in (6, 8):
+            c = mix(c, fond, 0.25 * pas(0.45, 0.0, t))
+        if j == 7:
+            c = mix(fond, dedans, pas(0.35, 0.85, t))
+        ce = sum((m.v[q] for q in m.f[k][0]), Vector()) / 3
+        m.fc[k] = tuple(min(1.0, x * (1 + 0.07 * _alea(ce, 6))) for x in c[:3])
+    return m
+
+
+def oeil_amande(R, iris, iris2, dehors, dedans, bord, fente=False, reflet=0.14, pupille=0.55, galbe=10.0):
+    """Œil gauche : globe au fond d'une amande. x sort de la tête, y vers le museau, z haut. Matière Dur.
+
+    dehors, dedans : contours (y, z) de la paupière, même nombre de points. pupille : part de l'iris ; fente : pupille
+    couchée de chèvre. galbe : courbure de la paupière autour du globe."""
+    NOIR_ = srgb("#0e0b0a")
+    g = Geo()
+    cx, n = -0.85 * R, 14
+
+    def anneau(a, k, col, ey=1.0, ez=1.0):
+        t = math.radians(a)
+        x, q = cx + R * k * math.cos(t), R * k * math.sin(t)
+        return [g.vert((x, ey * q * math.cos(2 * math.pi * j / n), ez * q * math.sin(2 * math.pi * j / n)), col) for j in range(n)]
+
+    def bande(rows):
+        for a, b in zip(rows, rows[1:]):
+            for j in range(n):
+                k = (j + 1) % n
+                g.face((a[j], a[k], b[k]), DUR)
+                g.face((a[j], b[k], b[j]), DUR)
+
+    def disque(ring, col, x):
+        c = g.vert((x, 0, 0), col)
+        for j in range(n):
+            g.face((c, ring[j], ring[(j + 1) % n]), DUR)
+    bande([anneau(100, 1.0, NOIR_), anneau(62, 1.0, NOIR_), anneau(48, 1.0, mix(iris2, NOIR_, 0.6)), anneau(40, 1.01, iris2), anneau(24, 1.02, iris), anneau(10, 1.03, iris)])
+    disque(anneau(10, 1.03, iris), iris, cx + R * 1.035)
+    ey, ez = (1.35, 0.42) if fente else (1.0, 1.0)
+    disque(anneau(40 * pupille, 1.055, NOIR_, ey, ez), NOIR_, cx + R * 1.085)
+    d = Vector((0.88, 0.25, 0.40)).normalized()
+    c = Vector((cx, 0, 0)) + d * R * 1.09
+    e1 = d.cross(Vector((0, 0, 1))).normalized() * R * reflet
+    e2 = d.cross(e1).normalized() * R * reflet
+    g.face([g.vert(c + w, (0.80, 0.78, 0.72)) for w in (e1, e2, -e1, -e2)], DUR)
+    X = lambda y, z, k: k + 0.18 * R - galbe * (y * y + z * z)
+    secs = [[(X(y, z, 0.0) - 0.7 * R, y * 0.9, z * 0.9) for y, z in dehors], [(X(y, z, 0.001), y, z) for y, z in dehors],
+            [(X(y, z, 0.0045), y, z) for y, z in dedans], [(X(y, z, -0.006), y * 0.95, z * 0.95) for y, z in dedans]]
+    g.add(teinter(cage(secs, DUR), bord))
+    return g
+
+
+def siege(peau, p, rayon=0.05):
+    """Point et normale où le jeu posera un détail libre (Surface.Closest, SpineCurve.cs) sur une pièce de chair."""
+    from mathutils.geometry import closest_point_on_tri
+    p = Vector(p)
+    tris = [[peau.v[i] for i in idx] for idx, m in peau.f if m != POIL]
+    at = min((closest_point_on_tri(p, *t) for t in tris), key=lambda q: (q - p).length)
+    n = Vector()
+    for a, b, c in tris:
+        d = (closest_point_on_tri(at, a, b, c) - at).length
+        w = (b - a).cross(c - a)
+        if d <= rayon and w.length > 1e-12:
+            n += w.normalized() * (1 - d / rayon + 0.01)
+    return at, n.normalized()
+
+
+def sur_siege(corne, peau, p):
+    """Corne décrite sur l'animal -> pièce libre qui pousse vers le haut depuis l'origine, et son point de pose.
+
+    Le jeu la remet exactement en place sur cette tête ; ailleurs elle sort de la surface touchée, comme les autres cornes."""
+    at, n = siege(peau, p)
+    r = Vector((0, 0, 1)).rotation_difference(n).to_matrix().transposed()
+    return corne.mapped(lambda q: r @ (q - at)), at
