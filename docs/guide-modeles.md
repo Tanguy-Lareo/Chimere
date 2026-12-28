@@ -74,6 +74,15 @@ Piste, non essayée : aigle, `plume` par rangs, rémiges à la main.
 - Os d'un membre de longueurs voisines (cuisse ≥ 60 % de la jambe) : sinon la patte ne se replie pas et le pied s'enfonce.
 - Caler les cotes : projeter les points relevés sur l'image avec la caméra de la planche fait gagner trois tours.
 
+Singes (chimpanzé, gorille) :
+
+- Regard : la paupière haute coupe le tiers supérieur de l'iris, orbite presque noire. Un iris vu en entier donne l'air ahuri.
+- Narines et rides : `lisere` posé sur la peau par `vol.poser`, en partant de points tout près d'elle. De loin, ils convergent.
+- Doigts : une chaîne par doigt, `k` presque nul, un sillon creusé par `cut_chain` et peint en sombre, `doux=0`.
+- La lèvre (`_levre`) s'arrête à la commissure puis plonge : la joue cache l'arrière de la mâchoire, sans fente jusqu'à l'oreille.
+- Pelage fait de grands plans : `filets(fini(...))` avec peu de facettes, et quelques `touffe` là où l'artwork casse la silhouette.
+
+
 ## 5. Contraintes du jeu
 
 - Matières : `Robe` (chair, soudée), `Poil` (relief, jamais soudé), `Dur`. Pas de `Peau` sur un modèle définitif.
