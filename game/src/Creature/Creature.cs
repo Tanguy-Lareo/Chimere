@@ -54,6 +54,8 @@ public partial class Creature : Node3D
     public readonly List<LegRig> Arms = new();
     public readonly List<AnchorInfo> Anchors = new();
     public readonly List<Node3D> TailSegments = new();
+    /// <summary>Ailes d'une pièce de dos (nœuds « Aile_L » et « Aile_R »), et leur orientation de repos.</summary>
+    public readonly List<(Node3D node, Basis rest, Basis vol, bool left)> Wings = new();
     public Node3D Jaw, Neck, Head;
     /// <summary>Orientation de repos du cou et de la tête : colonne compensée, puis réglage du joueur.</summary>
     public Quaternion NeckBase = Quaternion.Identity, HeadBase = Quaternion.Identity, TailBase = Quaternion.Identity;

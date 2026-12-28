@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Planche de jugement d'un modèle : artwork et créature DU JEU côte à côte, même pose, même angle, même lumière.
+
+    python3 tools/planche_modele.py loup --out=/dossier            # rend dans Godot puis compose /dossier/planche_loup.png
+    python3 tools/planche_modele.py loup --out=/dossier --sans-rendu     # recompose seulement
+    python3 tools/planche_modele.py loup --out=/dossier --blender        # vues Blender (atelier_rendu.py) : plus rapide, sans soudure ni marche
+
+Rangée 1 : artwork | jeu, corps entier. Rangée 2 : artwork | jeu, tête. Rangée 3 : superpositions à 50 % (les
+contours dédoublés montrent les écarts de silhouette), profil, face, dos. Écrit aussi la teinte moyenne des deux.
+"""
+import os
+import subprocess
+import sys
+import warnings
+
+from PIL import Image, ImageDraw
+
+warnings.simplefilter("ignore")
+
+RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ART = {9: "09-definitif-aigle-gorille-varan-bouquetin.png", 10: "10-definitif-cerf-ours-rhinoceros-sanglier.png",
+       11: "11-definitif-dragon-lion-loup-bison.png", 18: "18-bestiaire-premiers-animaux.png"}
+HG, HD, BG, BD = (3, 3, 833, 467), (839, 3, 1669, 467), (3, 473, 833, 938), (839, 473, 1669, 938)
+
+# corps, tete : cadres dans l'artwork (px). pose : avance des pieds avG, avD, arG, arD (m), à lire sur l'image.
+# regard : tête tournée (degrés, + = vers la gauche de l'animal).
+# trois, tete_cam : azimut (0 = de face, -90 = côté droit), élévation, y avant et z haut du point visé, hauteur cadrée (m).
+# Sans caméra réglée, la vue est cadrée d'après la hauteur de la créature : à régler avant de juger la silhouette.
+ANIMAUX = {
+    "loup": dict(art=11, corps=(100, 473, 780, 930), tete=(490, 473, 670, 690), pose=(0.02, -0.01, 0.13, -0.12),
+                 trois=(-52, 1.8, 0.095, 0.482, 1.15), tete_cam=None, regard=-8),
+    "aigle": dict(art=9, corps=HG, tete=(430, 3, 630, 200)), "gorille": dict(art=9, corps=HD, tete=(1300, 3, 1470, 170)),
+    "varan": dict(art=9, corps=BG, tete=(640, 570, 830, 710), pose=(0.20, 0.05, 0.05, -0.03),
+                  trois=(-56, 9, 0.0, 0.342, 1.107), tete_cam=(-60, 9, 0.770, 0.540, 0.335)),
+    "bouquetin": dict(art=9, corps=(1045, 475, 1485, 935), tete=(1310, 495, 1470, 685), pose=(0.03, 0.02, 0.12, -0.12), trois=(-50, 3, 0.105, 0.605, 1.548),
+                      tete_cam=(-50, 3, 0.67, 0.968, 0.64), regard=-2),
+    "cerf": dict(art=10, corps=(200, 3, 640, 463), tete=(440, 60, 620, 270), pose=(0.05, -0.01, 0.14, -0.18), trois=(-50, 3, 0.118, 0.924, 2.04), tete_cam=(-50, 3, 0.754, 1.213, 0.93), regard=-12),
+    "ours": dict(art=10, corps=(960, 10, 1560, 460), tete=(1330, 40, 1540, 240), pose=(0.10, -0.10, 0.10, -0.10),
+                 trois=(-50, 2, 0.14, 0.606, 1.436), tete_cam=(-50, 2, 0.87, 0.91, 0.638), regard=-9),
+    "rhinoceros": dict(art=10, corps=BG, tete=(520, 500, 770, 800), pose=(-0.045, 0.015, 0.03, -0.05),
+                       trois=(-60, 3.5, 0.17, 0.405, 1.094), tete_cam=(-60, 3.5, 0.757, 0.547, 0.706)),
+    "sanglier": dict(art=10, corps=(1000, 480, 1560, 915), tete=(1270, 500, 1540, 790), pose=(0.10, -0.06, 0.12, -0.10),
+                 trois=(-50, 2, 0.12, 0.482, 1.10), tete_cam=(-50, 2, 0.565, 0.613, 0.732), regard=-14),
+    "dragon": dict(art=11, corps=HG, tete=(560, 3, 780, 163), pose=(0.22, 0.0, 0.11, 0.0),
+                   trois=(-54, 3, -0.18, 0.515, 1.42), tete_cam=(-54, 3, 0.69, 0.975, 0.45)),
+    "lion": dict(art=11, corps=(930, 3, 1555, 450), tete=(1230, 3, 1520, 320), pose=(0.06, -0.06, 0.17, -0.17),
+                 trois=(-55, 2, -0.10, 0.645, 1.541), tete_cam=(-55, 2, 0.46, 0.87, 1.093), regard=-9),
+    "bison": dict(art=11, corps=(990, 475, 1560, 916), tete=(1370, 500, 1550, 770), pose=(0.06, -0.06, 0.13, -0.15), trois=(-50, 3, 0.30, 0.756, 1.69), tete_cam=(-50, 3, 1.145, 0.985, 1.03), regard=-10),
+    "chimpanze": dict(art=18, corps=(180, 3, 660, 453), tete=(440, 3, 620, 163), pose=(0.19, 0.02, 0.06, -0.15), regard=-18,
+                      trois=(-48, 3, 0.077, 0.517, 1.156), tete_cam=(-48, 3, 0.457, 0.868, 0.411)),
+}
+VUES = ["trois", "tete", "profil", "face", "dos"]
+
+
+def rendre(nom, a, dos, blender):
+    if blender:
+        subprocess.run(["blender", "-t", "2", "-b", "--python", os.path.join(RACINE, "tools/blender/atelier_rendu.py"), "--",
+                        nom, ",".join(VUES), "--out=" + dos], check=True, stdout=subprocess.DEVNULL)
+        return
+    cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", "timeout", "115", "godot", "--rendering-driver", "vulkan", "--resolution", "1280x720",
+           "--fixed-fps", "30", "--path", os.path.join(RACINE, "game"), "res://scenes/Dev.tscn", "--", "--mode=modele", "--liste=" + nom,
+           "--vues=" + ",".join(VUES), "--out=" + dos]
+    for cle, opt in (("pose", "pose"), ("trois", "trois"), ("tete_cam", "tete")):
+        if a.get(cle):
+            cmd.append("--%s=%s" % (opt, ",".join(str(x) for x in a[cle])))
+    if a.get("regard"):
+        cmd.append("--regard=%s" % a["regard"])
+    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def au_format(im, w, h):
+    """Rogne au centre pour avoir les proportions de l'artwork, sans changer l'échelle verticale."""
+    l = im.height * w / h
+    if l > im.width:
+        fond = Image.new("RGB", (int(l), im.height), (92, 89, 87))
+        fond.paste(im, ((int(l) - im.width) // 2, 0))
+        im = fond
+    x = (im.width - l) / 2
+    return im.crop((int(x), 0, int(x + l), im.height)).resize((w, h), Image.LANCZOS)
+
+
+def main():
+    nom = sys.argv[1]
+    opts = dict(o.lstrip("-").split("=", 1) if "=" in o else (o.lstrip("-"), "1") for o in sys.argv[2:])
+    dos = os.path.abspath(opts.get("out", "."))
+    os.makedirs(dos, exist_ok=True)
+    a = ANIMAUX[nom]
+    if "sans-rendu" not in opts:
+        for v in VUES:
+            f = os.path.join(dos, "%s_%s.png" % (nom, v))
+            if os.path.exists(f):
+                os.remove(f)           # un rendu raté ne doit pas passer pour un rendu neuf
+        rendre(nom, a, dos, "blender" in opts)
+    jeu = {v: Image.open(os.path.join(dos, "%s_%s.png" % (nom, v))).convert("RGB") for v in VUES}
+    art = Image.open(os.path.join(RACINE, "docs/concept-art", ART[a["art"]])).convert("RGB")
+    L = 1000
+    rangs, mel = [], []
+    for v, cadre, larg in (("trois", a["corps"], L), ("tete", a["tete"], 700)):
+        r = art.crop(cadre)
+        w, h = larg, int(larg * r.height / r.width)
+        g, d = r.resize((w, h), Image.LANCZOS), au_format(jeu[v], w, h)
+        rangs.append((g, d))
+        mel.append(Image.blend(g, d, 0.5))
+    H3 = 420
+    bas = [m.resize((int(m.width * H3 / m.height), H3)) for m in mel]
+    bas += [au_format(jeu[v], c, 100).resize((int(H3 * c / 100), H3)) for v, c in (("profil", 145), ("face", 80), ("dos", 100))]
+    W = max(max(g.width + d.width for g, d in rangs), sum(b.width for b in bas))
+    out = Image.new("RGB", (W, sum(g.height for g, _ in rangs) + H3), (40, 39, 38))
+    y = 0
+    for g, d in rangs:
+        x = (W - 2 * g.width) // 2
+        out.paste(g, (x, y)); out.paste(d, (x + g.width, y))
+        y += g.height
+    x = (W - sum(b.width for b in bas)) // 2
+    for b in bas:
+        out.paste(b, (x, y)); x += b.width
+    f = os.path.join(dos, "planche_%s.png" % nom)
+    ImageDraw.Draw(out).text((8, 8), "artwork | jeu", fill=(230, 225, 215))
+    out.save(f)
+    print(f)
+    # teinte : mêmes endroits de l'image, de part et d'autre (grille ; seules les cases où les deux montrent l'animal comptent)
+    g, d = rangs[0][0].resize((40, 27), Image.BOX), rangs[0][1].resize((40, 27), Image.BOX)
+    fond = lambda c: max(c) - min(c) < 12
+    paires = [(p, q) for p, q in zip(g.getdata(), d.getdata()) if not fond(p) and not fond(q)]
+    if paires:
+        moy = lambda k: [sum(x[k][i] for x in paires) / len(paires) for i in range(3)]
+        print("teinte moyenne artwork %s | jeu %s" % tuple("(%.0f, %.0f, %.0f)" % tuple(moy(k)) for k in (0, 1)))
+
+
+if __name__ == "__main__":
+    main()

@@ -101,7 +101,7 @@ public class EssaisMerveilles
         foreach (var m in OS.GetCmdlineUserArgs().Contains("--toutes") ? p.Merveilles.Toutes : p.Merveilles.Toutes.GroupBy(x => x.Genre).Select(x => x.First()).ToList())
         {
             if (seul != null && !m.Genre.ToString().Equals(seul, StringComparison.OrdinalIgnoreCase)) continue;
-            _m.Exploration.Carnet.Lieux.Remove(m.Lieu.Id);
+            _m.Exploration.Carnet.Lieux.Remove(m.Lieu.Id); _m.Aventure?.Lieux.Remove(m.Lieu.Id);
             // Arrivée depuis la campagne, par le chemin le plus court en pente douce.
             var va = RecetteMerveilles.Chemin(m, m.Parcours[0].pts[0]); bool arrive = false; float mieux = 0; if (va != null) (arrive, mieux, _) = await Va(m, va, trace, 6f);
             _dit($"rejoint {m.Genre}", arrive, va == null ? "aucun chemin" : arrive ? $"{Longueur(va):0} m" : $"reste {mieux:0} m, arrêtée à {m.Local(g.Ici(j.GlobalPosition))}");

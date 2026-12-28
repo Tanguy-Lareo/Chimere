@@ -25,6 +25,9 @@ public partial class Monde : Node3D
     public Sauvages Sauvages;
     public Survie Survie;
     public Exploration Exploration;
+    public Aventure Aventure;
+    /// <summary>Lave, geysers, foudre : seulement sur une planète.</summary>
+    public Dangers Dangers;
 
     string _dossierCaptures, _animal = "poney";
     bool _auto, _pret, _pause, _essai, _survie = true;
@@ -92,12 +95,15 @@ public partial class Monde : Node3D
             Survie.Prepare(this);
         }
 
+        if (Globe != null) { Dangers = new Dangers { Name = "Dangers" }; AddChild(Dangers); Dangers.Prepare(this); }
         if (Globe != null) { Exploration = new Exploration { Name = "Exploration" }; AddChild(Exploration); Exploration.Prepare(this); }
         Hud.Monde(Globe?.P.Param.Nom);
+        if (Joueur.Aisance >= 0.5f) Hud.AideVol(Joueur.Aisance >= 1f);
+        if (Globe != null && _survie && Session.Lignee != null) { Aventure = new Aventure { Name = "Aventure" }; AddChild(Aventure); Aventure.Prepare(this, Session.Lignee); }
         Hud.Reprendre += () => Pause(false);
         Hud.AutreMonde += () => { GetTree().Paused = false; GetTree().ChangeSceneToFile("res://scenes/Generateur.tscn"); };
         Hud.Quitter += () => GetTree().Quit();
-        Hud.RetourBuilder += VersBuilder;
+        Hud.RetourBuilder += () => { Session.Lignee = null; VersBuilder(); };
         GD.Print($"[monde] {(Globe == null ? "île" : "planète " + Globe.P.Param.Nom)} {t1 - t0} ms, créature et faune {Time.GetTicksMsec() - t1} ms, {Sol.Ressources.Count} ressources fixes");
     }
 
@@ -190,6 +196,7 @@ public partial class Monde : Node3D
             else if (k.PhysicalKeycode == Key.Space) Joueur.SautDemande = true;
             else if (k.PhysicalKeycode == Key.F && !_pause) Attaque();
             else if (k.PhysicalKeycode == Key.C && !_pause) Survie?.Appelle();
+            else if (k.PhysicalKeycode == Key.N && !_pause) Aventure?.Nid();
         }
         if (Input.MouseMode != Input.MouseModeEnum.Captured) return;
         if (e is InputEventMouseMotion m) Cam.Souris(m.ScreenRelative);
@@ -225,12 +232,13 @@ public partial class Monde : Node3D
                 var (av, dr) = Cam.Plan();
                 var v = av * y + dr * x;
                 Joueur.Voulu = v.LengthSquared() > 1 ? v.Normalized() : v;
-                Joueur.Sprint = Input.IsPhysicalKeyPressed(Key.Shift);
+                Joueur.Sprint = Input.IsPhysicalKeyPressed(Key.Shift); Joueur.ToucheSaut = Input.IsPhysicalKeyPressed(Key.Space); Joueur.Pique = Input.IsPhysicalKeyPressed(Key.Ctrl);
                 if (Survie != null) Survie.Agit = Input.IsPhysicalKeyPressed(Key.E);
             }
         }
         SuiviDecor(); Hud.Etiquettes(Sauvages, Cam, Joueur);
         if (_dossierCaptures == null) Ambiance.Suit(Sol, Joueur.GlobalPosition, dt);
+        Dangers?.Suit(dt);
         Hud.Vignette(0.16f + 0.42f * Bruit.Lisse(0.6f, 1f, Ambiance.Lourdeur));
         _tLarge -= dt;
 

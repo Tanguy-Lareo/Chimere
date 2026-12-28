@@ -76,7 +76,7 @@ public class Lieu
 /// Planète ronde procédurale. Le terrain est une fonction continue de la direction ; elle est échantillonnée sur un cube
 /// projeté sur la sphère. Altitude 0 = niveau de la mer = <see cref="Rayon"/>. « Haut » est partout la direction du centre vers soi.
 /// </summary>
-public class Planete
+public partial class Planete
 {
     public const float Pas = 2.6f;
     /// <summary>Mailles par côté de parcelle.</summary>
@@ -119,7 +119,7 @@ public class Planete
         // Teintes étrangères : au plus la moitié du cercle pour la flore, un quart pour le ciel.
         _teinteFlore = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.5f; _teinteCiel = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.28f;
         for (int i = 0; i < Biomes.Nb; i++) Climats[i] = TeinteClimat(Biomes.Tous[i].Climat);
-        Continents(); PlaceRegions(r); Relie(); ChoisitDepart(); if (complet) { Merveilles = new Merveilles(this); PlaceLieux(); Merveilles.Inscrit(); }
+        Continents(); PlaceRegions(r); Relie(); ChoisitDepart(); PlaceSpeciaux(); if (complet) { Merveilles = new Merveilles(this); PlaceLieux(); Merveilles.Inscrit(); }
     }
 
     // ---------- Couleurs de la planète ----------
@@ -203,9 +203,10 @@ public class Planete
             var q = Regions.Where(x => (int)x.Zone < 0).OrderBy(x => Ecart(x, b)).First();
             q.Zone = (Zone)b; compte[b]++;
         }
+        ChoisitSpeciales(compte);
         foreach (var q in Regions.Where(x => (int)x.Zone < 0))
         {
-            int b = Enumerable.Range(0, Biomes.Nb).OrderBy(b => Ecart(q, b) + 0.10f * compte[b] + (b is 7 or 8 ? 0.05f : 0)).First();
+            int b = Enumerable.Range(0, Biomes.NbBase).OrderBy(b => Ecart(q, b) + 0.10f * compte[b] + (b is 7 or 8 ? 0.05f : 0)).First();
             q.Zone = (Zone)b; compte[b]++;
         }
         foreach (var q in Regions) q.Nom = Noms.Mot(r);
@@ -221,7 +222,8 @@ public class Planete
 
     void ChoisitDepart()
     {
-        var q = Regions.Where(x => x.Zone == Zone.Prairie).OrderBy(x => x.Mer * 3 + Mathf.Abs(x.Dir.Y)).First();
+        // Loin de tout biome spécial, si possible.
+        var q = Regions.Where(x => x.Zone == Zone.Prairie).OrderBy(x => x.Mer * 3 + Mathf.Abs(x.Dir.Y) + (Regions.Any(o => Biomes.Special(o.Zone) && o.Dir.DistanceTo(x.Dir) * Rayon < 420f) ? 0.5f : 0f)).First();
         var mieux = q.Dir; float note = 1e9f;
         for (int i = 0; i < 160; i++)
         {
@@ -282,7 +284,15 @@ public class Planete
     internal float Brute(Vector3 d)
     {
         Span<float> w = stackalloc float[Biomes.Nb];
-        int reg = Poids(d, w, out _);
+        int reg = Poids(d, w, out _); float h = Socle(d, w, reg);
+        return w[(int)Zone.Feu] + w[(int)Zone.Soufre] > 0.002f ? Creuse(d, h) : h;
+    }
+
+    float SocleSeul(Vector3 d) { Span<float> w = stackalloc float[Biomes.Nb]; int reg = Poids(d, w, out _); return Socle(d, w, reg); }
+
+    /// <summary>Relief avant que la lave et les bassins ne le creusent.</summary>
+    float Socle(Vector3 d, ReadOnlySpan<float> w, int reg)
+    {
         var p = d * Rayon; int g = _g; float h = 0, x;
         float mare = Bruit.Lisse(-0.30f, -0.52f, Bruit.Perlin(p / 33f, g + 81));
         const float Min = 0.002f;
@@ -314,18 +324,31 @@ public class Planete
         if ((x = w[(int)Zone.Lagon]) > Min) h += x * (-0.75f + 3.1f * Bruit.Fbm(p / 27f, 3, g + 95));
         if ((x = w[(int)Zone.Champignons]) > Min) h += x * Mathf.Lerp(3.4f + 3.2f * Bruit.Fbm(p / 27f, 3, g + 85), -1.1f, mare);
 
+        float special = w[(int)Zone.Feu] + w[(int)Zone.Soufre] + w[(int)Zone.Cristal] + w[(int)Zone.Foudre];
+        if (special > Min) h += SolSpecial(w, p, g);
+
         // Chaînes de montagnes : arêtes longues, coupées de cols ; jamais sur le lagon, le marais ni le départ.
         float lagon = w[(int)Zone.Lagon], dep = d.DistanceTo(Depart) * Rayon;
         float arete = 1f - Mathf.Abs(Bruit.Perlin(p / 230f, g + 111));
-        float chaine = Bruit.Lisse(0.66f, 0.99f, arete) * Bruit.Lisse(-0.10f, 0.24f, Bruit.Perlin(p / 170f, g + 113)) * (1f - lagon) * (1f - w[(int)Zone.Marais]) * Bruit.Lisse(50, 130, dep);
+        float chaine = Bruit.Lisse(0.66f, 0.99f, arete) * Bruit.Lisse(-0.10f, 0.24f, Bruit.Perlin(p / 170f, g + 113)) * (1f - lagon) * (1f - w[(int)Zone.Marais]) * (1f - Bruit.Lisse(0.1f, 0.7f, special)) * Bruit.Lisse(50, 130, dep);
         if (chaine > 0.001f) h += chaine * Mathf.Lerp(8f, 72f, Param.Relief) * (0.66f + 0.46f * (1f - Mathf.Abs(Bruit.Perlin(p / 41f, g + 115)))) * (0.92f + 0.12f * Bruit.Perlin(p / 13f, g + 117));
         h = Mathf.Lerp(2.2f, h, Bruit.Lisse(7, 24, dep));
 
-        float mer = Mer(d) * (1f - 0.88f * lagon);
-        return mer < 0.001f ? h : Mathf.Lerp(h, -11f - 9f * Bruit.Fbm(p / 70f, 2, g + 121), mer);
+        float mer = Mer(d) * (1f - 0.88f * lagon), cone = 0;
+        if (w[(int)Zone.Feu] > Min)
+            foreach (var c in Contrees)
+            {
+                if (!c.Proche(d)) continue;
+                float bord = Bruit.Lisse(Min, 0.25f, w[(int)Zone.Feu]);
+                foreach (var v in c.Volcans) { float x2 = Cone(v, d, out float abri) * bord; abri *= bord; if (abri <= 0 && x2 <= 0) continue; h = Mathf.Lerp(h, v.Plaine, abri); mer *= 1 - abri; cone += x2; }
+            }
+        return cone + (mer < 0.001f ? h : Mathf.Lerp(h, -11f - 9f * Bruit.Fbm(p / 70f, 2, g + 121), mer));
     }
 
     // ---------- Lieux ----------
+
+    /// <summary>Un biome spécial accueille aussi les lieux du biome ordinaire qui lui ressemble.</summary>
+    static Zone Parent(Zone z) => z switch { Zone.Feu => Zone.Desert, Zone.Soufre => Zone.Savane, Zone.Cristal => Zone.Champignons, Zone.Foudre => Zone.Marais, _ => z };
 
     /// <summary>Un lieu par région au moins, deux dans les grandes ; jamais trop près l'un de l'autre ni du départ.</summary>
     /// <summary>Rayon au sol de chaque genre de lieu, au plus large de ses variantes : construire le modèle serait bien plus long.</summary>
@@ -338,7 +361,7 @@ public class Planete
         {
             int ir = k % Regions.Count; var q = Regions[ir];
             if (k >= Regions.Count && rng.NextDouble() < 0.55) continue;
-            var genres = Enum.GetValues<GenreMystere>().Where(g => Mysteres.Biomes(g).Contains(q.Zone)).OrderBy(g => compte[(int)g] + rng.NextDouble() * 0.9).ToArray();
+            var genres = Enum.GetValues<GenreMystere>().Where(g => Mysteres.Biomes(g).Contains(q.Zone) || Mysteres.Biomes(g).Contains(Parent(q.Zone))).OrderBy(g => compte[(int)g] + rng.NextDouble() * 0.9).ToArray();
             if (genres.Length == 0) continue;
             var b = Base(q.Dir); Vector3 mieux = default; float note = 1e9f, alt = 0;
             for (int e = 0; e < 70; e++)
@@ -346,7 +369,7 @@ public class Planete
                 float a = (float)rng.NextDouble() * Mathf.Tau, l = Mathf.Lerp(12f, 190f, Mathf.Sqrt((float)rng.NextDouble())) / Rayon;
                 var d = (q.Dir + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * l).Normalized();
                 if (d.DistanceTo(Depart) * Rayon < 70f || Lieux.Any(o => o.Dir.DistanceTo(d) * Rayon < 130f) || Merveilles.Pres(d, 45f)) continue;
-                float h = Brute(d); if (h < 0.9f || h > 32f) continue;
+                float h = Brute(d); if (h < 0.9f || h > 32f || Danger(d) < 24f) continue;
                 Span<float> w = stackalloc float[Biomes.Nb]; Poids(d, w, out _);
                 if (w[(int)q.Zone] < 0.8f) continue;
                 // Le plus plat des endroits essayés, un peu à l'écart des sentiers.
@@ -521,16 +544,20 @@ public class Planete
         var col = Flore(Biomes.Fond(w, x => x.Sol1.Lerp(x.Sol2, n1).Lerp(x.Tache, n2)));
         // Terre battue des sentiers, à peine marquée sur le sable et la neige.
         float piste = Bruit.Lisse(2.9f, 1.0f, sentier) * (1f - 0.7f * w[(int)Zone.Desert]) * (1f - 0.75f * w[(int)Zone.Neige]) * (1f - 0.6f * w[(int)Zone.Marais]);
-        if (piste > 0.01f) col = col.Lerp(new Color(0.55f, 0.42f, 0.28f).Lerp(Biomes.Fond(w, x => x.Tache) * 1.18f, 0.55f), piste * 0.9f);
+        if (piste > 0.01f) col = col.Lerp(new Color(0.55f, 0.42f, 0.28f).Lerp(Biomes.Fond(w, x => x.Tache) * 1.18f, 0.55f), piste * 0.9f * (1f - 0.55f * Bruit.Lisse(0.2f, 0.8f, w[(int)Zone.Feu] + w[(int)Zone.Cristal] + w[(int)Zone.Foudre])));
         col = col.Lerp(Biomes.Fond(w, x => x.Greve), Bruit.Lisse(1.9f, 0.7f, alt) * Mathf.Max(Bruit.Lisse(0.0f, 0.06f, mer), lagon));
+        float special = w[(int)Zone.Feu] + w[(int)Zone.Soufre] + w[(int)Zone.Cristal] + w[(int)Zone.Foudre];
         // Neige d'altitude, roche des pentes.
-        col = col.Lerp(Neige, Bruit.Lisse(30f, 37f, alt + 4f * n1));
+        col = col.Lerp(Neige, Bruit.Lisse(30f, 37f, alt + 4f * n1) * (1f - Bruit.Lisse(0.1f, 0.5f, special)));
         col = col.Lerp(Biomes.Fond(w, x => x.Roche), Bruit.Lisse(0.84f, 0.72f, plat) * (1f - 0.92f * w[(int)Zone.Desert] * Bruit.Lisse(14f, 9f, alt)));
         // Le sable reste clair sous l'eau du lagon et des côtes ; la vase est sombre ailleurs.
         float clair = Mathf.Max(lagon, Bruit.Lisse(0.02f, 0.12f, mer) * 0.8f);
         col = col.Lerp(Vase * (1f - 0.55f * w[(int)Zone.Marais]), Bruit.Lisse(0.15f, -0.6f, alt) * (1f - clair));
+        if (special > 0.05f) col = CouleurSpeciale(col, d, n1);
         if (Merveilles != null) col = Merveilles.Teinte(d, vrai, plat, col);
         col = Facettes.Nuance(col, nuance); col.A = 1;
+        // Sol vitrifié du cristal, plaques fondues par la foudre.
+        if (special > 0.05f) col.A = 1f - 0.45f * w[(int)Zone.Cristal] - 0.2f * w[(int)Zone.Foudre] * Bruit.Lisse(0.50f, 0.8f, Bruit.Perlin(p / 11f, _g + 171) * 0.5f + 0.5f);
         if (w[(int)Zone.Neige] > 0.9f && plat > 0.9992f && Mathf.Abs(alt - AltitudeLac) < 0.03f) col = Glace.Lerp(new Color(0.74f, 0.86f, 0.93f, 0.2f), n1 * 0.8f);
         return col;
     }

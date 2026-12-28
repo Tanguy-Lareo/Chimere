@@ -8,6 +8,9 @@ uniform vec3 vent = vec3(0.9, -1.7, 0.5);
 uniform float taille = 0.045;
 uniform vec4 teinte : source_color = vec4(1.0);
 uniform float part = 1.0;
+uniform float force = 1.0;       // > 1 : lumineux
+uniform float etire = 0.0;       // > 0 : traits de pluie, de cette longueur (m)
+uniform float scintille = 0.0;
 varying float fondu;
 
 void vertex() {
@@ -21,10 +24,15 @@ void vertex() {
 	fondu = smoothstep(1.0, 0.7, max(u.x, max(u.y, u.z))) * smoothstep(1.2, 4.0, length(r)) * step(INSTANCE_CUSTOM.w, part);
 	float a = t * 1.3 + g.x * 60.0;
 	vec2 q = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * VERTEX.xy * taille * (0.5 + 0.9 * g.y) * step(0.001, fondu);
+	if (etire > 0.0) {
+		vec2 ax = normalize((VIEW_MATRIX * vec4(vent, 0.0)).xy + 1e-4);
+		q = (ax * VERTEX.y * etire + vec2(-ax.y, ax.x) * VERTEX.x * taille) * step(0.001, fondu);
+	}
+	if (scintille > 0.0) fondu *= mix(1.0, pow(0.5 + 0.5 * sin(t * 2.6 + g.x * 90.0), 5.0), scintille);
 	POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(cam + r, 1.0) + vec4(q, 0.0, 0.0));
 }
 
 void fragment() {
-	ALBEDO = teinte.rgb;
+	ALBEDO = teinte.rgb * force;
 	ALPHA = teinte.a * fondu;
 }

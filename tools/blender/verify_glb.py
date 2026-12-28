@@ -11,9 +11,15 @@ import os
 import struct
 import sys
 
-TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos"]
-ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "ornements"]
+TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos", "cornes"]
+ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "ornements"]
+DEFINITIFS = {"chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison"}     # modèles d'après les artworks 09 à 11 et 18 : fourrure en relief, budgets plus larges
 BUDGET = {"corps": 500, "tete": 800, "cou": 700, "avant": 700, "arriere": 700, "queue": 600, "bouche": 450, "dos": 650}
+BUDGET_DEFINITIF = {"corps": 3000, "cou": 2800, "tete": 3400, "bouche": 800, "yeux": 400, "oreilles": 400, "avant": 1800, "arriere": 2000,
+                    "queue": 2000, "dos": 1500, "cornes": 1000}
+BUDGET_ANIMAL = 17000     # animal entier, membres et détails comptés deux fois
+PAIRES = ("yeux", "oreilles", "cornes", "avant", "arriere")
+FACULTATIVES = {"dos"}    # pièce qu'un modèle définitif peut ne pas avoir (le relief du dos fait partie du corps)
 EMPTY_PIECES = {"chimpanze_queue"}
 REQUIRED = {
     "corps": ["Anchor_cou", "Anchor_queue", "Anchor_dos", "Anchor_avant_L", "Anchor_arriere_L"],
@@ -38,7 +44,7 @@ def read_glb(path):
     return json.loads(data[20:20 + ln].decode("utf-8"))
 
 
-def check(path, typ, report):
+def check(path, typ, report, budgets=BUDGET):
     errs = []
     g = read_glb(path)
     nodes = g.get("nodes", [])
@@ -84,10 +90,12 @@ def check(path, typ, report):
         errs.append("Jaw n'est pas à l'origine")
     mats = [m.get("name") for m in g.get("materials", [])]
     for m in mats:
-        if m not in ("Peau", "Dur"):
+        if m not in ("Peau", "Dur", "Robe", "Poil"):
             errs.append("matériau inattendu « %s »" % m)
-    if "Peau" not in mats and "Dur" not in mats:
-        errs.append("aucun matériau Peau/Dur")
+    if not mats:
+        errs.append("aucun matériau")
+    if mats == ["Poil"] and typ not in ("dos", "accessoires"):
+        errs.append("des mèches sans chair dessous")
     if g.get("skins") or g.get("animations"):
         errs.append("skin ou animation présents")
     tris = 0
@@ -120,7 +128,7 @@ def check(path, typ, report):
             for k in range(3):
                 lo[k] = min(lo[k], pa["min"][k] + off[k])
                 hi[k] = max(hi[k], pa["max"][k] + off[k])
-    budget = BUDGET.get(typ, 400)
+    budget = budgets.get(typ, 400)
     if tris < 12 or tris > budget:
         errs.append("budget de triangles dépassé (%d > %d)" % (tris, budget))
     info = {"tris": tris, "bbox": (lo, hi), "nodes": {}}
@@ -143,6 +151,7 @@ def check_all(parts_dir, animals=ANIMALS, verbose=True):
                     ok = False
                     print("[ERREUR] %s : %s" % (name, " ; ".join(errs)))
             continue
+        total = 0
         for t in TYPES:
             pid = "%s_%s" % (a, t)
             path = os.path.join(parts_dir, a, pid + ".glb")
@@ -151,15 +160,23 @@ def check_all(parts_dir, animals=ANIMALS, verbose=True):
                     print("[ERREUR] %s ne doit pas exister" % pid)
                     ok = False
                 continue
+            if not os.path.exists(path) and (a in DEFINITIFS and t in FACULTATIVES or t == "cornes"):
+                continue
             if not os.path.exists(path):
                 print("[ERREUR] %s : fichier manquant" % pid)
                 ok = False
                 continue
             count += 1
-            errs = check(path, t, report)
+            errs = check(path, t, report, BUDGET_DEFINITIF if a in DEFINITIFS else BUDGET)
+            total += report[pid]["tris"] * (2 if t in PAIRES else 1)
             if errs:
                 ok = False
                 print("[ERREUR] %s : %s" % (pid, " ; ".join(errs)))
+        if a in DEFINITIFS:
+            print("%s entier : %d triangles (budget %d)" % (a, total, BUDGET_ANIMAL))
+            if total > BUDGET_ANIMAL:
+                ok = False
+                print("[ERREUR] %s dépasse le budget de l'animal entier" % a)
     if verbose:
         f3 = lambda v: "(%.3f, %.3f, %.3f)" % tuple(v)
         for pid, info in report.items():

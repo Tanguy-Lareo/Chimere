@@ -92,9 +92,9 @@ public partial class Globe
     /// <summary>Position du cœur d'une merveille le plus proche de la bête, dans la scène.</summary>
     Vector3 CoeurMerveille(Merveille m) => m.Coeurs.Select(c => VersScene(m.Monde(c))).OrderBy(c => c.LengthSquared()).First();
 
-    Lieu ToucheMerveille(Vector3 scene, float rayon)
+    Lieu ToucheMerveille(Vector3 scene, float rayon, HashSet<int> connus)
     {
-        foreach (var q in _merveilles) if (q.N != null && !Decouverts.Contains(q.M.Lieu.Id)) foreach (var c in q.M.Coeurs) if (VersScene(q.M.Monde(c)).DistanceTo(scene) < rayon + 7f) return q.M.Lieu;
+        foreach (var q in _merveilles) if (q.N != null && !connus.Contains(q.M.Lieu.Id)) foreach (var c in q.M.Coeurs) if (VersScene(q.M.Monde(c)).DistanceTo(scene) < rayon + 7f) return q.M.Lieu;
         return null;
     }
 }

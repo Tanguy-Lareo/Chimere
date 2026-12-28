@@ -22,6 +22,16 @@ public partial class Survie : Node
     public bool Mort { get; private set; }
     public string Invite { get; private set; } = "";
     public string CauseMort { get; private set; } = "";
+    /// <summary>Part de vie perdue, de 0 à 100 : l'écran s'en ressent.</summary>
+    public float Plaies => VieMax > 0 ? 100f * Mathf.Clamp(1f - Vie / VieMax, 0, 1) : 0;
+
+    /// <summary>Une atteinte du monde (lave, geyser, foudre), en centièmes de la vie : elle brûle et coupe le souffle.</summary>
+    public void Blesse(float points, string cause)
+    {
+        if (Mort || Insensible) return;
+        Vie -= points / 100f * VieMax; _tBlesse = 0; Endurance = Mathf.Max(0.02f, Endurance - points * 0.5f); Repose();
+        if (Vie <= 0) { Vie = 0; Meurt(cause); }
+    }
 
     Monde _m;
     Joueur _j;
@@ -53,7 +63,8 @@ public partial class Survie : Node
             _sobre = s.Has("sobre"); _capNage = s.Has("nage");
             SoifMax = 70f + s[StatKeys.ReserveEau] * 14f;
             EnduranceMax = 55f + _endu * 9f;
-            VieMax = Combat.Vie(s); Degats = Combat.Degats(_j.Bete.Blueprint, s);
+            float vigueur = _m.Globe != null ? Session.Lignee?.Vigueur ?? 1f : 1f; VieMax = Combat.Vie(s) * vigueur; Degats = Combat.Degats(_j.Bete.Blueprint, s) * vigueur;
+            if (Trait("Cuirassée")) VieMax *= 1.15f; if (Trait("Venimeuse")) Degats *= 1.15f;
         }
         else _regime.Add("herbe");
         Remplit();
@@ -97,7 +108,7 @@ public partial class Survie : Node
     {
         Mort = true; CauseMort = cause; Lache(); Repose();
         _j.Actif = false; _m.Hud.Invite("");
-        _m.Hud.MontreMort(cause);
+        _m.Hud.MontreMort(_m.Aventure == null ? cause : $"{cause} {_m.Aventure.Meurt()}".TrimEnd());
         Input.MouseMode = Input.MouseModeEnum.Visible;
     }
 
@@ -120,13 +131,14 @@ public partial class Survie : Node
         var zone = _m.Sol.ZoneAt(p.X, p.Z);
         var pays = Biomes.De(zone);
         bool effort = _j.EnSprint && _j.VitesseSol > 1f;
-        Faim -= dt * 100f / 480f * (effort ? 1.9f : 1f) * (pays?.Faim ?? 1f) / (1f + 0.07f * _resistance);
+        Faim -= dt * 100f / 480f * (effort ? 1.9f : 1f) * (pays?.Faim ?? 1f) * (Trait("Solaire") ? 0.8f : 1f) / (1f + 0.07f * _resistance);
         Soif -= dt * 100f / 380f * (effort ? 1.7f : 1f) * (_sobre ? 1f : pays?.Soif ?? 1f);
 
         // Endurance.
         bool faible = Faim < FaimMax * 0.25f || Soif < SoifMax * 0.25f;
         float gain = (_j.VitesseSol < 0.3f ? 15f : 8f) * (1f + 0.05f * _endu) * (faible ? 0.4f : 1f) * (pays?.Repos ?? 1f);
         if (_j.EnGrimpe) gain = -9f;
+        else if (_j.EnVol) gain = _j.Bat ? -7.5f / Mathf.Clamp(_j.Aisance, 0.6f, 1.6f) / (1f + 0.04f * _endu) : 3f;
         else if (_j.Nage) gain = (_capNage ? -0.5f : -6f / (1f + 0.22f * _nage)) * (effort ? 2f : 1f) * (zone == Zone.Mer ? 1.6f : 1f);
         else if (effort) gain = -8.5f;
         Endurance = Mathf.Clamp(Endurance + gain * dt, 0, EnduranceMax);
@@ -144,6 +156,9 @@ public partial class Survie : Node
         Action(dt);
     }
 
+    /// <summary>Trait légué par la cellule : il ne joue que pendant une partie.</summary>
+    public bool Trait(string nom) => _m.Globe != null && Session.Lignee?.A(nom) == true;
+
     /// <summary>Un coup reçu.</summary>
     public void Blesse(float degats, Sauvage par)
     {
@@ -158,7 +173,7 @@ public partial class Survie : Node
     {
         if (Mort || _tAppel > 0 || _m.Sauvages == null || _j.Bete == null || _j.Bete.Walker.Striking) return;
         _tAppel = 1.5f; _j.Bete.Walker.Chew(0.8f);
-        var e = _m.Sauvages.Appelle(13f, _j.VitesseSol < 0.4f ? 0.17f : 0.09f); if (e == null) return;
+        var e = _m.Sauvages.Appelle(Trait("Clairvoyante") ? 20f : 13f, _j.VitesseSol < 0.4f ? 0.17f : 0.09f); if (e == null) return;
         float l = _m.Sauvages.Lien(e); if (l < 1f) _m.Hud.Note(l < 0.4f ? $"Le {e.Nom} t’écoute." : l < 0.75f ? $"Le {e.Nom} te répond." : $"Le {e.Nom} s’approche de toi.");
     }
 

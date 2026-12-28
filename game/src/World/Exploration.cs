@@ -12,6 +12,8 @@ public partial class Exploration : Node
     public Carnet Carnet { get; private set; }
     public Carte Carte { get; private set; }
     public event Action<Lieu> Trouve;
+    /// <summary>À chaque passage, déjà connu ou non.</summary>
+    public event Action<Lieu> Atteint; public event Action<int> Entre;
     Monde _m; Globe _g; float _t; int _region = -1, _candidate = -1; float _tRegion;
 
     public int RegionCourante => _region;
@@ -40,8 +42,9 @@ public partial class Exploration : Node
             _region = _candidate; bool neuve = Carnet.Regions.Add(_region); var q = _g.P.Regions[_region];
             _m.Hud.AnnonceZone(Biomes.Nom(q.Zone), $"Région de {q.Nom}");
             if (neuve) Carnet.Enregistre();
+            Entre?.Invoke(_region);
         }
-        if (_g.Touche(p, 6f) is { } l) Decouvre(l);
+        if (_g.Touche(p, 6f, _m.Aventure?.Lieux) is { } l) { Decouvre(l); Atteint?.Invoke(l); }
     }
 
     void Decouvre(Lieu l)
@@ -152,6 +155,11 @@ public partial class Carte : CanvasLayer
                 if (!C.Connu(l) || C.Ecran(l.Dir) is not { } e) continue;
                 bool vu = C._x.Carnet.Lieux.Contains(l.Id); var c = vu ? Ui.TurquoiseVif : Ui.Os;
                 DrawCircle(e, 7f, new Color(0, 0, 0, 0.6f)); if (vu) DrawCircle(e, 4f, c); else DrawArc(e, 4.5f, 0, Mathf.Tau, 20, c, 1.5f, true);
+            }
+            if (C._m.Aventure?.Foyer is { } nid && C.Ecran(nid.Dir) is { } en)
+            {
+                var or1 = new Color(0.95f, 0.72f, 0.38f); DrawCircle(en, 9f, new Color(0, 0, 0, 0.65f)); DrawArc(en, 6f, 0, Mathf.Tau, 24, or1, 2f, true); DrawCircle(en, 2.4f, or1);
+                DrawString(Ui.Capitales, en + new Vector2(-60, -14), "NID", HorizontalAlignment.Center, 120, 12, or1);
             }
             var d = C._m.Globe.Ici(C._m.Joueur.GlobalPosition);
             if (C.Ecran(d) is { } j)

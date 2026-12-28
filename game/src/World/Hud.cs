@@ -173,6 +173,11 @@ public partial class Hud : CanvasLayer
     }
     public void Compteur(string texte) => _compteur.Text = texte;
     public void Decouverte(string nom, string recit, string rang) { _rangLieu.Text = $"DÉCOUVERTE  {rang}"; _nomLieu.Text = nom; _recit.Text = recit; _tLieu = 0; }
+    /// <summary>Grand événement, dans le même bandeau qu'une découverte.</summary>
+    public void Annonce(string rang, string nom, string recit) { _rangLieu.Text = rang; _nomLieu.Text = nom; _recit.Text = recit; _tLieu = 0; }
+    string _nidDit;
+    /// <summary>Aide de la touche N, qui change quand on est au nid.</summary>
+    public void AideNid(string t) { _aide.Text = _nidDit == null ? _aide.Text.Replace("Échap  pause", t + "     Échap  pause") : _aide.Text.Replace(_nidDit, t); _nidDit = t; }
     public bool DecouverteVisible => _tLieu < 9f;
     /// <summary>Nom de la planète, ou rien sur l'île de test.</summary>
     public void Monde(string nom)
@@ -180,6 +185,8 @@ public partial class Hud : CanvasLayer
         _monde = nom; _btnMonde.Visible = nom != null;
         if (nom != null) _aide.Text = _aide.Text.Replace("Molette  distance", "C  appeler     M  carte");
     }
+    /// <summary>La bête a des ailes : l'aide le dit.</summary>
+    public void AideVol(bool vole) => _aide.Text = _aide.Text.Replace("Espace  saut", vole ? "Espace  saut, puis vol     Ctrl  piquer" : "Espace  saut, puis planer     Ctrl  piquer");
     public void Invite(string texte) { if (_invite.Text != texte) _invite.Text = texte; }
     public void LeveNoir() => _tNoir = 0.999f;
     public void NoirImmediat(bool noir) { _tNoir = noir ? 1f : 0f; _noir.Color = _noir.Color with { A = _tNoir }; }
@@ -211,7 +218,7 @@ public partial class Hud : CanvasLayer
         float a = Mathf.Min(Bruit.Lisse(0f, 1.2f, _tZone), Bruit.Lisse(5f, 3.2f, _tZone));
         _zone.Modulate = _sousZone.Modulate = new Color(1, 1, 1, a);
         _coup = Mathf.MoveToward(_coup, 0, dt * 1.6f); _sang.Visible = _coup > 0.01f; ((ShaderMaterial)_sang.Material).SetShaderParameter("force", _coup);
-        _tNote += dt; _note.Modulate = new Color(1, 1, 1, Bruit.Lisse(3.2f, 2.3f, _tNote));
+        _tNote += dt; float haut = _tLieu < 9f ? -372 : -186; _note.OffsetTop = haut; _note.OffsetBottom = haut + 26; _note.Modulate = new Color(1, 1, 1, Bruit.Lisse(3.2f, 2.3f, _tNote));
         _tLieu += dt; float d = Mathf.Min(Bruit.Lisse(0f, 0.8f, _tLieu), Bruit.Lisse(9f, 7.4f, _tLieu)); _panneau.Modulate = new Color(1, 1, 1, d); _invite.Modulate = new Color(1, 1, 1, 1 - d);
         _aide.Modulate = new Color(1, 1, 1, AideVisible ? Mathf.Lerp(0.32f, 1f, Bruit.Lisse(16f, 11f, _tAide)) : 0f);
         if (_tNoir < 1f && _tNoir > 0f) { _tNoir = Mathf.Max(0, _tNoir - dt * 0.8f); _noir.Color = _noir.Color with { A = _tNoir }; }

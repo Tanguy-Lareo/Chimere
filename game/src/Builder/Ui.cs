@@ -145,12 +145,12 @@ public static class Ui
     public static string Animal(string a) => a switch
     {
         "poney" => "Poney", "crocodile" => "Crocodile", "dromadaire" => "Dromadaire", "chimpanze" => "Chimpanzé",
-        _ => Majuscule(a),
+        "rhinoceros" => "Rhinocéros", _ => Majuscule(a),
     };
 
     public static string Capacite(string c) => c switch
     {
-        "saisie" => "Saisie", "grimpe" => "Grimpe", "nage" => "Nageur endurant",
+        "saisie" => "Saisie", "grimpe" => "Grimpe", "nage" => "Nageur endurant", "vole" => "Ailes",
         "eau_trouble" => "Voit en eau trouble", "sobre" => "Sobre", "vision_large" => "Vision large",
         "vision_precise" => "Vision précise", "alerte" => "Ouïe en alerte", "anti_sable" => "Yeux anti-sable",
         _ => Majuscule(c.Replace('_', ' ')),

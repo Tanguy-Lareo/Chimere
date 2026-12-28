@@ -52,19 +52,20 @@ public static class Especes
 {
     static readonly Dictionary<string, Zone[]> Pays = new()
     {
-        ["poney"] = new[] { Zone.Prairie, Zone.Savane, Zone.Bosquet }, ["dromadaire"] = new[] { Zone.Desert, Zone.Savane },
-        ["crocodile"] = new[] { Zone.Marais, Zone.Lagon, Zone.Jungle }, ["chimpanze"] = new[] { Zone.Jungle, Zone.Bosquet, Zone.Champignons },
-        ["loup"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Prairie }, ["bison"] = new[] { Zone.Prairie, Zone.Neige }, ["cerf"] = new[] { Zone.Bosquet, Zone.Prairie },
-        ["ours"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Champignons }, ["lion"] = new[] { Zone.Savane, Zone.Desert }, ["rhinoceros"] = new[] { Zone.Savane, Zone.Marais },
-        ["sanglier"] = new[] { Zone.Bosquet, Zone.Marais, Zone.Champignons }, ["bouquetin"] = new[] { Zone.Neige, Zone.Desert }, ["gorille"] = new[] { Zone.Jungle, Zone.Champignons },
-        ["varan"] = new[] { Zone.Desert, Zone.Lagon, Zone.Jungle }, ["dragon"] = Array.Empty<Zone>(), ["aigle"] = Array.Empty<Zone>(),
+        ["poney"] = new[] { Zone.Prairie, Zone.Savane, Zone.Bosquet }, ["dromadaire"] = new[] { Zone.Desert, Zone.Savane, Zone.Soufre },
+        ["crocodile"] = new[] { Zone.Marais, Zone.Lagon, Zone.Jungle, Zone.Soufre }, ["chimpanze"] = new[] { Zone.Jungle, Zone.Bosquet, Zone.Champignons },
+        ["loup"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Prairie, Zone.Foudre }, ["bison"] = new[] { Zone.Prairie, Zone.Neige }, ["cerf"] = new[] { Zone.Bosquet, Zone.Prairie, Zone.Cristal },
+        ["ours"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Champignons, Zone.Cristal }, ["lion"] = new[] { Zone.Savane, Zone.Desert }, ["rhinoceros"] = new[] { Zone.Savane, Zone.Marais, Zone.Feu },
+        ["sanglier"] = new[] { Zone.Bosquet, Zone.Marais, Zone.Champignons, Zone.Foudre }, ["bouquetin"] = new[] { Zone.Neige, Zone.Desert, Zone.Feu, Zone.Foudre }, ["gorille"] = new[] { Zone.Jungle, Zone.Champignons },
+        ["varan"] = new[] { Zone.Desert, Zone.Lagon, Zone.Jungle, Zone.Feu, Zone.Soufre }, ["dragon"] = new[] { Zone.Feu }, ["aigle"] = Array.Empty<Zone>(),
     };
     static readonly string[] Cornes = { "corne_belier", "corne_bois", "corne_bouc", "corne_rhino", "corne_spirale", "corne_taureau" };
 
     static string Lieu(Zone z) => z switch
     {
         Zone.Prairie => "des prairies", Zone.Marais => "des vases", Zone.Desert => "des sables", Zone.Bosquet => "des bois", Zone.Jungle => "des lianes",
-        Zone.Savane => "des braises", Zone.Neige => "des neiges", Zone.Lagon => "des lagunes", Zone.Champignons => "des spores", _ => "errant",
+        Zone.Savane => "des braises", Zone.Neige => "des neiges", Zone.Lagon => "des lagunes", Zone.Champignons => "des spores",
+        Zone.Feu => "des cendres", Zone.Soufre => "du soufre", Zone.Cristal => "des cristaux", Zone.Foudre => "des orages", _ => "errant",
     };
 
     /// <summary>Par biome : des herbivores en troupe, une bête de caractère, un prédateur.</summary>
@@ -72,9 +73,9 @@ public static class Especes
     {
         var r = new Random(p.Graine * 17 + 4001); var res = new List<Espece>();
         var animaux = PartRegistry.Animals.Where(a => a.Length > 0).OrderBy(a => a, StringComparer.Ordinal).ToList();
-        // Le marin et le volant viendront avec leurs propres milieux.
+        // Le marin et le volant viendront avec leurs propres milieux ; le dragon, lui, marche dans la cendre.
         var terre = animaux.Where(a => !Pays.TryGetValue(a, out var z) || z.Length > 0).ToList();
-        for (int z = 0; z < Biomes.Nb; z++)
+        foreach (int z in Biomes.Terres)
             foreach (var voulu in new[] { Regime.Herbivore, Regime.Omnivore, Regime.Carnivore })
             {
                 if (voulu == Regime.Omnivore && r.NextDouble() < 0.35) continue;

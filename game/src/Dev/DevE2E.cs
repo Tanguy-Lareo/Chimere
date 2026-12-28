@@ -76,7 +76,7 @@ public partial class DevE2E : Node
                     if (Slots.IsLeg(slot)) attendu.Remove(Slots.FootOf(slot));
                     // Sans tête, bouche et oreilles n'ont plus d'attache ; sans cou, la tête passe sur le corps.
                     var reste = Presentes(bp);
-                    if (slot == Slots.Tete) { attendu.ExceptWith(new[] { Slots.Bouche, Slots.Yeux, Slots.Oreilles }); reste.ExceptWith(new[] { Slots.Bouche, Slots.Yeux, Slots.Oreilles }); }
+                    if (slot == Slots.Tete) { attendu.RemoveWhere(k => k == Slots.Bouche || Slots.IsDetail(k)); reste.RemoveWhere(k => k == Slots.Bouche || Slots.IsDetail(k)); }
                     Check($"{animal} : « {slot} » est une pièce à part", reste.SetEquals(attendu));
                 }
             }

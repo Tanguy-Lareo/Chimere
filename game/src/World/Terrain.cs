@@ -32,6 +32,9 @@ public abstract partial class Terrain : Node3D
     /// <summary>Eau douce, buvable.</summary>
     public bool EauDouce(float x, float z) => Emerge(x, z) < -0.05f && !Salee(x, z);
 
+    /// <summary>Lave, bassin brûlant ou bouche de geyser : aucune bête n'y va.</summary>
+    public virtual bool Mortel(float x, float z) => false;
+
     /// <summary>Aliments fixes à portée de jeu.</summary>
     public readonly List<PointRessource> Ressources = new();
     /// <summary>Matières des herbes, qui s'écartent devant la bête.</summary>

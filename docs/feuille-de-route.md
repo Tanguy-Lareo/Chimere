@@ -36,6 +36,18 @@ côte, critiqué, puis repris. Il n'entre dans le jeu que lorsqu'il soutient la 
 4. Intégrer les animaux volants et marins.
 5. Le mode cellule.
 
+Ajout du même jour : **remettre au niveau les quatre premiers animaux** (poney, crocodile, dromadaire, chimpanzé). À côté des
+nouveaux modèles, ils paraissent « beaucoup plus fades ». Même méthode que les définitifs : sculpture d'après artwork, comparaison
+côte à côte. Artwork reçu, qui fait foi : `docs/concept-art/18-bestiaire-premiers-animaux.png` (les planches 01 à 08 ne comptent plus
+pour ces quatre animaux).
+
+Rappel du même jour : **toutes les pièces restent détachables et mélangeables**, nouveaux animaux compris (« un cerf à tête de
+bison », « le corps de dragon avec une tête de chimpanzé »), et **les jonctions doivent rester naturelles**. Contrôle : la galerie
+de mélanges (`scenes/Melanges.tscn`), à regarder après chaque nouvel animal.
+
+**Atelier de peinture** : peindre et texturer soi-même sa créature dans la partie création, au-delà d'une texture à cliquer. À
+réfléchir puis à prototyper dans le builder.
+
 L'ordre peut changer pour des raisons pratiques ; plusieurs chantiers avancent en parallèle.
 
 ## Biomes spéciaux
@@ -44,12 +56,16 @@ Aller plus loin que les neuf biomes de base : volcans actifs et coulées de lave
 forêt de cristal, terres foudroyées, et d'autres surprises. De la variété et de vrais effets sur la survie,
 pas de simples changements de couleur.
 
+### Montagnes creuses
+
+Demande du 28 décembre 2026 : « un biome de montagne avec des cavernes et galeries pleines de champignons luminescents ». Hauts sommets battus par le vent dehors ; dedans, un réseau de galeries et de grandes salles où l'on entre à pied : champignons lumineux, lacs noirs, stalactites, colonnes, bêtes pâles. La lumière vient des champignons seuls. Plusieurs entrées, au moins une salle spectaculaire par massif, un lieu à découvrir au fond, et toujours un chemin pour ressortir. À lancer dès que les biomes volcaniques sont fusionnés, puisqu'ils touchent aux mêmes fichiers.
+
 ## Phases
 
 | Phase | Contenu | État |
 | --- | --- | --- |
-| 1. Cellule | Petits organismes mous dans l'eau, commandes très simples : manger, fuir, grossir. Artwork : `concept-art/17`. | Conception en cours |
-| 2. Créature | Choix du milieu (eau, air, terre), création de la bête, repas, points d'ADN, achat de pièces. | En cours : builder, marche, survie |
+| 1. Cellule | Petits organismes mous dans l'eau, commandes très simples : manger, fuir, grossir. Artwork : `concept-art/17`. Conception : `mode-cellule.md`. | Prototype jouable, relié à la phase créature |
+| 2. Créature | Choix du milieu (eau, air, terre), création de la bête, repas, points d'ADN, achat de pièces. | Jouable sur terre : lignée, ADN, nid, vie sauvage. Eau et air à faire |
 | 3. Civilisation | Seulement quand la phase créature est entièrement jouable et sans bogue. | Plus tard |
 
 ### Passage de l'eau à la créature

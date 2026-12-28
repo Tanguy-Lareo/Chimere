@@ -12,12 +12,12 @@ public static class CreatureAssembler
     static StandardMaterial3D _hardMaterial;
     // L'ordre suit les numéros de motif du shader de peau.
     static readonly string[] Patterns = { "cuir", "crocodile", "chimpanze", "cheval", "dromadaire" };
-    static readonly string[] SkinOrder = { "cheval", "dromadaire", "chimpanze", "crocodile", "cuir" };
+    static readonly string[] SkinOrder = { "naturelle", "cheval", "dromadaire", "chimpanze", "crocodile", "cuir" };
     public static IReadOnlyList<string> SkinNames => SkinOrder;
 
     public static string SkinLabel(string skin) => NormalizeSkin(skin) switch
     {
-        "cuir" => "Cuir", "crocodile" => "Crocodile", "chimpanze" => "Chimpanzé", "cheval" => "Cheval",
+        "naturelle" => "Robe d'origine", "cuir" => "Cuir", "crocodile" => "Crocodile", "chimpanze" => "Chimpanzé", "cheval" => "Cheval",
         "dromadaire" => "Dromadaire", _ => skin,
     };
 
@@ -25,9 +25,12 @@ public static class CreatureAssembler
     public static string NormalizeSkin(string skin) => skin switch
     {
         "ecailles" => "crocodile", "pelage" => "chimpanze", "poney" => "cheval",
-        "cheval" or "dromadaire" or "chimpanze" or "crocodile" => skin,
+        "cheval" or "dromadaire" or "chimpanze" or "crocodile" or "naturelle" => skin,
         _ => "cuir",
     };
+
+    /// <summary>Peau d'un animal pur. Les modèles d'après les artworks 09 à 11 portent leurs propres couleurs.</summary>
+    public static string SkinOfAnimal(string animal) => animal is not "chimpanze" && NormalizeSkin(animal) is var s and not "cuir" ? s : "naturelle";
 
     /// <summary>Teinte naturelle d'une peau (teinte, saturation, valeur).</summary>
     public static (float h, float s, float v) SkinTint(string skin) => NormalizeSkin(skin) switch
@@ -36,12 +39,13 @@ public static class CreatureAssembler
         "dromadaire" => (0.092f, 0.40f, 0.52f),    // sable terne
         "chimpanze" => (0.05f, 0.26f, 0.22f),      // brun-noir
         "crocodile" => (0.215f, 0.36f, 0.29f),      // vert de vase
+        "naturelle" => (0.075f, 0.20f, 0.42f),      // ne teinte que les pièces sans robe d'origine
         _ => (0.09f, 0.22f, 0.36f),
     };
 
     /// <param name="animated">false : créature figée en posture de repos (vignettes, tests).</param>
     /// <param name="fuse">false : raccords non fondus, pour un aperçu rapide pendant un réglage à la souris.</param>
-    public static Creature Build(CreatureBlueprint bp, bool animated = true, bool fuse = true)
+    public static Creature Build(CreatureBlueprint bp, bool animated = true, bool fuse = true, string peau = null, bool differe = false)
     {
         var c = new Creature { Name = "Creature", Blueprint = bp, Stats = CreatureStats.Compute(bp) };
         c.SkinMaterial = MakeSkin(bp);
@@ -65,8 +69,14 @@ public static class CreatureAssembler
         PlaceDetails(c, bp);
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
         if (!fuse) SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
-        c.Living = new LivingSkin(c, fuse);
+        c.Living = new LivingSkin(c, fuse, fuse ? peau : null, differe);
+        return c.Living.ACalculer ? c : Acheve(c, animated);
+    }
 
+    /// <summary>Fin d'un assemblage différé, une fois la peau calculée (« Living.Calcule ») : peau, marche, mesures.</summary>
+    public static Creature Acheve(Creature c, bool animated = true)
+    {
+        if (c.Living.ACalculer) c.Living.Finit();
         c.Walker = new ProceduralWalker { Name = "Walker", Animated = animated };
         c.AddChild(c.Walker);
         c.Walker.Setup(c);
@@ -112,6 +122,24 @@ public static class CreatureAssembler
     }
 
     /// <summary>La pièce de dos (bosse, crête, crinière) suit la courbure du corps qui la porte.</summary>
+    static readonly Dictionary<string, Basis> _envol = new();
+
+    /// <summary>Orientation d'une aile déployée pour le vol, déduite de son modèle : la pointe part sur le côté, la voilure
+    /// vers l'arrière. Vaut pour n'importe quelle aile, membrane ou plumes.</summary>
+    static Basis Envol(string id, Node3D aile, bool gauche)
+    {
+        if (_envol.TryGetValue(id + gauche, out var b)) return b;
+        var pts = new List<Vector3>();
+        foreach (var n in aile.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Append(aile as MeshInstance3D))
+            if (n?.Mesh != null) { var t = n == aile ? Transform3D.Identity : PartValidator.RelativeTransform(n, aile); foreach (var v in n.Mesh.GetFaces()) pts.Add(aile.Basis * (t * v)); }
+        if (pts.Count == 0) return _envol[id + gauche] = aile.Basis;
+        var u = pts.MaxBy(p => p.LengthSquared()).Normalized(); var m = pts.Aggregate(Vector3.Zero, (a, p) => a + p) / pts.Count;
+        var c = (m - u * m.Dot(u)).Normalized(); float s = gauche ? 1f : -1f;
+        var u2 = new Vector3(s, 0.10f, -0.22f).Normalized(); var c2 = new Vector3(0, -0.06f, -1f); c2 = (c2 - u2 * c2.Dot(u2)).Normalized();
+        var de = new Basis(u, c, u.Cross(c)); var vers = new Basis(u2, c2, u2.Cross(c2));
+        return _envol[id + gauche] = (vers * de.Transposed() * aile.Basis).Orthonormalized();
+    }
+
     static void BendBack(Creature c, Node3D anchor, Node3D inst)
     {
         if (c.Spine == null || c.Spine.Straight || !anchor.HasMeta("rest")) return;
@@ -286,7 +314,12 @@ public static class CreatureAssembler
 
             float scale = bp.ScaleOf(slot);
             var inst = Place(c, def, scale, anchor, slot);
-            if (slot == Slots.Dos) BendBack(c, anchor, inst);
+            if (slot == Slots.Dos)
+            {
+                BendBack(c, anchor, inst);
+                foreach (var cote in new[] { "Aile_L", "Aile_R" })
+                    if (inst.FindChild(cote, true, false) is Node3D aile) c.Wings.Add((aile, aile.Basis, Envol(def.Id, aile, cote == "Aile_L"), cote == "Aile_L"));
+            }
             // Colonne redressée : le cou en rattrape une part, la tête le reste, pour que le regard porte devant.
             if (slot == Slots.Cou) { c.Neck = inst; c.NeckBase = Level(c, 0.45f) * bp.RotOf(slot); ApplyRotation(inst, c.NeckBase); }
             if (slot == Slots.Tete) { c.Head = inst; c.HeadBase = Level(c, 0.55f) * bp.RotOf(slot); ApplyRotation(inst, c.HeadBase); }
@@ -569,6 +602,7 @@ public static class CreatureAssembler
             "dromadaire" => (new Color(0.56f, 0.48f, 0.37f), 0.40f),
             _ => (new Color(0.40f, 0.31f, 0.24f), 0.30f),
         };
+        mat.SetShaderParameter("naturel", skin == "naturelle" ? 1f : 0f);
         mat.SetShaderParameter("tint", tint);
         mat.SetShaderParameter("tint_nue", tint.Lerp(nue, part));
         mat.SetShaderParameter("tint_crins", tint.Darkened(skin == "chimpanze" ? 0.2f : skin == "cheval" ? 0.55f : 0.42f));

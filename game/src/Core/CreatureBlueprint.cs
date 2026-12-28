@@ -109,14 +109,17 @@ public class CreatureBlueprint
     public static CreatureBlueprint Pure(string animal)
     {
         // Un animal pur porte sa propre peau et sa teinte naturelle.
-        var bp = new CreatureBlueprint { Name = animal, Skin = Chimere.Creatures.CreatureAssembler.NormalizeSkin(animal) };
-        (bp.Hue, bp.Saturation, bp.Value) = Chimere.Creatures.CreatureAssembler.SkinTint(animal);
+        var bp = new CreatureBlueprint { Name = animal, Skin = Chimere.Creatures.CreatureAssembler.SkinOfAnimal(animal) };
+        (bp.Hue, bp.Saturation, bp.Value) = Chimere.Creatures.CreatureAssembler.SkinTint(bp.Skin);
         foreach (var slot in Slots.All)
         {
             if (slot == Slots.Accessoires) continue;
-            var def = PartRegistry.All.FirstOrDefault(d => d.Animal == animal && Slots.Natural(d.Type) == slot);
+            var def = PartRegistry.All.FirstOrDefault(d => d.Animal == animal && Slots.Natural(d.Type) == slot && d.Category != "corne");
             if (def != null) bp.Parts[slot] = new PartEntry { Id = def.Id, Scale = 1f };
         }
+        // Ses cornes ou ses bois s'ajoutent à ses oreilles (« oreilles#2 »), à leur place sur sa tête.
+        foreach (var c in PartRegistry.All.Where(d => d.Animal == animal && d.Category == "corne"))
+            bp.Parts[bp.FreeKey(Slots.Oreilles)] = new PartEntry { Id = c.Id, Scale = 1f, Host = Slots.Tete, Pos = c.Siege };
         return bp;
     }
 
@@ -258,4 +261,8 @@ public static class Session
     /// <summary>Planète choisie dans le générateur ; nulle : l'île de test.</summary>
     public static World.ParamPlanete Planete;
     public static CreatureBlueprint Current;
+    /// <summary>Partie en cours ; nulle : exploration libre et atelier sans limite.</summary>
+    public static Lignee Lignee;
+    /// <summary>Ce que la cellule vient de léguer, en attendant que sa lignée choisisse un monde.</summary>
+    public static Cellule.Heritage Heritage;
 }

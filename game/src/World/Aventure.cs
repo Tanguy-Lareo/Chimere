@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Chimere.BuilderUi;
+using Chimere.Core;
+
+namespace Chimere.World;
+
+/// <summary>
+/// La partie en cours sur une planète : ce que rapporte chaque acte de vie, le nid où l'on naît et où l'on évolue,
+/// les siens, les âges de la lignée. Présente seulement quand une lignée est ouverte.
+/// </summary>
+public partial class Aventure : Node
+{
+    public Lignee L { get; private set; }
+    public Nid Foyer { get; private set; }
+    /// <summary>Rayon autour du nid où l'on peut évoluer.</summary>
+    public const float Pres = 8f;
+    Monde _m; Label _ligne, _but; float _t; int _age; bool _presNid; readonly HashSet<int> _lieux, _regions; float _tSauve;
+
+    /// <summary>Lieux déjà vus par cette lignée : le carnet de la planète peut en connaître d'autres.</summary>
+    public HashSet<int> Lieux => _lieux;
+
+    public Aventure() { _lieux = new(); _regions = new(); }
+
+    public void Prepare(Monde m, Lignee l)
+    {
+        _m = m; L = l; _age = l.Age; var s = m.Sauvages; var g = m.Globe;
+        foreach (var i in l.F.Lieux) _lieux.Add(i); foreach (var i in l.F.Regions) _regions.Add(i);
+        foreach (var (k, v) in l.F.Liens) s.Liens[k] = v;
+        s.MaxAllies = l.MaxAllies;
+        // Le nid est à quelques pas de l'arrivée, sur un sol praticable.
+        var b = Planete.Base(g.Arrivee); var dir = g.Arrivee; float note = 1e9f;
+        for (int i = 0; i < 40; i++)
+        {
+            float a = i * 2.4f, r = 5f + i * 0.12f; var d = (g.Arrivee * g.P.Rayon + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * r).Normalized();
+            float n = (1 - g.P.Aplomb(d)) * 30f + (g.P.Altitude(d) < 0.5f ? 50 : 0) + r * 0.05f; if (n < note) { note = n; dir = d; }
+        }
+        Foyer = s.FondeFoyer(dir, Session.Current, 1 + Mathf.Min(l.Age, 2));
+        m.Survie.Mange += Mange; s.Tuee += Tuee; s.Alliance += Alliance; m.Exploration.Atteint += Lieu; m.Exploration.Entre += Region;
+        _ligne = Hud.Texte(17, 1, new Color(0.62f, 0.90f, 0.86f)); _but = Hud.Texte(15, 1, new Color(0.90f, 0.88f, 0.82f, 0.92f));
+        m.Hud.Jauges.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) }); m.Hud.Jauges.AddChild(_ligne); m.Hud.Jauges.AddChild(_but);
+        Affiche();
+    }
+
+    // ---------- Gains ----------
+
+    void Gagne(int adn, string quoi)
+    {
+        L.Gagne(adn); _m.Hud.Note(string.Join("   ·   ", new[] { adn > 0 ? $"+{adn} ADN" : "", quoi }.Where(x => x != ""))); _tSauve = Mathf.Max(_tSauve, 0.01f);
+        if (L.Age > _age)
+        {
+            _age = L.Age; _m.Sauvages.MaxAllies = L.MaxAllies; Foyer.Effectif = 1 + Mathf.Min(L.Age, 2);
+            bool fin = L.Prochain == 0; if (fin) L.F.Finie = true;
+            _m.Hud.Annonce(fin ? "LA LIGNÉE S’ÉVEILLE" : $"ÂGE {Romain(_age)}", L.NomAge, fin
+                ? $"Plus rien sur {_m.Globe.P.Param.Nom} n’ignore ton nom. Ce qui dort sous ce crâne commence à compter les étoiles."
+                : $"Les tiens sont plus nombreux et plus robustes. {L.MaxAllies} bêtes peuvent désormais te suivre.");
+        }
+        Affiche();
+    }
+
+    static string Romain(int a) => new[] { "I", "II", "III", "IV", "V", "VI" }[Mathf.Clamp(a, 0, 5)];
+    static string Appris(List<PartDef> l) => l.Count == 0 ? "" : "appris : " + string.Join(", ", l.Select(d => d.DisplayName.ToLowerInvariant()));
+
+    void Mange(string aliment, Espece e)
+    {
+        L.F.Repas++;
+        int adn = aliment switch { "fruit" => 2, "plante_coriace" => 3, "proie" => 3, "poisson" => 3, "carcasse" => 3, _ => 0 };
+        if (adn == 0 || e == Foyer.E) return;
+        // Goûter une espèce pour la première fois apprend quelque chose d'elle.
+        if (e != null && !L.F.Especes.Contains(e.Id)) { L.F.Especes.Add(e.Id); Gagne(adn + 8, Suite($"tu goûtes au {e.Nom}", L.Apprend(e.Plan, 1))); return; }
+        Gagne(adn, "");
+    }
+
+    static string Suite(string a, List<PartDef> l) => l.Count == 0 ? a : $"{a}   ·   {Appris(l)}";
+
+    void Tuee(Sauvage s, bool parJoueur)
+    {
+        if (!parJoueur || s.E == Foyer.E) return;
+        L.F.Victoires++; Gagne(s.E.Adn, Suite("", L.Apprend(s.E.Plan, 1)).TrimStart(' ', '·'));
+    }
+
+    void Alliance(Espece e)
+    {
+        if (e == Foyer.E) return; bool neuve = !L.F.Alliees.Contains(e.Id); if (neuve) L.F.Alliees.Add(e.Id);
+        Gagne(neuve ? 25 : 6, Suite($"les {e.Nom} sont tes alliés", L.Apprend(e.Plan, 1)));
+    }
+
+    void Lieu(Lieu l)
+    {
+        if (!_lieux.Add(l.Id)) return; L.F.Lieux.Add(l.Id); var d = L.Revele(l.Graine);
+        Gagne(20, d == null ? "" : Appris(new() { d }));
+    }
+
+    void Region(int i)
+    {
+        bool premiere = _regions.Count == 0; if (!_regions.Add(i)) return; L.F.Regions.Add(i); if (!premiere) Gagne(5, "terre nouvelle");
+    }
+
+    // ---------- Nid ----------
+
+    public float Distance => Foyer == null ? 1e9f : new Vector2(_m.Sauvages.Place(Foyer).X - _m.Joueur.GlobalPosition.X, _m.Sauvages.Place(Foyer).Z - _m.Joueur.GlobalPosition.Z).Length();
+
+    /// <summary>Touche N : au nid, la lignée évolue ; ailleurs, l'instinct dit où il se trouve.</summary>
+    public void Nid()
+    {
+        if (_m.Survie.Mort) return;
+        if (Distance < Pres) { Evolue(); return; }
+        var v = _m.Sauvages.Place(Foyer) - _m.Joueur.GlobalPosition; float d = Foyer.Dir.AngleTo(_m.Globe.Ici(_m.Joueur.GlobalPosition)) * _m.Globe.P.Rayon;
+        // Loin sur la sphère, la direction se lit dans le plan tangent.
+        float a = Mathf.AngleDifference(_m.Cam.Lacet + Mathf.Pi, Mathf.Atan2(v.X, v.Z));
+        string ou = Mathf.Abs(a) < 0.5f ? "droit devant" : Mathf.Abs(a) > 2.6f ? "derrière toi" : a > 0 ? "sur ta gauche" : "sur ta droite";
+        _m.Hud.Note($"Ton nid est {ou}, à {(d < 1000 ? $"{Mathf.Round(d / 10) * 10:0} m" : $"{d / 1000:0.0} km")}");
+    }
+
+    void Evolue()
+    {
+        Garde(); GetTree().Paused = false; Input.MouseMode = Input.MouseModeEnum.Visible;
+        GetTree().ChangeSceneToFile("res://scenes/Builder.tscn");
+    }
+
+    /// <summary>La créature meurt : un peu d'ADN libre se perd avec elle.</summary>
+    public string Meurt() { int p = L.Meurt(Session.Current); Affiche(); return p > 0 ? $"{p} ADN perdu{(p > 1 ? "s" : "")} avec elle." : ""; }
+
+    public void Garde()
+    {
+        L.F.Liens = _m.Sauvages.Liens.Where(kv => kv.Key != Foyer.E.Id).ToDictionary(kv => kv.Key, kv => kv.Value); L.Enregistre(); _tSauve = 0;
+    }
+
+    public override void _ExitTree() { if (L != null) Garde(); }
+
+    // ---------- Affichage ----------
+
+    void Affiche()
+    {
+        int reste = L.Reste(Session.Current); string age = $"Âge {Romain(L.Age)}  {L.NomAge}";
+        _ligne.Text = $"ADN  {reste} libre{(reste > 1 ? "s" : "")}"; _but.Text = L.Prochain > 0 ? $"{age}    {L.Adn} / {L.Prochain}" : age;
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta; _t -= dt;
+        if (_tSauve > 0) { _tSauve += dt; if (_tSauve > 6f) Garde(); }
+        if (_t > 0) return; _t = 0.2f; bool pres = Distance < Pres;
+        if (pres != _presNid) { _presNid = pres; _m.Hud.AideNid(pres ? "N  évoluer" : "N  nid"); if (pres && L.Reste(Session.Current) >= 10) _m.Hud.Note("Au nid, ta lignée peut changer de corps   (N)"); }
+    }
+}

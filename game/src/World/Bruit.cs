@@ -17,6 +17,7 @@ public static class Bruit
 
     /// <summary>Aléa stable d'une cellule, 0 à 1.</summary>
     public static float Alea(int x, int y, int seed) => (Hash(x, y, seed) & 0xffffff) / 16777215f;
+    public static float Alea(int x, int y, int z, int seed) => (Hash(x, y, z, seed) & 0xffffff) / 16777215f;
 
     static float Grad(int ix, int iy, float dx, float dy, int seed)
     {

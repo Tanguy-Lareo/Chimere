@@ -21,6 +21,10 @@ public partial class ProceduralWalker : Node
     public bool Swimming;
     /// <summary>Vrai en l'air (saut, chute) : les pattes se replient.</summary>
     public bool Airborne;
+    /// <summary>Vrai en vol : ailes déployées, pattes repliées vers l'arrière.</summary>
+    public bool Flying;
+    /// <summary>Force du battement, de 0 (elle plane) à 1 (elle monte).</summary>
+    public float Flap;
     /// <summary>Hauteur du sol (monde) sous un point ; null = lancer de rayon sur le masque GroundMask.</summary>
     public Func<Vector3, float?> GroundProbe;
     public uint GroundMask = 1;
@@ -29,6 +33,19 @@ public partial class ProceduralWalker : Node
     public float PosturePitch { get; private set; }
     public float RestHeight { get; private set; }
     public Vector3 Velocity { get; private set; }
+
+    /// <summary>Tête tournée d'office (rad, vers la gauche), pour un portrait.</summary>
+    public float Regard;
+
+    /// <summary>Pose de portrait : avance de chaque pied sur sa place de repos (m), dans l'ordre avant gauche, avant droit, arrière gauche, arrière droit.</summary>
+    public void Poser(float[] avance)
+    {
+        foreach (var f in _feet)
+        {
+            int i = (f.Leg.Front ? 0 : 2) + (f.Leg.Left ? 0 : 1);
+            if (i < avance.Length) f.HomeLocal.Z += avance[i];
+        }
+    }
 
     class FootState
     {
@@ -195,7 +212,8 @@ public partial class ProceduralWalker : Node
                 low = Mathf.Min(low, box.Position.Y);
                 reach = Mathf.Max(reach, origin.Z - box.Position.Z);
             }
-            float deficit = 0.06f - low;
+            _tailLow = low < 0.10f;
+            float deficit = 0.025f - low;   // une queue peut reposer au sol (varan), pas le traverser
             if (low == float.MaxValue || deficit <= 0.005f) break;
             tail.RotateX(Mathf.Min(Mathf.Atan2(deficit, reach) * 1.15f, 0.5f));
         }
@@ -372,8 +390,8 @@ public partial class ProceduralWalker : Node
             }
             else
             {
-                local.Y = RestHeight - len * 0.8f;   // replié en l'air
-                local.Z += (f.Leg.Front ? 0.2f : -0.2f) * len;
+                local.Y = RestHeight - len * (Flying ? f.Leg.Front ? 0.62f : 0.48f : 0.8f);   // replié en l'air
+                local.Z += (f.Leg.Front ? Flying ? -0.1f : 0.2f : Flying ? -0.72f : -0.2f) * len;
             }
             var target = xf * local;
             f.Pos = f.Pos.Lerp(target, 1f - Mathf.Exp(-14f * dt));
@@ -445,6 +463,12 @@ public partial class ProceduralWalker : Node
             foreach (var f in _feet) if (f.Stepping) lift += Mathf.Sin(Mathf.Clamp(f.T, 0, 1) * Mathf.Pi);
             _bob = Mathf.Lerp(_bob, lift / _feet.Count * 0.09f * _c.LegLength * (0.4f + _gaitEnergy), 1f - Mathf.Exp(-18f * dt));
             targetY += _bob - 0.012f * _gaitEnergy;
+        }
+        else if (Flying)
+        {
+            // Le tronc monte quand les ailes descendent.
+            targetY -= Mathf.Sin(_wingBeat - 0.6f) * 0.05f * _c.LegLength * _wingPush;
+            pitch = PosturePitch * 0.3f;
         }
         else if (Swimming)
         {

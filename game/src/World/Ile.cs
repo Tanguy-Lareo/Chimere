@@ -5,7 +5,8 @@ using Godot;
 
 namespace Chimere.World;
 
-public enum Zone { Prairie, Marais, Desert, Bosquet, Jungle, Savane, Neige, Lagon, Champignons, Mer }
+/// <summary>Biomes. Les neuf premiers existent partout ; ceux d'après la mer sont les biomes spéciaux des planètes.</summary>
+public enum Zone { Prairie, Marais, Desert, Bosquet, Jungle, Savane, Neige, Lagon, Champignons, Mer, Feu, Soufre, Cristal, Foudre }
 
 /// <summary>
 /// Île procédurale : carte de hauteur (bruit + masque insulaire + biomes), maillage facetté à grille
@@ -40,7 +41,8 @@ public partial class Ile : Terrain
     {
         float wx = x + 26f * Bruit.Fbm(x / 62f, z / 62f, 2, _graine + 5), wz = z + 26f * Bruit.Fbm(x / 62f, z / 62f, 2, _graine + 9);
         float s = w[0] = 1f;
-        for (int i = 1; i < Biomes.Nb; i++)
+        w[Biomes.NbBase..].Clear();   // pas de biome spécial sur l'île
+        for (int i = 1; i < Biomes.NbBase; i++)
         {
             var b = Biomes.Tous[i];
             float dx = wx - b.Centre.X, dz = wz - b.Centre.Y;
@@ -48,7 +50,7 @@ public partial class Ile : Terrain
             if (i == (int)Zone.Bosquet && dz < 0) dz *= 0.6f;
             s += w[i] = Mathf.Exp(Mathf.Min((b.Rayon - Mathf.Sqrt(dx * dx + dz * dz)) / b.Fondu, 12f));
         }
-        for (int i = 0; i < Biomes.Nb; i++) w[i] /= s;
+        for (int i = 0; i < Biomes.NbBase; i++) w[i] /= s;
     }
 
     /// <summary>Submersion par la mer : 0 à l'intérieur des terres, 1 au large.</summary>
@@ -134,7 +136,7 @@ public partial class Ile : Terrain
     public float Sentier(float x, float z)
     {
         float mieux = 99f; var p = new Vector2(x, z);
-        for (int i = 1; i < Biomes.Nb; i++)
+        for (int i = 1; i < Biomes.NbBase; i++)
         {
             var v = Biomes.Tous[i].Centre - Depart; float l = v.Length(); v /= l;
             float s = (p - Depart).Dot(v);

@@ -568,6 +568,10 @@ public class Merveilles
                 // Le cœur reste à sec ; le pourtour peut toucher une côte, au prix d'un moins bon rang.
                 for (int k = 0; k < 12; k++) mer += _p.Mer((d + (c.X * Mathf.Cos(k * 0.5236f) + c.Z * Mathf.Sin(k * 0.5236f)) * rayon * (k % 2 == 0 ? 0.72f : 0.4f) / _p.Rayon).Normalized());
                 if (mer > 0.05f) continue;
+                // Ni lave, ni bassin acide, ni contrée spéciale sous la merveille.
+                float feu = 99f; for (int k = 0; k < 48; k++) feu = Mathf.Min(feu, _p.Danger((d + (c.X * Mathf.Cos(k * 2.4f) + c.Z * Mathf.Sin(k * 2.4f)) * (rayon + 6f) * Mathf.Sqrt(k / 47f) / _p.Rayon).Normalized())); if (feu < 24f) continue; float etrange = 0;
+                for (int k = 0; k < 8; k++) { _p.Poids((d + (c.X * Mathf.Cos(k * 0.7854f) + c.Z * Mathf.Sin(k * 0.7854f)) * rayon * 0.85f / _p.Rayon).Normalized(), w, out _); for (int z = 0; z < Biomes.Nb; z++) if (Biomes.Special((Zone)z)) etrange += w[z]; }
+                if (etrange > 0.8f) continue;
                 // Le pourtour doit être bas et régulier, surtout sur l'axe où débouchent gorges et ruisseaux.
                 for (int k = 0; k < 16; k++)
                 {
