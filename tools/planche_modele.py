@@ -19,7 +19,7 @@ warnings.simplefilter("ignore")
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = {9: "09-definitif-aigle-gorille-varan-bouquetin.png", 10: "10-definitif-cerf-ours-rhinoceros-sanglier.png",
-       11: "11-definitif-dragon-lion-loup-bison.png"}
+       11: "11-definitif-dragon-lion-loup-bison.png", 18: "18-bestiaire-premiers-animaux.png"}
 HG, HD, BG, BD = (3, 3, 833, 467), (839, 3, 1669, 467), (3, 473, 833, 938), (839, 473, 1669, 938)
 
 # corps, tete : cadres dans l'artwork (px). pose : avance des pieds avG, avD, arG, arD (m), à lire sur l'image.
@@ -37,6 +37,7 @@ ANIMAUX = {
     "cerf": dict(art=10, corps=(200, 3, 640, 463), tete=(440, 60, 620, 270), pose=(0.05, -0.01, 0.14, -0.18), trois=(-50, 3, 0.118, 0.924, 2.04), tete_cam=(-50, 3, 0.754, 1.213, 0.93), regard=-12), "ours": dict(art=10, corps=HD, tete=(1360, 50, 1540, 230)),
     "rhinoceros": dict(art=10, corps=BG, tete=(520, 500, 770, 800)), "sanglier": dict(art=10, corps=BD, tete=(1290, 500, 1540, 780)),
     "dragon": dict(art=11, corps=HG, tete=(590, 3, 780, 150)), "lion": dict(art=11, corps=HD, tete=(1230, 3, 1520, 320)),
+    "poney": dict(art=18, corps=(130, 473, 700, 915), tete=(400, 473, 690, 690), pose=(-0.02, -0.02, 0.10, -0.08), trois=(-50, 1, 0.090, 0.714, 1.567), tete_cam=(-50, 1, 0.690, 1.110, 0.77), regard=-5),
     "bison": dict(art=11, corps=BD, tete=(1370, 500, 1550, 770)),
 }
 VUES = ["trois", "tete", "profil", "face", "dos"]
