@@ -162,7 +162,7 @@ void fragment() {
 		if (matiere > 2.5) nuance *= mix(0.74, 1.12, COLOR.a) * (0.94 + 0.12 * corps.z);
 		vec3 pose = pt.rgb * nuance * PIGMENT;
 		base = mix(base, pose, pt.a); col = mix(col, pose * mix(m, 1.0, 0.35), pt.a);
-		r = mix(r, 0.44, corps.y * pt.a); spec = mix(spec, 0.5, corps.y * pt.a);
+		toile_lustre(corps.y * pt.a, corps.z, VERTEX, NORMAL, col, r, spec);
 	}
 	if (robe) {
 		if (UV2.y > 0.5) {

@@ -912,7 +912,8 @@ public static class CreatureAssembler
             float z = PartValidator.RelativeTransform(l.Tip, c).Origin.Z, half = 0.09f * l.Scale;
             min = Mathf.Min(min, z - half); max = Mathf.Max(max, z + half);
         }
+        if (c.Walker != null) foreach (var a in c.Walker.AppuisNageoires) { min = Mathf.Min(min, a.Z); max = Mathf.Max(max, a.Z); }
         c.Balance = com - (min + max) * 0.5f;
-        c.BalanceMargin = Mathf.Min(com - min, max - com);
+        c.BalanceMargin = Mathf.Min(com - min, max - com); if (c.Affalee) c.BalanceMargin = Mathf.Max(c.BalanceMargin, 0f);   // au pire, la poitrine repose au sol
     }
 }

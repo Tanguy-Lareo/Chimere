@@ -125,6 +125,23 @@ public partial class Builder
         ChangePeinture(null, l => { l.RemoveAll(c => c.Outil is Outil.Pot or Outil.Motif); l.InsertRange(0, robe.Select(c => c.Avec(k => k.Graine = c.Graine + g))); });
     }
 
+    /// <summary>Remet une robe gardée, telle qu'elle était, coups de pinceau compris. Elle remplace toute la peinture.</summary>
+    public void EnrobeDe(string nom)
+    {
+        var robe = MesRobes.Toutes().FirstOrDefault(r => r.Nom == nom).Couches; if (robe == null) return; var l = MesRobes.Pour(robe, Blueprint).ToList(); _couche = -1;
+        if (l.Count == 0) { Toast("Cette robe ne peint que des pièces que cette bête n'a pas.", true); return; }
+        ChangePeinture(null, c => { c.Clear(); c.AddRange(l); });
+    }
+
+    /// <summary>Garde la peinture actuelle parmi les robes du joueur.</summary>
+    public string GardeRobe(string nom)
+    {
+        if (Blueprint.Peinture.Vide) return null; string n = MesRobes.Garde(nom, Blueprint.Peinture); _mesRobesVues = null; RefreshPeinture();
+        Toast(n != null ? $"Robe « {n} » gardée : elle habillera n'importe quelle bête." : "Échec : la robe n'a pas pu être écrite.", n == null); return n;
+    }
+
+    public void JetteRobe(string nom) { MesRobes.Jette(nom); _mesRobesVues = null; RefreshPeinture(); }
+
     public void EffaceTout() { if (Blueprint.Peinture.Vide) return; _couche = -1; ChangePeinture(null, l => l.Clear()); }
 
     void Retire(int i, int n) { _couche = -1; ChangePeinture(null, l => l.RemoveRange(i, n)); }
