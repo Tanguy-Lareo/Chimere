@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "gorille": "gorille"}
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
 # Les extrémités (pieds, mains) sont taillées dans le modèle du membre : nœud « Foot ».
@@ -36,6 +36,8 @@ NAMES = {
     ("bouquetin", "pied_avant"): ("pied", "Sabot grimpeur avant de bouquetin"), ("bouquetin", "pied_arriere"): ("pied", "Sabot grimpeur arrière de bouquetin"),
     ("bison", "avant"): ("jambe", "Jambe avant de bison"), ("bison", "arriere"): ("jambe", "Jambe arrière de bison"), ("bison", "cornes"): ("corne", "Corne de bison"),
     ("bison", "pied_avant"): ("pied", "Sabot lourd avant de bison"), ("bison", "pied_arriere"): ("pied", "Sabot lourd arrière de bison"),
+    ("gorille", "avant"): ("bras", "Bras de gorille"), ("gorille", "arriere"): ("jambe", "Jambe de gorille"),
+    ("gorille", "pied_avant"): ("main", "Poing de gorille"), ("gorille", "pied_arriere"): ("pied", "Pied de gorille"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
 }
@@ -162,6 +164,21 @@ P["bouquetin"] = {
     "pied_avant": (0.6, {"saut": 1}, [], {}),
     "pied_arriere": (0.6, {"saut": 1}, ["grimpe"], {}),
     "queue": (0.3, {}, [], {}),
+}
+
+# Gorille : masse et poigne, encaisse tout ; saute mal et s'essouffle vite.
+P["gorille"] = {
+    "corps": (95, {"resistance": 4.5, "endurance": 2}, [], {"posture": 1}),
+    "cou": (12, {"resistance": 1.5}, [], {}),
+    "tete": (12, {"resistance": 2}, [], {}),
+    "bouche": (2.5, {"resistance": 0.5}, [], {"diet": ["fruit", "herbe", "plante_coriace"]}),
+    "yeux": (0.1, {}, ["vision_precise"], {}),
+    "oreilles": (0.1, {}, ["alerte"], {}),
+    "avant": (14, {"vitesse": 1.5, "resistance": 2.5, "portance": 130}, [], {}),
+    "arriere": (10, {"vitesse": 2, "saut": 1.5, "portance": 90}, [], {}),
+    "pied_avant": (1.5, {"resistance": 1}, ["saisie"], {}),
+    "pied_arriere": (1.2, {}, [], {}),
+    "queue": (0, {}, [], {"empty": True}),
 }
 
 # Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.

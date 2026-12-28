@@ -57,6 +57,14 @@ de la position**, sinon la soudure donne un damier.
   de large sur le loup) valent mieux que beaucoup de petites.
 - `ou` renvoie une densité : zéro là où l'artwork montre des plans nus (flanc, cuisse, pattes).
 
+Singes (chimpanzé, gorille) :
+
+- Regard : la paupière haute coupe le tiers supérieur de l'iris, orbite presque noire. Un iris vu en entier donne l'air ahuri.
+- Narines et rides : `lisere` posé sur la peau par `vol.poser`, en partant de points tout près d'elle. De loin, ils convergent.
+- Doigts : une chaîne par doigt, `k` presque nul, un sillon creusé par `cut_chain` et peint en sombre, `doux=0`.
+- La lèvre (`_levre`) s'arrête à la commissure puis plonge : la joue cache l'arrière de la mâchoire, sans fente jusqu'à l'oreille.
+- Pelage fait de grands plans : `filets(fini(...))` avec peu de facettes, et quelques `touffe` là où l'artwork casse la silhouette.
+
 Pistes, non essayées : lion, `Pelage` droit très long en trois tons ; aigle, `plume` par rangs, rémiges à la main ;
 varan et dragon, `ecaille` couchée, `epais` faible ; bison, deux règles (bosse, dos) ; rhinocéros, pas de poil, des plis par `cut_chain`.
 
