@@ -152,8 +152,19 @@ public class LivingSkin
         if (c.Parts.TryGetValue(Slots.Dos, out var back)) _groups[back] = _body;
         foreach (var w in c.Wings)   // les ailes battent : un os chacune, et un second au poignet s'il est modelé
         {
-            Segment(w.Node);
-            if (w.Main != null) Segment(w.Main);
+            var bras = Segment(w.Node);
+            if (w.Main == null) continue;
+            var main = Segment(w.Main);
+            if (!w.Voile) continue;
+            // Membrane : tendue du flanc à la main, elle s'étire au lieu de se fendre au poignet et à l'épaule.
+            var seul = bras.Base; var repos = Rel(w.Node).AffineInverse();
+            bras.Base = (x, p, m) =>
+            {
+                var (flanc, bout) = Ailes.Tension(w, repos * x);
+                if (flanc > 0) _body.Base(x, p * flanc, m);
+                if (bout > 0) main.Base(x, p * bout, m);
+                if (flanc + bout < 1f) seul(x, p * (1f - flanc - bout), m);
+            };
         }
         foreach (var leg in c.Legs.Concat(c.Arms).Concat(c.Fins))
         {

@@ -74,16 +74,18 @@ public partial class ProceduralWalker
             var ouverte = (tronc * new Basis(Vector3.Back, s * leve) * new Basis(Vector3.Up, s * recule) * new Basis(Vector3.Right, vrille)).GetRotationQuaternion() * a.Vol;
             var pliee = new Quaternion(Vector3.Back, s * 0.35f * Mathf.Sin(_wingBeat) * 0.05f) * a.Pli;
             var q = pose.Slerp(pliee, pli).Slerp(ouverte, _wingFly);
-            float large = Mathf.Lerp(Mathf.Lerp(1f, a.Serre, pli), 1f, _wingFly);
-            a.Node.Transform = new Transform3D(new Basis(q) * Basis.FromScale(new Vector3(large, 1, 1)), a.Origine + a.Ecart * pli * (1 - _wingFly));
+            float range = pli * (1f - _wingFly);
+            var large = Ailes.Mele(Basis.Identity, Ailes.BrasPlie(a), range);
+            a.Node.Transform = new Transform3D(new Basis(q) * large, a.Origine + a.Ecart * pli * (1 - _wingFly));
             if (a.Main == null) continue;
             // Main : dans le repère du bras, dont on défait le resserrement pour ne pas la cisailler.
-            float ferme = Mathf.Lerp(-Ailes.FermeMain * pli + 0.25f * geste, ouvre, _wingFly);
+            float ferme = Mathf.Lerp((a.Voile ? 0f : -Ailes.FermeMain * pli) + 0.25f * geste, ouvre, _wingFly);
             float bout = Mathf.Lerp(0.10f * Mathf.Sin(_wingBeat - 1f) * _wingAir, flechit, _wingFly);
-            float largeMain = Mathf.Lerp(Mathf.Lerp(1f, Ailes.SerreMain, pli), serre, _wingFly);
+            float largeMain = Mathf.Lerp(a.Voile ? 1f : Mathf.Lerp(1f, Ailes.SerreMain, pli), serre, _wingFly);
             // Flexion autour de l'axe des plumes : positive, la pointe monte (l'air la pousse).
             var h = new Basis(Vector3.Up, s * bout) * new Basis(Vector3.Back, s * ferme) * Basis.FromScale(new Vector3(largeMain, 1, 1));
-            a.Main.Basis = Basis.FromScale(new Vector3(1f / large, 1, 1)) * h;
+            if (a.Voile) h = new Basis(Quaternion.Identity.Slerp(a.MainPlie, range)) * Ailes.Mele(Basis.Identity, a.DoigtsFermes, range) * h;
+            a.Main.Basis = large.Inverse() * h;
         }
         if (!_eventail) return;
         // Queue : serrée à terre, ouverte en vol, davantage quand la bête freine ou tourne.

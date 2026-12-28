@@ -125,8 +125,9 @@ Singes (chimpanzé, gorille) :
   Il faut des articulations bien placées, un bras à peu près selon x, et trois ou quatre plumes de jonction portées par le bras
   sous la main (`aigle.py`) : elles comblent l'écart quand le poignet s'ouvre. Pointes des rémiges à 0,12 m du sol au moins.
 - Une pièce `dos` ne dépasse pas 2 m d'envergure au repos : au-delà le jeu l'écarte au chargement avec un simple avertissement, et la bête apparaît sans ailes.
-- Aile de peau (roussette) : le jeu resserre l'aile pliée selon l'axe x ; un bras modelé très relevé se plie donc vers l'avant. Attacher la voile au flanc court (un coin bas se dresse dans le dos
-  quand la bête se penche) et prolonger jusqu'à la cuisse par un tablier fixé au nœud `Dos`. La pente entre `Anchor_dos` et `Anchor_queue` règle le pli et l'assiette en vol.
+- Aile de peau (roussette) : main sans aucune surface `Poil`, un doigt au bord de la voile du bras. `Ailes.Tension` tend alors cette voile entre le flanc, le bras et la main : pas de pan de jonction,
+  et le bord intérieur se modèle de l'épaule à la cuisse. Pliée, le bras pend le long du flanc et l'éventail se ferme. La pente entre `Anchor_dos` et `Anchor_queue` règle le pli et l'assiette en vol.
+- Fourrure pleine (collerette de la roussette) : une boule de la couleur du poil, puis des `fuseau` fins à six triangles semés serré. De grandes lames sur un cou sombre se lisent comme des feuilles mortes.
 - Juger une aile : `Film.tscn` avec `--action=marche`, `mange`, `vol`, `plane`, `etire`, et sur un quadrupède (`loup+dos:aigle`).
 - Nouvel oiseau : partir de `oiseau.py` (`aile`, `eventail`, `pied`, `plumage`, `oeil_rond`), comme `corbeau.py` et `vautour.py`. Racines des plumes enfouies dans l'os : sinon
   elles dépassent en dents de scie, aile pliée. Queue en toit (`tombe`) et inclinée d'environ 30° : de profil, un éventail plat blanchit et se relève en vol.

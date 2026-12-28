@@ -91,35 +91,53 @@ def corps():
 # ----------------------------------------------------------------------------- cou et collerette
 def encolure():
     v = Volume()
-    v.chain([((0, 0.085, 0.625), 0.092), ((0, 0.150, 0.690), 0.076), ((0, 0.212, 0.742), 0.056)], k=0, sx=0.96)
-    v.chain([((0, 0.170, 0.620), 0.056), ((0, 0.215, 0.690), 0.046)], k=0.04)                                   # gorge
+    v.chain([((0, 0.085, 0.630), 0.098), ((0, 0.150, 0.692), 0.088), ((0, 0.208, 0.742), 0.062)], k=0, sx=1.0)
+    v.ell((0, 0.128, 0.652), (0.112, 0.104, 0.092), k=0.02)                                                     # la boule de la collerette
+    v.chain([((0, 0.178, 0.628), 0.062), ((0, 0.222, 0.690), 0.048)], k=0.04)                                   # gorge
     return v
+
+
+def fuseau(g, p, n, d, L, W, c0, c1, haut=0.34, graine=0):
+    """Mèche fine à six triangles : racine enfouie, ventre au tiers, pointe. Assez légère pour une fourrure pleine."""
+    s = np.cross(d, n)
+    m = p + d * L * 0.42
+    A0, A1 = tuple(c0) + (0.0,), tuple(mix(c0, c1, 0.62)) + (0.36,)
+    ids = [g.vert(q, c) for q, c in ((p - n * 0.006, A0), (m + s * W / 2, A1), (m - s * W / 2, A1), (m + n * W * haut, A1), (p + d * L, tuple(c1) + (1.0,)))]
+    ton = 0.07 if graine % 2 else -0.07
+    for tri, k in (((0, 1, 3), 1 + ton), ((0, 3, 2), 1 - ton), ((0, 2, 1), 0.7), ((4, 3, 1), 1 + ton), ((4, 2, 3), 1 - ton), ((4, 1, 2), 0.7)):
+        g.fc[len(g.f)] = [tuple(min(1.0, x * k) for x in g.c[ids[t]][:3]) + (g.c[ids[t]][3],) for t in tri]
+        g.face(tuple(ids[t] for t in tri), POIL)
+
+
+def gorge(p):
+    """1 sous la gorge, 0 à la nuque."""
+    return pas(-0.05, 0.07, p.y - 0.62 * (p.z - 0.62) - 0.115)
 
 
 def cou():
     v = encolure()
-    m = fini(v, 130, 0.009, lambda p, n: mix(FEU_S, NOIR, 0.35), doux=0.7, regul=0.0, nuance=0.10)
-    # axe du cou : place t (0 au tronc, 1 à la nuque), angle a depuis la gorge
-    P = [np.array(q) for q in ((0, 0.075, 0.610), (0, 0.150, 0.685), (0, 0.232, 0.752))]
-    axe = lambda t: P[0] + (P[1] - P[0]) * min(1, 2 * t) + (P[2] - P[1]) * max(0, 2 * t - 1)
-    d = _unit(P[2] - P[0])
-    av = _unit(np.cross((1.0, 0, 0), d))
-    av = av if av[2] < 0 else -av                                                                               # vers la gorge
-    s, rng, liste = ensemble(), np.random.default_rng(5), []
-    #        place  nombre  longueur largeur clarté
-    for k, (t, n, L, W, c) in enumerate(((0.02, 20, 0.098, 0.046, 0.05), (0.17, 21, 0.104, 0.045, 0.20), (0.32, 21, 0.102, 0.043, 0.38), (0.47, 20, 0.096, 0.041, 0.52),
-                                         (0.62, 19, 0.090, 0.039, 0.68), (0.77, 18, 0.082, 0.034, 0.85), (0.92, 15, 0.072, 0.031, 1.00))):
-        for i in range(n):
-            a = 2 * math.pi * (i + 0.5 * (k % 2)) / n + rng.uniform(-0.16, 0.16)
-            hors = math.cos(a) * av + math.sin(a) * np.array((1.0, 0, 0))
-            p0 = axe(t + rng.uniform(-0.04, 0.04)) + hors * 0.08
-            bas_ = 0.5 + 0.5 * math.cos(a)                                                                      # 1 à la gorge, 0 à la nuque
-            sens = _unit(-d * (1.0 - 0.10 * bas_) + np.array((0, 0.10, -0.45)) * bas_ + rng.uniform(0.30, 0.65) * hors)
-            l = L * (1.02 - 0.12 * bas_) * rng.uniform(0.82, 1.18)
-            q = min(1.0, max(0.0, c + rng.uniform(-0.35, 0.30)))
-            f = mix(mix(FEU_S, FEU, min(1.0, 0.55 + q)), FEU_C, max(0.0, q - 0.45))
-            liste.append((p0, s.poser(p0)[0] + sens * l, W * rng.uniform(0.85, 1.15), (mix(f, FEU_S, 0.65), f)))
-    m.add(touffe(s, liste, graine=4, forme="lame", epais=0.20, enfonce=0.006, deux_tons=0.16))
+    m = fini(v, 150, 0.009, lambda p, n: mix(FEU_S, FEU, 0.42 + 0.2 * _al(p, 2)), doux=0.7, regul=0.0, nuance=0.12)
+    # une boule de fourrure : fuseaux serrés, couchés vers l'arrière et le bas, du bord de la crinière vers la tête
+    s, rng = ensemble(), np.random.default_rng(12)
+    r = Pelage(ou=lambda p, n: 1.0 if p.z > 0.575 + 0.02 * gorge(p) and p.y < 0.268 and not (p.z > 0.695 and p.y > 0.222) else 0.0, sens=lambda p: (0.25 * p.x / 0.1, -1.0 + 0.72 * gorge(p), -0.62 - 0.38 * gorge(p)),
+               long=0.074, large=0.0185, couleur=FEU, pas=(0.23, 0.84), desordre=0.16)
+    racines, _ = semer(v, r, nuage(v, 0.005), 7)
+    for i, (p, n, d, t, L, W) in enumerate(racines):
+        e = s.d(p[None])[0]
+        if e < (-0.010 if p[2] < 0.66 else -0.026):
+            continue
+        n = s.grad(p[None])[0]
+        p = p - n * e
+        a = rng.normal(0, 0.17)
+        d = _unit(d - n * np.dot(d, n))
+        d = _unit(d * math.cos(a) + np.cross(n, d) * math.sin(a) + n * rng.uniform(0.06, 0.26))
+        q = Vector(p)
+        # clair à la nuque et aux pointes du bord, roux profond sous la mâchoire et entre les couches
+        cl = 0.55 * (1 - gorge(q)) + 0.25 * pas(0.70, 0.60, q.z) + rng.uniform(-0.42, 0.34)
+        c = mix(mix(FEU_S, FEU, min(1.0, max(0.0, 0.62 + cl))), FEU_C, min(1.0, max(0.0, cl - 0.30) * 1.1))
+        c = mix(c, FEU_S, 0.45 * pas(0.028, 0.0, abs(q.y - 0.255) if q.z < 0.72 else 1.0))
+        l = L * rng.uniform(0.80, 1.28) * (1.18 - 0.25 * gorge(q))
+        fuseau(m, p, n, d, l, W * rng.uniform(0.80, 1.20), mix(c, FEU_S, 0.42), c, graine=i)
     return m
 
 
@@ -129,8 +147,8 @@ _lev = courbe([(0.20, 0.690), (0.310, 0.706), (0.335, 0.7165), (0.360, 0.7155), 
 
 def crane():
     v = Volume()
-    v.ell((0, 0.258, 0.772), (0.055, 0.068, 0.059), k=0)
-    v.chain([((0, 0.275, 0.772), 0.048), ((0, 0.335, 0.758), 0.036), ((0, 0.385, 0.742), 0.0245), ((0, 0.412, 0.738), 0.0190)], k=0.02)
+    v.ell((0, 0.260, 0.7755), (0.0565, 0.069, 0.0625), k=0)
+    v.chain([((0, 0.275, 0.772), 0.048), ((0, 0.335, 0.756), 0.0335), ((0, 0.385, 0.742), 0.0245), ((0, 0.412, 0.738), 0.0190)], k=0.02)
     v.chain([((0.030, 0.250, 0.738), 0.034), ((0.021, 0.325, 0.733), 0.026), ((0.010, 0.394, 0.730), 0.0175)], k=0.012)      # joue, babine
     v.chain([((0.022, 0.262, 0.815), 0.012), ((0.038, 0.312, 0.796), 0.012), ((0.026, 0.365, 0.772), 0.008)], k=0.010)      # arcade
     v.ell((0, 0.417, 0.743), (0.0165, 0.0125, 0.0125), k=0.004)                                                 # truffe
@@ -144,6 +162,12 @@ def crane():
 
 
 OEIL = (0.0400, 0.3280, 0.7745)
+
+
+def _court(g):
+    """Raccourcit le museau en avant de l'œil."""
+    g.v = [Vector((p[0], 0.335 + (p[1] - 0.335) * 0.84 if p[1] > 0.335 else p[1], p[2])) for p in g.v]
+    return g
 
 
 def tete():
@@ -171,15 +195,23 @@ def tete():
     m = taille(v, 120, 0.0036, face, zone, nuance=0.10, compact=0.22, doux=0.4)
     # poil court du front et des joues, puis des mèches de feu qui remontent derrière l'oreille
     liste = []
-    for x, y, z, X, Y, Z, w, c in ((0.000, 0.300, 0.826, 0.000, 0.215, 0.842, 0.030, mix(FACE, FEU, 0.55)), (0.020, 0.288, 0.826, 0.026, 0.205, 0.836, 0.028, mix(FACE, FEU, 0.45)), (0.012, 0.262, 0.830, 0.014, 0.165, 0.826, 0.034, FEU),
-                                   (0.050, 0.278, 0.768, 0.064, 0.212, 0.758, 0.022, FACE_S), (0.049, 0.285, 0.752, 0.066, 0.215, 0.732, 0.022, FACE), (0.046, 0.290, 0.737, 0.062, 0.222, 0.708, 0.022, FACE_S),
-                                   (0.040, 0.298, 0.723, 0.054, 0.236, 0.686, 0.022, FACE), (0.030, 0.305, 0.712, 0.038, 0.250, 0.670, 0.022, FACE_S), (0.055, 0.258, 0.790, 0.068, 0.196, 0.786, 0.024, FACE_S)):
+    for x, y, z, X, Y, Z, w, c in ((0.000, 0.300, 0.826, 0.000, 0.215, 0.842, 0.030, mix(FACE, FEU, 0.55)), (0.020, 0.288, 0.826, 0.026, 0.205, 0.836, 0.028, mix(FACE, FEU, 0.45)), (0.012, 0.262, 0.830, 0.014, 0.165, 0.826, 0.034, FEU)):
         for s in ((1, -1) if x else (1,)):
             liste.append(((s * x, y, z), (s * X, Y, Z), w, (mix(c, NOIR, 0.35), c)))
     m.add(touffe(v, liste, graine=9, forme="lame", epais=0.16, enfonce=0.004, deux_tons=0.12))
+    # joue : poil fin et sombre qui se perd dans la collerette
+    r = Pelage(ou=lambda p, n: 1.0 if 0.215 < p.y < 0.285 - 0.25 * max(0.0, 0.735 - p.z) and 0.690 < p.z < 0.800 and p.x > 0.012 else 0.0, sens=lambda p: (0.12, -1.0, -0.42 - 4 * max(0.0, 0.75 - p.z)),
+               long=0.044, large=0.0135, couleur=FACE, pas=(0.30, 0.86))
+    rng = np.random.default_rng(3)
+    for i, (p, n, d, t, L, W) in enumerate(semer(v, r, nuage(v, 0.004), 5)[0]):
+        c = mix(FACE_S, FACE, 0.15 + 0.75 * rng.random())
+        c = mix(c, FEU_S, 0.35 * pas(0.240, 0.215, p[1]))
+        for s in (1, -1):
+            w = np.array((s, 1.0, 1.0))
+            fuseau(m, p * w, n * w, _unit(d + n * (0.10 + 0.10 * (i % 3))) * w, L * (0.85 + 0.12 * (i % 4)), W, mix(c, NOIR, 0.30), c, graine=i)
     crocs = griffe((0.0125, 0.402, 0.724), (0.0128, 0.406, 0.7065), 0.0042, col=srgb("#c8b894"), pointe=srgb("#d8ccb0"), haut=(0, 1, 0))
     m.add(crocs.both())
-    return m
+    return _court(m)
 
 
 def bouche():
@@ -189,7 +221,7 @@ def bouche():
     zone = lambda p, n: "noir" if p.z > _lev(p.y) - 0.0035 else "menton"
     m = taille(v, 40, 0.0034, lambda p, n: mix(NOIR, srgb("#5a2622"), 0.6) if zone(p, n) == "noir" else mix(FACE_S, FACE, 0.25 + 0.3 * pas(0.35, 0.42, p.y)), zone, nuance=0.09, doux=0.3)
     m.add(griffe((0.0085, 0.396, 0.7135), (0.0098, 0.400, 0.7290), 0.0032, col=srgb("#c8b894"), pointe=srgb("#d8ccb0"), haut=(0, 1, 0)).both())
-    return m
+    return _court(m)
 
 
 def yeux():
@@ -240,7 +272,7 @@ def arriere():
 F1 = [MAIN, (0.885, 0.235, 1.010), (1.125, 0.220, 0.970), (1.345, 0.150, 0.825)]
 F2 = [MAIN, (0.830, 0.180, 0.895), (1.000, 0.145, 0.800), (1.205, 0.040, 0.625)]
 F3 = [MAIN, (0.755, 0.140, 0.815), (0.822, 0.070, 0.660), (0.880, -0.085, 0.375)]
-FLANC = [MAIN, (0.505, 0.120, 0.805), COUDE, (0.220, 0.050, 0.665), (0.140, 0.040, 0.610), (0.130, -0.010, 0.545), (0.150, -0.055, 0.480)]
+FLANC = [MAIN, (0.505, 0.120, 0.805), COUDE, (0.210, 0.045, 0.660), (0.098, -0.010, 0.560), (0.082, -0.130, 0.430), (0.090, -0.215, 0.290)]      # du doigt au flanc, puis à la cuisse
 DEVANT = [(0.085, 0.120, 0.700), (0.260, 0.155, 0.755), (0.480, 0.180, 0.855), MAIN]
 
 
@@ -338,12 +370,7 @@ def dos():
         for s in ((1, -1) if x else (1,)):
             f = mix(BRUN, FEU, c)
             liste.append(((s * x, y, z), (s * x * 1.25, y - 0.74 * L, z - 0.58 * L), 0.052, (mix(f, NOIR, 0.5), f)))
-    g = touffe(ensemble(), liste, graine=6, forme="lame", epais=0.18, enfonce=0.006, deux_tons=0.14)
-    # tablier de peau fixé au flanc : il prolonge la voile jusqu'à la cuisse sans suivre l'aile quand elle se plie
-    haut_ = (0.070, 0.030, 0.600)
-    t = toile([haut_, (0.110, -0.035, 0.520), (0.150, -0.095, 0.430)], [haut_, (0.075, -0.080, 0.470), (0.074, -0.190, 0.320)], 0.22, 0.004, 3, 3, graine=21, sombre=0.35, bords=(0, 1))
-    g.add(t, t.mirrored())
-    return g
+    return touffe(ensemble(), liste, graine=6, forme="lame", epais=0.18, enfonce=0.006, deux_tons=0.14)
 
 
 # ----------------------------------------------------------------------------- pièces
