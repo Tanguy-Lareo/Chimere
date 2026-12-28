@@ -19,7 +19,7 @@ warnings.simplefilter("ignore")
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = {9: "09-definitif-aigle-gorille-varan-bouquetin.png", 10: "10-definitif-cerf-ours-rhinoceros-sanglier.png",
-       11: "11-definitif-dragon-lion-loup-bison.png", 18: "18-bestiaire-premiers-animaux.png"}
+       11: "11-definitif-dragon-lion-loup-bison.png", 13: "13-definitif-marins.png", 18: "18-bestiaire-premiers-animaux.png"}
 HG, HD, BG, BD = (3, 3, 833, 467), (839, 3, 1669, 467), (3, 473, 833, 938), (839, 473, 1669, 938)
 
 # corps, tete : cadres dans l'artwork (px). pose : avance des pieds avG, avD, arG, arD (m), à lire sur l'image.
@@ -55,6 +55,7 @@ ANIMAUX = {
     "poney": dict(art=18, corps=(130, 473, 700, 915), tete=(400, 473, 690, 690), pose=(-0.02, -0.02, 0.10, -0.08), trois=(-50, 1, 0.090, 0.714, 1.567), tete_cam=(-50, 1, 0.690, 1.110, 0.77), regard=-5),
     "dromadaire": dict(art=18, corps=(839, 3, 1669, 467), tete=(1369, 3, 1539, 153), pose=(0.20, -0.10, 0.24, -0.14), trois=(-65, 1, 0.395, 0.978, 2.32), tete_cam=(-65, 1, 1.500, 1.763, 0.75), regard=8),
     "bison": dict(art=11, corps=BD, tete=(1370, 500, 1550, 770)),
+    "requin": dict(art=13, corps=(3, 3, 555, 467), tete=(400, 130, 555, 310), trois=(-55, 2, 0.055, 0.327, 1.60), tete_cam=(-55, 2, 0.80, 0.38, 0.612), flotte=1.9),
 }
 VUES = ["trois", "tete", "profil", "face", "dos"]
 
@@ -70,6 +71,8 @@ def rendre(nom, a, dos, blender):
     for cle, opt in (("pose", "pose"), ("trois", "trois"), ("tete_cam", "tete")):
         if a.get(cle):
             cmd.append("--%s=%s" % (opt, ",".join(str(x) for x in a[cle])))
+    if a.get("flotte"):
+        cmd.append("--flotte=%s" % a["flotte"])
     if a.get("regard"):
         cmd.append("--regard=%s" % a["regard"])
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

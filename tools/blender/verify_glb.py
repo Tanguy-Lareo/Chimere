@@ -12,8 +12,8 @@ import struct
 import sys
 
 TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos", "cornes"]
-ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "ornements"]
-DEFINITIFS = {"crocodile", "poney", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille"}     # modèles d'après les artworks 09 à 11 et 18 : fourrure en relief, budgets plus larges
+ANIMALS = ["requin", "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "ornements"]
+DEFINITIFS = {"requin", "crocodile", "poney", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille"}     # modèles d'après les artworks 09 à 11 et 18 : fourrure en relief, budgets plus larges
 BUDGET = {"corps": 500, "tete": 800, "cou": 700, "avant": 700, "arriere": 700, "queue": 600, "bouche": 450, "dos": 650}
 BUDGET_DEFINITIF = {"corps": 3000, "cou": 2800, "tete": 3400, "bouche": 800, "yeux": 400, "oreilles": 400, "avant": 1800, "arriere": 2000,
                     "queue": 2000, "dos": 1500, "cornes": 1000}
@@ -23,6 +23,9 @@ PAIRES = ("yeux", "oreilles", "cornes", "avant", "arriere")
 FACULTATIVES = {"dos"}    # pièce qu'un modèle définitif peut ne pas avoir (le relief du dos fait partie du corps)
 ABSENTES = {"aigle": {"avant", "oreilles"}}     # l'animal n'a pas cette pièce
 EMPTY_PIECES = {"chimpanze_queue", "gorille_queue"}
+# Marins : nageoires sans pied, articulées dans l'axe du membre et non dans le plan YZ ; pièces que l'animal n'a pas
+MARINS = {"requin": {"oreilles"}}
+NAGEOIRE = ["Upper", "Lower"]
 REQUIRED = {
     "corps": ["Anchor_cou", "Anchor_queue", "Anchor_dos", "Anchor_avant_L", "Anchor_arriere_L"],
     "cou": ["Anchor_tete"],
@@ -70,13 +73,16 @@ def check(path, typ, report, budgets=BUDGET):
             errs.append("nœud vide inattendu « %s »" % nm)
         if nm == "FootTip" and ("rotation" in n or "scale" in n):
             errs.append("rotation/échelle sur FootTip")
-    for req in REQUIRED.get(typ, []):
+    nageoire = typ in ("avant", "arriere") and os.path.basename(path).split("_")[0] in MARINS
+    if nageoire and ("Foot" in names or "FootTip" in names):
+        errs.append("une nageoire n'a pas de pied")
+    for req in NAGEOIRE if nageoire else REQUIRED.get(typ, []):
         if req not in names:
             errs.append("nœud manquant « %s »" % req)
         elif req.startswith("Anchor_") and names.index(req) not in roots:
             errs.append("ancre « %s » pas au premier niveau" % req)
     if typ in CHAINS and not errs:
-        ch = CHAINS[typ]
+        ch = NAGEOIRE if nageoire else CHAINS[typ]
         if names.index(ch[0]) not in roots:
             errs.append("%s n'est pas racine" % ch[0])
         if "translation" in nodes[names.index(ch[0])]:
@@ -84,7 +90,7 @@ def check(path, typ, report, budgets=BUDGET):
         for a, b in zip(ch, ch[1:]):
             if parent.get(names.index(b)) != names.index(a):
                 errs.append("« %s » n'est pas enfant de « %s »" % (b, a))
-        if typ != "queue":
+        if typ != "queue" and not nageoire:
             xs = [nodes[names.index(k)].get("translation", [0, 0, 0])[0] for k in ch[1:]]
             if any(abs(x) > 1e-5 for x in xs):
                 errs.append("articulations hors du plan YZ")
@@ -158,6 +164,11 @@ def check_all(parts_dir, animals=ANIMALS, verbose=True):
             pid = "%s_%s" % (a, t)
             path = os.path.join(parts_dir, a, pid + ".glb")
             if pid in EMPTY_PIECES:
+                if os.path.exists(path):
+                    print("[ERREUR] %s ne doit pas exister" % pid)
+                    ok = False
+                continue
+            if t in MARINS.get(a, ()):
                 if os.path.exists(path):
                     print("[ERREUR] %s ne doit pas exister" % pid)
                     ok = False
