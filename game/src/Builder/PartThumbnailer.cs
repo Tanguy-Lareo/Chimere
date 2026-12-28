@@ -9,7 +9,7 @@ namespace Chimere.BuilderUi;
 
 /// <summary>
 /// Vignettes 3D des pièces : chaque pièce est rendue une fois dans un SubViewport isolé,
-/// puis gardée en ImageTexture (le cache survit aux changements de scène).
+/// puis gardée en ImageTexture (le cache survit aux changements de scène) et sur le disque (il survit au jeu).
 /// </summary>
 public partial class PartThumbnailer : Node
 {
@@ -17,7 +17,7 @@ public partial class PartThumbnailer : Node
     static readonly Dictionary<string, ImageTexture> Cache = new();
 
     /// <summary>Une vignette demandée : une pièce, ou un animal entier si « Def » est nul.</summary>
-    record Cas(string Id, PartDef Def, string Animal, Control Ou, Action Done);
+    record Cas(string Id, PartDef Def, string Animal, Control Ou, Action Done) { public bool PasSurDisque; }
     readonly List<Cas> _queue = new();
     SubViewport _vp;
     Camera3D _cam;
@@ -71,16 +71,19 @@ public partial class PartThumbnailer : Node
     public bool EnCours => _current != null || _chantier != null || _queue.Any(c => c.Def != null);
     /// <summary>Plus long arrêt du fil du jeu pour assembler une bête (ms).</summary>
     public float Pire { get; private set; }
+    /// <summary>Vignettes relues sur le disque, et oubli de celles en mémoire (essais).</summary>
+    public int Relues { get; private set; }
+    public static void Oublie() => Cache.Clear();
     void Mesure(ulong t0) => Pire = Mathf.Max(Pire, (Time.GetTicksUsec() - t0) / 1000f);
 
     /// <summary>La prochaine vignette : une visible, sinon une pièce. Une bête entière, plus longue à assembler, attend d'être vue.</summary>
-    Cas Suivante()
+    Cas Suivante(System.Func<Cas, bool> voulu)
     {
         _queue.RemoveAll(c => !IsInstanceValid(c.Ou) || c.Ou.IsQueuedForDeletion());
-        if (_queue.Count == 0) return null;
+        var file = _queue.Where(voulu).ToList(); if (file.Count == 0) return null;
         var cadre = Fenetre?.GetGlobalRect().Grow(40);
         bool Vue(Cas c) => c.Ou.IsVisibleInTree() && (cadre == null || cadre.Value.Intersects(c.Ou.GetGlobalRect()));
-        var v = _queue.FirstOrDefault(Vue) ?? _queue.FirstOrDefault(c => c.Def != null);
+        var v = file.FirstOrDefault(Vue) ?? file.FirstOrDefault(c => c.Def != null);
         if (v != null) _queue.Remove(v);
         return v;
     }
@@ -92,18 +95,31 @@ public partial class PartThumbnailer : Node
             if (--_wait > 0) return;
             var img = _vp.GetTexture().GetImage();
             // Le vide autour de la pièce est rogné : elle remplit sa vignette, même longue et basse.
-            if (img != null && img.GetUsedRect() is { Size: { X: > 4, Y: > 4 } } plein) { img = img.GetRegion(plein.Grow(3).Intersection(new Rect2I(Vector2I.Zero, img.GetSize()))); img.GenerateMipmaps(); }
-            var tex = ImageTexture.CreateFromImage(img);
-            Cache[cur.Id] = tex;
-            if (IsInstanceValid(cur.Ou)) cur.Done(tex);
+            if (img != null && img.GetUsedRect() is { Size: { X: > 4, Y: > 4 } } plein)
+            {
+                img = img.GetRegion(plein.Grow(3).Intersection(new Rect2I(Vector2I.Zero, img.GetSize()))); Range(cur, img); img.GenerateMipmaps();
+                var tex = Cache[cur.Id] = ImageTexture.CreateFromImage(img); if (IsInstanceValid(cur.Ou)) cur.Done(tex);
+            }
             _current = null;
             foreach (var n in _holder.GetChildren()) n.QueueFree();
         }
         if (_chantier != null) { Avance(); return; }
-        while (Suivante() is { } next)
+        // Le disque d'abord, quelques millisecondes par image ; ce qui n'y est pas se dessine ensuite, un par un.
+        ulong debut = Time.GetTicksUsec();
+        while (Time.GetTicksUsec() - debut < 4000 && Suivante(c => !c.PasSurDisque) is { } lu)
+        {
+            if (!Cache.TryGetValue(lu.Id, out var image) && (image = Relit(lu)) != null) { Cache[lu.Id] = image; Relues++; }
+            if (image != null) lu.Done(image); else { lu.PasSurDisque = true; _queue.Add(lu); }
+        }
+        while (Suivante(c => c.PasSurDisque) is { } next)
         {
             if (Cache.TryGetValue(next.Id, out var cached)) { next.Done(cached); continue; }
-            if (next.Def == null) { ulong t0 = Time.GetTicksUsec(); _bete = next; _unie = false; _chantier = Creatures.CreatureAssembler.Build(CreatureBlueprint.Pure(next.Animal), false, differe: true); _tache = Task.Run(_chantier.Living.Trie); Mesure(t0); return; }
+            if (next.Def == null)
+            {
+                ulong t0 = Time.GetTicksUsec(); _bete = next; _chantier = Creatures.CreatureAssembler.Build(CreatureBlueprint.Pure(next.Animal), false, differe: true); var peau = _chantier.Living;
+                // Sans l'union des volumes, qui fige le jeu : à cette taille, aucun raccord ne se voit.
+                _tache = Task.Run(() => { peau.Trie(); peau.Soude(); }); Mesure(t0); return;
+            }
             Stage(next.Def); Photo(next);
             break;
         }
@@ -111,15 +127,14 @@ public partial class PartThumbnailer : Node
 
     void Photo(Cas c) { _current = c; _wait = 3; _vp.RenderTargetUpdateMode = SubViewport.UpdateMode.Once; }
 
-    // Une bête s'assemble comme dans le monde : les longs calculs à côté, le moteur sur le fil du jeu, une étape par image.
-    Creatures.Creature _chantier; Cas _bete; Task _tache; bool _unie;
+    // Une bête s'assemble comme dans le monde : les longs calculs à côté, le moteur sur le fil du jeu.
+    Creatures.Creature _chantier; Cas _bete; Task _tache;
 
     void Avance()
     {
         if (!_tache.IsCompleted) return;
         if (_tache.IsFaulted) { GD.PushError($"vignette de {_bete.Animal} : {_tache.Exception?.InnerException}"); _chantier.QueueFree(); _chantier = null; return; }
         ulong t0 = Time.GetTicksUsec();
-        if (!_unie) { _unie = true; _chantier.Living.Unit(); _tache = Task.Run(_chantier.Living.Soude); Mesure(t0); return; }
         var c = Creatures.CreatureAssembler.Acheve(_chantier, false); _chantier = null;
         foreach (var n in _holder.GetChildren()) { _holder.RemoveChild(n); n.QueueFree(); }
         _holder.AddChild(c); Aabb? box = null;
@@ -128,6 +143,56 @@ public partial class PartThumbnailer : Node
     }
 
     public override void _ExitTree() { try { _tache?.Wait(); } catch (System.AggregateException) { } if (_chantier != null) { _chantier.QueueFree(); _chantier = null; } }
+
+    // ------------------------------------------------------------------ cache sur le disque
+    /// <summary>Dossier des vignettes gardées d'une partie à l'autre ; nul : aucune.</summary>
+    public static string Dossier = ProjectSettings.GlobalizePath("user://vignettes");
+    static readonly Dictionary<string, string> _modeles = new();
+    static string _version;
+
+    /// <summary>
+    /// Empreinte d'une image : les modèles et les fiches qu'elle montre, le programme et le shader qui les dessinent. Dès que l'un
+    /// change, le nom du fichier change aussi et l'image se refait.
+    /// </summary>
+    static string Empreinte(Cas c)
+    {
+        _version ??= typeof(PartThumbnailer).Assembly.ManifestModule.ModuleVersionId + GD.Load<Shader>("res://shaders/peau.gdshader").Code.Md5Text() + Size;
+        string Modele(PartDef d)
+        {
+            if (d?.Model == null) return "";
+            if (_modeles.TryGetValue(d.Id, out var m)) return m;
+            // Le modèle importé, présent dans le projet comme dans le jeu exporté.
+            var conf = new ConfigFile(); string source = d.Model.ResourcePath, importe = conf.Load(source + ".import") == Error.Ok ? conf.GetValue("remap", "path", source).AsString() : source;
+            return _modeles[d.Id] = FileAccess.GetMd5(importe);
+        }
+        string t = c.Def != null ? $"{Modele(c.Def)}|{c.Def.Type}|{c.Def.Category}" : CreatureBlueprint.Pure(c.Animal) is { } bp ? bp.ToJson() + string.Join("|", bp.Parts.Values.Select(e => Modele(PartRegistry.Get(e.Id)))) : "";
+        return (_version + t).Md5Text()[..16];
+    }
+
+    static string Nom(Cas c) => c.Id.Replace(':', '-');
+
+    static ImageTexture Relit(Cas c)
+    {
+        if (Dossier == null) return null;
+        string f = System.IO.Path.Combine(Dossier, $"{Nom(c)}.{Empreinte(c)}.png"); var img = new Image();
+        try { if (!System.IO.File.Exists(f) || img.LoadPngFromBuffer(System.IO.File.ReadAllBytes(f)) != Error.Ok) return null; } catch (System.IO.IOException) { return null; }
+        img.GenerateMipmaps(); return ImageTexture.CreateFromImage(img);
+    }
+
+    /// <summary>Écrit l'image à côté du jeu et retire celles d'avant ; un disque plein ou protégé n'empêche rien.</summary>
+    static void Range(Cas c, Image img)
+    {
+        if (Dossier == null) return; string nom = Nom(c), f = System.IO.Path.Combine(Dossier, $"{nom}.{Empreinte(c)}.png"), dossier = Dossier; var octets = img.SavePngToBuffer();
+        Task.Run(() =>
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(dossier); foreach (var v in System.IO.Directory.GetFiles(dossier, nom + ".*.png")) if (v != f) System.IO.File.Delete(v);
+                string t = f + ".tmp"; System.IO.File.WriteAllBytes(t, octets); System.IO.File.Move(t, f, true);
+            }
+            catch (System.Exception x) when (x is System.IO.IOException or System.UnauthorizedAccessException) { }
+        });
+    }
 
     void Stage(PartDef def)
     {

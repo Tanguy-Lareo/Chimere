@@ -383,3 +383,24 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Petites têtes sur grosses encolures** : le bout du cou s'amincit et recule jusqu'à son ancre ; elles ne s'y noient plus.
 
 ![](captures/59-faucon.jpg)
+
+## 25. Tailles délirantes
+
+- **Molette** : la pièce choisie va de très petite à énorme (tête 40 à 300 %, pattes et corps 50 à 200 %). Un cran vaut 7 % de la taille actuelle.
+- **La marche suit** : une patte trop longue redresse la bête, puis s'ouvre, genou haut ; une patte trop courte s'étire un peu dans les bosses et soulève le ventre ; la foulée se cale sur les membres les plus courts ; une tête énorme bouge plus lentement.
+- **Poids** : une pièce gonflée pèse un peu moins que son volume, sinon une grosse tête écraserait toute bête.
+- **Contrôle** : `Banc.tscn -- --creatures=loup+avant@2,ours+pattes@0.5` juge une liste et se ferme.
+- **Limite** : à l'extrême, un genou peut encore claquer une image dans une bosse ou un virage.
+
+![](captures/66-tailles.jpg)
+
+## 26. Builder, musique, nageoires
+
+- **Premier écran** : la bête de trois quarts face, la pièce sous la souris nommée, une aide qui ne dit que l'utile, les réglages rares repliés.
+- **Robes** : « Garder celle-ci » enregistre une peinture et la repose sur une autre bête.
+- **Nageoires et pattes mêlées** : la bête se hisse sur ses nageoires. Elle court deux fois moins vite et saute deux fois moins haut.
+- **Tentacules greffés** : ils s'allongent selon la hauteur de l'épaule, sans s'épaissir. La tête de poulpe tient sur un cou étranger.
+- **Sons** : voix du coureur et du poulpe, silence du vivant au passage du Moissonneur, interface d'os et de pierre, musique rare en fragments ([écouter](sons-apercu.ogg)).
+
+![](captures/67-bete-affalee.jpg)
+![](captures/68-builder-premier-ecran.jpg)

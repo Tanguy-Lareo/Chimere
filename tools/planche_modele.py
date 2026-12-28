@@ -24,7 +24,7 @@ HG, HD, BG, BD = (3, 3, 833, 467), (839, 3, 1669, 467), (3, 473, 833, 938), (839
 
 # corps, tete : cadres dans l'artwork (px). pose : avance des pieds avG, avD, arG, arD (m), à lire sur l'image.
 # flotte : marin en pleine eau, vues de contrôle élargies d'autant. nageoires : rotation (degrés) des pièces « avant ».
-# vol : en plein vol, battement figé à cette phase (radians ; 1,6 = ailes hautes, 2,6 = début de l'abattée). Seulement pour « trois » et « tete ».
+# vol : en plein vol, (phase, tangage, roulis) : battement figé à cette phase (radians ; 1,6 = ailes hautes, 2,6 = début de l'abattée). Seulement pour « trois » et « tete ».
 # regard : tête tournée (degrés, + = vers la gauche de l'animal).
 # trois, tete_cam : azimut (0 = de face, -90 = côté droit), élévation, y avant et z haut du point visé, hauteur cadrée (m).
 # Sans caméra réglée, la vue est cadrée d'après la hauteur de la créature : à régler avant de juger la silhouette.
@@ -62,7 +62,7 @@ ANIMAUX = {
     "tortue": dict(art=13, corps=(1119, 3, 1669, 467), tete=(1490, 100, 1669, 230), trois=(-55, 2, 0.115, 0.185, 1.32), tete_cam=(-55, 2, 0.735, 0.365, 0.361), flotte=1.5),
     "poulpe": dict(art=13, corps=(560, 473, 1115, 937), tete=(700, 495, 930, 685), trois=(-48, 12, -0.060, 0.600, 1.50), tete_cam=(-48, 12, -0.10, 0.955, 0.60), flotte=2.3),
     "corbeau": dict(art=12, corps=(3, 3, 556, 467), tete=(370, 20, 550, 180), trois=(-50, 3, -0.055, 0.262, 0.80), tete_cam=(-50, 3, 0.215, 0.503, 0.276)),
-    "faucon": dict(art=12, corps=(1116, 3, 1669, 467), tete=(1440, 195, 1580, 315), vol=2.6, trois=(-46, -14, -0.04, 0.33, 0.86), tete_cam=(-46, -8, 0.205, 0.34, 0.20)),
+    "faucon": dict(art=12, corps=(1116, 3, 1669, 467), tete=(1440, 195, 1580, 315), vol=(2.3, -4, -20), trois=(-46, -10, 0.02, 0.36, 0.84), tete_cam=(-46, -6, 0.290, 0.332, 0.23)),
     "effraie": dict(art=12, corps=(562, 3, 1111, 467), tete=(840, 20, 1010, 170), trois=(-50, 3, -0.022, 0.278, 0.761), tete_cam=(-50, 3, 0.115, 0.503, 0.246), regard=-12),
     "vautour": dict(art=12, corps=(3, 473, 556, 938), tete=(300, 480, 490, 650), trois=(-50, 3, -0.066, 0.360, 1.012), tete_cam=(-50, 3, 0.185, 0.663, 0.37)),
     "requin": dict(art=13, corps=(3, 3, 555, 467), tete=(400, 130, 555, 310), trois=(-55, 2, 0.055, 0.327, 1.60), tete_cam=(-55, 2, 0.80, 0.38, 0.612), flotte=1.9),
@@ -89,7 +89,7 @@ def rendre(nom, a, dos, blender):
     if a.get("flotte"):
         cmd.append("--flotte=%s" % a["flotte"])
     if a.get("vol") is not None:
-        cmd.append("--vol=%s" % a["vol"])
+        cmd.append("--vol=%s" % ",".join(str(x) for x in a["vol"]))
     if a.get("plie"):
         cmd.append("--plie")
     if a.get("regard"):
