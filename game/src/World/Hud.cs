@@ -6,7 +6,7 @@ namespace Chimere.World;
 /// <summary>Interface du monde : vignette, nom de zone, rappel des commandes, invite, pause, écran de mort.</summary>
 public partial class Hud : CanvasLayer
 {
-    public event Action Reprendre, RetourBuilder, Quitter, Reapparaitre, AutreMonde;
+    public event Action Reprendre, RetourBuilder, Quitter, Titre, Reapparaitre, AutreMonde;
 
     static readonly Color Ivoire = new(0.96f, 0.94f, 0.88f);
 
@@ -14,7 +14,7 @@ public partial class Hud : CanvasLayer
     /// <summary>Assombrissement des bords : net au marais, à peine sensible sous un ciel clair.</summary>
     public void Vignette(float force) => _vignette.SetShaderParameter("force", force);
 
-    Label _sousZone, _nomLieu, _recit, _rangLieu, _compteur; ColorRect _filet; VBoxContainer _panneau; float _tLieu = 99; string _monde; Button _btnMonde; Control _son;
+    Label _sousZone, _nomLieu, _recit, _rangLieu, _compteur; ColorRect _filet; VBoxContainer _panneau; float _tLieu = 99; string _monde; Button _btnMonde, _btnAtelier; bool _partie; Control _son;
     Label _zone, _aide, _invite, _titre, _soustitre;
     ColorRect _voile, _noir;
     VBoxContainer _menu;
@@ -89,7 +89,7 @@ public partial class Hud : CanvasLayer
         _racine.AddChild(_invite);
 
         _aide = Texte(15, 1, new Color(0.94f, 0.93f, 0.88f, 0.95f));
-        _aide.Text = "ZQSD  se déplacer     Maj  sprint     Espace  saut     E  manger, boire     Clic gauche  attaquer     X  menacer     Molette  distance     Échap  pause";
+        _aide.Text = Core.Clavier.Deplacement + "  se déplacer     Maj  sprint     Espace  saut     E  manger, boire     Clic gauche  attaquer     X  menacer     Molette  distance     Échap  pause";
         _aide.HorizontalAlignment = HorizontalAlignment.Center;
         _aide.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
         _aide.OffsetTop = -44; _aide.OffsetBottom = -18;
@@ -115,9 +115,9 @@ public partial class Hud : CanvasLayer
         _menu.AddChild(_titre); _menu.AddChild(_soustitre);
         _menu.AddChild(new Control { CustomMinimumSize = new Vector2(0, 22) });
         _btnPrincipal = Bouton("Reprendre", () => { if (_mort) Reapparaitre?.Invoke(); else Reprendre?.Invoke(); });
-        Bouton("Retour au builder", () => RetourBuilder?.Invoke());
+        _btnAtelier = Bouton("Retour à l’atelier", () => RetourBuilder?.Invoke());
         _btnMonde = Bouton("Autre planète", () => AutreMonde?.Invoke()); _btnMonde.Visible = false;
-        Bouton("Quitter", () => Quitter?.Invoke());
+        Bouton("Écran titre", () => Titre?.Invoke()); Bouton("Quitter le jeu", () => Quitter?.Invoke());
         _menu.AddChild(_son = new Son.ReglagesSon());
 
         _noir = new ColorRect { Color = new Color(0.01f, 0.012f, 0.015f), MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -196,10 +196,13 @@ public partial class Hud : CanvasLayer
     public void LeveNoir() => _tNoir = 0.999f;
     public void NoirImmediat(bool noir) { _tNoir = noir ? 1f : 0f; _noir.Color = _noir.Color with { A = _tNoir }; }
 
+    /// <summary>Une lignée est en jeu : pas de détour par l'atelier libre, qui l'abandonnerait, et la pause dit que tout est gardé.</summary>
+    public void EnPartie() { _partie = true; _btnAtelier.Visible = false; }
+
     public void MontrePause(bool oui)
     {
         _mort = false; _son.Visible = true;
-        _titre.Text = "PAUSE"; _soustitre.Text = _monde == null ? "L’île attend." : $"{_monde} attend."; _btnPrincipal.Text = "Reprendre";
+        _titre.Text = "PAUSE"; _soustitre.Text = _monde == null ? "L’île attend." : _partie ? $"{_monde} attend. Ta partie est gardée." : $"{_monde} attend."; _btnPrincipal.Text = "Reprendre";
         _voile.Visible = oui;
         if (oui) _btnPrincipal.GrabFocus();
     }

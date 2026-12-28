@@ -48,7 +48,7 @@ public partial class InterfaceCellule : CanvasLayer
         _titre = Hud.Texte(38, 12, Ivoire); _sous = Hud.Texte(19, 1, new Color(0.88f, 0.86f, 0.80f));
         foreach (var (l, y) in new[] { (_titre, 116f), (_sous, 172f) }) { l.HorizontalAlignment = HorizontalAlignment.Center; l.SetAnchorsPreset(Control.LayoutPreset.TopWide); l.OffsetTop = y; l.Modulate = Colors.Transparent; _jeu.AddChild(l); }
         _alerte = Hud.Texte(20, 1, Ivoire); _aide = Hud.Texte(15, 1, new Color(0.94f, 0.93f, 0.88f, 0.95f));
-        _aide.Text = "Souris ou ZQSD  nager     Clic ou Espace  élan     Clic droit ou E  toxine     O  organites     Échap  pause";
+        _aide.Text = $"Souris ou {Core.Clavier.Deplacement}  nager     Clic ou Espace  élan     Clic droit ou E  toxine     O  organites     Échap  pause";
         foreach (var (l, y) in new[] { (_alerte, -130f), (_aide, -44f) }) { l.HorizontalAlignment = HorizontalAlignment.Center; l.SetAnchorsPreset(Control.LayoutPreset.BottomWide); l.OffsetTop = y; l.OffsetBottom = y + 26; _jeu.AddChild(l); }
         _noir = Plein(new ColorRect { Color = new Color(0.01f, 0.02f, 0.022f), MouseFilter = Control.MouseFilterEnum.Ignore }); AddChild(_noir);
     }
@@ -79,7 +79,7 @@ public partial class InterfaceCellule : CanvasLayer
             var (l, p, t) = _mots[i]; t += dt; if (t > 2.2f) { l.QueueFree(); _mots.RemoveAt(i); continue; }
             _mots[i] = (l, p, t); var q = VersEcran(p + new Vector2(0, t * 1.1f)); l.Position = new Vector2(Mathf.Clamp(q.X - l.Size.X / 2, 12, _racine.Size.X - l.Size.X - 12), q.Y - 30); l.Modulate = new Color(1, 1, 1, Mathf.Min(1, (2.2f - t) * 1.4f));
         }
-        _alerte.Text = e.Vivant && e.Betes.Any(b => b.Hote == j) ? "Quelque chose te boit. Élance-toi, encore et encore." : e.Vivant && j.Vie < j.VieMax * 0.3f ? "Ta membrane cède." : e.Vivant && e.Adn >= 12 && e.Temps < 240 && _m.Eco.Plan.Poses.Count < 3 ? "Assez d’ADN pour un organite : touche O." : "";
+        _alerte.Text = e.Vivant && e.Betes.Any(b => b.Hote == j) ? "Quelque chose te boit. Élance-toi, encore et encore." : e.Vivant && j.Vie < j.VieMax * 0.3f ? "Ta membrane cède." : e.Vivant && e.Adn >= 12 && e.Temps < 240 && _m.Eco.Plan.Poses.Count < 3 ? "Assez d’ADN pour un organite : touche O." : e.Vivant && e.Palier == 0 && e.Croissance < 0.06f ? e.Plan.Regime switch { Regime.Chair => "Ce qui est plus petit que toi se mange. Va dessus, la bouche en avant.", Regime.Deux => "Algues, lambeaux, plus petits que toi : tout se mange. Va dessus, la bouche en avant.", _ => "Les algues sont ton repas. Nage dessus, la bouche en avant." } : "";
         _aide.Modulate = new Color(1, 1, 1, Mathf.Lerp(0.35f, 1f, Bruit.Lisse(26f, 18f, e.Temps))); _calque.QueueRedraw();
     }
 

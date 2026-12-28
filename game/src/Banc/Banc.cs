@@ -182,7 +182,7 @@ public partial class Banc : Node3D
         var h = new HBoxContainer();
         h.AddThemeConstantOverride("separation", 8);
         var encore = Ui.Bouton_("Recommencer"); encore.Pressed += () => GetTree().ReloadCurrentScene();
-        var retour = Ui.Bouton_("Retour au builder"); retour.Pressed += Retour;
+        var retour = Ui.Bouton_("Retour à l’atelier"); retour.Pressed += Retour;
         h.AddChild(encore); h.AddChild(retour);
         v.AddChild(h);
         _bilan.Visible = true;

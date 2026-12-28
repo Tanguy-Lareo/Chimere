@@ -22,6 +22,8 @@ public partial class Sauvage
     public Espece E; public Nid Nid; public Creature C; public AnimatableBody3D Corps;
     public Vector3 Pos, But; public float Cap, Vitesse, Vie, Faim, Souffle = 1f, Rayon;
     public Etat Etat; public float T, Age, TCoup, TDevie, Devie, TRayon, TBlesse = 99f, Pense; public Vector3 Recul;
+    /// <summary>Temps depuis le dernier coup du joueur : une bête qu'il a entamée reste sa victoire, même si une alliée l'achève.</summary>
+    public float TJoueur = 99f;
     /// <summary>Ce qu'elle chasse ou fuit : une autre bête, une petite proie, ou le joueur.</summary>
     public Sauvage Bete; public Animal Proie; public bool Joueur;
     public int Viande; public float Couche; public int Sens = 1;
@@ -424,7 +426,7 @@ public partial class Sauvages : Node3D
         SuitNids(dt); if (!Actives) return;
         foreach (var s in Betes.ToArray())
         {
-            s.Age += dt; s.TBlesse += dt; s.T -= dt; s.TCoup -= dt; s.TPose -= dt; s.Pense -= dt;
+            s.Age += dt; s.TBlesse += dt; s.TJoueur += dt; s.T -= dt; s.TCoup -= dt; s.TPose -= dt; s.Pense -= dt;
             if (!s.Vivante) { Git(s, dt); continue; }
             if (s.Pris) continue;
             s.Faim = Mathf.Min(1f, s.Faim + dt / 150f); if (s.TBlesse > 12f) s.Vie = Mathf.Min(s.E.Vie, s.Vie + s.E.Vie * 0.012f * dt);
@@ -579,7 +581,7 @@ public partial class Sauvages : Node3D
     {
         if (!s.Vivante) return;
         s.Vie -= degats; s.TBlesse = 0; if (s.EnVol) s.TPose = 1.4f; var de = par?.Pos ?? _j.GlobalPosition; var sens = s.Pos - de; sens.Y = 0; sens = sens.LengthSquared() > 1e-4f ? sens.Normalized() : Vector3.Back; s.Recul = sens * Mathf.Clamp(260f / Mathf.Max(60f, s.E.Poids), 0.6f, 2.6f);
-        if (par == null) { _cibleJoueur = s; Liens[s.E.Id] = Mathf.Max(-1f, Lien(s.E) - (s.Allie ? 1f : 0.35f)); s.Allie = false; }
+        if (par == null) { _cibleJoueur = s; s.TJoueur = 0; Liens[s.E.Id] = Mathf.Max(-1f, Lien(s.E) - (s.Allie ? 1f : 0.35f)); s.Allie = false; }
         if (s.Vie <= 0) { Meurt(s, par); return; }
         // Touchée : les craintives détalent, les autres rendent les coups, et le groupe s'en mêle.
         bool lache = s.E.Humeur == Humeur.Craintive || s.Vie < s.E.Vie * 0.25f;
@@ -592,7 +594,7 @@ public partial class Sauvages : Node3D
         s.Vie = 0; s.Vivante = false; s.Etat = Etat.Mort; s.Age = 0; s.Sens = R(0, 1) < 0.5f ? 1 : -1; s.C.Walker.Animated = false; s.Nid.Morts++; s.Nid.Repeuple = 150f;
         if (_cibleJoueur == s) _cibleJoueur = null;
         foreach (var o in Betes) if (o.Bete == s && o.Vivante) { if (o.E.Chasse && !o.Allie) { o.Joueur = false; Passe(o, Etat.Mange, 25f); } else Oublie(o); }
-        Tuee?.Invoke(s, par == null);
+        Tuee?.Invoke(s, par == null || s.TJoueur < 20f);
     }
 
     // ---------- Liens ----------

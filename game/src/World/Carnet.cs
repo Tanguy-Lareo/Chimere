@@ -32,6 +32,7 @@ public class Carnet
     {
         get
         {
+            if (Core.Session.DossierEssai is { } e) return Path.Combine(e, "planetes");
             foreach (var a in OS.GetCmdlineUserArgs()) if (a.StartsWith("--carnets=")) return a[10..];
             return ProjectSettings.GlobalizePath("user://planetes");
         }

@@ -86,6 +86,32 @@ public class EssaisCellule
         if (causes.Count > 0) GD.Print("[essai]        morts : " + string.Join(", ", causes.GroupBy(c => c).Select(g => $"{g.Key} ×{g.Count()}")));
     }
 
+    /// <summary>
+    /// Mesure de la difficulté (« --mesure ») : des joueurs imités, novices puis habitués, jouent chacun une partie entière.
+    /// Une ligne par niveau et par régime ; le détail par palier dit où l'on meurt.
+    /// </summary>
+    async Task Mesure()
+    {
+        int n = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--graines=")) is { } g ? int.Parse(g[10..]) : 6;
+        foreach (bool novice in new[] { true, false }) foreach (var regime in new[] { Regime.Algues, Regime.Chair, Regime.Deux })
+        {
+            var durees = new List<float>(); var morts = new List<int>(); var parPalier = new float[5]; var mortsPalier = new int[5]; var causes = new List<string>(); float alerte = 0, total = 0; int abandons = 0; var premiere = new List<float>();
+            for (int k = 1; k <= n; k++)
+            {
+                var e = new Ecosysteme(100 + k, null); e.Commence(PhaseCellule.PlanDe(regime)); var h = new Humain(e, regime, novice, k); bool fini = false; e.Termine += () => fini = true; float mort1 = -1;
+                e.JoueurMort += c => { causes.Add(c); mortsPalier[e.Palier]++; if (mort1 < 0) mort1 = e.Temps; }; int pas = 0;
+                while (!fini && e.Temps < 2400)
+                {
+                    if (!e.Vivant) { Passe(e, 1); e.Renait(); } h.Vit(Dt); e.Consigne = e.Vivant ? PhaseCellule.Vers(e.Joueur, h.Curseur) : Vector2.Zero; e.VeutElan = h.Elan; e.VeutToxine = h.Toxine; e.Avance(Dt); parPalier[e.Palier] += Dt; total += Dt; if (e.Vivant && e.Joueur.Vie < e.Joueur.VieMax * 0.4f) alerte += Dt;
+                    if (++pas % 300 == 0 && h.Envie() is { } p) { e.Adn -= Organites.Fiche(p.O).Cout; e.Plan.Poses.Add(p); h.Achete(p); e.Refait(); }
+                    if (pas % 3000 == 0) await _m.ToSignal(_m.GetTree(), SceneTree.SignalName.ProcessFrame);
+                }
+                if (!fini) abandons++; durees.Add(e.Temps / 60); morts.Add(e.Morts); if (mort1 >= 0) premiere.Add(mort1);
+            }
+            GD.Print($"[mesure] {(novice ? "novice " : "habitué")} {regime,-6} : {durees.Average():0.0} min ({durees.Min():0.0} à {durees.Max():0.0}), {morts.Average():0.0} morts ({string.Join(" ", morts)}), en danger {100 * alerte / total:0} %, première mort {(premiere.Count > 0 ? premiere.Average() : 0):0} s, paliers {string.Join(" / ", parPalier.Select(x => $"{x / n:0}"))} s, morts par palier {string.Join(" / ", mortsPalier)}, abandons {abandons} ; {string.Join(", ", causes.GroupBy(c => c).Select(g => $"{g.Key} ×{g.Count()}"))}");
+        }
+    }
+
     /// <summary>La même chose avec les nœuds visibles créés : aucune erreur de script ni de matière.</summary>
     async Task Scene()
     {
@@ -118,13 +144,14 @@ public class EssaisCellule
         await Clic(Milieu(ui.Bouton(Organite.Cils))); var a = ui.Vise(1.5f); var b2 = ui.Vise(2.3f); await Bouge(a); _m.GetViewport().PushInput(new InputEventMouseButton { Position = a, GlobalPosition = a, ButtonIndex = MouseButton.Left, Pressed = true }, true); await Bouge(b2); _m.GetViewport().PushInput(new InputEventMouseButton { Position = b2, GlobalPosition = b2, ButtonIndex = MouseButton.Left, Pressed = false }, true); await Attends(1);
         float ang = e.Plan.Poses.LastOrDefault(p => p.O == Organite.Cils).Angle; await Clic(ui.Vise(ang), MouseButton.Right); Controle("glisser déplace, clic droit retire et rembourse", Mathf.Abs(ang - 2.3f) < 0.06f && e.Plan.Nombre(Organite.Cils) == 0 && Mathf.IsEqualApprox(e.Adn, 50), $"angle {ang:0.00}");
         await Touche(Key.O); bool reprise = !ui.Ecran; await Touche(Key.Escape); bool pause = ui.Ecran; await Touche(Key.Escape); Controle("O referme, Échap met en pause puis reprend", reprise && pause && !ui.Ecran);
-        e.Joueur.Vie = -5; await Attends(70); bool mort = ui.Ecran && !e.Vivant; await Clic(Milieu(ui.PremierBouton())); await Attends(2); Controle("mort puis renaissance par le bouton", mort && e.Vivant && !ui.Ecran);
+        e.Joueur.Vie = -5; for (int i = 0; i < 1500 && !ui.Ecran; i++) await Attends(1); bool mort = ui.Ecran && !e.Vivant; await Clic(Milieu(ui.PremierBouton())); await Attends(2); Controle("mort puis renaissance par le bouton", mort && e.Vivant && !ui.Ecran);
         e.Palier = 4; e.Croissance = 1.1f; await Attends(6); bool fin = ui.Ecran && e.Fini; await Clic(Milieu(ui.PremierBouton())); await Attends(2); Controle("fin de phase et choix du milieu", fin && Heritage.Lit()?.Milieu == "eau");
     }
 
     public async Task Lance()
     {
         await _m.ToSignal(_m.GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (OS.GetCmdlineUserArgs().Contains("--mesure")) { await Mesure(); _m.GetTree().Quit(); return; }
         try
         {
             Regles(); Organes(); Echelle(); await Scene(); await Gestes(); _m.Fige = true; int n = OS.GetCmdlineUserArgs().Contains("--long") ? 4 : 1;

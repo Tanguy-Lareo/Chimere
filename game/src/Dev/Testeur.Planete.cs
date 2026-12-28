@@ -1,0 +1,268 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Chimere.Core;
+using Chimere.World;
+
+namespace Chimere.Dev;
+
+/// <summary>La vie sur la planète : manger, boire, se battre, menacer, s'allier, découvrir, évoluer au nid, mourir, renaître, quitter, reprendre.</summary>
+public partial class Testeur
+{
+    Monde M => GetTree().CurrentScene as Monde;
+    static float Plat(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
+    Vector3 Moi => M.Joueur.GlobalPosition;
+    /// <summary>Chemin fait depuis un point de la planète (la scène se recentre sans cesse sous la bête).</summary>
+    float Depuis(Vector3 dir) => M.Globe.Ici(Moi).AngleTo(dir) * M.Globe.P.Rayon;
+    Vector3 Ici => M.Globe.Ici(Moi);
+    bool Mort => M?.Survie?.Mort == true;
+
+    async Task Arrive()
+    {
+        Exige("la planète s'ouvre", await AttendVrai(() => M?.Survie != null && M.Cam != null && M.Aventure != null, 180)); await Temps(2.5f);
+    }
+
+    // ---------------------------------------------------------------- se déplacer
+
+    /// <summary>Tourne le regard vers un point, à la souris ; rend l'écart restant (radians).</summary>
+    float Oriente(Vector3 but, float vif = 0.22f, float? tangage = null)
+    {
+        var d = but - Moi; var c = M.Cam; float a = Mathf.AngleDifference(c.Lacet, Mathf.Atan2(-d.X, -d.Z)), h = Mathf.Clamp(tangage ?? 0.16f, -0.9f, 1f) - c.Tangage;
+        if (Mathf.Abs(a) > 0.01f || Mathf.Abs(h) > 0.02f) Tourne(new Vector2(-a * vif / 0.0026f, h * vif / 0.0022f)); return Mathf.Abs(a);
+    }
+
+    /// <summary>
+    /// Va vers un but qui peut bouger. Nage, plonge ou vole selon la bête. Vrai s'il est atteint ; faux si le temps manque, si
+    /// la bête meurt, ou si « fini » le dit avant.
+    /// </summary>
+    async Task<bool> Va(Func<Vector3?> but, float arret, float max, bool vite = false, Func<bool> fini = null, bool defend = true)
+    {
+        var j = M.Joueur; var temoin = Ici; int cale = 0; bool ok = false; float tSaut = 0; int menaces = 0;
+        for (int k = 0; k < max * Ips; k++)
+        {
+            if (Mort || M == null) break; if (fini?.Invoke() == true) break; if (but() is not { } p) break; float d = Plat(p, Moi), dh = p.Y - Moi.Y; bool sousEau = j.Aquatique && j.Nage;
+            if (d < arret && (!sousEau || Mathf.Abs(dh) < Mathf.Max(1.5f, arret))) { ok = true; break; }
+            float ecart = Oriente(p, 0.22f, sousEau ? Mathf.Atan2(-dh, Mathf.Max(d, 1f)) + 0.14f : 0.18f); Place(Key.W, ecart < 1.2f || k > 20 && d > 6);
+            Place(Key.Shift, vite && M.Survie.Endurance > 25);
+            if (sousEau) { Place(Key.Ctrl, dh < -1.2f); Place(Key.Space, dh > 1.2f); }
+            else if (_vol && d > 25) { Place(Key.Ctrl, false); if (!j.EnVol) { if (_i % 12 == 0) Place(Key.Space, true); if (_i % 12 == 4) Place(Key.Space, false); } else Place(Key.Space, j.Altitude < 14 && M.Survie.Endurance > 15); }
+            else if (_vol && j.EnVol) { Place(Key.Space, false); Place(Key.Ctrl, j.Altitude > 6 && d < 12); }
+            // Bloquée : un saut, puis un détour.
+            if (k % 45 == 44) { if (Depuis(temoin) < 1.2f && !j.EnVol) { cale++; if (!sousEau) { Place(Key.Space, true); await Images(4); Place(Key.Space, false); } if (cale % 3 == 0) await Detour(cale); } temoin = Ici; }
+            if (defend && M.Sauvages != null && _i % 10 == 0) await SeDefend(() => menaces++); tSaut += 1 / Ips; await Images(1);
+        }
+        foreach (var t in new[] { Key.W, Key.Shift, Key.Space, Key.Ctrl }) Place(t, false); return ok;
+    }
+    bool _vol;
+
+    async Task Detour(int cale) { var cote = cale % 2 == 0 ? Key.A : Key.D; Place(Key.W, false); Place(Key.S, true); Place(cote, true); await Temps(0.9f); Place(Key.S, false); Place(Key.W, true); await Temps(1.1f); Place(cote, false); }
+
+    /// <summary>Réflexe : une bête attaque, on la menace, puis on mord si elle insiste.</summary>
+    async Task SeDefend(Action compte)
+    {
+        var a = M.Sauvages.Betes.Where(s => s.Vivante && s.Joueur && s.Etat is Etat.Attaque && s.Pos.DistanceTo(Moi) < 7).OrderBy(s => s.Pos.DistanceTo(Moi)).FirstOrDefault(); if (a == null) return; Repere("première attaque subie");
+        if (Seconde - _tMenace > 6 && M.Survie.Endurance > 20) { _tMenace = Seconde; compte(); await Tape(Key.X); return; }
+        if (a.Pos.DistanceTo(Moi) - a.Rayon < 2.5f) { Oriente(a.Pos, 0.6f); await Clic(); }
+    }
+    float _tMenace = -99;
+
+    // ---------------------------------------------------------------- besoins
+
+    bool Mangeable(string aliment) => M.Joueur.Bete.Stats.Diet.Contains(aliment);
+    static string Regime(IEnumerable<string> d) => string.Join(", ", d);
+
+    /// <summary>Trouve à manger comme le ferait un joueur : fruit ou plante d'abord, sinon petite proie, sinon l'herbe.</summary>
+    async Task<bool> Mange(float max = 150)
+    {
+        float t0 = Seconde; int repas = M.Aventure.L.F.Repas;
+        while (Seconde - t0 < max && !Mort)
+        {
+            float allonge = 0.6f + M.Joueur.Longueur * 0.5f; var m = M;
+            var fixe = m.Sol.Ressources.Where(r => r.Present && Mangeable(r.Aliment) && r.Position.Y - Moi.Y < m.Joueur.Portee && !_boudes.Contains(r)).OrderBy(r => Plat(r.Position, Moi)).FirstOrDefault();
+            var bete = m.Faune.Betes.Where(a => a.Absent <= 0 && Mangeable(a.Aliment)).OrderBy(a => Plat(a.Pos, Moi)).FirstOrDefault(); var carcasse = Mangeable("proie") ? m.Sauvages.Betes.Where(s => !s.Vivante && s.Viande > 0).OrderBy(s => Plat(s.Pos, Moi)).FirstOrDefault() : null;
+            float df = fixe == null ? 1e9f : Plat(fixe.Position, Moi), db = bete == null ? 1e9f : Plat(bete.Pos, Moi) * 1.3f, dc = carcasse == null ? 1e9f : Plat(carcasse.Pos, Moi) * 0.8f;
+            if (Mathf.Min(df, Mathf.Min(db, dc)) > 400)
+            {
+                if (!Mangeable("herbe")) { Dit("rien à manger en vue, je marche"); await Va(() => Moi + M.Joueur.Avant * 30, 1, 8, true); continue; }
+                if (!M.Survie.Invite.Contains("brouter")) { await Va(() => Moi + M.Joueur.Avant * 30, 1, 4, false, () => M.Survie.Invite.Contains("brouter")); if (M.Survie.Faim > M.Survie.FaimMax * 0.9f) return true; }
+                float f0 = M.Survie.Faim; Lettre(Key.E, true); await Temps(4); Lettre(Key.E, false); if (M.Survie.Faim > f0) return true; continue;
+            }
+            if (dc <= df && dc <= db) { if (!await Va(() => carcasse.Viande > 0 ? carcasse.Pos : null, allonge + carcasse.Rayon * 0.7f, 40, true)) continue; Lettre(Key.E, true); await Attend(() => M.Aventure.L.F.Repas > repas || Mort, 5); Lettre(Key.E, false); }
+            else if (df <= db)
+            {
+                if (!await Va(() => fixe.Present ? fixe.Position : null, allonge, 60, df > 30)) { _boudes.Add(fixe); continue; }
+                Lettre(Key.E, true); if (!await Attend(() => M.Aventure.L.F.Repas > repas || Mort, 4)) _boudes.Add(fixe); Lettre(Key.E, false);
+            }
+            else
+            {
+                // Chasser : approcher, courir, mordre à portée d'élan, puis manger.
+                await Va(() => bete.Absent <= 0 ? bete.Pos : null, M.Survie.Elan * 0.85f, 14, true, () => bete.Carcasse > 0); if (bete.Absent <= 0 && bete.Carcasse <= 0) { Oriente(bete.Pos, 0.8f); await Clic(); await Temps(0.8f); }
+                if (bete.Carcasse > 0) { await Va(() => bete.Pos, allonge, 8); Lettre(Key.E, true); await Attend(() => M.Aventure.L.F.Repas > repas || Mort, 4); Lettre(Key.E, false); }
+            }
+            if (M.Aventure.L.F.Repas > repas) { Repere("premier repas sur la planète"); return true; }
+        }
+        return false;
+    }
+    readonly HashSet<PointRessource> _boudes = new();
+
+    /// <summary>Un point d'eau douce alentour, cherché en cercles comme on balaie l'horizon.</summary>
+    Vector3? Eau(bool profonde = false, float max = 260)
+    {
+        for (float r = 3; r < max; r += r < 40 ? 3 : 9) for (int k = 0; k < 24; k++)
+        {
+            float a = Mathf.Tau * k / 24 + r; var p = Moi + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * r; float h = M.Sol.HeightAt(p.X, p.Z), e = M.Sol.Eau(p.X, p.Z);
+            if (profonde ? h < e - 3.2f : M.Sol.EauDouce(p.X, p.Z)) return new Vector3(p.X, e, p.Z);
+        }
+        return null;
+    }
+
+    async Task<bool> Boit()
+    {
+        if (M.Joueur.Aquatique) return true; if (Eau() is not { } p0) { Dit("pas d'eau douce à 260 m"); return false; }
+        var dir = M.Globe.VersPlanete(p0); await Va(() => M.Globe.VersScene(dir), 0.5f, 90, true, () => M.Survie.Invite.Contains("boire")); await Temps(0.6f);
+        float s0 = M.Survie.Soif; Lettre(Key.E, true); await Attend(() => M.Survie.Soif > Mathf.Min(s0 + 15, M.Survie.SoifMax * 0.98f) || Mort, 8); Lettre(Key.E, false); return M.Survie.Soif > s0;
+    }
+
+    // ---------------------------------------------------------------- rencontres
+
+    /// <summary>Marche jusqu'à voir des bêtes, vers les nids les plus proches.</summary>
+    async Task<Sauvage> Cherche(Func<Sauvage, bool> f, float max)
+    {
+        float t0 = Seconde; var vus = new HashSet<Nid>();
+        while (Seconde - t0 < max && !Mort)
+        {
+            var s = M.Sauvages.Betes.Where(x => x.Libre && x.Nid != M.Aventure.Foyer && f(x)).OrderBy(x => Plat(x.Pos, Moi)).FirstOrDefault(); if (s != null) return s;
+            var n = M.Sauvages.Nids.Where(x => x != M.Aventure.Foyer && !vus.Contains(x) && f(new Sauvage { E = x.E }) && Atteignable(x.Dir)).OrderBy(x => Plat(M.Sauvages.Place(x), Moi)).FirstOrDefault(); if (n == null) return null; vus.Add(n);
+            await Va(() => M.Sauvages.Place(n), 12, Mathf.Min(60, max), true, () => M.Sauvages.Betes.Any(x => x.Libre && x.Nid != M.Aventure.Foyer && f(x))); if (M.Survie.Endurance < 30) await Temps(4);
+        }
+        return null;
+    }
+
+    /// <summary>Le chemin à vol d'oiseau reste-t-il dans l'élément de la bête ?</summary>
+    bool Atteignable(Vector3 dir)
+    {
+        if (_vol) return true; var de = M.Globe.Ici(Moi); bool eau = M.Joueur.Aquatique; for (int i = 1; i <= 24; i++) { var d = de.Slerp(dir, i / 24f).Normalized(); float h = M.Globe.P.Altitude(d); if (eau ? h > -1.5f : h < -1.2f || M.Globe.P.Danger(d) < 1f) return false; } return true;
+    }
+
+    async Task Combat()
+    {
+        var m = M; var s = await Cherche(x => m.Sauvages.Lien(x.E) < 0.9f && x.E.Vie < m.Survie.VieMax * 1.4f && x.E.Degats < m.Survie.Degats * 1.8f, 180); if (s == null) { Controle("trouver une bête à combattre", false); return; }
+        int v0 = M.Aventure.L.F.Victoires; float vie = s.Vie, t0 = Seconde; bool vu = false; Dit($"combat contre un {s.E.Nom} ({s.E.Humeur}, vie {s.E.Vie:0}, dégâts {s.E.Degats:0}) avec {M.Survie.Vie:0} de vie et {M.Survie.Degats:0} de dégâts");
+        while (s.Vivante && !Mort && Seconde - t0 < 90)
+        {
+            await Va(() => GodotObject.IsInstanceValid(s.C) && s.Vivante ? s.Pos : null, M.Survie.Elan * 0.8f + s.Rayon, 20, true, null, false); if (!s.Vivante || Mort) break;
+            Oriente(s.Pos, 0.7f); await Images(2); await Clic(); await Temps(0.45f); if (!vu && s.Vie < vie) { vu = true; Repere("premier coup porté"); await Regarde("combat"); } await Temps(0.4f); if (!M.Sauvages.Betes.Contains(s)) break;
+        }
+        Controle("un coup porte", vu, $"vie de la bête {vie:0} puis {s.Vie:0}"); if (Mort) { Dit("morte au combat"); return; }
+        Controle("gagner un combat", M.Aventure.L.F.Victoires > v0, $"{Seconde - t0:0} s, il me reste {M.Survie.Vie:0} de vie"); if (M.Aventure.L.F.Victoires > v0) { Repere("première victoire"); await Regarde("victoire"); }
+    }
+
+    async Task Menace()
+    {
+        var s = await Cherche(x => true, 150); if (s == null) { Controle("trouver une bête à menacer", false); return; }
+        await Va(() => s.Vivante ? s.Pos : null, 7 + s.Rayon, 25, false, null, false); Oriente(s.Pos, 1); await Attend(() => M.Survie.Endurance > 30 && Seconde - _tMenace > 5, 20); _tMenace = Seconde; var avant = M.Survie.DernierEffet; string note = M.Hud.DerniereNote;
+        await Tape(Key.X); await Temps(0.9f); var r = M.Survie.DernierEffet; Controle("menacer (X) fait réagir", r != null && r != avant && r.Total > 0, r == null ? "aucun effet" : $"{r.Fuient} fuient, {r.Reculent} reculent, {r.Ripostent} ripostent, {r.Renoncent} renoncent ; « {M.Hud.DerniereNote} »"); await Regarde("menace");
+    }
+
+    async Task Alliance()
+    {
+        var m = M; int a0 = M.Aventure.L.F.Alliees.Count; float t0 = Seconde; var s = await Cherche(x => x.E.Humeur != Humeur.Predatrice && m.Sauvages.Lien(x.E) > -0.3f, 150); if (s == null) { Controle("trouver une bête à apprivoiser", false); return; }
+        var e = s.E; int cris = 0; Dit($"j'appelle les {e.Nom} ({e.Humeur}, {e.Regime})");
+        while (Seconde - t0 < 240 && !Mort && M.Aventure.L.F.Alliees.Count == a0)
+        {
+            var p = M.Sauvages.Betes.Where(x => x.Libre && x.E == e).OrderBy(x => Plat(x.Pos, Moi)).FirstOrDefault() ?? await Cherche(x => x.E == e, 60); if (p == null) break;
+            if (Plat(p.Pos, Moi) > 10) await Va(() => p.Vivante ? p.Pos : null, 8.5f, 20, false, null, false); await Tape(Key.C); if (cris++ == 1) await Regarde("appel"); await Temps(1.7f);
+        }
+        bool ok = M.Aventure.L.F.Alliees.Count > a0; Controle("s'allier en appelant (C)", ok, $"{cris} cris, {Seconde - t0:0} s, lien {M.Sauvages.Lien(e):0.00}"); if (ok) { Repere("première alliance"); await Regarde("alliance"); }
+    }
+
+    async Task Découverte()
+    {
+        var a = M.Aventure; int n0 = a.Lieux.Count; bool eau = M.Joueur.Aquatique; var g = M.Globe;
+        var l = g.P.Lieux.Where(x => !a.Lieux.Contains(x.Id) && x.Marin == eau && Atteignable(x.Dir)).OrderBy(x => Plat(g.Coeur(x), Moi)).FirstOrDefault() ?? g.P.Lieux.Where(x => !a.Lieux.Contains(x.Id) && x.Marin == eau).OrderBy(x => g.Ici(Moi).AngleTo(x.Dir)).FirstOrDefault();
+        if (l == null) { Controle("un lieu à découvrir", false); return; }
+        float dist = g.Ici(Moi).AngleTo(l.Dir) * g.P.Rayon, t0 = Seconde; Dit($"vers « {l.Nom} », à {dist:0} m"); while (Seconde - t0 < 300 && !Mort && a.Lieux.Count == n0) { await Va(() => g.Coeur(l), 1.5f, 60, true, () => a.Lieux.Count > n0); if (a.Lieux.Count == n0 && M.Survie.Endurance < 40) await Temps(3); }
+        bool ok = a.Lieux.Count > n0; Controle("découvrir un lieu", ok, $"{l.Nom}, {dist:0} m en {Seconde - t0:0} s"); if (ok) { Repere("premier lieu découvert"); await Temps(1.2f); await Regarde("decouverte"); await Temps(8); }
+    }
+
+    // ---------------------------------------------------------------- la partie
+
+    async Task VitSurPlanète()
+    {
+        await Arrive(); Repere("arrivée sur la planète"); await Regarde("arrivee"); _vol = M.Joueur.Aisance >= 1f; var j = M.Joueur; Dit($"{(j.Aquatique ? "marine" : _vol ? "volante" : "terrestre")}, mange {Regime(j.Bete.Stats.Diet)}, vie {M.Survie.VieMax:0}, dégâts {M.Survie.Degats:0}, course {j.Course:0.0} m/s, {M.Aventure.L.Adn} ADN");
+        var p0 = Ici; Place(Key.W, true); await Temps(1.5f); Place(Key.W, false); Controle($"{Clavier.Deplacement[0]} fait avancer", Depuis(p0) > 2f, $"{Depuis(p0):0.0} m");
+        float l0 = M.Cam.Lacet, z0 = M.Cam.Distance; Tourne(new Vector2(200, 0)); await Images(3); Controle("la souris tourne la caméra", Mathf.Abs(Mathf.AngleDifference(l0, M.Cam.Lacet)) > 0.2f); await Molette(-3); Controle("la molette éloigne la caméra", M.Cam.Distance > z0); await Molette(3);
+        await Tape(Key.M); Controle("M ouvre la carte", M.Exploration.Carte.Ouverte); await AttendVrai(() => M.Exploration.Carte.Globe.P != null, 30); await Temps(1); await Regarde("carte"); if (M.Exploration.Carte.Ouverte) await Tape(Key.M); Controle("M ferme la carte", !M.Exploration.Carte.Ouverte && !GetTree().Paused);
+        int adn = M.Aventure.L.Adn; Controle("manger", await Mange(), $"+{M.Aventure.L.Adn - adn} ADN, faim {M.Survie.Faim:0}/{M.Survie.FaimMax:0}"); await Regarde("manger");
+        if (!Mort) Controle("boire", await Boit(), $"soif {M.Survie.Soif:0}/{M.Survie.SoifMax:0}");
+        if (!Mort) await Menace(); if (!Mort) await Alliance(); if (!Mort) await Combat(); if (!Mort) await Découverte();
+        if (Mort) { Repere("première mort sur la planète"); await Renaît("mort en chemin"); }
+        Dit($"{M.Aventure.L.Adn} ADN, âge « {M.Aventure.L.NomAge} », {M.Aventure.L.Reste(Session.Current)} libres ; pièces apprises : {M.Aventure.L.F.Apprises.Count}"); await Évolue();
+    }
+
+    async Task RentreAuNid()
+    {
+        for (int k = 0; k < 6 && M.Aventure.Distance >= Aventure.Pres && !Mort; k++) await Va(() => M.Sauvages.Place(M.Aventure.Foyer), Aventure.Pres * 0.6f, 120, true);
+        Controle("retrouver le nid", M.Aventure.Distance < Aventure.Pres, $"{M.Aventure.Distance:0} m");
+    }
+
+    async Task Évolue()
+    {
+        await Tape(Key.N); await Temps(0.3f); if (M != null) { Controle("N loin du nid dit où il est", M.Aventure.Distance < Aventure.Pres || M.Hud.DerniereNote.Contains("nid"), M.Hud.DerniereNote); await RentreAuNid(); if (Mort) { await Renaît("en rentrant"); } await Temps(1); await Regarde("nid"); await Tape(Key.N); }
+        Exige("N au nid ouvre l'atelier", await Attend(() => Atelier?.Creature != null, 20)); await AttendVrai(() => false, 1); await Temps(1); var b = Atelier; var l = Session.Lignee; await Regarde("atelier-nid");
+        // Acheter : la pièce connue la plus chère que l'on puisse payer, sur la queue, puis la gonfler.
+        await Choisit(Slots.Queue); int reste = l.Reste(b.Blueprint); var actuelle = b.Blueprint.Def(Slots.Queue);
+        var piece = PartRegistry.All.Where(d => d.Accepts(Slots.Queue) && d.Model != null && l.Connait(d) && d != actuelle && Lignee.Prix(d) - Lignee.Prix(actuelle) + 6 <= reste).OrderByDescending(Lignee.Prix).ThenBy(d => d.Id, StringComparer.Ordinal).FirstOrDefault(); if (piece == null) { Controle("une pièce à acheter", false, $"{reste} ADN libres"); }
+        else
+        {
+            if (await Vignette(piece.Id) is { } r) { await Vers(r); await Images(3); await Clic(); await Images(6); } Controle("acheter une pièce", b.Blueprint.Def(Slots.Queue) == piece, $"{piece.DisplayName}, {reste} puis {l.Reste(b.Blueprint)} ADN libres"); Repere("première pièce achetée");
+            float t0 = b.Blueprint.ScaleOf(Slots.Queue); await MoletteSur(Slots.Queue, 2); Controle("la molette grossit la pièce", b.Blueprint.ScaleOf(Slots.Queue) > t0 || l.Reste(b.Blueprint) < 3, $"{t0:0.00} puis {b.Blueprint.ScaleOf(Slots.Queue):0.00}"); await Regarde("achat");
+        }
+        // Repeindre : l'onglet, le pot, une teinte proposée, un clic sur la bête.
+        await Clique("PEINTURE"); await Temps(0.8f); Controle("l'onglet Peinture s'ouvre", b.ModePeinture); int c0 = b.Blueprint.Peinture.Couches.Count; await Clique("Pinceau"); var corps = b.PartScreenRects(Slots.Corps);
+        if (corps.Count > 0) { var c = corps[0].GetCenter(); await Vers(c + new Vector2(-40, 0)); Bouton(MouseButton.Left, true); await Vers(c + new Vector2(40, 6), 0.6f, MouseButtonMask.Left); Bouton(MouseButton.Left, false); await Temps(0.6f); } Controle("un trait de pinceau se pose", b.Blueprint.Peinture.Couches.Count > c0, $"{b.Blueprint.Peinture.Couches.Count} couche(s)"); await Regarde("peinture");
+        int gen = l.F.Generation; await Clique("RENAÎTRE"); await Arrive(); Controle("une nouvelle génération naît", M.Aventure.L.F.Generation == gen + 1 && Session.Current.Peinture.Couches.Count > c0, $"génération {M.Aventure.L.F.Generation}"); await Regarde("renaissance"); Repere("première évolution");
+        _vol = M.Joueur.Aisance >= 1f;
+    }
+
+    /// <summary>Place d'une vignette, après avoir fait défiler la liste à la molette.</summary>
+    async Task<Vector2?> Vignette(string id)
+    {
+        var b = Atelier; var liste = Tous<ScrollContainer>(b).First(s => s.IsVisibleInTree() && Tous<Button>(s).Any()); var vue = liste.GetGlobalRect(); await Vers(vue.GetCenter());
+        for (int k = 0; k < 160; k++) { if (b.TileRect(id) is not { } r) { Controle("la vignette est dans la liste", false, id); return null; } if (vue.HasPoint(r.GetCenter()) && r.Position.Y > vue.Position.Y - 4) return r.GetCenter() + new Vector2(0, 6); await Molette(r.GetCenter().Y > vue.GetCenter().Y ? -1 : 1); }
+        Controle("défiler jusqu'à la vignette", false, id); return null;
+    }
+
+    async Task MeurtEtRenaît()
+    {
+        // La mort la plus sûre : une bête de terre s'épuise au large, une bête marine sèche ; sinon, la soif.
+        float t0 = Seconde; int morts = M.Aventure.L.F.Morts;
+        if (!M.Joueur.Aquatique && Eau(true, 400) is { } p) { var d = M.Globe.VersPlanete(p); await Va(() => M.Globe.VersScene(d), 2, 120, true, null, false); Place(Key.W, true); Place(Key.Shift, true); await Attend(() => Mort, 60); }
+        if (!Mort) { Relache(); await Attend(() => Mort, 600); } Relache(); Exige("la bête finit par mourir", Mort, $"{M.Survie.CauseMort} après {Seconde - t0:0} s"); Repere("mort voulue"); await Renaît("mort", morts);
+    }
+
+    async Task Renaît(string nom, int morts = -1)
+    {
+        Relache(); await Temps(1); await Regarde("mort"); await Clique("Renaître"); Exige("renaître au nid", await Attend(() => !Mort, 5) && M.Aventure.Distance < 40, $"nid à {M.Aventure.Distance:0} m, {M.Aventure.L.F.Morts} mort(s)"); await Temps(2);
+        Controle("la souris est rendue au jeu", M.Prise); await Regarde("nouvelle-vie");
+    }
+
+    async Task QuitteEtReprend()
+    {
+        int adn = M.Aventure.L.Adn, gen = M.Aventure.L.F.Generation, lieux = M.Aventure.Lieux.Count; await Tape(Key.Escape); Controle("Échap met en pause", GetTree().Paused); await Temps(0.5f); await Regarde("pause");
+        await Clique("Reprendre"); Controle("reprendre", !GetTree().Paused); await Temps(0.5f); await Tape(Key.Escape); await Clique("Écran titre");
+        Exige("l'écran titre propose de reprendre", await Attend(() => Trouve("Reprendre Morwen") != null, 10)); await Temps(2); await Regarde("titre-reprise"); await Clique("Reprendre Morwen"); await Arrive();
+        Controle("la partie reprise est la même", M.Aventure.L.Adn == adn && M.Aventure.L.F.Generation == gen && M.Aventure.Lieux.Count == lieux, $"{adn} ADN, génération {gen}, {lieux} lieu(x) ; relu {M.Aventure.L.Adn}, {M.Aventure.L.F.Generation}, {M.Aventure.Lieux.Count}");
+        _fin = async () => { await Tape(Key.Escape); await Temps(0.5f); await Clique("Quitter le jeu"); };
+    }
+
+    /// <summary>Jeu relancé : la partie quittée doit être là.</summary>
+    async Task Reprend()
+    {
+        Exige("le jeu relancé propose de reprendre", await Attend(() => Trouve("Reprendre Morwen") != null, 10)); await Temps(2); await Clique("Reprendre Morwen"); await Arrive();
+        Controle("la lignée est intacte", M.Aventure.L.F.Generation >= 2 && M.Joueur.Bete != null && Session.Current.Name == "Morwen" && Session.Current.Peinture.Couches.Count > 0, $"génération {M.Aventure.L.F.Generation}, {M.Aventure.L.Adn} ADN, {M.Aventure.L.F.Morts} mort(s)"); await Regarde("reprise");
+        _fin = async () => { await Tape(Key.Escape); await Temps(0.5f); await Clique("Écran titre"); await Attend(() => Trouve("Quitter") != null, 8); await Temps(2); await Clique("Quitter"); };
+    }
+}
