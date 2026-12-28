@@ -422,3 +422,12 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Extrêmes** : tête de 0,4 à 3, queue de 0,4 à 2,5 regardées en images. Le crocodile à tête ×3 penche un peu mais marche.
 
 ![](captures/63-murene.jpg)
+
+## 29. Serpentaire, aile du faucon
+
+- **Serpentaire** d'après la planche 16 : grands pas, tête calme ; en vol ses longues pattes traînent sous la queue.
+- **Ailes à plumes** : le poignet se déplie en vol, l'aile est tendue et ne plie qu'à la remontée. Vaut pour tous les oiseaux.
+- **Faucon** : ses ailes donnent moins de vitesse à terre (4 → 2). Il reste le plus rapide en piqué.
+
+![](captures/64-serpentaire.jpg)
+![](captures/75-serpentaire-melanges.jpg)

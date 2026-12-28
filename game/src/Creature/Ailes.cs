@@ -24,6 +24,8 @@ public class Aile
     /// <summary>Pli d'une aile à deux articulations : resserrement du bras dans son axe, puis rotation et fermeture de la main.</summary>
     public Basis BrasPlie = Basis.Identity, DoigtsFermes = Basis.Identity;
     public Quaternion MainPlie = Quaternion.Identity;
+    /// <summary>Aile emplumée grande ouverte : la main dans le prolongement du bras. Le modèle, lui, a le poignet plié.</summary>
+    public Quaternion MainTendue = Quaternion.Identity; public bool Plumes;
     public float Cote => Left ? 1f : -1f;
 }
 
@@ -36,6 +38,9 @@ public static class Ailes
 
     /// <summary>Au repos, une aile emplumée avance un peu : la plus lointaine s'ouvre à côté de la tête au lieu de passer derrière (radians).</summary>
     public const float Avance = 0.36f;
+
+    /// <summary>Aile grande ouverte : recul du bout de la main sur l'axe du bras (radians). C'est la courbe de la faux.</summary>
+    const float Faux = 0.30f;
 
     static readonly Dictionary<string, (Vector3[] bras, Vector3[] main)> _points = new();
 
@@ -156,6 +161,17 @@ public static class Ailes
         return Vers(f, n, arriere, new Vector3(a.Cote, 0, 0));
     }
 
+    /// <summary>Main d'une aile emplumée grande ouverte : sa plume la plus avancée prolonge le bras, à peine reculée, et les autres restent dans le plan de l'aile.</summary>
+    static void Tend(Aile a, Vector3[] bras, Vector3[] main)
+    {
+        var u = a.Poignet.Normalized();
+        var f = bras.Aggregate(Vector3.Zero, (x, p) => x + p); f = (f - u * f.Dot(u)).Normalized();
+        float loin = main.Max(p => p.Length());
+        var bord = main.Where(p => p.Length() > 0.62f * loin).MaxBy(p => p.Normalized().Dot(u) - p.Normalized().Dot(f));
+        var c = main.Aggregate(Vector3.Zero, (x, p) => x + p);
+        a.MainTendue = Vers(bord, c, u * Mathf.Cos(Faux) + f * Mathf.Sin(Faux), f).GetRotationQuaternion(); a.Plumes = true;
+    }
+
     /// <summary>Déclare les ailes d'une pièce de dos.</summary>
     public static void Declare(Creature c, PartDef def, Node3D inst)
     {
@@ -173,7 +189,7 @@ public static class Ailes
                 var m = bras.Aggregate(Vector3.Zero, (x, p) => x + p) / bras.Length;
                 if (a.Main != null)
                 {
-                    a.Poignet = a.Main.Position; Membrane(a, main);
+                    a.Poignet = a.Main.Position; Membrane(a, main); if (!a.Voile && main.Length > 0 && Emplumee(n)) Tend(a, bras, main);
                     a.Vol = Vers(a.Poignet, m, new Vector3(s, 0.06f, 0.10f), new Vector3(0, -0.05f, -1f)).GetRotationQuaternion();
                 }
                 else a.Vol = Vers(bras.MaxBy(p => p.LengthSquared()), m, new Vector3(s, 0.10f, -0.22f), new Vector3(0, -0.06f, -1f)).GetRotationQuaternion();
