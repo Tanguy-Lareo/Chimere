@@ -79,7 +79,7 @@ public partial class ProceduralWalker : Node
     {
         _c = c;
         _feet.Clear();
-        SolvePosture(); PrepareNage();
+        SolvePosture(); PrepareNage(); PrepareAiles();
         _hips = Vector3.Zero; _crouch = _crouchHold = 0; _crouchS = default;
         foreach (var leg in c.Legs) _hips += PartValidator.RelativeTransform(leg.Root, c.BodyPivot) * leg.Upper.Position / c.Legs.Count;
         foreach (var leg in c.Legs)
@@ -390,8 +390,8 @@ public partial class ProceduralWalker : Node
             }
             else
             {
-                local.Y = RestHeight - len * (Flying ? f.Leg.Front ? 0.62f : 0.48f : 0.8f);   // replié en l'air
-                local.Z += (f.Leg.Front ? Flying ? -0.1f : 0.2f : Flying ? -0.72f : -0.2f) * len;
+                local.Y = RestHeight - len * (Flying ? f.Leg.Front ? 0.62f : 0.48f - 0.36f * _dive : 0.8f);   // replié en l'air
+                local.Z += (f.Leg.Front ? Flying ? -0.1f : 0.2f : Flying ? -0.72f - 0.35f * _dive : -0.2f) * len;
             }
             var target = xf * local;
             f.Pos = f.Pos.Lerp(target, 1f - Mathf.Exp(-14f * dt));
@@ -468,7 +468,7 @@ public partial class ProceduralWalker : Node
         {
             // Le tronc monte quand les ailes descendent.
             targetY -= Mathf.Sin(_wingBeat - 0.6f) * 0.05f * _c.LegLength * _wingPush;
-            pitch = PosturePitch * 0.3f;
+            pitch = PosturePitch * 0.3f + Couche;
         }
         else if (Swimming)
         {

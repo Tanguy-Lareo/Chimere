@@ -67,6 +67,7 @@ public static class CreatureAssembler
 
         RememberRest(c);
         PlaceDetails(c, bp);
+        Ailes.Plie(c);
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
         if (!fuse) SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
         c.Living = new LivingSkin(c, fuse, fuse ? peau : null, differe);
@@ -122,24 +123,6 @@ public static class CreatureAssembler
     }
 
     /// <summary>La pièce de dos (bosse, crête, crinière) suit la courbure du corps qui la porte.</summary>
-    static readonly Dictionary<string, Basis> _envol = new();
-
-    /// <summary>Orientation d'une aile déployée pour le vol, déduite de son modèle : la pointe part sur le côté, la voilure
-    /// vers l'arrière. Vaut pour n'importe quelle aile, membrane ou plumes.</summary>
-    static Basis Envol(string id, Node3D aile, bool gauche)
-    {
-        if (_envol.TryGetValue(id + gauche, out var b)) return b;
-        var pts = new List<Vector3>();
-        foreach (var n in aile.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Append(aile as MeshInstance3D))
-            if (n?.Mesh != null) { var t = n == aile ? Transform3D.Identity : PartValidator.RelativeTransform(n, aile); foreach (var v in n.Mesh.GetFaces()) pts.Add(aile.Basis * (t * v)); }
-        if (pts.Count == 0) return _envol[id + gauche] = aile.Basis;
-        var u = pts.MaxBy(p => p.LengthSquared()).Normalized(); var m = pts.Aggregate(Vector3.Zero, (a, p) => a + p) / pts.Count;
-        var c = (m - u * m.Dot(u)).Normalized(); float s = gauche ? 1f : -1f;
-        var u2 = new Vector3(s, 0.10f, -0.22f).Normalized(); var c2 = new Vector3(0, -0.06f, -1f); c2 = (c2 - u2 * c2.Dot(u2)).Normalized();
-        var de = new Basis(u, c, u.Cross(c)); var vers = new Basis(u2, c2, u2.Cross(c2));
-        return _envol[id + gauche] = (vers * de.Transposed() * aile.Basis).Orthonormalized();
-    }
-
     static void BendBack(Creature c, Node3D anchor, Node3D inst)
     {
         if (c.Spine == null || c.Spine.Straight || !anchor.HasMeta("rest")) return;
@@ -317,8 +300,7 @@ public static class CreatureAssembler
             if (slot == Slots.Dos)
             {
                 BendBack(c, anchor, inst);
-                foreach (var cote in new[] { "Aile_L", "Aile_R" })
-                    if (inst.FindChild(cote, true, false) is Node3D aile) c.Wings.Add((aile, aile.Basis, Envol(def.Id, aile, cote == "Aile_L"), cote == "Aile_L"));
+                Ailes.Declare(c, def, inst);
             }
             // Colonne redressée : le cou en rattrape une part, la tête le reste, pour que le regard porte devant.
             if (slot == Slots.Cou) { c.Neck = inst; c.NeckBase = Level(c, 0.45f) * bp.RotOf(slot); ApplyRotation(inst, c.NeckBase); }

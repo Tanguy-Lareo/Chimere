@@ -370,6 +370,14 @@ def aile():
         a = _sur([(0.470, 0.062, 0.620), (0.545, 0.055, 0.610), (0.605, 0.040, 0.580)], t)
         c = mix(brun(0.45 + 0.25 * (i % 2)), ROUILLE, 0.10 if i < 8 else 0.55)
         plume(main, a, np.asarray(b) + np.array((0, 0.004 * i, 0)), 0.082 - 0.018 * t, DEVANT, c, mix(MAUVE, SOMBRE, 0.40), graine=i + 9, epais=0.05, galbe=0.03 * t)
+    # plumes de jonction : portées par le bras, cachées sous la main au repos, elles comblent l'écart quand le poignet s'ouvre
+    for i, (b, k) in enumerate((((0.505, -0.128, 0.222), 0.40), ((0.585, -0.140, 0.236), 0.55), ((0.655, -0.140, 0.270), 0.45))):
+        o = np.array((0.452 + 0.008 * i, 0.052, 0.618))
+        b = np.asarray(b)
+        plume(bras, o, b, 0.088, DEVANT, brun(k), mix(MAUVE, SOMBRE, 0.40), graine=i + 20, epais=0.04)
+        for dy, L, W, c in ((0.008, 0.56, 0.070, mix(PALE, BRUN, 0.20 + 0.15 * (i % 2))), (-0.034, 0.56, 0.086, mix(MAUVE, BRUN, 0.55))):
+            e = np.array((0, dy, 0))
+            plume(bras, o + e, o + (b - o) * L + e, W, DEVANT, c, None, COUVERTURE, graine=i + 24, epais=0.05)
     # dessous (devant) : grandes couvertures, pâles à la main, sombres au bras ; moyennes rouille ; petites dorées
     ob, om = axe_b[1:], [(0.470, 0.080, 0.640), (0.610, 0.050, 0.592)]
     _rang(bras, ob, sec, 5, 0.62, 0.084, 0.012, lambda t, i: brun(0.55 + 0.3 * (i % 2)) if t < 0.60 else mix(PALE, BRUN, 0.25), None, graine=30)
