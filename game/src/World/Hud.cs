@@ -166,7 +166,7 @@ public partial class Hud : CanvasLayer
                 var c = b.Allie ? new Color(0.62f, 0.90f, 0.86f, a) : b.Joueur && b.Etat is Etat.Attaque or Etat.Traque or Etat.Menace ? new Color(0.95f, 0.45f, 0.34f, a) : new Color(0.96f, 0.94f, 0.88f, a);
                 if (nomme || combat) DrawStringOutline(_p, e + new Vector2(-150, -9), $"{b.E.Nom}", HorizontalAlignment.Center, 300, 16, 6, new Color(0.02f, 0.02f, 0.03f, 0.5f * a));
                 DrawString(_p, e + new Vector2(-150, -9), $"{b.E.Nom}", HorizontalAlignment.Center, 300, 16, c);
-                if (nomme) { var t = b.Allie ? "alliée" : Combat.Dit(b.E.Regime); DrawStringOutline(_p, e + new Vector2(-150, 6), t, HorizontalAlignment.Center, 300, 13, 5, new Color(0.02f, 0.02f, 0.03f, 0.5f * a)); DrawString(_p, e + new Vector2(-150, 6), t, HorizontalAlignment.Center, 300, 13, c with { A = 0.85f * a }); }
+                if (nomme) { var t = b.Allie ? "alliée" : b.E.Unique ? "grand prédateur" : Combat.Dit(b.E.Regime); DrawStringOutline(_p, e + new Vector2(-150, 6), t, HorizontalAlignment.Center, 300, 13, 5, new Color(0.02f, 0.02f, 0.03f, 0.5f * a)); DrawString(_p, e + new Vector2(-150, 6), t, HorizontalAlignment.Center, 300, 13, c with { A = 0.85f * a }); }
                 if (b.Vie < b.E.Vie - 0.5f || combat) { DrawRect(new Rect2(e.X - 36, e.Y + 11, 72, 5), new Color(0.02f, 0.024f, 0.028f, 0.7f * a)); DrawRect(new Rect2(e.X - 35, e.Y + 12, 70 * Mathf.Clamp(b.Vie / b.E.Vie, 0, 1), 3), new Color(0.80f, 0.26f, 0.22f, a)); }
                 float l = S.Lien(b.E); if (nomme && !b.Allie && l > 0.02f) { DrawRect(new Rect2(e.X - 36, e.Y + 19, 72, 4), new Color(0.02f, 0.024f, 0.028f, 0.6f * a)); DrawRect(new Rect2(e.X - 35, e.Y + 20, 70 * l, 2), new Color(0.45f, 0.85f, 0.78f, a)); }
             }

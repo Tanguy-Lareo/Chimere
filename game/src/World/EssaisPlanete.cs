@@ -251,6 +251,8 @@ public class EssaisPlanete
         if (volet == "mer") { await Large(); return; }
         if (volet == "visiteur") { await Visite(); return; }
         if (volet == "robes") { await Robes(); return; }
+        if (_m.Sauvages.Maitre is { } grand) grand.Ecarte = volet != "seigneur";   // les autres essais se passent sans lui
+        if (volet == "seigneur") { await EssaisSeigneur.Lance(_m, Controle, Images, Chez); return; }
         if (volet == "menace") { await EssaisMenace.Lance(_m, Controle, Images, Chez); return; }
         if (volet != "alliance") loup = await Chasses();
         if (volet != "chasse") await Alliances();

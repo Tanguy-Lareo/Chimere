@@ -60,7 +60,7 @@ public partial class Sauvages : Node3D
         _m = m; _g = m.Globe; _j = m.Joueur; Especes.AddRange(World.Especes.Genere(_g.P.Param));
         _regimeJoueur = _j.Bete != null ? Combat.Regime(_j.Bete.Stats) : Regime.Herbivore;
         _matNid = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/solide.gdshader") };
-        PoseNids(); _g.Rejoints += Quitte; Avance();
+        PoseNids(); _g.Rejoints += Quitte; Maitre = Seigneur.Cree(this, m); Avance();
     }
 
     /// <summary>Le joueur est ailleurs d'un coup (renaissance) : les bêtes de là-bas y restent, les alliées le retrouvent.</summary>
@@ -165,7 +165,7 @@ public partial class Sauvages : Node3D
     const int Voisines = 6;
     void Avance()
     {
-        var suite = Nids.OrderBy(n => n.Dir.DistanceTo(_g.Arrivee)).Select(n => n.E).Distinct().Select(e =>
+        var suite = Nids.OrderBy(n => n.Dir.DistanceTo(_g.Arrivee)).Select(n => n.E).Concat(Maitre?.E is { } grand ? new[] { grand } : Array.Empty<Espece>()).Distinct().Select(e =>
         {
             var c = CreatureAssembler.Build(e.Plan, peau: Peau(e), differe: true);
             return (e, c, t: c.Living.ACalculer ? System.Threading.Tasks.Task.Run(c.Living.Trie) : null);
@@ -332,6 +332,7 @@ public partial class Sauvages : Node3D
     void Reflechit(Sauvage s)
     {
         var pj = _j.GlobalPosition; float dj = Plat(s.Pos, pj); bool joueur = _m.Survie?.Mort != true && !s.Allie && !HorsPortee(s); var e = s.E;
+        if (Maitre?.Pense(s, dj, joueur) == true) return;
         if (Intimidee(s, dj, joueur)) return;
         // Déjà engagée : on suit ou on lâche.
         if (s.Etat is Etat.Traque or Etat.Attaque)
@@ -568,7 +569,7 @@ public partial class Sauvages : Node3D
     void Porte(Sauvage s)
     {
         if (!s.Vivante) return;
-        if (s.Joueur) { if (!HorsPortee(s) && Mathf.Abs(_j.GlobalPosition.Y - s.Pos.Y) < Atteinte && Plat(s.Pos, _j.GlobalPosition) < Portee(s) + 0.7f) { _m.Survie?.Blesse(s.E.Degats * R(0.85f, 1.15f), s); if (_m.Survie?.Trait("Hérissée") == true) Blesse(s, s.E.Vie * 0.08f, null); } }
+        if (s.Joueur) { if (!HorsPortee(s) && Mathf.Abs(_j.GlobalPosition.Y - s.Pos.Y) < Atteinte && Plat(s.Pos, _j.GlobalPosition) < Portee(s) + 0.7f) { _m.Survie?.Blesse(Maitre?.Retient(s) ?? s.E.Degats * R(0.85f, 1.15f), s); if (_m.Survie?.Trait("Hérissée") == true) Blesse(s, s.E.Vie * 0.08f, null); } }
         else if (s.Bete is { Vivante: true } b) { if (Plat(s.Pos, b.Pos) < Portee(s) + 0.8f && Mathf.Abs(b.Pos.Y - s.Pos.Y) < Atteinte) Blesse(b, s.E.Degats * R(0.9f, 1.2f), s); }
         else if (s.Proie is { Carcasse: <= 0, Absent: <= 0 } a && Plat(s.Pos, a.Pos) < Portee(s) + 0.9f)
         { var c = a.Pos - s.Pos; c.Y = 0; _m.Faune.Tue(a, c.Normalized()); _m.Faune.Mange(a); s.Faim = Mathf.Max(0, s.Faim - 0.45f); s.C.Walker.Chew(2.2f); Oublie(s); Passe(s, Etat.Repos, 3.5f); }
@@ -578,6 +579,7 @@ public partial class Sauvages : Node3D
     public void Blesse(Sauvage s, float degats, Sauvage par)
     {
         if (!s.Vivante) return;
+        if (par == null || par.Allie) degats *= Maitre?.Touche(s, par == null) ?? 1f;
         s.Vie -= degats; s.TBlesse = 0; if (s.EnVol) s.TPose = 1.4f; var de = par?.Pos ?? _j.GlobalPosition; var sens = s.Pos - de; sens.Y = 0; sens = sens.LengthSquared() > 1e-4f ? sens.Normalized() : Vector3.Back; s.Recul = sens * Mathf.Clamp(260f / Mathf.Max(60f, s.E.Poids), 0.6f, 2.6f);
         if (par == null) { _cibleJoueur = s; Liens[s.E.Id] = Mathf.Max(-1f, Lien(s.E) - (s.Allie ? 1f : 0.35f)); s.Allie = false; }
         if (s.Vie <= 0) { Meurt(s, par); return; }

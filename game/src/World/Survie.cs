@@ -178,7 +178,7 @@ public partial class Survie : Node
         if (Mort) return;
         Vie -= degats; _tBlesse = 0; _m.Hud.Coup(Mathf.Clamp(degats / VieMax * 3.5f, 0.35f, 1f)); _m.Cam.Secoue(Mathf.Clamp(degats / 30f, 0.25f, 1f)); Repose();
         if (Insensible) { Vie = Mathf.Max(1, Vie); return; }
-        if (Vie <= 0) { Vie = 0; Meurt(par == null ? "Morte de ses blessures." : $"Abattue par un {par.E.Nom}."); }
+        if (Vie <= 0) { Vie = 0; Meurt(par == null ? "Morte de ses blessures." : $"Abattue par {par.E.Avec("un")}."); }
     }
 
     /// <summary>Le joueur vient d'appeler ; l'espèce touchée, ou rien.</summary>
@@ -341,7 +341,7 @@ public partial class Survie : Node
         _j.Vise = at; _j.Retenu = true; w?.Reach(at, MouthUse.Saisir);
         if (w is { MouthThere: false } && _tPrise < 1.3f) return;
         c.Viande--; if (c.Viande <= 0) c.Age = 0; Faim = Mathf.Min(FaimMax, Faim + 18f * (_regime.Contains("fruit") ? 0.7f : 1f)); Vie = Mathf.Min(VieMax, Vie + VieMax * 0.06f); w?.Chew(1.1f);
-        Mange?.Invoke("carcasse", c.E); _tPrise = -0.7f; _tCible = 0;
+        Mange?.Invoke("carcasse", c.E); _m.Sauvages?.Maitre?.Vole(c); _tPrise = -0.7f; _tCible = 0;
         if (!Agit || c.Viande <= 0) Lache();
     }
 

@@ -59,6 +59,7 @@ public static class Exemples
         // Ajoute un détail posé librement, sans remplacer ceux qui y sont.
         void Pose(string id, string on, float x, float y, float z, float scale) =>
             b.Parts[b.FreeKey(Slots.Natural(PartRegistry.Get(id).Type))] = new PartEntry { Id = id, Host = on, Pos = new Vector3(x, y, z), Scale = scale };
+        if (nom.StartsWith("seigneur")) { var q = nom[8..].Split('.'); b = World.Seigneurs.Tire(q[0].ToInt(), q.Length > 1 ? q[1].ToInt() : 0, q.Length > 2 ? (World.Zone)q[2].ToInt() : World.Zone.Prairie); b.Name = nom; return b; }   // « seigneur7.0 » : graine, tirage
         if (nom.Contains('+')) return Melange(nom);
         switch (nom)
         {
