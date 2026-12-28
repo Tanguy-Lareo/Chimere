@@ -14,8 +14,8 @@ A = "loup"
 # ----------------------------------------------------------------------------- robe
 NOIR = srgb("#1d1a1a")
 DOS = srgb("#6b6466")        # selle, dessus du cou et de la queue
-GRIS = srgb("#8a7f79")       # flancs, épaule
-FAUVE = srgb("#a38e79")      # bas des flancs, cuisse
+GRIS = srgb("#867b75")       # flancs, épaule
+FAUVE = srgb("#9c8874")      # bas des flancs, cuisse
 SABLE = srgb("#baa48b")      # pattes, poitrail
 CREME = srgb("#d3bd9e")      # joues, gorge, dessous
 BOUT = srgb("#5a4f49")       # bout de queue
@@ -78,7 +78,7 @@ def corps():
                  epais=0.12, desordre=0.12, nuance=0.07)
     m.add(meches(v, dos, pts, 1))
     poit = Pelage(ou=lambda p, n: 1.0 if n.y > 0.30 and p.z > 0.49 and p.y > 0.30 else 0.0, sens=(0, 0.0, -1), long=0.130, large=0.082,
-                  couleur=lambda p: mix(robe(p), CREME, 0.4), leve=0.09, epais=0.13, pas=(0.42, 0.62))
+                  couleur=lambda p: mix(robe(p), CREME, 0.4), leve=0.15, epais=0.13, pas=(0.38, 0.55), colle=0.3, enfonce=0.0)
     m.add(meches(v, poit, pts, 2))
     return m
 
@@ -98,10 +98,10 @@ def cou():
     pts = nuage(v, 0.011)
 
     def col(p):
-        gorge = pas(0.80, 0.62, p.z - 0.55 * (p.y - 0.40))
-        return mix(robe(p), CREME, 0.55 * gorge)
+        gorge = pas(0.80, 0.62, p.z - 0.55 * (p.y - 0.40)) * pas(0.115, 0.060, abs(p.x))
+        return mix(robe(p), CREME, 0.6 * gorge)
     r = Pelage(ou=lambda p, n: 0.0 if p.y > 0.475 and p.z > 0.765 else 1.0, sens=lambda p: (0.10 * (1 if p.x > 0 else -1), -0.75 + 1.0 * pas(0.90, 0.68, p.z), -0.25 - 1.2 * pas(0.90, 0.68, p.z)),
-               long=0.145, large=0.088, couleur=col, leve=0.10, epais=0.13, colle=0.5, pas=(0.40, 0.56), desordre=0.13)
+               long=0.140, large=0.086, couleur=col, leve=0.17, epais=0.14, colle=0.3, pas=(0.36, 0.50), desordre=0.12, enfonce=0.0, nuance=0.18)
     m.add(meches(v, r, pts, 3))
     return m
 
@@ -155,7 +155,7 @@ def tete():
     def face(p, n):
         if p.y > 0.700 and p.z > 0.7455 and abs(p.x) < 0.034:
             return TRUFFE                                                        # sous la truffe rapportée
-        if p.z < lev(p.y) + 0.0028 or n.z < -0.93 and p.y > 0.55 and p.z < 0.76:
+        if p.z < lev(p.y) + 0.0028 and (p.y > 0.570 or n.z < -0.5) or n.z < -0.93 and p.y > 0.55 and p.z < 0.76:
             return NOIR
         if sourcil(p) > 0:
             return mix(CREME, SABLE, 0.25) if p.x < 0.040 and p.z > 0.8745 else mix(GRIS, SABLE, 0.75)
@@ -163,9 +163,9 @@ def tete():
             return mix(FAUVE, GRIS, 0.45)
         if masque(p) > 0:
             if bandeau(p) > 0:
-                return mix(DOS, NOIR, 0.12)
+                return mix(DOS, NOIR, 0.30)
             if raie(p) > 0:
-                return mix(DOS, NOIR, 0.10)
+                return mix(DOS, NOIR, 0.28)
             return mix(GRIS, DOS, 0.35 + 0.45 * pas(0.90, 0.95, p.z))
         return mix(mix(CLAIR, SABLE, 0.45 * pas(0.79, 0.832, p.z)), GRIS, 0.42 * pas(0.590, 0.565, p.y) * pas(0.800, 0.825, p.z))
     m = fini(v, 640, 0.0040, face, doux=0.5, nuance=0.07, regul=0.2,
@@ -209,7 +209,7 @@ def bouche():
     v.ell((0, 0.676, 0.729), (0.020, 0.018, 0.016), k=0.012)
     v.chain([((0, 0.56, 0.752), 0.030), ((0, 0.665, 0.731), 0.018)], k=0.02)
     v.tranche(lambda p: _levre(p[..., 1]) - 0.0004 - p[..., 2], k=0.002)
-    m = fini(v, 300, 0.0034, lambda p, n: NOIR if p.z > lev(p.y) - 0.0036 else CLAIR, limites=[lambda p: p.z - lev(p.y) + 0.0036], doux=0.4)
+    m = fini(v, 300, 0.0034, lambda p, n: NOIR if p.z > lev(p.y) - 0.0036 and (p.y > 0.570 or n.z > 0.5) else CLAIR, limites=[lambda p: p.z - lev(p.y) + 0.0036], doux=0.4)
     dents = griffe((0.0140, 0.700, 0.715), (0.0145, 0.704, 0.733), 0.0042, col=OS_CLAIR, pointe=OS_CLAIR, haut=(0, 1, 0))
     for x in (0.0030, 0.0085):
         dents.add(griffe((x, 0.7055, 0.716), (x, 0.706, 0.7235), 0.0028, col=OS_CLAIR, pointe=OS_CLAIR, haut=(0, 1, 0)))
@@ -255,7 +255,7 @@ def yeux():
     # amande : bord extérieur, bord intérieur, puis repli derrière le globe
     dehors = [(0.0310, -0.0185), (0.0175, -0.0055), (0.0080, 0.0050), (-0.0020, 0.0100), (-0.0120, 0.0095), (-0.0275, 0.0060),
               (-0.0150, -0.0035), (-0.0060, -0.0085), (0.0040, -0.0108), (0.0150, -0.0125)]
-    dedans = [(0.0120, -0.0050), (0.0100, -0.0010), (0.0060, 0.0030), (-0.0010, 0.0055), (-0.0075, 0.0050), (-0.0125, 0.0020),
+    dedans = [(0.0125, -0.0062), (0.0100, -0.0030), (0.0060, 0.0006), (-0.0010, 0.0032), (-0.0075, 0.0034), (-0.0125, 0.0016),
               (-0.0095, -0.0035), (-0.0040, -0.0066), (0.0025, -0.0076), (0.0085, -0.0068)]
     X = lambda y, z, k: k + 0.0015 - 22.0 * (y * y + z * z) * 0.45
     secs = [[(X(y, z, 0.0) - 0.010, y * 0.9, z * 0.9) for y, z in dehors], [(X(y, z, 0.0010), y, z) for y, z in dehors],
@@ -288,7 +288,7 @@ def oreilles():
     # poils clairs dans le pavillon
     v = Volume(sym=False)
     v.ell(tuple(b + (0, 0, 0.02)), (0.02, 0.02, 0.02), k=0)
-    for u, z0, L in ((-0.62, 0.010, 0.080), (0.60, 0.004, 0.075), (0.05, 0.0, 0.045)):
+    for u, z0, L in ((-0.62, 0.006, 0.070),):
         r0 = b + cote * u * 0.043 + ouvre * (-0.016) + np.array((0, 0, z0))
         ax = np.array((bout - b)) / np.linalg.norm(bout - b) - cote * u * 0.16
         m.add(meche(v, r0, ax, L, 0.040, leve=0.02, epais=0.08, colle=-1, c0=mix(SABLE, FAUVE, 0.5), c1=CREME, n=ouvre, enfonce=0.0))
@@ -367,8 +367,8 @@ def queue():
 
     def col(p):
         t = p.z
-        if t < 0.355:
-            return mix(BOUT, FAUVE, 0.35 * pas(0.31, 0.355, t))
+        if t < 0.385:
+            return mix(BOUT, FAUVE, 0.35 * pas(0.34, 0.385, t))
         return mix(mix(SABLE, CREME, 0.4), DOS, pas(0.47, 0.64, t + 0.9 * (p.y + 0.80) * 0.4))
     d = Vector((0, -0.62, -0.78)).normalized()
     for a, b, tris, lim in ((0, 2, 110, (1.0, 0.545)), (2, 3, 110, (0.545, 0.385)), (3, 5, 110, (0.385, 0.0))):
@@ -378,7 +378,7 @@ def queue():
         r = Pelage(ou=lambda p, n, lim=lim: 1.0 if max(lim[1], 0.300) <= p.z < lim[0] else 0.0, sens=tuple(d), long=0.175, large=0.092, leve=0.085, epais=0.12, colle=0.5, couleur=col, pas=(0.36, 0.56), desordre=0.10)
         m.add(meches(v, r, P, 7 + a))
         if a == 3:                                                                                     # pinceau du bout
-            m.add(touffe(v, [((dx, -0.728 + dy, 0.335 + dz), (dx * 0.35, -0.808 + dy * 0.4, 0.165 + e), 0.092, mix(BOUT, GRIS, 0.12 * i / 3))
+            m.add(touffe(v, [((dx, -0.728 + dy, 0.335 + dz), (dx * 0.35, -0.812 + dy * 0.4, 0.150 + e), 0.100, mix(BOUT, GRIS, 0.12 * i / 3))
                              for i, (dx, dy, dz, e) in enumerate(((0.05, 0, 0, 0.018), (-0.05, 0, 0, 0.012), (0.03, 0.045, -0.01, 0.045), (-0.03, 0.045, -0.01, 0.035),
                                                                   (0.022, -0.045, 0.02, 0.020), (-0.022, -0.045, 0.02, 0.026), (0, 0.0, -0.01, -0.012)))],
                          graine=3, leve=0.02, colle=-1, epais=0.16, desordre=0.02))
