@@ -21,8 +21,9 @@ public partial class Testeur
 
     async Task PhaseCellule()
     {
-        PhaseCellule m = null; Exige("la cellule s'ouvre", await Attend(() => (m = GetTree().CurrentScene as PhaseCellule)?.Ui?.Ecran == true, 10)); await Temps(1.5f); await Regarde("cellule-bouche");
-        await Clique(_regime switch { "algues" => "Brouteuse", "deux" => "Opportuniste", _ => "Chasseresse" }); Exige("la partie commence", await Attend(() => !m.Ui.Ecran, 3)); await Temps(2); await Regarde("cellule-debut");
+        PhaseCellule m = null; bool abrege = OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--palier="));   // mise au point : la cellule commence déjà grande
+        Exige("la cellule s'ouvre", await Attend(() => (m = GetTree().CurrentScene as PhaseCellule)?.Ui is { } u && (u.Ecran || abrege), 10)); await Temps(1.5f); if (!abrege) await Regarde("cellule-bouche");
+        if (!abrege) await Clique(_regime switch { "algues" => "Brouteuse", "deux" => "Opportuniste", _ => "Chasseresse" }); Exige("la partie commence", await Attend(() => !m.Ui.Ecran, 3)); await Temps(2); await Regarde("cellule-debut");
         var e = m.Eco; var h = new Humain(e, e.Plan.Regime, true, _graine); float debut = Seconde, tPalier = Seconde, tAchat = 0, avant = e.Croissance; int palier = 0, morts = 0, achats = 0; bool toxine = false, vuMenace = false;
         while (!e.Fini)
         {

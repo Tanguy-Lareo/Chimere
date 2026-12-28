@@ -13,7 +13,7 @@ namespace Chimere.Dev;
 /// par le clavier et la souris seulement. Il lit l'état du jeu pour savoir où aller, jamais pour agir. À chaque écran, il
 /// contrôle aussi que les textes tiennent dans la fenêtre et ne se recouvrent pas.
 ///
-///   godot --headless --path game --fixed-fps 30 res://scenes/Partie.tscn -- [--milieu=terre|eau|air] [--regime=algues|chair|deux]
+///   godot --headless --path game --fixed-fps 30 res://scenes/Partie.tscn -- [--milieu=terre|eau|air] [--bouche=algues|chair|deux]
 ///         [--clavier=azerty|qwerty] [--out=dossier] [--vues=nom,nom] [--reprise] [--sans-cellule] [--graine=7]
 ///
 /// « --out » demande un affichage (xvfb) et garde une image par étape, ou seulement celles que « --vues » nomme. « --reprise » relance le jeu et reprend la partie quittée.
@@ -22,7 +22,7 @@ namespace Chimere.Dev;
 public partial class Testeur : Node
 {
     const float Ips = 30f;
-    HashSet<string> _vues; string _out, _milieu = "terre", _regime = "chair"; bool _reprise, _sansCellule; int _i, _echecs, _image; int _graine = 7;
+    bool _trace; HashSet<string> _vues; string _out, _milieu = "terre", _regime = "chair"; bool _reprise, _sansCellule; int _i, _echecs, _image; int _graine = 7;
     Vector2 _souris = new(800, 450); readonly HashSet<Key> _tenues = new(); string _etape = "";
     readonly List<string> _temps = new(); readonly HashSet<string> _vus = new();
 
@@ -31,7 +31,7 @@ public partial class Testeur : Node
         ProcessMode = ProcessModeEnum.Always; bool azerty = true;
         foreach (var a in OS.GetCmdlineUserArgs())
         {
-            if (a.StartsWith("--out=")) _out = a[6..]; if (a.StartsWith("--milieu=")) _milieu = a[9..]; if (a.StartsWith("--regime=")) _regime = a[9..]; if (a.StartsWith("--graine=")) _graine = int.Parse(a[9..]);
+            if (a == "--trace") _trace = true; if (a.StartsWith("--out=")) _out = a[6..]; if (a.StartsWith("--milieu=")) _milieu = a[9..]; if (a.StartsWith("--bouche=")) _regime = a[9..]; if (a.StartsWith("--graine=")) _graine = int.Parse(a[9..]);
             if (a.StartsWith("--vues=")) _vues = a[7..].Split(',').ToHashSet(); if (a == "--clavier=qwerty") azerty = false; if (a == "--reprise") _reprise = true; if (a == "--sans-cellule") _sansCellule = true;
         }
         Clavier.Impose(azerty); var dossier = ProjectSettings.GlobalizePath($"user://partie-essai/{_milieu}");

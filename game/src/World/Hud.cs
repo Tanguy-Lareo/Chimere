@@ -92,7 +92,7 @@ public partial class Hud : CanvasLayer
         _aide.Text = Core.Clavier.Deplacement + "  se déplacer     Maj  sprint     Espace  saut     E  manger, boire     Clic gauche  attaquer     X  menacer     Molette  distance     Échap  pause";
         _aide.HorizontalAlignment = HorizontalAlignment.Center;
         _aide.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
-        _aide.OffsetTop = -44; _aide.OffsetBottom = -18;
+        _aide.OffsetTop = -44; _aide.OffsetBottom = -18; _aide.OffsetLeft = 40; _aide.OffsetRight = -40; _aide.AutowrapMode = TextServer.AutowrapMode.WordSmart; _aide.GrowVertical = Control.GrowDirection.Begin; _aide.VerticalAlignment = VerticalAlignment.Bottom;
         _racine.AddChild(_aide);
 
         Jauges = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -189,7 +189,7 @@ public partial class Hud : CanvasLayer
         if (nom != null) _aide.Text = _aide.Text.Replace("Molette  distance", "C  appeler     M  carte");
     }
     /// <summary>La bête a des ailes : l'aide le dit.</summary>
-    public void AideVol(bool vole) => _aide.Text = _aide.Text.Replace("Espace  saut", vole ? "Espace  saut, puis vol     Ctrl  piquer" : "Espace  saut, puis planer     Ctrl  piquer");
+    public void AideVol(bool vole) => _aide.Text = _aide.Text.Replace("Espace  saut", vole ? "Espace  saut, vol     Ctrl  piquer" : "Espace  saut, planer     Ctrl  piquer");
     /// <summary>La bête vit dans l'eau : l'aide le dit.</summary>
     public void AideNage() => _aide.Text = _aide.Text.Replace("Espace  saut", "Ctrl  plonger     Espace  remonter");
     public void Invite(string texte) { if (_invite.Text != texte) _invite.Text = texte; }

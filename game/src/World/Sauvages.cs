@@ -371,7 +371,7 @@ public partial class Sauvages : Node3D
             if (e.Regime == Regime.Carnivore)
             {
                 foreach (var o in Betes) if (o.Vivante && o.E != e && o.E.Regime == Regime.Herbivore && o.E.Vie < e.Vie * 1.8f && !TropHaut(s, o) && Plat(o.Pos, s.Pos) * 0.75f is var d && d < mieux) { mieux = d; b = o; a = null; }
-                if (joueur && s.Craint <= 0 && Lien(e) < 0.45f && dj * (Lien(e) < -0.2f ? 0.7f : 1f) < Mathf.Min(mieux, 26f)) { moi = true; b = null; a = null; }
+                if (joueur && !Treve && s.Craint <= 0 && Lien(e) < 0.45f && dj * (Lien(e) < -0.2f ? 0.7f : 1f) < Mathf.Min(mieux, 26f)) { moi = true; b = null; a = null; }
             }
             if (moi || b != null || a != null) { s.Joueur = moi; s.Bete = b; s.Proie = a; Passe(s, Etat.Traque, 16f); return; }
         }
@@ -408,6 +408,9 @@ public partial class Sauvages : Node3D
         s.Etat = Etat.Suit;
     }
     Sauvage _cibleJoueur;
+    /// <summary>Le temps de regarder autour de soi après une naissance : aucune affamée ne se met en chasse du joueur, sauf s'il a frappé le premier. Les bêtes territoriales menacent toujours.</summary>
+    public float Repit = 35f;
+    bool Treve => Age < Repit && _cibleJoueur == null;
 
     Vector3? Cible(Sauvage s)
     {

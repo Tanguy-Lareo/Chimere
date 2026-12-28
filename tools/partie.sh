@@ -8,7 +8,7 @@ joue() { # nom, options…
   local n=$1; shift; timeout 3600 godot --headless --path game --fixed-fps 30 res://scenes/Partie.tscn -- "$@" > "$D/$n.log" 2>&1; local c=$?
   local x; x=$(grep -cE "^(SCRIPT )?ERROR: .*(Exception|null)" "$D/$n.log"); grep "ÉCHEC\|échec(s)" "$D/$n.log"; [ $c -eq 0 ] && [ "$x" -eq 0 ] || { mal=$((mal+1)); echo "ÉCHEC $n : code $c, $x erreur(s) de script (voir $D/$n.log)"; }
 }
-joue terre --milieu=terre --regime=chair --clavier=azerty; joue terre-reprise --milieu=terre --reprise --clavier=azerty
-joue eau --milieu=eau --regime=algues --clavier=qwerty;    joue eau-reprise --milieu=eau --reprise --clavier=qwerty
-joue air --milieu=air --regime=deux --clavier=azerty;      joue air-reprise --milieu=air --reprise --clavier=azerty
+joue terre --milieu=terre --bouche=chair --clavier=azerty; joue terre-reprise --milieu=terre --reprise --clavier=azerty
+joue eau --milieu=eau --bouche=algues --clavier=qwerty;    joue eau-reprise --milieu=eau --reprise --clavier=qwerty
+joue air --milieu=air --bouche=deux --clavier=azerty;      joue air-reprise --milieu=air --reprise --clavier=azerty
 echo "$mal partie(s) en échec, journaux dans $D"; [ $mal -eq 0 ]

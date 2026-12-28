@@ -19,6 +19,17 @@ public partial class Guide : Node
         m.Hud.Jauges.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) }); m.Hud.Jauges.AddChild(_l);
     }
 
+    /// <summary>Ce qui tue dans l'instant passe avant tout le reste, à tout âge.</summary>
+    string Urgence()
+    {
+        var s = _m.Survie; var j = _m.Joueur;
+        if (s.Souffle < s.SouffleMax * 0.45f) return j.Echouee ? "Tu sèches : retourne à l’eau" : j.Plonge ? "Tu étouffes : remonte respirer   (Espace)" : "";
+        if (j.Nage && !j.Aquatique && s.Endurance < s.EnduranceMax * 0.45f) return "Tu t’épuises : regagne la rive, vite";
+        if (s.Soif < s.SoifMax * 0.18f) return "Tu meurs de soif : cherche une eau douce";
+        if (s.Faim < s.FaimMax * 0.18f) return "Tu meurs de faim : mange";
+        return "";
+    }
+
     string Suite()
     {
         var f = _a.L.F; var d = _m.Joueur.Bete?.Stats.Diet; bool M(string x) => d?.Contains(x) == true;
@@ -33,7 +44,7 @@ public partial class Guide : Node
     public override void _Process(double delta)
     {
         if (_m.Survie is not { } s) return; if (!_a.L.F.Bu && s.Soif > _soif + 0.02f && s.Invite.Contains("boire")) _a.L.F.Bu = true; _soif = s.Soif;
-        _t -= (float)delta; if (_t > 0) return; _t = 0.25f; string t = s.Mort ? _dit : Suite();
+        _t -= (float)delta; if (_t > 0) return; _t = 0.25f; string u = s.Mort ? "" : Urgence(), t = s.Mort ? _dit : u != "" ? u : Suite(); _l.AddThemeColorOverride("font_color", u != "" ? new Color(1f, 0.55f, 0.42f) : new Color(0.98f, 0.86f, 0.62f));
         if (t != _dit) { _dit = t; _l.Text = t; }
     }
 }
