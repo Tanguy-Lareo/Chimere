@@ -56,6 +56,7 @@ void fragment() {
 	// Vue de loin, la masse perce la brume au lieu de s'y noyer.
 	c = mix(c, brume_air, 0.42 * smoothstep(60.0, 420.0, -vue.z));
 #endif
+	if (dans_eau.w > 0.0) a *= exp(vue.z * dans_eau.w);
 	ALBEDO = c;
 	ALPHA = (a > 0.0 && a < 1.01) ? min(a, 1.0) : 0.0;
 }

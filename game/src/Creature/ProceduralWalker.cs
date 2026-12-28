@@ -402,8 +402,10 @@ public partial class ProceduralWalker : Node
             }
             else
             {
-                local.Y = RestHeight - len * (Flying ? f.Leg.Front ? 0.62f : 0.48f - 0.36f * _dive : 0.8f);   // replié en l'air
-                local.Z += (f.Leg.Front ? Flying ? -0.1f : 0.2f : Flying ? -0.72f - 0.35f * _dive : -0.2f) * len;
+                // Replié en l'air. Un oiseau range ses serres sous le ventre, à la naissance de la queue : plus loin, elles la perceraient.
+                float haut = _eventail ? -0.14f : 0.36f, loin = _eventail ? -0.30f : 0.35f;
+                local.Y = RestHeight - len * (Flying ? f.Leg.Front ? 0.62f : 0.48f - haut * _dive : 0.8f);
+                local.Z += (f.Leg.Front ? Flying ? -0.1f : 0.2f : Flying ? -0.72f - loin * _dive : -0.2f) * len;
             }
             var target = xf * local;
             f.Pos = f.Pos.Lerp(target, 1f - Mathf.Exp(-14f * dt));

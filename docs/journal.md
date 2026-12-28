@@ -333,7 +333,6 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Onglet Pièces** : une seule grille de vignettes, une recherche, des filtres Terre, Air et Mer. Un nouvel animal se range seul.
 - **Robes sauvages** : chaque espèce tire une robe dans les tons de son pays, plus sombre chez les prédateurs
   (`RobesSauvages.cs`).
-- **Limites connues** : une aile étrangère garde sa taille d'origine et paraît petite sur un gros corps.
 
 ![](captures/55-toucan.jpg)
 ![](captures/61-onglet-pieces.jpg)
@@ -360,3 +359,27 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 
 ![](captures/57-poulpe.jpg)
 ![](captures/57-poulpe-gestes.jpg)
+
+## 23. Le monde sous-marin
+
+- **Relief** : plateau côtier, talus à marches et canyons, plaine à 35-45 m, crêtes, fosses noires jusqu'à -84 m. Rien ne bouge
+  à terre ni sur le rivage (`Fonds.cs`, contrôlé par `--recette`).
+- **Milieux**, selon la profondeur et la chaleur de l'eau : prairie noyée, récif et jardins du lagon, forêt de varech, cimetière
+  des géants, grand noir, cheminées noires (`FloreMarine.cs`, `SemeurMarin.cs`). Le bandeau les nomme.
+- **Lumière** : caustiques, rais, neige marine, bulles, souffle qui s'échappe de la gueule ; le noir gagne avec la profondeur
+  (`SousMarin.cs`, `immersion.gdshader`). L'eau avait perdu son shader (erreur de compilation) : corrigé.
+- **Vie** : bancs qui s'ouvrent devant la bête (`Bancs.cs`, décor), poissons et calmars à prendre à toute profondeur, herbe marine
+  à brouter.
+- **Secrets** : la couvée cousue, sur la plaine ; l'œil au fond d'une fosse, qui s'ouvre quand on descend et suit la bête.
+- **Contrôle** : `--essai --volet=fonds` (coût des parcelles, bandeau, herbe, proie, lieux). Vues : `--seul=mer-…`.
+- **Reste** : fluidité non mesurée sur une vraie carte graphique ; l'herbier et le lagon sont les parcelles les plus chargées.
+
+![](captures/56-fonds-marins.jpg)
+
+## 24. Le faucon, des greffes plus justes
+
+- **Faucon pèlerin** : le plus rapide en piqué. Réussi posé, encore en retrait de l'artwork en vol.
+- **Ailes étrangères** : elles grandissent avec le corps qui les porte (`MatchWings`), sans changer l'aptitude au vol.
+- **Petites têtes sur grosses encolures** : le bout du cou s'amincit et recule jusqu'à son ancre ; elles ne s'y noient plus.
+
+![](captures/59-faucon.jpg)

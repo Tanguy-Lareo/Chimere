@@ -154,6 +154,9 @@ Singes (chimpanzé, gorille) :
   collerette : `Collerette.cs` la remonte et l'élargit sur un corps étranger. Au repos, l'aile emplumée avance de `Ailes.Avance` ; ne pas compenser dans le modèle.
 - Rémiges barrées : `barre=(devant, dos)` dans les couleurs de `aile` et dans `eventail`. Détail plus fin que les facettes (larme de l'effraie) : un `boudin`
   aplati posé 3 mm au-dessus de la peau ; une `limite` de couleur étroite se coupe en îlots.
+- Barres d'un plumage (ventre du faucon) : `barres` dans `faucon.py`, arcs de quatre triangles posés 8 à 10 mm au-dessus de la peau, en rangs décalés. Semées comme des mèches, elles deviennent des taches de léopard.
+- Oiseau dessiné en vol : le modeler posé, et mettre `vol=<phase>` dans `planche_modele.py` ; les vues « trois » et « tete » sont prises en vol, battement figé.
+- Ailes étrangères : le jeu les agrandit selon la longueur du tronc porteur (`CreatureAssembler.MatchWings`) ; ne pas grossir le modèle pour cela.
 - Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
 
 ### Marins (raie, hippocampe)
@@ -178,6 +181,9 @@ Singes (chimpanzé, gorille) :
 - Ventouses en `pose()` : elles suivent la peau du bras sans être soudées.
 - L'assembleur ajoute des pattes imaginaires (`Charpente`) qui portent le corps dans la marche commune ; `LivingSkin.Enfile` passe les os ;
   `ProceduralWalker.Tentacules.cs` fait le mouvement. Le banc juge les pattes imaginaires, pas les bras : regarder les films.
+- Sous une épaule haute, l'assembleur allonge les bras (`Etire`, jusqu'à 2,4 fois) pour que près de la moitié s'étale au sol. Modeler chaque ventouse en
+  volume séparé du bras : elle s'espace sans s'étirer.
+- Tête dont la bouche pend dessous (`Pendant`) : sur un cou étranger, `Coiffe` replie la bouche vers l'avant et relève l'arrière du crâne.
 - Une bête posée sur ses seuls bras et qui a des branchies est « aquatique ». Sans branchies, elle marche à terre.
 - Planche : `flotte` montre la pose modelée ; sans lui, les bras sont étalés au sol.
 

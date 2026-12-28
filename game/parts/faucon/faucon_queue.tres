@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/faucon/faucon_queue.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "faucon_queue"
+DisplayName = "Queue de faucon"
+Animal = "faucon"
+Type = 8
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("queue")
+MinScale = 0.7
+MaxScale = 1.4
+Weight = 0.15
+Stats = {"vitesse": 2.0}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray()
+Posture = 0

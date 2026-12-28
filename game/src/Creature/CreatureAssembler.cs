@@ -131,7 +131,7 @@ public static class CreatureAssembler
 
     /// <summary>
     /// Allonge un bras souple sans l'épaissir, pour qu'une épaule haute lui laisse de quoi s'étaler au sol. Les petits volumes posés
-    /// sur lui (ventouses) s'espacent sans se déformer.
+    /// sur lui (ventouses) s'espacent et grossissent un peu, sans se déformer.
     /// </summary>
     static void Etire(string id, Tentacule t, float k)
     {
@@ -147,15 +147,20 @@ public static class CreatureAssembler
                 for (int i = 0; i + 1 < j.Length; i++) { var d = j[i + 1] - j[i]; var p = j[i] + d * Mathf.Clamp((v - j[i]).Dot(d) / d.LengthSquared(), 0, 1); if (v.DistanceSquaredTo(p) < mieux) { mieux = v.DistanceSquaredTo(p); r = p; } }
                 return (r - j[0]) * (k - 1);
             }
-            // Volumes séparés du maillage, reconnus à leurs sommets communs.
-            var f = t.Chair.Mesh.GetFaces(); var chef = new Dictionary<Vector3I, Vector3I>(); Vector3I Cle(Vector3 v) => (Vector3I)(v * 20000f).Round();
+            // Volumes séparés du maillage, reconnus à leurs sommets communs. (« GetFaces » arrondit les sommets : on lit les tableaux.)
+            var f = Enumerable.Range(0, t.Chair.Mesh.GetSurfaceCount()).SelectMany(n =>
+            {
+                var a = t.Chair.Mesh.SurfaceGetArrays(n); var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var x = a[(int)Mesh.ArrayType.Index];
+                return x.VariantType == Variant.Type.Nil ? v : x.AsInt32Array().Select(i => v[i]).ToArray();
+            }).ToArray();
+            var chef = new Dictionary<Vector3I, Vector3I>(); Vector3I Cle(Vector3 v) => (Vector3I)(v * 20000f).Round();
             Vector3I Chef(Vector3I a) { while (chef.TryGetValue(a, out var b) && b != a) a = chef[a] = chef.GetValueOrDefault(b, b); return a; }
             foreach (var v in f) chef[Cle(v)] = Cle(v);
             for (int i = 0; i + 2 < f.Length; i += 3) { var a = Chef(Cle(f[i])); chef[Chef(Cle(f[i + 1]))] = a; chef[Chef(Cle(f[i + 2]))] = a; }
             var bouts = new Dictionary<Vector3I, (Vector3 S, int N)>();
             foreach (var v in f) { var a = Chef(Cle(v)); var (s, n) = bouts.GetValueOrDefault(a); bouts[a] = (s + v, n + 1); }
-            int gros = bouts.Values.Max(b => b.N); var pousse = bouts.Where(b => b.Value.N < gros).ToDictionary(b => b.Key, b => Axe(b.Value.S / b.Value.N));
-            _fitted[key] = mesh = SpineCurve.Warp(t.Chair.Mesh, v => v + (pousse.TryGetValue(Chef(Cle(v)), out var d) ? d : Axe(v)));
+            int gros = bouts.Values.Max(b => b.N); var pousse = bouts.Where(b => b.Value.N < gros).ToDictionary(b => b.Key, b => b.Value.S / b.Value.N); float gonfle = Mathf.Pow(k, 0.5f);
+            _fitted[key] = mesh = SpineCurve.Warp(t.Chair.Mesh, v => pousse.TryGetValue(Chef(Cle(v)), out var o) ? o + Axe(o) + (v - o) * gonfle : v + Axe(v));
         }
         t.Chair.Mesh = mesh;
     }
@@ -183,7 +188,7 @@ public static class CreatureAssembler
     {
         if (porteuse == null || piece.Animal == porteuse.Animal) return 1f;
         float a = Section($"{piece.Animal}_{slot}"), b = Section($"{porteuse.Animal}_{slot}");
-        return a < 0.01f || b < 0.01f ? 1f : Mathf.Clamp(Mathf.Sqrt(b / a), 0.75f, 1.55f);
+        return a < 0.01f || b < 0.01f ? 1f : Mathf.Clamp(Mathf.Sqrt(b / a), 0.75f, slot == Slots.Tete ? 1.9f : 1.55f);
     }
 
     static readonly System.Collections.Generic.Dictionary<string, float> _pendants = new();
@@ -243,7 +248,7 @@ public static class CreatureAssembler
         // Rapport entre la tête posée et celle pour laquelle ce cou a été dessiné, dans l'échelle du cou.
         float a = Section($"{def.Animal}_{Slots.Tete}"), b = (Pendant(tete) is > 0 and var bas ? bas : Section($"{tete.Animal}_{Slots.Tete}")) * Accorde(Slots.Tete, tete, def) * echelle;
         if (a < 0.01f || b < 0.01f) return;
-        bool pend = Pendant(tete) > 0; float k = Mathf.Clamp(Mathf.Snapped(b / a, 0.02f), pend ? 0.48f : 0.45f, 1.35f);
+        bool pend = Pendant(tete) > 0; float k = Mathf.Clamp(Mathf.Snapped(b / a, 0.02f), pend ? 0.48f : 0.40f, 1.35f);
         if (Mathf.Abs(k - 1f) < 0.05f) return;
         var fin = PartValidator.RelativeTransform(bout, cou).Origin; float l2 = fin.LengthSquared(); if (l2 < 1e-5f) return;
         int i = 0;
@@ -256,11 +261,38 @@ public static class CreatureAssembler
                 _fitted[key] = mesh = SpineCurve.Warp(m.Mesh, v =>
                 {
                     var p = xf * v; float t = p.Dot(fin) / l2; var axe = fin * t;
-                    return back * (axe + (p - axe) * Mathf.Lerp(1f, k, pend ? Mathf.SmoothStep(-0.2f, 1f, t) : Mathf.SmoothStep(0.15f, 0.95f, t)));
+                    // Ce qui dépasse l'ancre était fait pour se perdre dans une grosse tête : une petite s'y noierait.
+                    var pose = t > 1f && k < 1f ? fin * (1f + (t - 1f) * k * k * 0.5f) : axe;
+                    return back * (pose + (p - axe) * Mathf.Lerp(1f, k, pend ? Mathf.SmoothStep(-0.2f, 1f, t) : Mathf.SmoothStep(0.15f, 0.95f, t)));
                 });
             }
             m.Mesh = mesh;
         }
+    }
+
+    static readonly System.Collections.Generic.Dictionary<string, float> _troncs = new();
+
+    /// <summary>
+    /// Accorde des ailes étrangères au corps qui les porte : celles d'une chouette grandissent sur un ours au lieu de lui pendre au
+    /// dos comme un ornement. L'écart de longueur n'est rattrapé qu'en partie, et jamais à la baisse. Rien que l'image : la voilure,
+    /// donc l'aptitude au vol, reste celle de la fiche.
+    /// </summary>
+    static float MatchWings(PartDef dos, PartDef corps)
+    {
+        if (corps == null || dos.Animal == corps.Animal) return 1f;
+        // Longueur du tronc, dressé ou couché.
+        float Tronc(string animal)
+        {
+            lock (_troncs) if (_troncs.TryGetValue(animal, out float v)) return v;
+            float r = 0; if (PartRegistry.Get(animal + "_corps")?.Model?.Instantiate<Node3D>() is { } n)
+            {
+                foreach (var m in SeamFuser.OwnMeshes(n)) { var t = m.GetAabb().Size; r = Mathf.Max(r, new Vector2(t.Y, t.Z).Length()); }
+                n.Free();
+            }
+            lock (_troncs) _troncs[animal] = r; return r;
+        }
+        float a = Tronc(dos.Animal), b = Tronc(corps.Animal);
+        return a < 0.01f || b < 0.01f ? 1f : Mathf.Clamp(Mathf.Pow(b / a, 0.75f), 1f, 2.4f);
     }
 
     /// <summary>Plie le corps le long de sa colonne : maillage et ancres.</summary>
@@ -473,6 +505,7 @@ public static class CreatureAssembler
             {
                 BendBack(c, anchor, inst);
                 Ailes.Declare(c, def, inst);
+                if (c.Wings.Count > 0) inst.Scale *= MatchWings(def, bp.Def(Slots.Corps));
             }
             // Colonne redressée : le cou en rattrape une part, la tête le reste, pour que le regard porte devant.
             if (slot == Slots.Cou)
