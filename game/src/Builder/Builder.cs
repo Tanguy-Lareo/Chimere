@@ -40,7 +40,7 @@ public partial class Builder : Node3D
 
     public override void _Ready()
     {
-        PartRegistry.EnsureLoaded();
+        PartRegistry.EnsureLoaded(); LivingSkin.GardeToile = true;
         _rng.Randomize();
         Stage = new BuilderStage { Name = "Decor" };
         AddChild(Stage);
@@ -55,6 +55,7 @@ public partial class Builder : Node3D
         RefreshAll();
 
         if (OS.GetCmdlineUserArgs().Contains("--essai-lignee")) { _ = EssaiLignee.Atelier(this); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--essai-peinture")) { _ = EssaiPeinture.Atelier(this); return; }
         var shot = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shot="));
         var gestes = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--gestes="));
         if (gestes != null) AddChild(new BuilderShot { Builder = this, OutDir = gestes["--gestes=".Length..], Gestes = true });
@@ -63,6 +64,8 @@ public partial class Builder : Node3D
         if (vitrine != null) AddChild(new BuilderShot { Builder = this, OutDir = vitrine["--vitrine=".Length..], Vitrine = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--creature="))?[11..] ?? "loup" });
         if (shot != null) AddChild(new BuilderShot { Builder = this, OutDir = shot["--shot=".Length..] });
     }
+
+    public override void _ExitTree() { LivingSkin.GardeToile = false; Apercu.Modele = null; }
 
     static CreatureBlueprint DefaultBlueprint()
     {
@@ -130,6 +133,8 @@ public partial class Builder : Node3D
         Change(null, () =>
         {
             Blueprint.Parts.Remove(slot);
+            // Un détail retiré emporte sa peinture ; une pièce du corps la laisse en attente de la suivante.
+            if (Slots.IsDetail(slot)) Blueprint.Peinture.Oublie(slot);
             if (Slots.IsLeg(slot)) Blueprint.Parts.Remove(Slots.FootOf(slot));
         });
     }
@@ -147,6 +152,7 @@ public partial class Builder : Node3D
 
     public void SetTint(float h, float s, float v)
     {
+        Note("teinte");
         Blueprint.Hue = h; Blueprint.Saturation = s; Blueprint.Value = v;
         ApplySkin();
     }
@@ -159,6 +165,7 @@ public partial class Builder : Node3D
 
     public void SetSkin(string skin)
     {
+        Note("peau");
         Blueprint.Skin = CreatureAssembler.NormalizeSkin(skin);
         // Choisir une peau applique sa teinte naturelle ; la palette permet ensuite de la changer.
         (Blueprint.Hue, Blueprint.Saturation, Blueprint.Value) = CreatureAssembler.SkinTint(skin);
@@ -205,6 +212,7 @@ public partial class Builder : Node3D
     {
         // Le détail numéroté qui était choisi n'existe peut-être pas dans la nouvelle créature.
         if (Selected != null && !bp.Parts.ContainsKey(Selected)) Selected = Slots.Base(Selected);
+        _nomSaisi = false;
         Change(null, () => Blueprint = bp);
     }
 
@@ -267,16 +275,18 @@ public partial class Builder : Node3D
     /// </summary>
     void Change(string op, Action mutate)
     {
-        if (op == null || op != _lastOp) SnapshotPrevious();
+        bool note = op == null || op != _lastOp;
+        if (note) { SnapshotPrevious(); Note(); }
         _lastOp = op;
         var avant = L != null ? Blueprint.Clone() : null;
         mutate();
         if (avant != null && !Accepte(avant))
         {
             Blueprint = avant; if (Selected != null && Slots.IsDetail(Selected) && !avant.Parts.ContainsKey(Selected)) Selected = avant.DetailKeys(Slots.Base(Selected)).FirstOrDefault() ?? Slots.Base(Selected);
+            if (note) OublieDernier();
             RefreshAll(); return;
         }
-        _bouge = true;
+        _bouge = true; _couche = -1;
         Rebuild(false);
         RefreshAll();
     }
@@ -301,6 +311,7 @@ public partial class Builder : Node3D
         Stage.SetCreature(Creature, snap, geste);
         _highlight = (ShaderMaterial)Creature.SkinMaterial.Duplicate();
         ApplyHighlight();
+        _pose = null; _aRepeindre = false; _apercu = null; if (ModePeinture) Fige();
     }
 
     /// <summary>Maillages propres à une pièce (sans ceux des pièces qu'elle porte).</summary>
@@ -321,6 +332,7 @@ public partial class Builder : Node3D
     void ApplyHighlight()
     {
         if (Creature == null) return;
+        Creature.Living?.Colle(_highlight);
         var selected = new HashSet<MeshInstance3D>();
         foreach (var n in PartNodes(Selected))
         {
@@ -401,6 +413,7 @@ public partial class Builder : Node3D
         _time += delta;
         _highlight?.SetShaderParameter("highlight", 0.14f + 0.07f * Mathf.Sin((float)_time * 3.2f));
         ApplyDrag();
+        SuitPinceau();
         UpdateLayout();
         UpdateToast(delta);
     }
@@ -410,10 +423,22 @@ public partial class Builder : Node3D
         if (e is not InputEventKey { Pressed: true, Echo: false } k) return;
         switch (k.Keycode)
         {
+            case Key.Z when k.IsCommandOrControlPressed() && !k.ShiftPressed: Annule(); break;
+            case Key.Z or Key.Y when k.IsCommandOrControlPressed(): Retablit(); break;
+            case Key.Tab: OuvrePeinture(!ModePeinture); break;
+            case Key.Delete or Key.Backspace when ModePeinture: if (CoucheChoisie != null) Retire(_couche, 1); break;
+            case Key.Escape when ModePeinture: Pipette = false; ChoisitCouche(-1); break;
+            case Key.Plus or Key.KpAdd or Key.Equal when ModePeinture: ChangeTaille(1); break;
+            case Key.Minus or Key.KpSubtract when ModePeinture: ChangeTaille(-1); break;
+            case Key.B when ModePeinture: ChoisitOutil(Outil.Pinceau); break;
+            case Key.G when ModePeinture: ChoisitOutil(Outil.Gomme); break;
+            case Key.P when ModePeinture: ChoisitOutil(Outil.Pot); break;
+            case Key.M when ModePeinture: ChoisitOutil(Outil.Motif); break;
+            case Key.I when ModePeinture: PrendPipette(); break;
             case Key.Delete or Key.Backspace: RemovePart(Selected); break;
             case Key.Escape: SelectSlot(null); break;
-            case Key.D when k.CtrlPressed: DuplicateDetail(); break;
-            case Key.R: ResetPose(Selected); break;
+            case Key.D when k.CtrlPressed && !ModePeinture: DuplicateDetail(); break;
+            case Key.R when !ModePeinture: ResetPose(Selected); break;
             case Key.Plus or Key.KpAdd or Key.Equal: NudgeScale(1); break;
             case Key.Minus or Key.KpSubtract: NudgeScale(-1); break;
             default: return;

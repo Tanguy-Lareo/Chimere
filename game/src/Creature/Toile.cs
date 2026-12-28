@@ -104,6 +104,9 @@ public sealed class Toile
         for (int i = 0; i < tranches; i++) if (lo[i] > hi[i]) (lo[i], hi[i]) = i > 0 ? (lo[i - 1], hi[i - 1]) : (-0.1f, 0.1f);
         for (int t = 0; t < 3; t++) foreach (var v in new[] { lo, hi }) { var o = (float[])v.Clone(); for (int i = 0; i < tranches; i++) v[i] = (o[Mathf.Max(i - 1, 0)] + 2 * o[i] + o[Mathf.Min(i + 1, tranches - 1)]) / 4; }
 
+        // Derrière les hanches, le tronc se referme : le bas du ventre reste celui des flancs, sinon toute la croupe passerait pour du ventre.
+        int han = Mathf.Clamp(Mathf.RoundToInt((0.22f * G.Dos - s0) / pas), 0, tranches - 1); for (int i = 0; i < han; i++) lo[i] = Mathf.Min(lo[i], lo[han]);
+
         _m.Dos = G.Dos; _m.Nez = nez > float.MinValue ? nez : s1; _m.Croupe = 0; _m.Yeux = G.Yeux.ToArray(); _m.Nuque = G.ATete ? G.Long(G.Tete, false).s : _m.Nez - 0.3f * G.Dos;
         var loin = new float[_pieces.Length]; for (int k = 0; k < F.Length; k++) loin[F[k].Piece] = Mathf.Max(loin[F[k].Piece], F[k].Centre.DistanceTo(_pieces[F[k].Piece].Attache));
         var hanche = _pieces.Select(r => G.Membres.TryGetValue(r.Cle, out var m) ? G.Long(m[0], false).s : 0f).ToArray();
@@ -120,9 +123,9 @@ public sealed class Toile
                     {
                         // Du haut du membre vers le bas : les rayures, verticales sur le flanc, tournent pour devenir des anneaux.
                         var (d, total, axe) = Gabarit.Membre(m, l.Q); l.L = Mathf.Clamp(d / total, 0, 1); float w = Mathf.SmoothStep(0.08f, 0.52f, l.L), vers = Mathf.Clamp((r.Droite ? axe.X - l.Q.X : l.Q.X - axe.X) / (0.035f * G.Dos), -1, 1);
-                        l.S = Mathf.Lerp(l.S, hanche[p] - d, w); l.H = Mathf.Lerp(l.H, 0.42f + 0.30f * vers, Mathf.SmoothStep(-0.02f, 0.16f, l.L)); l.E = Mathf.SmoothStep(0.15f, 1f, l.L); break;
+                        l.S = Mathf.Lerp(l.S, hanche[p] - d, w); float flanc = 0.42f + 0.30f * vers; l.H = Mathf.Lerp(Mathf.Max(l.H, flanc), flanc, Mathf.SmoothStep(-0.02f, 0.16f, l.L)); l.E = Mathf.SmoothStep(0.15f, 1f, l.L); break;
                     }
-                    case Motifs.Zone.Queue: l.L = G.QueueBase > s0 ? Mathf.Clamp((G.QueueBase - l.S) / Mathf.Max(G.QueueBase - s0, 0.05f), 0, 1) : 0; l.E = l.L; break;
+                    case Motifs.Zone.Queue: l.L = G.QueueBase > s0 ? Mathf.Clamp((G.QueueBase - l.S) / Mathf.Max(G.QueueBase - s0, 0.05f), 0, 1) : 0; l.E = l.L; l.H = 0.30f + 0.70f * l.H; break;   // le dessous de la queue reste une fine bande
                     case Motifs.Zone.Detail: l.L = l.Q.DistanceTo(r.Attache) / Mathf.Max(loin[p], 0.01f); l.E = 0.25f + 0.75f * l.L; l.H = Mathf.Lerp(l.H, 0.8f, 0.7f); break;
                     case Motifs.Zone.Tete: l.E = Mathf.SmoothStep(0.35f, 1f, (l.S - _m.Nuque) / Mathf.Max(_m.Nez - _m.Nuque, 0.05f)); break;
                 }
@@ -300,16 +303,25 @@ public sealed class Toile
         return a < 1 ? (Colors.Black, 0) : (new Color(r / a / 255f, v / a / 255f, b / a / 255f), a / n / 255f);
     }
 
+    /// <summary>Teinte de la facette la plus proche d'un point d'une pièce, serrée dans un nombre négatif que le shader sait lire ; 0 : rien.</summary>
+    public float Code(string cle, Vector3 local)
+    {
+        int p = Array.FindIndex(_pieces, r => r.Cle == cle); if (p < 0) return 0;
+        float best = float.MaxValue; int f = -1; foreach (int k in _de[p]) { float d = _local[Points + k].DistanceSquaredTo(local); if (d < best) { best = d; f = k; } }
+        if (f < 0) return 0; var (c, a) = Teinte(f); int q = Mathf.RoundToInt(a * 7); if (q == 0) return 0;
+        int S(float v) => Mathf.RoundToInt(Mathf.Clamp(v, 0, 1) * 127); return -(1f + (S(c.R) | S(c.G) << 7 | S(c.B) << 14 | q << 21));
+    }
+
     /// <summary>Empreinte de ce qui est affiché, pour les essais.</summary>
     public ulong Empreinte { get { ulong h = 14695981039346656037; foreach (byte b in _teinte) h = (h ^ b) * 1099511628211; foreach (byte b in _enduit) h = (h ^ b) * 1099511628211; return h; } }
 
-    /// <summary>Part de la surface d'une pièce couverte de peinture (0 à 1), pour les essais.</summary>
-    public float Couverture(string slot, Func<Color, bool> teinte = null)
+    /// <summary>Part de la surface d'une pièce, ou d'un de ses côtés, couverte de peinture (0 à 1), pour les essais.</summary>
+    public float Couverture(string slot, Func<Color, bool> teinte = null, int cote = 0)
     {
         double aire = 0, peinte = 0;
         for (int k = 0; k < F.Length; k++)
         {
-            if (slot != null && _pieces[F[k].Piece].Slot != slot || F[k].Mat == Matieres.Corne) continue; float a = (_coin[3 * k + 1] - _coin[3 * k]).Cross(_coin[3 * k + 2] - _coin[3 * k]).Length(); aire += a;
+            if (slot != null && _pieces[F[k].Piece].Slot != slot || F[k].Mat == Matieres.Corne || F[k].Centre.X * cote < 0) continue; float a = (_coin[3 * k + 1] - _coin[3 * k]).Cross(_coin[3 * k + 2] - _coin[3 * k]).Length(); aire += a;
             int n = 0; for (int o = F[k].Debut; o < F[k].Fin; o++) if (_teinte[4 * o + 3] > 127 && (teinte == null || teinte(new Color(_teinte[4 * o] / 255f, _teinte[4 * o + 1] / 255f, _teinte[4 * o + 2] / 255f)))) n++;
             peinte += a * n / (F[k].Fin - F[k].Debut);
         }

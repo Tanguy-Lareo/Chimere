@@ -66,7 +66,8 @@ public class Trait
     /// <summary>Pour une pièce de paire peinte sans symétrie : 1 à gauche, -1 à droite ; 0 pour les deux.</summary>
     public int Cote;
     /// <summary>Rayon, en unités du modèle : la peinture grandit avec sa pièce.</summary>
-    public float R;
+    public float R { get => _r; set => _r = (float)Math.Round(value, 4); }
+    float _r;
     public List<Touche> P = new();
 }
 
@@ -77,7 +78,7 @@ public class Couche
     public Color C1 = Colors.Black, C2 = Colors.Black;
     /// <summary>Certains motifs ont une seconde teinte facultative (cœur d'une rosette, joints d'une girafe).</summary>
     public bool Deux;
-    public float Force = 1f;
+    public float Force { get => _force; set => _force = Net(value); }
     public Effet Effet;
     public bool Visible = true, Miroir = true;
     /// <summary>Emplacements couverts par un pot ou un motif ; vide : toute la bête.</summary>
@@ -85,7 +86,9 @@ public class Couche
     public Matieres Sur = Matieres.Robe;
     // motif
     public Motif Motif;
-    public float Taille = 0.5f, Densite = 0.5f, Etendue = 0.6f;
+    public float Taille { get => _taille; set => _taille = Net(value); }
+    public float Densite { get => _densite; set => _densite = Net(value); }
+    public float Etendue { get => _etendue; set => _etendue = Net(value); }
     public int Graine;
     // pinceau et gomme
     public Bord Bord;
@@ -98,11 +101,13 @@ public class Couche
     public bool MemesZones(Couche o) => o.Outil == Outil && o.Motif == Motif && o.Taille == Taille && o.Densite == Densite && o.Etendue == Etendue && o.Graine == Graine && o.Bord == Bord
         && ReferenceEquals(o.Traits, Traits) && o.Sur == Sur && o.Miroir == Miroir && o.Pieces.SequenceEqual(Pieces) && Forme(o.Effet) == Forme(Effet);
 
-    static float Net(float v) => Mathf.Snapped(v, 0.001f);
+    /// <summary>Trois décimales : un réglage relu est exactement celui qu'on a posé.</summary>
+    static float Net(float v) => (float)Math.Round(v, 3);
+    float _force = 1f, _taille = 0.5f, _densite = 0.5f, _etendue = 0.6f;
 
     public Godot.Collections.Dictionary Ecrit()
     {
-        var d = new Godot.Collections.Dictionary { ["outil"] = Outil.ToString().ToLowerInvariant(), ["c1"] = C1.ToHtml(false), ["force"] = Net(Force) };
+        var d = new Godot.Collections.Dictionary { ["outil"] = Outil.ToString().ToLowerInvariant(), ["c1"] = C1.ToHtml(false), ["force"] = Force };
         if (Effet != Effet.Mat) d["effet"] = Effet.ToString().ToLowerInvariant();
         if (!Visible) d["cachee"] = true;
         if (!Miroir) d["libre"] = true;
@@ -110,7 +115,7 @@ public class Couche
         if (Pieces.Length > 0) d["pieces"] = string.Join(",", Pieces);
         if (Outil == Outil.Motif)
         {
-            d["motif"] = Motif.ToString().ToLowerInvariant(); d["taille"] = Net(Taille); d["densite"] = Net(Densite); d["etendue"] = Net(Etendue); d["graine"] = Graine;
+            d["motif"] = Motif.ToString().ToLowerInvariant(); d["taille"] = Taille; d["densite"] = Densite; d["etendue"] = Etendue; d["graine"] = Graine;
             if (Deux) d["c2"] = C2.ToHtml(false);
         }
         if (Outil is Outil.Pinceau or Outil.Gomme)
@@ -119,7 +124,7 @@ public class Couche
             var l = new Godot.Collections.Array();
             foreach (var t in Traits)
             {
-                var e = new Godot.Collections.Dictionary { ["piece"] = t.Piece, ["sur"] = t.Sur, ["r"] = Mathf.Snapped(t.R, 0.0001f), ["p"] = Touche.Ecrit(t.P) };
+                var e = new Godot.Collections.Dictionary { ["piece"] = t.Piece, ["sur"] = t.Sur, ["r"] = t.R, ["p"] = Touche.Ecrit(t.P) };
                 if (t.Cote != 0) e["cote"] = t.Cote;
                 l.Add(e);
             }
