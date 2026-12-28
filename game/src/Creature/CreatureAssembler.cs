@@ -499,7 +499,7 @@ public static class CreatureAssembler
     {
         string slot = Slots.FootOf(legSlot);
         var def = bp.Def(slot);
-        bool has = def != null && def.Accepts(slot) && def.Model != null;
+        bool nageoire = bp.Def(legSlot).Nageoire, has = !nageoire && def != null && def.Accepts(slot) && def.Model != null;   // une nageoire n'a pas de pied
         bool grounded = bp.IsGrounded(legSlot);
         float scale = bp.ScaleOf(slot);
         var info = new AnchorInfo { Slot = slot, Occupied = has };
@@ -534,7 +534,7 @@ public static class CreatureAssembler
             AddLeg(c, leg, legSlot == Slots.Avant, left, grounded, bp.Parts[legSlot].Rot);
             if (bp.Def(legSlot).Nageoire && c.Arms.Count > 0 && c.Arms[^1].Root == leg) { c.Fins.Add(c.Arms[^1]); c.Arms.RemoveAt(c.Arms.Count - 1); }
         }
-        if (info.Node != null) c.Anchors.Add(info);
+        if (info.Node != null && !nageoire) c.Anchors.Add(info);
     }
 
     /// <summary>Une nageoire n'a pas de pied : on lui donne un bout, là où finit sa dernière partie.</summary>
