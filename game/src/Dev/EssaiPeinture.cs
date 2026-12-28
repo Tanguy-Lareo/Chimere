@@ -87,7 +87,7 @@ public static class EssaiPeinture
         b.PlacePart(Slots.Tete, idTete); await Images(b, 2); V("et revient exacte", T(b).Empreinte == tete);
         b.SelectSlot(Slots.Tete); b.SetScale(1.2f); await Images(b, 2); float t3 = T(b).Couverture(Slots.Tete, Rouge); V("elle grandit avec sa pièce", Mathf.Abs(t3 - t1) < 0.35f * t1, $"{t1:P1} -> {t3:P1}"); b.SelectSlot(null);
         b.Annule(); b.Annule(); b.Annule(); await Images(b, 2); V("tout annulé, même les pièces", b.Blueprint.ToJson() == avant && T(b).Empreinte == tete);
-        b.RemovePart(Slots.Tete); await Images(b, 2); V("pièce retirée, peinture en attente", b.Blueprint.Peinture.Couches.Count == 1 && T(b).Couverture(null) == 0 | true); b.PlacePart(Slots.Tete, idTete); await Images(b, 2); V("elle l’attendait", T(b).Couverture(Slots.Tete, Rouge) > 0.7f * t1);
+        b.RemovePart(Slots.Tete); await Images(b, 2); V("pièce retirée, peinture en attente", b.Blueprint.Peinture.Couches.Count == 1 && T(b).Couverture(Slots.Tete) == 0); b.PlacePart(Slots.Tete, idTete); await Images(b, 2); V("elle l’attendait", T(b).Couverture(Slots.Tete, Rouge) > 0.7f * t1);
 
         // Détails : la copie est peinte comme l'original, le retrait emporte la peinture.
         string corne = b.AddDetail("acc_plaque"); b.ChoisitOutil(Outil.Pot); await Images(b, 1); b.Blueprint.Peinture.Couches.Add(new Couche { Outil = Outil.Pot, C1 = rouge, Pieces = new[] { corne }, Sur = Matieres.Robe | Matieres.Corne }); b.SelectSlot(corne); b.DuplicateDetail(); string copie = b.Selected;
@@ -100,6 +100,8 @@ public static class EssaiPeinture
             string j = b.Blueprint.ToJson(); ulong e = T(b).Empreinte; b.SaveCurrent(); b.LoadPure("poney"); bool lu = b.LoadFrom(CreatureBlueprint.PathFor("Essai peinture")); await Images(b, 2);
             V($"sauver et recharger {qui}", lu && b.Blueprint.ToJson() == j && T(b).Empreinte == e, $"{j.Length / 1024} Ko, {b.Blueprint.Peinture.Couches.Count} couches, données {(b.Blueprint.ToJson() == j ? "égales" : "différentes")}, images {(T(b).Empreinte == e ? "égales" : "différentes")}"); V("cornes et yeux épargnés par le pinceau", T(b).F.Where((f, i) => f.Pupille && T(b).Teinte(i).couverture > 0).Count() == 0);
         }
+
+        DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(CreatureBlueprint.PathFor("Essai peinture")));   // rien ne traîne parmi les vraies créatures
 
         // Dans le monde : même corps et même peinture partagent leur peau, une autre peinture non.
         var bp = Exemples.Get("cerf"); bp.Peinture.Couches.AddRange(RobesPretes.Get("Zèbre")); var autre = bp.Clone(); autre.Peinture.Couches.RemoveAt(1); LivingSkin.VidePeaux();
