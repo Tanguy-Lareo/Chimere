@@ -10,6 +10,12 @@ public class LegRig
 {
     public Node3D Root, Upper, Lower, Foot, Tip;
     public bool Front, Left;
+    /// <summary>Paire portée par le corps : 0 avant, 1 milieu, 2 arrière. « Front » dit son rôle dans la marche, pas sa place.</summary>
+    public int Rang;
+    /// <summary>Patte du milieu entre deux autres paires au sol : elle suit le tronc sans régler son assiette.</summary>
+    public bool Mediane;
+    /// <summary>Paire de derrière dans la marche.</summary>
+    public bool Hind => !Front && !Mediane;
     /// <summary>Petit bras porté replié, tel qu'il est modelé, au lieu de pendre.</summary>
     public bool Replie;
     public Vector3 Knee, Ankle, TipOffset;   // décalages de repos (unités du modèle)
@@ -31,6 +37,8 @@ public class LegRig
     internal ProceduralWalker.Spring Swing;
     /// <summary>Ouverture du genou à l'image précédente (radians) ; 0 = inconnue.</summary>
     internal float Opening;
+    /// <summary>Hauteur hanche → sol, patte presque tendue à la verticale (unités du modèle).</summary>
+    public float Droite => 0.95f * (Knee.Length() + Ankle.Length()) - TipOffset.Y;
     public float Length => (Knee.Length() + Ankle.Length()) * Scale;
     /// <summary>Bras souples de ce membre (tentacules). Genou et pied ne sont alors que des repères : ils portent le corps, les bras font le reste.</summary>
     public readonly List<Tentacule> Bras = new();

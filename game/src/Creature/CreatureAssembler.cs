@@ -6,7 +6,7 @@ using Chimere.Core;
 namespace Chimere.Creatures;
 
 /// <summary>Construit une créature à partir d'un blueprint (spec §3 et §4).</summary>
-public static class CreatureAssembler
+public static partial class CreatureAssembler
 {
     static Shader _skinShader;
     static StandardMaterial3D _hardMaterial;
@@ -59,9 +59,12 @@ public static class CreatureAssembler
             body.Name = "corps";
             c.BodyPivot.AddChild(body);
             c.Parts[Slots.Corps] = body;
+            OuvreMilieu(bodyDef, body);
             BendBody(c, bp, body);
             AttachChildren(c, bp, body);
+            Rangs(c, bp);
             MatchLimbs(c, bp);
+            AffineMilieu(c, bp);
         }
         c.Anchors.Insert(0, new AnchorInfo { Slot = Slots.Corps, Node = c.BodyPivot, Occupied = bodyDef != null });
 
@@ -95,14 +98,15 @@ public static class CreatureAssembler
     /// </summary>
     static void MatchLimbs(Creature c, CreatureBlueprint bp)
     {
-        var f = c.Legs.FirstOrDefault(l => l.Front); var h = c.Legs.FirstOrDefault(l => !l.Front);
-        if (c.Legs.Any(l => l.Souple)) { Assouplis(c, f, h); return; }
-        if (f == null || h == null || bp.Def(Slots.Avant).Animal == bp.Def(Slots.Arriere).Animal) return;
+        var f = c.Legs.FirstOrDefault(l => l.Front); var h = c.Legs.FirstOrDefault(l => l.Hind);
+        if (c.Legs.Any(l => l.Souple)) { Assouplis(c, f, h); AccordeMilieu(c, bp, f, h); return; }
+        if (f == null || h == null || bp.Def(Slots.Membres[f.Rang]).Animal == bp.Def(Slots.Membres[h.Rang]).Animal) { AccordeMilieu(c, bp, f, h); return; }
         float Hip(LegRig l) => (PartValidator.RelativeTransform(l.Root, c.BodyPivot) * l.Upper.Position).Y;
         float Drop(LegRig l) => Mathf.Max(0.05f, -(l.Knee + l.Ankle + l.TipOffset).Y);
         float need = Mathf.Max(0.05f, Drop(h) + Mathf.Clamp(Hip(f) - Hip(h), -0.15f, 0.15f));
         float k = Mathf.Clamp(Mathf.Pow(Drop(f) / need, 0.32f), 0.7f, 1.43f);
-        foreach (var l in c.Legs) l.Root.Basis = l.Root.Basis.Scaled(Vector3.One * (l.Front ? 1f / k : k));
+        foreach (var l in c.Legs) if (!l.Mediane) l.Root.Basis = l.Root.Basis.Scaled(Vector3.One * (l.Front ? 1f / k : k));
+        AccordeMilieu(c, bp, f, h);
     }
 
     /// <summary>Des bras souples portent le tronc à la hauteur que demande l'autre paire de pattes ; seuls, ils le tiennent bas.</summary>
@@ -202,7 +206,7 @@ public static class CreatureAssembler
         if (tete?.Model == null) return 0;
         lock (_pendants) if (_pendants.TryGetValue(tete.Id, out float v)) return v;
         var n = tete.Model.Instantiate<Node3D>(); var b = (n.FindChild("Anchor_bouche", true, false) as Node3D)?.Position ?? Vector3.Zero; n.Free();
-        lock (_pendants) return _pendants[tete.Id] = b.Y < -0.12f && Mathf.Abs(b.Z) < -0.5f * b.Y ? -b.Y : 0f;
+        lock (_pendants) return _pendants[tete.Id] = b.Y < -0.12f && Mathf.Abs(b.Z) < -0.15f * b.Y ? -b.Y : 0f;   // poney (0,39) et rhinocéros (0,29) baissent le nez, ils ne pendent pas
     }
 
     /// <summary>
@@ -875,7 +879,7 @@ public static class CreatureAssembler
         Node3D mouthRef = c.Jaw ?? c.Head;
         c.MouthHeight = mouthRef != null ? PartValidator.RelativeTransform(mouthRef, c).Origin.Y : c.StandHeight;
         c.LegLength = c.Legs.Count > 0 ? c.Legs.Average(l => l.RestDrop) : 0.5f;
-        var arms = c.Legs.Concat(c.Arms).Where(l => l.Front).ToList();
+        var arms = c.Legs.Concat(c.Arms).Where(l => l.Rang == 0).ToList();
         c.ArmLength = arms.Count > 0 ? arms.Average(l => l.Allonge) : 0f;
         MeasureBalance(c);
     }

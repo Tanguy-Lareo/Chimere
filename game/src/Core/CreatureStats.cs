@@ -55,7 +55,8 @@ public class CreatureStats
             {
                 if (hanging && (k == StatKeys.Portance || k == StatKeys.Vitesse || k == StatKeys.Saut)) continue;
                 if (k == StatKeys.Portance) s.Portance += v * sc * sc * count;
-                else s.Values[k] += v * sc * share;
+                // La paire du milieu porte autant que les autres, mais ne pousse guère : elle ajoute peu à la course et au saut.
+                else s.Values[k] += v * sc * share * (slot is Slots.Milieu or Slots.PiedMilieu && k is (StatKeys.Vitesse or StatKeys.Saut) ? 0.4f : 1f);
             }
             foreach (var c in def.Capabilities) s.Capabilities.Add(c);
             if (def.Type == PartType.Bouche) foreach (var d in def.Diet) s.Diet.Add(d);
