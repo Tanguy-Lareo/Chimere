@@ -17,7 +17,7 @@ public partial class Visiteurs : Node
     public float Attente = 260f; public int Prises { get; private set; } public bool Gouta { get; private set; }
     public Sauvage Proie { get; private set; } public Vector3 Cercle { get; private set; }
 
-    const float Haut = 34f, RayonSol = 3.4f; Monde _m; Globe _g; Node3D _nef, _corps, _trace; MeshInstance3D _faisceau; ShaderMaterial _mat, _gorge; SpotLight3D _lampe; float _t, _ouvert, _y0; Vector3 _dir; bool _cueilli = true, _porte; readonly Random _r = new();
+    const float Haut = 23f, RayonSol = 3.4f; Monde _m; Globe _g; Node3D _nef, _corps, _trace; MeshInstance3D _faisceau; ShaderMaterial _mat, _gorge; SpotLight3D _lampe; float _t, _ouvert, _y0; Vector3 _dir; bool _cueilli = true, _porte; readonly Random _r = new();
 
     /// <summary>Le résidu du dernier cercle a été ramassé ; il y a un cercle quelque part.</summary>
     public bool Cueilli => _cueilli; public bool ATrace => _trace != null;
@@ -98,6 +98,8 @@ public partial class Visiteurs : Node
             return;
         }
         _t += dt; var v = _m.Sauvages; var j = _m.Joueur;
+        // Le jour s'éteint avant qu'on la voie, et revient lentement.
+        _m.Ambiance.Ombre = Mathf.MoveToward(_m.Ambiance.Ombre, Ou == Phase.Repart && _t > 1.5f ? 0 : 1, dt / 3.5f);
         // La proie s'est sauvée du monde (joueur parti au loin, bête morte) : la nef s'en va.
         if (Ou is Phase.Approche or Phase.Leve && Proie != null && !v.Betes.Contains(Proie)) { Ou = Phase.Repart; _t = 0; Proie = null; }
         switch (Ou)
@@ -125,7 +127,7 @@ public partial class Visiteurs : Node
                 break;
             case Phase.Repart:
                 _ouvert = Mathf.MoveToward(_ouvert, 0, dt / 0.4f); float m = Mathf.Max(0, _t - 1.2f); Pose(0, m * m * m * 9f); _corps.Rotation = new Vector3(-0.3f * Mathf.Min(1, m), m * 0.6f, 0);
-                if (_t > 5f) { Ou = Phase.Loin; _nef.Visible = false; }
+                if (_t > 5.2f) { Ou = Phase.Loin; _nef.Visible = false; _m.Ambiance.Ombre = 0; }
                 break;
         }
         _faisceau.Visible = _ouvert > 0.01f; float bas = _nef.Transform.Origin.Length() - (_g.P.Rayon + _y0) - 0.1f; _faisceau.Position = new Vector3(0, -bas * 0.5f, 0); _faisceau.Scale = new Vector3(1, bas, 1); _mat.SetShaderParameter("ouvert", _ouvert);

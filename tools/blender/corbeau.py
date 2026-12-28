@@ -18,6 +18,7 @@ BEC = srgb("#38353a")
 BEC_CLAIR = srgb("#5f5a62")
 PEAU = srgb("#3b383f")
 GRIFFE = srgb("#1b181a")
+NAPPE = [(0.0, 0.80), (0.45, 1.0), (0.82, 0.72)]
 
 HANCHE, GENOU, CHEVILLE = (0.078, -0.020, 0.235), (0.084, -0.082, 0.108), (0.086, 0.006, 0.026)
 COU, TETE, QUEUE, CORPS = (0, 0.115, 0.415), (0, 0.172, 0.520), (0, -0.155, 0.185), (0, 0, 0.30)
@@ -99,8 +100,8 @@ def cou():
     m = fini(v, 200, 0.007, lambda p, n: mix(camail(p), SUIE, 0.30), doux=0.7, regul=0.0, nuance=0.12)
     r = plumage(lambda p, n: 1.0 if gorge(p) < 0.25 and p.z < 0.535 else 0.0, 0.078, 0.062, lambda p: (0.1 * p.x / 0.1, -1.05, -0.95), camail, k=0.80, ecart=0.38, leve=0.015, desordre=0.05, pas=(0.46, 0.76))
     m.add(meches(v, r, nuage(v, 0.007), 4, ensemble()))
-    # gorge : lames étroites et pointues, qui se détachent
-    r = plumage(lambda p, n: 1.0 if gorge(p) >= 0.25 and 0.385 < p.z < 0.519 else 0.0, 0.086, 0.025, lambda p: (0.10 * p.x / 0.05, -0.42, -1.0), lambda p: mix(camail(p), VIOLET, 0.35), k=0.35, ecart=0.75, leve=0.17, pas=(0.42, 0.72), forme="lame", desordre=0.12)
+    # gorge : lames étroites et pointues, courtes et couchées sur le cou
+    r = plumage(lambda p, n: 1.0 if gorge(p) >= 0.25 and 0.402 < p.z < 0.530 else 0.0, 0.056, 0.027, lambda p: (0.10 * p.x / 0.05, -0.80, -1.0), lambda p: mix(camail(p), VIOLET, 0.35), k=0.42, ecart=0.60, leve=0.025, pas=(0.40, 0.66), forme="lame", desordre=0.08)
     m.add(meches(v, r, nuage(v, 0.006), 6, ensemble()))
     return m
 
@@ -120,10 +121,11 @@ def tete():
     axe = lisse([(0, 0.272, 0.5545, 0.0280), (0, 0.312, 0.5565, 0.0272), (0, 0.352, 0.5545, 0.0248), (0, 0.388, 0.5450, 0.0190), (0, 0.412, 0.5310, 0.0115), (0, 0.4235, 0.5130, 0.0006)], 2)
     sec = [(1.0, 0.0), (0.74, 0.40), (0.15, 0.56), (-0.58, 0.52), (-0.62, 0.0), (-0.58, -0.52), (0.15, -0.56), (0.74, -0.40)]
     m.add(boudin(axe, lambda t, j, p: NOIR if j in (3, 4) else mix(BEC_CLAIR if j in (0, 7) else mix(BEC, BEC_CLAIR, 0.22), SUIE, 0.20 + 0.25 * pas(0.75, 1.0, t)), section=sec, axe=(0, 0, 1), nuance=0.06))
-    soies = [((s * x * 1.08, 0.262, z + 0.001), (s * x * 0.86, 0.276 + L, z - 0.006 + 0.30 * (0.556 - z)), 0.013, mix(CHARBON, MAUVE, q)) for s in (1, -1) for x, z, L, q in
-             ((0.004, 0.5805, 0.084, 0.8), (0.0125, 0.5745, 0.086, 0.5), (0.0175, 0.5655, 0.080, 0.3), (0.0195, 0.5560, 0.060, 0.1))]
-    for i, (a, b, w, c) in enumerate(soies):
-        plume(m, a, b, w * 1.25, (a[0] * 60, 0.1, 0.8 if abs(a[0]) < 0.010 else 0.3), c, None, COUVERTURE, graine=i, epais=0.16)
+    # duvet couché sur la base du bec : une seule nappe qui descend jusqu'à la narine
+    for s in (1, -1):
+        plume(m, (0.0165 * s, 0.258, 0.5700), (0.0150 * s, 0.338, 0.5640), 0.036, (1.0 * s, 0.05, 0.35), mix(CHARBON, MAUVE, 0.25), None, NAPPE, epais=0.10)
+        m.add(boudin([(0.0142 * s, 0.334, 0.5610, 0.0008), (0.0152 * s, 0.341, 0.5630, 0.0034), (0.0140 * s, 0.349, 0.5640, 0.0008)], lambda t, j, p: NOIR, n=5, axe=(1, 0, 0), nuance=0.02))
+    plume(m, (0, 0.256, 0.5820), (0, 0.326, 0.5790), 0.030, (0, 0.1, 1), mix(CHARBON, MAUVE, 0.55), None, NAPPE, epais=0.10)
     # commissure
     for s in (1, -1):
         m.add(boudin([(0.0290 * s, 0.262, 0.5350, 0.0008), (0.0245 * s, 0.280, 0.5375, 0.0036), (0.0165 * s, 0.312, 0.5395, 0.0030), (0.0125 * s, 0.335, 0.5390, 0.0006)], lambda t, j, p: mix(BEC, BEC_CLAIR, 0.25), n=5, axe=(0, 0, 1), nuance=0.05))
@@ -137,7 +139,7 @@ def bouche():
     v.chain([((0.008, 0.245, 0.524), 0.015), ((0, 0.280, 0.527), 0.0135)], k=0, sx=1.2)
     v.tranche(lambda p: 0.5345 - p[..., 2], k=0.002)
     m = fini(v, 60, 0.0030, lambda p, n: mix(NOIR, srgb("#5e3038"), 0.5) if n.z > 0.8 else CHARBON, doux=0.4, nuance=0.08)
-    sec = [(0.62, 0.66), (0.62, -0.66), (-0.45, -0.80), (-0.95, 0.0), (-0.45, 0.80)]
+    sec = [(0.92, 0.60), (0.92, -0.60), (-0.45, -0.80), (-0.95, 0.0), (-0.45, 0.80)]
     m.add(boudin([(0, 0.264, 0.5280, 0.0150), (0, 0.310, 0.5290, 0.0168), (0, 0.355, 0.5290, 0.0142), (0, 0.390, 0.5265, 0.0084), (0, 0.411, 0.5215, 0.0008)],
                  lambda t, j, p: NOIR if j == 0 else mix(BEC, BEC_CLAIR, 0.45 if j in (1, 4) else 0.1), section=sec, axe=(0, 0, 1), nuance=0.06))
     return m

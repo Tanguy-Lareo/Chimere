@@ -56,14 +56,19 @@ ANIMAUX = {
     "poney": dict(art=18, corps=(130, 473, 700, 915), tete=(400, 473, 690, 690), pose=(-0.02, -0.02, 0.10, -0.08), trois=(-50, 1, 0.090, 0.714, 1.567), tete_cam=(-50, 1, 0.690, 1.110, 0.77), regard=-5),
     "dromadaire": dict(art=18, corps=(839, 3, 1669, 467), tete=(1369, 3, 1539, 153), pose=(0.20, -0.10, 0.24, -0.14), trois=(-65, 1, 0.395, 0.978, 2.32), tete_cam=(-65, 1, 1.500, 1.763, 0.75), regard=8),
     "requin": dict(art=13, corps=(3, 3, 555, 467), tete=(400, 130, 555, 310), trois=(-55, 2, 0.055, 0.327, 1.60), tete_cam=(-55, 2, 0.80, 0.38, 0.612), flotte=1.9),
-    "hippocampe": dict(art=13, corps=(1270, 473, 1600, 937), tete=(1420, 480, 1590, 680), trois=(-68, 2, 0.083, 0.212, 1.299), tete_cam=(-68, 2, 0.253, 0.560, 0.560), flotte=1.3),
+    "orque": dict(art=13, corps=(560, 3, 1114, 467), tete=(900, 150, 1114, 330), trois=(-55, 2, -0.075, 0.32, 1.72), tete_cam=(-55, 2, 0.60, 0.31, 0.667), flotte=1.75),
+    "tortue": dict(art=13, corps=(1119, 3, 1669, 467), tete=(1490, 100, 1669, 230), trois=(-55, 2, 0.115, 0.185, 1.32), tete_cam=(-55, 2, 0.735, 0.365, 0.361), flotte=1.5),
     "poulpe": dict(art=13, corps=(560, 473, 1115, 937), tete=(700, 495, 930, 685), trois=(-48, 12, -0.060, 0.600, 1.50), tete_cam=(-48, 12, -0.10, 0.955, 0.60), flotte=2.3),
-    "raie": dict(art=13, corps=(3, 473, 555, 937), tete=(330, 630, 540, 810), trois=(-50, 0, -0.155, 0.222, 1.198), tete_cam=(-50, 0, 0.385, 0.140, 0.465),
-                 flotte=1.6, nageoires=(0, 0, 11.5)),
     "bison": dict(art=11, corps=BD, tete=(1370, 500, 1550, 770)),
     "corbeau": dict(art=12, corps=(3, 3, 556, 467), tete=(370, 20, 550, 180), trois=(-50, 3, -0.055, 0.262, 0.80), tete_cam=(-50, 3, 0.215, 0.503, 0.276)),
+    "effraie": dict(art=12, corps=(562, 3, 1111, 467), tete=(840, 20, 1010, 170), trois=(-50, 3, -0.022, 0.278, 0.761), tete_cam=(-50, 3, 0.115, 0.503, 0.246), regard=-12),
     "vautour": dict(art=12, corps=(3, 473, 556, 938), tete=(300, 480, 490, 650), trois=(-50, 3, -0.066, 0.360, 1.012), tete_cam=(-50, 3, 0.185, 0.663, 0.37)),
+    "requin": dict(art=13, corps=(3, 3, 555, 467), tete=(400, 130, 555, 310), trois=(-55, 2, 0.055, 0.327, 1.60), tete_cam=(-55, 2, 0.80, 0.38, 0.612), flotte=1.9),
     "roussette": dict(art=12, corps=(1116, 473, 1669, 938), tete=(1401, 577, 1536, 715), trois=(-55, 3, -0.036, 0.424, 1.064), tete_cam=(-55, 3, 0.176, 0.56, 0.312)),
+    "hippocampe": dict(art=13, corps=(1270, 473, 1600, 937), tete=(1420, 480, 1590, 680), trois=(-68, 2, 0.083, 0.212, 1.299), tete_cam=(-68, 2, 0.253, 0.560, 0.560), flotte=1.3),
+    "raie": dict(art=13, corps=(3, 473, 555, 937), tete=(330, 630, 540, 810), trois=(-50, 0, -0.155, 0.222, 1.198), tete_cam=(-50, 0, 0.385, 0.140, 0.465),
+                 flotte=1.6, nageoires=(0, 0, 11.5)),
+    "toucan": dict(art=12, corps=(560, 473, 1112, 938), tete=(767, 480, 1087, 680), trois=(-62, 3, 0.034, 0.269, 0.80), tete_cam=(-62, 3, 0.206, 0.486, 0.345), plie=1),
 }
 VUES = ["trois", "tete", "profil", "face", "dos"]
 
@@ -81,6 +86,8 @@ def rendre(nom, a, dos, blender):
             cmd.append("--%s=%s" % (opt, ",".join(str(x) for x in a[cle])))
     if a.get("flotte"):
         cmd.append("--flotte=%s" % a["flotte"])
+    if a.get("plie"):
+        cmd.append("--plie")
     if a.get("regard"):
         cmd.append("--regard=%s" % a["regard"])
     if a.get("nageoires"):

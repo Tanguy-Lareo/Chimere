@@ -125,28 +125,60 @@ public static class CreatureAssembler
         }
     }
 
-    static readonly System.Collections.Generic.Dictionary<string, float> _cous = new();
+    static readonly System.Collections.Generic.Dictionary<string, float> _sections = new();
+
+    /// <summary>Section d'une pièce d'origine (« lion_cou ») : moyenne de sa largeur et de sa hauteur ; 0 si l'animal n'en a pas.</summary>
+    static float Section(string id)
+    {
+        lock (_sections) if (_sections.TryGetValue(id, out float v)) return v;
+        float r = 0; if (PartRegistry.Get(id)?.Model?.Instantiate<Node3D>() is { } n)
+        {
+            foreach (var m in SeamFuser.OwnMeshes(n)) { var t = m.GetAabb().Size; r = Mathf.Max(r, Mathf.Sqrt(t.X * t.Y)); }
+            n.Free();
+        }
+        lock (_sections) _sections[id] = r; return r;
+    }
 
     /// <summary>
-    /// Accorde un cou étranger au corps qui le porte : celui d'un vautour grossit sur un lion au lieu de se noyer dans le poitrail,
-    /// celui d'un bison s'affine sur un oiseau. L'écart n'est rattrapé qu'en partie ; la tête suit son cou.
+    /// Accorde une pièce étrangère à celle qui la porte, en comparant avec la pièce d'origine : un cou de vautour grossit sur un
+    /// lion au lieu de se noyer dans le poitrail, une tête de crocodile rapetisse sur un corbeau. L'écart n'est rattrapé qu'en
+    /// partie : la silhouette reste celle du mélange, et l'échelle choisie par le joueur garde tout son effet.
     /// </summary>
-    static float MatchNeck(PartDef cou, PartDef corps)
+    static float Accorde(string slot, PartDef piece, PartDef porteuse)
     {
-        if (corps == null || cou.Animal == corps.Animal) return 1f;
-        // Section du cou d'origine de chaque animal ; un corps sans cou n'impose rien.
-        float Section(string animal)
-        {
-            lock (_cous) if (_cous.TryGetValue(animal, out float v)) return v;
-            float r = 0; if (PartRegistry.Get(animal + "_cou")?.Model?.Instantiate<Node3D>() is { } n)
-            {
-                foreach (var m in SeamFuser.OwnMeshes(n)) { var t = m.GetAabb().Size; r = Mathf.Max(r, Mathf.Sqrt(t.X * t.Y)); }
-                n.Free();
-            }
-            lock (_cous) _cous[animal] = r; return r;
-        }
-        float a = Section(cou.Animal), b = Section(corps.Animal);
+        if (porteuse == null || piece.Animal == porteuse.Animal) return 1f;
+        float a = Section($"{piece.Animal}_{slot}"), b = Section($"{porteuse.Animal}_{slot}");
         return a < 0.01f || b < 0.01f ? 1f : Mathf.Clamp(Mathf.Sqrt(b / a), 0.75f, 1.55f);
+    }
+
+    /// <summary>
+    /// Effile ou évase le bout d'un cou vers la tête étrangère qu'il porte : sa base garde la mesure du corps, sa section rejoint
+    /// peu à peu celle du cou d'origine de la tête. Sans cela, un bec de toucan disparaît dans l'encolure d'un gorille.
+    /// </summary>
+    static void Effile(Node3D cou, PartDef def, PartDef tete, float echelle)
+    {
+        if (tete == null || tete.Animal == def.Animal || cou.FindChild("Anchor_tete", true, false) is not Node3D bout) return;
+        // Rapport entre la tête posée et celle pour laquelle ce cou a été dessiné, dans l'échelle du cou.
+        float a = Section($"{def.Animal}_{Slots.Tete}"), b = Section($"{tete.Animal}_{Slots.Tete}") * Accorde(Slots.Tete, tete, def) * echelle;
+        if (a < 0.01f || b < 0.01f) return;
+        float k = Mathf.Clamp(Mathf.Snapped(b / a, 0.02f), 0.45f, 1.35f);
+        if (Mathf.Abs(k - 1f) < 0.05f) return;
+        var fin = PartValidator.RelativeTransform(bout, cou).Origin; float l2 = fin.LengthSquared(); if (l2 < 1e-5f) return;
+        int i = 0;
+        foreach (var m in SeamFuser.OwnMeshes(cou).ToList())
+        {
+            var key = (def.Id, $"bout {k:0.00}", i++);
+            if (!_fitted.TryGetValue(key, out var mesh))
+            {
+                var xf = PartValidator.RelativeTransform(m, cou); var back = xf.AffineInverse();
+                _fitted[key] = mesh = SpineCurve.Warp(m.Mesh, v =>
+                {
+                    var p = xf * v; float t = p.Dot(fin) / l2; var axe = fin * t;
+                    return back * (axe + (p - axe) * Mathf.Lerp(1f, k, Mathf.SmoothStep(0.15f, 0.95f, t)));
+                });
+            }
+            m.Mesh = mesh;
+        }
     }
 
     /// <summary>Plie le corps le long de sa colonne : maillage et ancres.</summary>
@@ -339,6 +371,7 @@ public static class CreatureAssembler
             {
                 info.Slot = Slots.Cou;
                 var head = Place(c, headDef, bp.ScaleOf(Slots.Tete), anchor, Slots.Tete);
+                head.Scale *= Accorde(Slots.Tete, headDef, bp.Def(Slots.Corps));
                 c.Head = head;
                 c.HeadBase = Level(c, 1f) * bp.RotOf(Slots.Tete);
                 ApplyRotation(head, c.HeadBase);
@@ -360,7 +393,12 @@ public static class CreatureAssembler
                 Ailes.Declare(c, def, inst);
             }
             // Colonne redressée : le cou en rattrape une part, la tête le reste, pour que le regard porte devant.
-            if (slot == Slots.Cou && MatchNeck(def, bp.Def(Slots.Corps)) is var kc and not 1f) inst.Scale *= kc;
+            if (slot == Slots.Cou)
+            {
+                inst.Scale *= Accorde(slot, def, bp.Def(Slots.Corps));
+                Effile(inst, def, bp.Def(Slots.Tete), bp.ScaleOf(Slots.Tete));
+            }
+            if (slot == Slots.Tete) inst.Scale *= Accorde(slot, def, bp.Def(Slots.Cou));
             if (slot == Slots.Cou) { c.Neck = inst; c.NeckBase = Level(c, 0.45f) * bp.RotOf(slot); ApplyRotation(inst, c.NeckBase); }
             if (slot == Slots.Tete) { c.Head = inst; c.HeadBase = Level(c, 0.55f) * bp.RotOf(slot); ApplyRotation(inst, c.HeadBase); }
             if (slot == Slots.Queue) c.TailBase = bp.RotOf(slot);
@@ -545,7 +583,7 @@ public static class CreatureAssembler
     {
         string slot = Slots.FootOf(legSlot);
         var def = bp.Def(slot);
-        bool souple = bp.Def(legSlot).Tentacule, has = !souple && def != null && def.Accepts(slot) && def.Model != null;
+        bool souple = bp.Def(legSlot).Tentacule, nageoire = bp.Def(legSlot).Nageoire, has = !souple && !nageoire && def != null && def.Accepts(slot) && def.Model != null;   // ni nageoire ni bras souple n'a de pied
         bool grounded = bp.IsGrounded(legSlot);
         float scale = bp.ScaleOf(slot);
         var info = new AnchorInfo { Slot = slot, Occupied = has };
@@ -582,7 +620,7 @@ public static class CreatureAssembler
             AddLeg(c, leg, legSlot == Slots.Avant, left, grounded, bp.Parts[legSlot].Rot);
             if (bp.Def(legSlot).Nageoire && c.Arms.Count > 0 && c.Arms[^1].Root == leg) { c.Fins.Add(c.Arms[^1]); c.Arms.RemoveAt(c.Arms.Count - 1); }
         }
-        if (info.Node != null) c.Anchors.Add(info);
+        if (info.Node != null && !nageoire) c.Anchors.Add(info);
     }
 
     /// <summary>Une nageoire n'a pas de pied : on lui donne un bout, là où finit sa dernière partie.</summary>

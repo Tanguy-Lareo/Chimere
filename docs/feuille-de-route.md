@@ -92,7 +92,7 @@ et ce que l'on perd en mourant.
 ## Exploration
 
 Au centre du jeu. Une planète ronde générée par le jeu, neuf biomes, des lieux mystérieux à découvrir, et des secrets
-rares : un vaisseau inconnu qui passe et enlève une bête, des apparitions, des clins d'œil cachés.
+rares : un vaisseau inconnu qui passe et enlève une bête (fait : le Moissonneur), des apparitions, des clins d’œil cachés.
 
 ## Bestiaire
 

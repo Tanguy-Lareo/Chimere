@@ -103,6 +103,17 @@ Singes (chimpanzé, gorille) :
 - Une crête ou une bosse propre à l'animal va dans le corps : une pièce `dos` n'est pas montée sur l'animal pur.
 - Les dents dépassent quand la gueule s'ouvre, pas quand elle est fermée.
 
+### Marins (requin, orque, tortue)
+
+- `fuseau` : tête, cou et corps taillés dans les mêmes courbes (dessus, dessous, largeur) ; ils se raccordent sans marche.
+  `voile` : nageoire en aile, bord d'attaque épais ; `rentre` l'amincit au coude, sinon la soudure y laisse un cran.
+- Une tête de marin est plus large que tout cou de terre : `col_de_nuque` resserre la nuque et la gorge derrière elle. Contrôler `loup+tete:requin`.
+- Caudale à plus de 12 cm de la dernière articulation, sinon la soudure la pince. Le jeu lit le sens du battement dans sa forme.
+- Taches franches : `tache`, plaque de couleur posée. Peinte sur la peau, leur bord est mangé près des jonctions ; peindre aussi la peau dessous.
+- Carapace : `tortue.ecu` et `tortue.marginal`, un écu par contour, liseré clair compris. Facettes d'un même écu à sommets partagés :
+  l'export oriente les faces pièce par pièce, un triangle isolé peut partir à l'envers et disparaître en jeu.
+- Nageoire : nœuds `Upper` et `Lower`, pas de `Foot`, catégorie « nageoire ». Planche : clé `flotte`, pour photographier la bête au-dessus du sol.
+
 ### Cornes, bois, sabots, oreilles (ajouts du cerf, du bouquetin et du bison)
 
 - Une corne est une pièce à part (type `cornes`, fiche de catégorie « corne », slot « oreilles »). On la dessine en place sur
@@ -125,11 +136,19 @@ Singes (chimpanzé, gorille) :
   Il faut des articulations bien placées, un bras à peu près selon x, et trois ou quatre plumes de jonction portées par le bras
   sous la main (`aigle.py`) : elles comblent l'écart quand le poignet s'ouvre. Pointes des rémiges à 0,12 m du sol au moins.
 - Une pièce `dos` ne dépasse pas 2 m d'envergure au repos : au-delà le jeu l'écarte au chargement avec un simple avertissement, et la bête apparaît sans ailes.
-- Aile de peau (roussette) : le jeu resserre l'aile pliée selon l'axe x ; un bras modelé très relevé se plie donc vers l'avant. Attacher la voile au flanc court (un coin bas se dresse dans le dos
-  quand la bête se penche) et prolonger jusqu'à la cuisse par un tablier fixé au nœud `Dos`. La pente entre `Anchor_dos` et `Anchor_queue` règle le pli et l'assiette en vol.
+- Aile de peau (roussette) : main sans aucune surface `Poil`, un doigt au bord de la voile du bras. `Ailes.Tension` tend alors cette voile entre le flanc, le bras et la main : pas de pan de jonction,
+  et le bord intérieur se modèle de l'épaule à la cuisse. Pliée, le bras pend le long du flanc et l'éventail se ferme. La pente entre `Anchor_dos` et `Anchor_queue` règle le pli et l'assiette en vol.
+- Fourrure pleine (collerette de la roussette) : une boule de la couleur du poil, puis des `fuseau` fins à six triangles semés serré. De grandes lames sur un cou sombre se lisent comme des feuilles mortes.
+- Aile de plumes pliée : `Ailes.PliePlumes` couche les plumes dans la pente du dos et raccourcit le bras. Cet étirement en biais passe par un os « tendeur » (`LivingSkin`) :
+  un os de Godot ne garde que rotation et échelle. `plie=1` dans `planche_modele.py` photographie l'oiseau ailes fermées.
+- Bec ou corne à taches nettes (toucan) : `coque`, une grille dont les arêtes suivent les limites de couleur. Découper un volume par `limites` coûtait sept fois plus de triangles, avec des bords déchirés.
 - Juger une aile : `Film.tscn` avec `--action=marche`, `mange`, `vol`, `plane`, `etire`, et sur un quadrupède (`loup+dos:aigle`).
 - Nouvel oiseau : partir de `oiseau.py` (`aile`, `eventail`, `pied`, `plumage`, `oeil_rond`), comme `corbeau.py` et `vautour.py`. Racines des plumes enfouies dans l'os : sinon
   elles dépassent en dents de scie, aile pliée. Queue en toit (`tombe`) et inclinée d'environ 30° : de profil, un éventail plat blanchit et se relève en vol.
+- Matière « Plume » (`oiseau.plume`) : comme le poil, sans le liseré clair qui blanchissait les plumes vues par la tranche. Sur un cou, elle désigne la
+  collerette : `Collerette.cs` la remonte et l'élargit sur un corps étranger. Au repos, l'aile emplumée avance de `Ailes.Avance` ; ne pas compenser dans le modèle.
+- Rémiges barrées : `barre=(devant, dos)` dans les couleurs de `aile` et dans `eventail`. Détail plus fin que les facettes (larme de l'effraie) : un `boudin`
+  aplati posé 3 mm au-dessus de la peau ; une `limite` de couleur étroite se coupe en îlots.
 - Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
 
 ### Marins (raie, hippocampe)
