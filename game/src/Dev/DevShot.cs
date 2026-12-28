@@ -22,7 +22,7 @@ public partial class DevShot : Node3D
     bool _turn, _noBlend;
     string[] _vues = { "trois", "profil", "tete" };
     float[] _pose, _cam3, _camT;  // mode modele : avance des pieds ; caméras « trois » et « tete » (azimut, élévation, y avant, z haut, hauteur cadrée)
-    float _vol = float.NaN;   // mode modele : en vol pour les vues « trois » et « tete », battement figé à cette phase
+    float _vol = float.NaN, _volTangage = -12f, _volRoulis;   // mode modele : en vol pour les vues « trois » et « tete », battement figé à cette phase ; degrés
     bool _plie;      // mode modele : ailes repliées, comme à terre
     float _marche, _regard, _cadre = 1f, _gueule;   // mode modele : vitesse (m/s) et cadrage plus large (> 1)
     float _flotte;   // mode modele, marins : en pleine eau (ni sol, ni queue relevée), vues de contrôle élargies d'autant
@@ -78,7 +78,7 @@ public partial class DevShot : Node3D
             if (a.StartsWith("--nageoires=")) _nageoires = a[12..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--tete=")) _camT = a[7..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--flotte=")) _flotte = a[9..].ToFloat();
-            if (a.StartsWith("--vol=")) _vol = a[6..].ToFloat();
+            if (a.StartsWith("--vol=")) { var v = a[6..].Split(',').Select(x => x.ToFloat()).ToArray(); _vol = v[0]; if (v.Length > 2) (_volTangage, _volRoulis) = (v[1], v[2]); }
             if (a == "--plie") _plie = true;
             if (a.StartsWith("--gueule=")) _gueule = a[9..].ToFloat();   // degrés
             if (a.StartsWith("--regard=")) _regard = a[9..].ToFloat();   // degrés, + = vers la gauche de l'animal
@@ -277,7 +277,7 @@ public partial class DevShot : Node3D
     {
         c.Walker.Airborne = c.Walker.Flying = vol; c.Walker.Flap = 1f; c.Walker.PhaseFigee = _vol;
         c.Position = c.Position with { Y = vol ? 6f : 0f };
-        c.RotationDegrees = new Vector3(vol ? -12f : 0f, 0, 0);   // les artworks montrent l'oiseau qui monte
+        c.RotationDegrees = vol ? new Vector3(_volTangage, 0, _volRoulis) : Vector3.Zero;   // les artworks montrent l'oiseau qui monte
         if (vol) c.Position += c.Basis.Z with { Y = 0 } * 9f * (float)GetProcessDeltaTime();   // sans vitesse, elle ferait du sur-place, dressée
         else c.Walker.RangeAiles();
     }
