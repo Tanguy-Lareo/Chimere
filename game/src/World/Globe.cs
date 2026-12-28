@@ -297,7 +297,7 @@ public partial class Globe : Terrain
             Parallel.ForEach(l, x => x.t.Value.calcul());
             foreach (var x in l) x.t.Value.pose();
         }
-        for (int i = 0; i < _lieux.Length; i++) if (P.Lieux[i].Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(PorteeLieu / _r) && _lieux[i].N == null) { _lieux[i].M = Mysteres.Construit(P.Lieux[i].Genre, P.Lieux[i].Graine); PoseLieu(i); }
+        for (int i = 0; i < _lieux.Length; i++) if (P.Lieux[i].Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(PorteeLieu / _r) && _lieux[i].N == null) { _lieux[i].M = Modele(P.Lieux[i]); PoseLieu(i); }
         SuitLieux();
     }
 
@@ -425,6 +425,8 @@ public partial class Globe : Terrain
     /// <summary>Lieux déjà découverts : ils n'appellent plus.</summary>
     public HashSet<int> Decouverts = new();
 
+    ModeleMystere Modele(Lieu l) => Mysteres.Construit(l.Genre, l.Graine, P.Regions[l.Region].Zone);
+
     void PoseLieu(int i)
     {
         var l = P.Lieux[i]; var q = _lieux[i]; var m = q.M;
@@ -458,7 +460,7 @@ public partial class Globe : Terrain
             if (q.N != null) { q.Appel.Visible = !Decouverts.Contains(i); if (c < cosLoin) { q.N.QueueFree(); q.N = null; q.Corps = null; q.Appel = null; } continue; }
             if (q.EnCours || c < cos) continue;
             q.EnCours = true; int k = i;
-            Task.Run(() => { var m = Mysteres.Construit(P.Lieux[k].Genre, P.Lieux[k].Graine); _faits.Enqueue(() => { q.EnCours = false; q.M = m; if (!_fini && q.N == null) PoseLieu(k); }); });
+            Task.Run(() => { var m = Modele(P.Lieux[k]); _faits.Enqueue(() => { q.EnCours = false; q.M = m; if (!_fini && q.N == null) PoseLieu(k); }); });
         }
     }
 

@@ -324,6 +324,9 @@ public class Planete
     // ---------- Lieux ----------
 
     /// <summary>Un lieu par région au moins, deux dans les grandes ; jamais trop près l'un de l'autre ni du départ.</summary>
+    /// <summary>Rayon au sol de chaque genre de lieu, au plus large de ses variantes : construire le modèle serait bien plus long.</summary>
+    static readonly float[] Emprises = { 25, 32, 17, 14, 13, 16, 19, 20, 23, 14, 18, 18 };
+
     void PlaceLieux()
     {
         var rng = new Random(_g * 7 + 3); var compte = new int[Enum.GetValues<GenreMystere>().Length];
@@ -345,12 +348,14 @@ public class Planete
                 // Le plus plat des endroits essayés, un peu à l'écart des sentiers.
                 float pente = 0; for (int c = 0; c < 6; c++) pente = Mathf.Max(pente, Mathf.Abs(Brute((d + (b.X * Mathf.Cos(c * 1.047f) + b.Z * Mathf.Sin(c * 1.047f)) * 12f / Rayon).Normalized()) - h));
                 float n = pente + Bruit.Lisse(14, 4, Sentier(d)) * 6f + (float)rng.NextDouble() * 1.5f;
+                // Les lieux bas se posent sur une hauteur, sinon l'horizon les cache.
+                if (genres[0] is GenreMystere.Nid or GenreMystere.Puits or GenreMystere.Meteore) n -= Mathf.Min(h, 14f) * 0.22f;
                 if (n < note) { note = n; mieux = d; alt = h; }
             }
             if (note > 9f) continue;
             var genre = genres[0]; compte[(int)genre]++; int graine = rng.Next();
             var rn = new Random(graine);
-            Lieux.Add(new Lieu { Id = Lieux.Count, Graine = graine, Genre = genre, Dir = mieux, Altitude = alt, Emprise = Mysteres.Construit(genre, graine).Emprise, Region = ir, Nom = Mysteres.Nom(genre, rn), Recit = Mysteres.Recit(genre, rn) });
+            Lieux.Add(new Lieu { Id = Lieux.Count, Graine = graine, Genre = genre, Dir = mieux, Altitude = alt, Emprise = Emprises[(int)genre], Region = ir, Nom = Mysteres.Nom(genre, rn), Recit = Mysteres.Recit(genre, rn) });
         }
     }
 

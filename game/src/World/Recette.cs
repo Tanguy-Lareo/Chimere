@@ -82,6 +82,8 @@ public static class Recette
             for (int k = 0; k < 8; k++) pire = Mathf.Max(pire, Mathf.Abs(p.Altitude(l.Dir * p.Rayon + (b.X * Mathf.Cos(k * 0.785f) + b.Z * Mathf.Sin(k * 0.785f)) * l.Emprise * 0.85f) - l.Altitude));
             if (pire > 1.2f) mal.Add($"{l.Nom} : dénivelé de {pire:0.0} m sous l'emprise");
         }
+        // Un modèle par genre : il tient dans l'emprise prévue.
+        foreach (var l in p.Lieux.GroupBy(l => l.Genre).Select(g => g.ElementAt(p.Param.Graine % g.Count()))) if (Mysteres.Construit(l.Genre, l.Graine, p.Regions[l.Region].Zone).Emprise is var e && e > l.Emprise + 0.5f) mal.Add($"{l.Genre} : emprise {e:0.0} m pour {l.Emprise:0} m prévus");
         int mur = p.Lieux.Count(l => !Accessible(p, l)); V(mur <= p.Lieux.Count / 12, $"{mur} lieux enclavés sur {p.Lieux.Count}");
         return mal;
     }
