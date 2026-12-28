@@ -179,7 +179,7 @@ public static class EssaisCreux
         // Posée sur une corniche, elle doit pouvoir en redescendre d'elle-même.
         for (int t = 0; t < 900 && j.GlobalPosition.Y - g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z, j.GlobalPosition.Y) > 0.8f; t++) { j.Voulu = VersScene(g, m, s.P) - j.GlobalPosition; j.Voulu = new Vector3(j.Voulu.X, 0, j.Voulu.Z).Normalized(); await images(1); }
         j.Voulu = Vector3.Zero; if (perchoir > 0.8f) fin += $"perchée sur une corniche à {perchoir:0.0} m, redescendue ;"; for (int t = 0; t < 600 && (j.EnVol || !j.IsOnFloor()); t++) await images(1); await images(20); var f = j.GlobalPosition; float ecart = f.Y - g.HeightAt(f.X, f.Z, f.Y);
-        controle("vol sous la voûte", parti && haut > 2.5f && perces == 0 && !j.EnVol && Mathf.Abs(ecart) < 0.8f && g.Dedans(f + Vector3.Up) > 0.9f, $"montée à {haut:0.0} m sous {c.H:0} m de voûte, {perces} image(s) dans la roche, posée à {ecart:0.00} m du sol, en vol {j.EnVol}, dedans {g.Dedans(f + Vector3.Up):0.00} ; {fin} {Choc(j)} paroi {(g.Boyau(f, out var bf) ? bf.Paroi : -9):0.0}, voûte à {g.Plafond(f.X, f.Z, f.Y) - f.Y:0.0} m");
+        bool place = c.H * 0.97f > j.Sommet * 1.7f + 1.2f; controle(place ? "vol sous la voûte" : "trop grande pour voler ici : se pose", parti && (haut > 2.5f || !place) && perces == 0 && !j.EnVol && Mathf.Abs(ecart) < 0.8f && g.Dedans(f + Vector3.Up) > 0.9f, $"montée à {haut:0.0} m sous {c.H:0} m de voûte, {perces} image(s) dans la roche, posée à {ecart:0.00} m du sol, en vol {j.EnVol}, dedans {g.Dedans(f + Vector3.Up):0.00} ; {fin} {Choc(j)} paroi {(g.Boyau(f, out var bf) ? bf.Paroi : -9):0.0}, voûte à {g.Plafond(f.X, f.Z, f.Y) - f.Y:0.0} m");
     }
 
     /// <summary>Plan du réseau, en caractères (mise au point).</summary>

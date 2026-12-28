@@ -268,7 +268,7 @@ public partial class Joueur : CharacterBody3D
             // Près du sol, elle cabre et se pose en douceur.
             if (!Pique && vy < 0 && Altitude < 3f) vy = Mathf.Max(vy, -1.7f);
             vel.Y = Mathf.MoveToward(vel.Y, vy, (Pique ? 24f : redresse) * dt);
-            if (IsOnWall()) vel.Y = Mathf.Max(vel.Y, 2.4f);
+            if (IsOnWall() && !_souterrain) vel.Y = Mathf.Max(vel.Y, 2.4f);
         }
         else if (Nage)
         {
@@ -308,6 +308,7 @@ public partial class Joueur : CharacterBody3D
         // Calée contre un obstacle : on juge le chemin vraiment fait, car une bête coincée tremble sans avancer.
         _tTemoin += dt;
         if (_tTemoin > 0.35f) { float fait = new Vector2(pos.X - _temoin.X, pos.Z - _temoin.Z).Length(); _surPlace = force > 0.5f && !Nage && !EnVol && !EnGrimpe && !Retenu && _frappe < 0 && fait < 0.5f ? _surPlace + (fait < 0.13f ? _tTemoin : 0) : 0; _temoin = pos; _tTemoin = 0; }
+        if (Coincee) _surPlace = _degage = 0;   // arrêtée exprès devant un boyau : elle ne cherche pas à se dégager
         if (_surPlace > 0.3f && _degage <= 0 && aligne > 0.5f && (IsOnFloor() || IsOnWall()))
         {
             // D'abord un coup de reins pour franchir, puis un pas de côté le long de la paroi, tantôt à gauche, tantôt à droite.
@@ -319,7 +320,7 @@ public partial class Joueur : CharacterBody3D
         SautDemande = false;
         _grimpeTemps -= dt;
 
-        Velocity = _ile.Boyau(pos, out var boyau) ? Serre(vel, boyau, dt) : vel; if (boyau.Haut <= 0) Coincee = false;
+        Velocity = _ile.Boyau(pos, out var boyau) ? Serre(vel, boyau, dt) : vel; if (boyau.Haut <= 0) Coincee = _souterrain = false;
         MoveAndSlide();
         // Vitesse réelle (bloqué contre un obstacle : l'élan retombe).
         var vr = GetRealVelocity(); VitesseSol = new Vector2(vr.X, vr.Z).Length();

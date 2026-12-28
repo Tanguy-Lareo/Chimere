@@ -12,7 +12,7 @@ public partial class Joueur
     public bool Coincee { get; private set; }
 
     /// <summary>Demi-largeur et hauteur dont la bête a besoin, tête baissée.</summary>
-    public float GabaritLarge => Mathf.Max(_rayon, Largeur * 0.46f);
+    public float GabaritLarge => Mathf.Max(_rayon, Largeur < 6f ? Largeur * 0.46f : 2.76f + (Largeur - 6f) * 0.22f);   // une géante ramène un peu ses membres
     public float GabaritHaut => Mathf.Max(HauteurCorps + 0.6f * _rayon, Mathf.Min(Sommet * 0.80f, HauteurCorps * 1.9f)) + 0.15f;
     /// <summary>Envergure à garder pour voler.</summary>
     float Envergure => Mathf.Max(Largeur, Bete?.BodyLength ?? 1f) * 1.1f;
@@ -20,9 +20,12 @@ public partial class Joueur
     /// <summary>Ce qui reste de place dans un passage ; négatif : elle n'y tient pas. Devant la bouche, la place ne manque pas.</summary>
     public float Aise(in Passage b) => b.Profond < 0.3f ? 99f : Mathf.Min(b.Large * 0.92f - GabaritLarge, b.Haut * 0.94f - GabaritHaut);
 
+    /// <summary>Sous la roche : une paroi touchée en vol ne la fait plus monter, elle glisserait sans fin contre la voûte.</summary>
+    bool _souterrain;
+
     Vector3 Serre(Vector3 vel, in Passage b, float dt)
     {
-        var pos = GlobalPosition; var plat = new Vector3(vel.X, 0, vel.Z); float v = plat.Length(); Coincee = false;
+        var pos = GlobalPosition; var plat = new Vector3(vel.X, 0, vel.Z); float v = plat.Length(); Coincee = false; _souterrain = b.Profond > 6f;
         if (b.Profond > 58.5f && b.Haut > 14f && b.Paroi > GabaritLarge + 2f && !EnVol) return vel;   // au large dans la grande salle
         if (v > 0.05f)
         {
@@ -31,11 +34,15 @@ public partial class Joueur
             if (_ile.Boyau(pos + devant * l, out var d) && Aise(d) is var la && la < 0 && la < ici - 0.03f) { Coincee = !EnVol; vel.X = vel.Z = 0; _vitesse = Mathf.MoveToward(_vitesse, 0, 30f * dt); }
         }
         // La capsule est plus mince que le corps : une bête large se tient à distance des parois, tant que la galerie le permet.
-        float veut = Mathf.Min(GabaritLarge, b.Large * 0.8f); if (b.Paroi < veut && !Nage) vel += b.Dedans * (Mathf.Min((veut - b.Paroi) * 5f, 3.5f) * Bruit.Lisse(1.5f, 6f, b.Profond));   // jamais à la bouche : elle retiendrait celle qui sort
+        float veut = Mathf.Min(GabaritLarge, b.Large * 0.8f);
+        // Repoussée par les bords d'un passage qui ne la laissera pas entrer : elle s'arrête, au lieu de piétiner.
+        if (!Coincee && !EnVol && v > 0.05f && b.Paroi < veut && (plat / v).Dot(b.Dedans) < -0.25f && _ile.Boyau(pos + plat / v * (veut + _rayon + 1f), out var fond) && fond.Paroi > 0 && Aise(fond) < 0) { Coincee = true; vel.X = vel.Z = 0; _vitesse = Mathf.MoveToward(_vitesse, 0, 30f * dt); }
+        else if (b.Paroi < veut && !Nage) vel += b.Dedans * (Mathf.Min((veut - b.Paroi) * 5f, 3.5f) * Bruit.Lisse(1.5f, 6f, b.Profond));   // jamais à la bouche : elle retiendrait celle qui sort
         // En vol, la voûte borne la montée ; un boyau oblige à se poser.
         float voute = _ile.Plafond(pos.X, pos.Z, pos.Y);
         if (EnVol)
         {
+            if (_souterrain && IsOnWall()) vel += b.Dedans * 1.6f;
             float reste = voute - pos.Y - Mathf.Max(Sommet, HauteurCorps + 0.4f) - 0.3f; if (reste < 1.5f) vel.Y = Mathf.Min(vel.Y, reste * 2.5f);
             if (b.Large < Envergure * 0.5f || b.Haut < Sommet * 1.7f + 1.2f) vel.Y = Mathf.MoveToward(vel.Y, -5f, 60f * dt);
         }

@@ -29,6 +29,14 @@ public static class CapturesCreux
         await Vue("creux-jour", ga.P[5], ga.P[0], true, 0.15f, 0.06f, 0, 0.3f);
         int k = ga.P.Count - 3; await Vue("creux-galerie", ga.P[k - 3], ga.P[k], true, 0.2f, 0.10f, 0, 0.5f);
         var bo = ma.Galeries.First(q => q.De > 0 && q.Vers > 0); int b = bo.P.Count / 2; await Vue("creux-boyau", bo.P[b], bo.P[b + 2], true, 0.15f, 0.08f, 0, 0.5f);
+        // Une très grande bête devant un boyau où elle ne tient pas (avec --creature=geant-rhinoceros).
+        if (voulue("creux-etroit"))
+        {
+            var ga2 = ma.Galeries.Where(q => q.De > 0 && !q.Large && (q.De == 0 || q.Vers == 0 || ma.Salles[q.De].H > 8f)).OrderByDescending(q => Mathf.Max(ma.Salles[q.De].R, ma.Salles[q.Vers].R)).First(); bool rev = ma.Salles[ga2.Vers].R > ma.Salles[ga2.De].R; var l = rev ? Enumerable.Reverse(ga2.P).ToList() : ga2.P; var sa = ma.Salles[rev ? ga2.Vers : ga2.De]; var de = sa.P + (l[0] - sa.P) * 0.7f; ma.Lit(de, out var cd);
+            g.Rejoint(ma.Plan.De(de), ma.Plan.De(l[1])); j.Place(new Vector3(0, cd.F + 0.3f, 0), Mathf.Pi, true); if (m.Sauvages != null) m.Sauvages.Actives = false; m.Survie.Insensible = true; m.Cam.Suit = true; m.Cam.Lacet = 0.9f; m.Cam.Tangage = 0.12f; m.Cam.Cadre(j, g); m.Cam.Lacet = 0.9f; m.Ambiance.Suit(g, j.GlobalPosition, 0, true); RenderingServer.RenderLoopEnabled = false;
+            int vu = 0, ou = 0; for (int t = 0; t < 900 && vu < 45; t++) { var v = g.VersScene(ma.Plan.De(l[ou]) * p.Rayon) - j.GlobalPosition; v.Y = 0; if (v.Length() < 1.8f && ou < l.Count - 1) { ou++; continue; } j.Voulu = v.Normalized(); await images(1); if (j.Coincee) vu++; } m.Cam.Lacet = j.Cap + Mathf.Pi + 0.7f; await images(25);
+            RenderingServer.RenderLoopEnabled = true; await images(5); enregistre("creux-etroit"); GD.Print($"[capture] creux-etroit : coincée {j.Coincee}, {vu} images"); j.Voulu = Vector3.Zero;
+        }
         var s = ma.Salles[ga.Vers]; await Vue("creux-salle", s.P - U(s.P, ma.Grande.P) * s.R * 0.6f, ma.Grande.P, true, 0.35f, 0.14f);
         var gs = ma.Grande; var u = U(gs.P, s.P); await Vue("creux-grande", gs.P + u * gs.R * 0.85f, gs.P, true, 0.25f, 0.05f, 9f);
         await Vue("creux-cime", ma.Pic(0) + U(ma.Pic(0), ma.Pic(1)) * 9f, ma.Pic(1), false, 0.5f, 0.22f, 9f);

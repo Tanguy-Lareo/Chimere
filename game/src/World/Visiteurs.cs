@@ -96,7 +96,7 @@ public partial class Visiteurs : Node
         {
             if (!_cueilli && _trace != null && _g.VersPlanete(_m.Joueur.GlobalPosition).DistanceTo(Cercle * (_g.P.Rayon + _g.P.Altitude(Cercle))) < 3.5f)
             { _cueilli = true; _m.Aventure?.Contact(8, "un résidu qui n'est pas d'ici", 2, _r); if (_m.Aventure == null) _m.Hud.Note("L’herbe est couchée en cercle. Il y fait froid."); }
-            Attente -= dt; if (Attente <= 0) Attente = Vient() ? 420f + 360f * (float)_r.NextDouble() : 20f;
+            Attente -= dt; if (Attente <= 0) Attente = _g.Dedans(_m.Joueur.GlobalPosition + Vector3.Up) < 0.3f && Vient() ? 420f + 360f * (float)_r.NextDouble() : 20f;
             return;
         }
         _t += dt; var v = _m.Sauvages; var j = _m.Joueur;
@@ -117,7 +117,7 @@ public partial class Visiteurs : Node
                 Pose(0, 0); _ouvert = Mathf.MoveToward(_ouvert, _t > 8.2f ? 0f : 1f, dt / 0.9f);
                 var axe = _g.VersScene(_dir * (_g.P.Rayon + _y0)); var pj = j.GlobalPosition; float d = new Vector2(pj.X - axe.X, pj.Z - axe.Z).Length();
                 // Le joueur entre dans la lumière : c'est lui qu'elle prend, goûte, et relâche.
-                if (!_porte && !Gouta && _t is > 1f and < 5f && d < RayonSol * 0.85f && !j.EnVol && !j.Nage && _m.Survie?.Mort != true) { _porte = true; _t = 1f; Proie.Pris = false; Proie = null; _m.Hud.Note("La lumière te soulève"); }
+                if (!_porte && !Gouta && _t is > 1f and < 5f && d < RayonSol * 0.85f && !j.EnVol && !j.Nage && _g.Dedans(pj + Vector3.Up) < 0.1f && _m.Survie?.Mort != true) { _porte = true; _t = 1f; Proie.Pris = false; Proie = null; _m.Hud.Note("La lumière te soulève"); }
                 if (_porte) { j.Porte = _t < 7f ? 2.6f : 0; j.Attire = axe; if (_t >= 7f) { j.Porte = 0; _porte = false; Gouta = true; _t = 8.3f; _m.Aventure?.Contact(14, "Elle t’a goûtée, puis rejetée", 4, _r); if (_m.Aventure == null) _m.Hud.Note("Elle t’a goûtée, puis rejetée"); } }
                 else if (Proie != null)
                 {
