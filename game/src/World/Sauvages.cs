@@ -201,7 +201,7 @@ public partial class Sauvages : Node3D
     static string Peau(Espece e) => $"{e.Id}/{e.Nom}";
     /// <summary>Plus long arrêt du fil du jeu pour une naissance (ms), et l'étape en cause.</summary>
     public string PireEtape { get; private set; } = ""; public float PireUnion { get; private set; }
-    void Mesure(ulong t0, string etape) { float ms = (Depart() - t0) / 1000f; if (etape == "union") PireUnion = Mathf.Max(PireUnion, ms); else if (ms > PireNaissance) { PireNaissance = ms; PireEtape = etape; } }
+    void Mesure(ulong t0, string etape) { float ms = (Depart() - t0) / 1000f; if (etape == "union") PireUnion = Mathf.Max(PireUnion, ms); else if (ms > PireNaissance) { PireNaissance = ms; PireEtape = etape; } if (ms > 15 && OS.GetCmdlineUserArgs().Contains("--trace")) GD.Print($"[naissance] {etape} {ms:0} ms"); }
 
     /// <summary>Horloge des essais, en µs : le temps de calcul du seul fil du jeu quand le système le donne, pour ne pas compter celui des autres programmes.</summary>
     internal static ulong Depart()
@@ -458,7 +458,7 @@ public partial class Sauvages : Node3D
                 bool fuyarde = s.Bete is { Etat: Etat.Fuit } || s.Proie is { Peur: > 0 }, affut = s.Etat == Etat.Traque && d > (s.Joueur ? 11f : 7f) && !fuyarde;
                 allure = affut ? s.Marche : s.Course * Mathf.Lerp(0.6f, s.Joueur ? 1f : 1.12f, s.Souffle);
                 // La détente : quelques secondes au-dessus de sa vitesse de course, pour les bêtes qui chassent.
-                if (!affut && s.E.Regime == Regime.Carnivore && s.Souffle > 0.6f) allure = Mathf.Max(allure, Mathf.Clamp(s.Course * 1.45f, 4.5f, s.Joueur ? Mathf.Max(4.5f, _j.Course * 1.08f) : 8.5f));
+                if (!affut && s.E.Regime == Regime.Carnivore && s.Souffle > 0.6f) allure = Mathf.Max(allure, Mathf.Clamp(s.Course * 1.45f, s.E.Unique && !s.Joueur ? 7.6f : 4.5f, s.Joueur ? Mathf.Max(4.5f, _j.Course * 1.08f) : 8.5f));
                 // Elle arrive à l'allure de sa cible : lancée trop vite, elle la dépasserait et devrait faire demi-tour.
                 float reste = Mathf.Max(0, d - portee * 0.75f);
                 allure = Mathf.Min(allure, Mathf.Min(reste * 5f, Mathf.Sqrt(14f * reste)) + (s.Joueur ? _j.VitesseSol : s.Bete?.Vitesse ?? s.Proie?.Vitesse ?? 0) * 0.95f);

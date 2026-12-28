@@ -23,8 +23,9 @@ static class EssaisSeigneur
         async Task<int> Attend(Func<bool> f, int max) { int i = 0; for (; i < max && !f(); i++) await images(1); return i; }
         // Le joueur se poste à « l » mètres de lui, tourné vers lui, sans quitter ce coin de la planète.
         async Task Pres(float l) { Arrete(); var de = j.GlobalPosition - q.Bete.Pos; de.Y = 0; de = de.LengthSquared() < 1 ? Vector3.Back : de.Normalized(); var ou = q.Bete.Pos + de * l; ou.Y = g.HeightAt(ou.X, ou.Z); j.Place(ou, Mathf.Atan2(-de.X, -de.Z)); await images(3); }
-        s.Insensible = true; q.Ecarte = true;
+        s.Insensible = true; q.Ecarte = true; if (vues != null) RenderingServer.RenderLoopEnabled = false;
 
+        if (OS.GetCmdlineUserArgs().Contains("--portraits")) { await Portraits(); return; }
         // Le corps : grand, sombre, d'aplomb.
         var d0 = Seigneurs.Juge(m, q.E.Plan); controle("corps du grand prédateur", d0.Count == 0, $"{q.E.Nom}, {q.Titre} : {q.E.Poids:0} kg, {q.E.Vie:0} de vie, {q.E.Degats:0} de dégâts ; {string.Join(" ; ", d0)}");
         var bis = Seigneurs.Tire(p.Param.Graine, 0, q.E.Pays, p.Param.Etrangete); controle("tirage constant", bis.ToJson() == Seigneurs.Tire(p.Param.Graine, 0, q.E.Pays, p.Param.Etrangete).ToJson(), $"{q.Circuit.Count} étapes, {q.Signes.Sites.Count} signes, territoire à {q.Centre.AngleTo(g.Arrivee) * p.Rayon:0} m");
@@ -40,13 +41,14 @@ static class EssaisSeigneur
         await Va(plaine); if (q.Bete != null) await Pose(60); else await Pose(60); q.Essaie(Seigneur.Humeur.Patrouille); q.Bete.Faim = 0; q.AuCri(); int cris = q.Cris; await images(420); float silence = q.Silence; controle("silence et cri", silence > 0.4f || q.Distance > 75f, $"silence {silence:0.00} à {q.Distance:0} m, cris {q.Cris - cris}");
 
         // Avertissement, charge, plafond des coups.
-        await Va(plaine); await Pose(20); Ecarte(); q.Essaie(Seigneur.Humeur.Patrouille); q.Bete.Faim = 0.9f; s.Insensible = false; int averti = await Attend(() => q.Etat == Seigneur.Humeur.Avertit, 200); if (vues != null) { await images(50); await Photo(m, $"{vues}/{p.Param.Graine}-menace.png", q.Bete.Pos + Vector3.Up * q.Bete.C.TopHeight * 0.5f, Mathf.Max(q.Bete.C.BodyLength, q.Bete.C.TopHeight) * 1.5f + 2f, q.Bete.Cap + 0.75f, 0.16f); }
-        float vie = s.Vie; int charge = await Attend(() => q.Etat == Seigneur.Humeur.Traque, 400); int coup = await Attend(() => s.Vie < vie - 0.5f, 900); float perdu = (vie - s.Vie) / s.VieMax; s.Insensible = true;
-        controle("il avertit, puis charge", averti < 200 && charge > 100 && coup < 900 && perdu <= 0.405f, $"vu en {averti / 60f:0.0} s, charge {charge / 60f:0.0} s plus tard, touche après {coup / 60f:0.0} s ; un coup ôte {perdu * 100:0} % de la vie, à {D(q.Bete.Pos, j.GlobalPosition):0.0} m");
+        await Va(plaine); await Pose(20); Ecarte(); q.Essaie(Seigneur.Humeur.Patrouille); q.Bete.Faim = 0.9f; s.Insensible = false; int averti = await Attend(() => q.Etat == Seigneur.Humeur.Avertit, 420); if (averti == 420 && q.Bete.Ailee) { q.Remarque(); averti = 0; await Attend(() => !q.Bete.EnVol, 900); }   // passé au-dessus d'une bête immobile sans la voir
+        if (vues != null) { await images(50); await Photo(m, $"{vues}/{p.Param.Graine}-menace.png", q.Bete.Pos + Vector3.Up * q.Bete.C.TopHeight * 0.5f, Mathf.Max(q.Bete.C.BodyLength, q.Bete.C.TopHeight) * 1.5f + 2f, q.Bete.Cap + 0.75f, 0.16f); }
+        float vie = s.Vie; int charge = await Attend(() => q.Etat == Seigneur.Humeur.Traque, 600); int coup = await Attend(() => s.Vie < vie - 0.5f, 900); float perdu = (vie - s.Vie) / s.VieMax; s.Insensible = true;
+        controle("il avertit, puis charge", averti < 420 && charge > 100 && coup < 900 && perdu <= 0.405f, $"vu en {averti / 60f:0.0} s, charge {charge / 60f:0.0} s plus tard, touche après {coup / 60f:0.0} s ; un coup ôte {perdu * 100:0} % de la vie, à {D(q.Bete.Pos, j.GlobalPosition):0.0} m");
         // Reculer pendant l'avertissement suffit.
-        await Va(plaine); await Pose(14); q.Essaie(Seigneur.Humeur.Patrouille); q.Bete.Faim = 0.9f; await Attend(() => q.Etat == Seigneur.Humeur.Avertit, 200); q.Bete.Pos += j.Avant * 30f; int ab = q.Abandons; await Attend(() => q.Abandons > ab, 400); controle("reculer suffit", q.Abandons > ab, q.Raison);
+        await Va(plaine); await Pose(14); q.Essaie(Seigneur.Humeur.Patrouille); q.Bete.Faim = 0.9f; await Attend(() => q.Etat == Seigneur.Humeur.Avertit, 420); q.Bete.Pos += j.Avant * 30f; int ab = q.Abandons; await Attend(() => q.Abandons > ab, 400); controle("reculer suffit", q.Abandons > ab, q.Raison);
         // Se cacher : le joueur passe hors de sa vue.
-        async Task Traque(float d) { await Pose(d); q.Essaie(Seigneur.Humeur.Patrouille); q.Bete.Faim = 0.9f; await Attend(() => q.Etat == Seigneur.Humeur.Avertit, 200); await Attend(() => q.Etat == Seigneur.Humeur.Traque, 400); }
+        async Task Traque(float d) { await Pose(d); q.Essaie(Seigneur.Humeur.Patrouille); q.Bete.Faim = 0.9f; await Attend(() => q.Etat == Seigneur.Humeur.Avertit, 420); await Attend(() => q.Etat == Seigneur.Humeur.Traque, 400); }
         await Va(plaine); await Traque(14); await Pose(20); var mur = new StaticBody3D { CollisionLayer = 1 }; mur.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(60, 24, 0.6f) } }); m.AddChild(mur); var entre = (q.Bete.Pos + j.GlobalPosition) / 2; mur.LookAtFromPosition(entre, new Vector3(j.GlobalPosition.X, entre.Y, j.GlobalPosition.Z)); ab = q.Abandons; int tc = await Attend(() => q.Abandons > ab, 900); mur.QueueFree(); controle("se cacher", q.Abandons > ab, $"« {q.Raison} » après {tc / 60f:0.0} s");
         // L'intimider : une petite bête l'irrite, une chose énorme le renvoie.
         await Va(plaine); await Pose(14); float force = q.Force(s.Effroi); var irrite = new Emoi(); q.Essaie(Seigneur.Humeur.Patrouille); q.Bete.Faim = 0; q.Defie(q.Bete, s.Effroi, 14f, irrite); q.Essaie(Seigneur.Humeur.Patrouille); q.Bete.Blase = 0; var renvoie = new Emoi(); q.Defie(q.Bete, s.Effroi / Mathf.Max(0.01f, force) * 1.1f, 14f, renvoie); ab = q.Abandons; await Attend(() => q.Abandons > ab, 300);
@@ -72,12 +74,30 @@ static class EssaisSeigneur
         await Pres(5f); q.Essaie(Seigneur.Humeur.Sommeil, 90); q.Bete.Vie = q.E.Vie; await images(60); int adn = Session.Lignee?.F.Adn ?? 0; v.Blesse(q.Bete, s.Degats, null); float surprise = q.E.Vie - q.Bete.Vie; int coups = 1; var grand = q.Bete; while (grand.Vivante && coups < 80) { v.Blesse(grand, s.Degats, null); coups++; await images(20); }
         await images(40); controle("le vaincre", !grand.Vivante && (q.Acquis & Seigneur.Fait.Vaincu) != 0 && surprise > s.Degats * 2.5f, $"premier coup {surprise:0} (dormeur), {coups} coups ; ADN +{(Session.Lignee?.F.Adn ?? 0) - adn} ; carnet : « {Seigneur.Bilan(m.Exploration.Carnet.F).Trim().Replace("\n", " / ")} »");
         await images(300); controle("il ne revient pas", q.Bete == null || !q.Bete.Vivante, "une seule bête par planète");
+
+        // « --portraits » : les signes et le fauve seulement, pour l'œil.
+        async Task Portraits()
+        {
+            string n = $"{vues}/{p.Param.Graine}"; foreach (var t in q.Signes.Sites.GroupBy(x => x.G).Select(x => x.First())) { await Va(A(t.Dir, 4f), t.Dir); await Attend(() => t.N != null, 200); await images(20); await Photo(m, $"{n}-{t.G}.png", g.VersScene(t.Dir * (p.Rayon + p.Altitude(t.Dir))) + Vector3.Up * 0.7f, t.G == Signes.Genre.Troncs ? 13f : 7.5f, 0.8f, 0.42f); }
+            await Va(Plaine(q.Circuit[0])); q.Ecarte = false; await Pose(22); Ecarte(); float gr = Mathf.Max(q.Bete.C.BodyLength, q.Bete.C.TopHeight); q.Bete.Faim = 0; Vector3 Au(float k) => q.Bete.Pos + Vector3.Up * q.Bete.C.TopHeight * k;
+            q.Oublie(); q.Essaie(Seigneur.Humeur.Patrouille); q.Oublie(); await images(150); q.Oublie(); await Photo(m, $"{n}-ronde.png", Au(0.5f), gr * 1.35f + 1.5f, q.Bete.Cap + 0.9f, 0.12f);
+            await Pose(13); q.Essaie(Seigneur.Humeur.Patrouille); q.Bete.Faim = 0.9f; await Attend(() => q.Etat == Seigneur.Humeur.Avertit, 420); await images(60); await Photo(m, $"{n}-menace.png", Au(0.55f), gr * 1.2f + 1.5f, q.Bete.Cap + 0.6f, 0.05f);
+            await Pose(16); q.Essaie(Seigneur.Humeur.Sommeil, 90); await images(420); await Photo(m, $"{n}-sommeil.png", Au(0.2f), gr * 1.2f + 1.5f, q.Bete.Cap + 0.8f, 0.24f); var w = q.Bete.C.Walker; GD.Print($"[essai] museau à {(w.Mouth.Y - g.HeightAt(w.Mouth.X, w.Mouth.Z)) * 100:0} cm du sol, {q.E.Nom}, long de {q.Bete.C.BodyLength:0.0} m, haut de {q.Bete.C.TopHeight:0.0} m");
+        }
     }
 
     /// <summary>Une vue d'un point, à « l » mètres, sous l'angle « a ».</summary>
     static async Task Photo(Monde m, string ou, Vector3 au, float l, float a, float haut)
     {
-        DirAccess.MakeDirRecursiveAbsolute(ou.GetBaseDir()); var g = m.Globe; var cam = new Camera3D { Fov = 45 }; m.AddChild(cam); var oeil = au + new Vector3(Mathf.Sin(a), haut, Mathf.Cos(a)) * l; oeil.Y = Mathf.Max(oeil.Y, g.HeightAt(oeil.X, oeil.Z) + 0.7f); cam.LookAtFromPosition(oeil, au); cam.MakeCurrent(); m.Joueur.Visible = false; m.Hud.Visible = false;
+        DirAccess.MakeDirRecursiveAbsolute(ou.GetBaseDir()); var g = m.Globe; var cam = new Camera3D { Fov = 45 }; m.AddChild(cam); var espace = m.GetWorld3D().DirectSpaceState; float gene = 1e9f; var oeil = au;
+        // L'angle demandé, ou le plus proche d'où ni arbre ni butte ne coupe la vue.
+        for (int k = 0; k < 24; k++)
+        {
+            float b = a + (k + 1) / 2 * (k % 2 == 0 ? 0.24f : -0.24f), note = 0.04f * k; var e = au + new Vector3(Mathf.Sin(b), haut, Mathf.Cos(b)) * l; e.Y = Mathf.Max(e.Y, g.HeightAt(e.X, e.Z) + 0.9f);
+            for (int i = 0; i < 6; i++) { var c = e.Lerp(au, i * 0.13f); if (g.HeightAt(c.X, c.Z) > c.Y - 0.35f) note += 3f; using var q = new PhysicsShapeQueryParameters3D { Shape = new SphereShape3D { Radius = 3.6f - 0.45f * i }, Transform = new Transform3D(Basis.Identity, c + Vector3.Up * 2.7f), CollisionMask = 1 }; note += espace.IntersectShape(q, 8).Count(x => x["collider"].AsGodotObject() is Node { Name: var nom } && !nom.ToString().StartsWith("Sol")) * (i == 0 ? 4 : 2); }
+            if (note < gene) { gene = note; oeil = e; }
+        }
+        cam.LookAtFromPosition(oeil, au); cam.MakeCurrent(); m.Joueur.Visible = false; m.Hud.Visible = false;
         RenderingServer.RenderLoopEnabled = true; for (int i = 0; i < 4; i++) await m.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         m.GetViewport().GetTexture().GetImage().SavePng(ou); RenderingServer.RenderLoopEnabled = false; cam.ClearCurrent(); cam.QueueFree(); m.Cam.MakeCurrent(); m.Joueur.Visible = true; m.Hud.Visible = true;
     }

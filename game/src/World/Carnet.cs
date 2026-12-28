@@ -26,6 +26,8 @@ public class Carnet
         /// <summary>Le grand prédateur : son nom une fois connu, et ce qu'on lui a fait (World.Seigneur.Fait).</summary>
         public string Seigneur { get; set; }
         public int FaitSeigneur { get; set; }
+        /// <summary>Tirage retenu, jugé une fois pour toutes : version × 100 + numéro.</summary>
+        public int TirageSeigneur { get; set; }
         public DateTime Vue { get; set; }
 
         public ParamPlanete Param() => new() { Graine = Graine, Rayon = Rayon, Eau = Eau, Temperature = Temperature, Humidite = Humidite, Relief = Relief, Etrangete = Etrangete };

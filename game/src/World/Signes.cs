@@ -54,7 +54,7 @@ public class Signes
 
     // ---------- Formes ----------
 
-    static readonly Color Os = new(0.62f, 0.57f, 0.46f), Sang = new(0.105f, 0.022f, 0.018f), Boue = new(0.055f, 0.047f, 0.040f), Bois = new(0.17f, 0.125f, 0.095f), Coeur = new(0.46f, 0.33f, 0.20f);
+    static readonly Color Os = new(0.62f, 0.57f, 0.46f), Sang = new(0.30f, 0.036f, 0.028f), Boue = new(0.055f, 0.047f, 0.040f), Bois = new(0.17f, 0.125f, 0.095f), Coeur = new(0.46f, 0.33f, 0.20f);
 
     public void Leve(Site s)
     {
@@ -71,20 +71,25 @@ public class Signes
         {
             case Genre.Carcasse:
             {
-                float t = R(1.0f, 1.45f) * _taille; Flaque(0, 0, 1.9f * t, Sang, 1.5f, 0.045f); Flaque(R(-0.6f, 0.6f), -2.6f * t, 0.7f * t, Sang, 2.4f, 0.05f); int n = 8; var dos = new List<Vector3>(); float penche = R(0.25f, 0.5f) * (r.Next(2) == 0 ? 1 : -1);
-                for (int i = 0; i <= n; i++) { float u = i / (float)n; dos.Add(S(penche * 0.6f * t * Mathf.Sin(u * 2.4f), Mathf.Lerp(-1.7f, 1.5f, u) * t, 0) + Vector3.Up * t * (0.16f + 0.62f * Mathf.Sin(Mathf.Pi * Mathf.Clamp(u * 0.9f + 0.08f, 0, 1)))); }
-                f.Tube(dos, dos.Select((_, i) => (0.10f - 0.004f * i) * t).ToArray(), 6, N(Os), r); foreach (var q in dos) f.Tube(new[] { q, q + Vector3.Up * 0.20f * t }, new[] { 0.05f * t, 0.012f * t }, 4, N(Os), r);
-                // Des côtes ouvertes vers le ciel ; quelques-unes sont cassées net.
-                for (int i = 1; i < n; i++) foreach (int c in new[] { -1, 1 })
+                // Couchée sur le dos : l'échine à terre, les côtes dressées comme des crocs, ouvertes par le milieu.
+                float t = R(1.35f, 1.9f) * _taille; Flaque(R(-0.3f, 0.3f), 0.1f, 1.15f * t, Sang, 1.45f, 0.045f); Flaque(R(-0.9f, 0.9f), -2.0f * t, 0.42f * t, Sang, 2.2f, 0.05f); for (int i = 0; i < 6; i++) { float a = R(0, Mathf.Tau); Flaque(Mathf.Cos(a) * R(1.2f, 2f) * t, Mathf.Sin(a) * R(1.4f, 2.4f) * t, R(0.06f, 0.2f) * t, Sang, R(1f, 1.8f), 0.05f); }
+                int n = 11; var dos = new List<Vector3>(); float courbe = R(0.25f, 0.6f) * (r.Next(2) == 0 ? 1 : -1);
+                for (int i = 0; i <= n + 3; i++) { float u = i / (float)n; dos.Add(S(courbe * t * (u - 0.4f) * (u - 0.4f), Mathf.Lerp(1.35f, -1.35f, u) * t, 0) + Vector3.Up * t * 0.07f); }
+                f.Tube(dos, dos.Select((_, i) => (i > n ? 0.055f : 0.085f) * t).ToArray(), 6, N(Os), r); for (int i = 0; i < dos.Count; i++) foreach (int c in new[] { -1, 1 }) f.Tube(new[] { dos[i], dos[i] + new Vector3(c * 0.17f, 0.05f, 0) * t }, new[] { 0.05f * t, 0.015f * t }, 4, N(Os), r);
+                for (int i = 0; i < n; i++) foreach (int c in new[] { -1, 1 })
                 {
-                    if (r.NextDouble() < 0.12) continue; float g = t * (0.95f - 0.09f * Mathf.Abs(i - 4)); var q = dos[i]; bool casse = r.NextDouble() < 0.3; var x = Vector3.Right * c; float bas = q.Y;
-                    var pts = new List<Vector3> { q, q + x * 0.42f * g + Vector3.Up * 0.12f * g, q + x * 0.80f * g - Vector3.Up * 0.22f * g }; if (!casse) { pts.Add(new Vector3(q.X + c * 0.86f * g, bas * 0.32f, q.Z + 0.10f * g)); pts.Add(new Vector3(q.X + c * 0.62f * g, bas * 0.04f, q.Z + 0.16f * g)); }
-                    f.Tube(pts, pts.Select((_, k) => t * (0.055f - 0.009f * k)).ToArray(), 5, N(Os.Lerp(Sang, i % 3 == 0 ? 0.45f : 0.12f)), r);
+                    double sort = r.NextDouble(); if (sort < 0.10) continue; float u = i / (n - 1f), g = t * (0.62f + 0.40f * Mathf.Sin(Mathf.Pi * Mathf.Clamp(0.18f + 0.74f * u, 0, 1))), couche = R(-0.10f, 0.10f), rec = -0.22f - 0.25f * u; var q = dos[i];
+                    Vector3 C(float x, float y) => q + new Vector3(c * (x + couche * y), y, rec * y) * g; var pts = new List<Vector3> { q, C(0.34f, 0.05f), C(0.66f, 0.34f), C(0.76f, 0.74f), C(0.62f, 1.12f), C(0.36f, 1.36f) }; int garde = sort < 0.30 ? 3 : sort < 0.42 ? 4 : 6;
+                    f.Tube(pts.Take(garde).ToList(), new[] { 0.055f, 0.052f, 0.048f, 0.040f, 0.030f, 0.008f }.Take(garde).Select((w, k) => (garde < 6 && k == garde - 1 ? 0.012f : w) * t).ToArray(), 5, N(i % 4 == 1 ? Os.Lerp(Sang, 0.4f) : Os), r);
                 }
+                // Des lambeaux restent entre deux côtes, noirs de sang séché.
+                for (int k = 0; k < 4; k++) { int i = r.Next(1, n - 2); float c = r.Next(2) == 0 ? 1 : -1; var a = dos[i] + new Vector3(c * 0.52f, 0.20f, -0.05f) * t; var b0 = dos[i + 1] + new Vector3(c * 0.52f, 0.20f, -0.05f) * t; var bas = (a + b0) / 2 + new Vector3(c * 0.10f, R(0.25f, 0.5f), 0) * t; var chair = N(Sang, 0.4f); f.Tri(a, b0, bas, chair); f.Tri(b0, a, bas, chair); }
+                // Le bassin et un fémur encore en place.
+                { var h = dos[n]; foreach (int c in new[] { -1, 1 }) f.Tube(new[] { h, h + new Vector3(c * 0.30f, 0.30f, 0.05f) * t, h + new Vector3(c * 0.40f, 0.42f, -0.22f) * t }, new[] { 0.09f * t, 0.085f * t, 0.03f * t }, 5, N(Os), r); f.Tube(new[] { h + new Vector3(0.36f, 0.20f, -0.05f) * t, h + new Vector3(0.95f, 0.42f, -0.30f) * t, S(1.55f * t, -1.75f * t, 0.05f) }, new[] { 0.075f * t, 0.05f * t, 0.06f * t }, 5, N(Os), r); }
                 // Le crâne, tourné, mâchoire arrachée à côté.
-                { var o = S(R(-0.5f, 0.5f) * t, 2.25f * t, 0) + Vector3.Up * 0.20f * t; var q = new Basis(Vector3.Up, R(-0.9f, 0.9f)) * new Basis(Vector3.Back, R(-0.5f, 0.5f)); var c = new List<Vector3>(); foreach (var (z, l, h) in new[] { (-0.36f, 0.17f, 0.15f), (-0.10f, 0.25f, 0.24f), (0.22f, 0.13f, 0.13f), (0.62f, 0.075f, 0.06f) }) for (int k = 0; k < 6; k++) { float a = Mathf.Tau * k / 6 + 0.5f; c.Add(o + q * new Vector3(Mathf.Cos(a) * l, Mathf.Sin(a) * h, z) * t); }
+                { t *= 1.25f; var o = S(R(-0.5f, 0.5f) * t, 1.75f * t, 0) + Vector3.Up * 0.20f * t; var q = new Basis(Vector3.Up, R(-0.9f, 0.9f)) * new Basis(Vector3.Back, R(-0.5f, 0.5f)); var c = new List<Vector3>(); foreach (var (z, l, h) in new[] { (-0.36f, 0.17f, 0.15f), (-0.10f, 0.25f, 0.24f), (0.22f, 0.13f, 0.13f), (0.62f, 0.075f, 0.06f) }) for (int k = 0; k < 6; k++) { float a = Mathf.Tau * k / 6 + 0.5f; c.Add(o + q * new Vector3(Mathf.Cos(a) * l, Mathf.Sin(a) * h, z) * t); }
                   f.Enveloppe(c, (m, v) => N(Os)); foreach (int k in new[] { -1, 1 }) { f.Tube(new[] { o + q * new Vector3(k * 0.16f, 0.10f, -0.02f) * t, o + q * new Vector3(k * 0.262f, 0.12f, 0.02f) * t }, new[] { 0.085f * t, 0.06f * t }, 6, Sang, r); }
-                  var m0 = S(0.9f * t, 1.7f * t, 0); f.Tube(new[] { m0 + new Vector3(-0.25f, 0.06f, -0.3f) * t, m0 + new Vector3(0, 0.05f, 0.35f) * t, m0 + new Vector3(0.25f, 0.06f, -0.3f) * t }, new[] { 0.05f * t, 0.035f * t, 0.05f * t }, 5, N(Os), r); }
+                  var m0 = S(0.85f * t, 1.35f * t, 0); f.Tube(new[] { m0 + new Vector3(-0.25f, 0.06f, -0.3f) * t, m0 + new Vector3(0, 0.05f, 0.35f) * t, m0 + new Vector3(0.25f, 0.06f, -0.3f) * t }, new[] { 0.05f * t, 0.035f * t, 0.05f * t }, 5, N(Os), r); }
                 for (int i = 0; i < 7; i++) { var o = S(R(-2.4f, 2.4f) * t, R(-2.6f, 2.6f) * t, 0.05f); float a = R(0, Mathf.Tau), l = R(0.18f, 0.42f) * t; var d = new Vector3(Mathf.Cos(a), R(-0.05f, 0.2f), Mathf.Sin(a)) * l; f.Tube(new[] { o - d, o, o + d }, new[] { 0.055f * t, 0.032f * t, 0.05f * t }, 5, N(Os), r); }
                 break;
             }

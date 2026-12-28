@@ -27,7 +27,7 @@ public partial class ProceduralWalker
     void GesteSommeil(ref float neck, ref float head, ref float yaw, ref float jaw, float dt)
     {
         if (_sommeil.X <= 0) return; float k = Mathf.Clamp(_sommeil.X, 0, 1);
-        if (Dort && k > 0.3f) { float haut = MouthPoint().Y - 0.10f * _legLen - 0.04f; _museau = Mathf.Clamp(_museau + Mathf.Clamp(haut * 1.4f, -0.6f, 0.6f) * dt, 0f, 1.05f); }
+        if (Dort && k > 0.3f) { var bouche = Mouth; float haut = bouche.Y - Ground(bouche, _c.GlobalPosition.Y).Y - 0.08f * _legLen - 0.03f; _museau = Mathf.Clamp(_museau + Mathf.Clamp(haut * 1.4f, -0.6f, 0.6f) * dt, -0.2f, 1.2f); }
         neck = Mathf.Lerp(neck, _museau, k); head = Mathf.Lerp(head, -0.55f * _museau, k); yaw = Mathf.Lerp(yaw, 0.22f, k); jaw = Mathf.Max(jaw, k * 0.05f * (1f + Mathf.Sin(_ronfle)));
     }
 }

@@ -37,6 +37,7 @@ public partial class Seigneur : Node
     float _t, _tCri = 25f, _tNaissance, _perdu, _eau, _haut, _bruit, _fige, _progres, _procheD, _averti = -99f, _frappe = -999f, _temps, _ombre, _ignore; Vector3 _vu, _temoin; bool _enrage, _gemi;
     readonly HashSet<Sauvage> _restes = new(), _voles = new();
     float R(float a, float b) => a + (float)_r.NextDouble() * (b - a);
+    int _tirage;
     bool Mort => (Acquis & Fait.Vaincu) != 0;
 
     // ---------- Tirage ----------
@@ -44,11 +45,13 @@ public partial class Seigneur : Node
     /// <summary>Tire le grand prédateur de cette planète ; nul si elle n'a pas de terre où le loger, ou si la lignée l'a déjà abattu.</summary>
     public static Seigneur Cree(Sauvages v, Monde m)
     {
-        var s = new Seigneur { Name = "Seigneur", _m = m, _g = m.Globe, _j = m.Joueur, _v = v }; var p = m.Globe.P.Param;
-        s.Acquis = Session.Lignee != null ? (Fait)Session.Lignee.F.Seigneur : (Fait)new Carnet(p).F.FaitSeigneur;
+        if (OS.GetCmdlineUserArgs().Contains("--sans-seigneur")) return null;   // comparaisons
+        var s = new Seigneur { Name = "Seigneur", _m = m, _g = m.Globe, _j = m.Joueur, _v = v }; var p = m.Globe.P.Param; var carnet = new Carnet(p).F;
+        s.Acquis = (Fait)(Session.Lignee?.F.Seigneur ?? carnet.FaitSeigneur);
         if (!s.PoseTerritoire()) { s.Free(); return null; }
-        v.AddChild(s); var pays = m.Globe.P.ZoneAt(s.Centre); ulong t0 = Time.GetTicksUsec();
-        var (plan, essai, defauts) = Seigneurs.Choisit(s, p.Graine, pays, p.Etrangete); var (nom, titre) = Seigneurs.Nomme(p.Graine, pays); plan.Name = nom; var st = Seigneurs.Chiffres(plan);
+        v.AddChild(s); var pays = m.Globe.P.ZoneAt(s.Centre); ulong t0 = Sauvages.Depart(); bool connu = carnet.TirageSeigneur / 100 == Seigneurs.Version;
+        var (plan, essai, defauts) = connu ? (Seigneurs.Tire(p.Graine, carnet.TirageSeigneur % 100, pays, p.Etrangete), carnet.TirageSeigneur % 100, new List<string>()) : Seigneurs.Choisit(s, p.Graine, pays, p.Etrangete);
+        s._tirage = Seigneurs.Version * 100 + essai; var (nom, titre) = Seigneurs.Nomme(p.Graine, pays); plan.Name = nom; var st = Seigneurs.Chiffres(plan);
         s.Titre = titre;
         s.E = new Espece
         {
@@ -57,7 +60,7 @@ public partial class Seigneur : Node
         };
         s._repaire = new Nid { Id = 99990, Dir = s.Dir, E = s.E, Effectif = 0 };
         s.Signes = new Signes(m.Globe, s._circuit, s.Centre, p.Graine, st.Weight); s.Dir = s._circuit[0]; v.Tuee += s.Tuee;
-        GD.Print($"[seigneur] {nom}, {titre} : tirage {essai}, {st.Weight:0} kg, {s.E.Vie:0} de vie, territoire à {s.Centre.AngleTo(m.Globe.Arrivee) * p.Rayon:0} m, choisi en {(Time.GetTicksUsec() - t0) / 1000} ms{(defauts.Count > 0 ? " ; " + string.Join(" ; ", defauts) : "")}");
+        GD.Print($"[seigneur] {nom}, {titre} : tirage {essai}, {st.Weight:0} kg, {s.E.Vie:0} de vie, territoire à {s.Centre.AngleTo(m.Globe.Arrivee) * p.Rayon:0} m, {(connu ? "repris du carnet" : "jugé")} en {(Sauvages.Depart() - t0) / 1000} ms de calcul{(defauts.Count > 0 ? " ; " + string.Join(" ; ", defauts) : "")}");
         return s;
     }
 
@@ -92,7 +95,7 @@ public partial class Seigneur : Node
 
     public override void _PhysicsProcess(double delta)
     {
-        if (E == null) return; float dt = (float)delta; _temps += dt; _ignore = Mathf.Max(0, _ignore - dt); var ici = _g.Ici(_j.GlobalPosition);
+        if (E == null) return; float dt = (float)delta; _temps += dt; _ignore = Mathf.Max(0, _ignore - dt); if (_tirage > 0 && _m.Exploration?.Carnet is { } carnet) { carnet.F.TirageSeigneur = _tirage; _tirage = 0; } var ici = _g.Ici(_j.GlobalPosition);
         Signes.Suit(ici, dt); if (Signes.Croise(ici) is { } trace && !Mort) Devine(trace);
         if (Mort || Ecarte || !_v.Actives) { Silence = Mathf.MoveToward(Silence, 0, dt / 6f); Assombrit(0, dt); if (Ecarte && Bete != null) Rentre(); return; }
         if (Bete != null && (!Bete.Vivante || !_v.Betes.Contains(Bete))) { Bete.C.Walker.Dort = false; Bete = null; Etat = Humeur.Patrouille; _t = 60; }
@@ -201,6 +204,8 @@ public partial class Seigneur : Node
             case Humeur.Sommeil: Dort(s, dj, pres); return;
             case Humeur.Avertit:
                 if (!pres) { Lache("hors d'atteinte", s); return; }
+                // Venu du ciel : il se pose d'abord devant le joueur, puis se dresse.
+                if (s.EnVol) { if ((_perdu += Tic) > 14f) { Lache("tu le distances", s); return; } _t = Mathf.Max(_t, 2.6f); var de = s.Pos - _j.GlobalPosition; de.Y = 0; s.But = _j.GlobalPosition + (de.LengthSquared() > 1 ? de.Normalized() : Vector3.Back) * 13f; s.Joueur = false; Va(s, World.Etat.Rentre, 3f); return; }
                 if (_t > 0) { if (s.Etat != World.Etat.Menace) { s.Joueur = true; Va(s, World.Etat.Menace, _t + 1f); } return; }
                 if (dj < 40f && (_enrage || dj < 24f || Voit(s, dj, true))) Charge(s); else Lache("tu as reculé", s);
                 return;
@@ -229,7 +234,7 @@ public partial class Seigneur : Node
 
     void Flane(Sauvage s) { s.Bete = null; s.Joueur = false; s.Proie = null; if (Etat != Humeur.Lache || _ignore <= 0) Etat = Humeur.Patrouille; s.But = Scene(_circuit[_etape]); Va(s, World.Etat.Rentre, 5f); }
 
-    Sauvage Proie(Sauvage s) => _v.Betes.Where(o => o != s && !o.Marine && !o.Pris && !o.Allie && (o.Vivante ? !o.EnVol || s.Ailee : o.Viande > 0) && Plat(o.Pos, s.Pos) < 62f && Arc(_g.Ici(o.Pos), Centre) < Territoire).OrderBy(o => Plat(o.Pos, s.Pos) * (o.Vivante ? 1f : 0.7f)).FirstOrDefault();
+    Sauvage Proie(Sauvage s) => _v.Betes.Where(o => o != s && !o.Marine && !o.Pris && !o.Allie && (o.Vivante ? !o.EnVol : o.Viande > 0) && Plat(o.Pos, s.Pos) < 62f && Arc(_g.Ici(o.Pos), Centre) < Territoire).OrderBy(o => Plat(o.Pos, s.Pos) * (o.Vivante ? 1f : 0.7f)).FirstOrDefault();
 
     void Couche(Sauvage s, float t) { s.Bete = null; s.Joueur = false; Etat = Humeur.Sommeil; _t = t; _bruit = 0; Va(s, World.Etat.Repos, t); s.C.Walker.Dort = true; s.Vitesse = 0; }
     void Reveille(Sauvage s) { s.C.Walker.Dort = false; if (Etat == Humeur.Sommeil) Etat = Humeur.Patrouille; }
@@ -272,7 +277,7 @@ public partial class Seigneur : Node
         if (!pres || _j.Nage) { _eau += Tic; if (_eau > 1.6f) { Lache("l'eau", s); return; } } else _eau = 0;
         if (Voit(s, dj, true)) { _perdu = 0; _vu = _g.Ici(_j.GlobalPosition); } else if ((_perdu += Tic) > 4.5f) { Lache("tu t'es cachée", s); return; }
         // Perché au-dessus de lui, ou hors de portée d'un passage qu'il ne prend pas : il tourne un moment, puis s'en va.
-        if (_j.GlobalPosition.Y - s.Pos.Y > 2.6f && dj < 16f && !s.Ailee) { if ((_haut += Tic) > 4f) { Lache("la hauteur", s); return; } } else _haut = Mathf.Max(0, _haut - Tic);
+        if (_j.GlobalPosition.Y - s.Pos.Y > 2.6f && dj < 16f && !(s.Ailee && _j.EnVol)) { if ((_haut += Tic) > 4f) { Lache("la hauteur", s); return; } } else _haut = Mathf.Max(0, _haut - Tic);
         if (dj < _procheD - 1f || dj < 5f) { _procheD = dj; _progres = 0; } else if ((_progres += Tic) > 9f) { Lache("tu le distances", s); return; }
         if (s.Souffle < 0.06f || _t <= 0) { Lache("le souffle", s); return; } if (Arc(Dir, Centre) > Territoire) { Lache("la fin de ses terres", s); return; }
         s.Joueur = true; s.Bete = null; if (s.Etat is not (World.Etat.Traque or World.Etat.Attaque)) Va(s, World.Etat.Traque, 30f);
@@ -340,6 +345,8 @@ public partial class Seigneur : Node
 
     /// <summary>Essais : force l'humeur.</summary>
     internal void Essaie(Humeur h, float t = 60f) { if (Bete is not { } s) return; _ignore = 0; Reveille(s); if (h == Humeur.Sommeil) Couche(s, t); else { Etat = h; _t = t; s.Bete = null; s.Joueur = false; Va(s, World.Etat.Repos, 0); } }
+    /// <summary>Essais : il remarque le joueur, où qu'il soit.</summary>
+    internal void Remarque() { if (Bete is { } s && Etat != Humeur.Avertit) { _ignore = 0; Avertit(s, Preavis); } }
     internal void Oublie() => _ignore = 5f;
     internal void AuCri() => _tCri = 0;
     /// <summary>Essais et captures : il passe à cet endroit de sa ronde.</summary>
