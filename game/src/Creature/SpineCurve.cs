@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Chimere.Core;
 
@@ -201,10 +202,26 @@ public static class Surface
         foreach (var m in SeamFuser.OwnMeshes(piece))
         {
             var xf = PartValidator.RelativeTransform(m, piece);
-            var f = m.Mesh.GetFaces();
+            var f = Flesh(m.Mesh);
             for (int i = 0; i + 2 < f.Length; i += 3) res.Add(new Tri(xf * f[i], xf * f[i + 1], xf * f[i + 2], m));
         }
         return res;
+    }
+
+    /// <summary>Triangles d'un maillage sans ses mèches, plumes ou écailles : un œil se pose sur la peau, pas sur un poil.</summary>
+    static Vector3[] Flesh(Mesh m)
+    {
+        if (!Enumerable.Range(0, m.GetSurfaceCount()).Any(s => SoftNormals.MatterOf(m, s) == SoftNormals.Matter.Poil)) return m.GetFaces();
+        var res = new List<Vector3>();
+        for (int s = 0; s < m.GetSurfaceCount(); s++)
+        {
+            if (SoftNormals.MatterOf(m, s) == SoftNormals.Matter.Poil) continue;
+            var a = m.SurfaceGetArrays(s);
+            var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            if (a[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil) res.AddRange(v);
+            else foreach (int i in a[(int)Mesh.ArrayType.Index].AsInt32Array()) res.Add(v[i]);
+        }
+        return res.ToArray();
     }
 
     /// <summary>Point de la surface le plus proche de p (repère de la pièce), normale sortante lissée, maillage touché.</summary>

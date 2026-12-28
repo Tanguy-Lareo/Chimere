@@ -145,7 +145,7 @@ public static class Ui
     public static string Animal(string a) => a switch
     {
         "poney" => "Poney", "crocodile" => "Crocodile", "dromadaire" => "Dromadaire", "chimpanze" => "Chimpanzé",
-        _ => Majuscule(a),
+        "rhinoceros" => "Rhinocéros", _ => Majuscule(a),
     };
 
     public static string Capacite(string c) => c switch

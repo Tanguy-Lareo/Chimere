@@ -13,13 +13,23 @@ namespace Chimere.Creatures;
 public static class SkinWelder
 {
     /// <summary>Volume fermé à souder, en triangles (espace créature, faces avant dans le sens horaire de Godot).</summary>
-    public class Shell { public Vector3[] P; public Color[] C; public int Tag; public float Edge; }
+    public class Shell
+    {
+        public Vector3[] P; public Color[] C; public int Tag; public float Edge;
+        /// <summary>Une couleur franche par facette (matière « Robe ») au lieu d'un dégradé entre sommets.</summary>
+        public bool Flat;
+    }
 
-    /// <summary>Surface soudée : sommets partagés, chaque triangle garde l'étiquette de sa pièce.</summary>
+    /// <summary>
+    /// Surface soudée : sommets partagés. Le dernier nombre d'un triangle désigne sa facette d'origine dans Src, qui
+    /// donne l'étiquette de sa pièce et, pour une robe, sa couleur : elle survit au remaillage des jonctions.
+    /// </summary>
     public class Result
     {
         public List<Vector3> P = new(); public List<Color> C = new(); public List<int> Own = new();
-        public List<(int a, int b, int c, int tag)> T = new();
+        public List<(int a, int b, int c, int src)> T = new();
+        public List<(int tag, bool flat, Color color)> Src = new();
+        public int Tag(int src) => Src[src].tag;
         /// <summary>Proximité d'une jonction : 0 dessus, 1 au bord du congé, plus loin au-delà.</summary>
         public List<float> D = new();
         public Ring Neighbours;
@@ -41,9 +51,16 @@ public static class SkinWelder
             ids[k] = i = r.P.Count; r.P.Add(p); r.C.Add(c); r.Own.Add(own); r.D.Add(99f);
             return i;
         }
+        var known = new Dictionary<(int, int), int>();
+        var flat = shells.GroupBy(s => s.Tag).ToDictionary(g => g.Key, g => g.Any(s => s.Flat));
         foreach (var (p, sh, src) in tris)
         {
             var s = shells[sh];
+            if (!known.TryGetValue((sh, src), out int from))
+            {
+                known[(sh, src)] = from = r.Src.Count;
+                r.Src.Add((s.Tag, s.Flat, (s.C[src] + s.C[src + 1] + s.C[src + 2]) / 3f));
+            }
             Vector3 a = s.P[src], b = s.P[src + 1], c = s.P[src + 2];
             var v = new int[3];
             for (int j = 0; j < 3; j++)
@@ -51,10 +68,10 @@ public static class SkinWelder
                 var w = Barycentric(p[j], a, b, c);
                 v[j] = Id(p[j], s.C[src] * w.X + s.C[src + 1] * w.Y + s.C[src + 2] * w.Z, s.Tag);
             }
-            if (v[0] != v[1] && v[1] != v[2] && v[0] != v[2]) r.T.Add((v[0], v[1], v[2], s.Tag));
+            if (v[0] != v[1] && v[1] != v[2] && v[0] != v[2]) r.T.Add((v[0], v[1], v[2], from));
         }
         var edge = shells.GroupBy(s => s.Tag).ToDictionary(g => g.Key, g => g.Average(s => s.Edge));
-        Blend(r, radius, edge);
+        Blend(r, radius, edge, flat);
         return r;
     }
 
@@ -120,15 +137,16 @@ public static class SkinWelder
 
     static long E(int a, int b) => a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
 
-    static void Blend(Result r, Func<int, int, float> radius, Dictionary<int, float> edge)
+    static void Blend(Result r, Func<int, int, float> radius, Dictionary<int, float> edge, Dictionary<int, bool> flat)
     {
         // Jonctions : arêtes entre deux triangles de pièces différentes.
         var first = new Dictionary<long, int>();
         var size = new float[r.P.Count];   // longueur d'arête voulue près de la jonction
         var rad = new float[r.P.Count];
-        foreach (var (a, b, c, tag) in r.T)
+        foreach (var (a, b, c, src) in r.T)
             foreach (var (x, y) in new[] { (a, b), (b, c), (c, a) })
             {
+                int tag = r.Tag(src);
                 if (!first.TryAdd(E(x, y), tag)) 
                 {
                     int o = first[E(x, y)];
@@ -167,9 +185,12 @@ public static class SkinWelder
             for (int i = 0; i < c.Length; i++)
             {
                 if (r.D[i] > 1.2f || r.Neighbours.Count(i) == 0) continue;
-                var m = new Vector3();
-                foreach (int o in r.Neighbours.Of(i)) m += new Vector3(c[o].R, c[o].G, c[o].B);
-                m /= r.Neighbours.Count(i);
+                // Une robe porte ses vraies couleurs, une peau une simple modulation : on ne mêle pas les deux.
+                if (flat[r.Own[i]]) continue;
+                var m = new Vector3(); int count = 0;
+                foreach (int o in r.Neighbours.Of(i)) if (!flat[r.Own[o]]) { m += new Vector3(c[o].R, c[o].G, c[o].B); count++; }
+                if (count == 0) continue;
+                m /= count;
                 float w = 0.5f * Mathf.Clamp(1.2f - r.D[i], 0, 1);
                 r.C[i] = new Color(Mathf.Lerp(c[i].R, m.X, w), Mathf.Lerp(c[i].G, m.Y, w), Mathf.Lerp(c[i].B, m.Z, w), c[i].A);
             }

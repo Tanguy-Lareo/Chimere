@@ -19,7 +19,7 @@ PARTS = os.path.join(ROOT, "game", "parts")
 
 import chimlib  # noqa: E402
 
-ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "ornements"]   # ornements : cornes et accessoires
+ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "loup", "ornements"]   # ornements : cornes et accessoires
 
 
 def main():
@@ -39,7 +39,7 @@ def main():
         sys.exit(1)
     if render:
         import render_sheets
-        render_sheets.render_all([a for a in wanted if a != "ornements"])
+        render_sheets.render_all([a for a in wanted if a in render_sheets.TINTS])   # modèles définitifs : atelier_rendu.py
 
 
 main()

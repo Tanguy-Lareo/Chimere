@@ -1,0 +1,415 @@
+"""Loup : modèle définitif, d'après l'artwork 11 (en bas à gauche). Repère commun : x gauche, y avant, z haut, sol z = 0.
+
+Cotes relevées sur l'image : garrot 0,80 m, dos 0,75, croupe 0,74, truffe (y 0,735 ; z 0,755), œil (0,555 ; 0,845).
+"""
+import math
+
+import numpy as np
+
+from atelier import *
+from chimlib import single, jitter
+
+A = "loup"
+
+# ----------------------------------------------------------------------------- robe
+NOIR = srgb("#1d1a1a")
+DOS = srgb("#686066")        # selle, dessus du cou et de la queue
+GRIS = srgb("#8a7f79")       # flancs, épaule
+FAUVE = srgb("#ab937b")      # bas des flancs, cuisse
+SABLE = srgb("#bfa589")      # pattes, poitrail
+CREME = srgb("#d9c4a6")      # joues, gorge, dessous
+BOUT = srgb("#4b4341")       # bout de queue
+CLAIR = srgb("#e2d0b6")      # museau, joues, menton
+TRUFFE = srgb("#262226")
+OS_CLAIR = srgb("#cfc3a4")
+
+# Points d'articulation
+HANCHE, GENOU, CHEVILLE = (0.080, -0.29, 0.62), (0.080, -0.215, 0.445), (0.080, -0.430, 0.095)
+EPAULE, COUDE, POIGNET = (0.092, 0.285, 0.615), (0.092, 0.215, 0.435), (0.092, 0.275, 0.095)
+COU, TETE, QUEUE, CORPS = (0, 0.29, 0.68), (0, 0.475, 0.865), (0, -0.415, 0.695), (0, 0, 0.60)
+MACHOIRE = (0, 0.540, 0.772)
+Q2, Q3 = (0, -0.565, 0.545), (0, -0.690, 0.385)
+
+haut_selle = courbe([(-0.45, 0.66), (-0.30, 0.67), (-0.05, 0.635), (0.15, 0.655), (0.32, 0.70), (0.46, 0.83)])
+bas_flanc = courbe([(-0.45, 0.60), (-0.30, 0.56), (-0.05, 0.555), (0.15, 0.545), (0.30, 0.60), (0.46, 0.76)])
+
+
+def robe(p, n=None, bruit=0.035):
+    """Couleur du pelage en un point du tronc ou du cou : selle sombre, flanc gris, dessous fauve puis crème."""
+    e = bruit * _al(p, 3)
+    z = p.z + e
+    if z > haut_selle(p.y):
+        return mix(DOS, GRIS, 0.35 * max(0.0, _al(p, 9)))
+    if z > bas_flanc(p.y):
+        return mix(GRIS, FAUVE, pas(haut_selle(p.y), bas_flanc(p.y), z) * 0.8)
+    return mix(FAUVE, CREME, pas(bas_flanc(p.y), bas_flanc(p.y) - 0.10, z))
+
+
+def _al(p, g):
+    from atelier import _alea
+    return _alea((abs(p.x), p.y, p.z), g)
+
+
+# ----------------------------------------------------------------------------- tronc
+def tronc():
+    v = Volume()
+    v.ell((0, 0.10, 0.600), (0.122, 0.27, 0.172), k=0, pitch=-3)                                   # cage
+    v.chain([((0, 0.06, 0.560), 0.130), ((0, -0.18, 0.600), 0.100), ((0, -0.27, 0.62), 0.098)], k=0.06, sx=0.92)  # ventre, flanc creux
+    v.chain([((0, 0.28, 0.715), 0.078), ((0, 0.10, 0.695), 0.075), ((0, -0.12, 0.672), 0.072), ((0, -0.30, 0.665), 0.076),
+             ((0, -0.40, 0.655), 0.058)], k=0.05)                                                     # échine
+    v.ell((0, 0.335, 0.605), (0.092, 0.095, 0.130), k=0.05)                                          # poitrail
+    v.ell((0.080, 0.26, 0.64), (0.062, 0.105, 0.150), k=0.03, pitch=-18)                             # épaule
+    v.ell((0.066, -0.295, 0.625), (0.066, 0.130, 0.120), k=0.035, pitch=12)                          # croupe
+    return v
+
+
+def corps():
+    v = tronc()
+    m = fini(v, 640, 0.0085, lambda p, n: robe(p), doux=0.5, regul=0.15)
+    pts = nuage(v, 0.012)
+    dos = Pelage(ou=lambda p, n: (1.0 if p.y > 0.02 else 0.5 if p.y > -0.2 else 0.25) if n.z > 0.62 and p.z > 0.70 and p.y > -0.36 else 0.0, sens=(0, -1, -0.1),
+                 long=lambda p: 0.115 + 0.03 * pas(0.0, 0.25, p.y), large=lambda p: 0.070, couleur=lambda p: mix(DOS, GRIS, 0.5 + 0.5 * _al(p, 7)), leve=0.055,
+                 epais=0.15, desordre=0.12)
+    m.add(meches(v, dos, pts, 1))
+    poit = Pelage(ou=lambda p, n: 1.0 if n.y > 0.30 and p.z > 0.49 and p.y > 0.30 else 0.0, sens=(0, 0.0, -1), long=0.115, large=0.064,
+                  couleur=lambda p: mix(robe(p), CREME, 0.4), leve=0.10)
+    m.add(meches(v, poit, pts, 2))
+    return m
+
+
+# ----------------------------------------------------------------------------- cou
+def encolure():
+    v = Volume()
+    v.chain([((0, 0.20, 0.655), 0.115), ((0, 0.31, 0.710), 0.116), ((0, 0.40, 0.790), 0.096), ((0, 0.465, 0.860), 0.074)], k=0, sx=0.93)
+    v.chain([((0, 0.36, 0.64), 0.080), ((0, 0.45, 0.715), 0.072), ((0, 0.505, 0.780), 0.050)], k=0.05, sx=1.05)   # gorge
+    v.chain([((0, 0.20, 0.745), 0.05), ((0, 0.32, 0.815), 0.055), ((0, 0.43, 0.905), 0.055)], k=0.04)            # crinière
+    return v
+
+
+def cou():
+    v = encolure()
+    m = fini(v, 420, 0.0085, lambda p, n: robe(p), doux=0.6)
+    pts = nuage(v, 0.011)
+
+    def col(p):
+        gorge = pas(0.80, 0.62, p.z - 0.55 * (p.y - 0.40))
+        return mix(robe(p), CREME, 0.55 * gorge)
+    r = Pelage(ou=lambda p, n: 0.0 if p.y > 0.475 and p.z > 0.765 else 1.0, sens=lambda p: (0.10 * (1 if p.x > 0 else -1), -0.75 + 1.0 * pas(0.90, 0.68, p.z), -0.25 - 1.2 * pas(0.90, 0.68, p.z)),
+               long=0.130, large=0.070, couleur=col, leve=0.12, pas=(0.40, 0.60))
+    m.add(meches(v, r, pts, 3))
+    return m
+
+
+# ----------------------------------------------------------------------------- tête
+OEIL = (0.0500, 0.596, 0.851)
+OREILLE = (0.058, 0.492, 0.925)
+
+# Fente de la bouche : la commissure remonte sous l'œil, la lèvre plonge puis file droit vers la truffe.
+_levre = courbe([(0.50, 0.776), (0.560, 0.764), (0.580, 0.752), (0.605, 0.739), (0.635, 0.7325), (0.69, 0.7320), (0.74, 0.7365)])
+
+
+def lev(y):
+    return float(_levre(y))
+
+
+def crane():
+    v = Volume()
+    v.ell((0, 0.510, 0.890), (0.076, 0.082, 0.080), k=0)                                              # crâne
+    v.chain([((0.012, 0.525, 0.930), 0.040), ((0.014, 0.592, 0.880), 0.030)], k=0.03, sx=1.2)         # front, sillon au milieu
+    v.ell((0.052, 0.530, 0.830), (0.043, 0.066, 0.056), k=0.03)                                       # joue
+    v.chain([((0.0, 0.590, 0.842), 0.036), ((0, 0.650, 0.811), 0.030), ((0, 0.700, 0.783), 0.025)], k=0.025, sx=0.9)  # chanfrein
+    v.chain([((0.024, 0.580, 0.792), 0.043), ((0.017, 0.64, 0.760), 0.036), ((0.011, 0.692, 0.750), 0.026)], k=0.02)  # babines
+    v.chain([((0.014, 0.602, 0.878), 0.012), ((0.040, 0.600, 0.875), 0.0125), ((0.066, 0.572, 0.868), 0.011)], k=0.014)  # arcade
+    v.chain([((0.040, 0.606, 0.830), 0.012), ((0.064, 0.585, 0.832), 0.012), ((0.078, 0.555, 0.840), 0.014)], k=0.016)  # pommette
+    v.cut_ell((0.062, 0.604, 0.851), (0.030, 0.026, 0.0105), k=0.007, pitch=-20)                      # orbite
+    # méplats : dessus du museau, flancs du museau
+    v.plane((0, 0.65, 0.8405), (0, 0.62, 0.80), k=0.012)
+    v.tranche(lambda p: p[..., 2] - _levre(p[..., 1]), k=0.004)
+    v.plane((0, 0.445, 0.85), (0, -1, -0.25), k=0.02)
+    return v
+
+
+def tete():
+    v = crane()
+    # limites de couleur, en distance signée (positif = zone)
+    dos_nez = lambda p: (0.0135 + 0.05 * max(0.0, 0.70 - p.y)) - abs(p.x) if p.y > 0.60 else -0.01
+    masque = lambda p: p.z - float(courbe([(0.44, 0.842), (0.52, 0.836), (0.575, 0.832), (0.605, 0.842), (0.64, 0.850), (0.76, 0.86)])(p.y))
+    # sourcil clair : une goutte penchée au coin interne, prolongée par la paupière du haut
+    paup = [Vector(q) for q in ((0.030, 0.610, 0.871), (0.046, 0.606, 0.8715), (0.062, 0.592, 0.870), (0.072, 0.575, 0.864))]
+
+    def sourcil(p):
+        q = Vector((abs(p.x), p.y, p.z))
+        a, b = (q.x - 0.0295) * 0.78 - (q.z - 0.8815) * 0.62, (q.x - 0.0295) * 0.62 + (q.z - 0.8815) * 0.78
+        goutte = 0.0105 * (1.0 - math.hypot(a / 0.0095, b / 0.0175))
+        ligne = min((q - (u + (v_ - u) * max(0.0, min(1.0, (q - u).dot(v_ - u) / (v_ - u).length_squared)))).length for u, v_ in zip(paup, paup[1:]))
+        return max(goutte, 0.0040 - ligne) if q.y > 0.565 else -0.01
+    raie = lambda p: 0.006 + 0.10 * max(0.0, p.z - 0.875) - abs(p.x)
+    bandeau = lambda p: min(p.z - (0.846 + 0.10 * (0.57 - p.y)), 0.876 + 0.16 * (0.57 - p.y) - p.z, 0.576 - p.y)
+
+    def face(p, n):
+        if p.z < lev(p.y) + 0.0028 or n.z < -0.93 and p.y > 0.55 and p.z < 0.76:
+            return NOIR
+        if sourcil(p) > 0:
+            return CLAIR
+        if dos_nez(p) > 0 and p.z < 0.868:
+            return mix(FAUVE, GRIS, 0.45)
+        if masque(p) > 0:
+            if bandeau(p) > 0:
+                return mix(DOS, NOIR, 0.12)
+            if raie(p) > 0:
+                return mix(DOS, NOIR, 0.10)
+            return mix(GRIS, DOS, 0.35 + 0.45 * pas(0.90, 0.95, p.z))
+        return mix(CLAIR, SABLE, pas(0.80, 0.832, p.z) * 0.5)
+    m = fini(v, 640, 0.0040, face, doux=0.5, nuance=0.05, regul=0.2,
+             limites=[lambda p: p.z - lev(p.y) - 0.0028, (masque, 0.2, 0.02), dos_nez, (bandeau, 0.15, 0.022), raie, (sourcil, 0.12, 0.0075)])
+    # truffe
+    t = Volume()
+    t.ell((0, 0.7235, 0.7610), (0.0265, 0.0225, 0.0215), k=0)
+    t.ell((0.0150, 0.731, 0.7535), (0.0140, 0.0135, 0.0145), k=0.006)
+    t.plane((0, 0.725, 0.7785), (0, 0.18, 1), k=0.004)
+    t.chain([((0, 0.738, 0.745), 0.0075), ((0, 0.733, 0.727), 0.005)], k=0.006)
+    t.cut_ell((0.0155, 0.7470, 0.7545), (0.0068, 0.0065, 0.0056), k=0.002, yaw=-25)
+    t.cut_ell((0.0290, 0.733, 0.7515), (0.006, 0.011, 0.0022), k=0.002)
+    t.cut_chain([((0, 0.7525, 0.760), 0.0016), ((0, 0.7455, 0.730), 0.0016)], k=0.002)
+    nez = teinter(miroir(facettes(t, 200, 0.0018, doux=0.4, mat=DUR)), TRUFFE).moved((0, -0.017, 0.013))
+    m.add(nez)
+    # crocs et incisives, cachés dans la mâchoire quand la gueule est fermée
+    dents = griffe((0.0165, 0.694, 0.724), (0.0170, 0.700, 0.702), 0.0048, col=OS_CLAIR, pointe=OS_CLAIR, haut=(0, 1, 0))
+    for y in (0.665, 0.645, 0.625):
+        dents.add(griffe((0.0215, y, 0.724), (0.0205, y, 0.713), 0.0050, col=OS_CLAIR, pointe=OS_CLAIR, haut=(0, 1, 0), plat=0.5))
+    for x in (0.0035, 0.0100):
+        dents.add(griffe((x, 0.7085, 0.723), (x, 0.709, 0.713), 0.0032, col=OS_CLAIR, pointe=OS_CLAIR, haut=(0, 1, 0)))
+    m.add(dents.moved((0, -0.017, 0.013)).both())
+    # favoris : deux rangs de grandes mèches posées à la main, crème devant, grises sous l'oreille
+    rang = [((0.505, 0.858), (0.390, 0.820), 0.052, DOS), ((0.500, 0.828), (0.392, 0.782), 0.052, mix(GRIS, SABLE, 0.4)),
+            ((0.505, 0.803), (0.405, 0.745), 0.054, SABLE), ((0.520, 0.780), (0.435, 0.715), 0.052, SABLE), ((0.540, 0.762), (0.475, 0.692), 0.046, SABLE),
+            ((0.540, 0.866), (0.432, 0.850), 0.046, mix(DOS, GRIS, 0.3)), ((0.533, 0.842), (0.425, 0.808), 0.048, mix(GRIS, CLAIR, 0.45)),
+            ((0.538, 0.820), (0.435, 0.772), 0.048, CLAIR), ((0.550, 0.796), (0.458, 0.735), 0.048, CLAIR), ((0.562, 0.776), (0.495, 0.712), 0.044, CLAIR),
+            ((0.500, 0.895), (0.400, 0.880), 0.050, GRIS)]
+    for cote in (1, -1):
+        m.add(touffe(v, [((0.09 * cote, a[0], a[1]), (0.118 * cote, b[0], b[1]), w, c) for a, b, w, c in rang], graine=8 + cote, leve=0.17, epais=0.24, colle=0.25))
+    pts = nuage(v, 0.0065)
+    nuque = Pelage(ou=lambda p, n: 1.0 if p.y < 0.50 and p.z > 0.90 else 0.0, sens=(0, -1, -0.15), long=0.085, large=0.045, leve=0.12,
+                   couleur=lambda p: mix(GRIS, DOS, 0.4 + 0.4 * _al(p, 4)))
+    m.add(meches(v, nuque, pts, 5))
+    return m
+
+
+def bouche():
+    v = Volume()
+    v.chain([((0.032, 0.535, 0.782), 0.026), ((0.021, 0.59, 0.736), 0.024), ((0.011, 0.674, 0.730), 0.0185)], k=0)
+    v.ell((0, 0.676, 0.729), (0.020, 0.018, 0.016), k=0.012)
+    v.chain([((0, 0.56, 0.752), 0.030), ((0, 0.665, 0.731), 0.018)], k=0.02)
+    v.tranche(lambda p: _levre(p[..., 1]) - 0.0004 - p[..., 2], k=0.002)
+    m = fini(v, 300, 0.0034, lambda p, n: NOIR if p.z > lev(p.y) - 0.0036 else CLAIR, limites=[lambda p: p.z - lev(p.y) + 0.0036], doux=0.4)
+    dents = griffe((0.0140, 0.700, 0.715), (0.0145, 0.704, 0.733), 0.0042, col=OS_CLAIR, pointe=OS_CLAIR, haut=(0, 1, 0))
+    for x in (0.0030, 0.0085):
+        dents.add(griffe((x, 0.7055, 0.716), (x, 0.706, 0.7235), 0.0028, col=OS_CLAIR, pointe=OS_CLAIR, haut=(0, 1, 0)))
+    m.add(dents.moved((0, -0.017, 0.013)).both())
+    return m
+
+
+def yeux():
+    """Œil gauche : globe ambré au fond d'une amande noire, coin avant plus bas. x sort de la tête."""
+    g = Geo()
+    R = 0.0175
+    cx = -0.0148
+
+    def anneau(a, k, col, n=14, dy=0.0, dz=0.0):
+        t = math.radians(a)
+        x, q = cx + R * k * math.cos(t), R * k * math.sin(t)
+        return [g.vert((x, dy + q * math.cos(2 * math.pi * j / n), dz + q * math.sin(2 * math.pi * j / n)), col) for j in range(n)]
+
+    def disque(rows, col_c, x):
+        c = g.vert((x, 0, 0), col_c)
+        for j in range(14):
+            g.face((c, rows[0][j], rows[0][(j + 1) % 14]), DUR)
+        for a, b in zip(rows, rows[1:]):
+            for j in range(14):
+                k = (j + 1) % 14
+                g.face((a[j], b[j], b[k]), DUR)
+                g.face((a[j], b[k], a[k]), DUR)
+    IRIS, IRIS2 = srgb("#f2ae2c"), srgb("#9c6114")
+    fond = [anneau(100, 1.0, NOIR), anneau(60, 1.0, NOIR), anneau(41, 1.0, NOIR)]
+    for a, b in zip(fond, fond[1:]):
+        for j in range(14):
+            k = (j + 1) % 14
+            g.face((a[j], a[k], b[k]), DUR)
+            g.face((a[j], b[k], b[j]), DUR)
+    disque([anneau(16, 1.03, IRIS, dy=0.0), anneau(30, 1.025, IRIS), anneau(41, 1.005, IRIS2)], IRIS, cx + R * 1.035)
+    pup = [anneau(17, 1.06, NOIR)]
+    disque(pup, NOIR, cx + R * 1.075)
+    d = Vector((0.86, 0.30, 0.42)).normalized()
+    c = Vector((cx, 0, 0)) + d * R * 1.075
+    e1 = d.cross(Vector((0, 0, 1))).normalized() * R * 0.13
+    e2 = d.cross(e1).normalized() * R * 0.13
+    g.face([g.vert(c + w, (0.80, 0.78, 0.70)) for w in (e1, e2, -e1, -e2)], DUR)
+    # amande : bord extérieur, bord intérieur, puis repli derrière le globe
+    dehors = [(0.0265, -0.0150), (0.0165, -0.0050), (0.0080, 0.0050), (-0.0020, 0.0100), (-0.0120, 0.0095), (-0.0245, 0.0055),
+              (-0.0150, -0.0035), (-0.0060, -0.0085), (0.0040, -0.0108), (0.0150, -0.0125)]
+    dedans = [(0.0120, -0.0050), (0.0100, -0.0010), (0.0060, 0.0030), (-0.0010, 0.0055), (-0.0075, 0.0050), (-0.0125, 0.0020),
+              (-0.0095, -0.0035), (-0.0040, -0.0066), (0.0025, -0.0076), (0.0085, -0.0068)]
+    X = lambda y, z, k: k + 0.0015 - 22.0 * (y * y + z * z) * 0.45
+    secs = [[(X(y, z, 0.0) - 0.010, y * 0.9, z * 0.9) for y, z in dehors], [(X(y, z, 0.0010), y, z) for y, z in dehors],
+            [(X(y, z, 0.0035), y, z) for y, z in dedans], [(X(y, z, -0.004), y * 0.95, z * 0.95) for y, z in dedans]]
+    g.add(teinter(cage(secs, DUR), srgb("#17130f")))
+    return g
+
+
+def oreilles():
+    """Cornet : dos à trois pans, bord épais, intérieur creux. Chaque section : 6 points dehors, 4 dedans."""
+    b, bout = np.array((0.058, 0.486, 0.893)), np.array((0.082, 0.520, 1.058))
+    ouvre = np.array((0.52, 0.83, 0.0))                       # l'ouverture regarde devant et un peu dehors
+    ouvre /= np.linalg.norm(ouvre)
+    cote = np.array((ouvre[1], -ouvre[0], 0.0))               # vers l'extérieur de la tête
+    secs = []
+    for t, w, pr, e in ((-0.20, 0.026, 0.026, 0.0060), (0.0, 0.050, 0.042, 0.0075), (0.24, 0.057, 0.042, 0.0070), (0.50, 0.049, 0.034, 0.0060), (0.74, 0.027, 0.018, 0.0045), (0.92, 0.0115, 0.007, 0.003), (1.0, 0.003, 0.002, 0.0009)):
+        c = b + (bout - b) * t + ouvre * (0.004 - 0.010 * math.sin(math.pi * max(t, 0.0))) - cote * (0.022 if t < 0 else 0.0)
+        P = lambda u, d: tuple(c + cote * u * w + ouvre * d)
+        secs.append([P(1.0, 0.0), P(0.80, -pr * 0.62), P(0.30, -pr), P(-0.30, -pr), P(-0.80, -pr * 0.62), P(-1.0, 0.0),
+                     P(-1.0 + e / w * 1.3, e * 0.4), P(-0.36, -pr + e * 2.0), P(0.36, -pr + e * 2.0), P(1.0 - e / w * 1.3, e * 0.4)])
+    m = cage(secs)
+
+    # couleur par pan : dos, bord sombre, flancs clairs du pavillon, fond noir
+    dehors, bord = mix(mix(DOS, FAUVE, 0.25), NOIR, 0.15), mix(DOS, NOIR, 0.35)
+    pans = [dehors] * 5 + [bord, mix(SABLE, FAUVE, 0.5), mix(NOIR, FAUVE, 0.18), mix(SABLE, FAUVE, 0.5), bord]
+    for k in range(len(m.f)):
+        t = (k // 20) / (len(secs) - 1)
+        c = pans[(k // 2) % 10] if k < 20 * (len(secs) - 1) else bord
+        m.fc[k] = mix(c, NOIR, 0.25 * pas(0.6, 1.0, t))
+    # poils clairs dans le pavillon
+    v = Volume(sym=False)
+    v.ell(tuple(b + (0, 0, 0.02)), (0.02, 0.02, 0.02), k=0)
+    for u, z0, L in ((-0.70, 0.020, 0.085), (-0.42, 0.020, 0.060), (0.66, 0.012, 0.075), (0.36, 0.010, 0.050)):
+        r0 = b + cote * u * 0.043 + ouvre * (-0.016) + np.array((0, 0, z0))
+        ax = np.array((bout - b)) / np.linalg.norm(bout - b) - cote * u * 0.16
+        m.add(meche(v, r0, ax, L, 0.036, leve=0.02, epais=0.18, colle=-1, c0=mix(SABLE, FAUVE, 0.5), c1=CREME, n=ouvre, enfonce=0.0))
+    return m
+
+
+# ----------------------------------------------------------------------------- pattes
+def _patte(cx, cy, tz):
+    """Patte à quatre doigts, posée à z = 0. (cx, cy) : aplomb de la cheville ; tz : hauteur de cheville."""
+    v = Volume(sym=False)
+    v.chain([((cx, cy, tz + 0.012), 0.032), ((cx, cy + 0.010, 0.060), 0.034)], k=0)
+    v.ell((cx, cy + 0.012, 0.034), (0.042, 0.044, 0.034), k=0.02)
+    # (écart, avancée du bout, rayon) de chaque doigt : les deux du milieu devancent les autres
+    doigts = [(-0.0405, 0.070, 0.0165), (-0.0145, 0.093, 0.0185), (0.0145, 0.093, 0.0185), (0.0405, 0.070, 0.0165)]
+    for dx, dy, r in doigts:
+        v.chain([((cx + dx * 0.78, cy + 0.022, 0.050), r * 0.80), ((cx + dx, cy + dy - 0.028, 0.044), r * 1.06), ((cx + dx * 1.05, cy + dy - 0.003, 0.021), r * 1.0)], k=0.0015)
+    v.plane((0, 0, 0.0015), (0, 0, -1), k=0.002)
+    m = fini(v, 520, 0.0028, lambda p, n: NOIR if p.z < 0.004 else mix(SABLE, CREME, 0.35), doux=0.2, regul=0.05)
+    for dx, dy, r in doigts:
+        b = (cx + dx * 1.03, cy + dy + r * 0.62, 0.024)
+        m.add(griffe(b, (b[0] + dx * 0.03, b[1] + 0.017, 0.003), 0.0110, plat=0.55, courbe_=0.55, col=srgb("#3a322e")))
+    return m
+
+
+def avant():
+    x = EPAULE[0]
+    u = Volume(sym=False)
+    u.ell((x - 0.008, 0.265, 0.625), (0.050, 0.100, 0.130), k=0, pitch=-18)
+    u.ell((x + 0.004, 0.215, 0.535), (0.044, 0.070, 0.095), k=0.03, pitch=-8)                          # triceps
+    u.chain([((x, 0.30, 0.58), 0.055), ((x, 0.235, 0.440), 0.044)], k=0.03)
+    u.chain([((x, 0.20, 0.50), 0.03), ((x + 0.002, 0.180, 0.445), 0.018)], k=0.02)                     # pointe du coude
+    haut = fini(u, 320, 0.0065, lambda p, n: mix(robe(p), SABLE, pas(0.58, 0.48, p.z)), doux=0.5)
+    b = Volume(sym=False)
+    b.chain([((x, 0.228, 0.445), 0.043), ((x, 0.238, 0.360), 0.045), ((x, 0.258, 0.200), 0.034), ((x, 0.262, 0.150), 0.036),
+             ((x, 0.273, 0.085), 0.031)], k=0, sx=0.92)
+    b.chain([((x + 0.002, 0.186, 0.448), 0.016), ((x, 0.205, 0.34), 0.020), ((x, 0.226, 0.165), 0.013)], k=0.02)
+    bas = fini(b, 260, 0.005, jambe, doux=0.4)
+    return haut, bas, _patte(x, POIGNET[1], POIGNET[2])
+
+
+def cuisse(p, n):
+    """Cuisse grise dehors, claire vers la fesse et le grasset ; le bas de la patte est sable."""
+    c = mix(GRIS, FAUVE, 0.45 + 0.35 * _al(p, 6)) if p.z < 0.66 else robe(p)
+    bord = max(pas(-0.37, -0.42, p.y), pas(-0.20, -0.165, p.y) * pas(0.60, 0.50, p.z))
+    return mix(c, SABLE, max(bord, pas(0.50, 0.40, p.z + 0.04 * _al(p, 8))))
+
+
+def jambe(p, n):
+    return mix(SABLE, FAUVE, 0.45 * max(0.0, _al(p, 5)))
+
+
+def arriere():
+    x = HANCHE[0]
+    u = Volume(sym=False)
+    u.ell((x - 0.010, -0.300, 0.575), (0.056, 0.135, 0.155), k=0, pitch=6)                              # cuisse
+    u.chain([((x + 0.004, -0.225, 0.585), 0.058), ((x + 0.006, -0.225, 0.455), 0.056)], k=0.05)         # quadriceps, grasset
+    u.chain([((x, -0.375, 0.56), 0.055), ((x, -0.345, 0.43), 0.055)], k=0.05)                           # fesse
+    haut = fini(u, 300, 0.0065, cuisse, doux=0.5, regul=0.15)
+    b = Volume(sym=False)
+    b.chain([((x + 0.003, -0.240, 0.455), 0.062), ((x, -0.320, 0.385), 0.055), ((x, -0.400, 0.310), 0.038), ((x, -0.455, 0.262), 0.033)], k=0, sx=0.82)
+    b.chain([((x, -0.340, 0.43), 0.045), ((x, -0.415, 0.335), 0.024), ((x, -0.492, 0.280), 0.017)], k=0.025)   # mollet, corde du jarret
+    b.chain([((x, -0.470, 0.265), 0.031), ((x, -0.452, 0.18), 0.029), ((x, -0.432, 0.085), 0.032)], k=0.015, sx=0.95)
+    bas = fini(b, 260, 0.005, jambe, doux=0.4, regul=0.15)
+    m = Pelage(ou=lambda p, n: 1.0 if n.y < -0.45 and p.z > 0.45 else 0.0, sens=(0, -0.25, -1), long=0.095, large=0.050, leve=0.10, couleur=CREME)
+    haut.add(meches(u, m, nuage(u, 0.008), 6))
+    return haut, bas, _patte(x, CHEVILLE[1], CHEVILLE[2])
+
+
+# ----------------------------------------------------------------------------- queue
+def queue():
+    pts = [((0, -0.40, 0.700), 0.040), ((0, -0.49, 0.630), 0.052), ((0, -0.58, 0.530), 0.068), ((0, -0.68, 0.400), 0.070),
+           ((0, -0.745, 0.300), 0.048), ((0, -0.785, 0.225), 0.012)]
+    v = Volume()
+    v.chain(pts, k=0)
+    segs = []
+    P = nuage(v, 0.010)
+
+    def col(p):
+        t = p.z
+        if t < 0.33:
+            return BOUT
+        return mix(CREME, DOS, pas(0.50, 0.66, t + 0.9 * (p.y + 0.80) * 0.4))
+    d = Vector((0, -0.62, -0.78)).normalized()
+    for a, b, tris, lim in ((0, 2, 110, (1.0, 0.545)), (2, 3, 110, (0.545, 0.385)), (3, 5, 110, (0.385, 0.0))):
+        s = Volume()
+        s.chain(pts[a:b + 1] if a else pts[0:3], k=0)
+        m = fini(s, tris, 0.007, lambda p, n: col(p), doux=0.4)
+        r = Pelage(ou=lambda p, n, lim=lim: 1.0 if max(lim[1], 0.285) <= p.z < lim[0] else 0.0, sens=tuple(d), long=0.155, large=0.076, leve=0.09, couleur=col, pas=(0.36, 0.60))
+        m.add(meches(v, r, P, 7 + a))
+        if a == 3:                                                                                     # pinceau du bout
+            m.add(touffe(v, [((dx, -0.755 + dy, 0.285 + dz), (dx * 1.1, -0.815 + dy, 0.155 + e), 0.062, BOUT)
+                             for dx, dy, dz, e in ((0.03, 0, 0, 0.02), (-0.03, 0, 0, 0.015), (0, 0.035, -0.01, 0.03), (0, -0.03, 0.01, 0.0), (0, 0.0, 0.0, -0.02))],
+                         graine=3, leve=0.02, colle=-1))
+        segs.append(m)
+    return segs
+
+
+# ----------------------------------------------------------------------------- pièces
+def animal(seulement=None):
+    a = Animal(A)
+    regard = a.pose("yeux", OEIL, yaw=34, roll=4)
+    veut = lambda t: not seulement or t in seulement
+    if veut("corps"):
+        a.piece("corps", CORPS, [("Corps", corps(), CORPS, None)], [
+            ("Anchor_cou", COU), ("Anchor_queue", QUEUE), ("Anchor_dos", (0, 0, 0.745)), ("Anchor_avant_L", EPAULE), ("Anchor_arriere_L", HANCHE)])
+    if veut("cou"):
+        a.piece("cou", COU, [("Cou", cou(), COU, None)], [("Anchor_tete", TETE)])
+    if veut("tete"):
+        a.piece("tete", TETE, [("Tete", tete(), TETE, None)], [
+            ("Anchor_bouche", MACHOIRE), ("Anchor_yeux_L", OEIL, None, regard), ("Anchor_oreilles_L", OREILLE)])
+    if veut("bouche"):
+        a.piece("bouche", MACHOIRE, [("Jaw", bouche(), MACHOIRE, None)])
+    if veut("yeux"):
+        a.piece("yeux", (0, 0, 0), [("Oeil", yeux(), (0, 0, 0), None)])
+    if veut("oreilles"):
+        a.piece("oreilles", OREILLE, [("Oreille", oreilles(), OREILLE, None)])
+    if veut("avant"):
+        h, b, p = avant()
+        a.piece("avant", EPAULE, [("Upper", h, EPAULE, None), ("Lower", b, COUDE, "Upper"), ("Foot", p, POIGNET, "Lower")],
+                [("FootTip", (EPAULE[0], POIGNET[1] + 0.035, 0.0), "Foot")])
+    if veut("arriere"):
+        h, b, p = arriere()
+        a.piece("arriere", HANCHE, [("Upper", h, HANCHE, None), ("Lower", b, GENOU, "Upper"), ("Foot", p, CHEVILLE, "Lower")],
+                [("FootTip", (HANCHE[0], CHEVILLE[1] + 0.035, 0.0), "Foot")])
+    if veut("queue"):
+        s1, s2, s3 = queue()
+        a.piece("queue", QUEUE, [("Seg1", s1, QUEUE, None), ("Seg2", s2, Q2, "Seg1"), ("Seg3", s3, Q3, "Seg2")])
+    return a
+
+
+def pieces():
+    return animal().pieces

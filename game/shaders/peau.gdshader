@@ -10,6 +10,7 @@ uniform int pattern = 0; // 0 cuir, 1 crocodile, 2 chimpanzé, 3 cheval, 4 droma
 uniform float pattern_scale = 9.0;
 uniform float rough = 0.9;
 uniform float highlight = 0.0; // sélection dans le builder
+uniform float naturel = 0.0;   // 1 : les pièces « Robe » et « Poil » gardent les couleurs de leur modèle ; 0 : la teinte les recouvre
 
 // Articulations (monde) : xyz = centre, w = rayon. L'éclairage y est fondu pour masquer les raccords.
 uniform vec4 joints[32];
@@ -20,6 +21,7 @@ varying flat vec3 fpos;   // un point par facette : le fondu des raccords reste 
 varying vec3 lpos;
 varying flat vec3 lnrm;   // une direction par facette : le motif ne se tord pas quand la lumière est adoucie
 varying vec3 snrm;
+varying flat float matiere;   // 0-1 peau, 2 robe, 3 poil (mèche, plume, écaille : alpha de 0 à la racine à 1 à la pointe)
 
 vec3 hash3(vec3 p) {
 	p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
@@ -53,6 +55,7 @@ void vertex() {
 	fpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	lnrm = vivante ? CUSTOM1.xyz : NORMAL;
 	snrm = NORMAL;
+	matiere = CUSTOM1.w;
 }
 
 // Pelage : hauteur d'un brin au point (u en travers des poils, v le long).
@@ -67,7 +70,8 @@ void fragment() {
 	float r = rough;
 	float spec = 0.25;
 	// Réglages du pelage : fréquence des brins, étirement, relief, contraste racine/pointe, duvet en contre-jour.
-	bool nue = COLOR.a > 0.75; bool crins = COLOR.a < 0.25;   // 0,5 = peau ; valeurs mêlées au passage d'une zone à l'autre
+	bool robe = matiere > 1.5;
+	bool nue = !robe && COLOR.a > 0.75; bool crins = !robe && COLOR.a < 0.25;   // 0,5 = peau ; valeurs mêlées au passage d'une zone à l'autre
 	float f_freq = 0.0; float f_stretch = 0.06; float f_bump = 0.0; float f_dark = 1.0; float f_rim = 0.0;
 	// Direction artistique : la couleur se lit par grandes facettes. Le motif n'est qu'un coup de pinceau
 	// large et discret, jamais une photo de poil ou d'écaille.
@@ -92,6 +96,7 @@ void fragment() {
 		// Cuir nu.
 		m = mix(0.96, 1.03, vnoise(p * 0.5));
 	}
+	if (robe && naturel > 0.5) { f_freq = 26.0; f_stretch = 0.07; f_bump = 0.02; f_dark = 0.94; f_rim = 0.10; m = 1.0; r = 0.92; spec = 0.15; }
 	if (nue) { f_freq = 0.0; f_rim = 0.0; if (pattern != 1) { m = 1.0; r = 0.78; spec = 0.25; } }
 	if (crins) { f_freq = 24.0; f_stretch = 0.05; f_bump = 0.08; f_dark = 0.80; m = 1.0; r = 0.8; }
 	if (f_freq > 0.0) {
@@ -135,6 +140,12 @@ void fragment() {
 	float bz = max(fwidth(COLOR.a), 1e-4);
 	vec3 base = crins ? tint_crins : mix(tint, tint_nue, smoothstep(0.75 - bz, 0.75 + bz, COLOR.a));
 	vec3 col = base * vcol * m;
+	if (robe) {
+		// Robe d'origine telle quelle ; ou, sous une autre peau, son clair-obscur seul, teinté comme le reste.
+		float clair = dot(COLOR.rgb, vec3(0.2126, 0.7152, 0.0722));
+		base = mix(tint * clamp(sqrt(clair / 0.28), 0.35, 1.5), COLOR.rgb, naturel);
+		col = base * m;
+	}
 	// Duvet : le pelage s'éclaircit en contre-jour, sur les bords de la silhouette.
 	float rimf = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.5);
 	col += base * rimf * f_rim;

@@ -253,7 +253,8 @@ public class LivingSkin
 
     class Part
     {
-        public string Key; public bool Hard; public Material Mat; public Group G;
+        public string Key; public SoftNormals.Matter Kind; public Material Mat; public Group G;
+        public bool Hard => Kind == SoftNormals.Matter.Hard;
         public Vector3[] P, N; public Color[] C;     // coins des triangles, espace créature
         public float[] Mix;                          // poids des os par sommet soudé, ou null
         public int[] Vert;
@@ -300,7 +301,7 @@ public class LivingSkin
     void BuildMesh()
     {
         var shells = new List<SkinWelder.Shell>(); var owners = new List<(string key, Group g)>();
-        var parts = new List<Part>();
+        var parts = new List<Part>(); var tufts = new List<Part>();
         foreach (var (key, piece) in _c.Parts)
             foreach (var m in SeamFuser.OwnMeshes(piece).ToList())
             {
@@ -311,9 +312,11 @@ public class LivingSkin
                 {
                     var mat = m.GetSurfaceOverrideMaterial(s);
                     bool hard = mat != _c.SkinMaterial;
+                    var kind = hard ? SoftNormals.Matter.Hard : SoftNormals.MatterOf(m.Mesh, s);
                     var (p, c) = Soup(m.Mesh.SurfaceGetArrays(s), xf);
                     if (p.Length == 0) continue;
-                    var rest = new Part { Key = key, G = g, Mat = mat, Hard = hard, P = p, C = c };
+                    var rest = new Part { Key = key, G = g, Mat = mat, Kind = kind, P = p, C = c };
+                    if (kind == SoftNormals.Matter.Poil) { tufts.Add(rest); continue; }
                     if (!hard && !detail && !mouth)
                     {
                         // Les volumes de chair sont soudés ; mèches et écailles restent posées dessus.
@@ -328,7 +331,7 @@ public class LivingSkin
                             if (!flesh) { loose.AddRange(b); continue; }
                             var sp = b.SelectMany(t => new[] { p[3 * t], p[3 * t + 1], p[3 * t + 2] }).ToArray();
                             float e = 0; for (int i = 0; i < sp.Length; i += 3) e += sp[i].DistanceTo(sp[i + 1]);
-                            shells.Add(new SkinWelder.Shell { P = sp, C = b.SelectMany(t => new[] { c[3 * t], c[3 * t + 1], c[3 * t + 2] }).ToArray(), Tag = owners.Count, Edge = e / (sp.Length / 3) });
+                            shells.Add(new SkinWelder.Shell { P = sp, C = b.SelectMany(t => new[] { c[3 * t], c[3 * t + 1], c[3 * t + 2] }).ToArray(), Tag = owners.Count, Edge = e / (sp.Length / 3), Flat = kind == SoftNormals.Matter.Robe });
                             owners.Add((key, g));
                         }
                         if (loose.Count == 0) continue;
@@ -352,25 +355,31 @@ public class LivingSkin
             var mix = WeldWeights(weld, owners);
             // Normales sur toute la peau d'un coup : aucune cassure de lumière à la jonction de deux pièces.
             var all = weld.T.SelectMany(t => new[] { weld.P[t.a], weld.P[t.b], weld.P[t.c] }).ToArray();
-            var nrm = SoftNormals.Of(all, false);
-            foreach (var g in Enumerable.Range(0, weld.T.Count).GroupBy(t => owners[weld.T[t].tag].key))
+            var nrm = SoftNormals.Of(all, SoftNormals.Skin, weld.T.Select(t => weld.Src[t.src].flat ? SoftNormals.Robe : SoftNormals.Skin).ToArray());
+            foreach (var g in Enumerable.Range(0, weld.T.Count).GroupBy(t => (key: owners[weld.Tag(weld.T[t].src)].key, weld.Src[weld.T[t].src].flat)))
             {
                 var tri = g.ToArray();
                 var vert = tri.SelectMany(t => new[] { weld.T[t].a, weld.T[t].b, weld.T[t].c }).ToArray();
                 parts.Add(new Part
                 {
-                    Key = g.Key, Mat = _c.SkinMaterial, P = vert.Select(v => weld.P[v]).ToArray(), C = vert.Select(v => weld.C[v]).ToArray(),
+                    Key = g.Key.key, Kind = g.Key.flat ? SoftNormals.Matter.Robe : SoftNormals.Matter.Peau, Mat = _c.SkinMaterial, P = vert.Select(v => weld.P[v]).ToArray(),
+                    C = g.Key.flat ? tri.SelectMany(t => Enumerable.Repeat(weld.Src[weld.T[t].src].color, 3)).ToArray() : vert.Select(v => weld.C[v]).ToArray(),
                     N = tri.SelectMany(t => new[] { nrm[3 * t], nrm[3 * t + 1], nrm[3 * t + 2] }).ToArray(), Mix = mix, Vert = vert,
                 });
             }
+            Plant(tufts, weld, mix, owners);
         }
-        else for (int i = 0; i < shells.Count; i++) parts.Add(new Part { Key = owners[i].key, G = owners[i].g, Mat = _c.SkinMaterial, P = shells[i].P, C = shells[i].C });
+        else
+        {
+            for (int i = 0; i < shells.Count; i++) parts.Add(new Part { Key = owners[i].key, G = owners[i].g, Kind = shells[i].Flat ? SoftNormals.Matter.Robe : SoftNormals.Matter.Peau, Mat = _c.SkinMaterial, P = shells[i].P, C = shells[i].C });
+            Plant(tufts, null, null, owners);
+        }
+        parts.AddRange(tufts);
         if (parts.Count == 0) return;
         Parallel.ForEach(parts, Compute);
 
         var mesh = new ArrayMesh();
-        var flags = (Mesh.ArrayFormat)(((long)Godot.Mesh.ArrayCustomFormat.RgbaFloat << (int)Godot.Mesh.ArrayFormat.FormatCustom0Shift)
-            | ((long)Godot.Mesh.ArrayCustomFormat.RgbaFloat << (int)Godot.Mesh.ArrayFormat.FormatCustom1Shift));
+        var flags = SoftNormals.RestFormat;
         foreach (var grp in parts.GroupBy(p => (p.Key, p.Hard)))
         {
             var arr = new Godot.Collections.Array();
@@ -398,6 +407,39 @@ public class LivingSkin
         Mesh = new MeshInstance3D { Name = "Peau", Mesh = mesh, Skin = skin, ExtraCullMargin = 1.5f };
         _skeleton.AddChild(Mesh);
         Mesh.Skeleton = new NodePath("..");
+    }
+
+    /// <summary>
+    /// Plante les mèches, plumes et écailles : chacune, d'un seul bloc, suit la peau à l'endroit de sa racine. Elle ne se
+    /// tord donc pas quand le membre plie : elle glisse sur sa voisine. L'alpha du modèle va de 0 (racine) à 1 (pointe).
+    /// </summary>
+    void Plant(List<Part> tufts, SkinWelder.Result weld, float[] mix, List<(string key, Group g)> owners)
+    {
+        int nb = _bones.Count;
+        var skin = weld == null ? null : Enumerable.Range(0, weld.P.Count).GroupBy(v => owners[weld.Own[v]].key).ToDictionary(g => g.Key, g => g.ToArray());
+        Parallel.ForEach(tufts, part =>
+        {
+            var bits = Pieces(part.P);
+            part.Mix = new float[bits.Count * nb]; part.Vert = new int[part.P.Length];
+            var m = _tmp ??= new Mix();
+            for (int b = 0; b < bits.Count; b++)
+            {
+                var root = Vector3.Zero; float w = 0;
+                foreach (int t in bits[b]) for (int j = 0; j < 3; j++)
+                {
+                    int o = 3 * t + j;
+                    part.Vert[o] = b;
+                    float k = Mathf.Max(0.001f, 0.12f - part.C[o].A);
+                    root += part.P[o] * k; w += k;
+                }
+                root /= w;
+                int near = -1; float best = 0.05f * 0.05f;
+                if (skin != null && skin.TryGetValue(part.Key, out var vs))
+                    foreach (int v in vs) { float d = weld.P[v].DistanceSquaredTo(root); if (d < best) { best = d; near = v; } }
+                if (near >= 0) Array.Copy(mix, near * nb, part.Mix, b * nb, nb);
+                else { Weigh(part.G, root, m); for (int k = 0; k < m.N; k++) part.Mix[b * nb + m.I[k]] = m.W[k]; }
+            }
+        });
     }
 
     /// <summary>Vrai si toutes les pièces ont pu être soudées en une seule surface.</summary>
@@ -444,7 +486,7 @@ public class LivingSkin
     void Compute(Part p)
     {
         int n = p.P.Length, nb = _bones.Count;
-        p.N ??= SoftNormals.Of(p.P, p.Hard);
+        p.N ??= SoftNormals.Of(p.P, SoftNormals.SoftOf(p.Kind));
         p.OB = new int[n * 4]; p.OW = new float[n * 4]; p.OP = new float[n * 4]; p.OF = new float[n * 4];
         var mix = _tmp ??= new Mix();
         var w = new float[nb];
@@ -453,7 +495,7 @@ public class LivingSkin
             int t = o / 3 * 3;
             var face = (p.P[t + 2] - p.P[t]).Cross(p.P[t + 1] - p.P[t]).Normalized();
             p.OP[4 * o] = p.P[o].X; p.OP[4 * o + 1] = p.P[o].Y; p.OP[4 * o + 2] = p.P[o].Z;
-            p.OF[4 * o] = face.X; p.OF[4 * o + 1] = face.Y; p.OF[4 * o + 2] = face.Z; p.OF[4 * o + 3] = 1f;
+            p.OF[4 * o] = face.X; p.OF[4 * o + 1] = face.Y; p.OF[4 * o + 2] = face.Z; p.OF[4 * o + 3] = Mathf.Max(1f, (float)p.Kind);
             Array.Clear(w);
             if (p.Mix != null) Array.Copy(p.Mix, p.Vert[o] * nb, w, 0, nb);
             else { Weigh(p.G, p.P[o], mix); for (int k = 0; k < mix.N; k++) w[mix.I[k]] = mix.W[k]; }

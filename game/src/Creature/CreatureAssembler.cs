@@ -12,12 +12,12 @@ public static class CreatureAssembler
     static StandardMaterial3D _hardMaterial;
     // L'ordre suit les numéros de motif du shader de peau.
     static readonly string[] Patterns = { "cuir", "crocodile", "chimpanze", "cheval", "dromadaire" };
-    static readonly string[] SkinOrder = { "cheval", "dromadaire", "chimpanze", "crocodile", "cuir" };
+    static readonly string[] SkinOrder = { "naturelle", "cheval", "dromadaire", "chimpanze", "crocodile", "cuir" };
     public static IReadOnlyList<string> SkinNames => SkinOrder;
 
     public static string SkinLabel(string skin) => NormalizeSkin(skin) switch
     {
-        "cuir" => "Cuir", "crocodile" => "Crocodile", "chimpanze" => "Chimpanzé", "cheval" => "Cheval",
+        "naturelle" => "Robe d'origine", "cuir" => "Cuir", "crocodile" => "Crocodile", "chimpanze" => "Chimpanzé", "cheval" => "Cheval",
         "dromadaire" => "Dromadaire", _ => skin,
     };
 
@@ -25,9 +25,12 @@ public static class CreatureAssembler
     public static string NormalizeSkin(string skin) => skin switch
     {
         "ecailles" => "crocodile", "pelage" => "chimpanze", "poney" => "cheval",
-        "cheval" or "dromadaire" or "chimpanze" or "crocodile" => skin,
+        "cheval" or "dromadaire" or "chimpanze" or "crocodile" or "naturelle" => skin,
         _ => "cuir",
     };
+
+    /// <summary>Peau d'un animal pur. Les modèles d'après les artworks 09 à 11 portent leurs propres couleurs.</summary>
+    public static string SkinOfAnimal(string animal) => NormalizeSkin(animal) is var s and not "cuir" ? s : "naturelle";
 
     /// <summary>Teinte naturelle d'une peau (teinte, saturation, valeur).</summary>
     public static (float h, float s, float v) SkinTint(string skin) => NormalizeSkin(skin) switch
@@ -36,6 +39,7 @@ public static class CreatureAssembler
         "dromadaire" => (0.092f, 0.40f, 0.52f),    // sable terne
         "chimpanze" => (0.05f, 0.26f, 0.22f),      // brun-noir
         "crocodile" => (0.215f, 0.36f, 0.29f),      // vert de vase
+        "naturelle" => (0.075f, 0.20f, 0.42f),      // ne teinte que les pièces sans robe d'origine
         _ => (0.09f, 0.22f, 0.36f),
     };
 
@@ -569,6 +573,7 @@ public static class CreatureAssembler
             "dromadaire" => (new Color(0.56f, 0.48f, 0.37f), 0.40f),
             _ => (new Color(0.40f, 0.31f, 0.24f), 0.30f),
         };
+        mat.SetShaderParameter("naturel", skin == "naturelle" ? 1f : 0f);
         mat.SetShaderParameter("tint", tint);
         mat.SetShaderParameter("tint_nue", tint.Lerp(nue, part));
         mat.SetShaderParameter("tint_crins", tint.Darkened(skin == "chimpanze" ? 0.2f : skin == "cheval" ? 0.55f : 0.42f));

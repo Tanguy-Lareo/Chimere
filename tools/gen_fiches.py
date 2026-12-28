@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup"}
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
 # Les extrémités (pieds, mains) sont taillées dans le modèle du membre : nœud « Foot ».
@@ -26,6 +26,8 @@ NAMES = {
     ("crocodile", "pied_avant"): ("pied", "Pied griffu avant de crocodile"), ("crocodile", "pied_arriere"): ("pied", "Pied palmé arrière de crocodile"),
     ("dromadaire", "avant"): ("jambe", "Jambe avant de dromadaire"), ("dromadaire", "arriere"): ("jambe", "Jambe arrière de dromadaire"),
     ("dromadaire", "pied_avant"): ("pied", "Pied large avant de dromadaire"), ("dromadaire", "pied_arriere"): ("pied", "Pied large arrière de dromadaire"),
+    ("loup", "avant"): ("jambe", "Patte avant de loup"), ("loup", "arriere"): ("jambe", "Patte arrière de loup"),
+    ("loup", "pied_avant"): ("pied", "Patte griffue avant de loup"), ("loup", "pied_arriere"): ("pied", "Patte griffue arrière de loup"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
 }
@@ -89,6 +91,21 @@ P = {
         "queue": (0, {}, [], {"empty": True}),
         "dos": (1, {"resistance": 1}, [], {}),
     },
+}
+
+# Loup : coureur d'endurance et chasseur, léger, sans défense ; ni nageur ni sobre.
+P["loup"] = {
+    "corps": (24, {"endurance": 3, "vitesse": 2}, [], {}),
+    "cou": (4, {"portee": 1, "resistance": 0.5}, [], {}),
+    "tete": (4.5, {"endurance": 1}, [], {}),
+    "bouche": (1, {}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.1, {}, ["vision_precise"], {}),
+    "oreilles": (0.1, {}, ["alerte"], {}),
+    "avant": (2.4, {"vitesse": 2.5, "endurance": 1, "portance": 32}, [], {}),
+    "arriere": (3.2, {"vitesse": 3, "saut": 3, "portance": 32}, [], {}),
+    "pied_avant": (0.4, {"vitesse": 1}, [], {}),
+    "pied_arriere": (0.4, {"vitesse": 1}, [], {}),
+    "queue": (1, {"endurance": 0.5}, [], {}),
 }
 
 # Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.

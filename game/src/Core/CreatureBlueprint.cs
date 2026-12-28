@@ -109,8 +109,8 @@ public class CreatureBlueprint
     public static CreatureBlueprint Pure(string animal)
     {
         // Un animal pur porte sa propre peau et sa teinte naturelle.
-        var bp = new CreatureBlueprint { Name = animal, Skin = Chimere.Creatures.CreatureAssembler.NormalizeSkin(animal) };
-        (bp.Hue, bp.Saturation, bp.Value) = Chimere.Creatures.CreatureAssembler.SkinTint(animal);
+        var bp = new CreatureBlueprint { Name = animal, Skin = Chimere.Creatures.CreatureAssembler.SkinOfAnimal(animal) };
+        (bp.Hue, bp.Saturation, bp.Value) = Chimere.Creatures.CreatureAssembler.SkinTint(bp.Skin);
         foreach (var slot in Slots.All)
         {
             if (slot == Slots.Accessoires) continue;
