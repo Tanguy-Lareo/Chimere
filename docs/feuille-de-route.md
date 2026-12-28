@@ -10,6 +10,18 @@ qui dévore tout le monde est une créature légitime.
 
 Le jeu s'inspire d'un genre. Nom, univers, modèles, interface et textes restent originaux.
 
+## Esthétique
+
+**Plus naturaliste que l'absurde des créatures de Spore.** Cela vaut pour chaque pièce : proportions justes,
+muscles et articulations lisibles, matières vraies, facettes discrètes, comme sur les artworks définitifs
+(`concept-art/09` à `16`).
+
+**Le mélange, lui, reste entièrement libre.** Un zèbre-gorille doit pouvoir se faire. Le builder ne refuse aucune
+combinaison au nom du réalisme : c'est au jeu de souder proprement les pièces et de trouver une démarche crédible.
+
+Règle de travail : chaque modèle est rendu dans la même pose et sous la même lumière que son artwork, mis côte à
+côte, critiqué, puis repris. Il n'entre dans le jeu que lorsqu'il soutient la comparaison.
+
 ## Priorités (28 décembre 2026)
 
 1. Intégrer le nouveau bestiaire : les animaux terrestres et le dragon.
@@ -30,7 +42,7 @@ pas de simples changements de couleur.
 
 | Phase | Contenu | État |
 | --- | --- | --- |
-| 1. Cellule | Petits organismes mous dans l'eau, commandes très simples : manger, fuir, grossir. | À faire |
+| 1. Cellule | Petits organismes mous dans l'eau, commandes très simples : manger, fuir, grossir. Artwork : `concept-art/17`. | Conception en cours |
 | 2. Créature | Choix du milieu (eau, air, terre), création de la bête, repas, points d'ADN, achat de pièces. | En cours : builder, marche, survie |
 | 3. Civilisation | Seulement quand la phase créature est entièrement jouable et sans bogue. | Plus tard |
 
