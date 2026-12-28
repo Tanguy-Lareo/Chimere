@@ -71,7 +71,7 @@ def _ombre(c, n):
 
 def plans(p, n):
     """Robe d'un grand plan : la peinture accentue ce que fait la lumière, comme sur l'artwork."""
-    return _ombre(mix(robe(p), SOMBRE, 0.25) if cape(p) > 0 else rase(p), n)
+    return _ombre(mix(robe(p), SOMBRE, 0.12) if cape(p) > 0 else rase(p), n)
 
 
 def jambe(p, n=None):
@@ -106,9 +106,10 @@ def ensemble():
 
 
 def _toison(ou, long, large, sens, couleur=longue, **kw):
+    teinte = lambda p: (mix((0, 0, 0), couleur(p), 0.74), couleur(p))      # racine à peine plus sombre : pas de fentes noires entre les lames
     d = dict(leve=0.07, epais=0.10, pas=(0.36, 0.66), droit=True, courbure=0.05, desordre=0.12, forme="lame", enfonce=0.006, nuance=0.13)
     d.update(kw)
-    return Pelage(ou=ou, sens=sens, long=long, large=large, couleur=couleur, **d)
+    return Pelage(ou=ou, sens=sens, long=long, large=large, couleur=teinte, **d)
 
 
 def corps():
@@ -135,9 +136,9 @@ def encolure():
 
 def cou():
     v = encolure()
-    m = fini(v, 200, 0.017, lambda p, n: mix(longue(p), SOMBRE, 0.45), doux=0.8, regul=0.0, nuance=0.12)
-    r = _toison(lambda p, n: 1.0 if 0.70 < p.y < 1.12 and p.z > 0.66 else 0.0, lambda p: 0.22 + 0.06 * pas(1.25, 0.85, p.z), 0.185,
-                lambda p: (0.05 * (1 if p.x > 0 else -1), -0.75 * pas(1.15, 1.42, p.z) - 0.10, -1.0))
+    m = fini(v, 200, 0.017, lambda p, n: mix(longue(p), SOMBRE, 0.15), doux=0.8, regul=0.0, nuance=0.12)
+    r = _toison(lambda p, n: 1.0 if 0.70 < p.y < 1.12 and p.z > 0.66 else 0.0, lambda p: 0.24 + 0.06 * pas(1.25, 0.85, p.z), 0.205,
+                lambda p: (0.05 * (1 if p.x > 0 else -1), -0.75 * pas(1.15, 1.42, p.z) - 0.10, -1.0), leve=0.05, pas=(0.30, 0.56), forme="meche", desordre=0.08)
     m.add(meches(v, r, nuage(v, 0.020), 4, ensemble()))
     # frange du fanon : dents de scie qui pendent sous la gorge
     c = lambda t: mix(BRUN, SOMBRE, t)
@@ -150,7 +151,7 @@ def cou():
 
 # ----------------------------------------------------------------------------- tête
 OEIL = (0.1330, 1.318, 1.1000)
-OREILLE = (0.160, 1.175, 1.090)
+OREILLE = (0.160, 1.200, 1.070)
 SIEGE = (0.150, 1.215, 1.215)
 
 _levre = courbe([(1.10, 0.68), (1.330, 0.755), (1.375, 0.783), (1.420, 0.793), (1.470, 0.787), (1.60, 0.784)])
@@ -164,11 +165,12 @@ def crane():
     v = Volume()
     v.ell((0, 1.200, 1.170), (0.165, 0.150, 0.170), k=0)                                                   # crâne
     v.ell((0, 1.235, 1.285), (0.158, 0.140, 0.150), k=0.03)                                               # chignon
-    v.chain([((0, 1.310, 1.150), 0.122), ((0, 1.385, 1.010), 0.098), ((0, 1.420, 0.905), 0.078)], k=0.04, sx=1.04)     # chanfrein droit et large
+    v.chain([((0, 1.310, 1.150), 0.122), ((0, 1.385, 1.010), 0.098), ((0, 1.404, 0.920), 0.077)], k=0.04, sx=1.04)     # chanfrein droit et large
     v.chain([((0.045, 1.225, 1.000), 0.105), ((0.035, 1.340, 0.880), 0.080)], k=0.05)                       # ganache
     v.chain([((0.085, 1.265, 1.010), 0.080), ((0.068, 1.345, 0.910), 0.064)], k=0.05)                       # joue pleine sous l'œil
-    v.chain([((0.036, 1.385, 0.848), 0.072), ((0.036, 1.438, 0.842), 0.055)], k=0.025)                      # mufle
-    v.chain([((0.060, 1.405, 1.150), 0.026), ((0.118, 1.355, 1.152), 0.028), ((0.142, 1.280, 1.140), 0.026)], k=0.025)  # arcade
+    v.chain([((0.105, 1.200, 0.960), 0.080), ((0.100, 1.215, 0.850), 0.066), ((0.090, 1.200, 0.770), 0.040)], k=0.04)       # fond des favoris
+    v.chain([((0.036, 1.385, 0.848), 0.072), ((0.036, 1.424, 0.842), 0.055)], k=0.025)                      # mufle
+    v.chain([((0.060, 1.405, 1.140), 0.028), ((0.128, 1.362, 1.139), 0.030), ((0.158, 1.300, 1.136), 0.025), ((0.150, 1.245, 1.120), 0.022)], k=0.016)  # arcade
     v.chain([((0.080, 1.385, 1.030), 0.024), ((0.112, 1.325, 1.020), 0.030), ((0.122, 1.240, 1.030), 0.036)], k=0.060)  # pommette
     v.cut_ell((0.158, 1.324, 1.1000), (0.050, 0.052, 0.0290), k=0.010, pitch=-8)                           # orbite
     v.tranche(lambda p: p[..., 2] - _levre(p[..., 1]), k=0.005)
@@ -200,15 +202,20 @@ def tete():
              limites=[lambda p: p.z - lev(p.y) - 0.0035, mufle, chanfrein, (cerne, 0.12, 0.022)])
     # truffe large, naseaux en virgule
     t = Volume()
-    t.ell((0, 1.462, 0.866), (0.082, 0.038, 0.043), k=0)
-    t.chain([((0, 1.470, 0.893), 0.022), ((0.052, 1.458, 0.892), 0.021), ((0.080, 1.435, 0.878), 0.014)], k=0.015)       # rebord des naseaux
-    t.chain([((0, 1.488, 0.850), 0.018), ((0, 1.482, 0.805), 0.013)], k=0.02)
-    naseau = lambda p: 0.02 * (1 - math.hypot((p.x - 0.060) / 0.030, (p.z - 0.864 + 0.40 * (p.x - 0.060)) / 0.0215)) if p.y > 1.435 else -0.02
-    nez = coupe(facettes(t, 110, 0.0042, doux=0.7, regul=0.1), naseau, 0.12, 0.011)
-    nez = miroir(peindre(nez, lambda p, n: NOIR if naseau(p) > 0 else mix(MUFLE, srgb("#8f7462"), 0.75 * pas(0.1, 0.8, n.z)), 0.10))
+    t.chain([((0, 1.450, 0.874), 0.052), ((0.058, 1.432, 0.872), 0.048)], k=0)                             # barre du mufle
+    t.chain([((0, 1.462, 0.845), 0.042), ((0, 1.460, 0.812), 0.026)], k=0.020)                             # philtrum
+    t.plane((0, 1.494, 0.87), (0, 1, 0.16), k=0.006)
+    t.plane((0, 1.45, 0.913), (0, 0.34, 1), k=0.006)
+
+    def naseau(p):
+        a, b = p.x - 0.066, p.z - 0.872
+        a, b = a * 0.90 - b * 0.43, b * 0.90 + a * 0.43
+        return 0.02 * (1 - math.hypot(a / 0.030, b / max(0.008, 0.0155 + 0.30 * a))) if p.y > 1.42 else -0.02
+    nez = coupe(facettes(t, 60, 0.0042, doux=0.25, regul=0.0), naseau, 0.05, 0.007)
+    nez = miroir(peindre(nez, lambda p, n: NOIR if naseau(p) > 0 else mix(MUFLE, srgb("#8f7462"), 0.80 * pas(0.25, 0.85, n.z)), 0.06))
     m.add(pose(nez))
     # chignon : lames du sommet qui tombent sur le front
-    r = _toison(lambda p, n: 1.0 if p.z > 1.175 and n.y > -0.30 and not (p.z < 1.24 and abs(p.x) > 0.105) else 0.0, 0.145, 0.130,
+    r = _toison(lambda p, n: 1.0 if p.z > 1.175 and n.y > -0.30 and not (p.z < 1.25 and abs(p.x) > 0.085) else 0.0, 0.145, 0.130,
                 lambda p: (0.55 * p.x / 0.15, 1.0 * pas(1.22, 1.38, p.z) + 0.10, -0.75), leve=0.025, pas=(0.40, 0.64),
                 couleur=lambda p: mix(TOUPET, mix(BRUN, SOMBRE, 0.2), 0.40 + 0.55 * _al(p, 9)), desordre=0.22)
     m.add(meches(v, r, nuage(v, 0.010), 5))
@@ -216,10 +223,11 @@ def tete():
     b = lambda t: mix(BARBE, SOMBRE, t)
     L = []
     for s in (1, -1):
-        L += [((0.150 * s, 1.150, 1.050), (0.185 * s, 1.125, 0.810), 0.150, b(0.1)), ((0.150 * s, 1.215, 1.010), (0.170 * s, 1.200, 0.760), 0.145, b(0.3)),
-              ((0.135 * s, 1.285, 0.950), (0.138 * s, 1.300, 0.715), 0.130, b(0.0)), ((0.105 * s, 1.340, 0.900), (0.100 * s, 1.335, 0.665), 0.105, b(0.2)), ((0.110 * s, 1.140, 0.930), (0.130 * s, 1.110, 0.690), 0.110, b(0.5)),
-              ((0.110 * s, 1.215, 0.905), (0.120 * s, 1.200, 0.655), 0.100, b(0.35)), ((0.160 * s, 1.110, 1.150), (0.215 * s, 1.040, 0.960), 0.120, mix(BRUN, TOUPET, 0.3))]
-    m.add(touffe(v, L, graine=7, leve=0.05, epais=0.12, colle=-1, enfonce=0.008, desordre=0.08, forme="lame"))
+        # rang du dessous, puis rang du dessus qui descend de la joue : le rideau est continu de la crinière au menton
+        L += [((0.130 * s, y, 0.900), (0.140 * s, y - 0.01, z), 0.135, b(t)) for y, z, t in ((1.120, 0.640, 0.55), (1.190, 0.625, 0.35), (1.260, 0.645, 0.55), (1.325, 0.660, 0.40))]
+        L += [((0.155 * s, 1.150, 1.060), (0.185 * s, 1.120, 0.800), 0.150, b(0.05)), ((0.152 * s, 1.215, 1.020), (0.172 * s, 1.200, 0.745), 0.145, b(0.25)),
+              ((0.142 * s, 1.280, 0.965), (0.150 * s, 1.285, 0.715), 0.135, b(0.0)), ((0.118 * s, 1.338, 0.900), (0.116 * s, 1.350, 0.690), 0.115, b(0.2))]
+    m.add(touffe(v, L, graine=7, leve=0.04, epais=0.12, colle=-1, enfonce=0.008, desordre=0.05))
     return m
 
 
@@ -228,12 +236,13 @@ def bouche():
     v = Volume()
     v.chain([((0.050, 1.250, 0.870), 0.085), ((0.036, 1.350, 0.805), 0.064), ((0.022, 1.430, 0.778), 0.034)], k=0)
     v.ell((0, 1.425, 0.774), (0.056, 0.046, 0.026), k=0.02)
+    v.chain([((0.050, 1.270, 0.800), 0.070), ((0.036, 1.310, 0.710), 0.046), ((0.0, 1.330, 0.640), 0.022)], k=0.03)       # noyau de la barbe
     v.tranche(lambda p: lj(p[..., 1]) + 0.0060 - p[..., 2], k=0.003)
 
     def face(p, n):
         if p.z > float(lj(p.y)) + 0.0010 and (p.y > 1.375 or n.z > 0.5):
             return NOIR
-        return mix(SOMBRE, srgb("#5c4131"), pas(1.385, 1.415, p.y))
+        return mix(mix(BARBE, SOMBRE, 0.45), srgb("#5c4131"), pas(1.385, 1.415, p.y) * pas(0.745, 0.760, p.z))
     m = fini(v, 150, 0.0065, face, limites=[lambda p: p.z - float(lj(p.y)) - 0.0010], doux=0.4, nuance=0.10)
     dents = Geo()
     for x in (0.007, 0.021):
@@ -243,10 +252,11 @@ def bouche():
     c = lambda t: mix(BARBE, SOMBRE, t)
     L = []
     for s in (1, -1):
-        L += [((0.080 * s, 1.255, 0.800), (0.100 * s, 1.240, 0.620), 0.125, c(0.35)), ((0.075 * s, 1.315, 0.775), (0.085 * s, 1.300, 0.610), 0.125, c(0.05)),
-              ((0.056 * s, 1.370, 0.775), (0.066 * s, 1.385, 0.580), 0.090, c(0.45)), ((0.032 * s, 1.415, 0.760), (0.040 * s, 1.430, 0.625), 0.075, mix(BARBE, BRUN, 0.6))]
-    L += [((0.0, 1.330, 0.760), (0.005, 1.325, 0.535), 0.145, c(0.0)), ((0.0, 1.385, 0.745), (-0.004, 1.395, 0.560), 0.095, c(0.1)), ((0.0, 1.265, 0.780), (0.0, 1.240, 0.595), 0.140, c(0.5))]
-    m.add(touffe(v, L, graine=5, leve=0.02, epais=0.16, colle=-1, enfonce=0.008, desordre=0.05, forme="lame"))
+        L += [((0.095 * s, 1.235, 0.810), (0.112 * s, 1.225, 0.600), 0.130, c(0.45)), ((0.088 * s, 1.300, 0.790), (0.098 * s, 1.300, 0.580), 0.125, c(0.05)),
+              ((0.070 * s, 1.355, 0.775), (0.080 * s, 1.365, 0.590), 0.105, c(0.35)), ((0.046 * s, 1.400, 0.762), (0.058 * s, 1.418, 0.610), 0.085, mix(BARBE, BRUN, 0.6)),
+              ((0.040 * s, 1.340, 0.750), (0.048 * s, 1.345, 0.535), 0.110, c(0.15))]
+    L += [((0.0, 1.330, 0.740), (0.006, 1.335, 0.495), 0.120, c(0.0)), ((0.0, 1.405, 0.752), (-0.004, 1.420, 0.560), 0.100, c(0.1)), ((0.0, 1.265, 0.760), (0.0, 1.240, 0.560), 0.140, c(0.5))]
+    m.add(touffe(v, L, graine=5, leve=0.02, epais=0.16, colle=-1, enfonce=0.008, desordre=0.05))
     return m
 
 
@@ -260,9 +270,9 @@ def yeux():
 
 
 def oreilles():
-    b, e = (0.160, 1.175, 1.090), (0.315, 1.120, 1.050)
-    prof = [(-0.15, 0.040, 0.022, 0.008), (0.0, 0.062, 0.034, 0.009), (0.25, 0.104, 0.040, 0.009), (0.52, 0.112, 0.036, 0.009), (0.76, 0.084, 0.024, 0.008), (0.92, 0.038, 0.012, 0.006), (1.0, 0.005, 0.003, 0.002)]
-    return feuille(b, e, (0.15, 0.97, 0.05), prof, mix(MASQUE, SOMBRE, 0.1), mix(MASQUE, SOMBRE, 0.7), mix(MASQUE, TOUPET, 0.7), mix(SOMBRE, NOIR, 0.6))
+    b, e = (0.160, 1.200, 1.070), (0.325, 1.170, 1.030)
+    prof = [(-0.15, 0.044, 0.030, 0.010), (0.0, 0.062, 0.050, 0.010), (0.20, 0.104, 0.062, 0.010), (0.45, 0.132, 0.058, 0.010), (0.70, 0.116, 0.040, 0.009), (0.90, 0.062, 0.018, 0.007), (1.0, 0.008, 0.003, 0.002)]
+    return feuille(b, e, (0.38, 0.92, 0.02), prof, mix(MASQUE, SOMBRE, 0.1), mix(MASQUE, SOMBRE, 0.7), mix(MASQUE, TOUPET, 0.7), mix(SOMBRE, NOIR, 0.6))
 
 
 def corne():
