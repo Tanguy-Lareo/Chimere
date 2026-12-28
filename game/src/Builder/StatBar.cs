@@ -58,7 +58,7 @@ public partial class ChargeBar : Control
 {
     float _weight, _portance, _prevWeight, _prevPortance;
 
-    public ChargeBar() { CustomMinimumSize = new Vector2(0, 52); MouseFilter = MouseFilterEnum.Ignore; }
+    public ChargeBar() { CustomMinimumSize = new Vector2(0, 52); }
 
     public void Set(float weight, float portance, float prevWeight, float prevPortance)
     {
@@ -75,7 +75,7 @@ public partial class ChargeBar : Control
         bool over = _weight > _portance + 0.001f;
         var wc = over ? Ui.Rouge.Lightened(0.2f) : Ui.Os;
         DrawString(font, new Vector2(0, 15), $"Poids {Mathf.RoundToInt(_weight)} kg", HorizontalAlignment.Left, w, 15, wc);
-        DrawString(font, new Vector2(0, 15), $"Portance {Mathf.RoundToInt(_portance)} kg", HorizontalAlignment.Right, w, 15, Ui.Os);
+        DrawString(font, new Vector2(0, 15), $"Porte jusqu'à {Mathf.RoundToInt(_portance)} kg", HorizontalAlignment.Right, w, 15, Ui.Os);
 
         var bar = new Rect2(0, 23, w, 10);
         DrawRect(bar, Ui.FondCreux);

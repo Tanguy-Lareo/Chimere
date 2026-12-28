@@ -333,7 +333,6 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Onglet Pièces** : une seule grille de vignettes, une recherche, des filtres Terre, Air et Mer. Un nouvel animal se range seul.
 - **Robes sauvages** : chaque espèce tire une robe dans les tons de son pays, plus sombre chez les prédateurs
   (`RobesSauvages.cs`).
-- **Limites connues** : une aile étrangère garde sa taille d'origine et paraît petite sur un gros corps.
 
 ![](captures/55-toucan.jpg)
 ![](captures/61-onglet-pieces.jpg)
@@ -385,7 +384,65 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - Triangles par image, planète 7, avant puis après : bosquet 5,83 M, 1,09 M ; prairie 4,52 M, 0,90 M ; récif 2,82 M, 0,68 M ;
   jungle 2,37 M, 0,51 M ; lagon 1,55 M, 0,59 M ; varech 1,17 M, 0,37 M.
 - **Contrôle** : `--essai --volet=bilan [--detail]` compte, sans affichage, ce que verrait la caméra dans dix-neuf milieux, ombres
-  comprises. Plafond : 1,2 M. Le compte est volontairement pessimiste, de 5 à 40 % au-dessus du réel.
+  comprises. Plafond : 1,2 M. Le compte est volontairement pessimiste, jusqu'à 40 % au-dessus du réel.
 - Les arches sous-marines étaient invisibles (un sommet mal calculé) : corrigé.
 
-![](captures/61-allegement.jpg)
+![](captures/76-allegement.jpg)
+
+## 24. Le faucon, des greffes plus justes
+
+- **Faucon pèlerin** : le plus rapide en piqué. Réussi posé, encore en retrait de l'artwork en vol.
+- **Ailes étrangères** : elles grandissent avec le corps qui les porte (`MatchWings`), sans changer l'aptitude au vol.
+- **Petites têtes sur grosses encolures** : le bout du cou s'amincit et recule jusqu'à son ancre ; elles ne s'y noient plus.
+
+![](captures/59-faucon.jpg)
+
+## 25. Tailles délirantes
+
+- **Molette** : la pièce choisie va de très petite à énorme (tête 40 à 300 %, pattes et corps 50 à 200 %). Un cran vaut 7 % de la taille actuelle.
+- **La marche suit** : une patte trop longue redresse la bête, puis s'ouvre, genou haut ; une patte trop courte s'étire un peu dans les bosses et soulève le ventre ; la foulée se cale sur les membres les plus courts ; une tête énorme bouge plus lentement.
+- **Poids** : une pièce gonflée pèse un peu moins que son volume, sinon une grosse tête écraserait toute bête.
+- **Contrôle** : `Banc.tscn -- --creatures=loup+avant@2,ours+pattes@0.5` juge une liste et se ferme.
+- **Limite** : à l'extrême, un genou peut encore claquer une image dans une bosse ou un virage.
+
+![](captures/66-tailles.jpg)
+
+## 26. Builder, musique, nageoires
+
+- **Premier écran** : la bête de trois quarts face, la pièce sous la souris nommée, une aide qui ne dit que l'utile, les réglages rares repliés.
+- **Robes** : « Garder celle-ci » enregistre une peinture et la repose sur une autre bête.
+- **Nageoires et pattes mêlées** : la bête se hisse sur ses nageoires. Elle court deux fois moins vite et saute deux fois moins haut.
+- **Tentacules greffés** : ils s'allongent selon la hauteur de l'épaule, sans s'épaissir. La tête de poulpe tient sur un cou étranger.
+- **Sons** : voix du coureur et du poulpe, silence du vivant au passage du Moissonneur, interface d'os et de pierre, musique rare en fragments ([écouter](sons-apercu.ogg)).
+
+![](captures/67-bete-affalee.jpg)
+![](captures/68-builder-premier-ecran.jpg)
+
+## 27. Six pattes, et un garde-fou
+
+- **Paire du milieu** : tout corps à pattes accepte une troisième paire, pattes ou bras. Au pas elles avancent en vague, à la course en trépied. Si l'avant ne touche plus le sol, on obtient un centaure.
+- **Bug corrigé** : la pose de la tête de poulpe tordait aussi celles du poney et du rhinocéros, prises pour des bouches pendantes. Aucun essai ne regardait les têtes.
+- **Garde-fou** : `parts/silhouettes.json` garde place, taille et sens de chaque pièce des animaux d'origine ; l'E2E échoue si l'une bouge. Après un modèle refait exprès : `E2E.tscn -- --silhouettes`.
+- **Cellule** : elle a ses sons, sourds et liquides, sans musique ([écouter](sons-cellule.ogg)). La voix des bêtes suit la taille de la tête et du corps.
+- **Banc** : `--suite --part=2/3` coupe la suite en morceaux à lancer côte à côte.
+- **Pieds larges** : deux pieds qui se touchaient étaient soudés par la peau. La paire s’écarte maintenant avant la soudure, au milieu comme à l’avant et à l’arrière.
+
+![](captures/74-centaure.jpg)
+![](captures/72-six-pattes-melange.jpg)
+
+## 28. Murène
+
+- **Modèle** d'après la planche 14. Elle rampe : la queue repasse où la tête est passée ; au repos elle se love, à l'attaque elle se détend d'un coup.
+- **Queue souple** : elle se greffe partout, prend la section de la croupe et traîne au sol. Prête pour un futur serpent.
+- **Extrêmes** : tête de 0,4 à 3, queue de 0,4 à 2,5 regardées en images. Le crocodile à tête ×3 penche un peu mais marche.
+
+![](captures/63-murene.jpg)
+
+## 29. Serpentaire, aile du faucon
+
+- **Serpentaire** d'après la planche 16 : grands pas, tête calme ; en vol ses longues pattes traînent sous la queue.
+- **Ailes à plumes** : le poignet se déplie en vol, l'aile est tendue et ne plie qu'à la remontée. Vaut pour tous les oiseaux.
+- **Faucon** : ses ailes donnent moins de vitesse à terre (4 → 2). Il reste le plus rapide en piqué.
+
+![](captures/64-serpentaire.jpg)
+![](captures/75-serpentaire-melanges.jpg)

@@ -282,8 +282,9 @@ def avant():
     u.ell((x, 0.215, 0.600), (0.112, 0.150, 0.180), k=0.07, pitch=-6)
     u.chain([((x, 0.36, 0.70), 0.150), ((x, 0.285, 0.48), 0.150)], k=0.07)
     haut = taille(u, 38, 0.0135, robe, nuance=0.13)
-    poil = lambda p: (mix(robe(p), NOIR, 0.32), mix(robe(p), MIEL, 0.10))
-    haut.add(_pointes(u, lambda p, n: 1.0 if n.x > -0.2 and 0.46 < p.z < 0.80 else 0.0, 7, poil, 0.205, 0.115))
+    # racines claires, et aucune sous le tronc : la patte qui recule les sortirait de la toison
+    poil = lambda p: (mix(robe(p), NOIR, 0.12), mix(robe(p), MIEL, 0.10))
+    haut.add(_pointes(u, lambda p, n: 1.0 if n.x > -0.2 and 0.46 < p.z < 0.80 - 0.18 * pas(0.30, 0.18, p.y) else 0.0, 7, poil, 0.205, 0.115))
     b = Volume(sym=False)
     b.chain([((x, 0.255, 0.500), 0.155), ((x, 0.290, 0.390), 0.150), ((x, 0.345, 0.240), 0.128), ((x, 0.380, 0.125), 0.108)], k=0, sx=0.94)
     b.chain([((x, 0.150, 0.490), 0.070), ((x, 0.205, 0.340), 0.068), ((x, 0.300, 0.170), 0.055)], k=0.05)

@@ -171,7 +171,7 @@ public partial class ProceduralWalker
             float s = f.Leg.Left ? 1f : -1f, up = f.Stepping ? Mathf.Sin(Mathf.Clamp(f.T, 0, 1) * Mathf.Pi) : 0f;
             f.Ahead = Mathf.Clamp(d.Z / _legLen, -0.8f, 0.8f);
             if (f.Leg.Front) { zf += s * f.Ahead; rf += s * up; meanF += f.Ahead; upF += up; nf++; }
-            else { zh += s * f.Ahead; rh += s * up; meanH += f.Ahead; upH += up; nh++; }
+            else if (f.Leg.Hind) { zh += s * f.Ahead; rh += s * up; meanH += f.Ahead; upH += up; nh++; }
             side += up * f.HomeLocal.X;
         }
         if (nf > 0) { meanF /= nf; upF /= nf; }
@@ -210,6 +210,7 @@ public partial class ProceduralWalker
         _hipRoll.Step(hipR + _stand.X * 0.035f, 11f, dt); _chestRoll.Step(chestR - _stand.X * 0.012f, 11f, dt);
         _sway.Step(-side / Mathf.Max(1, _feet.Count) * (two ? 0.62f : 0.5f), 10f, dt);
         _flex.Step(flex, 16f, dt); _rock.Step(rock, 13f, dt);
+        AvanceFile(xf, dt, speed);
 
         // Souffle : court après un effort, lent au repos.
         _effort = Mathf.MoveToward(_effort, Mathf.Clamp(speed / Mathf.Max(1f, _c.RunSpeed), 0, 1), dt * (speed > 1f ? 0.25f : 0.07f));
@@ -228,6 +229,7 @@ public partial class ProceduralWalker
         _lifeX = _sway.X + lean;
         _lifeY = Mathf.Max(_dip.X, -0.28f * _legLen) + (air - 0.5f) * 0.008f * (1f + _effort);
         var bend = new Vector3(_flex.X, _chestYaw.X - _hipYaw.X + bendTurn, _chestRoll.X - _hipRoll.X);
+        _c.Living.Elan = _eventail && _dive > 0.1f ? _wingFly : 0f;
         _c.Living.BendSpine(bend, (air - 0.35f) * (0.7f + 0.8f * _effort));
         _chestTwist = new Vector3(_flex.X * 0.5f, _lifeYaw + bend.Y * 0.5f, _lifeRoll + bend.Z * 0.5f);
     }
@@ -408,8 +410,9 @@ public partial class ProceduralWalker
         float fast = Striking ? om : 7f;
         if (_becDessous) { neck *= 0.35f; head *= 0.35f; }   // la tête porte le manteau : elle hoche à peine
         _neckP.Step(neck, om, dt); _headP.Step(head, om, dt); _aimYaw.Step(yaw, fast, dt);
-        _bowS.Step(bow, Striking ? 14f : 6f, dt); _lunge.Step(lunge * Mathf.Max(_legLen, 0.32f * _c.Living.BackLength), Striking ? om : 9f, dt);
-        _jaw.Step(jaw, 28f, dt);
+        _bowS.Step(bow, Striking ? 14f : 6f, dt); _lunge.Step(lunge * Mathf.Max(_serpent ? 0.45f * _fileL : _legLen, 0.32f * _c.Living.BackLength), Striking ? om : 9f, dt);
+        if (_serpent && _c.Branchies && !reaching && !Striking && !Holding) jaw = Mathf.Max(jaw, 0.30f + 0.22f * Mathf.Sin(_breath * 0.9f));   // elle respire en bâillant
+        _jaw.Step(jaw, reaching || Striking || Holding || _chew > 0 ? 28f : 9f, dt);
         _c.SetJaw(Mathf.Max(0, _jaw.X));
 
         // Regards : la tête choisit un point, s'y pose, en change. En marche elle regarde devant.
@@ -427,8 +430,8 @@ public partial class ProceduralWalker
             _lookGoalYaw *= calm; _lookGoalPitch *= calm;
         }
         float away = idle ? 1f : reaching || Striking ? 0f : 0.12f;
-        _lookYaw.Step(_lookGoalYaw * away + Mathf.Clamp(_turn.X * 0.16f, -0.4f, 0.4f), idle ? 4.5f : 7f, dt);
-        _lookPitch.Step(_lookGoalPitch * away, 4f, dt);
+        _lookYaw.Step(_lookGoalYaw * away * _calme + Mathf.Clamp(_turn.X * 0.16f, -0.4f, 0.4f), idle ? 4.5f : 7f, dt);
+        _lookPitch.Step(_lookGoalPitch * away * _calme, 4f, dt);
     }
 
     /// <summary>Pose finale de la tête : horizon stable, inertie de la foulée, regard, geste en cours.</summary>
@@ -480,7 +483,8 @@ public partial class ProceduralWalker
         _tailRest ??= TailHeadings();
         float unroll = Mathf.Clamp(speed / 1.2f, 0, 1), before = 0;
         _unroll = Mathf.Lerp(_unroll, unroll, 1 - Mathf.Exp(-2.5f * dt));
-        for (int i = 0; i < _c.TailSegments.Count && i < _tail.Length; i++)
+        if (_file.Length > 0) PoseFile(_c.GlobalTransform, dt);
+        else for (int i = 0; i < _c.TailSegments.Count && i < _tail.Length; i++)
         {
             if (Mathf.Abs(Mathf.AngleDifference(_tail[i].X, lead)) > 1.6f) _tail[i] = new Spring { X = lead };
             float goal = _tail[i].X + Mathf.AngleDifference(_tail[i].X, lead);
@@ -488,7 +492,7 @@ public partial class ProceduralWalker
             float lag = Mathf.Clamp(Mathf.AngleDifference(lead, _tail[i].X), -0.5f, 0.5f);
             float swing = Mathf.Sin(_time * freq - i * 0.9f) * amp * (0.5f + 0.3f * i) + (_plate ? 0f : wave * Mathf.Sin(_swimPhase * 0.9f - 1.2f - i));
             float plat = _plate ? wave * 0.9f * Mathf.Sin(_swimPhase * 0.9f - 0.8f - 0.9f * i) : 0f;
-            _c.TailSegments[i].Rotation = new Vector3(Mathf.Clamp(_nod.X * 0.9f, -0.12f, 0.12f) + (_tailLow ? 0.10f : -0.05f) * _gallop + 0.15f * _wingFly + plat, lag + swing - (_tailRest[i] - before) * _unroll, 0);
+            _c.TailSegments[i].Rotation = new Vector3(Mathf.Clamp(_nod.X * 0.9f, -0.12f, 0.12f) + (_tailLow ? 0.10f : -0.05f) * _gallop + QueueEnVol(i) + plat, lag + swing - (_tailRest[i] - before) * _unroll, 0);
             before = _tailRest[i];
             lead = _tail[i].X;
         }
@@ -527,7 +531,7 @@ public partial class ProceduralWalker
     {
         float goal;
         if (Swimming) goal = 0.6f;
-        else if (Airborne) goal = Flying && !f.Leg.Front ? 1.0f + 0.9f * _dive : 0.5f;
+        else if (Airborne) goal = !Flying ? 0.5f : _eventail ? Mathf.Lerp(0.12f, 2.3f, Echasse(f.Leg, _c.BodyLength)) : f.Leg.Front ? 0.5f : 1.0f + 0.9f * _dive;
         else if (f.Stepping)
         {
             float t = Mathf.Clamp(f.T, 0, 1), quick = Mathf.Clamp((f.From - f.To).Length() / (0.35f * _legLen), 0, 1);

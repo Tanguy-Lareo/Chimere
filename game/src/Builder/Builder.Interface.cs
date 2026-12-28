@@ -36,7 +36,7 @@ public partial class Builder
     HSlider _scaleSlider;
     Label _scaleCaption, _scalePct, _exploreReason;
     readonly List<Button> _swatches = new();
-    Label _titreTeinte; Button _robes;
+    Control _blocTaille, _traitTaille, _blocTeinte, _traitTeinte; Label _titreTeinte; Button _robes;
     LineEdit _nameEdit;
     Button _exploreButton, _walkButton, _ileButton, _loadButton;
     PopupMenu _loadMenu;
@@ -70,7 +70,7 @@ public partial class Builder
         _thumbs = new PartThumbnailer { Name = "Vignettes" };
         AddChild(_thumbs);
 
-        _hint = Ui.Texte(AidePieces, 13, Ui.OsTerne.Lightened(0.15f));
+        _hint = Ui.Texte("", 14, Ui.Os.Darkened(0.12f));
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
         _hint.MouseFilter = Control.MouseFilterEnum.Ignore;
         _hint.AddThemeConstantOverride("outline_size", 5);
@@ -112,7 +112,7 @@ public partial class Builder
         float freeX = Marge + PanelW, freeW = vp.X - 2 * freeX;
         Stage.FreeArea = new Rect2(freeX, 0, freeW, barTop - 36f);   // au-dessus de la ligne d'aide
         _hint.Position = new Vector2(freeX + 10, barTop - 34); _hint.Size = new Vector2(freeW - 20, 22);
-        _hint.Visible = freeW > 900;
+        _hint.Visible = freeW > 700; if (Blueprint != null && Aide() is var aide && _hint.Text != aide) _hint.Text = aide;
         PlaceLignee(freeX, freeW);
         if (_toast.Visible)
         {
@@ -123,7 +123,7 @@ public partial class Builder
 
     public void Toast(string text, bool alert = false)
     {
-        _toast.Text = text;
+        _toast.Text = text; if (alert) Son.SonsInterface.Refuse();
         _toast.AddThemeColorOverride("font_color", alert ? Ui.Rouge.Lightened(0.25f) : Ui.Os);
         _toast.Visible = true;
         _toast.Modulate = Colors.White;
@@ -141,8 +141,9 @@ public partial class Builder
     // ================================================================== gauche : voir Builder.Pieces.cs
     static string ShortLabel(string slot) => slot switch
     {
-        Slots.Avant => "Membres av.", Slots.Arriere => "Membres arr.", Slots.Dos => "Dos, ailes",
-        Slots.PiedAvant => "Pieds av.", Slots.PiedArriere => "Pieds arr.", _ => Slots.Label(slot),
+        Slots.Avant => "Pattes avant", Slots.Arriere => "Pattes arrière", Slots.Dos => "Dos, ailes",
+        Slots.Milieu => "Pattes milieu", Slots.PiedMilieu => "Pieds milieu",
+        Slots.PiedAvant => "Pieds avant", Slots.PiedArriere => "Pieds arrière", _ => Slots.Label(slot),
     };
 
     static Label Wrapped(string text, Color color, int size = 14)
@@ -187,6 +188,31 @@ public partial class Builder
         return string.Join("\n", lines);
     }
 
+    static string AideStat(string cle) => cle switch
+    {
+        StatKeys.Vitesse => "Vitesse de course à terre", StatKeys.Nage => "Vitesse dans l'eau, et souffle", StatKeys.Endurance => "Temps qu'elle tient l'effort", StatKeys.Portee => "Jusqu'où vont la bouche et les bras",
+        StatKeys.ReserveEau => "Temps qu'elle tient sans boire", StatKeys.Saut => "Hauteur de saut", StatKeys.Resistance => "Ce qu'elle encaisse", _ => "",
+    };
+
+    /// <summary>Ce que la souris peut faire maintenant, et rien d'autre.</summary>
+    string Aide()
+    {
+        const string tourne = "Clic droit : tourner autour", s = "   ·   ";
+        if (ModePeinture)
+        {
+            if (Pipette) return "Clic : prendre la teinte sous la souris" + s + tourne;
+            return OutilChoisi switch
+            {
+                Outil.Pinceau => "Clic : peindre" + s + "Maj + molette : taille du pinceau", Outil.Gomme => "Clic : effacer la peinture" + s + "Maj + molette : taille de la gomme",
+                Outil.Pot => _unePiece ? "Clique la pièce à peindre" : "Clique la bête pour la peindre en entier", _ => _unePiece ? "Choisis un motif, puis clique la pièce à peindre" : "Choisis un motif : il se pose sur toute la bête",
+            } + s + tourne + s + "Alt + clic : prélever une teinte";
+        }
+        if (Selected == null) return "Clique une partie de la bête pour la changer" + s + tourne + s + "Molette : zoom";
+        if (Blueprint.Def(Selected) == null) return "Clique une pièce de la liste, ou glisse-la sur la bête" + s + tourne;
+        if (Selected == Slots.Corps) return "Choisis un corps dans la liste" + s + "Points blancs : plier le dos" + s + "Molette : sa taille";
+        return (Slots.IsDetail(Selected) ? "Glisse-la pour la déplacer" : "Choisis une autre pièce dans la liste") + s + "Anneaux : l'orienter" + s + "Molette : sa taille" + s + "Suppr : la retirer";
+    }
+
     // ================================================================== droite
     void BuildRight()
     {
@@ -196,13 +222,12 @@ public partial class Builder
         box.AddChild(Ui.Titre("Statistiques"));
         foreach (var (key, label, max) in StatKeys.Display)
         {
-            var bar = new StatBar { Label = label, Max = max };
+            var bar = new StatBar { Label = label, Max = max, TooltipText = AideStat(key) };
             _bars[key] = bar;
             box.AddChild(bar);
         }
         box.AddChild(new HSeparator());
-        box.AddChild(Ui.Intertitre("Charge"));
-        _charge = new ChargeBar();
+        _charge = new ChargeBar { TooltipText = "Au-delà du repère, les pattes ne portent plus le corps : la bête ralentit." };
         box.AddChild(_charge);
         _chargeAlert = Wrapped("", Ui.OsTerne, 13);
         box.AddChild(_chargeAlert);
@@ -234,7 +259,7 @@ public partial class Builder
         _charge.Visible = !c.Aquatique;
         if (c.Aquatique)
         {
-            _chargeAlert.Text = "Aucune patte : l'eau la porte. À terre, elle s'échoue et rampe.";
+            _chargeAlert.Text = "";
             _chargeAlert.AddThemeColorOverride("font_color", Ui.OsTerne);
         }
         else if (s.Overloaded)
@@ -244,10 +269,11 @@ public partial class Builder
         }
         else
         {
-            _chargeAlert.Text = s.Portance > 0 ? $"Charge : {Mathf.RoundToInt(s.Weight / s.Portance * 100f)} % de la portance. Pas de ralentissement." : "Aucun membre porteur.";
+            _chargeAlert.Text = s.Portance > 0 ? "" : "Aucune patte ne la porte.";
             _chargeAlert.AddThemeColorOverride("font_color", Ui.OsTerne);
         }
 
+        _chargeAlert.Visible = _chargeAlert.Text != "";
         _measures.Text = $"Course {Ui.Nombre(c.RunSpeed, "0.0")} m/s   ·   Nage {Ui.Nombre(c.SwimSpeed, "0.0")} m/s\n"
                        + $"Portée {Ui.Nombre(c.Reach, "0.0")} m   ·   Saut {Ui.Nombre(c.JumpHeight, "0.0")} m";
 
@@ -257,10 +283,11 @@ public partial class Builder
         _caps.Text = s.Capabilities.Count > 0 ? string.Join("  ·  ", s.Capabilities.Select(Ui.Capacite)) : "Aucune";
         _caps.AddThemeColorOverride("font_color", s.Capabilities.Count > 0 ? Ui.Os : Ui.OsTerne);
 
-        var missing = Blueprint.Missing();
+        // Rien à signaler : le bouton « Explorer » allumé suffit.
+        var missing = Blueprint.Missing(); _missing.Visible = missing.Count > 0 || c.Aquatique || c.Affalee;
         if (missing.Count == 0)
         {
-            _missing.Text = c.Aquatique ? "Créature viable, mais seulement dans l'eau." : "Créature viable. Elle peut explorer.";
+            _missing.Text = c.Aquatique ? "Créature viable, mais seulement dans l'eau : à terre, elle s'échoue et rampe." : c.Affalee ? "Créature viable. À terre, elle se hisse sur ses nageoires : deux fois plus lente." : "Créature viable. Elle peut explorer.";
             _missing.AddThemeColorOverride("font_color", Ui.Vert);
         }
         else
@@ -304,8 +331,8 @@ public partial class Builder
         _scalePct.HorizontalAlignment = HorizontalAlignment.Right;
         sizeRow.AddChild(_scalePct);
         size.AddChild(sizeRow);
-        row.AddChild(size);
-        row.AddChild(new VSeparator());
+        row.AddChild(size); _blocTaille = size;
+        row.AddChild(_traitTaille = new VSeparator());
 
         // Teinte : les bêtes portent leurs couleurs ; seuls les ornements et les anciennes peaux unies se teintent.
         var tint = Bloc("Teinte", out _titreTeinte);
@@ -329,8 +356,8 @@ public partial class Builder
         _robes.TooltipText = "Cette créature date d'avant l'atelier : une peau unie recouvre les couleurs de ses pièces. Clique pour les lui rendre.";
         _robes.Pressed += () => SetSkin("naturelle"); sw.AddChild(_robes);
         tint.AddChild(sw);
-        row.AddChild(tint);
-        row.AddChild(new VSeparator());
+        row.AddChild(tint); _blocTeinte = tint;
+        row.AddChild(_traitTeinte = new VSeparator());
 
         // Nom, sauvegarde, chargement
         var file = Bloc("Nom", out _);
@@ -425,6 +452,9 @@ public partial class Builder
         if (_scaleSlider == null) return;
         var def = Selected != null ? Blueprint.Def(Selected) : null;
         bool scalable = def != null && Blueprint.Parts.ContainsKey(Selected);
+        // La barre du bas ne montre que ce qui sert : la taille d'une pièce choisie, la teinte s'il y a un ornement à teinter.
+        _blocTaille.Visible = _traitTaille.Visible = scalable && !ModePeinture;
+        _blocTeinte.Visible = _traitTeinte.Visible = !ModePeinture && (CreatureAssembler.NormalizeSkin(Blueprint.Skin) != "naturelle" || Blueprint.Parts.Keys.Any(k => Blueprint.Def(k) is { Animal: "", Model: not null }));
         _scaleSlider.Editable = scalable;
         _scaleSlider.Modulate = scalable ? Colors.White : new Color(1, 1, 1, 0.4f);
         if (scalable)
@@ -432,7 +462,7 @@ public partial class Builder
             _scaleSlider.MinValue = def.MinScale; _scaleSlider.MaxValue = def.MaxScale;
             _scaleSlider.SetValueNoSignal(Blueprint.ScaleOf(Selected));
             _scalePct.Text = Pct(Blueprint.ScaleOf(Selected));
-            _scaleCaption.Text = Slots.IsDetail(Selected) ? "TAILLE : DÉTAIL CHOISI" : $"TAILLE : {Slots.Label(Selected).ToUpperInvariant()}";
+            _scaleCaption.Text = $"TAILLE : {NomSlot(Selected).ToUpperInvariant()}";
         }
         else
         {
@@ -463,6 +493,8 @@ public partial class Builder
     void RefreshAll()
     {
         if (_ui == null || Creature == null) return;
+        // Corps changé pour un oiseau ou un nageur : l'emplacement du milieu n'existe plus, sa liste se referme.
+        if (Selected is Slots.Milieu or Slots.PiedMilieu && !PartRegistry.OuvreMilieu(Blueprint.Def(Slots.Corps))) { Selected = null; ApplyHighlight(); }
         RefreshLeft();
         RefreshRight();
         RefreshBottom();

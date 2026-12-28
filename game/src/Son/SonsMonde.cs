@@ -23,11 +23,13 @@ public partial class SonsMonde : Node
     // Cris à venir : réponses, qui n'arrivent jamais tout de suite.
     readonly List<(float t, Sauvage s, Cri c, float db)> _attente = new();
 
+    // Coût de l'oreille : temps passé ici, par image.
+    long _tics, _images;
     public SonsMonde(Monde m) { _m = m; Name = "SonsMonde"; }
 
     public override void _Ready()
     {
-        _j = _m.Joueur; ProcessPriority = 50; ProcessMode = ProcessModeEnum.Always; AddChild(_lieux = new SonsLieux(_m));
+        _j = _m.Joueur; Sons.Moi?.Partition.Monde(true); ProcessPriority = 50; ProcessMode = ProcessModeEnum.Always; AddChild(_lieux = new SonsLieux(_m));
         if (_j.Bete != null)
         {
             _moi = new Bruiteur(_j.Bete, _m.Sol, 7) { Gain = -4f };
@@ -40,14 +42,15 @@ public partial class SonsMonde : Node
             s.Mange += (quoi, e) => _moi?.Mache(quoi is "fruit" or "plante_coriace" ? "fruit" : quoi == "herbe" ? "herbe" : "chair");
             s.Appel += Appelle;
         }
+        if (_m.Exploration is { } x) x.Trouve += _ => { Sons.Moi?.Plat("interface/decouverte"); _tAdn = 1.6f; Sons.Moi?.Partition.Lieu(); };
         if (_m.Sauvages is { } sv) sv.Alliance += e => { foreach (var b in sv.Betes.Where(b => b.E == e && b.Vivante).Take(3)) _attente.Add((R(1.2f, 2.6f), b, Cri.Appel, -2f)); };
     }
 
     public override void _ExitTree()
     {
         // Bilan d'essai : ce qui a sonné, pour repérer un son muet ou une mitraille.
-        if (Sons.Moi is { } s && OS.GetCmdlineUserArgs().Contains("--essai")) GD.Print($"[son] {s.Joues} joués, {s.Refuses} écartés, en {_duree:0} s de jeu ; " + string.Join(", ", s.Compte.OrderByDescending(x => x.Value).Take(40).Select(x => $"{x.Key} {x.Value}")) + " ; nappes : " + string.Join(", ", _lieux.Entendues));
-        _moi?.Detache(); foreach (var b in _corps.Values) b.Detache(); Sons.Moi?.Silence();
+        if (Sons.Moi is { } s && OS.GetCmdlineUserArgs().Contains("--essai")) GD.Print($"[son] {s.Joues} joués, {s.Refuses} écartés, en {_duree:0} s de jeu ; " + string.Join(", ", s.Compte.OrderByDescending(x => x.Value).Take(40).Select(x => $"{x.Key} {x.Value}")) + $" ; {_tics * 1e6 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, _images):0} µs par image" + " ; musique : " + string.Join(", ", s.Partition.Evenements.Select(x => $"{x.G} {x.De:0}-{x.A:0} s")) + " ; nappes : " + string.Join(", ", _lieux.Entendues));
+        _moi?.Detache(); foreach (var b in _corps.Values) b.Detache(); Sons.Moi?.Silence(); Sons.Moi?.Partition.Monde(false);
     }
 
     /// <summary>L'appel du joueur, puis la réponse des bêtes touchées : une alliée répond franchement, une inconnue à mi-voix.</summary>
@@ -66,17 +69,42 @@ public partial class SonsMonde : Node
 
     public override void _Process(double delta)
     {
-        float dt = (float)delta; if (Sons.Moi == null || dt <= 0) return; _duree += dt;
+        float dt = (float)delta; if (Sons.Moi == null || dt <= 0) return; _duree += dt; long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         Sons.Moi.Immerge(Mathf.MoveToward(_eau, _m.Cam.SousEau ? 1f : 0f, dt * 6f)); _eau = Mathf.MoveToward(_eau, _m.Cam.SousEau ? 1f : 0f, dt * 6f);
         _lieux.Suit(dt); if (GetTree().Paused) return;
+        Lignee(dt); if ((_tHumeur -= dt) <= 0) { _tHumeur = 0.25f; Humeur(Sons.Moi.Partition); }
         Joueur(dt); Betes(dt);
         for (int i = _attente.Count - 1; i >= 0; i--)
         {
             var (t, s, c, db) = _attente[i]; if (t > dt) { _attente[i] = (t - dt, s, c, db); continue; }
             _attente.RemoveAt(i); if (_betes.TryGetValue(s, out var e) && s.Vivante) e.B.Crie(c, db);
         }
+        _tics += System.Diagnostics.Stopwatch.GetTimestamp() - t0; _images++;
     }
     float _eau, _duree;
+
+    float _tHumeur;
+    /// <summary>Ce que la musique doit savoir : qui en veut à la bête, et s'il fait sombre. Le jour qui l'emporte est celui de la lumière réelle.</summary>
+    void Humeur(Musique q)
+    {
+        float d = 0; if (_m.Sauvages is { } sv) foreach (var s in sv.Betes)
+        {
+            if (!s.Joueur || !s.Vivante || s.Etat is not (Etat.Menace or Etat.Traque or Etat.Attaque)) continue;
+            float f = (s.Etat switch { Etat.Attaque => 0.85f, Etat.Traque => 0.62f, _ => 0.42f }) * Mathf.Clamp(1.35f - s.Pos.DistanceTo(_j.GlobalPosition) / 45f, 0, 1) * Mathf.Clamp(Mathf.Pow(s.E.Poids / Mathf.Max(1, _j.Bete?.Stats.Weight ?? 100), 0.25f), 0.6f, 1.2f); d = Mathf.Max(d, f) + 0.12f * Mathf.Min(d, f);
+        }
+        if (d > 0.3f && _m.Survie is { } v) d += 0.3f * (1 - v.Vie / v.VieMax); if (_mort) d = 0;
+        q.Danger = Mathf.Clamp(d, 0, 1); q.Interdite = _lieux.Tait; q.Obscurite = Mathf.Clamp((2.1f - _m.Ambiance.Soleil.LightEnergy) / 1.3f + 0.25f * _m.Ambiance.Lourdeur, 0, 1);
+    }
+
+    int _adn = -1, _age; float _tAdn;
+    /// <summary>L'ADN gagné et l'âge franchi, lus sur la lignée. Un gain qui suit une découverte attend qu'elle ait fini de parler.</summary>
+    void Lignee(float dt)
+    {
+        if (_m.Aventure?.L is not { } l) return; if (_adn < 0) { _adn = l.Adn; _age = l.Age; } _tAdn -= dt;
+        if (l.Age > _age) { _age = l.Age; _adn = l.Adn; _tAdn = 4f; Sons.Moi.Plat("interface/age"); }
+        else if (l.Adn < _adn) _adn = l.Adn;
+        else if (l.Adn > _adn && _tAdn <= 0) { Sons.Moi.Plat("interface/adn", Mathf.Clamp((l.Adn - _adn) * 0.4f - 3f, -3f, 2f)); _adn = l.Adn; _tAdn = 0.5f; }
+    }
 
     void Joueur(float dt)
     {
@@ -86,7 +114,7 @@ public partial class SonsMonde : Node
         {
             // Un vrai coup fait crier ; la faim et la soif rongent en silence.
             float perdu = _vie - sv.Vie; _vie = sv.Vie;
-            if (mort && !_mort) { _moi.Crie(Cri.Mort); _moi.Tombe(); }
+            if (mort && !_mort) { _moi.Crie(Cri.Mort); _moi.Tombe(); Sons.Moi.Partition.Mort(); }
             else if (!mort && perdu > sv.VieMax * 0.004f)
             {
                 _brule += perdu; bool coup = perdu > sv.VieMax * 0.03f;
@@ -145,8 +173,10 @@ public partial class SonsMonde : Node
             if (s.Etat == Etat.Menace) { b.Crie(Cri.Menace); e.TCri = R(1.6f, 2.8f); }
             else if (s.Etat is Etat.Traque or Etat.Attaque && !guerre && (s.Joueur || s.Bete != null)) { if (s.Etat == Etat.Attaque || _r.NextDouble() < 0.45) b.Crie(Cri.Menace); e.TCri = R(3, 6); }
             // Le sursaut d'un troupeau : une ou deux voix, pas toutes.
-            else if (s.Etat == Etat.Fuit && perdu <= 0.5f && _r.NextDouble() < 0.35) b.Crie(Cri.Reponse, 3f);
+            else if (s.Etat == Etat.Fuit && perdu <= 0.5f && !_lieux.Tait && _r.NextDouble() < 0.35) b.Crie(Cri.Reponse, 3f);
         }
+        // Quand le visiteur passe, plus une gorge ne s'ouvre, sauf pour se battre.
+        if (_lieux.Tait && s.Etat is not (Etat.Menace or Etat.Attaque)) e.TCri = Mathf.Max(e.TCri, R(6, 30));
         if (e.TCri <= 0)
             switch (s.Etat)
             {
@@ -159,7 +189,7 @@ public partial class SonsMonde : Node
             }
         bool frappe = s.C.Walker.Striking; if (frappe && !e.Frappait) b.SElance(); e.Frappait = frappe;
         if (s.Etat == Etat.Mange && s.Bete is { Vivante: false } m) { if (m.Viande < e.Viande && e.TBouche <= 0) { b.Mache("chair"); e.TBouche = 1f; } e.Viande = m.Viande; } else e.Viande = 99;
-        b.Suit(dt, Mathf.Clamp(1.1f - 1.7f * s.Souffle, 0, 1), s.Marine);
+        b.Fige = _lieux.Tait; b.Suit(dt, Mathf.Clamp(1.1f - 1.7f * s.Souffle, 0, 1), s.Marine);
     }
 
     /// <summary>Le bruit du coup dépend de qui frappe : gueule, cornes ou griffes de la bête la plus proche en train d'attaquer.</summary>

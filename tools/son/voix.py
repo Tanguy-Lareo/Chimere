@@ -1,5 +1,5 @@
 """
-Les voix du bestiaire : vingt-trois familles, cinq cris (appel, menace, douleur, mort, réponse), à la taille naturelle
+Les voix du bestiaire : vingt-cinq familles, cinq cris (appel, menace, douleur, mort, réponse), à la taille naturelle
 de l'animal. Le jeu les transpose selon le poids de la bête et les greffe l'une sur l'autre quand elle est mêlée.
 
 Repères acoustiques (ordres de grandeur connus) : lion 40-250 Hz, formants serrés ; loup, hurlement 150-780 Hz presque
@@ -503,15 +503,122 @@ def phoque(b, cri):
     return b(.8, [(0, 210), (.5, 280), (1, 190)], amp=ARC, oq=.8, tilt=1300, ouv=.2, vib=(5, .015))
 
 
+# ---------------------------------------------------------------- ceux que ce monde n'a pas faits
+
+FAUX = np.array([1, 2.13, 3.41, 4.87, 6.52, 8.29, 10.4, 12.6])        # partiels étirés : aucune corde, aucune gorge d'ici ne donne cela
+
+
+def lame(b, d, f, amp=ARC, raye=0., gl=1.):
+    """Deux séries de partiels faux, à un cheveu l'une de l'autre : le son bat, tourne, et ne se pose jamais sur une note."""
+    n = int(d * SR)
+    f = courbe(f, n, .05) * (1 + .006 * lent(b.r, n, 7))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    e = courbe(amp, n)
+    y = np.zeros(n)
+    for i, r in enumerate(FAUX):
+        # Chaque partiel vit sa vie : ils n'entrent pas ensemble, comme si la bête avait plusieurs gorges.
+        g = np.clip(.55 + .6 * lent(b.r, n, 2.2), 0, 1.6) / (i + 1) ** 1.05 * gl ** i
+        # Hauteur qui tremble, chacun pour soi, et du souffle collé au partiel : de la chair, pas un oscillateur.
+        tr = np.cumsum(lent(b.r, n, 38) * .011 + lent(b.r, n, 170) * .012) * 2 * np.pi / SR * f.mean() * r
+        gr = np.clip(1 + .55 * lent(b.r, n, 90 + 25 * i), 0, 3)
+        y += g * gr * (np.sin(ph * r + tr + b.u(0, 6)) + .8 * np.sin(ph * r * (1.0095 + .002 * i) - .7 * tr + b.u(0, 6)))
+        y += 2.2 * g * balaye(blanc(b.r, n), f * r, 22, "bande") * gr
+    if raye:
+        # Membrane qui racle : des impulsions très inégales ouvrent et ferment le son.
+        t = courbe([(0, 23), (.5, 41), (1, 17)], n) * (1 + .22 * lent(b.r, n, 12))
+        y *= 1 - raye + raye * 1.8 * np.clip(np.sin(2 * np.pi * np.cumsum(t) / SR), 0, 1) ** 3
+    # Un long crâne vide autour : deux creux qui ne bougent pas.
+    y = y * .45 + .8 * balaye(y, 870, 2.2, "bande") + .6 * balaye(y, 2350, 3, "bande")
+    return y * e
+
+
+def clics(b, dts, f=1500., creux=1.):
+    """Des plaques qui s'entrechoquent au fond d'un crâne long : sec, puis une résonance creuse, toujours la même."""
+    m, t = [], 0.
+    n = int(.09 * SR)
+    for i, dt in enumerate(dts):
+        h = b.u(.97, 1.03) * (1.18 if i % 3 == 1 else 1)
+        x = modes(b.r, n, [f * h, f * 1.83 * h, f * 3.37 * h, 415, 690], [.0035, .0022, .0014, .012, .008], [1, .7, .45, .55 * creux, .4 * creux]) + .5 * passe(blanc(b.r, n), 2500, 11000, 1) * expo(n, .0007)
+        m.append((t, x, b.u(.55, 1)))
+        t += dt * b.u(.93, 1.07)
+    return suite(*m)
+
+
+def rebours(b, d, bas=700, haut=2900):
+    """Souffle avalé : il enfle et se coupe net, à l'envers d'un souffle de bête."""
+    n = int(d * SR)
+    e = np.linspace(0, 1, n) ** 2.6
+    e[-int(.012 * SR):] *= np.linspace(1, 0, int(.012 * SR))
+    x = blanc(b.r, n)
+    f = courbe([(0, bas), (.7, (bas + haut) / 2.4), (1, haut)], n)
+    return (balaye(x, f, 5, "bande") + .7 * balaye(x, f * 1.62, 7, "bande") + .3 * passe(x, 300, 6000, 1)) * e
+
+
+def coureur(b, cri):
+    # Deux choses à la fois, jamais accordées : un crâne qui claque, une gorge qui sonne faux. Entre les deux, l'air entre au lieu de sortir.
+    if cri == "appel":
+        k = int(b.r.integers(5, 9))
+        c = clics(b, np.linspace(.30, .055, k), 1350)
+        t = len(c) / SR - .05
+        h = b.u(150, 185)
+        d = b.u(1.9, 2.5)
+        return suite((0, c, .55), (t, rebours(b, .45), .45), (t + .47, lame(b, d, [(0, h), (.3, h * 1.06), (.32, h * 1.5), (.7, h * 1.42), (1, h * 1.19)], ((0, 0), (.06, .9), (.3, .7), (.4, 1), (.8, .6), (1, 0)), raye=.25), 1),
+                     (t + .47 + d * .8, clics(b, (.12, .12, .5), 1350), .4))
+    if cri == "menace":
+        n = int(b.r.integers(12, 18))
+        # Un crépitement régulier comme une machine, qui se resserre ; dessous, un grondement faux.
+        return suite((0, clics(b, np.geomspace(.11, .036, n), 1150, 1.3), .8), (.15, lame(b, 1.15, [(0, 61), (.6, 66), (1, 58)], ((0, 0), (.4, .7), (.85, 1), (1, 0)), raye=.8, gl=1.12), .75), (.75, rebours(b, .5, 500, 3800), .5))
+    if cri == "douleur":
+        h = b.u(560, 700)
+        return suite((0, clics(b, (.03,), 1900), .8), (.015, lame(b, .55, [(0, h * .7), (.08, h * 1.35), (.5, h * 1.28), (.52, h * .9), (1, h * .84)], TOMBE, raye=.45, gl=1.1), 1), (.02, passe(blanc(b.r, int(.3 * SR)), 1500, 9000) * expo(int(.3 * SR), .06), .25))
+    if cri == "mort":
+        h = b.u(330, 390)
+        # Les gorges se taisent l'une après l'autre ; restent les plaques, qui claquent encore un moment, toutes seules.
+        return suite((0, lame(b, 2.1, [(0, h), (.15, h * 1.2), (.5, h * .62), (1, h * .21)], MEURT, raye=.5), 1), (1.7, rebours(b, .7, 400, 1500), .35), (2.45, clics(b, (.09, .16, .34, .7, .1), 1050, 1.6), .5))
+    k = int(b.r.integers(2, 5))
+    return suite((0, clics(b, [.09] * k, 1350), .7), (.09 * k + .08, lame(b, .5, [(0, 210), (.5, 236), (1, 224)], ARC), .5))
+
+
+def jet(b, d=.7, force=1.):
+    """Siphon : l'eau chassée d'un coup par un trou étroit, puis qui bave."""
+    n = int(d * SR)
+    f = courbe([(0, 350), (.12, 1900 * force), (.45, 1100), (1, 380)], n)
+    x = (balaye(pente(b.r, n, -.6), f, 1.8, "bande") + .5 * balaye(pente(b.r, n, -.6), f * 2.2, 2, "bande")) * courbe([(0, 0), (.08, 1), (.35, .6), (1, 0)], n) * (1 + .25 * lent(b.r, n, 40))
+    return suite((0, passe(x, None, 2600, 1)), (.05, bulles(b.r, d * .8, 220, 1100, 22), .10))
+
+
+def poulpe(b, cri):
+    # Pas de poumon, pas de gorge : un sac de muscle, un siphon, un bec. On entend de l'eau forcée, de la peau, et de la corne.
+    def bec(k, dt, f=880):
+        n = int(.06 * SR)
+        return pouls(b, k, dt, lambda i: modes(b.r, n, [f, f * 1.9, f * 3.1], [.006, .003, .002], [1, .6, .35], desaccord=.05) + .35 * passe(blanc(b.r, n), 1200, 6000) * expo(n, .002))
+
+    def sac(d, f):
+        """Le manteau se gonfle ou se vide : une peau mouillée qui vibre en s'ouvrant."""
+        n = int(d * SR)
+        g = courbe(f, n) * (1 + .2 * lent(b.r, n, 9))
+        p = np.clip(np.sin(2 * np.pi * np.cumsum(g) / SR), 0, 1) ** 5 * (1 + .6 * lent(b.r, n, 30))
+        return passe((balaye(p, 330 + 90 * lent(b.r, n, 5), 5, "bande") + .8 * balaye(p, 780 + 160 * lent(b.r, n, 6), 6, "bande") + .3 * passe(blanc(b.r, n), 300, 1800, 1) * p) * courbe([(0, 0), (.2, 1), (.7, .6), (1, 0)], n), None, 1500, 1)
+    if cri == "appel":
+        return suite((0, sac(.9, [(0, 24), (.6, 48), (1, 30)]), .8), (.75, jet(b, .8), .9), (1.5, sac(.6, [(0, 34), (1, 17)]), .5))
+    if cri == "menace":
+        return suite((0, sac(.7, [(0, 30), (1, 74)]), .8), (.5, jet(b, .5, 1.5), 1), (.85, bec(3, .11), .8))
+    if cri == "douleur":
+        return suite((0, jet(b, .45, 1.9), 1), (.02, sac(.4, [(0, 130), (1, 46)]), .9), (.25, bec(1, .1, 1100), .5))
+    if cri == "mort":
+        return suite((0, jet(b, .7, 1.4), .8), (.3, sac(2.0, [(0, 70), (.4, 32), (1, 7)]), 1), (.8, bulles(b.r, 1.8, 140, 600, 13), .3))
+    return suite((0, sac(.45, [(0, 28), (1, 40)]), .8), (.35, bec(2, .16), .45))
+
+
 # Famille : (façon, longueur du conduit vocal en cm, réglages communs)
 FAMILLES = dict(
     lion=(lion, 40, {}), ours=(ours, 36, {}), loup=(loup, 23, {}), cerf=(cerf, 52, {}), bison=(bison, 58, {}), bouquetin=(bouquetin, 24, {}), poney=(poney, 46, {}),
     dromadaire=(dromadaire, 54, {}), sanglier=(sanglier, 34, {}), rhinoceros=(rhinoceros, 66, {}), gorille=(gorille, 25, {}), chimpanze=(chimpanze, 18, {}),
     crocodile=(crocodile, 48, {}), varan=(varan, 24, {}), dragon=(dragon, 74, {}), aigle=(aigle, 10, {}), corbeau=(corbeau, 13, {}), vautour=(vautour, 16, {}),
-    effraie=(effraie, 10, {}), roussette=(roussette, 7, {}), orque=(orque, 20, {}), abysse=(abysse, 70, {}), phoque=(phoque, 30, {}),
+    effraie=(effraie, 10, {}), roussette=(roussette, 7, {}), orque=(orque, 20, {}), abysse=(abysse, 70, {}), phoque=(phoque, 30, {}), coureur=(coureur, 30, {}), poulpe=(poulpe, 30, {}),
 )
-GRAVES = {"lion", "ours", "bison", "rhinoceros", "gorille", "crocodile", "abysse", "dragon", "dromadaire", "phoque", "sanglier"}      # rien d'utile au-dessus de 11 kHz
-LARGE_BANDE = {"aigle", "effraie", "roussette", "orque", "corbeau", "vautour", "varan"}
+GRAVES = {"lion", "ours", "bison", "rhinoceros", "gorille", "crocodile", "abysse", "dragon", "dromadaire", "phoque", "sanglier", "loup", "cerf", "chimpanze", "bouquetin", "corbeau"}      # rien d'utile au-dessus de 11 kHz
+LARGE_BANDE = {"aigle", "effraie", "roussette", "orque", "vautour", "varan", "coureur"}
 
 
 def cri(famille, genre, i):
@@ -520,7 +627,7 @@ def cri(famille, genre, i):
     x = f(b, genre)
     # Dehors, un cri laisse toujours une trace : plus longue pour ce qui porte loin.
     x = espace(x, b.r, *((.55, .16) if genre in ("appel", "mort") else (.22, .10)))
-    return bords(taille_queue(niveau(x, NIVEAU[genre])), .003, .04)
+    return bords(taille_queue(niveau(x, NIVEAU[genre], -3 if famille == "poulpe" else -1.5)), .003, .04)
 
 
 def tout(seulement=None):

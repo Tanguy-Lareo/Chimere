@@ -21,7 +21,7 @@ Prouver qu'assembler une chimère crédible puis la jouer est amusant. Le POC es
 | Question | Décision POC | Raison |
 | --- | --- | --- |
 | Prédateur ? | Non. | Combat et IA ennemie sont hors périmètre. La tension vient des jauges, du relief et de l'ambiance. À rouvrir après recette. |
-| Plage d'échelle | 70 à 140 % par défaut, réglable par fiche. | Point de départ de la pré-spec ; chaque fiche peut resserrer. |
+| Plage d'échelle | Très large, par type de pièce (tableau `SCALE` de `tools/gen_fiches.py`) : tête 40 à 300 %, pattes et corps 50 à 200 %, queue et dos 40 à 250 %, détails 30 à 350 %. | Demande du 28 décembre 2026 : gonfler ou réduire chaque pièce à la molette, jusqu'au délire, pourvu que la marche suive. |
 | Modèles 3D | Générés par scripts Blender (`tools/blender/`), low poly facetté. | Pas d'accès Meshy/Tripo depuis l'agent ; les scripts sont reproductibles et respectent les gabarits. Un `.glb` externe peut remplacer n'importe quelle pièce sans toucher au code. |
 
 ## 2. Technique

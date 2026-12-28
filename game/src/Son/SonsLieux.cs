@@ -41,8 +41,8 @@ public partial class SonsLieux : Node
     AudioStreamPlayer3D _lave; readonly Dictionary<Geyser, (AudioStreamPlayer3D gronde, AudioStreamPlayer3D jet)> _geysers = new();
 
     /// <summary>Tous les noms employés ici (essais).</summary>
-    public static IEnumerable<string> Nappes => Pays.Values.SelectMany(p => p.nappes.Select(n => n.Item1)).Concat(new[] { "altitude", "vol", "sous_eau", "lave", "geyser_gronde", "geyser_jet" }).Distinct();
-    public static IEnumerable<string> Isoles => Pays.Values.SelectMany(p => p.isoles).Concat(Noyes).Concat(new[] { "tonnerre_pres", "tonnerre_loin" }).Distinct();
+    public static IEnumerable<string> Nappes => Pays.Values.SelectMany(p => p.nappes.Select(n => n.Item1)).Concat(new[] { "altitude", "vol", "sous_eau", "lave", "geyser_gronde", "geyser_jet", "moisson", "faisceau" }).Distinct();
+    public static IEnumerable<string> Isoles => Pays.Values.SelectMany(p => p.isoles).Concat(Noyes).Concat(new[] { "tonnerre_pres", "tonnerre_loin", "faisceau_ouvre", "faisceau_ferme" }).Distinct();
     /// <summary>Nappes entendues depuis le début (essais).</summary>
     public IEnumerable<string> Entendues => _nappes.Keys.Concat(_lieux);
     readonly HashSet<string> _lieux = new();
@@ -78,13 +78,13 @@ public partial class SonsLieux : Node
         if (j.EnVol) { vol.But = Mathf.Clamp(0.15f + (v - 4f) / 13f, 0.1f, 1.15f) * (j.Pique ? 1.35f : 1f); vol.Ton = Mathf.Lerp(vol.Ton, Mathf.Clamp(0.72f + v * 0.030f, 0.7f, 1.45f), 1 - Mathf.Exp(-3f * dt)); vol.N.PitchScale = vol.Ton; }
         // Dessous, il ne reste du monde d'en haut qu'une rumeur.
         if (dessous) { foreach (var n in _nappes.Values) n.But *= 0.35f; Nap("sous_eau").But = 1f; }
-        bool pause = GetTree().Paused;
+        bool pause = GetTree().Paused; if (!pause) Visite(dt);
         foreach (var n in _nappes.Values)
         {
             float but = n.But * (pause ? 0.35f : 1f), vite = n.Nom is "vol" or "sous_eau" || dessous ? 2.2f : 0.28f; n.Force = Mathf.MoveToward(n.Force, but, dt * vite * Mathf.Max(0.35f, Mathf.Abs(but - n.Force) * 2f));
             if (n.Force > 0.004f && !n.N.Playing && n.N.Stream != null) n.N.Play(R(0, 0.9f) * (float)n.N.Stream.GetLength()); else if (n.Force <= 0.002f && n.N.Playing) n.N.Stop();
             // Loi de puissance : deux nappes à moitié ne creusent pas le niveau.
-            if (n.N.Playing) n.N.VolumeDb = Mathf.LinearToDb(Mathf.Max(1e-4f, Mathf.Pow(n.Force, 0.75f)));
+            if (n.N.Playing) n.N.VolumeDb = Mathf.LinearToDb(Mathf.Max(1e-4f, Mathf.Pow(n.Force * Reste(n.Nom), 0.75f)));
         }
         if (pause) return;
         Isole(dt, p, mer, dessous); Tonnerres(dt); if (_m.Globe is { } g) Foyers(dt, g, p);
@@ -97,8 +97,35 @@ public partial class SonsLieux : Node
         return Mathf.Clamp(s / 5f, 0, 1);
     }
 
+    // ---------- Le Moissonneur ----------
+
+    // Ce qu'il laisse d'air et de vie ; temps depuis son départ.
+    float _air = 1, _vie = 1, _depuis = 999, _infra; bool _ouvert; AudioStreamPlayer _sourd; AudioStreamPlayer3D _pilier;
+    /// <summary>Il est là, ou vient de partir : rien ne crie, rien ne joue.</summary>
+    public bool Tait => _vie < 0.5f; public float Air => _air; public float Vie => _vie;
+
+    /// <summary>Son arrivée ne s'entend pas : c'est le reste qui s'arrête. Après lui, le vent revient d'abord, puis, bien plus tard, le vivant.</summary>
+    void Visite(float dt)
+    {
+        if (_m.Visiteurs is not { } w) return; bool la = w.Ou != Visiteurs.Phase.Loin; float ombre = _m.Ambiance.Ombre;
+        _depuis = la && w.Ou != Visiteurs.Phase.Repart ? 0 : _depuis + dt;
+        _vie = la || _depuis < 16f ? Mathf.Min(_vie, Mathf.MoveToward(_vie, 1 - Mathf.Min(1, ombre * 1.6f), dt / 1.2f)) : Mathf.MoveToward(_vie, 1, dt / 34f);
+        _air = 1 - ombre < _air ? Mathf.MoveToward(_air, 1 - ombre, dt / 2.5f) : Mathf.MoveToward(_air, 1 - ombre, dt / 15f);
+        // Presque rien, sous l'ouïe, quand tout le reste s'est tu. Il s'arrête d'un coup avec elle.
+        _infra = Mathf.MoveToward(_infra, la && w.Ou != Visiteurs.Phase.Repart ? ombre * ombre : 0, dt / (w.Ou == Visiteurs.Phase.Repart ? 1.6f : 5f));
+        if (_infra > 0.01f) { if (_sourd == null) AddChild(_sourd = new AudioStreamPlayer { Stream = Sons.Boucle("ambiance/moisson"), Bus = Sons.Ambiance, ProcessMode = ProcessModeEnum.Pausable }); _sourd.VolumeDb = Mathf.LinearToDb(_infra); if (!_sourd.Playing) { _lieux.Add("moisson"); _sourd.Play(R(0, 30)); } }
+        else if (_sourd?.Playing == true) _sourd.Stop();
+        bool ouvre = w.Ouvert > 0.02f && w.Ou == Visiteurs.Phase.Leve;
+        if (ouvre != _ouvert) { _ouvert = ouvre; Sons.Moi?.Joue(ouvre ? "loin/faisceau_ouvre" : "loin/faisceau_ferme", w.Pied + Vector3.Up * 16f, 0f, 1f, 34f, 6, null, 0.02f); }
+        if (w.Ouvert > 0.01f || _pilier?.Playing == true) { _pilier ??= Lieu("faisceau", 9f); _pilier.GlobalPosition = w.Pied + Vector3.Up * 1.5f; Dose(_pilier, w.Ouvert, 0f); }
+    }
+
+    /// <summary>Part d'une nappe qui reste quand il est là : les insectes se taisent tout à fait, l'eau et la terre continuent de loin.</summary>
+    float Reste(string nom) => nom.StartsWith("insectes") ? _vie * _vie : nom.StartsWith("vent") || nom == "altitude" ? Mathf.Max(0.015f, _air) : nom is "vol" or "sous_eau" ? 1 : Mathf.Lerp(0.18f, 1f, _air);
+
     void Isole(float dt, Vector3 p, float mer, bool dessous)
     {
+        if (_vie < 0.8f && _tIsole < 4f) _tIsole = 4f + R(0, 6);
         if ((_tIsole -= dt) > 0) return; int z = 0; for (int i = 1; i < Biomes.Nb; i++) if (_w[i] > _w[z]) z = i; var q = Pays[mer > 0.6f ? Zone.Mer : (Zone)z]; var l = dessous ? Noyes : q.isoles;
         // Le silence entre deux bruits compte plus que les bruits : attente très inégale.
         _tIsole = (dessous ? 22f : q.attente) * (0.35f + (float)-Math.Log(1 - 0.93 * _r.NextDouble()) * 0.75f);

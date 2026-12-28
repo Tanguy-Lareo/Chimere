@@ -185,6 +185,8 @@ public class Peinture
     public bool Vide => Couches.Count == 0;
     public int Touches => Couches.Sum(c => c.Traits.Sum(t => t.P.Count));
 
+    public Peinture Avec(IEnumerable<Couche> l) { Couches.AddRange(l); return this; }
+
     /// <summary>Copie de la pile ; les couches, jamais modifiées, sont partagées.</summary>
     public Peinture Clone() { var p = new Peinture(); p.Couches.AddRange(Couches); return p; }
 

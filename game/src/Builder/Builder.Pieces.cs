@@ -34,12 +34,12 @@ public partial class Builder
         cases.AddThemeConstantOverride("h_separation", 4); cases.AddThemeConstantOverride("v_separation", 4);
         Button Case(string nom, Action clic)
         {
-            var b = Ui.Bouton_(nom, 12); Serre(b, 5, 4); b.ToggleMode = true; b.Alignment = HorizontalAlignment.Left; b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            b.AddThemeConstantOverride("h_separation", 4); b.Icon = _dotEmpty; b.Pressed += clic; cases.AddChild(b); return b;
+            var b = Ui.Bouton_(nom, 12); Serre(b, 3, 4); b.ToggleMode = true; b.Alignment = HorizontalAlignment.Left; b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            b.AddThemeConstantOverride("h_separation", 2); b.Icon = _dotEmpty; b.Pressed += clic; cases.AddChild(b); return b;
         }
         _beteEntiere = Case(L == null ? "Bête entière" : "Origine", () => SelectSlot(null)); _beteEntiere.Icon = null; _beteEntiere.Alignment = HorizontalAlignment.Center;
         if (!ChoixBete) _beteEntiere.Text = "Tout";
-        foreach (var slot in new[] { Slots.Corps, Slots.Cou, Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Oreilles, Corne, Slots.Accessoires, Slots.Avant, Slots.PiedAvant, Slots.Dos, Slots.Arriere, Slots.PiedArriere, Slots.Queue })
+        foreach (var slot in new[] { Slots.Corps, Slots.Cou, Slots.Tete, Slots.Bouche, Slots.Yeux, Slots.Oreilles, Corne, Slots.Accessoires, Slots.Avant, Slots.PiedAvant, Slots.Dos, Slots.Arriere, Slots.PiedArriere, Slots.Queue, Slots.Milieu, Slots.PiedMilieu })
         {
             string s = slot;
             if (s == Corne) { _cornes = Case("Cornes", ChoisitCornes); continue; }
@@ -103,7 +103,7 @@ public partial class Builder
         if (Slots.Base(Selected) == Slots.Oreilles && (_sorte == null || Blueprint.Def(Selected) != null)) _sorte = Blueprint.Def(Selected)?.Category == Corne ? Corne : Oreille;
     }
 
-    string NomSlot(string slot) => Slots.Base(slot) == Slots.Oreilles ? _sorte == Corne ? "Cornes" : "Oreilles" : slot == Slots.Dos ? "Dos et ailes" : Slots.Label(slot);
+    string NomSlot(string slot) => Slots.Base(slot) == Slots.Oreilles ? _sorte == Corne ? "Cornes" : "Oreilles" : slot == Slots.Dos ? "Dos et ailes" : Slots.IsLeg(slot) || Slots.IsFoot(slot) ? ShortLabel(slot) : Slots.Label(slot);
 
     // ------------------------------------------------------------------ rafraîchir
     void RefreshLeft()
@@ -116,6 +116,7 @@ public partial class Builder
             var def = Blueprint.Def(slot); bool required = Array.IndexOf(Slots.Required, slot) >= 0, sansPied = SansExtremite(slot);
             b.Icon = def != null && !sansPied ? _dotFull : required ? _dotMissing : _dotEmpty; b.Disabled = sansPied;
             b.SetPressedNoSignal(slot == Selected);
+            if (slot is Slots.Milieu or Slots.PiedMilieu) b.Visible = PartRegistry.OuvreMilieu(Blueprint.Def(Slots.Corps));   // ni oiseaux, ni nageurs
             b.TooltipText = sansPied ? "Une nageoire n'a ni pied ni main" : Slots.Label(slot) + " : " + (def != null ? $"{def.DisplayName} ({Pct(Blueprint.ScaleOf(slot))})" : required ? "manquant (obligatoire)" : "libre");
         }
         Compte(_cornes, "Cornes", Blueprint.DetailKeys(Slots.Oreilles).Count(k => Blueprint.Def(k)?.Category == Corne), Slots.Base(Selected) == Slots.Oreilles && _sorte == Corne);
@@ -218,7 +219,7 @@ public partial class Builder
         var groupes = liste.GroupBy(d => Slots.Natural(d.Type)).OrderBy(g => g.Key == slot ? 0 : 1).ToList();
         foreach (var g in groupes)
         {
-            if (groupes.Count > 1) _piecesBox.AddChild(Ui.Intertitre(g.Key == slot ? Slots.Label(g.Key) : slot == Slots.Cou ? "Têtes, sans cou" : Slots.Label(g.Key)));
+            if (groupes.Count > 1) _piecesBox.AddChild(Ui.Intertitre(g.Key != slot && slot == Slots.Cou ? "Têtes, sans cou" : NomSlot(g.Key)));
             var grille = Grille(); foreach (var d in Tri(g)) grille.AddChild(MakeTile(d, d.Id == actuelle));
         }
     }

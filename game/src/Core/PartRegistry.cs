@@ -27,6 +27,13 @@ public static class PartRegistry
 
     public static IEnumerable<PartDef> ForSlot(string slot) => All.Where(d => d.Accepts(slot));
 
+    /// <summary>
+    /// Corps qui peut recevoir une paire de pattes de plus au milieu : l'animal d'où il vient marche sur des jambes et porte aussi des
+    /// membres avant. Ni les oiseaux et les chauves-souris (des ailes, pas de membres avant), ni les nageurs, ni les bras souples.
+    /// </summary>
+    public static bool OuvreMilieu(PartDef corps) => corps != null && All.Any(d => d.Animal == corps.Animal && d.Type == PartType.MembreArriere && d.Category == "jambe")
+        && All.Any(d => d.Animal == corps.Animal && d.Type == PartType.MembreAvant && d.Category is "jambe" or "bras");
+
     public static void EnsureLoaded() { if (!_loaded) Reload(); }
 
     public static void Reload()

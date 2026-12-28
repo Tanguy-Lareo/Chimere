@@ -11,9 +11,10 @@ from multiprocessing import Pool
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from noyau import *
-import ambiances, bruitages, voix
+import ambiances, bruitages, cellule, interface, musique, voix
 
-MODULES = dict(voix=voix, corps=bruitages, ambiance=ambiances)
+DOSSIERS = dict(corps=("pas/", "corps/"), ambiance=("ambiance/", "loin/"), interface=("interface/",), musique=("musique/",), cellule=("cellule/", "ambiance/cellule", "ambiance/geante"))
+MODULES = dict(voix=voix, corps=bruitages, ambiance=ambiances, interface=interface, musique=musique, cellule=cellule)
 LOTS = [("voix", fam) for fam in voix.FAMILLES] + [(g, None) for g in MODULES if g != "voix"]
 
 
@@ -76,7 +77,7 @@ if __name__ == "__main__":
     choix = [a for a in sys.argv[1:] if not a.startswith("--")]
     if "--mesure" not in sys.argv:
         t = time.time()
-        lots = [(g, f, choix) for g, f in LOTS if not choix or any(f and c.startswith("voix/") and f.startswith(c[5:].split("_")[0]) or not f and not c.startswith("voix") for c in choix)]
+        lots = [(g, f, choix) for g, f in LOTS if not choix or any(f and c.startswith("voix/") and f.startswith(c[5:].split("_")[0]) or not f and c.startswith(DOSSIERS[g]) for c in choix)]
         with Pool(int(os.environ.get("COEURS", 2))) as p:
             p.map(lot, lots, 1)
         print(f"{time.time() - t:.0f} s")

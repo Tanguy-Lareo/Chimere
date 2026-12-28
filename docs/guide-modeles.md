@@ -108,6 +108,15 @@ Singes (chimpanzé, gorille) :
 - Une crête ou une bosse propre à l'animal va dans le corps : une pièce `dos` n'est pas montée sur l'animal pur.
 - Les dents dépassent quand la gueule s'ouvre, pas quand elle est fermée.
 
+### Paire du milieu (six pattes)
+
+- Rien à modeler ni à écrire : toute patte ou pied qui va à l'avant ou à l'arrière se clipse aussi au milieu (`milieu`, `pied_milieu`).
+  L'emplacement s'ouvre sur les corps dont l'animal a des membres avant et des jambes arrière ; ni oiseaux, ni nageurs.
+- L'ancre se calcule à mi-chemin, sous la peau du flanc. Un corps dessiné pour six pattes peut poser la sienne : `Anchor_milieu_L`.
+- La patte prend la longueur que demandent les deux autres paires, et sa cuisse s'affine si elle empiète sur ses voisines. Il faut quand
+  même de la place : sur un tronc court et de grosses cuisses (crocodile), les trois se touchent.
+- Essai : `--creature=loup+milieu:ours` (banc, film, mélanges), ou un septième champ à `mix-…`.
+
 ### Marins (requin, orque, tortue)
 
 - `fuseau` : tête, cou et corps taillés dans les mêmes courbes (dessus, dessous, largeur) ; ils se raccordent sans marche.
@@ -152,8 +161,16 @@ Singes (chimpanzé, gorille) :
   elles dépassent en dents de scie, aile pliée. Queue en toit (`tombe`) et inclinée d'environ 30° : de profil, un éventail plat blanchit et se relève en vol.
 - Matière « Plume » (`oiseau.plume`) : comme le poil, sans le liseré clair qui blanchissait les plumes vues par la tranche. Sur un cou, elle désigne la
   collerette : `Collerette.cs` la remonte et l'élargit sur un corps étranger. Au repos, l'aile emplumée avance de `Ailes.Avance` ; ne pas compenser dans le modèle.
+- En vol, `Ailes.Tend` met la main dans l'axe du bras : un poignet modelé plié s'ouvre donc largement. `charniere=(nombre, angle)` cache sous les
+  secondaires des plumes de la main qui ferment la fente ; 3 à 5 suffisent, de trop elles font une bosse en haut de l'aile pliée. `barre` peut être une fonction du rang.
+- Échasses (serpentaire) : jambe / corps > 0,5, elles traînent tendues sous la queue en vol. Talon peu en retrait de la hanche (8 cm pour 0,73 m), sinon le corps avance sur ses pieds.
 - Rémiges barrées : `barre=(devant, dos)` dans les couleurs de `aile` et dans `eventail`. Détail plus fin que les facettes (larme de l'effraie) : un `boudin`
   aplati posé 3 mm au-dessus de la peau ; une `limite` de couleur étroite se coupe en îlots.
+- Barres d'un plumage (ventre du faucon) : `barres` dans `faucon.py`, tirets de quatre triangles à bouts pointus, posés 3 mm au-dessus d'une peau lisse, en rangs décalés. Semées comme des mèches, elles deviennent des taches de léopard.
+- Oiseau dessiné en vol : le modeler posé, et mettre `vol=(phase, tangage, roulis)` dans `planche_modele.py` ; les vues « trois » et « tete » sont prises en vol, battement figé.
+- En vol, chaque point d'une plume de corps, de cou ou de tête suit la peau qu'il couvre (`LivingSkin`, `_plumage`), le tronc s'allonge (`Elan`) et la queue s'étale à plat (`QueueEnVol`) : rien à prévoir dans le modèle.
+- Mèches au sommet d'une bosse : les plaquer (`leve` proche de 0) et les raccourcir, sinon elles semblent flotter. Pas de racine de patte cachée sous le tronc : la patte qui recule la découvre.
+- Ailes étrangères : le jeu les agrandit selon la longueur du tronc porteur (`CreatureAssembler.MatchWings`) ; ne pas grossir le modèle pour cela.
 - Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
 
 ### Marins (raie, hippocampe)
@@ -169,6 +186,17 @@ Singes (chimpanzé, gorille) :
   Nervures : `toit`, deux pans posés sur l'arête, quatre triangles.
 - Dans l'eau, la queue d'un marin garde la forme modelée ; elle ne se relève qu'échouée.
 
+### Corps qui ondule (murène, futur serpent)
+
+- Queue souple : pièce `queue` avec un seul maillage `Seg1` et une file de nœuds vides emboîtés, `Seg2`, `Seg3`… jusqu'à la pointe (`Seg6` au moins), modelée droite.
+  Le jeu y passe les os, sans soudure ni marche ; l'animal s'ajoute à `QUEUES_SOUPLES` dans `verify_glb.py`. `ProceduralWalker.Ondule.cs` fait le reste :
+  trace de la tête, onde (fixe dans le monde à terre, fuyante dans l'eau), corps lové au repos, détente à l'attaque. Rien n'y est propre à la murène :
+  un serpent n'a qu'à ne pas avoir de `avant`. Sur une bête à pattes, la queue descend au sol et suit.
+- Racine de queue et bout de cou s'accordent seuls à la pièce voisine, même gonflée (`Raccorde`, `Effile`).
+- Tronc, cou et queue : mêmes courbes `haut`, `bas`, `large`, en `cuirasse_` (alpha 0,8 ou 0,7), pour que rien ne marque leur limite.
+- `murene.mouchetures` : taches rognées au bord des facettes, à 1,2 mm de la peau ; plus haut, elles flottent près des soudures.
+- Planche : clé `gueule` (degrés) pour ouvrir la mâchoire comme sur l'artwork. `flotte` prend le corps lové.
+
 ### Bras souples (poulpe)
 
 - Un faisceau de bras est une pièce `avant` ou `arriere`, catégorie « tentacule » dans `NAMES`, animal ajouté à `TENTACULES` dans `verify_glb.py`. Aucun pied à
@@ -178,6 +206,9 @@ Singes (chimpanzé, gorille) :
 - Ventouses en `pose()` : elles suivent la peau du bras sans être soudées.
 - L'assembleur ajoute des pattes imaginaires (`Charpente`) qui portent le corps dans la marche commune ; `LivingSkin.Enfile` passe les os ;
   `ProceduralWalker.Tentacules.cs` fait le mouvement. Le banc juge les pattes imaginaires, pas les bras : regarder les films.
+- Sous une épaule haute, l'assembleur allonge les bras (`Etire`, jusqu'à 2,4 fois) pour que près de la moitié s'étale au sol. Modeler chaque ventouse en
+  volume séparé du bras : elle s'espace sans s'étirer.
+- Tête dont la bouche pend dessous (`Pendant`) : sur un cou étranger, `Coiffe` replie la bouche vers l'avant et relève l'arrière du crâne.
 - Une bête posée sur ses seuls bras et qui a des branchies est « aquatique ». Sans branchies, elle marche à terre.
 - Planche : `flotte` montre la pose modelée ; sans lui, les bras sont étalés au sol.
 

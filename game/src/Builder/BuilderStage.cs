@@ -14,7 +14,7 @@ public partial class BuilderStage : Node3D
     static readonly Color Brume = new(0.205f, 0.22f, 0.245f);
 
     // Caméra orbitale
-    float _yaw = Mathf.DegToRad(142f), _pitch = Mathf.DegToRad(13f);
+    float _yaw = Mathf.DegToRad(62f), _pitch = Mathf.DegToRad(13f);
     float _zoom = 1f;                       // facteur utilisateur sur la distance de cadrage
     float _fitDist = 5f, _dist = 5f;
     Vector3 _target = new(0, 0.8f, 0), _targetGoal = new(0, 0.8f, 0);

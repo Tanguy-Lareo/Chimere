@@ -29,14 +29,25 @@ public partial class Peintures : Node3D
         for (int e = 0; e < 5; e++) GD.Print($"[mesure] {noms[e],-24} sans robe {tot[0, e] / n,6:0.0} ms (pire {pire[0, e]:0})   avec {tot[1, e] / n,6:0.0} ms (pire {pire[1, e]:0})");
     }
 
+    /// <summary>« --mesure-betes » : ce que coûte l'assemblage de chaque bête sur le fil du jeu, sans union, première puis seconde fois.</summary>
+    static void MesureBetes()
+    {
+        foreach (var a in PartRegistry.Animals)
+        {
+            string l = ""; for (int k = 0; k < 2; k++) { var m = System.Diagnostics.Stopwatch.StartNew(); var bp = CreatureBlueprint.Pure(a); double t0 = m.Elapsed.TotalMilliseconds; var c = CreatureAssembler.Build(bp, false, differe: true); double t1 = m.Elapsed.TotalMilliseconds; c.Living.Trie(); c.Living.Soude(); double t2 = m.Elapsed.TotalMilliseconds; CreatureAssembler.Acheve(c, false); l += $"  fiche {t0:0} pièces {t1 - t0:0} (fond {t2 - t1:0}) peau {m.Elapsed.TotalMilliseconds - t2:0}"; c.Free(); }
+            GD.Print($"[mesure] {a,-12}{l}");
+        }
+    }
+
     public override async void _Ready()
     {
         string V(string k, string d) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--" + k + "="))?[(k.Length + 3)..] ?? d;
-        string sortie = V("out", "user://peintures"); PartRegistry.EnsureLoaded(); DirAccess.MakeDirRecursiveAbsolute(sortie);
+        string sortie = V("out", "user://peintures"); PartRegistry.EnsureLoaded(); if (OS.GetCmdlineUserArgs().Contains("--mesure-betes")) { MesureBetes(); GetTree().Quit(); return; }
+        DirAccess.MakeDirRecursiveAbsolute(sortie);
         // Le décor de l'atelier : on juge les teintes sous la lumière où elles sont choisies.
         var scene = new BuilderUi.BuilderStage(); AddChild(scene); scene.SetProcess(false); float angle = V("angle", "125").ToFloat(); scene.FreeArea = new Rect2(Vector2.Zero, GetViewport().GetVisibleRect().Size);
         async System.Threading.Tasks.Task Images(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
-        CreatureBlueprint Peinte(string x) { var bp = Exemples.Get(x.Split('@')[0]); if (x.Contains('@')) bp.Peinture.Couches.AddRange(RobesPretes.Get(x.Split('@')[1])); return bp; }
+        CreatureBlueprint Peinte(string x) { var bp = Exemples.Get(x.Split('@')[0]); if (x.Contains('@')) bp.Peinture.Couches.AddRange(RobesPretes.Get(x.Split('@')[1].TrimEnd('!')).Select(k => x.EndsWith('!') ? k.Avec(z => z.Effet = Effet.Luisant) : k)); return bp; }
         var liste = V("liste", "cerf@Tigre").Split(',').Select(x => (nom: x, plan: Peinte(x))).ToList();
         if (V("planete", "") is { Length: > 0 } graine)
         {

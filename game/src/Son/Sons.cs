@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Chimere.Son;
@@ -28,6 +29,7 @@ public partial class Sons : Node
 
     class Lecteur { public AudioStreamPlayer3D N; public Node3D Suit; public Vector3 Ecart; public int Poids; public ulong Depuis; public string Nom; }
 
+    public Musique Partition { get; private set; }
     /// <summary>Nombre de sons lancés, et de sons écartés faute de place (essais).</summary>
     public int Joues { get; private set; } public int Refuses { get; private set; }
     /// <summary>Derniers sons lancés, du plus ancien au plus récent (essais).</summary>
@@ -59,6 +61,7 @@ public partial class Sons : Node
             var n = new AudioStreamPlayer3D { ProcessMode = ProcessModeEnum.Pausable, Bus = Betes, AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance, PanningStrength = 0.8f, MaxDb = 3f };
             AddChild(n); _l3.Add(new Lecteur { N = n });
         }
+        AddChild(new SonsInterface()); AddChild(Partition = new Musique());
         for (int i = 0; i < Places2D; i++) { var n = new AudioStreamPlayer(); AddChild(n); _l2.Add((n, 0)); }
     }
 
@@ -148,6 +151,9 @@ public partial class Sons : Node
 
     void Note(string nom) { Joues++; Compte[nom] = Compte.GetValueOrDefault(nom) + 1; Journal.Enqueue(nom); if (Journal.Count > 400) Journal.Dequeue(); }
 
+    /// <summary>Sons du monde en train de jouer.</summary>
+    public int Actifs { get { int k = 0; foreach (var l in _l3) if (l.N.Playing) k++; return k; } }
+
     /// <summary>Tait les sons du monde (changement de scène).</summary>
     public void Silence() { foreach (var l in _l3) { l.N.Stop(); l.Suit = null; } Immerge(0); }
 
@@ -166,7 +172,17 @@ public partial class Sons : Node
 
     public override void _ExitTree()
     {
+        if (DisplayServer.GetName() == "headless" && Joues + Partition.Fragments.Count > 0) GD.Print("[son] interface : " + string.Join(", ", Compte.Where(x => x.Key.StartsWith("interface/")).Select(x => $"{x.Key[10..]} {x.Value}")) + " ; musique : " + string.Join(", ", Partition.Fragments.Select(x => $"{x.n} à {x.t:0} s").Take(40)));
+       
         foreach (var l in _l3) { l.N.Stop(); l.N.Stream = null; } foreach (var (n, _) in _l2) { n.Stop(); n.Stream = null; }
         _variantes.Clear(); Greffe.Vide(); Moi = null;
+        // Tout lecteur encore ouvert, où qu'il soit : sinon il ne s'arrête qu'à sa destruction, trop tard pour que le mélange le rende.
+        foreach (var n in GetTree().Root.FindChildren("*", "AudioStreamPlayer", true, false)) { ((AudioStreamPlayer)n).Stop(); ((AudioStreamPlayer)n).Stream = null; }
+        foreach (var n in GetTree().Root.FindChildren("*", "AudioStreamPlayer3D", true, false)) { ((AudioStreamPlayer3D)n).Stop(); ((AudioStreamPlayer3D)n).Stream = null; }
+        // Le moteur ne lâche un son arrêté qu'aux mélanges suivants, sur son propre fil : on en attend huit, une seconde au plus.
+        double avant = AudioServer.GetTimeSinceLastMix(); ulong t0 = Time.GetTicksMsec();
+        for (int k = 0; k < 8 && Time.GetTicksMsec() - t0 < 1000;) { OS.DelayMsec(2); double ici = AudioServer.GetTimeSinceLastMix(); if (ici < avant) k++; avant = ici; }
+        // Les sons décodés vivent côté C# : on les rend avant que le moteur ne compte ce qui reste.
+        GC.Collect(); GC.WaitForPendingFinalizers();
     }
 }

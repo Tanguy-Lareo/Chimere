@@ -21,11 +21,13 @@ public class Voix
         ["rhinoceros"] = "rhinoceros", ["gorille"] = "gorille", ["chimpanze"] = "chimpanze", ["crocodile"] = "crocodile", ["varan"] = "varan", ["dragon"] = "dragon",
         ["aigle"] = "aigle", ["faucon"] = "aigle", ["corbeau"] = "corbeau", ["toucan"] = "corbeau", ["ara"] = "corbeau", ["perroquet"] = "corbeau", ["albatros"] = "aigle", ["pelican"] = "vautour", ["flamant"] = "corbeau",
         ["serpentaire"] = "vautour", ["casoar"] = "crocodile", ["vautour"] = "vautour", ["effraie"] = "effraie", ["chouette"] = "effraie", ["roussette"] = "roussette",
-        ["orque"] = "orque", ["narval"] = "orque", ["phoque"] = "phoque", ["tortue"] = "phoque", ["requin"] = "abysse", ["requin_marteau"] = "abysse", ["raie"] = "abysse", ["poulpe"] = "abysse", ["murene"] = "abysse",
+        ["orque"] = "orque", ["narval"] = "orque", ["phoque"] = "phoque", ["tortue"] = "phoque", ["requin"] = "abysse", ["requin_marteau"] = "abysse", ["raie"] = "abysse", ["poulpe"] = "poulpe", ["coureur"] = "coureur", ["murene"] = "abysse",
         ["hippocampe"] = "abysse", ["homard"] = "abysse", ["rascasse"] = "abysse",
     };
 
     public readonly string Tete, Gorge; public readonly float Ton, Poids;
+    /// <summary>Longueur de l'instrument (tête, cou, coffre) par rapport à celle du modèle, et ce que la taille de la tête ajoute à la force (dB).</summary>
+    public readonly float Taille, Force;
     public bool Melee => Tete != Gorge;
     readonly Random _r; ulong _libre; int _derniere = -1;
 
@@ -35,7 +37,17 @@ public class Voix
         string t = Animal(b, Slots.Tete) ?? Animal(b, Slots.Bouche) ?? Animal(b, Slots.Corps) ?? "loup", c = Animal(b, Slots.Corps) ?? t, g = Animal(b, Slots.Cou) ?? c;
         Tete = Famille(t); if (Famille(g) == Tete) g = c; Gorge = Famille(g);
         // Plus lourde que l'animal dont vient la gorge : plus grave ; plus légère : plus aiguë. Chaque bête a sa propre voix, à quelques centièmes près.
-        float natif = Natif(Gorge == Tete ? t : g); Ton = Mathf.Clamp(Mathf.Pow(natif / Poids, 0.27f), 0.62f, 1.6f) * (0.95f + 0.10f * (float)_r.NextDouble());
+        float natif = Natif(Gorge == Tete ? t : g), mele = Mathf.Clamp(Mathf.Pow(natif / PoidsNu(b, st), 0.27f), 0.62f, 1.6f);
+        // Les tailles réglées par le joueur comptent à part : c'est l'instrument qui s'allonge, tête d'abord. Une patte gonflée n'y change rien.
+        float kt = b.ScaleOf(Slots.Tete), kc = b.ScaleOf(Slots.Corps), kg = b.Def(Slots.Cou) != null ? b.ScaleOf(Slots.Cou) : kc; Taille = Mathf.Pow(kt, 0.50f) * Mathf.Pow(kc, 0.35f) * Mathf.Pow(kg, 0.15f);
+        Force = Mathf.Clamp(Mathf.LinearToDb(Mathf.Pow(kt, 0.65f)), -5f, 4f); Ton = Mathf.Clamp(mele * Mathf.Pow(Taille, -0.75f), 0.42f, 2.2f) * (0.95f + 0.10f * (float)_r.NextDouble());
+    }
+
+    /// <summary>Poids qu'aurait la bête si chaque pièce gardait la taille de son modèle.</summary>
+    static float PoidsNu(CreatureBlueprint b, CreatureStats st)
+    {
+        if (b.Parts.Values.All(e => Mathf.IsEqualApprox(e.Scale, 1f))) return Mathf.Max(1f, st.Weight);
+        var nu = b.Clone(); foreach (var e in nu.Parts.Values) e.Scale = 1f; return Mathf.Max(1f, CreatureStats.Compute(nu).Weight);
     }
 
     static string Animal(CreatureBlueprint b, string slot) => b.Def(slot)?.Animal is { Length: > 0 } a ? a : null;
@@ -78,8 +90,8 @@ public class Voix
         if (son == null) { var v = s.Variantes($"voix/{Tete}_{Mot(c)}"); if (v.Length == 0) return false; son = v[Tire(v.Length)]; }
         float ton = Ton * (0.97f + 0.06f * (float)_r.NextDouble()); _libre = ici + (ulong)(son.GetLength() / ton * 850);
         // Une grande voix porte plus loin.
-        float portee = Mathf.Clamp(5f + 1.9f * Mathf.Pow(Poids, 0.33f), 6f, 22f) * (c is Cri.Appel or Cri.Mort ? 1.4f : c == Cri.Reponse ? 0.8f : 1f);
-        s.Lance(son, $"voix/{Tete}{(Melee ? "+" + Gorge : "")}_{Mot(c)}", ou, db + Mathf.Clamp(Mathf.Log(Poids / 120f) * 1.3f, -5f, 3f), ton, portee, c == Cri.Mort ? 6 : c == Cri.Reponse ? 4 : 5, suit);
+        float portee = Mathf.Clamp(5f + 1.9f * Mathf.Pow(Poids, 0.33f), 6f, 22f) * Mathf.DbToLinear(Force * 0.5f) * (c is Cri.Appel or Cri.Mort ? 1.4f : c == Cri.Reponse ? 0.8f : 1f);
+        s.Lance(son, $"voix/{Tete}{(Melee ? "+" + Gorge : "")}_{Mot(c)}", ou, db + Force + Mathf.Clamp(Mathf.Log(Poids / 120f) * 1.3f, -5f, 3f), ton, portee, c == Cri.Mort ? 6 : c == Cri.Reponse ? 4 : 5, suit);
         return true;
     }
     int Tire(int n) { int i = _r.Next(n); if (i == _derniere && n > 1) i = (i + 1) % n; return _derniere = i; }
