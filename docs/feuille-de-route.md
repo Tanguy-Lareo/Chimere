@@ -20,6 +20,12 @@ Le jeu s'inspire d'un genre. Nom, univers, modèles, interface et textes restent
 
 L'ordre peut changer pour des raisons pratiques ; plusieurs chantiers avancent en parallèle.
 
+## Biomes spéciaux
+
+Aller plus loin que les neuf biomes de base : volcans actifs et coulées de lave, champs de soufre et geysers,
+forêt de cristal, terres foudroyées, et d'autres surprises. De la variété et de vrais effets sur la survie,
+pas de simples changements de couleur.
+
 ## Phases
 
 | Phase | Contenu | État |

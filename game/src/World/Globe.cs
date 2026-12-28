@@ -56,7 +56,7 @@ public partial class Globe : Terrain
         _toutes = new Parcelle[6 * p.NP * p.NP];
         for (int f = 0; f < 6; f++) for (int a = 0; a < p.NP; a++) for (int b = 0; b < p.NP; b++) _toutes[p.Cle(f, a, b)] = new Parcelle { F = f, A = a, B = b, Dir = p.Centre(f, a, b) };
         _lieux = p.Lieux.Select(_ => new LieuPose()).ToArray();
-        Oriente(p.Depart, DirectionDepart());
+        Oriente(Arrivee, DirectionDepart());
         PoseEau(); PoseLunes();
         RenderingServer.GlobalShaderParameterSet("rayon_planete", _r);
     }
@@ -112,10 +112,13 @@ public partial class Globe : Terrain
         Charge(tout);
     }
 
+    /// <summary>Point d'arrivée : celui choisi sur le globe, sinon le départ conseillé.</summary>
+    public Vector3 Arrivee => P.Param.Arrivee ?? P.Depart;
+
     /// <summary>Vers où regarder : le lieu mystérieux le plus proche.</summary>
     Vector3 DirectionDepart(Vector3? de = null)
     {
-        var d = de ?? P.Depart;
+        var d = de ?? Arrivee;
         return P.Lieux.Count == 0 ? Planete.Base(d).Z : P.Lieux.OrderBy(l => Mathf.Abs(l.Dir.DistanceTo(d) * _r - 150f)).First().Dir;
     }
 
@@ -348,7 +351,7 @@ public partial class Globe : Terrain
 
     void PoseCorps(Parcelle p, Facettes f)
     {
-        p.Corps = new StaticBody3D { Name = "Sol", CollisionLayer = 1, CollisionMask = 0 };
+        p.Corps = new StaticBody3D { Name = "Sol", CollisionLayer = 1, CollisionMask = 0 }; p.Corps.AddToGroup("sol");
         p.Corps.SetMeta("sol", true);
         p.Corps.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = f.V.Take(Planete.C * Planete.C * 6).ToArray() } });
         AddChild(p.Corps);

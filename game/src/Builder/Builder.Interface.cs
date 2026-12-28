@@ -38,7 +38,7 @@ public partial class Builder
     readonly List<Button> _swatches = new();
     readonly Dictionary<string, Button> _skinButtons = new();
     LineEdit _nameEdit;
-    Button _exploreButton, _walkButton, _loadButton;
+    Button _exploreButton, _walkButton, _ileButton, _loadButton;
     PopupMenu _loadMenu;
     List<string> _loadPaths = new();
 
@@ -657,15 +657,19 @@ public partial class Builder
         _walkButton = Ui.Bouton_("Tester la marche", 14);
         _walkButton.CustomMinimumSize = new Vector2(0, 42);
         _walkButton.Pressed += TestWalk;
+        _ileButton = Ui.Bouton_("Île d’essai", 14);
+        _ileButton.CustomMinimumSize = new Vector2(0, 42);
+        _ileButton.Pressed += Explore;
         var on = Ui.Plat(Ui.TurquoiseSombre, Ui.Turquoise, 3, 8);
         var onHover = Ui.Plat(Ui.TurquoiseSombre.Lightened(0.08f), Ui.TurquoiseVif, 3, 8);
         _exploreButton.AddThemeStyleboxOverride("normal", on);
         _exploreButton.AddThemeStyleboxOverride("hover", onHover);
         _exploreButton.AddThemeColorOverride("font_color", Ui.TurquoiseVif);
-        _exploreButton.Pressed += Explore;
+        _exploreButton.TooltipText = "Choisir ou créer une planète";
+        _exploreButton.Pressed += ChoisitMonde;
         var goRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         goRow.AddThemeConstantOverride("separation", 8);
-        goRow.AddChild(_walkButton); goRow.AddChild(_exploreButton);
+        goRow.AddChild(_walkButton); goRow.AddChild(_ileButton); goRow.AddChild(_exploreButton);
         go.AddChild(goRow);
         row.AddChild(go);
 
@@ -738,7 +742,7 @@ public partial class Builder
 
         var missing = Blueprint.Missing();
         bool ok = missing.Count == 0;
-        _exploreButton.Disabled = !ok; _walkButton.Disabled = !ok;
+        _exploreButton.Disabled = !ok; _walkButton.Disabled = !ok; _ileButton.Disabled = !ok;
         _walkButton.TooltipText = ok ? "Piste d'essai : plat, course, bosses, pentes, marches, virage, avec un bilan chiffré" : "";
         _exploreReason.Text = ok ? "" : "Manque : " + string.Join(", ", missing.Select(m => ShortLabel(m).ToLowerInvariant()));
         _exploreButton.TooltipText = ok ? "Partir sur l'île avec cette créature" : _exploreReason.Text;

@@ -16,6 +16,8 @@ public partial class Survie : Node
     public float FaimMax = 100f, SoifMax = 100f, EnduranceMax = 100f;
     /// <summary>Touche d'action maintenue.</summary>
     public bool Agit;
+    /// <summary>Essais automatiques : ni faim, ni soif, ni fatigue.</summary>
+    public bool Insensible;
     public bool Mort { get; private set; }
     public string Invite { get; private set; } = "";
     public string CauseMort { get; private set; } = "";
@@ -106,6 +108,7 @@ public partial class Survie : Node
             else _repousse[i] = (r, t - dt);
         }
         if (Mort) return;
+        if (Insensible) { Faim = FaimMax; Soif = SoifMax; Endurance = EnduranceMax; }
 
         var p = _j.GlobalPosition;
         var zone = _m.Sol.ZoneAt(p.X, p.Z);

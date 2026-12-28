@@ -12,6 +12,8 @@ public class ParamPlanete
     public int Graine = 20261;
     /// <summary>Rayon au niveau de la mer (m).</summary>
     public float Rayon = 1000f;
+    /// <summary>Point d'arrivée choisi sur le globe ; nul : le départ conseillé. Ne change pas le monde.</summary>
+    public Vector3? Arrivee;
     /// <summary>Réglages de 0 à 1 ; 0,5 = tempéré.</summary>
     public float Eau = 0.45f, Temperature = 0.5f, Humidite = 0.5f, Relief = 0.5f, Etrangete = 0.15f;
 
@@ -29,7 +31,7 @@ public class ParamPlanete
     public string Nom => Noms.Planete(Graine);
     public ParamPlanete Copie() => (ParamPlanete)MemberwiseClone();
     /// <summary>Clé de sauvegarde : les découvertes appartiennent à une planète précise.</summary>
-    public string Cle => FormattableString.Invariant($"{Graine}_{Rayon:0}_{Eau:0.00}_{Temperature:0.00}_{Humidite:0.00}_{Relief:0.00}").Replace('.', '-');
+    public string Cle => FormattableString.Invariant($"{Graine}_{Rayon:0}_{Eau:0.00}_{Temperature:0.00}_{Humidite:0.00}_{Relief:0.00}_{Etrangete:0.00}").Replace('.', '-');
 }
 
 /// <summary>Noms propres inventés, stables pour une graine.</summary>
@@ -103,7 +105,8 @@ public class Planete
         (Vector3.Down, Vector3.Right, Vector3.Back), (Vector3.Back, Vector3.Right, Vector3.Up), (Vector3.Forward, Vector3.Up, Vector3.Right),
     };
 
-    public Planete(ParamPlanete param, float pas = Pas)
+    /// <param name="complet">Faux : sans les lieux, pour un aperçu rapide.</param>
+    public Planete(ParamPlanete param, float pas = Pas, bool complet = true)
     {
         Param = param; Rayon = param.Rayon; _g = param.Graine;
         NP = Mathf.Max(2, Mathf.RoundToInt(Rayon * Mathf.Pi / 2 / pas / C)); N = NP * C;
@@ -112,7 +115,7 @@ public class Planete
         // Teintes étrangères : au plus la moitié du cercle pour la flore, un quart pour le ciel.
         _teinteFlore = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.5f; _teinteCiel = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.28f;
         for (int i = 0; i < Biomes.Nb; i++) Climats[i] = TeinteClimat(Biomes.Tous[i].Climat);
-        Continents(); PlaceRegions(r); Relie(); ChoisitDepart(); PlaceLieux(r);
+        Continents(); PlaceRegions(r); Relie(); ChoisitDepart(); if (complet) PlaceLieux();
     }
 
     // ---------- Couleurs de la planète ----------
@@ -258,7 +261,8 @@ public class Planete
     /// <summary>Altitude du lac gelé au cœur d'une région de cimes, parfaitement plat.</summary>
     public const float AltitudeLac = 15f;
 
-    float Hauteur(Vector3 d)
+    /// <summary>Altitude continue, avant maillage.</summary>
+    public float Hauteur(Vector3 d)
     {
         float h = Brute(d);
         // Le terrain s'aplanit autour des lieux : ils s'y posent sans flotter ni s'enfouir.
@@ -320,7 +324,7 @@ public class Planete
     // ---------- Lieux ----------
 
     /// <summary>Un lieu par région au moins, deux dans les grandes ; jamais trop près l'un de l'autre ni du départ.</summary>
-    void PlaceLieux(Random r)
+    void PlaceLieux()
     {
         var rng = new Random(_g * 7 + 3); var compte = new int[Enum.GetValues<GenreMystere>().Length];
         for (int k = 0; k < Regions.Count * 2; k++)

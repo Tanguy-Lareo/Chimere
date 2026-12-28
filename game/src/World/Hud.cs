@@ -6,7 +6,7 @@ namespace Chimere.World;
 /// <summary>Interface du monde : vignette, nom de zone, rappel des commandes, invite, pause, écran de mort.</summary>
 public partial class Hud : CanvasLayer
 {
-    public event Action Reprendre, RetourBuilder, Quitter, Reapparaitre;
+    public event Action Reprendre, RetourBuilder, Quitter, Reapparaitre, AutreMonde;
 
     static readonly Color Ivoire = new(0.96f, 0.94f, 0.88f);
 
@@ -14,6 +14,7 @@ public partial class Hud : CanvasLayer
     /// <summary>Assombrissement des bords : net au marais, à peine sensible sous un ciel clair.</summary>
     public void Vignette(float force) => _vignette.SetShaderParameter("force", force);
 
+    Label _sousZone, _nomLieu, _recit, _rangLieu, _compteur; ColorRect _filet; VBoxContainer _panneau; float _tLieu = 99; string _monde; Button _btnMonde;
     Label _zone, _aide, _invite, _titre, _soustitre;
     ColorRect _voile, _noir;
     VBoxContainer _menu;
@@ -63,6 +64,20 @@ public partial class Hud : CanvasLayer
         _zone.OffsetTop = 84; _zone.Modulate = Colors.Transparent;
         _racine.AddChild(_zone);
 
+        _sousZone = Texte(18, 3, new Color(0.88f, 0.86f, 0.80f)); _sousZone.HorizontalAlignment = HorizontalAlignment.Center; _sousZone.SetAnchorsPreset(Control.LayoutPreset.TopWide);
+        _sousZone.OffsetTop = 132; _sousZone.Modulate = Colors.Transparent; _racine.AddChild(_sousZone);
+        _compteur = Texte(17, 1, new Color(0.94f, 0.93f, 0.88f, 0.9f)); _compteur.HorizontalAlignment = HorizontalAlignment.Right; _compteur.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+        _compteur.OffsetLeft = -330; _compteur.OffsetRight = -34; _compteur.OffsetTop = 28; _racine.AddChild(_compteur);
+
+        // Découverte : bandeau bas, nom du lieu et quelques mots.
+        _panneau = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End, Modulate = Colors.Transparent }; _panneau.AddThemeConstantOverride("separation", 6);
+        _panneau.SetAnchorsPreset(Control.LayoutPreset.BottomWide); _panneau.OffsetTop = -330; _panneau.OffsetBottom = -96; _racine.AddChild(_panneau);
+        _rangLieu = Texte(15, 5, new Color(0.62f, 0.90f, 0.86f)); _nomLieu = Texte(36, 4, Ivoire); _recit = Texte(20, 0, new Color(0.90f, 0.88f, 0.82f));
+        _filet = new ColorRect { Color = new Color(0.62f, 0.90f, 0.86f, 0.7f), CustomMinimumSize = new Vector2(120, 1), SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _recit.AutowrapMode = TextServer.AutowrapMode.WordSmart; _recit.CustomMinimumSize = new Vector2(720, 0); _recit.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+        foreach (var l in new[] { _rangLieu, _nomLieu, _recit }) l.HorizontalAlignment = HorizontalAlignment.Center;
+        _panneau.AddChild(_rangLieu); _panneau.AddChild(_nomLieu); _panneau.AddChild(_filet); _panneau.AddChild(_recit);
+
         _invite = Texte(20, 1, Ivoire);
         _invite.HorizontalAlignment = HorizontalAlignment.Center;
         _invite.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
@@ -97,6 +112,7 @@ public partial class Hud : CanvasLayer
         _menu.AddChild(new Control { CustomMinimumSize = new Vector2(0, 22) });
         _btnPrincipal = Bouton("Reprendre", () => { if (_mort) Reapparaitre?.Invoke(); else Reprendre?.Invoke(); });
         Bouton("Retour au builder", () => RetourBuilder?.Invoke());
+        _btnMonde = Bouton("Autre planète", () => AutreMonde?.Invoke()); _btnMonde.Visible = false;
         Bouton("Quitter", () => Quitter?.Invoke());
 
         _noir = new ColorRect { Color = new Color(0.01f, 0.012f, 0.015f), MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -120,7 +136,16 @@ public partial class Hud : CanvasLayer
         return b;
     }
 
-    public void AnnonceZone(string nom) { _zone.Text = nom.ToUpperInvariant(); _tZone = 0; }
+    public void AnnonceZone(string nom, string sous = "") { _zone.Text = nom.ToUpperInvariant(); _sousZone.Text = sous; _tZone = 0; }
+    public void Compteur(string texte) => _compteur.Text = texte;
+    public void Decouverte(string nom, string recit, string rang) { _rangLieu.Text = $"DÉCOUVERTE  {rang}"; _nomLieu.Text = nom; _recit.Text = recit; _tLieu = 0; }
+    public bool DecouverteVisible => _tLieu < 9f;
+    /// <summary>Nom de la planète, ou rien sur l'île de test.</summary>
+    public void Monde(string nom)
+    {
+        _monde = nom; _btnMonde.Visible = nom != null;
+        if (nom != null) _aide.Text = _aide.Text.Replace("Molette  distance", "M  carte");
+    }
     public void Invite(string texte) { if (_invite.Text != texte) _invite.Text = texte; }
     public void LeveNoir() => _tNoir = 0.999f;
     public void NoirImmediat(bool noir) { _tNoir = noir ? 1f : 0f; _noir.Color = _noir.Color with { A = _tNoir }; }
@@ -128,7 +153,7 @@ public partial class Hud : CanvasLayer
     public void MontrePause(bool oui)
     {
         _mort = false;
-        _titre.Text = "PAUSE"; _soustitre.Text = "L’île attend."; _btnPrincipal.Text = "Reprendre";
+        _titre.Text = "PAUSE"; _soustitre.Text = _monde == null ? "L’île attend." : $"{_monde} attend."; _btnPrincipal.Text = "Reprendre";
         _voile.Visible = oui;
         if (oui) _btnPrincipal.GrabFocus();
     }
@@ -150,7 +175,8 @@ public partial class Hud : CanvasLayer
         float dt = (float)delta;
         _tZone += dt; _tAide += dt;
         float a = Mathf.Min(Bruit.Lisse(0f, 1.2f, _tZone), Bruit.Lisse(5f, 3.2f, _tZone));
-        _zone.Modulate = new Color(1, 1, 1, a);
+        _zone.Modulate = _sousZone.Modulate = new Color(1, 1, 1, a);
+        _tLieu += dt; float d = Mathf.Min(Bruit.Lisse(0f, 0.8f, _tLieu), Bruit.Lisse(9f, 7.4f, _tLieu)); _panneau.Modulate = new Color(1, 1, 1, d); _invite.Modulate = new Color(1, 1, 1, 1 - d);
         _aide.Modulate = new Color(1, 1, 1, AideVisible ? Mathf.Lerp(0.32f, 1f, Bruit.Lisse(16f, 11f, _tAide)) : 0f);
         if (_tNoir < 1f && _tNoir > 0f) { _tNoir = Mathf.Max(0, _tNoir - dt * 0.8f); _noir.Color = _noir.Color with { A = _tNoir }; }
         _noir.Visible = _tNoir > 0;

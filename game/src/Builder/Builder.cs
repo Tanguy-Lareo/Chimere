@@ -231,12 +231,21 @@ public partial class Builder : Node3D
         GetTree().ChangeSceneToFile("res://scenes/Banc.tscn");
     }
 
+    /// <summary>Choix du monde : le générateur de planètes.</summary>
+    public void ChoisitMonde()
+    {
+        if (!Blueprint.IsPlayable) return;
+        Session.Current = Blueprint.Clone();
+        GetTree().ChangeSceneToFile("res://scenes/Generateur.tscn");
+    }
+
+    /// <summary>L'île de test, petite et toujours la même.</summary>
     public void Explore()
     {
         if (!Blueprint.IsPlayable) return;
         const string world = "res://scenes/World.tscn";
         if (!ResourceLoader.Exists(world)) { Toast("Le monde n'est pas encore disponible.", true); return; }
-        Session.Current = Blueprint.Clone();
+        Session.Current = Blueprint.Clone(); Session.Planete = null;
         GetTree().ChangeSceneToFile(world);
     }
 

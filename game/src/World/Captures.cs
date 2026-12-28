@@ -144,6 +144,16 @@ public class Captures
                 await Sur("lieu-" + l.Genre.ToString().ToLowerInvariant() + suf, d, 0f, 0.05f, 7f, Mathf.Pi, l.Dir);
             }
         }
+        if (Voulue("decouverte"))
+        {
+            var l = p.Lieux.OrderBy(l => l.Dir.DistanceTo(p.Depart)).First(); var b = World.Planete.Base(l.Dir);
+            await Sur("decouverte", (l.Dir + b.Z * (l.Emprise * 0.9f + 3f) / p.Rayon).Normalized(), 0f, 0.05f, 7f, Mathf.Pi, l.Dir, 40);
+        }
+        if (Voulue("carte"))
+        {
+            for (int i = 0; i < p.Regions.Count; i += 2) _m.Exploration.Carnet.Regions.Add(i); for (int i = 0; i < p.Lieux.Count; i += 5) _m.Exploration.Carnet.Lieux.Add(i);
+            _m.OuvreCarte(true); while (_m.Exploration.Carte.Globe.P == null) await Images(1); await Images(4); Enregistre("carte"); _m.OuvreCarte(false);
+        }
         if (Voulue("marche"))
         {
             g.Rejoint(Endroit(p, Zone.Prairie)); _m.Joueur.Place(Vector3.Zero, Mathf.Pi); _m.Cam.Cadre(_m.Joueur, g); _m.Cam.Suit = true; _m.Cam.Lacet = -0.8f; _m.Cam.Tangage = 0.1f;

@@ -53,6 +53,7 @@ public partial class Joueur : CharacterBody3D
 
     public Vector3 PositionAffichee => _visuel?.GlobalPosition ?? GlobalPosition;
     public float Cap => _cap;
+    public Vector3 Avant => new(Mathf.Sin(_cap), 0, Mathf.Cos(_cap));
 
     public void Prepare(CreatureBlueprint bp, Terrain ile)
     {

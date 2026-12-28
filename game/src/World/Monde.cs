@@ -23,6 +23,7 @@ public partial class Monde : Node3D
     public Hud Hud;
     public Faune Faune;
     public Survie Survie;
+    public Exploration Exploration;
 
     string _dossierCaptures, _animal = "poney";
     bool _auto, _pret, _pause, _essai, _survie = true;
@@ -55,7 +56,7 @@ public partial class Monde : Node3D
         Hud.LeveNoir();
         _pret = true;
         if (_dossierCaptures != null) { _ = new Captures(this, _dossierCaptures).Lance(); return; }
-        if (_essai) { _ = new Essais(this).Lance(); return; }
+        if (_essai) { _ = Globe != null ? new EssaisPlanete(this).Lance() : new Essais(this).Lance(); return; }
         if (!_auto) Input.MouseMode = Input.MouseModeEnum.Captured;
     }
 
@@ -89,7 +90,10 @@ public partial class Monde : Node3D
             Survie.Prepare(this);
         }
 
+        if (Globe != null) { Exploration = new Exploration { Name = "Exploration" }; AddChild(Exploration); Exploration.Prepare(this); }
+        Hud.Monde(Globe?.P.Param.Nom);
         Hud.Reprendre += () => Pause(false);
+        Hud.AutreMonde += () => { GetTree().Paused = false; GetTree().ChangeSceneToFile("res://scenes/Generateur.tscn"); };
         Hud.Quitter += () => GetTree().Quit();
         Hud.RetourBuilder += VersBuilder;
         GD.Print($"[monde] {(Globe == null ? "île" : "planète " + Globe.P.Param.Nom)} {t1 - t0} ms, créature et faune {Time.GetTicksMsec() - t1} ms, {Sol.Ressources.Count} ressources fixes");
@@ -151,7 +155,7 @@ public partial class Monde : Node3D
     /// <summary>Retour au point de départ, face au bosquet et à la trouée.</summary>
     public void AuDepart()
     {
-        Globe?.Rejoint(Globe.P.Depart);
+        Globe?.Rejoint(Globe.Arrivee);
         Joueur.Place(Sol.PointDepart, Sol.CapDepart);
         Cam.Cadre(Joueur, Sol);
         Ambiance.Suit(Sol, Joueur.GlobalPosition, 0, true);
@@ -167,11 +171,19 @@ public partial class Monde : Node3D
         Input.MouseMode = oui ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
     }
 
+    /// <summary>La carte arrête le temps, comme la pause.</summary>
+    public void OuvreCarte(bool oui)
+    {
+        GetTree().Paused = oui; Hud.Visible = !oui; Exploration.Carte.Montre(oui);
+        if (_dossierCaptures == null && !_essai) Input.MouseMode = oui ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+    }
+
     public override void _Input(InputEvent e)
     {
         if (!_pret || _dossierCaptures != null || _essai) return;
         if (e is InputEventKey { Pressed: true, Echo: false } k)
         {
+            if (Exploration != null && !_pause && Survie?.Mort != true && (k.PhysicalKeycode == Key.M || k.PhysicalKeycode == Key.Escape && Exploration.Carte.Ouverte)) { OuvreCarte(!Exploration.Carte.Ouverte); GetViewport().SetInputAsHandled(); return; }
             if (k.PhysicalKeycode == Key.Escape && !_pause && Survie?.Mort != true) { Pause(true); GetViewport().SetInputAsHandled(); }
             else if (k.PhysicalKeycode == Key.Space) Joueur.SautDemande = true;
             else if (k.PhysicalKeycode == Key.F && !_pause) Attaque();
@@ -189,7 +201,7 @@ public partial class Monde : Node3D
     public override void _Notification(int quoi)
     {
         // Perte de focus : on libère la souris via la pause.
-        if (quoi == NotificationApplicationFocusOut && _pret && !_pause && !_auto && !_essai && Survie?.Mort != true && _dossierCaptures == null) Pause(true);
+        if (quoi == NotificationApplicationFocusOut && _pret && !_pause && Exploration?.Carte.Ouverte != true && !_auto && !_essai && Survie?.Mort != true && _dossierCaptures == null) Pause(true);
     }
 
     public override void _Process(double delta)
@@ -219,6 +231,7 @@ public partial class Monde : Node3D
         Hud.Vignette(0.16f + 0.42f * Bruit.Lisse(0.6f, 1f, Ambiance.Lourdeur));
         _tLarge -= dt;
 
+        if (Exploration != null) { Exploration.Suit(dt); return; }
         // Zone courante, avec un délai pour ne pas clignoter sur les frontières.
         var pj = Joueur.GlobalPosition;
         var z = Sol.ZoneAt(pj.X, pj.Z);
