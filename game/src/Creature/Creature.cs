@@ -115,7 +115,7 @@ public partial class Creature : Node3D
         {
             float v = 2.2f + Stats[StatKeys.Vitesse] * 0.75f;
             v *= Mathf.Clamp(0.7f + 0.3f * LegLength / 1.0f, 0.7f, 1.25f);
-            return v * Stats.LoadFactor;
+            return v * Stats.LoadFactor * (Affalee ? 0.5f : 1f);
         }
     }
 
@@ -126,7 +126,9 @@ public partial class Creature : Node3D
     /// <summary>Sans appui au sol : à terre elle échoue.</summary>
     public bool Aquatique => Legs.Count == 0 && Fins.Count > 0;
     public bool Branchies => Stats.Has("branchies");
-    public float JumpHeight => 0.35f + Stats[StatKeys.Saut] * 0.18f;
+    /// <summary>Portée par des nageoires à un bout du corps : elle se hisse au lieu de marcher.</summary>
+    public bool Affalee => Walker?.Affalee == true;
+    public float JumpHeight => (0.35f + Stats[StatKeys.Saut] * 0.18f) * (Affalee ? 0.5f : 1f);
 
     /// <summary>Maillages des pièces, sans la peau continue qui les réunit.</summary>
     public IEnumerable<MeshInstance3D> Meshes() =>

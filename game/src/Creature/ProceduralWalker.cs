@@ -98,7 +98,7 @@ public partial class ProceduralWalker : Node
         // Une seule paire d'appui : les pieds se placent sous le centre de masse, autant que la longueur des
         // pattes le permet (les genoux plient un peu), et la créature est centrée sur eux pour pivoter autour.
         _bodyZ = 0f; _slant = 0f;
-        if (_feet.Count > 0 && (_feet.All(f => f.Leg.Front) || _feet.All(f => !f.Leg.Front)))
+        if (!_affale && _feet.Count > 0 && (_feet.All(f => f.Leg.Front) || _feet.All(f => !f.Leg.Front)))
         {
             float drop = _feet.Min(f => Mathf.Min(f.Leg.RestDrop, f.Leg.Length * 0.985f)), feet = _feet.Average(f => f.HomeLocal.Z);
             float shift = Mathf.Clamp(CreatureAssembler.CentreOfMass(c) - feet, -0.5f * drop, 0.5f * drop);
@@ -137,7 +137,7 @@ public partial class ProceduralWalker : Node
         Vector3 Hip(LegRig l) => PartValidator.RelativeTransform(l.Root, c.BodyPivot) * l.Upper.Position;
         var front = c.Legs.Where(l => l.Front).ToList();
         var hind = c.Legs.Where(l => !l.Front).ToList();
-        float pitch = 0f, height;
+        float pitch = 0f, height; _affale = false;
         if (front.Count > 0 && hind.Count > 0)
         {
             var s = Hip(front[0]); var h = Hip(hind[0]);
@@ -158,6 +158,7 @@ public partial class ProceduralWalker : Node
             float hh = dh - (h.Y * Mathf.Cos(pitch) - h.Z * Mathf.Sin(pitch));
             height = Mathf.Min(hf, hh);   // les pattes trop longues plient
         }
+        else if (Affale(out pitch, out height)) { }   // nageoires en appui à l'autre bout
         else if (c.Legs.Count > 0)
         {
             var l = c.Legs[0];
@@ -414,7 +415,7 @@ public partial class ProceduralWalker : Node
         float targetY = RestHeight, pitch = PosturePitch, roll = 0f, ras = 0f;
         bool leaned = false;
         // Geste : l'avant-train plonge, le tronc avance sur ses appuis.
-        bool pair = _feet.Count > 0 && (_feet.All(f => f.Leg.Front) || _feet.All(f => !f.Leg.Front));
+        bool pair = !_affale && _feet.Count > 0 && (_feet.All(f => f.Leg.Front) || _feet.All(f => !f.Leg.Front));
         float bowed = Bowing * (pair ? 0.55f : 0.26f), dip = Bowing * 0.20f * _legLen;
         if (!Swimming && !Airborne && _feet.Count > 0)
         {
@@ -452,6 +453,7 @@ public partial class ProceduralWalker : Node
                     : _feet.Sum(f => (f.Leg.Left ? 1f : -1f) * Ground(xf * f.HomeLocal, oy).Y);
                 roll = Mathf.Clamp(Mathf.Atan(side / w), -0.35f, 0.35f) * 0.8f;
             }
+            pitch += PenteAffalee(xf, all);
             _pitchS.X = _pitch; _pitch = _pitchS.Step(pitch, _feet.Count > 2 ? 10f : 8f, dt); leaned = true;
             // Ventre au ras du sol : il se soulève par-dessus marches et bosses au lieu de les traverser.
             if (_belly.Count > 0)
@@ -463,7 +465,7 @@ public partial class ProceduralWalker : Node
                 {
                     var p = lean * b + tilt;
                     // Un peu en avant : le corps commence à monter avant d'être sur la marche.
-                    ras = Mathf.Max(ras, Ground(xf * new Vector3(0, 0, p.Z + 0.18f * speed), oy).Y - oy + 0.04f - (targetY + p.Y));
+                    ras = Mathf.Max(ras, Ground(xf * new Vector3(0, 0, p.Z + (_affale ? 0.05f : 0.18f) * speed), oy).Y - oy + 0.04f - (targetY + p.Y));
                     ras = Mathf.Max(ras, Ground(xf * new Vector3(0, 0, p.Z), oy).Y - oy + 0.04f - (targetY + p.Y));
                 }
                 ras = Mathf.Min(ras, 0.35f);

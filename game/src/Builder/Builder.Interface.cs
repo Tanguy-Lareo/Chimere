@@ -260,7 +260,7 @@ public partial class Builder
         var missing = Blueprint.Missing();
         if (missing.Count == 0)
         {
-            _missing.Text = c.Aquatique ? "Créature viable, mais seulement dans l'eau." : "Créature viable. Elle peut explorer.";
+            _missing.Text = c.Aquatique ? "Créature viable, mais seulement dans l'eau." : c.Affalee ? "Créature viable. À terre, elle se hisse sur ses nageoires : deux fois plus lente." : "Créature viable. Elle peut explorer.";
             _missing.AddThemeColorOverride("font_color", Ui.Vert);
         }
         else
