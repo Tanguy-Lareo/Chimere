@@ -270,6 +270,16 @@ public static class CreatureAssembler
             foreach (var m in SeamFuser.OwnMeshes(piece)) m.SetMeta("repos", PartValidator.RelativeTransform(m, piece));
     }
 
+    static readonly Dictionary<string, Vector3> _front = new();
+    /// <summary>Où planter une corne sur une tête : en dedans et un peu en avant de ses oreilles, qu'elle garde.</summary>
+    public static Vector3 SiegeCorne(PartDef tete)
+    {
+        if (_front.TryGetValue(tete.Id, out var v)) return v;
+        var n = tete.Model.Instantiate<Node3D>(); var o = OwnAnchors(n).FirstOrDefault(a => a.Name == "Anchor_oreilles_L");
+        v = o != null ? PartValidator.RelativeTransform(o, n).Origin : new Vector3(0.08f, 0.12f, 0.05f); n.Free();
+        return _front[tete.Id] = new Vector3(v.X * 0.68f, v.Y + 0.04f, v.Z + 0.05f);
+    }
+
     static void AttachChildren(Creature c, CreatureBlueprint bp, Node3D parent)
     {
         // Les ancres directes de cette pièce (pas celles de pièces filles déjà posées).

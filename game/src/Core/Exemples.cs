@@ -85,6 +85,10 @@ public static class Exemples
                 Turn(Slots.Avant, 0, 20, 22); Turn(Slots.Arriere, 15, 15, 18);
                 b.Parts[Slots.Yeux] = new PartEntry { Id = "crocodile_yeux", Scale = 2f, Host = Slots.Corps, Pos = new Vector3(0.2f, 0.1f, 0.6f) };
                 break;
+            case "poney_cornu":   // oreilles et cornes, comme en portent les espèces sauvages
+            case "ours_cornu":
+                b = CreatureBlueprint.Pure(nom.Split('_')[0]); var front = Chimere.Creatures.CreatureAssembler.SiegeCorne(b.Def(Slots.Tete)); Pose(nom[0] == 'p' ? "corne_belier" : "corne_taureau", Slots.Tete, front.X, front.Y, front.Z, 1.2f);
+                break;
             case "cornu":   // plusieurs paires de cornes, une corne au milieu, deux paires d'oreilles
                 b = CreatureBlueprint.Pure("poney");
                 foreach (var s in new[] { Slots.Tete, Slots.Bouche, Slots.Yeux }) Put(s, "crocodile_" + s);
