@@ -511,3 +511,8 @@ Demande : parmi les lieux à voir, « inventer des formations naturelles comme l
   par-dessus la surface proche partout où aucun fond ne le cachait. Il est maintenant écarté tant que la caméra est hors de l'eau.
 
 ![](captures/78-pelican-eau.jpg)
+
+Recette de vingt planètes : les sentiers brûlants venaient de lieux mystérieux qui aplanissaient une coulée de lave en laissant la lave
+suspendue ; la marge dépend maintenant de la taille du lieu. Les « marches » sous la mer étaient de vrais tombants, continus. Reste la
+planète 13, où la vallée des spores ne couvre que 0,4 % du globe. Pose d'une merveille : 35 ms au pire sur le fil du jeu.
+

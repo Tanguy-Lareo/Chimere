@@ -356,7 +356,7 @@ public partial class Planete
 
     /// <summary>Un lieu par région au moins, deux dans les grandes ; jamais trop près l'un de l'autre ni du départ.</summary>
     /// <summary>Rayon au sol de chaque genre de lieu, au plus large de ses variantes : construire le modèle serait bien plus long.</summary>
-    static readonly float[] Emprises = { 25, 32, 17, 14, 13, 16, 19, 20, 23, 14, 18, 18 };
+    static readonly float[] Emprises = { 25, 32, 17, 14, 13, 16, 19, 20, 23, 14, 18, 19 };
 
     void PlaceLieux()
     {
@@ -376,6 +376,8 @@ public partial class Planete
                 float h = Brute(d); if (h < 0.9f || h > 32f || Danger(d) < 24f) continue;
                 Span<float> w = stackalloc float[Biomes.Nb]; Poids(d, w, out _);
                 if (w[(int)q.Zone] < 0.8f) continue;
+                // Un lieu aplanit le sol jusqu'à 1,9 fois son emprise : la lave qu'il raboterait resterait suspendue. Le tirage sauté garde les autres planètes telles quelles.
+                if (Danger(d) < Emprises[(int)genres[0]] * 1.9f + 2f) { rng.NextDouble(); continue; }
                 // Le plus plat des endroits essayés, un peu à l'écart des sentiers.
                 float pente = 0; for (int c = 0; c < 6; c++) pente = Mathf.Max(pente, Mathf.Abs(Brute((d + (b.X * Mathf.Cos(c * 1.047f) + b.Z * Mathf.Sin(c * 1.047f)) * 12f / Rayon).Normalized()) - h));
                 float n = pente + Bruit.Lisse(14, 4, Sentier(d)) * 6f + (float)rng.NextDouble() * 1.5f;
