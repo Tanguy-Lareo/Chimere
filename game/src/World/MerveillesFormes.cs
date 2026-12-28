@@ -294,8 +294,8 @@ public class Cascade : Merveille
         Coeurs.Add(new Vector3(0, 1.7f, -(R0 + 3.5f))); Coeurs.Add(new Vector3(17, 1.7f, 4)); Coeurs.Add(new Vector3(-17, 1.7f, 4)); Coeurs.Add(new Vector3(15, H, -58)); Coeurs.Add(new Vector3(-15, H, -58));
         var g = new List<Vector2> { new(-13, 96), new(-13, 74), new(-14, 52), new(-15, 32), new(-18.5f, 14) }; for (float a = Fd - 1.15f; a <= Fd + 1.16f; a += 0.13f) { float x = Mathf.Abs(Arc(a)); g.Add(Rond(a, Mele(R0 - 3.6f, R0 + 3.6f, Lisse(15f, 9f, x)))); }
         g.AddRange(new Vector2[] { new(18.5f, 14), new(15, 32), new(14, 52), new(13, 74) }); Parcours.Add(("passe derrière le rideau", g.ToArray()));
-        Parcours.Add(("monte en haut des chutes", new Vector2[] { new(130, -40), new(105, -48), new(80, -56), new(55, -62), new(30, -62), new(15, -58) }));
-        Vues.Add(("face", new Vector3(9, 7, 62), new Vector3(0, 21, -30), 58)); Vues.Add(("derriere", new Vector3(8.5f, 4.0f, -(R0 + 5.0f)), new Vector3(-7, 6.5f, -10), 78)); Vues.Add(("haut", new Vector3(17, H + 6, -52), new Vector3(-6, 14, 12), 72)); Vues.Add(("ciel", new Vector3(70, 105, 125), new Vector3(0, 14, -30), 56)); Vues.Add(("bassin", new Vector3(-17, 4, 8), new Vector3(3, 15, -32), 74));
+        Parcours.Add(("monte en haut des chutes", new Vector2[] { new(15, -58) }));
+        Vues.Add(("face", new Vector3(15, 6, 60), new Vector3(0, 20, -30), 60)); Vues.Add(("derriere", new Vector3(8.5f, 4.0f, -(R0 + 5.0f)), new Vector3(-7, 6.5f, -10), 78)); Vues.Add(("haut", new Vector3(17, H + 6, -52), new Vector3(-6, 14, 12), 72)); Vues.Add(("ciel", new Vector3(70, 105, 125), new Vector3(0, 14, -30), 56)); Vues.Add(("bassin", new Vector3(-17, 4, 8), new Vector3(3, 15, -32), 74));
     }
     float Tour(float a, float f, int g) => Bruit.Perlin(new Vector3(Mathf.Cos(a) * f, Mathf.Sin(a) * f, g * 3.7f), G + g);
     static float Cours(Vector2 l) => l.Y > -34 || l.Y < -118 ? 99 : Mathf.Abs(l.X - 5f * Mathf.Sin((l.Y + 40) / 17f) * Lisse(-46, -70, l.Y)) - 1.5f * Lisse(-100, -112, l.Y);
@@ -359,6 +359,8 @@ public class Cascade : Merveille
         m.Panaches.Add(new(V3(P0(0, p2), V1), 13, 7, 0.42f, 0.12f, 0, 0.1f)); m.Panaches.Add(new(V3(P0(0, p3), V2), 10, 6, 0.42f, 0.12f, 0, 0.5f));
         // Éboulis autour du bassin, gradins de la rivière en contrebas.
         for (int i = 0; i < 44; i++) { float a = A(r, 0, 6.28f), x = Mathf.Abs(Arc(a)); if (x < 24) continue; var l = Rond(a, A(r, 15.5f, 18.5f)); if (Mathf.Abs(l.X) < 7 && l.Y > 0 || l.Y > 24) continue; Bloc(roc, r, l, Fond(l), Mathf.Pow((float)r.NextDouble(), 2f) * 2.6f + 0.6f, _f.Strate(A(r, 5, 30)).Lerp(Mousse, 0.2f)); }
+        // La bouche du cirque : blocs descendus des flancs.
+        for (int i = 0; i < 46; i++) { float sg = i % 2 * 2 - 1, z = A(r, 6, 58); var l = new Vector2(sg * (A(r, 17, 34) + z * 0.32f), z); float t = Mathf.Pow((float)r.NextDouble(), 1.8f) * 6.5f + 1.2f; Bloc(roc, r, l, Relief(l, Naturel(l)) - t * 0.12f, t, _f.Strate(A(r, 5, 38)).Lerp(Mousse, 0.12f), 0.8f); }
         for (int i = 0; i < 12; i++) { var l = P0((i % 2 * 2 - 1) * A(r, 8.5f, 12f), A(r, -Creux - 4.5f, -Creux - 1.5f)); Bloc(roc, r, l, -0.7f, A(r, 1.8f, 3.6f), _f.Strate(5)); }
         m.Durs.Add(roc);
         for (int i = 0; i < 60; i++) { float a = A(r, Fd - 2.2f, Fd + 2.2f), s = _f.S(a); if (Mathf.Abs(Arc(a)) < 13) continue; _f.Colonne(s, q); int k = r.NextDouble() < 0.5 ? 10 : 14; var l = _f.Point(s, (q[k] + q[k - 1]) * 0.5f); if (q[k] - q[k - 1] < 1f || _f.Bancs[k].Alt > Plateau(l) - 2) continue; m.Feuilles.Ajoute(i % 2 == 0 ? Modeles.Buisson(40 + i % 3, P.Flore(new Color(0.30f, 0.38f, 0.17f))) : Modeles.Fougere(20 + i % 3, P.Flore(new Color(0.25f, 0.42f, 0.15f))), new Transform3D(new Basis(Vector3.Up, A(r, 0, 6)) * Basis.FromScale(Vector3.One * A(r, 0.9f, 1.9f)), V3(l, _f.Bancs[k].Alt - 0.1f))); }
@@ -527,7 +529,7 @@ public class Geysers : Merveille
     {
         var r = new Random(graine); _sources.Add((new Vector2(27, 25), 17f)); _cones.Add((Tertre, 34f, 36f));
         for (int e = 0; e < 300 && _sources.Count < 7; e++) { var c = Rond(A(r, 0, 6.28f), A(r, 20, 72)); float ra = A(r, 3.2f, 6.5f); if (c.DistanceTo(Tertre) > Rt + ra + 8 && _sources.All(o => o.c.DistanceTo(c) > o.r + ra + 7)) _sources.Add((c, ra)); }
-        for (int e = 0; e < 300 && _cones.Count < 6; e++) { var c = Rond(A(r, 0, 6.28f), A(r, 18, 70)); if (c.DistanceTo(Tertre) > Rt + 9 && _sources.All(o => o.c.DistanceTo(c) > o.r + 6) && _cones.All(o => o.c.DistanceTo(c) > 16)) _cones.Add((c, A(r, 9, 21), A(r, 13, 26))); }
+        for (int e = 0; e < 300 && _cones.Count < 6; e++) { var c = Rond(A(r, 0, 6.28f), A(r, 18, 70)); if (c.DistanceTo(Tertre) > Rt + 9 && _sources.All(o => o.c.DistanceTo(c) > o.r + 6) && _cones.All(o => o.c.DistanceTo(c) > 16) && c.DistanceTo(new Vector2(4, 48)) > 14 && c.DistanceTo(new Vector2(19, 10)) > 12) _cones.Add((c, A(r, 9, 21), A(r, 13, 26))); }
         Coeurs.Add(V3(new Vector2(4, 2), Base)); Coeurs.Add(V3(Tertre + Rond(Acces, 6), Alt(Niv - 1))); Coeurs.Add(new Vector3(27, Base, 5)); Coeurs.Add(new Vector3(8, Base, 40));
         var haut = Rond(Acces, 1); Parcours.Add(("traverse le champ et monte au sommet des vasques", new[] { new Vector2(2, 96), new(3, 60), new(3, 30), Tertre + haut * 36, Tertre + haut * 30, Tertre + haut * 22, Tertre + haut * 14, Tertre + haut * 6.5f }));
         Vues.Add(("vasques", new Vector3(19, 9, 10), V3(Tertre, 7.5f), 62)); Vues.Add(("source", new Vector3(4, 16, 48), new Vector3(30, 2, 22), 60)); Vues.Add(("ciel", new Vector3(52, 78, 82), new Vector3(0, 2, 0), 56)); Vues.Add(("loin", new Vector3(30, 7, 88), new Vector3(-6, 12, -10), 60));

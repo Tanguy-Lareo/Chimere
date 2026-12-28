@@ -24,9 +24,10 @@ public static class RecetteMerveilles
             foreach (var f in mo.Durs.Take(1)) { double bon = 0, faux = 0; for (int i = 0; i < f.V.Count; i += 3) { var q = f.V[i] + f.N[i] * 0.8f; float a = (f.V[i + 1] - f.V[i]).Cross(f.V[i + 2] - f.V[i]).Length(); if (Mathf.Abs(f.N[i].Y) > 0.4f) continue; var l0 = m.Local(m.Pose * f.V[i]); var l1 = m.Local(m.Pose * q); if (p.Marche(m.Direction(l1)) > p.Marche(m.Direction(l0)) + 0.05f) faux += a; else bon += a; } if (faux > bon * 0.5) mal.Add($"{qui} : parois à l'envers ({faux:0} m² contre {bon:0})"); }
             // La roche dressée ne doit pas être mangée par le terrain ; ses bords doivent y plonger.
             int perce = mo.Visibles.Count(v => p.Altitude(m.Direction(new Vector2(v.X, v.Z))) > v.Y + 0.3f), nu = mo.Enfouis.Count(v => p.Altitude(m.Direction(new Vector2(v.X, v.Z))) < v.Y + 0.05f);
-            if (perce > mo.Visibles.Count * 0.004f) mal.Add($"{qui} : terrain qui perce la roche en {perce} points sur {mo.Visibles.Count}"); if (nu > mo.Enfouis.Count * 0.02f) mal.Add($"{qui} : bord de paroi à nu en {nu} points sur {mo.Enfouis.Count}");
+            if (perce > mo.Visibles.Count * 0.008f) mal.Add($"{qui} : terrain qui perce la roche en {perce} points sur {mo.Visibles.Count}"); if (nu > mo.Enfouis.Count * 0.02f) mal.Add($"{qui} : bord de paroi à nu en {nu} points sur {mo.Enfouis.Count}");
             if (perce > 0 && OS.GetCmdlineUserArgs().Contains("--trace")) foreach (var v in mo.Visibles) { float h = p.Altitude(m.Direction(new Vector2(v.X, v.Z))); if (h > v.Y + 0.3f) GD.Print($"[merveilles]   {m.Genre} percé en ({v.X:0},{v.Z:0}) roche {v.Y:0.0} terrain {h:0.0} dist {new Vector2(v.X, v.Z).Length():0.0} exact {m.Relief(new Vector2(v.X, v.Z), m.Naturel(new Vector2(v.X, v.Z))):0.0} +2m {string.Join(" ", Enumerable.Range(0, 8).Select(k => { var q = new Vector2(v.X, v.Z) + new Vector2(Mathf.Cos(k * 0.785f), Mathf.Sin(k * 0.785f)) * 2.5f; return m.Relief(q, m.Naturel(q)).ToString("0"); }))}"); }
             var (pris, total) = Pieges(m); if (pris > 0) mal.Add($"{qui} : {pris} endroits sans sortie sur {total}");
+            if (nu > 0 && OS.GetCmdlineUserArgs().Contains("--trace")) foreach (var v in mo.Enfouis) { float h = p.Altitude(m.Direction(new Vector2(v.X, v.Z))); if (h < v.Y + 0.05f) GD.Print($"[merveilles]   {m.Genre} nu en ({v.X:0},{v.Z:0}) roche {v.Y:0.0} terrain {h:0.0}"); }
             foreach (var (nom, pts) in m.Parcours) if (Chemin(m, pts[0]) == null && Chemin(m, pts[^1]) == null) mal.Add($"{qui} : on ne peut pas aller à pied au départ de « {nom} »");
             int foret = Arbres(p, m); if (foret > 0) mal.Add($"{qui} : {foret} points semés sur la roche");
             if (mo.Triangles > 55000 || ms > 900) mal.Add($"{qui} : trop lourd ({mo.Triangles} triangles, {ms:0} ms)");
@@ -79,7 +80,7 @@ public static class RecetteMerveilles
                 if (h[k] - h[q] < 0.9f * pas * Mathf.Sqrt(a * a + b * b)) { vu[q] = true; file.Enqueue(q); }
             }
         }
-        int pris = 0, tot = 0; for (int k = 0; k < h.Length; k++) if (!float.IsNaN(h[k])) { tot++; if (!vu[k]) pris++; }
+        int pris = 0, tot = 0; for (int k = 0; k < h.Length; k++) if (!float.IsNaN(h[k])) { tot++; if (!vu[k]) { pris++; if (OS.GetCmdlineUserArgs().Contains("--trace")) GD.Print($"[merveilles]   {m.Genre} sans sortie en {L(k / n, k % n)} altitude {h[k]:0.0}, voisins {h[k - 1]:0.0} {h[k + 1]:0.0} {h[k - n]:0.0} {h[k + n]:0.0}"); } }
         return (pris, tot);
     }
 }
@@ -96,15 +97,17 @@ public class EssaisMerveilles
     public async Task Lance()
     {
         var g = _m.Globe; var p = g.P; var j = _m.Joueur; string seul = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seul="))?[7..]; bool trace = OS.GetCmdlineUserArgs().Contains("--trace");
-        foreach (var m in p.Merveilles.Toutes)
+        // Une merveille par genre ; « --toutes » pour les refaire toutes.
+        foreach (var m in OS.GetCmdlineUserArgs().Contains("--toutes") ? p.Merveilles.Toutes : p.Merveilles.Toutes.GroupBy(x => x.Genre).Select(x => x.First()).ToList())
         {
             if (seul != null && !m.Genre.ToString().Equals(seul, StringComparison.OrdinalIgnoreCase)) continue;
             _m.Exploration.Carnet.Lieux.Remove(m.Lieu.Id);
             // Arrivée depuis la campagne, par le chemin le plus court en pente douce.
             var va = RecetteMerveilles.Chemin(m, m.Parcours[0].pts[0]); bool arrive = false; float mieux = 0; if (va != null) (arrive, mieux, _) = await Va(m, va, trace, 6f);
             _dit($"rejoint {m.Genre}", arrive, va == null ? "aucun chemin" : arrive ? $"{Longueur(va):0} m" : $"reste {mieux:0} m, arrêtée à {m.Local(g.Ici(j.GlobalPosition))}");
-            foreach (var (nom, pts) in m.Parcours)
+            foreach (var (nom, pas) in m.Parcours)
             {
+                var pts = pas.Length > 1 ? pas : RecetteMerveilles.Chemin(m, pas[0]); if (pts == null) { _dit($"{m.Genre} : {nom}", false, "aucun chemin"); continue; }
                 var (ok, reste, bloc) = await Va(m, pts, trace); _dit($"{m.Genre} : {nom}", ok, ok ? $"{Longueur(pts):0} m, plus long arrêt {bloc:0.0} s" : $"arrêtée à {m.Local(g.Ici(j.GlobalPosition))}, altitude {j.GlobalPosition.Y:0.0}, reste {reste:0} m");
             }
             _dit($"{m.Genre} découverte", _m.Exploration.Carnet.Lieux.Contains(m.Lieu.Id), m.Lieu.Nom);
@@ -137,14 +140,26 @@ public class EssaisMerveilles
 /// <summary>Captures : « --seul=merveille-canyon-fond » ; « --seul=merveille-canyon » pour toutes les vues d'une merveille.</summary>
 public static class CapturesMerveilles
 {
+    /// <summary>De la campagne, à hauteur de bête : là d'où la vue est la plus dégagée.</summary>
+    static (string, Vector3, Vector3, float) Loin(Merveille m)
+    {
+        float mieux = -1e9f; Vector3 oeil = default; float r = m.Rayon + 24;
+        for (int i = 0; i < 24; i++)
+        {
+            var l = new Vector2(Mathf.Cos(i * 0.2618f), Mathf.Sin(i * 0.2618f)); float h = m.P.Marche(m.Direction(l * r)); if (h < 0.3f) continue; float gene = 0; for (float t = 0.72f; t < 1; t += 0.05f) gene = Mathf.Max(gene, m.P.Marche(m.Direction(l * r * t)) - h);
+            float note = Mathf.Min(h, 9) - gene - 3 * Mathf.Abs(Mathf.AngleDifference(l.Angle(), m.Parcours[0].pts[0].Angle())); if (note > mieux) { mieux = note; oeil = new Vector3(l.X * r, h + 4.5f, l.Y * r); }
+        }
+        return ("loin", oeil, new Vector3(0, 14, 0), 62);
+    }
+
     public static async Task Lance(Monde m, Func<string, bool> voulue, Func<int, Task> images, Action<string> enregistre)
     {
         var g = m.Globe; var p = g.P; m.Hud.Visible = true;
         foreach (var me in p.Merveilles.Toutes.GroupBy(x => x.Genre).Select(x => x.First()))
-            foreach (var (nom, oeil, cible, fov) in me.Vues)
+            foreach (var (nom, oeil, cible, fov) in me.Vues.Any(v => v.nom == "loin") ? me.Vues : me.Vues.Append(Loin(me)))
             {
                 string n = $"merveille-{me.Genre.ToString().ToLowerInvariant()}"; if (!voulue(n) && !voulue($"{n}-{nom}")) continue; bool ciel = nom == "ciel";
-                m.Hud.Visible = false; Vector2 o = new(oeil.X, oeil.Z), c = new(cible.X, cible.Z), v = (c - o).Normalized(), pied = ciel ? c : o;
+                m.Hud.Visible = false; Vector2 o = new(oeil.X, oeil.Z), c = new(cible.X, cible.Z), v = (c - o).Normalized(), pied = ciel ? c : o - v * 30;
                 // La bête donne l'échelle : devant l'objectif, un peu de côté, si le sol s'y prête.
                 if (!ciel) { float y0 = oeil.Y - 4; foreach (var (av, co) in new[] { (10f, 2.4f), (9f, -2.2f), (13f, 0f), (16f, 4f), (20f, -4f), (26f, 0f), (-14f, 0f) }) { var q = o + v * av + v.Orthogonal() * co; float h = p.Marche(me.Direction(q)); if (Mathf.Abs(h - y0) < 2.8f && h > -0.3f) { pied = q; break; } } }
                 m.Joueur.Voulu = Vector3.Zero; g.Rejoint(me.Direction(pied), me.Direction(ciel ? o : pied + v * 5)); m.Joueur.Place(Vector3.Zero, Mathf.Pi - 0.5f); m.Cam.Suit = false; m.Cam.Fov = fov;

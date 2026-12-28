@@ -60,7 +60,7 @@ public abstract class Merveille
     public readonly float Rayon;
     /// <summary>Points où la merveille se découvre : plan local, y = altitude.</summary>
     public readonly List<Vector3> Coeurs = new();
-    /// <summary>Promenades que l'essai automatique refait à pied. Cachee : passage sous roche ou sous eau.</summary>
+    /// <summary>Promenades que l'essai automatique refait à pied. Un seul point : on y va de la campagne, par le chemin que l'essai trouve.</summary>
     public readonly List<(string nom, Vector2[] pts)> Parcours = new();
     /// <summary>Points de vue des captures (plan local, y = altitude).</summary>
     public readonly List<(string nom, Vector3 oeil, Vector3 cible, float fov)> Vues = new();
@@ -301,7 +301,9 @@ public abstract class Falaise
             q[k] = x += d;
         }
     }
-    public float Vire(float s, int k) => 0.30f + 1.5f * Bruit.Lisse(0.25f, 0.75f, Bruit.Perlin(s / 17f, k * 7.7f, G + 40) * 0.5f + 0.5f);
+    public float Vire(float s, int k) => 0.30f + 1.5f * Bruit.Lisse(0.25f, 0.75f, Onde(s, 17f, k * 7.7f, G + 40) * 0.5f + 0.5f);
+    /// <summary>Bruit le long de la ligne ; il se referme sur lui-même quand elle est ronde.</summary>
+    protected virtual float Onde(float s, float e, float k, int g) => Bruit.Perlin(s / e, k, g);
 
     /// <summary>Recul de la paroi à une altitude (la première fois qu'on l'atteint).</summary>
     float A(ReadOnlySpan<float> q, float alt)
@@ -348,7 +350,7 @@ public abstract class Falaise
         var a = new float[n]; var q = new float[n]; var ss = new float[n];
         for (int k = 0; k < n; k++)
         {
-            float rude = Bancs[k].Rude; a[k] = Bancs[k].Alt + (k == 0 ? 0 : (Bruit.Alea(i, k, G + 3) - 0.5f) * 0.35f + 0.5f * Bruit.Perlin(s / 31f, 0.5f, G + 9));
+            float rude = Bancs[k].Rude; a[k] = Bancs[k].Alt + (k == 0 ? 0 : (Bruit.Alea(i, k, G + 3) - 0.5f) * 0.35f + 0.5f * Onde(s, 31f, 0.5f, G + 9));
             q[k] = c[k] + (k == 0 ? 0 : (Bruit.Alea(i, k, G + 1) - 0.5f) * 2 * rude + (rude > 0.2f ? fente : 0)); ss[k] = s + (Bruit.Alea(i, k, G + 2) - 0.5f) * ds * 0.45f;
         }
         Vector3 S(float s, float q, float alt) { var p = Point(s, q); return new Vector3(p.X, alt, p.Y); }
@@ -386,7 +388,7 @@ public abstract class Falaise
         Vector3[] Apron(float qb)
         {
             float haut = Bruit.Lisse(0.3f, 1.6f, r.H); var pas = new[] { 0f, 0.13f, 0.30f, 0.50f, 0.72f, 1f }; var o = new Vector3[pas.Length];
-            for (int k = 0; k < o.Length; k++) { float qk = qb + pas[k] * Bord; var p = Point(s, qk); float t = Haut(p); o[k] = new Vector3(p.X, t + (k == 0 || Coiffe ? 0 : k == o.Length - 1 ? -0.55f : Mathf.Lerp(-0.4f, 0.09f, haut)), p.Y); }
+            for (int k = 0; k < o.Length; k++) { float qk = qb + pas[k] * Bord; var p = Point(s, qk); float t = Haut(p); o[k] = new Vector3(p.X, t + (k == 0 || Coiffe ? 0 : k == o.Length - 1 ? -0.5f - 0.8f * (Mathf.Abs(Haut(Point(s, qk + 1.3f)) - t) + Mathf.Abs(Haut(Point(s + 1.5f, qk)) - t)) : Mathf.Lerp(-0.4f, 0.09f, haut)), p.Y); }
             o[0] = r.Mur[^1]; return o;
         }
     }
@@ -479,6 +481,7 @@ public class FalaiseRonde : Falaise
 {
     public Vector2 C; public Func<float, float> Pied; public bool Dedans; readonly float _r;
     public FalaiseRonde(Merveille m, int g, Vector2 c, float r, Func<float, float> pied, bool dedans) : base(m, g) { C = c; _r = r; Pied = pied; Dedans = dedans; Debut = 0; Fin = Mathf.Tau * r; Boucle = true; }
+    protected override float Onde(float s, float e, float k, int g) { float a = s / _r; return Bruit.Perlin(new Vector3(Mathf.Cos(a) * _r / e, Mathf.Sin(a) * _r / e, k), g); }
     public float Angle(float s) => s / _r;
     public float S(float angle) => Mathf.PosMod(angle, Mathf.Tau) * _r;
     public override Vector2 Point(float s, float q) { float a = s / _r, r = Mathf.Max(Pied(a) + (Dedans ? -q : q), 0); return C + new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r); }

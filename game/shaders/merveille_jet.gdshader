@@ -27,7 +27,7 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = vec3(0.83, 0.87, 0.89);
+	ALBEDO = vec3(0.95, 0.96, 0.96);
 	ROUGHNESS = 0.7;
-	EMISSION = vec3(0.05, 0.06, 0.065);
+	EMISSION = vec3(0.16, 0.165, 0.17);
 }
