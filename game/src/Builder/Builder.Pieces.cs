@@ -257,13 +257,18 @@ public partial class Builder
     /// <summary>Vignette : un clic ajoute ou clipse la pièce, un glisser la pose sous la souris. Une bête entière ne se glisse pas.</summary>
     partial class Tile : Button
     {
-        public string Id;
+        public string Id, Nom;
         public bool Bete;
         public TextureRect Picture;
 
         public override Variant _GetDragData(Vector2 at)
         {
-            if (Bete || Picture?.Texture == null) return default;
+            if (Bete) return default;
+            // L'image n'est pas encore prête : la pièce se glisse quand même, son nom sous la souris.
+            if (Picture?.Texture == null)
+            {
+                var nom = Ui.Texte(Nom, 14, Ui.Os); nom.Position = new Vector2(14, 14); var seul = new Control(); seul.AddChild(nom); SetDragPreview(seul); return Id;
+            }
             var ghost = new TextureRect
             {
                 Texture = Picture.Texture, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -282,7 +287,7 @@ public partial class Builder
         _tileNormal ??= Ui.Plat(new Color(0.035f, 0.038f, 0.042f, 0.9f), Ui.BordDoux, 3, 3);
         _tileHover ??= Ui.Plat(new Color(0.07f, 0.08f, 0.085f, 0.95f), Ui.OsTerne, 3, 3);
         _tileCurrent ??= Ui.Plat(new Color(0.06f, 0.11f, 0.11f, 0.95f), Ui.TurquoiseVif, 3, 3, 2);
-        var b = new Tile { Id = id, CustomMinimumSize = new Vector2(VignetteL, VignetteH + Legende), FocusMode = Control.FocusModeEnum.None, TooltipText = aide, ClipContents = true };
+        var b = new Tile { Id = id, Nom = nom, CustomMinimumSize = new Vector2(VignetteL, VignetteH + Legende), FocusMode = Control.FocusModeEnum.None, TooltipText = aide, ClipContents = true };
         b.AddThemeStyleboxOverride("normal", actuelle ? _tileCurrent : _tileNormal);
         b.AddThemeStyleboxOverride("hover", actuelle ? _tileCurrent : _tileHover);
         b.AddThemeStyleboxOverride("pressed", _tileCurrent);

@@ -30,6 +30,7 @@ public partial class DevE2E : Node
             ProcessMode = ProcessModeEnum.Always;
             DirAccess.MakeDirRecursiveAbsolute(Out);
             if (OS.GetCmdlineUserArgs().Contains("--silhouettes")) { Silhouettes.Enregistre(); GetTree().Quit(); return; }
+            if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--peaux")) is { } peaux) { Peaux.Publie(peaux.Contains('=') ? peaux[8..].Split(',') : null); GetTree().Quit(); return; }
             GetTree().ChangeSceneToFile("res://scenes/Builder.tscn");
             await Frames(30);
             var builder = GetTree().CurrentScene as BuilderUi.Builder;
@@ -60,6 +61,8 @@ public partial class DevE2E : Node
             if (builder != null) MilieuAuBuilder(builder);
             var ecarts = Silhouettes.Ecarts(); foreach (var e in ecarts) GD.Print("[e2e]   " + e);
             Check("les bêtes d'origine gardent leur silhouette", ecarts.Count == 0);
+            var nappes = Peaux.Alertes(); foreach (var n in nappes) GD.Print("[e2e]   " + n);
+            Check("aucune peau tendue entre deux pièces étrangères", nappes.Count == 0);
             PiecesSeparees();
             PaireDuMilieu();
             EssaiPatte.Passe(this, Check);
