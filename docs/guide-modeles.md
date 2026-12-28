@@ -35,11 +35,13 @@ en tête de fichier servent à la fois de pivots et d'ancres ; `Animal.piece` re
 | --- | --- | --- |
 | Anatomie | `Volume` : `ell`, `chain`, `plane`, `cut_ell`, `cut_chain`, `tranche` | `k` = largeur du fondu (m). Des masses larges qui se recouvrent ; trop de petites font des saucisses. |
 | Facettes | `fini(vol, tris, voxel, couleur, limites)` | `tris` compte la moitié x ≥ 0 si symétrique. `doux` haut = grands plans calmes, `regul` haut = triangles réguliers. |
+| Grands plans | `taille(vol, plans, voxel, robe, zone)` | Polygones plats irréguliers, un ton par plan : le rendu des artworks. `zone(p, n)` renvoie un nom ; chaque zone devient une arête nette. Lion, ours, sanglier. |
 | Couleurs | `couleur(p, n)` ; `limites` = fonctions signées | Chaque limite devient une arête nette. Petite tache : `(fn, colle, fin)`, coûteux. |
 | Creux minces | `cage(sections)` | Oreilles, paupières, membranes d'aile. |
 | Relief semé | `meches(vol, Pelage(...), nuage(vol), graine, sur=ensemble())` | Voir § 4. |
 | Relief posé à la main | `touffe(vol, [(racine, pointe, largeur, couleur)])` | Favoris, barbe, toupet : ce qui fait le caractère. |
-| Dur | `griffe`, `lisere`, `teinter` | Griffes, dents, cornes, tour d'œil. |
+| Dur | `griffe`, `lisere`, `teinter` | Griffes, dents, cornes, tour d'œil. `lisere` se vrille quand la ligne se redresse à la verticale : pour une défense, `cage` à sections calées (sanglier). |
+| Œil | `oeil(R, dehors, dedans, iris…)` | Paupières et iris facettés, contour dessiné à la main. |
 | Rapporté | `pose(maille)` | Truffe : posée sur la chair sans être soudée. |
 
 Deux pièces qui se recouvrent (croupe et cuisse, tronc et cou) doivent prendre leur couleur dans **la même fonction
@@ -52,12 +54,12 @@ de la position**, sinon la soudure donne un damier.
 - `droit=True` : lames tendues, étagées comme des tuiles, dont la pointe casse la silhouette. Cou, poitrail, queue, crinière.
   Sans lui, la mèche épouse la peau : poil couché, écailles.
 - `sur=ensemble()` : volume de l'animal monté. Sans lui, les mèches du cou finissent enterrées sous le poitrail.
-- `forme` : `meche`, `meche_courte`, `plume`, `ecaille`. Seules les deux premières ont été éprouvées, sur le loup.
+- `forme` : `meche`, `meche_courte`, `lame` (large feuille : crinière, crête, jarre), `plume`, `ecaille`. Les deux dernières n'ont pas été éprouvées.
 - Lisibilité : racine sombre, pointe claire, deux pans de tons différents (`deux_tons`). Peu de grandes mèches (9 cm
   de large sur le loup) valent mieux que beaucoup de petites.
 - `ou` renvoie une densité : zéro là où l'artwork montre des plans nus (flanc, cuisse, pattes).
 
-Pistes, non essayées : lion, `Pelage` droit très long en trois tons ; aigle, `plume` par rangs, rémiges à la main ;
+Pistes, non essayées : aigle, `plume` par rangs, rémiges à la main ;
 varan et dragon, `ecaille` couchée, `epais` faible ; bison, deux règles (bosse, dos) ; rhinocéros, pas de poil, des plis par `cut_chain`.
 
 ## 5. Contraintes du jeu
@@ -67,6 +69,11 @@ varan et dragon, `ecaille` couchée, `epais` faible ; bison, deux règles (bosse
 - Nœuds et ancres : spec § 3.2. Membre en `Upper`, `Lower`, `Foot` ; queue en `Seg1` à `Seg3` ; mâchoire `Jaw`.
 - Gueule fermée au repos : lèvre du crâne et lèvre de la mâchoire suivent la même courbe (`_levre`).
   Le jeu protège du congé du cou tout ce qui est devant la charnière.
+- La mâchoire doit être plus étroite que la babine sur toute sa longueur, sinon son dessus noir se voit de côté comme un trou.
+  Derrière la commissure, la joue descend plus bas que la fente (`_babine`).
+- Une chair soudée (`Robe`) doit être une surface fermée stricte : une arête partagée par plus de deux faces, ou un trou, et
+  toute la pièce disparaît à la soudure du jeu. `taille` s'en assure ; une maille faite à la main, non.
+- Une crête ou une bosse propre à l'animal va dans le corps : une pièce `dos` n'est pas montée sur l'animal pur.
 - Les dents dépassent quand la gueule s'ouvre, pas quand elle est fermée.
 
 ## 6. Enregistrer l'animal

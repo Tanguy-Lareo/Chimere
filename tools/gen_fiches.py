@@ -13,7 +13,8 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "lion": "lion"}
+ANIMAL_DE = {}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
 # Les extrémités (pieds, mains) sont taillées dans le modèle du membre : nœud « Foot ».
@@ -28,6 +29,8 @@ NAMES = {
     ("dromadaire", "pied_avant"): ("pied", "Pied large avant de dromadaire"), ("dromadaire", "pied_arriere"): ("pied", "Pied large arrière de dromadaire"),
     ("loup", "avant"): ("jambe", "Patte avant de loup"), ("loup", "arriere"): ("jambe", "Patte arrière de loup"),
     ("loup", "pied_avant"): ("pied", "Patte griffue avant de loup"), ("loup", "pied_arriere"): ("pied", "Patte griffue arrière de loup"),
+    ("lion", "avant"): ("jambe", "Patte avant de lion"), ("lion", "arriere"): ("jambe", "Patte arrière de lion"),
+    ("lion", "pied_avant"): ("pied", "Patte de velours avant de lion"), ("lion", "pied_arriere"): ("pied", "Patte de velours arrière de lion"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
 }
@@ -108,6 +111,21 @@ P["loup"] = {
     "queue": (1, {"endurance": 0.5}, [], {}),
 }
 
+# Lion : tueur puissant et bondissant, vite essoufflé ; il se nourrit de proies seules.
+P["lion"] = {
+    "corps": (95, {"resistance": 3, "vitesse": 1.5}, [], {}),
+    "cou": (16, {"resistance": 2}, [], {}),
+    "tete": (14, {"resistance": 1}, [], {}),
+    "bouche": (4, {"resistance": 1}, [], {"diet": ["proie"]}),
+    "yeux": (0.1, {}, ["vision_precise"], {}),
+    "oreilles": (0.1, {}, [], {}),
+    "avant": (9, {"vitesse": 2, "resistance": 1, "portance": 85}, [], {}),
+    "arriere": (12, {"vitesse": 3, "saut": 4, "portance": 85}, [], {}),
+    "pied_avant": (1.2, {"resistance": 0.5}, [], {}),
+    "pied_arriere": (1.2, {"vitesse": 1}, [], {}),
+    "queue": (2, {"saut": 0.5}, [], {}),
+}
+
 # Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.
 ORNEMENTS = {
     "corne_belier": ("oreilles", "Corne de bélier", 2.2, {"resistance": 1.5}, "corne"),
@@ -160,7 +178,7 @@ def main():
             if not has_model and not empty:
                 print(f"  (pas de modèle pour {pid}, fiche ignorée)")
                 continue
-            category, name = NAMES.get((animal, t), ("oreille" if t == "oreilles" else "", f"{TYPE_LABEL.get(t, t)} de {ANIMAL_LABEL[animal]}"))
+            category, name = NAMES.get((animal, t), ("oreille" if t == "oreilles" else "", f"{TYPE_LABEL.get(t, t)} {ANIMAL_DE.get(animal, 'de ' + ANIMAL_LABEL[animal])}"))
             fiche(os.path.join(ROOT, animal, pid + ".tres"), pid, "Aucune queue" if empty else name, animal, t,
                   f"res://parts/{animal}/{model}.glb" if has_model else None, SCALE.get(t, (0.7, 1.4)), weight, stats, caps,
                   extra.get("diet", []), extra.get("posture", 0), category)

@@ -31,9 +31,12 @@ ANIMAUX = {
                  trois=(-52, 1.8, 0.095, 0.482, 1.15), tete_cam=None, regard=-8),
     "aigle": dict(art=9, corps=HG, tete=(430, 3, 630, 200)), "gorille": dict(art=9, corps=HD, tete=(1300, 3, 1470, 170)),
     "varan": dict(art=9, corps=BG, tete=(640, 570, 830, 710)), "bouquetin": dict(art=9, corps=BD, tete=(1180, 473, 1460, 680)),
-    "cerf": dict(art=10, corps=HG, tete=(320, 3, 640, 180)), "ours": dict(art=10, corps=HD, tete=(1360, 50, 1540, 230)),
-    "rhinoceros": dict(art=10, corps=BG, tete=(520, 500, 770, 800)), "sanglier": dict(art=10, corps=BD, tete=(1290, 500, 1540, 780)),
-    "dragon": dict(art=11, corps=HG, tete=(590, 3, 780, 150)), "lion": dict(art=11, corps=HD, tete=(1230, 3, 1520, 320)),
+    "cerf": dict(art=10, corps=HG, tete=(320, 3, 640, 180)), "ours": dict(art=10, corps=(960, 10, 1560, 460), tete=(1330, 40, 1540, 240), pose=(0.10, -0.10, 0.10, -0.10),
+                 trois=(-50, 2, 0.14, 0.606, 1.436), tete_cam=(-50, 2, 0.87, 0.91, 0.638), regard=-9),
+    "rhinoceros": dict(art=10, corps=BG, tete=(520, 500, 770, 800)), "sanglier": dict(art=10, corps=(1000, 480, 1560, 915), tete=(1270, 500, 1540, 790), pose=(0.10, -0.06, 0.12, -0.10),
+                 trois=(-50, 2, 0.12, 0.482, 1.10), tete_cam=(-50, 2, 0.565, 0.613, 0.732), regard=-14),
+    "dragon": dict(art=11, corps=HG, tete=(590, 3, 780, 150)), "lion": dict(art=11, corps=(930, 3, 1555, 450), tete=(1230, 3, 1520, 320), pose=(0.06, -0.06, 0.17, -0.17),
+                 trois=(-55, 2, -0.10, 0.645, 1.541), tete_cam=(-55, 2, 0.46, 0.87, 1.093), regard=-9),
     "bison": dict(art=11, corps=BD, tete=(1370, 500, 1550, 770)),
 }
 VUES = ["trois", "tete", "profil", "face", "dos"]
