@@ -251,6 +251,7 @@ public partial class ProceduralWalker
         neck += (0.6f + 0.45f * _dive) * _wingFly; head -= (0.5f + 0.75f * _dive) * _wingFly;   // en vol : cou tendu, regard droit devant
         if (_c.Neck != null)
         {
+            neck -= _grosseTete; head += 0.85f * _grosseTete;
             float share = supple ? 0.52f : 1f;
             Turn(_c.Neck, _c.NeckBase, level + neck * share, (back + yaw * 0.7f) * share, roll * 0.5f);
             if (supple) _c.Living.BendNeck(new Vector3(neck * (1 - share), (back + yaw * 0.7f) * (1 - share), 0));

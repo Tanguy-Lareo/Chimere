@@ -143,7 +143,7 @@ public partial class ProceduralWalker : Node
     {
         var leg = f.Leg;
         // Une patte que le joueur a gonflée plus que le reste s'ouvre plus tôt ; les bêtes d'origine gardent leur aplomb.
-        var bp = _c.Blueprint; float moi = bp.ScaleOf(leg.Front ? Slots.Avant : Slots.Arriere), autre = Mathf.Min(bp.ScaleOf(Slots.Corps), bp.ScaleOf(leg.Front ? Slots.Arriere : Slots.Avant));
+        var bp = _c.Blueprint; float moi = bp.ScaleOf(Slots.Membres[leg.Rang]), autre = Mathf.Min(bp.ScaleOf(Slots.Corps), leg.Mediane ? Mathf.Min(bp.ScaleOf(Slots.Avant), bp.ScaleOf(Slots.Arriere)) : bp.ScaleOf(leg.Front ? Slots.Arriere : Slots.Avant));
         float gonfle = Mathf.SmoothStep(1.15f, 1.5f, moi / autre);
         float w = Mathf.SmoothStep(Mathf.Lerp(0.72f, 0.97f, gonfle), Mathf.Lerp(0.45f, 0.75f, gonfle), dist / full);
         if (w < 0.02f || leg.Souple) return false;

@@ -37,7 +37,7 @@ public partial class ProceduralWalker
     }
 
     /// <summary>Pattes et corps d'espèces différentes, tailles poussées, ou paire que cet animal a d'ordinaire et qu'on lui a ôtée.</summary>
-    static bool Depareillee(Creature c)
+    internal static bool Depareillee(Creature c)
     {
         string corps = c.Blueprint.Def(Slots.Corps)?.Animal;
         bool Manque(string slot) => !c.Blueprint.Parts.ContainsKey(slot) && PartRegistry.All.Any(d => d.Animal == corps && d.AcceptedAnchors.FirstOrDefault() == slot);
@@ -335,6 +335,7 @@ public partial class ProceduralWalker
 
     void BorneCou()
     {
+        PorteHaut();
         _couMax = 1.75f; if (!_libre || _c.Head == null || !_c.Parts.TryGetValue(Slots.Corps, out var corps)) return;
         var pose = new Transform3D(new Basis(Vector3.Right, PosturePitch), new Vector3(0, RestHeight, _bodyZ)); var pts = Points(_c, corps).Select(p => pose * p).ToList();
         if (pts.Count == 0) return; float bande = Mathf.Max(0.05f, 0.12f * (pts.Max(p => p.Y) - pts.Min(p => p.Y)));
@@ -347,5 +348,26 @@ public partial class ProceduralWalker
             if (Dedans(MouthPoint())) { _couMax = a < 0.3f ? 1.75f : a - 0.1f; break; }
         }
         PoseHead(PosturePitch, 0, 0, 0);
+    }
+
+    float _grosseTete;   // de combien l'encolure porte plus haut une tête démesurée (radians)
+
+    /// <summary>Tête bien plus grosse que son corps : l'encolure se redresse juste assez pour qu'elle ne traîne pas au sol, sans la faire regarder le ciel.</summary>
+    void PorteHaut()
+    {
+        _grosseTete = 0f; var b = _c.Blueprint;
+        if (_c.Legs.Count == 0 || _c.Neck == null || _c.Head == null || b.ScaleOf(Slots.Tete) < 1.3f * Mathf.Min(1f, b.ScaleOf(Slots.Corps))) return;
+        var pts = SeamFuser.OwnMeshes(_c.Head).SelectMany(m => { var t = PartValidator.RelativeTransform(m, _c.Head); return m.Mesh.GetFaces().Distinct().Select(v => t * v); }).ToList();
+        if (pts.Count == 0) return;
+        _c.BodyPivot.Transform = new Transform3D(new Basis(Vector3.Right, PosturePitch), new Vector3(0, RestHeight, _bodyZ));
+        float mieux = float.MinValue, garde = 0f;
+        for (float a = 0f; a <= 0.81f; a += 0.1f)
+        {
+            _grosseTete = a; PoseHead(PosturePitch, 0, 0, 0);
+            var t = PartValidator.RelativeTransform(_c.Head, _c); float bas = pts.Min(p => (t * p).Y);
+            if (bas > mieux + 0.01f) { mieux = bas; garde = a; }
+            if (bas > 0.05f) break;
+        }
+        _grosseTete = garde; PoseHead(PosturePitch, 0, 0, 0);
     }
 }
