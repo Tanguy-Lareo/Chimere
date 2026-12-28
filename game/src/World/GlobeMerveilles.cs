@@ -51,7 +51,7 @@ public partial class Globe
     void PoseMerveille(MerveillePose q, ModeleMerveille m, bool etale)
     {
         var n = q.N = new Node3D { Name = "Merveille" + q.M.Lieu.Id, Transform = q.M.Pose }; AddChild(n);
-        void Fais(Action b) { void a() { var t = System.Diagnostics.Stopwatch.StartNew(); b(); PireMerveille = Math.Max(PireMerveille, t.Elapsed.TotalMilliseconds); } if (!etale) a(); else _faits.Enqueue(() => { if (!_fini && IsInstanceValid(n) && !n.IsQueuedForDeletion()) a(); }); }
+        void Fais(Action b) { void a() { ulong t = Sauvages.Depart(); b(); PireMerveille = Math.Max(PireMerveille, (Sauvages.Depart() - t) / 1000.0); } if (!etale) a(); else _faits.Enqueue(() => { if (!_fini && IsInstanceValid(n) && !n.IsQueuedForDeletion()) a(); }); }
         const GeometryInstance3D.ShadowCastingSetting Sans = GeometryInstance3D.ShadowCastingSetting.Off;
         foreach (var f in m.Durs) Fais(() =>
         {
