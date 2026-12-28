@@ -28,7 +28,8 @@ public class EssaisPlanete
         Controle("posé au départ", Mathf.Abs(h0) < 0.35f && j.ProfondeurEau < 0.1f, $"écart {h0:0.00} m");
 
         bool vie = OS.GetCmdlineUserArgs().Contains("--vie");
-        if (vie) await Vie(); else { if (_m.Sauvages != null) _m.Sauvages.Actives = false; await Sols(); await Aretes(); await Balade(duree); await Faune(); await Carte(); }
+        if (OS.GetCmdlineUserArgs().Contains("--merveilles")) { if (_m.Sauvages != null) _m.Sauvages.Actives = false; await new EssaisMerveilles(_m, Controle, Images).Lance(); }
+        else if (vie) await Vie(); else { if (_m.Sauvages != null) _m.Sauvages.Actives = false; await Sols(); await Aretes(); await Balade(duree); await Faune(); await Carte(); }
         GD.Print($"[essai] planète {p.Param.Nom} terminée, {_echecs} échec(s)");
         _m.GetTree().Quit(_echecs == 0 ? 0 : 1);
     }

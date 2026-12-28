@@ -70,7 +70,7 @@ public partial class Sauvages : Node3D
             var b = Planete.Base(d); float a = (float)r.NextDouble() * Mathf.Tau, l = (float)r.NextDouble() * 34f; double tir = r.NextDouble(); int graine = r.Next();
             d = (d * p.Rayon + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * l).Normalized();
             float alt = p.Hauteur(d); if (alt < 1f || alt > 26f || d.DistanceTo(_g.Arrivee) * p.Rayon < 55f) continue;
-            if (p.Lieux.Any(q => q.Dir.DistanceTo(d) * p.Rayon < q.Emprise + 12f)) continue;
+            if (p.Lieux.Any(q => q.Merveille != null ? !Merveilles.Nid(q.Merveille, d) : q.Dir.DistanceTo(d) * p.Rayon < q.Emprise + 12f)) continue;
             p.Poids(d, w, out _); int z = 0; for (int j = 1; j < w.Length; j++) if (w[j] > w[z]) z = j;
             var ici = Especes.Where(e => (int)e.Pays == z).ToList(); if (ici.Count == 0) continue;
             // Une chaîne alimentaire tient avec bien plus de mangés que de mangeurs.

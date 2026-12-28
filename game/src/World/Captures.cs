@@ -136,7 +136,7 @@ public class Captures
         foreach (var (nom, z, lacet) in new[] { ("prairie", Zone.Prairie, 0.4f), ("marais", Zone.Marais, 0.9f), ("desert", Zone.Desert, -0.9f), ("bosquet", Zone.Bosquet, 0.2f), ("jungle", Zone.Jungle, -0.6f), ("savane", Zone.Savane, 0.7f), ("neige", Zone.Neige, -0.75f), ("lagon", Zone.Lagon, 0.5f), ("spores", Zone.Champignons, 0.8f) })
             await Sur(nom, Endroit(p, z), lacet, 0.08f);
         // Un lieu de chaque genre, vu de loin puis de près.
-        foreach (var l in p.Lieux.GroupBy(l => l.Genre).Select(x => x.First()))
+        foreach (var l in p.Lieux.Where(l => l.Merveille == null).GroupBy(l => l.Genre).Select(x => x.First()))
         {
             var b = World.Planete.Base(l.Dir);
             foreach (var (suf, recul) in new[] { ("", 2.6f), ("-loin", 7f) })
@@ -145,6 +145,7 @@ public class Captures
                 await Sur("lieu-" + l.Genre.ToString().ToLowerInvariant() + suf, d, 0f, 0.05f, 7f, Mathf.Pi, l.Dir);
             }
         }
+        await CapturesMerveilles.Lance(_m, Voulue, Images, Enregistre);
         if (Voulue("decouverte"))
         {
             var l = p.Lieux.OrderBy(l => l.Dir.DistanceTo(p.Depart)).First(); var b = World.Planete.Base(l.Dir);

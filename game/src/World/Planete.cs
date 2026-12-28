@@ -68,6 +68,8 @@ public class Lieu
     public float Altitude, Emprise;
     public string Nom, Recit;
     public int Region;
+    /// <summary>Formation naturelle ; nul pour un lieu mystérieux.</summary>
+    public Merveille Merveille;
 }
 
 /// <summary>
@@ -87,6 +89,8 @@ public class Planete
     public readonly List<Region> Regions = new();
     /// <summary>Lieux mystérieux, à découvrir.</summary>
     public readonly List<Lieu> Lieux = new();
+    /// <summary>Formations naturelles, sculptées dans le relief ; nul pour un aperçu rapide.</summary>
+    public readonly Merveilles Merveilles;
     /// <summary>Sentiers : couples de régions voisines.</summary>
     public readonly List<(int a, int b)> Sentiers = new();
     (Vector3 a, Vector3 m, Vector3 t, float l, int i, int j)[] _pistes = Array.Empty<(Vector3, Vector3, Vector3, float, int, int)>();
@@ -115,7 +119,7 @@ public class Planete
         // Teintes étrangères : au plus la moitié du cercle pour la flore, un quart pour le ciel.
         _teinteFlore = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.5f; _teinteCiel = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.28f;
         for (int i = 0; i < Biomes.Nb; i++) Climats[i] = TeinteClimat(Biomes.Tous[i].Climat);
-        Continents(); PlaceRegions(r); Relie(); ChoisitDepart(); if (complet) PlaceLieux();
+        Continents(); PlaceRegions(r); Relie(); ChoisitDepart(); if (complet) { Merveilles = new Merveilles(this); PlaceLieux(); Merveilles.Inscrit(); }
     }
 
     // ---------- Couleurs de la planète ----------
@@ -264,18 +268,18 @@ public class Planete
     /// <summary>Altitude continue, avant maillage.</summary>
     public float Hauteur(Vector3 d)
     {
-        float h = Brute(d);
+        float h = Brute(d); if (Merveilles != null) h = Merveilles.Relief(d, h);
         // Le terrain s'aplanit autour des lieux : ils s'y posent sans flotter ni s'enfouir.
         foreach (var l in Lieux)
         {
-            if (d.Dot(l.Dir) < 0.99f) continue;
+            if (d.Dot(l.Dir) < 0.99f || l.Merveille != null) continue;
             float e = d.DistanceTo(l.Dir) * Rayon;
             if (e < l.Emprise * 1.9f) h = Mathf.Lerp(l.Altitude, h, Bruit.Lisse(l.Emprise * 0.95f, l.Emprise * 1.9f, e));
         }
         return h;
     }
 
-    float Brute(Vector3 d)
+    internal float Brute(Vector3 d)
     {
         Span<float> w = stackalloc float[Biomes.Nb];
         int reg = Poids(d, w, out _);
@@ -341,7 +345,7 @@ public class Planete
             {
                 float a = (float)rng.NextDouble() * Mathf.Tau, l = Mathf.Lerp(12f, 190f, Mathf.Sqrt((float)rng.NextDouble())) / Rayon;
                 var d = (q.Dir + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * l).Normalized();
-                if (d.DistanceTo(Depart) * Rayon < 70f || Lieux.Any(o => o.Dir.DistanceTo(d) * Rayon < 130f)) continue;
+                if (d.DistanceTo(Depart) * Rayon < 70f || Lieux.Any(o => o.Dir.DistanceTo(d) * Rayon < 130f) || Merveilles.Pres(d, 45f)) continue;
                 float h = Brute(d); if (h < 0.9f || h > 32f) continue;
                 Span<float> w = stackalloc float[Biomes.Nb]; Poids(d, w, out _);
                 if (w[(int)q.Zone] < 0.8f) continue;
@@ -433,6 +437,9 @@ public class Planete
         return Sommet(f, i, j).Length() - Rayon;
     }
 
+    /// <summary>Altitude où l'on marche : le terrain, ou la roche d'une merveille posée dessus.</summary>
+    public float Marche(Vector3 d) { float h = Altitude(d); return Merveilles == null ? h : Merveilles.Marche(d, h); }
+
     bool Touche(int f, int i, int j, Vector3 d, float marge, out float t)
     {
         for (int k = 0; k < 2; k++)
@@ -508,7 +515,7 @@ public class Planete
     /// <summary>Couleur du sol en un sommet. L'alpha porte la matité : 1 = mat, 0 = glace.</summary>
     public Color Couleur(Vector3 p, ReadOnlySpan<float> w, float mer, float sentier, Vector3 n, float nuance)
     {
-        var d = p.Normalized(); float alt = p.Length() - Rayon, plat = n.Dot(d);
+        var d = p.Normalized(); float vrai = p.Length() - Rayon, alt = Merveilles?.Vue(d, vrai) ?? vrai, plat = n.Dot(d);
         float n1 = Bruit.Lisse(0.35f, 0.65f, Bruit.Fbm(p / 19f, 2, _g + 71) * 0.5f + 0.5f), n2 = Bruit.Lisse(0.55f, 0.80f, Bruit.Perlin(p / 8f, _g + 73) * 0.5f + 0.5f) * 0.8f;
         float lagon = w[(int)Zone.Lagon];
         var col = Flore(Biomes.Fond(w, x => x.Sol1.Lerp(x.Sol2, n1).Lerp(x.Tache, n2)));
@@ -522,6 +529,7 @@ public class Planete
         // Le sable reste clair sous l'eau du lagon et des côtes ; la vase est sombre ailleurs.
         float clair = Mathf.Max(lagon, Bruit.Lisse(0.02f, 0.12f, mer) * 0.8f);
         col = col.Lerp(Vase * (1f - 0.55f * w[(int)Zone.Marais]), Bruit.Lisse(0.15f, -0.6f, alt) * (1f - clair));
+        if (Merveilles != null) col = Merveilles.Teinte(d, vrai, plat, col);
         col = Facettes.Nuance(col, nuance); col.A = 1;
         if (w[(int)Zone.Neige] > 0.9f && plat > 0.9992f && Mathf.Abs(alt - AltitudeLac) < 0.03f) col = Glace.Lerp(new Color(0.74f, 0.86f, 0.93f, 0.2f), n1 * 0.8f);
         return col;

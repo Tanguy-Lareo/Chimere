@@ -1,0 +1,157 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+
+namespace Chimere.World;
+
+/// <summary>Contrôles des merveilles sans moteur physique : raccords, trous, sorties, coût. Appelés par la recette des planètes.</summary>
+public static class RecetteMerveilles
+{
+    public static List<string> Controle(Planete p)
+    {
+        var mal = new List<string>(); var l = p.Merveilles.Toutes; var dit = new List<string>();
+        // Une planète presque toute en mer en porte moins.
+        if (l.Count < (p.Param.Eau > 0.9f ? 1 : 3)) mal.Add($"{l.Count} merveille(s) seulement");
+        if (p.Lieux.Count(x => x.Merveille != null) != l.Count) mal.Add("merveilles absentes des lieux");
+        foreach (var m in l)
+        {
+            var t = System.Diagnostics.Stopwatch.StartNew(); var mo = m.Construit(); double ms = t.Elapsed.TotalMilliseconds; string qui = $"{m.Genre} « {m.Lieu.Nom} »";
+            if (m.Dir.DistanceTo(p.Depart) * p.Rayon < m.Rayon + 60) mal.Add($"{qui} : trop près du départ"); if (mo.Durs.Any(f => f.V.Any(v => !v.IsFinite()))) mal.Add($"{qui} : sommet non fini");
+            foreach (var o in p.Lieux) if (o.Merveille == null && o.Dir.DistanceTo(m.Dir) * p.Rayon < m.Rayon + o.Emprise) mal.Add($"{qui} : empiète sur {o.Nom}");
+            // Une paroi à l'envers serait invisible : les facettes des bancs regardent le vide.
+            foreach (var f in mo.Durs.Take(1)) { double bon = 0, faux = 0; for (int i = 0; i < f.V.Count; i += 3) { var q = f.V[i] + f.N[i] * 0.8f; float a = (f.V[i + 1] - f.V[i]).Cross(f.V[i + 2] - f.V[i]).Length(); if (Mathf.Abs(f.N[i].Y) > 0.4f) continue; var l0 = m.Local(m.Pose * f.V[i]); var l1 = m.Local(m.Pose * q); if (p.Marche(m.Direction(l1)) > p.Marche(m.Direction(l0)) + 0.05f) faux += a; else bon += a; } if (faux > bon * 0.5) mal.Add($"{qui} : parois à l'envers ({faux:0} m² contre {bon:0})"); }
+            // La roche dressée ne doit pas être mangée par le terrain ; ses bords doivent y plonger.
+            int perce = mo.Visibles.Count(v => p.Altitude(m.Direction(new Vector2(v.X, v.Z))) > v.Y + 0.3f), nu = mo.Enfouis.Count(v => p.Altitude(m.Direction(new Vector2(v.X, v.Z))) < v.Y + 0.05f);
+            if (perce > mo.Visibles.Count * 0.004f) mal.Add($"{qui} : terrain qui perce la roche en {perce} points sur {mo.Visibles.Count}"); if (nu > mo.Enfouis.Count * 0.02f) mal.Add($"{qui} : bord de paroi à nu en {nu} points sur {mo.Enfouis.Count}");
+            if (perce > 0 && OS.GetCmdlineUserArgs().Contains("--trace")) foreach (var v in mo.Visibles) { float h = p.Altitude(m.Direction(new Vector2(v.X, v.Z))); if (h > v.Y + 0.3f) GD.Print($"[merveilles]   {m.Genre} percé en ({v.X:0},{v.Z:0}) roche {v.Y:0.0} terrain {h:0.0} dist {new Vector2(v.X, v.Z).Length():0.0} exact {m.Relief(new Vector2(v.X, v.Z), m.Naturel(new Vector2(v.X, v.Z))):0.0} +2m {string.Join(" ", Enumerable.Range(0, 8).Select(k => { var q = new Vector2(v.X, v.Z) + new Vector2(Mathf.Cos(k * 0.785f), Mathf.Sin(k * 0.785f)) * 2.5f; return m.Relief(q, m.Naturel(q)).ToString("0"); }))}"); }
+            var (pris, total) = Pieges(m); if (pris > 0) mal.Add($"{qui} : {pris} endroits sans sortie sur {total}");
+            foreach (var (nom, pts) in m.Parcours) if (Chemin(m, pts[0]) == null && Chemin(m, pts[^1]) == null) mal.Add($"{qui} : on ne peut pas aller à pied au départ de « {nom} »");
+            int foret = Arbres(p, m); if (foret > 0) mal.Add($"{qui} : {foret} points semés sur la roche");
+            if (mo.Triangles > 55000 || ms > 900) mal.Add($"{qui} : trop lourd ({mo.Triangles} triangles, {ms:0} ms)");
+            dit.Add($"{m.Genre} ({Biomes.Nom(m.Zone)}) {ms:0} ms {mo.Triangles / 1000f:0.0}k tri perce {perce} nu {nu}");
+        }
+        GD.Print($"[merveilles] {string.Join(" ; ", dit)}");
+        return mal;
+    }
+
+    /// <summary>Semer à la verticale d'une paroi est interdit : un arbre y pendrait dans le vide.</summary>
+    static int Arbres(Planete p, Merveille m)
+    {
+        int n = 0; for (int i = 0; i < 900; i++) { var l = new Vector2(Mathf.Cos(i * 2.4f), Mathf.Sin(i * 2.4f)) * m.Rayon * Mathf.Sqrt(i / 900f); var d = m.Direction(l); if (!p.Merveilles.Libre(d * p.Rayon, 1f)) continue; float h = p.Altitude(d); if (Mathf.Abs(p.Marche(d) - h) > 0.8f) n++; }
+        return n;
+    }
+
+    /// <summary>Chemin à pied du pourtour jusqu'à un point : pentes de moins de 33 degrés, au sec, à distance des parois. Nul s'il n'y en a pas.</summary>
+    public static Vector2[] Chemin(Merveille m, Vector2 but)
+    {
+        const float pas = 3f; int n = Mathf.CeilToInt(m.Rayon * 2 / pas) + 1; var p = m.P; var h = new float[n * n]; Vector2 L(int k) => new(k / n * pas - m.Rayon, k % n * pas - m.Rayon);
+        Parallel.For(0, n, i => { for (int j = 0; j < n; j++) { var l = L(i * n + j); if (l.Length() > m.Rayon) { h[i * n + j] = float.NaN; continue; } var d = m.Direction(l); float t = p.Altitude(d), y = p.Marche(d); h[i * n + j] = y < -0.35f || y - t > 0.7f && l.DistanceTo(but) > 14 ? float.NaN : y; } });
+        int dep = Mathf.RoundToInt((but.X + m.Rayon) / pas) * n + Mathf.RoundToInt((but.Y + m.Rayon) / pas); if (float.IsNaN(h[dep])) return null;
+        var cout = new float[n * n]; Array.Fill(cout, 1e9f); var de = new int[n * n]; var file = new PriorityQueue<int, float>(); cout[dep] = 0; de[dep] = -1; file.Enqueue(dep, 0); int fin = -1;
+        while (file.TryDequeue(out int k, out float c))
+        {
+            if (c > cout[k]) continue; if (L(k).Length() > m.Rayon - 7f) { fin = k; break; }
+            int i = k / n, j = k % n; for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++)
+            {
+                int x = i + a, y = j + b; if (a == 0 && b == 0 || x < 0 || y < 0 || x >= n || y >= n) continue; int q = x * n + y; if (float.IsNaN(h[q])) continue; float l = pas * Mathf.Sqrt(a * a + b * b), pente = Mathf.Abs(h[q] - h[k]) / l; if (pente > 0.65f) continue;
+                float cc = c + l * (1 + 3 * pente * pente + (p.Merveilles.Libre(m.Direction(L(q)), 0) ? 0.35f : 0)); if (cc < cout[q]) { cout[q] = cc; de[q] = k; file.Enqueue(q, cc); }
+            }
+        }
+        if (fin < 0) return null; var r = new List<Vector2>(); for (int k = fin; k >= 0; k = de[k]) r.Add(L(k)); r.Add(but); for (int i = r.Count - 3; i > 0; i--) if (i % 3 != 0) r.RemoveAt(i); return r.ToArray();
+    }
+
+    /// <summary>D'où que l'on soit, on peut ressortir : monter au plus à 42 degrés, descendre comme on veut (on tombe sans se blesser).</summary>
+    static (int pris, int total) Pieges(Merveille m)
+    {
+        const float pas = 2f; int n = Mathf.CeilToInt(m.Rayon * 2 / pas) + 1; var h = new float[n * n]; var p = m.P;
+        Vector2 L(int i, int j) => new(i * pas - m.Rayon, j * pas - m.Rayon);
+        Parallel.For(0, n, i => { for (int j = 0; j < n; j++) h[i * n + j] = L(i, j).Length() > m.Rayon + 4 ? float.NaN : Mathf.Max(p.Marche(m.Direction(L(i, j))), -0.9f); });
+        var vu = new bool[n * n]; var file = new Queue<int>();
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (!float.IsNaN(h[i * n + j]) && L(i, j).Length() > m.Rayon - 3) { vu[i * n + j] = true; file.Enqueue(i * n + j); }
+        while (file.Count > 0)
+        {
+            int k = file.Dequeue(), i = k / n, j = k % n;
+            for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++)
+            {
+                int x = i + a, y = j + b; if (x < 0 || y < 0 || x >= n || y >= n) continue; int q = x * n + y; if (vu[q] || float.IsNaN(h[q])) continue;
+                if (h[k] - h[q] < 0.9f * pas * Mathf.Sqrt(a * a + b * b)) { vu[q] = true; file.Enqueue(q); }
+            }
+        }
+        int pris = 0, tot = 0; for (int k = 0; k < h.Length; k++) if (!float.IsNaN(h[k])) { tot++; if (!vu[k]) pris++; }
+        return (pris, tot);
+    }
+}
+
+/// <summary>
+/// Essai à pied, sans affichage : « … World.tscn -- --planete=7 --essai --merveilles --creature=poney ». La bête refait les promenades
+/// de chaque merveille (rampes, passages, ponts) puis y arrive de la campagne ; aucun blocage n'est toléré.
+/// </summary>
+public class EssaisMerveilles
+{
+    readonly Monde _m; readonly Action<string, bool, string> _dit; readonly Func<int, Task> _images;
+    public EssaisMerveilles(Monde m, Action<string, bool, string> dit, Func<int, Task> images) { _m = m; _dit = dit; _images = images; }
+
+    public async Task Lance()
+    {
+        var g = _m.Globe; var p = g.P; var j = _m.Joueur; string seul = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--seul="))?[7..]; bool trace = OS.GetCmdlineUserArgs().Contains("--trace");
+        foreach (var m in p.Merveilles.Toutes)
+        {
+            if (seul != null && !m.Genre.ToString().Equals(seul, StringComparison.OrdinalIgnoreCase)) continue;
+            _m.Exploration.Carnet.Lieux.Remove(m.Lieu.Id);
+            // Arrivée depuis la campagne, par le chemin le plus court en pente douce.
+            var va = RecetteMerveilles.Chemin(m, m.Parcours[0].pts[0]); bool arrive = false; float mieux = 0; if (va != null) (arrive, mieux, _) = await Va(m, va, trace, 6f);
+            _dit($"rejoint {m.Genre}", arrive, va == null ? "aucun chemin" : arrive ? $"{Longueur(va):0} m" : $"reste {mieux:0} m, arrêtée à {m.Local(g.Ici(j.GlobalPosition))}");
+            foreach (var (nom, pts) in m.Parcours)
+            {
+                var (ok, reste, bloc) = await Va(m, pts, trace); _dit($"{m.Genre} : {nom}", ok, ok ? $"{Longueur(pts):0} m, plus long arrêt {bloc:0.0} s" : $"arrêtée à {m.Local(g.Ici(j.GlobalPosition))}, altitude {j.GlobalPosition.Y:0.0}, reste {reste:0} m");
+            }
+            _dit($"{m.Genre} découverte", _m.Exploration.Carnet.Lieux.Contains(m.Lieu.Id), m.Lieu.Nom);
+        }
+        j.Voulu = Vector3.Zero;
+    }
+
+    static float Longueur(Vector2[] p) { float s = 0; for (int i = 1; i < p.Length; i++) s += p[i].DistanceTo(p[i - 1]); return s; }
+
+    async Task<(bool ok, float reste, float bloc)> Va(Merveille m, Vector2[] pts, bool trace, float tolerance = 2.6f)
+    {
+        var g = _m.Globe; var j = _m.Joueur; j.Voulu = Vector3.Zero; j.Sprint = false; g.Rejoint(m.Direction(pts[0]), m.Direction(pts[1])); j.Place(Vector3.Zero, Mathf.Pi); await _images(6);
+        float bloc = 0, pire = 0, signe = 1, devie = 0;
+        for (int i = 1; i < pts.Length; i++)
+        {
+            int essais = 0; float t = 0, limite = 9 + pts[i].DistanceTo(pts[i - 1]) / 1.2f, avant = 1e9f; j.Sprint = tolerance > 5;
+            while (true)
+            {
+                var v = g.VersScene(m.Monde(new Vector3(pts[i].X, j.GlobalPosition.Y, pts[i].Y))) - j.GlobalPosition; v.Y = 0; float r = v.Length(); if (r < (i == pts.Length - 1 ? tolerance : Mathf.Max(tolerance, 2.6f))) break;
+                if (t > limite) { j.Voulu = Vector3.Zero; return (false, r, pire); }
+                v = v.Normalized(); if (devie > 0) v = v.Rotated(Vector3.Up, signe * Mathf.Min(1.1f + 0.35f * (essais / 2), 2.6f));
+                j.Voulu = v; await _images(6); t += 0.1f; devie -= 0.1f; if (j.VitesseSol < 0.35f) { bloc += 0.1f; if (bloc > 0.9f && devie <= 0) { signe = -signe; devie = 0.9f + 0.25f * essais++; j.SautDemande = true; } } else bloc = 0; pire = Mathf.Max(pire, bloc);
+                if (trace && (int)(t * 10) % 20 == 0) GD.Print($"[essai]   {m.Genre} étape {i} reste {r:0.0} (avant {avant:0.0}) y={j.GlobalPosition.Y:0.0} sol={g.HeightAt(0, 0):0.0} v={j.VitesseSol:0.0} {m.Local(g.Ici(j.GlobalPosition))}"); avant = r;
+            }
+        }
+        j.Voulu = Vector3.Zero; return (true, 0, pire);
+    }
+}
+
+/// <summary>Captures : « --seul=merveille-canyon-fond » ; « --seul=merveille-canyon » pour toutes les vues d'une merveille.</summary>
+public static class CapturesMerveilles
+{
+    public static async Task Lance(Monde m, Func<string, bool> voulue, Func<int, Task> images, Action<string> enregistre)
+    {
+        var g = m.Globe; var p = g.P; m.Hud.Visible = true;
+        foreach (var me in p.Merveilles.Toutes.GroupBy(x => x.Genre).Select(x => x.First()))
+            foreach (var (nom, oeil, cible, fov) in me.Vues)
+            {
+                string n = $"merveille-{me.Genre.ToString().ToLowerInvariant()}"; if (!voulue(n) && !voulue($"{n}-{nom}")) continue; bool ciel = nom == "ciel";
+                m.Hud.Visible = false; Vector2 o = new(oeil.X, oeil.Z), c = new(cible.X, cible.Z), v = (c - o).Normalized(), pied = ciel ? c : o;
+                // La bête donne l'échelle : devant l'objectif, un peu de côté, si le sol s'y prête.
+                if (!ciel) { float y0 = oeil.Y - 4; foreach (var (av, co) in new[] { (10f, 2.4f), (9f, -2.2f), (13f, 0f), (16f, 4f), (20f, -4f), (26f, 0f), (-14f, 0f) }) { var q = o + v * av + v.Orthogonal() * co; float h = p.Marche(me.Direction(q)); if (Mathf.Abs(h - y0) < 2.8f && h > -0.3f) { pied = q; break; } } }
+                m.Joueur.Voulu = Vector3.Zero; g.Rejoint(me.Direction(pied), me.Direction(ciel ? o : pied + v * 5)); m.Joueur.Place(Vector3.Zero, Mathf.Pi - 0.5f); m.Cam.Suit = false; m.Cam.Fov = fov;
+                m.Ambiance.Suit(g, Vector3.Zero, 0, true); m.Ambiance.BrumeLibre = ciel; if (ciel) m.Ambiance.Env.FogDensity = 0.0007f;
+                Vector3 S(Vector3 q) => g.VersScene(me.Monde(q)); var haut = me.Pose.Basis.Y; var oe = S(oeil); var ci = S(cible); m.Cam.LookAtFromPosition(oe, ci, (oe + Vector3.Up * p.Rayon).Normalized());
+                await images(26); m.Cam.LookAtFromPosition(oe, ci, (oe + Vector3.Up * p.Rayon).Normalized()); await images(4); enregistre($"{n}-{nom}");
+            }
+        m.Ambiance.BrumeLibre = false;
+    }
+}

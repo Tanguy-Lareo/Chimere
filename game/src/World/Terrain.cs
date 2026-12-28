@@ -21,6 +21,8 @@ public abstract partial class Terrain : Node3D
     public virtual float CapDepart => Mathf.Pi * 0.92f;
     /// <summary>Altitude de la surface de l'eau à la verticale d'un point.</summary>
     public virtual float Eau(float x, float z) => 0f;
+    /// <summary>Densité de brume en un point, à partir de celle du climat.</summary>
+    public virtual float Brume(float x, float z, float densite) => densite;
     public virtual Climat ClimatDe(int zone) => Biomes.Tous[zone].Climat;
 
     public Vector3 NormalAt(float x, float z, float e = 0.9f) =>
