@@ -52,7 +52,7 @@ public partial class Globe : Terrain
         Name = "Globe"; P = p; _r = p.Rayon; ProcessPriority = -100;
         _solide = Mat("solide"); _feuillage = Mat("feuillage"); _lueur = Mat("lueur"); _cristal = Mat("cristal"); Herbes.Add(_cristal);
         _brume = Mat("brume"); _brume.RenderPriority = 4; _quadBrume = new QuadMesh { Size = Vector2.One, Material = _brume };
-        Catalogue = new Catalogue(p, (portee, vent) => { var m = Mat("herbe"); m.SetShaderParameter("portee", portee); m.SetShaderParameter("vent", vent); Herbes.Add(m); return m; }, _solide, _feuillage, _lueur, _cristal);
+        Catalogue = new Catalogue(p, (portee, vent) => { var m = Mat("herbe"); m.SetShaderParameter("portee", portee); m.SetShaderParameter("vent", vent); Herbes.Add(m); return m; }, _solide, _feuillage, _lueur, _cristal); Herbes.AddRange(Catalogue.Algues);
         _toutes = new Parcelle[6 * p.NP * p.NP];
         for (int f = 0; f < 6; f++) for (int a = 0; a < p.NP; a++) for (int b = 0; b < p.NP; b++) _toutes[p.Cle(f, a, b)] = new Parcelle { F = f, A = a, B = b, Dir = p.Centre(f, a, b) };
         _lieux = p.Lieux.Select(_ => new LieuPose()).ToArray();
@@ -226,7 +226,7 @@ public partial class Globe : Terrain
         _tTri -= dt;
         if (_tTri <= 0) { _tTri = 0.2f; Trie(); }
         if (_enCours < 3) Lance();
-        SuitLieux(); SuitContrees(false);
+        SuitLieux(); SuitContrees(false); SuitSources();
     }
 
     void Trie()
@@ -309,7 +309,7 @@ public partial class Globe : Terrain
             foreach (var x in l) x.t.Value.pose();
         }
         for (int i = 0; i < _lieux.Length; i++) if (P.Lieux[i].Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(PorteeLieu / _r) && _lieux[i].N == null) { _lieux[i].M = Modele(P.Lieux[i]); PoseLieu(i); }
-        SuitLieux(); SuitContrees(true);
+        SuitLieux(); SuitContrees(true); SuitSources();
     }
 
     // ---------- Pose ----------

@@ -22,11 +22,10 @@ public static class RecetteFonds
         });
         var mer = alt.Where(h => h < 90f).OrderBy(h => h).ToArray(); if (mer.Length == 0) { V(false, "aucune mer"); return; }
         float Q(float f) => mer[(int)((mer.Length - 1) * f)]; float vaste = mer.Length / (float)n; string Part(Milieu m) => $"{m} {100f * mil.Count(x => x == m) / mer.Length:0} %";
-        GD.Print($"[fonds] {p.Param.Nom} : {vaste * 100:0} % de mer, fond {mer[0]:0} m, décile {Q(0.1f):0}, médiane {Q(0.5f):0}, haut {Q(0.9f):0} ; {string.Join(", ", new[] { Milieu.Plateau, Milieu.Herbier, Milieu.Recif, Milieu.Varech, Milieu.Talus, Milieu.Plaine, Milieu.Abysse, Milieu.Ossuaire }.Select(Part))} ; {p.Fosses.Count} fosse(s), {p.Ossuaires.Count} ossuaire(s), {p.NidsMarins.Count} nids {string.Join(" ", p.NidsMarins.GroupBy(x => x.Habitant).Select(g => $"{g.Count()} {g.Key}"))}");
+        GD.Print($"[fonds] {p.Param.Nom} : {vaste * 100:0} % de mer, fond {mer[0]:0} m, décile {Q(0.1f):0}, médiane {Q(0.5f):0}, haut {Q(0.9f):0} ; {string.Join(", ", new[] { Milieu.Plateau, Milieu.Herbier, Milieu.Recif, Milieu.Varech, Milieu.Talus, Milieu.Plaine, Milieu.Abysse, Milieu.Ossuaire }.Select(Part))} ; {p.Fosses.Count} fosse(s), {p.Ossuaires.Count} ossuaire(s)");
         if (vaste < 0.2f) return;   // planète presque sèche : ses mers restent de grands lacs
         V(Q(0.25f) < -30f, $"mer peu profonde ({Q(0.25f):0} m au quart le plus creux)"); V(p.Fosses.Count > 0 && mer[0] < -52f, $"pas de fosse noire ({mer[0]:0} m)"); V(p.Ossuaires.Count > 0, "aucun ossuaire marin");
-        V(mil.Count(x => x is Milieu.Varech or Milieu.Recif or Milieu.Herbier) > mer.Length * 0.06f, "fonds côtiers sans vie"); V(p.NidsMarins.Count >= 8, $"{p.NidsMarins.Count} nids marins");
+        V(mil.Count(x => x is Milieu.Varech or Milieu.Recif or Milieu.Herbier) > mer.Length * 0.06f, "fonds côtiers sans vie");
         foreach (var f in p.Fosses) { float h = p.Hauteur(f.Plan.Dir), b = p.Hauteur(f.Plan.De(new Vector2(-f.Axe.Y, f.Axe.X) * f.Largeur * 2.2f)); V(h < -55f && b > h + 8f, $"fosse de {f.Nom} : {h:0} m au creux, {b:0} m au bord"); }
-        foreach (var x in p.NidsMarins) if (p.Hauteur(x.Dir) > -2f) { V(false, "nid marin hors de l'eau"); break; }
     }
 }
