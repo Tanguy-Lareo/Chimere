@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "faucon": "faucon", "toucan": "toucan"}
 ANIMAL_DE = {"ours": "d’ours"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
@@ -64,6 +64,7 @@ NAMES = {
     ("tortue", "avant"): ("nageoire", "Battoir avant de tortue"), ("tortue", "arriere"): ("nageoire", "Battoir arrière de tortue"),
     ("corbeau", "arriere"): ("jambe", "Patte de corbeau"), ("corbeau", "pied_arriere"): ("pied", "Griffes de corbeau"), ("corbeau", "dos"): ("", "Ailes de corbeau"), ("corbeau", "bouche"): ("", "Bec de corbeau"),
     ("vautour", "arriere"): ("jambe", "Patte à culotte de vautour"), ("vautour", "pied_arriere"): ("pied", "Serre de vautour"), ("vautour", "dos"): ("", "Ailes de vautour"), ("vautour", "bouche"): ("", "Bec de vautour"),
+    ("faucon", "arriere"): ("jambe", "Patte de faucon"), ("faucon", "pied_arriere"): ("pied", "Serre de faucon"), ("faucon", "dos"): ("", "Ailes en faux de faucon"), ("faucon", "bouche"): ("", "Bec de faucon"),
     ("effraie", "arriere"): ("jambe", "Patte d’effraie"), ("effraie", "pied_arriere"): ("pied", "Serre d’effraie"), ("effraie", "dos"): ("", "Ailes d’effraie"), ("effraie", "bouche"): ("", "Bec d’effraie"),
     ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
 }
@@ -336,6 +337,19 @@ P["effraie"] = {
     "pied_arriere": (0.15, {"vitesse": 0.5}, ["saisie"], {}),
     "queue": (0.15, {"vitesse": 0.5}, [], {}),
     "dos": (0.9, {"saut": 4, "vitesse": 3}, ["vole"], {"voilure": 50}),
+}
+
+# Faucon pèlerin : la bête la plus rapide du ciel. Tout pour la vitesse, rien pour le souffle ni pour encaisser.
+P["faucon"] = {
+    "corps": (1.6, {"vitesse": 3, "endurance": 1}, [], {}),
+    "cou": (0.3, {"vitesse": 0.5}, [], {}),
+    "tete": (0.4, {"vitesse": 0.5}, [], {}),
+    "bouche": (0.1, {"resistance": 0.5}, [], {"diet": ["proie"]}),
+    "yeux": (0.05, {}, ["vision_precise"], {}),
+    "arriere": (0.35, {"vitesse": 1.5, "saut": 3, "portance": 7}, [], {}),
+    "pied_arriere": (0.15, {"resistance": 0.5}, ["saisie"], {}),
+    "queue": (0.15, {"vitesse": 2}, [], {}),
+    "dos": (0.8, {"vitesse": 4, "saut": 3}, ["vole"], {"voilure": 42}),
 }
 
 # Toucan : un bec démesuré au bout d'un petit corps. Cueille loin, grimpe bien, vole court et mange les fruits comme les œufs.
