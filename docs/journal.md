@@ -329,11 +329,11 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Marins** : requin, orque, tortue, raie, hippocampe.
 - **Cous et têtes accordés** : une pièce étrangère prend en partie la mesure de l'animal qui la porte, en comparant sa section à
   celle de la pièce d'origine (`CreatureAssembler.Accorde`). Le reste de l'écart est gardé, et le réglage du joueur aussi.
+  Le bout du cou s'effile ou s'évase ensuite vers la tête qu'il porte (`Effile`).
 - **Onglet Pièces** : une seule grille de vignettes, une recherche, des filtres Terre, Air et Mer. Un nouvel animal se range seul.
 - **Robes sauvages** : chaque espèce tire une robe dans les tons de son pays, plus sombre chez les prédateurs
   (`RobesSauvages.cs`).
-- **Limites connues** : une aile étrangère garde sa taille d'origine et paraît petite sur un gros corps ; un bec de toucan se
-  raccorde mal à un cou de gorille.
+- **Limites connues** : une aile étrangère garde sa taille d'origine et paraît petite sur un gros corps.
 
 ![](captures/55-toucan.jpg)
 ![](captures/61-onglet-pieces.jpg)

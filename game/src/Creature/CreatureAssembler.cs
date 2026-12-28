@@ -130,6 +130,36 @@ public static class CreatureAssembler
         return a < 0.01f || b < 0.01f ? 1f : Mathf.Clamp(Mathf.Sqrt(b / a), 0.75f, 1.55f);
     }
 
+    /// <summary>
+    /// Effile ou évase le bout d'un cou vers la tête étrangère qu'il porte : sa base garde la mesure du corps, sa section rejoint
+    /// peu à peu celle du cou d'origine de la tête. Sans cela, un bec de toucan disparaît dans l'encolure d'un gorille.
+    /// </summary>
+    static void Effile(Node3D cou, PartDef def, PartDef tete, float echelle)
+    {
+        if (tete == null || tete.Animal == def.Animal || cou.FindChild("Anchor_tete", true, false) is not Node3D bout) return;
+        // Rapport entre la tête posée et celle pour laquelle ce cou a été dessiné, dans l'échelle du cou.
+        float a = Section($"{def.Animal}_{Slots.Tete}"), b = Section($"{tete.Animal}_{Slots.Tete}") * Accorde(Slots.Tete, tete, def) * echelle;
+        if (a < 0.01f || b < 0.01f) return;
+        float k = Mathf.Clamp(Mathf.Snapped(b / a, 0.02f), 0.45f, 1.35f);
+        if (Mathf.Abs(k - 1f) < 0.05f) return;
+        var fin = PartValidator.RelativeTransform(bout, cou).Origin; float l2 = fin.LengthSquared(); if (l2 < 1e-5f) return;
+        int i = 0;
+        foreach (var m in SeamFuser.OwnMeshes(cou).ToList())
+        {
+            var key = (def.Id, $"bout {k:0.00}", i++);
+            if (!_fitted.TryGetValue(key, out var mesh))
+            {
+                var xf = PartValidator.RelativeTransform(m, cou); var back = xf.AffineInverse();
+                _fitted[key] = mesh = SpineCurve.Warp(m.Mesh, v =>
+                {
+                    var p = xf * v; float t = p.Dot(fin) / l2; var axe = fin * t;
+                    return back * (axe + (p - axe) * Mathf.Lerp(1f, k, Mathf.SmoothStep(0.15f, 0.95f, t)));
+                });
+            }
+            m.Mesh = mesh;
+        }
+    }
+
     /// <summary>Plie le corps le long de sa colonne : maillage et ancres.</summary>
     static void BendBody(Creature c, CreatureBlueprint bp, Node3D body)
     {
@@ -342,7 +372,11 @@ public static class CreatureAssembler
                 Ailes.Declare(c, def, inst);
             }
             // Colonne redressée : le cou en rattrape une part, la tête le reste, pour que le regard porte devant.
-            if (slot == Slots.Cou) inst.Scale *= Accorde(slot, def, bp.Def(Slots.Corps));
+            if (slot == Slots.Cou)
+            {
+                inst.Scale *= Accorde(slot, def, bp.Def(Slots.Corps));
+                Effile(inst, def, bp.Def(Slots.Tete), bp.ScaleOf(Slots.Tete));
+            }
             if (slot == Slots.Tete) inst.Scale *= Accorde(slot, def, bp.Def(Slots.Cou));
             if (slot == Slots.Cou) { c.Neck = inst; c.NeckBase = Level(c, 0.45f) * bp.RotOf(slot); ApplyRotation(inst, c.NeckBase); }
             if (slot == Slots.Tete) { c.Head = inst; c.HeadBase = Level(c, 0.55f) * bp.RotOf(slot); ApplyRotation(inst, c.HeadBase); }
