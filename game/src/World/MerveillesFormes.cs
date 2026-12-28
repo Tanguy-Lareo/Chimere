@@ -372,16 +372,18 @@ public class Pitons : Merveille
 {
     public const float Portee = 128f; const float H = 27f;
     public override GenreMerveille Genre => GenreMerveille.Pitons;
-    readonly List<(Vector2 c, float r, float h, FalaiseRonde f)> _p = new(); readonly Vector2 _voisin;
+    readonly List<(Vector2 c, float r, float h, FalaiseRonde f)> _p = new(); readonly Vector2 _voisin, _seuil;
 
     public Pitons(Planete p, Vector3 d, float tour, int graine, Zone z) : base(p, d, tour, graine, z, Portee)
     {
-        var r = new Random(graine); float av = 0.55f; _voisin = Rond(av, 39f);
+        var r = new Random(graine); float av = 0.55f; _voisin = Rond(av, 39f); _seuil = Rond(av + 0.55f + 5.13f, 31);
         Pose(r, Vector2.Zero, 20f, H, true, av); Pose(r, _voisin, 13.5f, H + 0.4f, false, 0);
         for (int e = 0; e < 900 && _p.Count < 24; e++)
         {
             var c = Rond(A(r, 0, 6.28f), 96f * Mathf.Sqrt((float)r.NextDouble())); float ray = Mele(4.6f, 11f, Mathf.Pow((float)r.NextDouble(), 1.4f)), h = ray * A(r, 2.8f, 4.6f) + A(r, 6, 15);
             if (_p.Any(o => o.c.DistanceTo(c) < o.r + ray + (o.r == 20f ? 9f : 6f))) continue;
+            // Le pied de la rampe reste dégagé.
+            if (c.DistanceTo(_seuil) < ray * 1.35f + 7f) continue;
             // La vue reste ouverte sous le pont et vers l'entrée.
             if (c.X > 20 && Mathf.Abs(c.Y) < 6 + ray || Mathf.Abs(Mathf.AngleDifference(c.Angle(), av)) < 0.35f && c.Length() < 60) continue; Pose(r, c, ray, Mathf.Min(h, 58f), false, 0);
         }
@@ -416,6 +418,8 @@ public class Pitons : Merveille
     public override float Relief(Vector2 l, float h0)
     {
         float m = Lisse(Portee - 5f, 92f, l.Length()), pied = 0; foreach (var (c, r, _, _) in _p) pied = Mathf.Max(pied, Lisse(r + 9f, r + 1f, l.DistanceTo(c)));
+        // Aucune ravine ne barre l'arrivée à la rampe.
+        pied = Mathf.Max(pied, Lisse(17f, 8f, l.DistanceTo(_seuil)));
         return Mele(h0, Mele(2.7f + 1.5f * Fb(l, 21f, 2, 3) - 4.2f * Lisse(0.12f, 0.5f, Br(l, 19f, 4)), 2.6f + 0.3f * Br(l, 7f, 5), pied), m);
     }
     public override float Marche(Vector2 l, float t)
