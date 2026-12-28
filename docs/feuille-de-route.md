@@ -10,6 +10,12 @@ qui dévore tout le monde est une créature légitime.
 
 Le jeu s'inspire d'un genre. Nom, univers, modèles, interface et textes restent originaux.
 
+## Merveilles naturelles
+
+Demande du 28 décembre 2026 : parmi les lieux à découvrir, inventer aussi des formations naturelles, « comme le grand canyon, des cascades ou autre ». Elles sont sculptées dans la planète elle-même (on y descend, on passe derrière), et comptent comme des lieux : nom, récit, découverte, repère sur la carte.
+
+Premières idées : grand canyon à strates, cascade à plusieurs sauts avec sa grotte derrière le rideau d'eau, gouffre bleu, champ de geysers et bassins en terrasses, arches et ponts de pierre, forêt de pitons, caldeira et son lac, chaussée de basalte, glacier crevassé, mer de dunes, arbre pétrifié, grotte aux cristaux.
+
 ## Esthétique
 
 **Plus naturaliste que l'absurde des créatures de Spore.** Cela vaut pour chaque pièce : proportions justes,
