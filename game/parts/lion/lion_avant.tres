@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/lion/lion_avant.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "lion_avant"
+DisplayName = "Patte avant de lion"
+Animal = "lion"
+Type = 6
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("avant", "arriere")
+MinScale = 0.7
+MaxScale = 1.4
+Weight = 9.0
+Stats = {"vitesse": 2.0, "resistance": 1.0, "portance": 85.0}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray()
+Posture = 0
+Category = "jambe"

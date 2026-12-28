@@ -62,52 +62,65 @@ void fragment() {
 
 	vec3 vue = normalize(VERTEX);                                   // caméra → surface, repère vue
 	vec3 nv = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	vec3 r = reflect(vue, nv);
-	vec3 rm = normalize((INV_VIEW_MATRIX * vec4(r, 0.0)).xyz);
-	rm.y = abs(rm.y) + 0.004;
+	// Vue de dessous : une fenêtre sur le ciel à l'aplomb (réfraction), un miroir sombre et moiré au-delà.
+	vec3 vm = normalize((INV_VIEW_MATRIX * vec4(vue, 0.0)).xyz);
+	if (dot(vm, radiale) > 0.0) {
+		vec3 nd = normalize(radiale + vec3(-pente.x, 0.0, -pente.y) * (0.10 + force * 1.6));
+		float c = dot(vm, nd);
+		vec3 dehors = normalize(vm + (vm - nd * c) * 0.33 * smoothstep(1.0, 0.7, c));
+		dehors.y = abs(dehors.y) + 0.02;
+		float moire = pow(clamp(0.5 + 0.55 * (pente.x + pente.y), 0.0, 1.0), 3.0);
+		vec3 miroir = teinte * (0.42 + 0.9 * moire * smoothstep(0.05, 0.6, c));
+		ALBEDO = mix(miroir, ciel(dehors, 3) * vec3(0.72, 0.98, 0.98) * (0.85 + 0.5 * moire), smoothstep(0.58, 0.76, c));
+		ALPHA = 1.0;
+	} else {
+		vec3 r = reflect(vue, nv);
+		vec3 rm = normalize((INV_VIEW_MATRIX * vec4(r, 0.0)).xyz);
+		rm.y = abs(rm.y) + 0.004;
 
-	vec3 reflet = ciel(normalize(rm), 4);
-	// Marche de rayon dans l'espace écran.
-	float pas = 0.18 + dist * 0.012;
-	vec3 q = VERTEX + r * pas ;
-	for (int i = 0; i < pas_reflet; i++) {
-		vec4 c = PROJECTION_MATRIX * vec4(q, 1.0);
-		vec2 uv = c.xy / c.w * 0.5 + 0.5;
-		if (c.w <= 0.0 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
-		float z = prof_vue(uv, INV_PROJECTION_MATRIX);
-		float ecart = z - q.z;                                      // > 0 : le rayon passe derrière l'objet
-		if (ecart > 0.0 && ecart < pas * 2.2 + 0.4) {
-			// Affinage par dichotomie : supprime l'effet de marches.
-			vec3 a = q - r * pas;
-			vec3 b = q;
-			for (int k = 0; k < 5; k++) {
-				vec3 mi = (a + b) * 0.5;
-				vec4 cm = PROJECTION_MATRIX * vec4(mi, 1.0);
-				vec2 um = cm.xy / cm.w * 0.5 + 0.5;
-				if (prof_vue(um, INV_PROJECTION_MATRIX) > mi.z) { b = mi; uv = um; } else { a = mi; }
+		vec3 reflet = ciel(normalize(rm), 4);
+		// Marche de rayon dans l'espace écran.
+		float pas = 0.18 + dist * 0.012;
+		vec3 q = VERTEX + r * pas ;
+		for (int i = 0; i < pas_reflet; i++) {
+			vec4 c = PROJECTION_MATRIX * vec4(q, 1.0);
+			vec2 uv = c.xy / c.w * 0.5 + 0.5;
+			if (c.w <= 0.0 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
+			float z = prof_vue(uv, INV_PROJECTION_MATRIX);
+			float ecart = z - q.z;                                      // > 0 : le rayon passe derrière l'objet
+			if (ecart > 0.0 && ecart < pas * 2.2 + 0.4) {
+				// Affinage par dichotomie : supprime l'effet de marches.
+				vec3 a = q - r * pas;
+				vec3 b = q;
+				for (int k = 0; k < 5; k++) {
+					vec3 mi = (a + b) * 0.5;
+					vec4 cm = PROJECTION_MATRIX * vec4(mi, 1.0);
+					vec2 um = cm.xy / cm.w * 0.5 + 0.5;
+					if (prof_vue(um, INV_PROJECTION_MATRIX) > mi.z) { b = mi; uv = um; } else { a = mi; }
+				}
+				// Un écart résiduel trahit un objet mince traversé : on fond vers le ciel au lieu de moucheter.
+				float net = 1.0 - smoothstep(0.25, 1.3, prof_vue(uv, INV_PROJECTION_MATRIX) - b.z);
+				float bord = net * smoothstep(0.0, 0.10, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+				reflet = mix(reflet, textureLod(ecran, uv, 0.5).rgb, bord);
+				break;
 			}
-			// Un écart résiduel trahit un objet mince traversé : on fond vers le ciel au lieu de moucheter.
-			float net = 1.0 - smoothstep(0.25, 1.3, prof_vue(uv, INV_PROJECTION_MATRIX) - b.z);
-			float bord = net * smoothstep(0.0, 0.10, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
-			reflet = mix(reflet, textureLod(ecran, uv, 0.5).rgb, bord);
-			break;
+			q += r * pas;
+			pas *= 1.17;
 		}
-		q += r * pas;
-		pas *= 1.17;
-	}
 
-	float fres = 0.035 + 0.965 * pow(1.0 - clamp(dot(-vue, nv), 0.0, 1.0), 4.0);
-	vec2 decal = nv.xy * 0.02 / (1.0 + dist * 0.08);
-	vec2 uvr = SCREEN_UV + decal;
-	float fond = prof_vue(uvr, INV_PROJECTION_MATRIX);
-	if (fond > VERTEX.z) { uvr = SCREEN_UV; fond = prof_vue(uvr, INV_PROJECTION_MATRIX); }
-	float epais = max(VERTEX.z - fond, 0.0);
-	vec3 dessous = mix(teinte, textureLod(ecran, uvr, 0.0).rgb * mix(vec3(0.75), vec3(0.62, 0.95, 0.95), smoothstep(0.05, 0.25, teinte.g)), exp(-epais * absorption));
-	vec3 col = mix(dessous, reflet * 0.92, fres);
-	// Liseré d'écume grise, seulement côté mer.
-	float ecume = large * smoothstep(0.75, 0.0, epais) * smoothstep(0.5, 0.75, bruit2(sol * 1.7 + TIME * 0.35));
-	col += mix(brume_air, vec3(0.75), 0.3) * ecume;
-	// Bord fondu contre la rive.
-	ALBEDO = col;
-	ALPHA = smoothstep(0.0, 0.07, epais);
+		float fres = 0.035 + 0.965 * pow(1.0 - clamp(dot(-vue, nv), 0.0, 1.0), 4.0);
+		vec2 decal = nv.xy * 0.02 / (1.0 + dist * 0.08);
+		vec2 uvr = SCREEN_UV + decal;
+		float fond = prof_vue(uvr, INV_PROJECTION_MATRIX);
+		if (fond > VERTEX.z) { uvr = SCREEN_UV; fond = prof_vue(uvr, INV_PROJECTION_MATRIX); }
+		float epais = max(VERTEX.z - fond, 0.0);
+		vec3 dessous = mix(teinte, textureLod(ecran, uvr, 0.0).rgb * mix(vec3(0.75), vec3(0.62, 0.95, 0.95), smoothstep(0.05, 0.25, teinte.g)), exp(-epais * absorption));
+		vec3 col = mix(dessous, reflet * 0.92, fres);
+		// Liseré d'écume grise, seulement côté mer.
+		float ecume = large * smoothstep(0.75, 0.0, epais) * smoothstep(0.5, 0.75, bruit2(sol * 1.7 + TIME * 0.35));
+		col += mix(brume_air, vec3(0.75), 0.3) * ecume;
+		// Bord fondu contre la rive.
+		ALBEDO = col;
+		ALPHA = smoothstep(0.0, 0.07, epais);
+	}
 }
