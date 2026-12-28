@@ -333,7 +333,6 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Onglet Pièces** : une seule grille de vignettes, une recherche, des filtres Terre, Air et Mer. Un nouvel animal se range seul.
 - **Robes sauvages** : chaque espèce tire une robe dans les tons de son pays, plus sombre chez les prédateurs
   (`RobesSauvages.cs`).
-- **Limites connues** : une aile étrangère garde sa taille d'origine et paraît petite sur un gros corps.
 
 ![](captures/55-toucan.jpg)
 ![](captures/61-onglet-pieces.jpg)
@@ -376,3 +375,11 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Reste** : fluidité non mesurée sur une vraie carte graphique ; l'herbier et le lagon sont les parcelles les plus chargées.
 
 ![](captures/56-fonds-marins.jpg)
+
+## 24. Le faucon, des greffes plus justes
+
+- **Faucon pèlerin** : le plus rapide en piqué. Réussi posé, encore en retrait de l'artwork en vol.
+- **Ailes étrangères** : elles grandissent avec le corps qui les porte (`MatchWings`), sans changer l'aptitude au vol.
+- **Petites têtes sur grosses encolures** : le bout du cou s'amincit et recule jusqu'à son ancre ; elles ne s'y noient plus.
+
+![](captures/59-faucon.jpg)

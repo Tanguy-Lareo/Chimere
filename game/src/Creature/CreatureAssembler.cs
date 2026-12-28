@@ -148,7 +148,7 @@ public static class CreatureAssembler
     {
         if (porteuse == null || piece.Animal == porteuse.Animal) return 1f;
         float a = Section($"{piece.Animal}_{slot}"), b = Section($"{porteuse.Animal}_{slot}");
-        return a < 0.01f || b < 0.01f ? 1f : Mathf.Clamp(Mathf.Sqrt(b / a), 0.75f, 1.55f);
+        return a < 0.01f || b < 0.01f ? 1f : Mathf.Clamp(Mathf.Sqrt(b / a), 0.75f, slot == Slots.Tete ? 1.9f : 1.55f);
     }
 
     /// <summary>
@@ -161,7 +161,7 @@ public static class CreatureAssembler
         // Rapport entre la tête posée et celle pour laquelle ce cou a été dessiné, dans l'échelle du cou.
         float a = Section($"{def.Animal}_{Slots.Tete}"), b = Section($"{tete.Animal}_{Slots.Tete}") * Accorde(Slots.Tete, tete, def) * echelle;
         if (a < 0.01f || b < 0.01f) return;
-        float k = Mathf.Clamp(Mathf.Snapped(b / a, 0.02f), 0.45f, 1.35f);
+        float k = Mathf.Clamp(Mathf.Snapped(b / a, 0.02f), 0.40f, 1.35f);
         if (Mathf.Abs(k - 1f) < 0.05f) return;
         var fin = PartValidator.RelativeTransform(bout, cou).Origin; float l2 = fin.LengthSquared(); if (l2 < 1e-5f) return;
         int i = 0;
@@ -174,11 +174,38 @@ public static class CreatureAssembler
                 _fitted[key] = mesh = SpineCurve.Warp(m.Mesh, v =>
                 {
                     var p = xf * v; float t = p.Dot(fin) / l2; var axe = fin * t;
-                    return back * (axe + (p - axe) * Mathf.Lerp(1f, k, Mathf.SmoothStep(0.15f, 0.95f, t)));
+                    // Ce qui dépasse l'ancre était fait pour se perdre dans une grosse tête : une petite s'y noierait.
+                    var pose = t > 1f && k < 1f ? fin * (1f + (t - 1f) * k * k * 0.5f) : axe;
+                    return back * (pose + (p - axe) * Mathf.Lerp(1f, k, Mathf.SmoothStep(0.15f, 0.95f, t)));
                 });
             }
             m.Mesh = mesh;
         }
+    }
+
+    static readonly System.Collections.Generic.Dictionary<string, float> _troncs = new();
+
+    /// <summary>
+    /// Accorde des ailes étrangères au corps qui les porte : celles d'une chouette grandissent sur un ours au lieu de lui pendre au
+    /// dos comme un ornement. L'écart de longueur n'est rattrapé qu'en partie, et jamais à la baisse. Rien que l'image : la voilure,
+    /// donc l'aptitude au vol, reste celle de la fiche.
+    /// </summary>
+    static float MatchWings(PartDef dos, PartDef corps)
+    {
+        if (corps == null || dos.Animal == corps.Animal) return 1f;
+        // Longueur du tronc, dressé ou couché.
+        float Tronc(string animal)
+        {
+            lock (_troncs) if (_troncs.TryGetValue(animal, out float v)) return v;
+            float r = 0; if (PartRegistry.Get(animal + "_corps")?.Model?.Instantiate<Node3D>() is { } n)
+            {
+                foreach (var m in SeamFuser.OwnMeshes(n)) { var t = m.GetAabb().Size; r = Mathf.Max(r, new Vector2(t.Y, t.Z).Length()); }
+                n.Free();
+            }
+            lock (_troncs) _troncs[animal] = r; return r;
+        }
+        float a = Tronc(dos.Animal), b = Tronc(corps.Animal);
+        return a < 0.01f || b < 0.01f ? 1f : Mathf.Clamp(Mathf.Pow(b / a, 0.75f), 1f, 2.4f);
     }
 
     /// <summary>Plie le corps le long de sa colonne : maillage et ancres.</summary>
@@ -391,6 +418,7 @@ public static class CreatureAssembler
             {
                 BendBack(c, anchor, inst);
                 Ailes.Declare(c, def, inst);
+                if (c.Wings.Count > 0) inst.Scale *= MatchWings(def, bp.Def(Slots.Corps));
             }
             // Colonne redressée : le cou en rattrape une part, la tête le reste, pour que le regard porte devant.
             if (slot == Slots.Cou)

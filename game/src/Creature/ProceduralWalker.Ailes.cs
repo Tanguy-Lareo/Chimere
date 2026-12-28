@@ -14,6 +14,8 @@ public partial class ProceduralWalker
     public float Battement => _wingBeat; public float Poussee => _wingPush;
     float _wingPli, _etire = -1f, _etireDans = 6f, _dive;
     bool _aBouge, _eventail;
+    /// <summary>Battement arrêté à cette phase (planches de jugement) ; NaN : il bat.</summary>
+    public float PhaseFigee = float.NaN;
 
     void PrepareAiles()
     {
@@ -25,7 +27,7 @@ public partial class ProceduralWalker
         if (_c.Wings.Count > 0 && _c.TailSegments.Count > 1 && _c.TailSegments[1] is MeshInstance3D { Mesh: not null } m)
         {
             var b = m.GetAabb().Size;
-            _eventail = b.X > 0.8f * new Vector2(b.Y, b.Z).Length();
+            _eventail = b.X > 0.65f * new Vector2(b.Y, b.Z).Length();
         }
     }
 
@@ -48,6 +50,7 @@ public partial class ProceduralWalker
         // Une grande bête bat lentement ; en plané, un simple frisson. Le coup d'aile d'un rapace est lourd.
         float bat = 7.6f / Mathf.Sqrt(Mathf.Max(0.55f, _c.BodyLength));
         _wingBeat += dt * Mathf.Lerp(Mathf.Lerp(1.1f + 3f * run, 12f, _wingAir), Mathf.Lerp(1.4f, bat, _wingPush), _wingFly);
+        if (!float.IsNaN(PhaseFigee)) _wingBeat = PhaseFigee;
 
         // Tant qu'elle n'a pas bougé (vitrine, atelier), la bête garde la pose du modèle.
         bool mange = _reachHold > 0;

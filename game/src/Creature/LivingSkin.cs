@@ -676,6 +676,13 @@ public class LivingSkin
                 int near = -1; float best = 0.05f * 0.05f;
                 if (skin != null && skin.TryGetValue(part.Key, out var vs))
                     foreach (int v in vs) { float d = weld.P[v].DistanceSquaredTo(root); if (d < best) { best = d; near = v; } }
+                // Racine noyée dans la pièce voisine (haut de cuisse sous la croupe) : la soudure a mangé sa peau. Elle suit alors
+                // la peau qui l'a recouverte ; sinon elle partirait avec la patte seule et flotterait derrière la bête en vol.
+                if (near < 0 && weld != null)
+                {
+                    best = 0.14f * 0.14f;
+                    for (int v = 0; v < weld.P.Count; v++) { float d = weld.P[v].DistanceSquaredTo(root); if (d < best) { best = d; near = v; } }
+                }
                 if (near >= 0) Array.Copy(mix, near * nb, part.Mix, b * nb, nb);
                 else { Weigh(part.G, root, m); for (int k = 0; k < m.N; k++) part.Mix[b * nb + m.I[k]] = m.W[k]; }
             }
