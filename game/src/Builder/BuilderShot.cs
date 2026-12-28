@@ -30,7 +30,7 @@ public partial class BuilderShot : Node
     {
         var b = Builder;
         await Frames(5);
-        b.LoadPure(Vitrine); b.SelectSlot(null); b.Stage.SetView(52, 8);
+        if (Vitrine.Contains('+') || Vitrine.StartsWith("extreme")) b.SetBlueprint(Exemples.Get(Vitrine)); else b.LoadPure(Vitrine); b.SelectSlot(null); b.Stage.SetView(52, 8);
         await Shot("entier", 0.6);
         b.SelectSlot(Slots.Cou);
         await Shot("cou", 1.5);
