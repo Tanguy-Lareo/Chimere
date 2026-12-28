@@ -733,7 +733,7 @@ public static partial class CreatureAssembler
         string slot = Slots.FootOf(legSlot);
         var def = bp.Def(slot);
         bool souple = bp.Def(legSlot).Tentacule, nageoire = bp.Def(legSlot).Nageoire, has = !souple && !nageoire && def != null && def.Accepts(slot) && def.Model != null;   // ni nageoire ni bras souple n'a de pied
-        bool grounded = bp.IsGrounded(legSlot);
+        bool grounded = bp.IsGrounded(legSlot) && !Pend(bp, legSlot);
         float scale = bp.ScaleOf(slot);
         var info = new AnchorInfo { Slot = slot, Occupied = has };
         foreach (var (leg, left) in new[] { (legL, true), (legR, false) })

@@ -7,7 +7,7 @@ using Godot;
 namespace Chimere.World;
 
 /// <summary>Un modèle du catalogue : jusqu'à trois matières, un obstacle éventuel, des fruits.</summary>
-public class Modele
+public partial class Modele
 {
     public Facettes Bois, Feuilles, Lueur;
     public readonly List<Mesh> Mailles = new();
@@ -35,7 +35,7 @@ public partial class Catalogue
 
     int[] Ajoute(int n, Func<int, Modele> f)
     {
-        var r = new Modele[n]; Parallel.For(0, n, i => r[i] = f(i));
+        var r = new Modele[n]; Parallel.For(0, n, i => { bool avant = Facettes.Allege; Facettes.Allege = true; try { r[i] = f(i); } finally { Facettes.Allege = avant; } });
         Tous.AddRange(r); return Enumerable.Range(Tous.Count - n, n).ToArray();
     }
     static Modele De(ModelePlante p, float portee = 270f) => new() { Bois = p.Bois, Feuilles = p.Feuilles, Lueur = p.Lueur, RayonTronc = p.RayonTronc, HauteurTronc = p.HauteurTronc, Fruits = p.Fruits, Portee = portee };
@@ -77,7 +77,7 @@ public partial class Catalogue
         Cranes = Ajoute(3, i => Dur(Modeles.Crane(20 + i), 90f));
         Coriaces = Ajoute(3, i => Dur(Modeles.PlanteCoriace(70 + i), 130f));
         // Variété des pays hostiles : feuilles presque noires, pointes rousses.
-        CoriacesSombres = Ajoute(3, i => { var f = Modeles.PlanteCoriace(170 + i); for (int k = 0; k < f.C.Count; k++) { float l = f.C[k].Luminance; f.C[k] = new Color(0.10f, 0.075f, 0.07f).Lerp(new Color(0.46f, 0.22f, 0.12f), Mathf.Clamp(l * 1.3f, 0, 1)) with { A = f.C[k].A }; } return Dur(f, 130f); });
+        CoriacesSombres = Ajoute(3, i => Dur(Modeles.PlanteCoriace(170 + i).Repeint(c => new Color(0.10f, 0.075f, 0.07f).Lerp(new Color(0.46f, 0.22f, 0.12f), Mathf.Clamp(c.Luminance * 1.3f, 0, 1)) with { A = c.A }), 130f));
 
         Fougeres = Ajoute(3, i => Vert(Modeles.Fougere(20 + i, new Color(0.26f, 0.46f, 0.15f)), 85f, false));
         GrandesFeuilles = Ajoute(3, i => Vert(Modeles.GrandesFeuilles(30 + i, new Color(0.27f, 0.50f, 0.16f)), 115f));
@@ -105,7 +105,7 @@ public partial class Catalogue
         Fulgurites = Ajoute(5, i => De(Modeles.Fulgurite(940 + i, 1.1f + i * 0.42f), 170f));
 
         // La flore prend la teinte de la planète ; roches, os et lueurs gardent la leur.
-        foreach (var m in Tous) foreach (var f in new[] { m.Bois, m.Feuilles }) if (f != null) for (int i = 0; i < f.C.Count; i++) f.C[i] = p.Flore(f.C[i]);
+        foreach (var m in Tous) foreach (var f in new[] { m.Bois, m.Feuilles }) f?.Repeint(p.Flore);
 
         var tige = matHerbe(70f, 0.07f);
         Fleurs = Ajoute(3, i => Brin(Modeles.Fleurs(60 + i, 0.40f, 6, false), tige, 70f));
@@ -118,11 +118,13 @@ public partial class Catalogue
         Roseaux = Ajoute(3, i => Brin(Modeles.Roseaux(230 + i), ros, 110f));
 
         Marins(p);
-        // Les maillages se créent sur le fil principal.
+        foreach (var ids in new[] { Herbe, HerbeLoin, HerbeHaute, Roseaux, HerbeMarine, HerbeMarineLoin }) foreach (int i in ids) Tous[i].Tapis = true;
+        // Les maillages se créent sur le fil principal ; les formes de loin, à la première rencontre.
         foreach (var m in Tous)
         {
             void M(Facettes f, Material mat) { if (f is { V.Count: > 0 }) m.Mailles.Add(f.Maillage(mat)); }
             M(m.Bois, m.Matiere ?? solide); M(m.Feuilles, feuillage); M(m.Lueur, m.Eclat ?? lueur);
+            m.Prepare(m.Matiere ?? solide, feuillage, m.Eclat ?? lueur);
         }
         Fruit = Modeles.Fruit(3).Maillage(solide);
     }
@@ -186,6 +188,8 @@ public partial class Semeur
     Semeur(Planete p, Catalogue c, int f, int a, int b) { _p = p; _c = c; _f = f; _a = a; _b = b; }
 
     float A(float a, float b) => a + (float)_r.NextDouble() * (b - a);
+    /// <summary>Case du dernier point tiré, sur seize : les herbes y changent de forme ensemble.</summary>
+    int _case;
     int Un(int[] m) => m[_r.Next(m.Length)];
 
     /// <summary>Tire un point dans la parcelle (ou un quart) ; rend le sommet le plus proche, où lire les champs.</summary>
@@ -193,6 +197,7 @@ public partial class Semeur
     {
         float u = A(0, 1), v = A(0, 1);
         if (quart >= 0) { u = (u + quart % 2) / 2; v = (v + quart / 2) / 2; }
+        _case = (int)Mathf.Min(u * 4, 3) + 4 * (int)Mathf.Min(v * 4, 3);
         k = Mathf.RoundToInt(u * Planete.C) * Champs.L + Mathf.RoundToInt(v * Planete.C);
         return _p.Direction(_f, (_a + u) / _p.NP * 2 - 1, (_b + v) / _p.NP * 2 - 1);
     }
@@ -470,7 +475,7 @@ public partial class Semeur
             if (type == 2) col = col.Lerp(Biomes.Fond(w, b => b.Herbe2), 0.5f);
             if (type == 3) col = new Color(0.40f, 0.46f, 0.20f).Lerp(new Color(0.27f, 0.245f, 0.165f), w[1]);
             col = _p.Flore(col) * t; col.A = (float)_r.NextDouble();
-            _s.Ajoute(modele, new Transform3D(Tourne(d, tour) * Basis.FromScale(new Vector3(s, s * ey, s)), o), col, quart);
+            _s.Ajoute(modele, new Transform3D(Tourne(d, tour) * Basis.FromScale(new Vector3(s, s * ey, s)), o), col, _case);
         }
     }
 

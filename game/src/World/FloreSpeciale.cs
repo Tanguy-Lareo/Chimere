@@ -137,13 +137,27 @@ public static partial class Modeles
         }
         Color C(float t, float n) { var c = Facettes.Nuance(col, Mathf.Lerp(0.42f, 1.15f, t) * n); c.A = Mathf.Lerp(0.96f, 0.30f, t * eclat); return c; }
         var ax = pied + axe * l * 0.5f;
-        for (int k = 0; k < cotes; k++)
+        if (!f.Seul(() =>
         {
-            int k1 = (k + 1) % cotes; float n = rng.R(0.78f, 1.18f); Color c0 = C(0, n), c1 = C(0.42f, n), c2 = C(0.8f, n), c3 = C(1f, n * 1.05f);
-            f.TriDehors(bas[k], bas[k1], mi[k], ax, c0, c0, c1); f.TriDehors(bas[k1], mi[k1], mi[k], ax, c0, c1, c1);
-            f.TriDehors(mi[k], mi[k1], ep[k], ax, c1, c1, c2); f.TriDehors(mi[k1], ep[k1], ep[k], ax, c1, c2, c2);
-            f.TriDehors(ep[k], ep[k1], pointe, ax, c2, c2, c3);
+            for (int k = 0; k < cotes; k++)
+            {
+                int k1 = (k + 1) % cotes; float n = rng.R(0.78f, 1.18f); Color c0 = C(0, n), c1 = C(0.42f, n), c2 = C(0.8f, n), c3 = C(1f, n * 1.05f);
+                f.TriDehors(bas[k], bas[k1], mi[k], ax, c0, c0, c1); f.TriDehors(bas[k1], mi[k1], mi[k], ax, c0, c1, c1);
+                f.TriDehors(mi[k], mi[k1], ep[k], ax, c1, c1, c2); f.TriDehors(mi[k1], ep[k1], ep[k], ax, c1, c2, c2);
+                f.TriDehors(ep[k], ep[k1], pointe, ax, c2, c2, c3);
+            }
+        })) return;
+        // De loin : le même cristal en moins de pans, sans son anneau du milieu, puis sans pied.
+        void Reduit(Facettes g, int c, bool pied0)
+        {
+            for (int k = 0; k < c; k++)
+            {
+                int a = k * cotes / c, b = (k + 1) % c * cotes / c; float n = 0.86f + (k * 3 % 4) * 0.08f; Color c0 = C(0, n), c2 = C(0.8f, n), c3 = C(1f, n * 1.05f);
+                if (pied0) { g.TriDehors(bas[a], bas[b], ep[a], ax, c0, c0, c2); g.TriDehors(bas[b], ep[b], ep[a], ax, c0, c2, c2); } else g.TriDehors(pied, ep[b], ep[a], ax, c0, c2, c2);
+                g.TriDehors(ep[a], ep[b], pointe, ax, c2, c2, c3);
+            }
         }
+        Reduit(f.Moyen, cotes > 5 ? 4 : 3, true); Reduit(f.Loin, 3, l > 2.5f);
     }
 
     /// <summary>Gerbe de grands cristaux autour d'une lame maîtresse.</summary>
@@ -230,7 +244,7 @@ public static partial class Modeles
             float a = i * 2.4f, l = h * (i == 0 ? 1f : rng.R(0.22f, 0.62f)), v = i == 0 ? 0.05f : rng.R(0.10f, 0.38f); var d = new Vector3(Mathf.Cos(a) * Mathf.Sin(v), Mathf.Cos(v), Mathf.Sin(a) * Mathf.Sin(v));
             Aiguille(m.Bois, rng, new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * (i == 0 ? 0 : h * 0.09f) - Vector3.Up * 0.6f, d, l, l * (i == 0 ? 0.095f : 0.14f), roche, 0f, 5);
         }
-        for (int i = 0; i < m.Bois.C.Count; i++) m.Bois.C[i] = m.Bois.C[i] with { A = 0.8f };
+        m.Bois.Repeint(c => c with { A = 0.8f });
         // Traînées vitrifiées qui descendent de la pointe.
         for (int i = 0; i < 3; i++)
         {

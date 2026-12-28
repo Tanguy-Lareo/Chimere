@@ -17,7 +17,10 @@ public static partial class Modeles
         Color K(float v, float j) => new(c.R * v, c.G * v, c.B * v, j);
         var c0 = K(0.62f, jeu0); var c1 = K(0.88f, Mathf.Lerp(jeu0, 1, 0.35f)); var c2 = K(1.05f, Mathf.Lerp(jeu0, 1, 0.7f)); var c3 = K(1.22f, 1f);
         Vector3 a1 = a - cote * large * 0.5f + pli, a2 = a + cote * large * 0.5f + pli, b1 = b - cote * large * 0.42f - pli, b2 = b + cote * large * 0.42f - pli;
-        f.Tri(o, a1, a2, c0, c1, c1); f.Tri(a1, b1, b2, c1, c2, c2); f.Tri(a1, b2, a2, c1, c2, c1); f.Tri(b1, t, b2, c2, c3, c2);
+        if (!f.Seul(() => { f.Tri(o, a1, a2, c0, c1, c1); f.Tri(a1, b1, b2, c1, c2, c2); f.Tri(a1, b2, a2, c1, c2, c1); f.Tri(b1, t, b2, c2, c3, c2); })) return;
+        // De loin : un cerf-volant, puis un seul pan.
+        Vector3 k1 = a.Lerp(b, 0.4f) - cote * large * 0.52f, k2 = a.Lerp(b, 0.4f) + cote * large * 0.52f; f.Moyen.Tri(o, k1, k2, c0, c1, c1); f.Moyen.Tri(k1, t, k2, c1, c3, c1);
+        f.Loin.Tri(o, b - cote * large * 0.62f, t + cote * large * 0.3f, c0, c2, c3);
     }
 
     /// <summary>Varech géant : des tiges de seize mètres accrochées à la roche, garnies de lames jusqu'à la surface.</summary>
@@ -57,7 +60,8 @@ public static partial class Modeles
         {
             float a = rng.R(0, Mathf.Tau), r = Mathf.Sqrt((float)rng.NextDouble()) * etale, b = rng.R(0, Mathf.Tau), l = h * rng.R(0.55f, 1.15f), t = rng.R(0.75f, 1.2f); var o = new Vector3(Mathf.Cos(a) * r, -0.05f, Mathf.Sin(a) * r); var c = new Vector3(Mathf.Cos(b), 0, Mathf.Sin(b)) * large * 0.5f; var p = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * l * rng.R(0.05f, 0.3f);
             Color K(float v, float j) => new(v * t, v * t, v * t, j); var m = o + Vector3.Up * l * 0.55f + p * 0.35f;
-            f.Tri(o - c, m - c, m + c, K(0.45f, 0), K(0.85f, 0.4f), K(0.85f, 0.4f)); f.Tri(o - c, m + c, o + c, K(0.45f, 0), K(0.85f, 0.4f), K(0.45f, 0)); f.Tri(m - c, o + Vector3.Up * l + p, m + c, K(0.85f, 0.4f), K(1.2f, 1f), K(0.85f, 0.4f));
+            if (!f.Seul(() => { f.Tri(o - c, m - c, m + c, K(0.45f, 0), K(0.85f, 0.4f), K(0.85f, 0.4f)); f.Tri(o - c, m + c, o + c, K(0.45f, 0), K(0.85f, 0.4f), K(0.45f, 0)); f.Tri(m - c, o + Vector3.Up * l + p, m + c, K(0.85f, 0.4f), K(1.2f, 1f), K(0.85f, 0.4f)); })) continue;
+            f.Moyen.Tri(o - c * 1.4f, o + Vector3.Up * l + p, o + c * 1.4f, K(0.5f, 0), K(1.15f, 1f), K(0.5f, 0)); if (i % 2 == 0) f.Loin.Tri(o - c * 2.4f, o + Vector3.Up * l + p, o + c * 2.4f, K(0.5f, 0), K(1.15f, 1f), K(0.5f, 0));
         }
         return f;
     }
@@ -119,6 +123,7 @@ public static partial class Modeles
             f.Tube(new[] { p, p.Lerp(haut, 0.5f), haut }, new[] { r * 0.7f, r, r * 1.18f }, 7, c, rng, 0.08f);
             // Le couvercle du tube devient l'ouverture : noire.
             for (int q = f.C.Count - 21; q < f.C.Count; q++) f.C[q] = Facettes.Nuance(col, 0.12f);
+            if (f.Moyen != null) for (int q = 0; q < 5; q++) for (int s = 0; s < 3; s++) f.Moyen.C[^(1 + q * 9 + s)] = Facettes.Nuance(col, 0.12f);
         }
         return f;
     }
@@ -127,7 +132,7 @@ public static partial class Modeles
     public static Facettes ArcheMarine(int graine, float large, float haut, Color gris)
     {
         var rng = new Random(graine); var f = new Facettes(); const int n = 10; var p = new Vector3[n + 1]; var r = new float[n + 1]; float biais = rng.R(-0.3f, 0.3f);
-        for (int i = 0; i <= n; i++) { float t = i / (float)n, a = Mathf.Pi * t, bord = Mathf.Abs(t - 0.5f) * 2; p[i] = new Vector3(-Mathf.Cos(a) * large * 0.5f + rng.R(-0.4f, 0.4f), Mathf.Pow(Mathf.Sin(a), 0.75f) * haut - (i is 0 or n ? 6.5f : 0) + rng.R(-0.4f, 0.4f), Mathf.Sin(a * 2) * large * biais * 0.3f + rng.R(-0.5f, 0.5f)); r[i] = large * Mathf.Lerp(0.105f, 0.23f, bord * bord) * rng.R(0.85f, 1.15f); }
+        for (int i = 0; i <= n; i++) { float t = i / (float)n, a = Mathf.Pi * t, bord = Mathf.Abs(t - 0.5f) * 2; p[i] = new Vector3(-Mathf.Cos(a) * large * 0.5f + rng.R(-0.4f, 0.4f), Mathf.Pow(Mathf.Max(0, Mathf.Sin(a)), 0.75f) * haut - (i is 0 or n ? 6.5f : 0) + rng.R(-0.4f, 0.4f), Mathf.Sin(a * 2) * large * biais * 0.3f + rng.R(-0.5f, 0.5f)); r[i] = large * Mathf.Lerp(0.105f, 0.23f, bord * bord) * rng.R(0.85f, 1.15f); }
         f.Tube(p, r, 8, gris, rng, 0.24f, 0.16f);
         for (int i = 0; i < 5; i++) { float a = rng.R(0, 6.28f); f.Ajoute(Rocher(graine + i, new Vector3(1, 0.7f, 0.8f), 12, gris).Forme, new Transform3D(new Basis(Vector3.Up, a).Scaled(Vector3.One * large * rng.R(0.10f, 0.24f)), new Vector3((i % 2 * 2 - 1) * large * rng.R(0.35f, 0.75f), -0.2f, rng.R(-0.3f, 0.3f) * large))); }
         return f;

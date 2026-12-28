@@ -98,9 +98,22 @@ public static partial class CreatureAssembler
             if (k > 1.5f) k = Mathf.Clamp(faut / droite, 1.5f, 2.6f);
             else if (l.Upper is MeshInstance3D { Mesh: not null } cuisse && cuisse.GetAabb().Size.Z * Mathf.Abs(l.Root.Basis.Scale.Y) * k > 0.8f * place)
                 k = Mathf.Min(k, Mathf.Max(0.8f * k, 1.12f * faut / droite));   // cuisses serrées l'une contre l'autre : celle du milieu s'affine, en se redressant
-            l.Root.Basis = l.Root.Basis.Scaled(Vector3.One * Mathf.Max(k, 0.45f) * bp.ScaleOf(Slots.Milieu));
+            l.Root.Basis = l.Root.Basis.Scaled(Vector3.One * Mathf.Max(k, 0.45f) * TailleMilieu(bp));
         }
     }
+
+    /// <summary>
+    /// Taille de la paire du milieu par rapport aux deux autres, sur lesquelles elle se règle : trois paires réduites de moitié restent
+    /// d'accord entre elles, et une paire laissée à 1 suit ses voisines.
+    /// </summary>
+    static float TailleMilieu(CreatureBlueprint bp)
+    {
+        float s = bp.ScaleOf(Slots.Milieu), r = s / Mathf.Sqrt(bp.ScaleOf(Slots.Avant) * bp.ScaleOf(Slots.Arriere));
+        return Mathf.Abs(Mathf.Log(r)) < Mathf.Abs(Mathf.Log(s)) ? r : s;
+    }
+
+    /// <summary>Trop courte pour toucher le sol entre deux paires qui portent, elle pend sous le ventre comme de petits bras au lieu de courir dans le vide.</summary>
+    static bool Pend(CreatureBlueprint bp, string slot) => slot == Slots.Milieu && TailleMilieu(bp) < 0.85f && bp.IsGrounded(Slots.Avant) && bp.IsGrounded(Slots.Arriere);
 
     /// <summary>
     /// Amincit d'avant en arrière la cuisse du milieu quand elle empiète sur ses voisines : posées l'une dans l'autre, elles se

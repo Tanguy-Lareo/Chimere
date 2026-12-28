@@ -372,9 +372,22 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
   à brouter.
 - **Secrets** : la couvée cousue, sur la plaine ; l'œil au fond d'une fosse, qui s'ouvre quand on descend et suit la bête.
 - **Contrôle** : `--essai --volet=fonds` (coût des parcelles, bandeau, herbe, proie, lieux). Vues : `--seul=mer-…`.
-- **Reste** : fluidité non mesurée sur une vraie carte graphique ; l'herbier et le lagon sont les parcelles les plus chargées.
+- **Reste** : fluidité non mesurée sur une vraie carte graphique.
 
 ![](captures/56-fonds-marins.jpg)
+
+### Alléger l'image
+
+- Chaque modèle du décor est construit en trois formes d'un coup : entière de près, réduite à moyenne distance, silhouette au
+  loin (`Allegees.cs`). Chaque arbre change de forme selon sa propre distance ; les herbes, par cases de quinze mètres. Les ombres
+  ont leur maillage à elles, d'un seul tenant. Le maillage de près n'a pas changé d'un sommet.
+- Triangles par image, planète 7, avant puis après : bosquet 5,83 M, 1,09 M ; prairie 4,52 M, 0,90 M ; récif 2,82 M, 0,68 M ;
+  jungle 2,37 M, 0,51 M ; lagon 1,55 M, 0,59 M ; varech 1,17 M, 0,37 M.
+- **Contrôle** : `--essai --volet=bilan [--detail]` compte, sans affichage, ce que verrait la caméra dans dix-neuf milieux, ombres
+  comprises. Plafond : 1,2 M. Le compte est volontairement pessimiste, jusqu'à 40 % au-dessus du réel.
+- Les arches sous-marines étaient invisibles (un sommet mal calculé) : corrigé.
+
+![](captures/76-allegement.jpg)
 
 ## 24. Le faucon, des greffes plus justes
 
@@ -412,7 +425,9 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Garde-fou** : `parts/silhouettes.json` garde place, taille et sens de chaque pièce des animaux d'origine ; l'E2E échoue si l'une bouge. Après un modèle refait exprès : `E2E.tscn -- --silhouettes`.
 - **Cellule** : elle a ses sons, sourds et liquides, sans musique ([écouter](sons-cellule.ogg)). La voix des bêtes suit la taille de la tête et du corps.
 - **Banc** : `--suite --part=2/3` coupe la suite en morceaux à lancer côte à côte.
+- **Pieds larges** : deux pieds qui se touchaient étaient soudés par la peau. La paire s’écarte maintenant avant la soudure, au milieu comme à l’avant et à l’arrière.
 
+![](captures/74-centaure.jpg)
 ![](captures/72-six-pattes-melange.jpg)
 
 ## 28. Murène
@@ -422,3 +437,12 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Extrêmes** : tête de 0,4 à 3, queue de 0,4 à 2,5 regardées en images. Le crocodile à tête ×3 penche un peu mais marche.
 
 ![](captures/63-murene.jpg)
+
+## 29. Serpentaire, aile du faucon
+
+- **Serpentaire** d'après la planche 16 : grands pas, tête calme ; en vol ses longues pattes traînent sous la queue.
+- **Ailes à plumes** : le poignet se déplie en vol, l'aile est tendue et ne plie qu'à la remontée. Vaut pour tous les oiseaux.
+- **Faucon** : ses ailes donnent moins de vitesse à terre (4 → 2). Il reste le plus rapide en piqué.
+
+![](captures/64-serpentaire.jpg)
+![](captures/75-serpentaire-melanges.jpg)

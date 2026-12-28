@@ -9,7 +9,7 @@ namespace Chimere.World;
 /// Atelier de maillage low poly : chaque triangle a ses propres sommets et sa normale (ombrage plat),
 /// la couleur est portée par les sommets. Sert à tout le décor généré par code.
 /// </summary>
-public class Facettes
+public partial class Facettes
 {
     public readonly List<Vector3> V = new();
     public readonly List<Vector3> N = new();
@@ -25,6 +25,7 @@ public class Facettes
         if (n.LengthSquared() < 1e-12f) return;
         n = n.Normalized();
         V.Add(a); V.Add(b); V.Add(c); N.Add(n); N.Add(n); N.Add(n); C.Add(ca); C.Add(cb); C.Add(cc);
+        if (Moyen != null && !_seul) { Moyen.Tri(a, b, c, ca, cb, cc); Loin.Tri(a, b, c, ca, cb, cc); }
     }
 
     public void Tri(Vector3 a, Vector3 b, Vector3 c, Color col) => Tri(a, b, c, col, col, col);
@@ -41,6 +42,7 @@ public class Facettes
 
     public void Ajoute(Facettes f, Transform3D t, float teinte = 1f)
     {
+        if (Allege && !_seul && (Moyen ?? f.Moyen) != null) { if (Seul(() => Ajoute(f, t, teinte))) { Moyen.Ajoute(f.Moyen ?? f, t, teinte); Loin.Ajoute(f.Loin ?? f, t, teinte); } return; }
         var nb = t.Basis.Inverse().Transposed();
         bool miroir = t.Basis.Determinant() < 0;
         for (int i = 0; i < f.V.Count; i += 3)
@@ -74,6 +76,11 @@ public class Facettes
     /// Tube facetté le long d'un chemin, rayons par point ; anneaux irréguliers. Un rayon final nul fait une pointe.
     /// </summary>
     public void Tube(IList<Vector3> pts, IList<float> rayons, int cotes, Color col, Random rng, float irreg = 0.18f, float contraste = 0.18f)
+    {
+        float phase0 = 0; if (Seul(() => phase0 = TubePlein(pts, rayons, cotes, col, rng, irreg, contraste))) FutsAlleges(pts, rayons, cotes, phase0, col);
+    }
+
+    float TubePlein(IList<Vector3> pts, IList<float> rayons, int cotes, Color col, Random rng, float irreg, float contraste)
     {
         int n = pts.Count;
         var dir0 = (pts[1] - pts[0]).Normalized();
@@ -118,6 +125,7 @@ public class Facettes
         }
         if (rayons[n - 1] >= 1e-3f)
             for (int k = 0; k < cotes; k++) TriDehors(prev[k], prev[(k + 1) % cotes], pts[n - 1], pts[n - 2], col);
+        return phase;
     }
 
     /// <summary>Enveloppe convexe d'un nuage de points (force brute, prévu pour moins de 40 points).</summary>
@@ -148,7 +156,12 @@ public class Facettes
         var mil = pied + axe * longueur * 0.45f;
         var pli = axe.Cross(cote).Normalized() * largeur * 0.22f;
         var a = mil + cote * largeur * 0.5f + pli; var b = mil - cote * largeur * 0.5f + pli;
-        Tri(pied, a, bout, col); Tri(pied, bout, a, Nuance(col, 0.8f));
-        Tri(pied, bout, b, Nuance(col, 0.85f)); Tri(pied, b, bout, Nuance(col, 0.7f));
+        if (!Seul(() =>
+        {
+            Tri(pied, a, bout, col); Tri(pied, bout, a, Nuance(col, 0.8f));
+            Tri(pied, bout, b, Nuance(col, 0.85f)); Tri(pied, b, bout, Nuance(col, 0.7f));
+        })) return;
+        // De loin : un seul pan, deux faces.
+        var e = cote * largeur * 0.36f; foreach (var f in new[] { Moyen, Loin }) { f.Tri(pied - e, bout, pied + e, Nuance(col, 0.88f)); f.Tri(pied - e, pied + e, bout, Nuance(col, 0.80f)); }
     }
 }
