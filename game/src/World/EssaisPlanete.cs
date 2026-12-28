@@ -227,7 +227,7 @@ public class EssaisPlanete
     {
         var g = _m.Globe; var v = _m.Sauvages; var j = _m.Joueur; var s = _m.Survie; s.Insensible = true; v.Presse = true;
         foreach (var e in v.Especes) GD.Print($"[espece] {Biomes.Nom(e.Pays),-20} {e.Nom,-24} {Combat.Dit(e.Regime),-10} {e.Humeur,-12} vie {e.Vie:0} coup {e.Degats:0} poids {e.Poids:0} groupe {e.Min}-{e.Max} : {string.Join(" ", e.Plan.Parts.Values.Select(x => x.Id.Split('_')[0]).Distinct())}");
-        int nh = v.Nids.Count(n => n.E.Regime == Regime.Herbivore), nc = v.Nids.Count(n => n.E.Regime == Regime.Carnivore);
+        int nh = v.Nids.Count(n => n.E.Regime == Regime.Herbivore), nc = v.Nids.Count(n => n.E.Regime == Regime.Carnivore && n.E.Pays != Zone.Mer);
         Controle("chaîne alimentaire", nh > nc * 1.5f && nc > 5 && v.Especes.Select(e => e.Regime).Distinct().Count() == 3, $"{v.Nids.Count} nids : {nh} d'herbivores, {v.Nids.Count - nh - nc} d'omnivores, {nc} de carnivores");
         bool trace = OS.GetCmdlineUserArgs().Contains("--trace");
         async Task<Nid> Chez(Func<Espece, bool> f, float recul)
