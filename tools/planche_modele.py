@@ -19,10 +19,11 @@ warnings.simplefilter("ignore")
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = {9: "09-definitif-aigle-gorille-varan-bouquetin.png", 10: "10-definitif-cerf-ours-rhinoceros-sanglier.png",
-       11: "11-definitif-dragon-lion-loup-bison.png", 18: "18-bestiaire-premiers-animaux.png"}
+       11: "11-definitif-dragon-lion-loup-bison.png", 13: "13-definitif-marins.png", 18: "18-bestiaire-premiers-animaux.png"}
 HG, HD, BG, BD = (3, 3, 833, 467), (839, 3, 1669, 467), (3, 473, 833, 938), (839, 473, 1669, 938)
 
 # corps, tete : cadres dans l'artwork (px). pose : avance des pieds avG, avD, arG, arD (m), à lire sur l'image.
+# flotte : marin en pleine eau, vues de contrôle élargies d'autant. nageoires : rotation (degrés) des pièces « avant ».
 # regard : tête tournée (degrés, + = vers la gauche de l'animal).
 # trois, tete_cam : azimut (0 = de face, -90 = côté droit), élévation, y avant et z haut du point visé, hauteur cadrée (m).
 # Sans caméra réglée, la vue est cadrée d'après la hauteur de la créature : à régler avant de juger la silhouette.
@@ -53,6 +54,8 @@ ANIMAUX = {
     "poney": dict(art=18, corps=(130, 473, 700, 915), tete=(400, 473, 690, 690), pose=(-0.02, -0.02, 0.10, -0.08), trois=(-50, 1, 0.090, 0.714, 1.567), tete_cam=(-50, 1, 0.690, 1.110, 0.77), regard=-5),
     "dromadaire": dict(art=18, corps=(839, 3, 1669, 467), tete=(1369, 3, 1539, 153), pose=(0.20, -0.10, 0.24, -0.14), trois=(-65, 1, 0.395, 0.978, 2.32), tete_cam=(-65, 1, 1.500, 1.763, 0.75), regard=8),
     "bison": dict(art=11, corps=BD, tete=(1370, 500, 1550, 770)),
+    "raie": dict(art=13, corps=(3, 473, 555, 937), tete=(330, 630, 540, 810), trois=(-50, 0, -0.155, 0.222, 1.198), tete_cam=(-50, 0, 0.385, 0.140, 0.465),
+                 flotte=1.6, nageoires=(0, 0, 11.5)),
 }
 VUES = ["trois", "tete", "profil", "face", "dos"]
 
@@ -70,6 +73,10 @@ def rendre(nom, a, dos, blender):
             cmd.append("--%s=%s" % (opt, ",".join(str(x) for x in a[cle])))
     if a.get("regard"):
         cmd.append("--regard=%s" % a["regard"])
+    if a.get("flotte"):
+        cmd.append("--flotte=%s" % a["flotte"])
+    if a.get("nageoires"):
+        cmd.append("--nageoires=%s" % ",".join(str(x) for x in a["nageoires"]))
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

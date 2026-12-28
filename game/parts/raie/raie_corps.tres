@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/raie/raie_corps.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "raie_corps"
+DisplayName = "Corps de raie manta"
+Animal = "raie"
+Type = 0
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("corps")
+MinScale = 0.7
+MaxScale = 1.4
+Weight = 62.0
+Stats = {"nage": 2.0, "endurance": 6.0, "resistance": 2.5}
+Capabilities = PackedStringArray("branchies", "nage")
+Diet = PackedStringArray()
+Posture = 0

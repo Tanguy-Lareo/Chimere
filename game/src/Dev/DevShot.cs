@@ -23,6 +23,8 @@ public partial class DevShot : Node3D
     string[] _vues = { "trois", "profil", "tete" };
     float[] _pose, _cam3, _camT;  // mode modele : avance des pieds ; caméras « trois » et « tete » (azimut, élévation, y avant, z haut, hauteur cadrée)
     float _marche, _regard, _cadre = 1f;   // mode modele : vitesse (m/s) et cadrage plus large (> 1)
+    float _flotte;   // mode modele, marins : en pleine eau (ni sol, ni queue relevée), vues de contrôle élargies d'autant
+    float[] _nageoires;   // mode modele : rotation des pièces « avant », en degrés
     readonly List<Creature> _creatures = new();
     readonly List<float> _speeds = new();
     Camera3D _cam;
@@ -71,6 +73,8 @@ public partial class DevShot : Node3D
             if (a.StartsWith("--vues=")) _vues = a[7..].Split(',');
             if (a.StartsWith("--pose=")) _pose = a[7..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--trois=")) _cam3 = a[8..].Split(',').Select(x => x.ToFloat()).ToArray();
+            if (a.StartsWith("--flotte=")) _flotte = a[9..].ToFloat();
+            if (a.StartsWith("--nageoires=")) _nageoires = a[12..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--tete=")) _camT = a[7..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--regard=")) _regard = a[9..].ToFloat();   // degrés, + = vers la gauche de l'animal
             if (a.StartsWith("--marche=")) _marche = a[9..].ToFloat();
@@ -150,6 +154,7 @@ public partial class DevShot : Node3D
         float spacing = _mode is "portrait" or "planche" or "modele" ? 9f : 2.6f;
         for (int i = 0; i < bps.Count; i++)
         {
+            if (_nageoires != null && bps[i].Parts.TryGetValue(Slots.Avant, out var nag)) nag.Rot = new Vector3(_nageoires[0], _nageoires[1], _nageoires[2]);
             var c = CreatureAssembler.Build(bps[i]);
             AddChild(c);
             if (_noBlend) c.SkinMaterial.SetShaderParameter("joint_blend", 0f);
@@ -158,11 +163,12 @@ public partial class DevShot : Node3D
             if (_pose != null) c.Walker.Poser(_pose);
             c.Walker.Regard = Mathf.DegToRad(_regard);
             if (bumpy) c.Walker.GroundProbe = p => Bumps(p.X, p.Z);
+            if (_flotte > 0) { c.Walker.Swimming = true; if (c.Parts.TryGetValue(Slots.Queue, out var qn)) CreatureAssembler.ApplyRotation(qn, c.TailBase); }
             _creatures.Add(c);
             _speeds.Add(_move ? c.WalkSpeed * _speedMul : _marche);
             GD.Print($"[{i}] {bps[i].Name} corps={bps[i].Def("corps")?.Id} h={c.StandHeight:0.00} équilibre={c.Balance:0.00}/{c.BalanceMargin:0.00} tangage={Mathf.RadToDeg(c.Walker.PosturePitch):0}° pattes={c.LegLength:0.00} bouche={c.MouthHeight:0.00} course={c.RunSpeed:0.0} poids={c.Stats.Weight:0}/{c.Stats.Portance:0}");
         }
-        BuildGround(bumpy);
+        if (_flotte > 0) env.BackgroundColor = new Color(0.30f, 0.33f, 0.36f); else BuildGround(bumpy);
 
         _cam = new Camera3D { Fov = 40 };
         AddChild(_cam);
@@ -259,7 +265,7 @@ public partial class DevShot : Node3D
     /// <summary>Cadre une vue de contrôle : azimut (0 = de face, -90 = côté droit), élévation, centre, hauteur cadrée.</summary>
     void Frame(Creature c, string vue)
     {
-        float k = c.TopHeight / 1.05f;   // le loup sert d'étalon
+        float k = _nageoires != null ? 1f : c.TopHeight / 1.05f;   // le loup sert d'étalon ; une bête plate serait vue de trop près
         var head = c.Head != null ? c.ToLocal(c.Head.GlobalPosition) : new Vector3(0, c.TopHeight, 0.4f);
         var (az, el, at, h) = vue switch
         {
@@ -277,6 +283,7 @@ public partial class DevShot : Node3D
         if (fixe is { Length: 5 }) (az, el, at, h) = (fixe[0], fixe[1], new Vector3(0, fixe[3], fixe[2]), fixe[4]);
         float recul = vue is "trois" or "tete" ? 7f : 4.2f;   // artworks : longue focale
         float a = Mathf.DegToRad(az), e = Mathf.DegToRad(el);
+        if (_flotte > 0 && vue is ("profil" or "face" or "dos")) h *= _flotte;
         var d = new Vector3(Mathf.Sin(a) * Mathf.Cos(e), Mathf.Sin(e), Mathf.Cos(a) * Mathf.Cos(e));
         var target = c.Position + at;
         _cam.Fov = Mathf.RadToDeg(2f * Mathf.Atan(h * _cadre / 2f / (recul * k)));

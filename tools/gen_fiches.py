@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "raie": "raie manta"}
 ANIMAL_DE = {"ours": "d’ours"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
@@ -52,6 +52,7 @@ NAMES = {
     ("aigle", "yeux"): ("", "Yeux d'aigle"), ("aigle", "queue"): ("", "Queue d'aigle"),
     ("gorille", "avant"): ("bras", "Bras de gorille"), ("gorille", "arriere"): ("jambe", "Jambe de gorille"),
     ("gorille", "pied_avant"): ("main", "Poing de gorille"), ("gorille", "pied_arriere"): ("pied", "Pied de gorille"),
+    ("raie", "avant"): ("nageoire", "Aile de raie manta"), ("raie", "queue"): ("", "Fouet de raie manta"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
 }
@@ -300,6 +301,16 @@ P["gorille"] = {
     "pied_avant": (1.5, {"resistance": 1}, ["saisie"], {}),
     "pied_arriere": (1.2, {}, [], {}),
     "queue": (0, {}, [], {"empty": True}),
+}
+
+# Raie manta : grande nageuse paisible, elle filtre l'eau. Rapide sous la surface, sans défense, échouée à terre.
+P["raie"] = {
+    "corps": (62, {"nage": 2, "endurance": 6, "resistance": 2.5}, ["branchies", "nage"], {}),
+    "tete": (12, {"endurance": 3, "resistance": 1}, [], {}),
+    "bouche": (2, {"endurance": 2}, [], {"diet": ["poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble", "vision_large"], {}),
+    "avant": (14, {"nage": 5, "endurance": 4, "portance": 0}, [], {}),
+    "queue": (2, {"nage": 1}, [], {}),
 }
 
 # Cornes et accessoires, sans animal : id -> (type, nom, poids, stats, catégorie). Stats dégressives si on les répète.

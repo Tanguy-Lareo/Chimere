@@ -118,6 +118,15 @@ Singes (chimpanzé, gorille) :
   il a son os dans la peau vivante, mais aucune animation ne le bouge encore. Pointes des rémiges à 0,12 m du sol au moins, sinon elles y plongent en course.
 - Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
 
+### Marins (raie)
+
+- Nageoire : pièce `avant` ou `arriere`, nœuds `Upper` puis `Lower` sans `Foot`, catégorie « nageoire » dans `NAMES`. Lame d'au moins 1 cm d'épaisseur
+  près du bord : plus mince, la soudure la déchire. Au coude, chaque tronçon s'amincit de 25 % dans son voisin : deux surfaces confondues font des échardes.
+- Queue en fouet : si le dernier segment est droit et mince, le jeu le prend pour une caudale et les ailes ne battent plus. Le bout part donc de côté
+  (largeur et hauteur de sa boîte dans un rapport de 1,5 au plus). Racine en `Robe`, reste en `Dur` : trop mince pour être soudé.
+- Planche : `flotte` (ni sol ni queue relevée) et `nageoires=(x, y, z)`, rotation des ailes pour reprendre la pose de l'artwork.
+- Essais : `World.tscn -- --planete=7 --essai --volet=nage --creature=raie`, et `Film.tscn -- --creature=raie --action=nage`. La suite du banc saute les marins.
+
 ### Pattes et crins (poney)
 
 Membres : le pli du genou est borné en vitesse. Un haut de patte trop court face au bas (25 cm pour 49) laisse le pied racler les bosses ; une

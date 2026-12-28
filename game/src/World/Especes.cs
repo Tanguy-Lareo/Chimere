@@ -58,6 +58,7 @@ public static class Especes
         ["ours"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Champignons, Zone.Cristal }, ["lion"] = new[] { Zone.Savane, Zone.Desert }, ["rhinoceros"] = new[] { Zone.Savane, Zone.Marais, Zone.Feu },
         ["sanglier"] = new[] { Zone.Bosquet, Zone.Marais, Zone.Champignons, Zone.Foudre }, ["bouquetin"] = new[] { Zone.Neige, Zone.Desert, Zone.Feu, Zone.Foudre }, ["gorille"] = new[] { Zone.Jungle, Zone.Champignons },
         ["varan"] = new[] { Zone.Desert, Zone.Lagon, Zone.Jungle, Zone.Feu, Zone.Soufre }, ["dragon"] = new[] { Zone.Feu }, ["aigle"] = new[] { Zone.Neige, Zone.Desert, Zone.Prairie, Zone.Savane },
+        ["raie"] = Array.Empty<Zone>(),   // marine : aucune terre
     };
     static readonly string[] Cornes = { "corne_belier", "corne_bois", "corne_bouc", "corne_rhino", "corne_spirale", "corne_taureau" };
 

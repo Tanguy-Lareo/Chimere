@@ -164,9 +164,11 @@ public class LivingSkin
             float r = Radius(leg.Upper, hip, d1, -0.1f * l1, 0.5f * l1);
             // Cuisse courte et large (varan) : elle glisse sous le flanc au lieu d'emporter la peau du ventre.
             float rs = Mathf.Min(r, 0.65f * l1);
-            Link(_body, u, hip, d1, 0.6f * r, -0.15f * l1, 0.5f * l1, rs * 1.02f, rs * 1.45f);
+            // Nageoire : large et mince, son congé suit l'épaisseur ; mesuré sur la largeur, il mangerait toute la lame.
+            bool nageoire = c.Fins.Contains(leg);
+            Link(_body, u, hip, d1, nageoire ? 0.5f * Epaisseur(leg.Upper, hip, d1, -0.1f * l1, 0.5f * l1) : 0.6f * r, -0.15f * l1, 0.5f * l1, rs * 1.02f, rs * 1.45f);
             float rk = Radius(leg.Lower, knee, d2, -0.02f, 0.08f), ra = Mathf.Min(rk, Radius(leg.Lower, ankle, d2, -0.08f, 0.02f));
-            Link(u, l, knee, (d1 + d2).Normalized(), 0.75f * rk, -0.95f * rk, 0.95f * rk);
+            Link(u, l, knee, (d1 + d2).Normalized(), nageoire ? 0.5f * Epaisseur(leg.Lower, knee, d2, -0.02f, 0.12f) : 0.75f * rk, -0.95f * rk, 0.95f * rk);
             Link(l, f, ankle, d2, 0.7f * ra, -0.8f * ra, 0.8f * ra);
         }
         Group prev = _body; Vector3 at0 = Vector3.Zero;
@@ -287,6 +289,15 @@ public class LivingSkin
         if (r.Count == 0) return 0.08f;
         r.Sort();
         return Mathf.Max(r[(int)(r.Count * 0.9f)], 0.02f);
+    }
+
+    /// <summary>Demi-épaisseur d'une lame : le plus petit rayon, toutes directions confondues, dans une tranche autour d'un axe.</summary>
+    float Epaisseur(Node3D piece, Vector3 at, Vector3 dir, float lo, float hi)
+    {
+        var a = dir.Cross(Mathf.Abs(dir.Y) < 0.9f ? Vector3.Up : Vector3.Right).Normalized(); var b = dir.Cross(a);
+        var pts = SeamFuser.OwnMeshes(piece).SelectMany(m => { var xf = Rel(m); return Surface.Flesh(m.Mesh).Select(v => xf * v - at); }).Where(d => d.Dot(dir) >= lo && d.Dot(dir) <= hi).ToList();
+        if (pts.Count == 0) return 0.03f;
+        return Mathf.Max(0.02f, Enumerable.Range(0, 18).Min(i => { var n = a * Mathf.Cos(i * Mathf.Pi / 18) + b * Mathf.Sin(i * Mathf.Pi / 18); return (pts.Max(d => d.Dot(n)) - pts.Min(d => d.Dot(n))) / 2; }));
     }
 
     class Part
