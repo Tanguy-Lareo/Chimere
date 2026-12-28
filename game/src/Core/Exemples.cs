@@ -12,7 +12,7 @@ public static class Exemples
     {
         "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "gorille", "bison", "aigle", "corbeau", "vautour", "effraie", "crocodile_dresse", "poney_dresse", "singe_dresse",
         "dos_voute", "gueule_basse", "cyclope", "pattes_ecartees", "cornu", "herisse", "loup_garou", "poney_loup", "gorille_dresse",
-        "roussette", "requin", "raie", "hippocampe",
+        "roussette", "toucan", "requin", "raie", "hippocampe", "orque", "tortue",
     };
 
     /// <summary>Un mélange dit en une ligne : « cerf+tete:bison+pattes:lion ». « tete » emmène gueule, yeux, oreilles et cornes ;

@@ -61,7 +61,8 @@ public static class Especes
         ["corbeau"] = new[] { Zone.Bosquet, Zone.Foudre, Zone.Champignons }, ["vautour"] = new[] { Zone.Desert, Zone.Savane, Zone.Feu, Zone.Soufre },
         ["effraie"] = new[] { Zone.Bosquet, Zone.Prairie, Zone.Cristal },
         ["roussette"] = new[] { Zone.Jungle, Zone.Champignons, Zone.Foudre },
-        ["raie"] = new[] { Zone.Mer }, ["hippocampe"] = new[] { Zone.Mer },
+        ["raie"] = new[] { Zone.Mer }, ["hippocampe"] = new[] { Zone.Mer }, ["orque"] = new[] { Zone.Mer }, ["tortue"] = new[] { Zone.Mer },
+        ["toucan"] = new[] { Zone.Jungle, Zone.Lagon },
     };
     static readonly string[] Cornes = { "corne_belier", "corne_bois", "corne_bouc", "corne_rhino", "corne_spirale", "corne_taureau" };
 
@@ -130,10 +131,11 @@ public static class Especes
         if (b.Parts.TryGetValue(Slots.Dos, out var ailes) && PartRegistry.Get(ailes.Id) is { Voilure: > 0 } da)
             for (int i = 0; i < 12 && CreatureStats.Compute(b).Aisance < 1.08f && ailes.Scale < da.MaxScale; i++) ailes.Scale = Mathf.Min(da.MaxScale, ailes.Scale * 1.06f);
         var pays = z == Zone.Mer ? Zone.Lagon : z;
-        // Robe : celle du pays, sombre chez les prédateurs.
+        // Robe : celle du pays (voir RobesSauvages) ; cette teinte-ci ne touche que les cornes et les ornements.
         var sol = Biomes.Tous[(int)pays].Sol1.Lerp(Biomes.Tous[(int)pays].Pelage with { A = 1 }, Biomes.Tous[(int)pays].Pelage.A * 0.5f).Lerp(b.Tint, 0.45f); sol.ToHsv(out float h, out float sa, out float v);
         b.Hue = Mathf.PosMod(h + ((float)r.NextDouble() - 0.5f) * (0.06f + 0.4f * p.Etrangete), 1f); b.Saturation = Mathf.Clamp(sa * (0.7f + 0.5f * (float)r.NextDouble()) + 0.15f * p.Etrangete, 0.05f, 0.5f);
         b.Value = Mathf.Clamp(v * (voulu == Regime.Carnivore ? 0.68f : 0.95f), 0.17f, 0.62f);
+        b.Peinture.Couches.AddRange(RobesSauvages.Tire(p, pays, voulu, id, pur && chezEux.Contains(corps)));
         var st = CreatureStats.Compute(b); var reg = Combat.Regime(st); bool grosse = st.Weight > 430f || b.Parts.Values.Any(e => PartRegistry.Get(e.Id).Category == "corne");
         var esp = new Espece
         {

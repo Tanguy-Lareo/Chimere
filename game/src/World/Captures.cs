@@ -221,7 +221,7 @@ public class Captures
             // La visite est jouée d'un trait : une image logicielle coûte des secondes.
             for (int i = 0; i < 900 && _m.Visiteurs.Ou != Visiteurs.Phase.Leve; i++) _m.Visiteurs._PhysicsProcess(1 / 30.0); for (int i = 0; i < 118; i++) _m.Visiteurs._PhysicsProcess(1 / 30.0);
             GD.Print($"[capture] {Time.GetTicksMsec() / 1000} s, {_m.Visiteurs.Ou}"); await Images(8);
-            var o = n.Membres[0].Pos - _m.Joueur.GlobalPosition; _m.Cam.Cadre(_m.Joueur, g); _m.Cam.Lacet = Mathf.Atan2(o.X, o.Z) + Mathf.Pi + 0.12f; _m.Cam.Tangage = -0.32f; _m.Ambiance.Suit(g, Vector3.Zero, 0, true); await Images(3); RenderingServer.RenderLoopEnabled = true; await Images(6); Enregistre("visiteur");
+            var o = n.Membres[0].Pos - _m.Joueur.GlobalPosition; _m.Cam.Cadre(_m.Joueur, g); _m.Cam.Lacet = Mathf.Atan2(o.X, o.Z) + Mathf.Pi + 0.12f; _m.Cam.Tangage = -0.36f; _m.Ambiance.Suit(g, Vector3.Zero, 0, true); await Images(3); RenderingServer.RenderLoopEnabled = true; await Images(6); Enregistre("visiteur");
         }
         // Sous la surface : entre deux eaux, puis au ras du fond.
         foreach (var (nom, zone, bas) in new[] { ("fonds", Zone.Mer, 0.35f), ("fonds-bas", Zone.Mer, 0.8f), ("fonds-lagon", Zone.Lagon, 0.6f) })

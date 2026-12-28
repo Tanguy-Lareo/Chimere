@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1")
 Id = "effraie_cou"
-DisplayName = "Cou d’effraie"
+DisplayName = "Cou de effraie"
 Animal = "effraie"
 Type = 1
 Model = ExtResource("2")

@@ -320,3 +320,21 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Essais** : `--essai --vie --volet=mer` et `--volet=visiteur`.
 
 ![](captures/46-requin.jpg)
+![](captures/58-moissonneur.jpg)
+
+## 20. Oiseaux, marins, onglet Pièces, robes sauvages
+
+- **Oiseaux** : corbeau, vautour, effraie, toucan et roussette rejoignent l'aigle. Les ailes de plumes se rangent en glissant les
+  unes sous les autres ; les ailes de peau se referment comme un éventail (`Ailes.cs`).
+- **Marins** : requin, orque, tortue, raie, hippocampe.
+- **Cous et têtes accordés** : une pièce étrangère prend en partie la mesure de l'animal qui la porte, en comparant sa section à
+  celle de la pièce d'origine (`CreatureAssembler.Accorde`). Le reste de l'écart est gardé, et le réglage du joueur aussi.
+- **Onglet Pièces** : une seule grille de vignettes, une recherche, des filtres Terre, Air et Mer. Un nouvel animal se range seul.
+- **Robes sauvages** : chaque espèce tire une robe dans les tons de son pays, plus sombre chez les prédateurs
+  (`RobesSauvages.cs`).
+- **Limites connues** : une aile étrangère garde sa taille d'origine et paraît petite sur un gros corps ; un bec de toucan se
+  raccorde mal à un cou de gorille.
+
+![](captures/55-toucan.jpg)
+![](captures/61-onglet-pieces.jpg)
+![](captures/62-robes-sauvages.jpg)
