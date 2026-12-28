@@ -190,9 +190,13 @@ public partial class Dangers : Node
     }
     Vector3 Alea() => new(R(-1, 1), R(-1, 1), R(-1, 1));
 
+    /// <summary>La foudre vient de tomber (point de la planète, force).</summary>
+    public event Action<Vector3, float> Foudroie;
+
     /// <summary>Éclair du nuage au sol, à cet endroit de la planète.</summary>
     public void Eclair(Vector3 cible, float force)
     {
+        Foudroie?.Invoke(cible, force);
         var haut = cible.Normalized(); var b = Planete.Base(haut); float h = R(105, 135), dist = cible.DistanceTo(_g.VersPlanete(_m.Cam.GlobalPosition)); var de = haut * h + (b.X * R(-1, 1) + b.Z * R(-1, 1)) * 34f;
         var f = new Ruban(_g.VersPlanete(_m.Cam.GlobalPosition) - cible); float ep = 0.34f + dist * 0.0075f;
         var pts = Zigzag(f, de, Vector3.Zero, ep, 60, 0.05f);

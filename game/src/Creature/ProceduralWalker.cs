@@ -47,6 +47,9 @@ public partial class ProceduralWalker : Node
         }
     }
 
+    /// <summary>Un pied se pose (point, membre avant ?, allure en m/s) : pour le bruit des pas.</summary>
+    public event System.Action<Vector3, bool, float> PiedPose;
+
     class FootState
     {
         public LegRig Leg;
@@ -122,6 +125,7 @@ public partial class ProceduralWalker : Node
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
         SetupLife();
+        PrepareTentacules();
     }
 
     float RestHip(LegRig l) => (PartValidator.RelativeTransform(l.Root, _c) * l.Upper.Position).Y;
@@ -243,6 +247,7 @@ public partial class ProceduralWalker : Node
         _dt = 0;
         foreach (var f in _feet) SolveLeg(f.Leg, f.HomeLocal);
         SolveArms(0f, 0f);
+        PoseTentacules();
         _c.Living.Commit();
     }
 
@@ -253,6 +258,7 @@ public partial class ProceduralWalker : Node
         _lastPos = t * _lastPos; _lastOy = _lastPos.Y; Velocity = t.Basis * Velocity;
         _reachAt = t * _reachAt;
         if (_strikeAt is { } s) _strikeAt = t * s;
+        foreach (var b in _brins) { b.Appui = t * b.Appui; b.De = t * b.De; b.A = t * b.A; b.Avant = t * b.Avant; b.Allure = t.Basis * b.Allure; for (int i = 0; i < b.D.Length; i++) { b.D[i] = t.Basis * b.D[i]; b.V[i] = t.Basis * b.V[i]; } }
     }
 
     public override void _Process(double delta)
@@ -287,6 +293,7 @@ public partial class ProceduralWalker : Node
         foreach (var f in _feet) SolveLeg(f.Leg, inv * f.Pos, FootPitch(f, dt), f.Toe, f.Tilt.Step(f.Stepping && f.T < 0.6f ? 0f : f.Slope, 30f, dt));
         SolveArms(speed, dt);
         UpdateSecondary(dt, speed);
+        UpdateTentacules(xf, dt, speed);
         _c.Living.Commit();
         _c.UpdateJoints();
     }
@@ -346,7 +353,7 @@ public partial class ProceduralWalker : Node
                 f.Pos = p;
                 if (f.T >= 1f)
                 {
-                    f.Stepping = false; f.Pos = f.To;
+                    f.Stepping = false; f.Pos = f.To; PiedPose?.Invoke(f.To, f.Leg.Front, Velocity.Length());
                     // Le pied épouse la pente sous lui.
                     var fwd = xf.Basis.Z * 0.09f;
                     f.Slope = Mathf.Clamp(Mathf.Atan2(Ground(p - fwd, xf.Origin.Y).Y - Ground(p + fwd, xf.Origin.Y).Y, 0.18f), -0.45f, 0.45f);
@@ -403,8 +410,10 @@ public partial class ProceduralWalker : Node
             }
             else
             {
-                local.Y = RestHeight - len * (Flying ? f.Leg.Front ? 0.62f : 0.48f - 0.36f * _dive : 0.8f);   // replié en l'air
-                local.Z += (f.Leg.Mediane && !Flying ? 0f : f.Leg.Front ? Flying ? -0.1f : 0.2f : Flying ? -0.72f - 0.35f * _dive : -0.2f) * len;
+                // Replié en l'air. Un oiseau range ses serres sous le ventre, à la naissance de la queue : plus loin, elles la perceraient.
+                float haut = _eventail ? -0.14f : 0.36f, loin = _eventail ? -0.30f : 0.35f;
+                local.Y = RestHeight - len * (Flying ? f.Leg.Front ? 0.62f : 0.48f - haut * _dive : 0.8f);
+                local.Z += (f.Leg.Mediane && !Flying ? 0f : f.Leg.Front ? Flying ? -0.1f : 0.2f : Flying ? -0.72f - loin * _dive : -0.2f) * len;
             }
             var target = xf * local;
             f.Pos = f.Pos.Lerp(target, 1f - Mathf.Exp(-14f * dt));

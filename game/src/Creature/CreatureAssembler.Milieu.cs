@@ -87,7 +87,7 @@ public static partial class CreatureAssembler
         }
         var (pf, df) = Pose(f); var (ph, dh) = Pose(h);
         float place = 0.5f * Mathf.Abs(pf.Z - ph.Z);
-        foreach (var l in c.Legs.Where(l => l.Mediane))
+        foreach (var l in c.Legs.Where(l => l.Mediane && !l.Souple))
         {
             var (p, d) = Pose(l);
             float t = Mathf.Abs(pf.Z - ph.Z) < 0.02f ? 0.5f : Mathf.Clamp((p.Z - ph.Z) / (pf.Z - ph.Z), 0, 1);
@@ -109,11 +109,11 @@ public static partial class CreatureAssembler
     static void AffineMilieu(Creature c, CreatureBlueprint bp)
     {
         var tous = c.Legs.Concat(c.Arms).Concat(c.Fins).ToList();
-        foreach (var l in tous.Where(l => l.Rang == 1))
+        foreach (var l in tous.Where(l => l.Rang == 1 && !l.Souple))
         {
             var (de, a) = Epaisseur(c, l);
             float hanche = (PartValidator.RelativeTransform(l.Root, c.BodyPivot) * l.Upper.Position).Z, libre0 = float.MinValue, libre1 = float.MaxValue;
-            foreach (var v in tous.Where(v => v.Rang != 1 && v.Left == l.Left && !v.Replie))
+            foreach (var v in tous.Where(v => v.Rang != 1 && v.Left == l.Left && !v.Replie && !v.Souple))
                 if (v.Rang == 2) libre0 = Epaisseur(c, v).a; else libre1 = Epaisseur(c, v).de;
             float Part(float place, float prend) => prend < 0.02f ? 1f : Mathf.Snapped(Mathf.Clamp((place - 0.03f) / prend, 0.45f, 1f), 0.05f);
             float arriere = Part(hanche - libre0, hanche - de), avant = Part(libre1 - hanche, a - hanche);

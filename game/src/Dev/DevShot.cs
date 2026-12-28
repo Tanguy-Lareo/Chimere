@@ -22,6 +22,7 @@ public partial class DevShot : Node3D
     bool _turn, _noBlend;
     string[] _vues = { "trois", "profil", "tete" };
     float[] _pose, _cam3, _camT;  // mode modele : avance des pieds ; caméras « trois » et « tete » (azimut, élévation, y avant, z haut, hauteur cadrée)
+    float _vol = float.NaN;   // mode modele : en vol pour les vues « trois » et « tete », battement figé à cette phase
     bool _plie;      // mode modele : ailes repliées, comme à terre
     float _marche, _regard, _cadre = 1f;   // mode modele : vitesse (m/s) et cadrage plus large (> 1)
     float _flotte;   // mode modele, marins : en pleine eau (ni sol, ni queue relevée), vues de contrôle élargies d'autant
@@ -77,6 +78,7 @@ public partial class DevShot : Node3D
             if (a.StartsWith("--nageoires=")) _nageoires = a[12..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--tete=")) _camT = a[7..].Split(',').Select(x => x.ToFloat()).ToArray();
             if (a.StartsWith("--flotte=")) _flotte = a[9..].ToFloat();
+            if (a.StartsWith("--vol=")) _vol = a[6..].ToFloat();
             if (a == "--plie") _plie = true;
             if (a.StartsWith("--regard=")) _regard = a[9..].ToFloat();   // degrés, + = vers la gauche de l'animal
             if (a.StartsWith("--marche=")) _marche = a[9..].ToFloat();
@@ -167,7 +169,7 @@ public partial class DevShot : Node3D
             c.Walker.Regard = Mathf.DegToRad(_regard);
             if (bumpy) c.Walker.GroundProbe = p => Bumps(p.X, p.Z);
             // En pleine eau : ailes posées et nage, sinon figée dans sa forme modelée (un marin garde alors la queue de l'artwork).
-            if (_flotte > 0) { if (_nageoires != null) c.Walker.Swimming = true; else c.Walker.Animated = false; }
+            if (_flotte > 0) { if (_nageoires != null) c.Walker.Swimming = true; else { c.Walker.Animated = false; if (c.Tentacules.Any()) { c.Walker.Swimming = true; c.Walker.ApplyRestPose(); } } }
             _creatures.Add(c);
             _speeds.Add(_move ? c.WalkSpeed * _speedMul : _marche);
             GD.Print($"[{i}] {bps[i].Name} corps={bps[i].Def("corps")?.Id} h={c.StandHeight:0.00} équilibre={c.Balance:0.00}/{c.BalanceMargin:0.00} tangage={Mathf.RadToDeg(c.Walker.PosturePitch):0}° pattes={c.LegLength:0.00} bouche={c.MouthHeight:0.00} course={c.RunSpeed:0.0} poids={c.Stats.Weight:0}/{c.Stats.Portance:0}");
@@ -184,7 +186,7 @@ public partial class DevShot : Node3D
         _cam.LookAt(center);
         if (_mode == "portrait") _times = Enumerable.Range(0, bps.Count * 2).Select(i => 0.4f + i * 0.2f).ToArray();
         if (_mode == "planche") _times = Enumerable.Range(0, bps.Count).Select(i => 0.4f + i * 0.15f).ToArray();
-        if (_mode == "modele") _times = Enumerable.Range(0, bps.Count * _vues.Length).Select(i => (_marche > 0 ? 1.3f : 0.4f) + i * (_marche > 0 ? 0.13f : 0.1f)).ToArray();
+        if (_mode == "modele") _times = Enumerable.Range(0, bps.Count * _vues.Length).Select(i => (_marche > 0 || !float.IsNaN(_vol) ? 1.3f : 0.4f) + i * (_marche > 0 ? 0.13f : float.IsNaN(_vol) ? 0.1f : 0.7f)).ToArray();
         if (_move) _times = new[] { 0.6f, 1.4f, 2.2f, 3.0f };
         DirAccess.MakeDirRecursiveAbsolute(_out);
     }
@@ -212,6 +214,8 @@ public partial class DevShot : Node3D
     public override void _Process(double delta)
     {
         _t += delta;
+        // En vol, la pose met du temps à s'établir : on ne dessine que les abords des images gardées. Exige --fixed-fps ; à retirer si des particules GPU arrivent.
+        if (!float.IsNaN(_vol)) RenderingServer.RenderLoopEnabled = _t < 0.1 || _shot >= _times.Length || _t > _times[_shot] - 0.1;
         for (int i = 0; i < _creatures.Count; i++)
         {
             var c = _creatures[i];
@@ -266,9 +270,20 @@ public partial class DevShot : Node3D
     }
     float _lastZ;
 
+    /// <summary>Met la bête en plein vol, battement figé, ou la repose à terre ailes pliées.</summary>
+    void EnVol(Creature c, bool vol)
+    {
+        c.Walker.Airborne = c.Walker.Flying = vol; c.Walker.Flap = 1f; c.Walker.PhaseFigee = _vol;
+        c.Position = c.Position with { Y = vol ? 6f : 0f };
+        c.RotationDegrees = new Vector3(vol ? -12f : 0f, 0, 0);   // les artworks montrent l'oiseau qui monte
+        if (vol) c.Position += c.Basis.Z with { Y = 0 } * 9f * (float)GetProcessDeltaTime();   // sans vitesse, elle ferait du sur-place, dressée
+        else c.Walker.RangeAiles();
+    }
+
     /// <summary>Cadre une vue de contrôle : azimut (0 = de face, -90 = côté droit), élévation, centre, hauteur cadrée.</summary>
     void Frame(Creature c, string vue)
     {
+        if (!float.IsNaN(_vol)) EnVol(c, vue is "trois" or "tete");
         float k = _nageoires != null ? 1f : c.TopHeight / 1.05f;   // le loup sert d'étalon ; une bête plate serait vue de trop près
         var head = c.Head != null ? c.ToLocal(c.Head.GlobalPosition) : new Vector3(0, c.TopHeight, 0.4f);
         var (az, el, at, h) = vue switch

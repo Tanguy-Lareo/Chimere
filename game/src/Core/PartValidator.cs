@@ -57,7 +57,8 @@ public static class PartValidator
             var lower = upper?.FindChild("Lower", false, false) as Node3D;
             var foot = lower?.FindChild("Foot", false, false) as Node3D;
             var tip = foot?.FindChild("FootTip", false, false) as Node3D;
-            if (def.Nageoire) { if (lower == null) errs.Add("chaîne de nageoire incorrecte (Upper → Lower)"); }
+            if (def.Tentacule) { if (root.FindChild("Bras1", true, false) is not MeshInstance3D || root.FindChild("Os1_4", true, false) == null) errs.Add("bras souple incorrect (maillage Bras1, chaîne Os1_0 → Os1_n)"); }
+            else if (def.Nageoire) { if (lower == null) errs.Add("chaîne de nageoire incorrecte (Upper → Lower)"); }
             else if (upper == null || lower == null || foot == null || tip == null)
                 errs.Add("chaîne de membre incorrecte (Upper → Lower → Foot → FootTip)");
             else
