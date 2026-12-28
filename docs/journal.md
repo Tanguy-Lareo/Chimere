@@ -320,3 +320,4 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Essais** : `--essai --vie --volet=mer` et `--volet=visiteur`.
 
 ![](captures/46-requin.jpg)
+![](captures/58-moissonneur.jpg)
