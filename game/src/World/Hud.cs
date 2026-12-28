@@ -179,6 +179,8 @@ public partial class Hud : CanvasLayer
     string _nidDit;
     /// <summary>Aide de la touche N, qui change quand on est au nid.</summary>
     public void AideNid(string t) { _aide.Text = _nidDit == null ? _aide.Text.Replace("Échap  pause", t + "     Échap  pause") : _aide.Text.Replace(_nidDit, t); _nidDit = t; }
+    /// <summary>Retire à l'instant le bandeau de découverte (prises de vue).</summary>
+    public void EffaceDecouverte() => _tLieu = 99;
     public bool DecouverteVisible => _tLieu < 9f;
     /// <summary>Nom de la planète, ou rien sur l'île de test.</summary>
     public void Monde(string nom)

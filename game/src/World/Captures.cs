@@ -33,7 +33,7 @@ public class Captures
     void Enregistre(string nom)
     {
         _m.GetViewport().GetTexture().GetImage().SavePng($"{_dossier}/{nom}.png");
-        GD.Print($"[capture] {nom} joueur={_m.Joueur.GlobalPosition} nage={_m.Joueur.Nage} vitesse={_m.Joueur.VitesseSol:0.0} ips={Engine.GetFramesPerSecond()} prim={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} dessins={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)}");
+        GD.Print($"[capture] {nom} joueur={_m.Joueur.GlobalPosition} nage={_m.Joueur.Nage} vitesse={_m.Joueur.VitesseSol:0.0} ips={Engine.GetFramesPerSecond()} prim={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} (ombre {_m.GetViewport().GetRenderInfo(Viewport.RenderInfoType.Shadow, Viewport.RenderInfo.PrimitivesInFrame)}) dessins={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} calcul={(_m.Globe != null ? Bilan.Compte(_m) : default)}");
     }
 
     bool Voulue(string nom) => _seul == null || Array.IndexOf(_seul.Split(','), nom) >= 0;

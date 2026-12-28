@@ -116,7 +116,7 @@ public partial class ProceduralWalker
         if (_rue)
         {
             neck = wind ? -0.10f : hit ? -0.45f : 0f; head = wind ? 0.15f : hit ? 0.45f : 0f; jaw = wind || hit ? 0.7f : 0f;
-            bow = wind ? 0.10f : hit ? -0.62f : tient ? -0.15f : 0f; lunge = wind ? -0.12f : hit ? 0.30f : 0f;
+            bow = wind ? 0.10f : hit ? -0.62f : tient ? -0.15f : 0f; lunge = wind ? -0.08f : hit ? 0.20f : 0f;
         }
         else
         {

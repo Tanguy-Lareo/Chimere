@@ -97,6 +97,10 @@ public partial class DevE2E : Node
             Check("milieu : la case « Posé au sol » le concerne", !b.Blueprint.IsGrounded(Slots.Milieu));
             b.RemovePart(Slots.Milieu);
             Check("milieu : retirer la patte retire son pied", !b.Blueprint.Parts.ContainsKey(Slots.PiedMilieu));
+            b.PlacePart(Slots.Milieu, "ours_arriere"); b.StandUp();
+            Check("dresser le corps : il ne reste au sol que les pattes arrière", Slots.Membres.Where(b.Blueprint.IsGrounded).SequenceEqual(new[] { Slots.Arriere }));
+            b.SelectSlot(Slots.Milieu); b.LoadPure("aigle");
+            Check("milieu : un aigle chargé referme sa liste", b.Selected == null);
         }
 
         /// <summary>Paire du milieu : quels corps l'ouvrent, quel rôle elle prend, et ce qu'en gardent les sauvegardes.</summary>

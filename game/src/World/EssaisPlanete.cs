@@ -37,6 +37,7 @@ public class EssaisPlanete
             if (V("balade")) await Balade(duree);
             if (V("vol")) await Vol();
             if (V("nage")) await Nage();
+            if (volet == "bilan") await Bilan.Lance(_m, Controle, Images);
             if (V("fonds")) await EssaisFonds.Lance(_m, Controle, Images);
             if (V("faune")) { await Faune(); await Carte(); }
         }
