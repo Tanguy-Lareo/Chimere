@@ -43,7 +43,7 @@ public partial class Builder
         Node3D node = PartNodes(slot).OrderBy(n => n.GlobalPosition.DistanceSquaredTo(cam.GlobalPosition)).First();
         if (Slots.IsLeg(slot))
         {
-            var leg = Creature.Legs.Concat(Creature.Arms).FirstOrDefault(l => l.Root == node);
+            var leg = Creature.Legs.Concat(Creature.Arms).Concat(Creature.Fins).FirstOrDefault(l => l.Root == node);
             if (leg == null) return false;
             frame = new Transform3D(Creature.GlobalBasis * Basis.FromScale(new Vector3(leg.Mirror, 1, 1)), leg.Upper.GlobalPosition);
         }

@@ -35,11 +35,13 @@ en tête de fichier servent à la fois de pivots et d'ancres ; `Animal.piece` re
 | --- | --- | --- |
 | Anatomie | `Volume` : `ell`, `chain`, `plane`, `cut_ell`, `cut_chain`, `tranche` | `k` = largeur du fondu (m). Des masses larges qui se recouvrent ; trop de petites font des saucisses. |
 | Facettes | `fini(vol, tris, voxel, couleur, limites)` | `tris` compte la moitié x ≥ 0 si symétrique. `doux` haut = grands plans calmes, `regul` haut = triangles réguliers. |
+| Grands plans | `taille(vol, plans, voxel, robe, zone)` | Polygones plats irréguliers, un ton par plan : le rendu des artworks. `zone(p, n)` renvoie un nom ; chaque zone devient une arête nette. Lion, ours, sanglier. |
 | Couleurs | `couleur(p, n)` ; `limites` = fonctions signées | Chaque limite devient une arête nette. Petite tache : `(fn, colle, fin)`, coûteux. |
 | Creux minces | `cage(sections)` | Oreilles, paupières, membranes d'aile. |
 | Relief semé | `meches(vol, Pelage(...), nuage(vol), graine, sur=ensemble())` | Voir § 4. |
 | Relief posé à la main | `touffe(vol, [(racine, pointe, largeur, couleur)])` | Favoris, barbe, toupet : ce qui fait le caractère. |
-| Dur | `griffe`, `lisere`, `teinter` | Griffes, dents, cornes, tour d'œil. |
+| Dur | `griffe`, `lisere`, `teinter` | Griffes, dents, cornes, tour d'œil. `lisere` se vrille quand la ligne se redresse à la verticale : pour une défense, `cage` à sections calées (sanglier). |
+| Œil | `oeil(R, dehors, dedans, iris…)` | Paupières et iris facettés, contour dessiné à la main. |
 | Rapporté | `pose(maille)` | Truffe : posée sur la chair sans être soudée. |
 
 Deux pièces qui se recouvrent (croupe et cuisse, tronc et cou) doivent prendre leur couleur dans **la même fonction
@@ -52,13 +54,34 @@ de la position**, sinon la soudure donne un damier.
 - `droit=True` : lames tendues, étagées comme des tuiles, dont la pointe casse la silhouette. Cou, poitrail, queue, crinière.
   Sans lui, la mèche épouse la peau : poil couché, écailles.
 - `sur=ensemble()` : volume de l'animal monté. Sans lui, les mèches du cou finissent enterrées sous le poitrail.
-- `forme` : `meche`, `meche_courte`, `plume`, `ecaille`. Seules les deux premières ont été éprouvées, sur le loup.
+- `forme` : `meche`, `meche_courte`, `lame` (large feuille : crinière, crête, jarre), `plume`, `ecaille`. Les deux dernières n'ont pas été éprouvées.
 - Lisibilité : racine sombre, pointe claire, deux pans de tons différents (`deux_tons`). Peu de grandes mèches (9 cm
   de large sur le loup) valent mieux que beaucoup de petites.
 - `ou` renvoie une densité : zéro là où l'artwork montre des plans nus (flanc, cuisse, pattes).
 
-Pistes, non essayées : lion, `Pelage` droit très long en trois tons ; aigle, `plume` par rangs, rémiges à la main ;
-varan et dragon, `ecaille` couchée, `epais` faible ; bison, deux règles (bosse, dos) ; rhinocéros, pas de poil, des plis par `cut_chain`.
+Piste, non essayée : aigle, `plume` par rangs, rémiges à la main.
+
+### Cuir, écailles, plaques (varan, dragon, rhinocéros, crocodile)
+
+- `filets(m)` : le jeu trace un trait clair sur les arêtes, sombre dans les plis. Pour l'écaille ; sur du cuir lisse
+  il fait « porcelaine fêlée » (le rhinocéros s'en passe).
+- `mosaique` + `nervures(groupes=…)` : petites écailles peintes, cernées. `pan` : écus dessinés point par point ;
+  `dragon.ecailles` les range en quinconce sur un membre, `dragon.plastron` fait les bandes du ventre, `epine` les crêtes.
+- `coque` : grande plaque en surplomb, posée sur la jonction d'un membre (épaulière du rhinocéros). Un relief taillé
+  dans la `Robe` à cet endroit est lissé par la soudure du jeu. `rhinoceros.ride` : pli de peau posé.
+- Une queue modelée enroulée se déroule d'elle-même en marche. Une langue se pose sur la tête, pas sur la mâchoire.
+- Ailes : nœuds `Aile_L` et `Aile_R` dans la pièce de dos ; ils battent seuls.
+- Os d'un membre de longueurs voisines (cuisse ≥ 60 % de la jambe) : sinon la patte ne se replie pas et le pied s'enfonce.
+- Caler les cotes : projeter les points relevés sur l'image avec la caméra de la planche fait gagner trois tours.
+
+Singes (chimpanzé, gorille) :
+
+- Regard : la paupière haute coupe le tiers supérieur de l'iris, orbite presque noire. Un iris vu en entier donne l'air ahuri.
+- Narines et rides : `lisere` posé sur la peau par `vol.poser`, en partant de points tout près d'elle. De loin, ils convergent.
+- Doigts : une chaîne par doigt, `k` presque nul, un sillon creusé par `cut_chain` et peint en sombre, `doux=0`.
+- La lèvre (`_levre`) s'arrête à la commissure puis plonge : la joue cache l'arrière de la mâchoire, sans fente jusqu'à l'oreille.
+- Pelage fait de grands plans : `filets(fini(...))` avec peu de facettes, et quelques `touffe` là où l'artwork casse la silhouette.
+
 
 ## 5. Contraintes du jeu
 
@@ -67,6 +90,11 @@ varan et dragon, `ecaille` couchée, `epais` faible ; bison, deux règles (bosse
 - Nœuds et ancres : spec § 3.2. Membre en `Upper`, `Lower`, `Foot` ; queue en `Seg1` à `Seg3` ; mâchoire `Jaw`.
 - Gueule fermée au repos : lèvre du crâne et lèvre de la mâchoire suivent la même courbe (`_levre`).
   Le jeu protège du congé du cou tout ce qui est devant la charnière.
+- La mâchoire doit être plus étroite que la babine sur toute sa longueur, sinon son dessus noir se voit de côté comme un trou.
+  Derrière la commissure, la joue descend plus bas que la fente (`_babine`).
+- Une chair soudée (`Robe`) doit être une surface fermée stricte : une arête partagée par plus de deux faces, ou un trou, et
+  toute la pièce disparaît à la soudure du jeu. `taille` s'en assure ; une maille faite à la main, non.
+- Une crête ou une bosse propre à l'animal va dans le corps : une pièce `dos` n'est pas montée sur l'animal pur.
 - Les dents dépassent quand la gueule s'ouvre, pas quand elle est fermée.
 
 ### Cornes, bois, sabots, oreilles (ajouts du cerf, du bouquetin et du bison)
@@ -84,6 +112,20 @@ varan et dragon, `ecaille` couchée, `epais` faible ; bison, deux règles (bosse
 - Garder un pli à la patte et une longueur suffisante : trop droite, le pied s'enfonce dans les bosses au banc.
   Dans la planche, une `pose` trop écartée fait s'accroupir tout le corps.
 - Le haut de l'épaule (`Upper`) ne doit pas monter jusqu'à la ligne du dos : il la perce au galop.
+- Plumage : grandes mèches en rangs serrés, racine assombrie (0,45 à 0,65) et ton tiré au hasard plume par plume (`_teinte` de `aigle.py`).
+  Sans ces deux écarts, les plumes se fondent en une seule masse.
+- Ailes : pièce `dos`, nœuds `Aile_L` et `Aile_R` à l'épaule. Un poignet facultatif se nomme `Main_L` et `Main_R`, enfant de l'aile :
+  il a son os dans la peau vivante, mais aucune animation ne le bouge encore. Pointes des rémiges à 0,12 m du sol au moins, sinon elles y plongent en course.
+- Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
+
+### Pattes et crins (poney)
+
+Membres : le pli du genou est borné en vitesse. Un haut de patte trop court face au bas (25 cm pour 49) laisse le pied racler les bosses ; une
+patte presque tendue au repos décolle quand la bête se penche pour manger. Vise deux segments de longueurs proches (rapport de 1 à 2 au plus)
+et 7 à 14 % de réserve entre la patte tendue et la patte au repos, mais garde le pivot au ras de la chair :
+le congé de soudure se mesure depuis lui, et un genou posé trop en avant écrase le jarret (à regarder en image, le banc ne le voit pas).
+Callosité, corne, ongle : en `Dur` quand ils tombent près d'une jointure, sinon la soudure déchiquette leur contour peint.
+Crins : `crin` + `drape` posent une mèche large sur un volume ; décolle-la de 1 à 2 cm de plus au garrot, où la soudure gonfle la peau.
 
 ## 6. Enregistrer l'animal
 

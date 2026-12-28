@@ -200,6 +200,315 @@ def facettes(vol, tris, voxel=0.006, doux=0.8, regul=0.35, tours=3, mat=ROBE):
     return g
 
 
+# ----------------------------------------------------------------------------- 2 bis. taille en grands plans
+def _oreille(P, boucles, n, interdits=()):
+    """Triangule un polygone (P : points 3D ; boucles d'indices, la plus longue d'abord, les autres sont des trous).
+
+    Chaque arête du bord sert exactement une fois : le maillage reste fermé quoi qu'il arrive."""
+    t = _unit(np.cross(n, (0, 0, 1)) if abs(n[2]) < 0.9 else np.cross(n, (1, 0, 0)))
+    u = np.cross(n, t)
+    X = {i: (float(P[i] @ t), float(P[i] @ u)) for b in boucles for i in b}
+    long_ = lambda b: sum(math.dist(X[i], X[j]) for i, j in zip(b, b[1:] + b[:1]))
+    boucles = sorted((list(b) for b in boucles), key=long_, reverse=True)
+    b = boucles[0]
+    for trou in boucles[1:]:
+        i, j = min(((i, j) for i in range(len(b)) for j in range(len(trou))), key=lambda q: math.dist(X[b[q[0]]], X[trou[q[1]]]))
+        b = b[:i + 1] + trou[j:] + trou[:j + 1] + b[i:]
+    aire = lambda a, c, d: (X[c][0] - X[a][0]) * (X[d][1] - X[a][1]) - (X[c][1] - X[a][1]) * (X[d][0] - X[a][0])
+    out = []
+    while len(b) > 3:
+        best, choix = -1e18, 0
+        for k in range(len(b)):
+            a, c, d = b[k - 1], b[k], b[(k + 1) % len(b)]
+            s = aire(a, c, d)
+            l2 = max(math.dist(X[a], X[c]), math.dist(X[c], X[d]), math.dist(X[a], X[d])) ** 2 + 1e-12
+            q = s / l2                                              # hauteur relative : évite les éclats
+            if s <= 1e-10 or len({a, c, d}) < 3:
+                q -= 10
+            elif any(p not in (a, c, d) and aire(a, c, p) > 0 and aire(c, d, p) > 0 and aire(d, a, p) > 0 for p in b):
+                q -= 5
+            if (min(a, d), max(a, d)) in interdits:
+                q -= 20
+            if q > best:
+                best, choix = q, k
+        out.append((b[choix - 1], b[choix], b[(choix + 1) % len(b)]))
+        del b[choix]
+    out.append(tuple(b))
+    return [f for f in out if len(set(f)) == 3]
+
+
+def taille(vol, plans, voxel, robe, zone=None, compact=0.25, nuance=0.08, tol=0.20, doux=0.5, graine=1, mat=ROBE, plat=1.0, _v0=None):
+    """Taille le volume en `plans` grands plans à bords droits, comme sur les artworks : quelques polygones irréguliers
+    qui suivent les muscles, chacun d'un seul ton, au lieu de triangles réguliers.
+
+    Les facettes fines du volume sont regroupées par orientation (approximation variationnelle), chaque groupe est
+    aplati, puis on ne garde que ses coins. zone(p, n) -> étiquette : un plan ne chevauche jamais deux zones, la limite
+    devient donc une arête. robe(p, n) -> couleur, moyennée sur le plan. compact : 0 = longs éclats le long des formes,
+    1 = plans trapus. `plans` compte la moitié x >= 0 si le volume est symétrique ; compter 2 à 3 triangles par plan."""
+    import heapq
+    demande = plans
+    v, quads, champ = vol._nets(voxel, doux)
+    sym = vol.sym
+    P, F = _moitie(v, quads, sym)
+    F = np.array(F, int)
+    a, b, c = P[F[:, 0]], P[F[:, 1]], P[F[:, 2]]
+    cr = np.cross(b - a, c - a)
+    A = np.maximum(np.linalg.norm(cr, axis=1) / 2, 1e-12)
+    C = (a + b + c) / 3
+    N = champ.grad(C)
+    nf = len(F)
+    # voisinage
+    ar = {}
+    for f, t in enumerate(F.tolist()):
+        for x, y in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            ar.setdefault((min(x, y), max(x, y)), []).append(f)
+    sain = all(len(l) == 2 or (len(l) == 1 and sym and abs(P[x][0]) < 2e-5 and abs(P[y][0]) < 2e-5) for (x, y), l in ar.items())
+    if not sain and voxel > 0.6 * (_v0 or voxel):      # deux nappes se touchent dans la grille : on la décale
+        return taille(vol, plans, voxel * 0.93, robe, zone, compact, nuance, tol, doux, graine, mat, plat, _v0 or voxel)
+    vois = [[] for _ in range(nf)]
+    for l in ar.values():
+        for x in l:
+            vois[x] += [y for y in l if y != x]
+    L = [zone(Vector(p), Vector(n)) for p, n in zip(C, N)] if zone else [0] * nf
+    # morceaux d'une même zone ; les miettes rejoignent leur voisine
+    for passe in range(3):
+        comp, morceaux = [-1] * nf, []
+        for s in range(nf):
+            if comp[s] >= 0:
+                continue
+            pile, comp[s], m = [s], len(morceaux), []
+            while pile:
+                x = pile.pop()
+                m.append(x)
+                for y in vois[x]:
+                    if comp[y] < 0 and L[y] == L[x]:
+                        comp[y] = comp[s]
+                        pile.append(y)
+            morceaux.append(m)
+        petits = [m for m in morceaux if A[m].sum() < 6 * voxel * voxel]
+        if not petits or len(petits) == len(morceaux):
+            break
+        for m in petits:
+            autres = [L[y] for x in m for y in vois[x] if L[y] != L[x]]
+            if autres:
+                e = max(sorted(set(map(str, autres))), key=lambda k: sum(str(o) == k for o in autres))
+                e = next(o for o in autres if str(o) == e)
+                for x in m:
+                    L[x] = e
+    R2 = A.sum() / max(plans, 1)
+    graines = [m[int(np.argmin(((C[m] - C[m].mean(0)) ** 2).sum(1)))] for m in morceaux]
+    rng = np.random.default_rng(graine)
+    cout = lambda f, K, M: A[f] * (((N[f] - K) ** 2).sum(-1) + compact * ((C[f] - M) ** 2).sum(-1) / R2)
+
+    def pousse(graines, K, M):
+        de = np.full(nf, -1)
+        tas = []
+        for k, s in enumerate(graines):
+            tas.append((-1.0, k, s, k))
+        heapq.heapify(tas)
+        cpt = len(tas)
+        while tas:
+            _, _, f, k = heapq.heappop(tas)
+            if de[f] >= 0:
+                continue
+            de[f] = k
+            libres = [y for y in vois[f] if de[y] < 0 and L[y] == L[f]]
+            for y in libres:
+                heapq.heappush(tas, (float(cout(y, K[k], M[k])), cpt, y, k))
+                cpt += 1
+        return de
+
+    def ajuste(de, n):
+        K = np.stack([np.bincount(de, N[:, i] * A, n) for i in range(3)], 1)
+        K /= np.maximum(np.linalg.norm(K, axis=1, keepdims=True), 1e-12)
+        s = np.maximum(np.bincount(de, A, n), 1e-15)
+        return K, np.stack([np.bincount(de, C[:, i] * A, n) for i in range(3)], 1) / s[:, None]
+
+    def recentre(de, K, M):
+        e = cout(np.arange(nf), K[de], M[de]) / A
+        o = np.lexsort((e, de))
+        return [int(o[i]) for i in np.unique(de[o], return_index=True)[1]]
+    K, M = N[graines], C[graines]
+    tour = 0
+    while True:
+        de = pousse(graines, K, M)
+        K, M = ajuste(de, len(graines))
+        manque = plans - len(graines)
+        if manque <= 0:
+            tour += 1
+            if tour > 7:
+                break
+            graines = recentre(de, K, M)
+            continue
+        # nouvelles graines là où l'erreur est la plus forte
+        e = cout(np.arange(nf), K[de], M[de])
+        tot = np.bincount(de, e, len(graines))
+        graines = recentre(de, K, M)
+        for k in np.argsort(-tot, kind="stable")[:max(1, min(manque, len(graines) // 3 + 1))]:
+            m = np.flatnonzero(de == k)
+            if len(m) > 4:
+                f = int(m[np.argmax(e[m] / A[m])])
+                if f not in graines:
+                    graines.append(f)
+                    K, M = np.vstack([K, N[f]]), np.vstack([M, C[f]])
+        if len(graines) == len(tot):
+            plans = len(graines)
+    n = len(graines)
+    # bords entre plans
+    bord, au_bord = {}, {}
+    for (x, y), l in ar.items():
+        g = sorted({int(de[f]) for f in l} | ({-1} if len(l) == 1 else set()))
+        if len(g) > 1:
+            bord.setdefault(x, []).append(y)
+            bord.setdefault(y, []).append(x)
+            for i in (x, y):
+                au_bord.setdefault(i, set()).update(g)
+    coin = {i for i, l in bord.items() if len(l) != 2 or len(au_bord[i]) > 2}
+
+    def chaines():
+        vus = set()
+        for s in sorted(coin):
+            for y in bord[s]:
+                if (s, y) in vus:
+                    continue
+                ch = [s, y]
+                while ch[-1] not in coin:
+                    x = ch[-1]
+                    ch.append(next(k for k in bord[x] if k != ch[-2]))
+                vus.add((ch[0], ch[1]))
+                vus.add((ch[-1], ch[-2]))
+                yield ch
+    # boucles sans coin : trois points répartis
+    for passe in range(2):
+        atteint = {i for ch in chaines() for i in ch}
+        for s in sorted(bord):
+            if s in atteint or s in coin:
+                continue
+            tr = [s]
+            while True:
+                suite = [k for k in bord[tr[-1]] if len(tr) < 2 or k != tr[-2]]
+                if suite[0] == s or suite[0] in tr:
+                    break
+                tr.append(suite[0])
+            atteint |= set(tr)
+            coin |= {tr[0], tr[len(tr) // 3], tr[2 * len(tr) // 3]}
+    # coins de plus là où la corde s'écarte du bord
+    r = math.sqrt(R2)
+    for ch in list(chaines()):
+        g = [k for k in au_bord[ch[len(ch) // 2]] if k >= 0]
+        pli = float(np.linalg.norm(np.cross(K[g[0]], K[g[1]]))) if len(g) > 1 else 1.0
+        pile = [(0, len(ch) - 1)]
+        while pile:
+            i, j = pile.pop()
+            if j - i < 2:
+                continue
+            p0, p1 = P[ch[i]], P[ch[j]]
+            q = P[ch[i + 1:j]] - p0
+            u = p1 - p0
+            lg = np.linalg.norm(u)
+            h = np.linalg.norm(q - np.outer(np.clip(q @ u / max(lg * lg, 1e-12), 0, 1), u), axis=1)
+            m = int(np.argmax(h))
+            if h[m] * (0.45 + 0.55 * pli) > tol * max(lg, 0.45 * r) or (ch[i] == ch[j] and j - i > 2):
+                coin.add(ch[i + 1 + m])
+                pile += [(i, i + 1 + m), (i + 1 + m, j)]
+    # chaque coin va à la rencontre de ses plans
+    Q, places = P.copy(), set()
+
+    def place():
+        for i in coin - places:
+            g = [k for k in au_bord[i] if k >= 0]
+            H, w = np.eye(3) * 0.12, np.zeros(3)
+            for k in g:
+                H += plat * np.outer(K[k], K[k])
+                w += plat * K[k] * (K[k] @ (M[k] - P[i]))
+            d = np.linalg.solve(H, w)
+            d *= min(1.0, 0.30 * r / max(np.linalg.norm(d), 1e-9))
+            milieu = sym and abs(P[i][0]) < 2e-5
+            if milieu:
+                d[0] = 0.0
+            Q[i] = P[i] + d
+            if sym:
+                Q[i][0] = 0.0 if milieu else max(Q[i][0], 4e-4)
+        places.update(coin)
+    # polygones
+    contours = []
+    for k in range(n):
+        contours.append([])
+    suiv = [dict() for _ in range(n)]
+    for f, t in enumerate(F.tolist()):
+        k = int(de[f])
+        for x, y in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            l = ar[(min(x, y), max(x, y))]
+            if len(l) == 1 or any(de[o] != k for o in l):
+                suiv[k].setdefault(x, []).append(y)
+    for k in range(n):
+        S = suiv[k]
+        while S:
+            tr = [min(S)]
+            while True:
+                x = tr[-1]
+                y = S[x].pop()
+                if not S[x]:
+                    del S[x]
+                if y == tr[0]:
+                    break
+                tr.append(y)
+            contours[k].append(tr)
+    interdits = set()
+    for essai in range(14):                          # le jeu exige une surface stricte : chaque arête sert deux fois, pas quatre
+        place()
+        faces_, emploi = [], {}
+        for k in range(n):
+            boucles = [t for t in ([i for i in tr if i in coin] for tr in contours[k]) if len(t) >= 3]
+            for t in _oreille(Q, boucles, K[k], interdits) if boucles else ():
+                faces_.append((t, k))
+                for x, y in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+                    e = (min(x, y), max(x, y))
+                    emploi[e] = emploi.get(e, 0) + 1
+        surface = lambda i: sym and abs(P[i][0]) < 2e-5
+        trop = {e for e, q in emploi.items() if q > 2 or (q == 2 and surface(e[0]) and surface(e[1]))}
+        if not trop:
+            break
+        neufs = set()
+        for ch in chaines():
+            e = (min(ch[0], ch[-1]), max(ch[0], ch[-1]))
+            if e in trop and len(ch) > 2:
+                neufs.add(ch[len(ch) // 2])
+        if essai > 3 and not neufs:                   # polygone trop pauvre : on rend un point à ses bords
+            bouts = {i for e in trop for i in e}
+            neufs = {ch[len(ch) // 2] for ch in chaines() if len(ch) > 2 and (ch[0] in bouts or ch[-1] in bouts)}
+        interdits |= trop
+        coin |= neufs
+    else:
+        if graine < 900:                             # autre tirage : une pièce non stricte disparaîtrait à la soudure
+            return taille(vol, demande, voxel, robe, zone, compact, nuance, tol, doux, graine + 300, mat, plat)
+        print("[atelier] ATTENTION : %d arêtes servent plus de deux fois (taille)" % len(trop))
+    g = Maille()
+    g.champ, g.sym = champ, sym
+    ids = {}
+
+    def ident(i):
+        if i not in ids:
+            ids[i] = g.vert(tuple(np.round(Q[i], 5)), (1, 1, 1))
+        return ids[i]
+    couleurs = np.array([robe(Vector(p), Vector(q))[:3] for p, q in zip(C, N)], float)
+    teinte = {}
+    for k in range(n):
+        m = de == k
+        teinte[k] = tuple(float(min(1.0, x)) for x in (couleurs[m] * A[m][:, None]).sum(0) / A[m].sum() * (1 + nuance * rng.uniform(-1, 1)))
+    for t, k in faces_:
+        g.fc[len(g.f)] = teinte[k]
+        g.face([ident(i) for i in t], mat)
+    dem = {}
+    for t, _ in g.f:
+        for x, y in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            dem[(x, y)] = dem.get((x, y), 0) + 1
+    trous = [e for e, q in dem.items() if dem.get((e[1], e[0]), 0) != q and not (sym and abs(g.v[e[0]].x) < 2e-5 and abs(g.v[e[1]].x) < 2e-5)]
+    if trous:
+        print("[atelier] ATTENTION : %d arêtes ouvertes (taille)" % len(trous))
+    return miroir(g)
+
+
 def _affine(m, fn, fin):
     """Recoupe, sans les déformer, les facettes que la limite traverse, jusqu'à des arêtes de longueur `fin`."""
     for _ in range(5):
@@ -284,6 +593,48 @@ def coupe(m, fn, colle=0.22, fin=0.0):
     return out
 
 
+def coque(vol, fn, tris, voxel, haut, robe, tranche_, epais=0.012, nuance=0.10, doux=0.4, regul=0.15, graine=5, fin=0.045):
+    """Grande plaque de cuir posée sur la chair (flanc gauche ; .both() pour l'autre) : elle recouvre la soudure des membres,
+    ses bords sont francs et elle suit la peau d'un bloc (matière Poil). C'est le moyen d'avoir un surplomb : un relief
+    taillé dans la « Robe » est lissé par le jeu près des jonctions.
+
+    fn(p) > 0 : zone couverte (découpée net) ; tris : facettes si la plaque couvrait tout `vol` ; haut(p) : décollement en
+    mètres ; robe(p, n) : couleur ; tranche_ : couleur du chant, sombre ; fin : finesse de la découpe."""
+    m = coupe(facettes(vol, tris, voxel, doux=doux, regul=regul), fn, 0.30, fin)
+    g, ids, bord = Geo(), {}, {}
+
+    def som(i):
+        if i not in ids:
+            p = m.v[i]
+            n = Vector(m.champ.grad(np.asarray(p, float)[None])[0])
+            ids[i] = (g.vert(p + n * haut(p), (1, 1, 1)), g.vert(p - n * epais, (1, 1, 1)))
+        return ids[i]
+
+    def face(t, c):
+        g.fc[len(g.f)] = [tuple(min(1.0, x) for x in c[:3]) + (0.5,)] * 3
+        g.face(t, POIL)
+    for (a, b, c), _ in m.f:
+        ce = (m.v[a] + m.v[b] + m.v[c]) / 3
+        if ce.x < 0 or fn(ce) <= 0:
+            continue
+        n = (m.v[b] - m.v[a]).cross(m.v[c] - m.v[a])
+        if n.length < 1e-10:
+            continue
+        e = 1 + nuance * _alea(ce, graine)
+        face(tuple(som(i)[0] for i in (a, b, c)), tuple(x * e for x in robe(ce, n.normalized())))
+        for x, y in ((a, b), (b, c), (c, a)):
+            if (y, x) in bord:
+                del bord[(y, x)]
+            else:
+                bord[(x, y)] = None
+    for x, y in bord:
+        (a, a2), (b, b2) = som(x), som(y)
+        ce = (m.v[x] + m.v[y]) / 2
+        c = mix(robe(ce, Vector(m.champ.grad(np.asarray(ce, float)[None])[0])), tranche_, pas(0.004, 0.011, haut(ce)))   # invisible où la plaque affleure
+        face((a, a2, b2), c); face((a, b2, b), c)
+    return g
+
+
 def miroir(m):
     """Complète la moitié x >= 0 par son reflet (les sommets du plan médian sont partagés)."""
     if not m.sym:
@@ -352,16 +703,18 @@ class Pelage:
     forme   : profil de largeur, voir FORMES
     droit   : lames tendues de la racine à la pointe, posée elle aussi près de la peau : étages nets, comme des
               tuiles (cou, poitrail, queue, crinière). Sinon la mèche épouse la peau (poil couché, écailles).
+    deux_tons : écart de clarté entre les deux pans d'une mèche (0,2 et plus : grandes lames bien détachées)
     """
 
     def __init__(self, ou, sens, long, large, couleur, leve=0.10, epais=0.28, pas=(0.42, 0.75), forme="meche",
-                 courbure=0.10, desordre=0.18, nuance=0.15, enfonce=0.010, colle=0.65, droit=False):
+                 courbure=0.10, desordre=0.18, nuance=0.15, enfonce=0.010, colle=0.65, droit=False, deux_tons=0.11):
         self.__dict__.update({k: v for k, v in locals().items() if k != "self"})
 
 
 # Profil : (position le long de la mèche, demi-largeur relative, relief de l'arête). La pointe s'ajoute au bout.
 FORMES = {
     "meche": [(0.0, 0.62, 0.6), (0.36, 1.0, 1.0), (0.70, 0.66, 0.75)],       # poil : feuille pointue
+    "lame": [(0.0, 0.50, 0.6), (0.52, 1.0, 1.0)],                            # large feuille : crinières, 10 triangles
     "meche_courte": [(0.0, 0.70, 0.6), (0.45, 1.0, 1.0)],                    # petite mèche, deux fois moins de triangles
     "lame": [(0.0, 0.16, 0.3), (0.30, 0.80, 1.0), (0.62, 1.0, 0.85)],         # racine effilée elle aussi : grandes lames d'une fraise
     "plume": [(0.0, 0.55, 0.5), (0.30, 1.0, 0.8), (0.78, 0.92, 0.6)],        # plume : bords parallèles, bout ogival
@@ -506,10 +859,10 @@ def meches(vol, regle, points, graine=1, sur=None):
         if regle.droit:
             bout = _tendre(sur or vol, p, n, d, L, val(regle.leve, q) * (1 + rng.uniform(-0.35, 0.30)))
             g.add(meche(vol, p, bout - p, float(np.linalg.norm(bout - p)), W, leve=0.0, epais=regle.epais, forme=regle.forme, droit=True,
-                        courbure=rng.normal(0, regle.courbure), enfonce=regle.enfonce, c0=c0, c1=c1, n=n))
+                        courbure=rng.normal(0, regle.courbure), enfonce=regle.enfonce, deux_tons=regle.deux_tons, c0=c0, c1=c1, n=n))
             continue
         g.add(meche(vol, p, d, L, W, leve=val(regle.leve, q) * (1 + rng.uniform(-0.35, 0.30)), epais=regle.epais, forme=regle.forme,
-                    courbure=rng.normal(0, regle.courbure), enfonce=regle.enfonce, colle=regle.colle, c0=c0, c1=c1, n=n))
+                    courbure=rng.normal(0, regle.courbure), enfonce=regle.enfonce, colle=regle.colle, deux_tons=regle.deux_tons, c0=c0, c1=c1, n=n))
     return g
 
 
@@ -782,6 +1135,51 @@ def filets(m):
     return m
 
 
+def oeil(R, dehors, dedans, iris, iris2, contour, prof=0.0052, pupille=11, cote=14):
+    """Œil gauche modelé à l'origine, x sortant de la tête : globe au fond d'une amande sombre.
+
+    dehors, dedans : dix points (avant, haut) du bord extérieur de la paupière puis de la fente, coin avant d'abord.
+    prof : saillie du bord de la fente, qui met le globe dans l'ombre. pupille : demi-angle en degrés."""
+    g = Geo()
+    noir = srgb("#120f0e")
+    cx = -0.85 * R
+
+    def anneau(a, k, col):
+        t = math.radians(a)
+        x, q = cx + R * k * math.cos(t), R * k * math.sin(t)
+        return [g.vert((x, q * math.cos(2 * math.pi * j / cote), q * math.sin(2 * math.pi * j / cote)), col) for j in range(cote)]
+
+    def disque(rows, col, x):
+        c = g.vert((x, 0, 0), col)
+        for j in range(cote):
+            g.face((c, rows[0][j], rows[0][(j + 1) % cote]), DUR)
+        for a, b in zip(rows, rows[1:]):
+            for j in range(cote):
+                k = (j + 1) % cote
+                g.face((a[j], b[j], b[k]), DUR)
+                g.face((a[j], b[k], a[k]), DUR)
+    disque([anneau(pupille + 2, 1.03, iris), anneau(26, 1.025, iris), anneau(38, 1.012, iris2), anneau(75, 1.0, noir)], iris, cx + R * 1.035)
+    disque([anneau(pupille, 1.06, noir)], noir, cx + R * 1.075)
+    d = Vector((0.86, 0.30, 0.42)).normalized()                       # reflet
+    c = Vector((cx, 0, 0)) + d * R * 1.075
+    e1 = d.cross(Vector((0, 0, 1))).normalized() * R * 0.12
+    e2 = d.cross(e1).normalized() * R * 0.12
+    g.face([g.vert(c + w, (0.80, 0.78, 0.70)) for w in (e1, e2, -e1, -e2)], DUR)
+    X = lambda y, z, k: k + 0.0015 - (y * y + z * z) * 0.17 / R
+    secs = [[(X(y, z, 0.0) - 0.6 * R, y * 0.9, z * 0.9) for y, z in dehors], [(X(y, z, 0.0010), y, z) for y, z in dehors],
+            [(X(y, z, prof), y, z) for y, z in dedans], [(X(y, z, -0.004), y * 0.95, z * 0.95) for y, z in dedans]]
+    g.add(teinter(cage(secs, DUR), contour))
+    return g
+
+
+def fentes(vol, lignes, r, col):
+    """Traits sombres posés au fond des creux (entre les doigts, pli de peau) : lignes de points ramenés sur la peau."""
+    g = Geo()
+    for l in lignes:
+        g.add(lisere([vol.poser(p)[0] for p in l], [r] * (len(l) - 1) + [r * 0.6], col, n=3))
+    return g
+
+
 def pose(g):
     """Marque une pièce de Robe rapportée (truffe, corne tendre) : le jeu la pose sur la chair sans la souder (alpha 0,1)."""
     for k in range(len(g.f)):
@@ -995,3 +1393,73 @@ def sur_siege(corne, peau, p):
     at, n = siege(peau, p)
     r = Vector((0, 0, 1)).rotation_difference(n).to_matrix().transposed()
     return corne.mapped(lambda q: r @ (q - at)), at
+
+
+# ----------------------------------------------------------------------------- 7. crins et sabot plein (poney, dromadaire)
+def crin(pts, W, couleur, vol=None, dehors=(0, 0, 1), epais=0.16, forme=((0.0, 0.45, 0.5), (0.30, 1.0, 1.0), (0.64, 0.82, 0.85)), deux_tons=0.13, mat=POIL):
+    """Mèche épaisse portée par une courbe libre (crinière, toupet, queue) : là où `meche` ne sait que suivre la peau ou filer droit.
+
+    pts : points de passage, racine d'abord ; W : plus grande largeur ; couleur : une couleur, ou (racine, pointe).
+    Le dessus regarde vers le dehors de `vol`, ou vers `dehors` (vecteur, ou fonction du point)."""
+    c0, c1 = couleur if isinstance(couleur[0], tuple) else (mix((0, 0, 0), couleur, 0.62), couleur)
+    P = lisse(pts, 8)
+    s = np.concatenate([[0.0], np.cumsum([np.linalg.norm(b - a) for a, b in zip(P, P[1:])])])
+    s = s / s[-1]
+    en = lambda t: np.array([np.interp(t, s, [q[k] for q in P]) for k in range(3)])
+    g = Geo()
+    rows = []
+    for t, w, r in forme:
+        q, ax = en(t), _unit(en(min(1.0, t + 0.06)) - en(max(0.0, t - 0.06)))
+        n = vol.grad(q[None])[0] if vol is not None else np.asarray(dehors(q) if callable(dehors) else dehors, float)
+        n = _unit(n - ax * np.dot(n, ax))
+        c = np.cross(ax, n)
+        w *= W / 2
+        rows.append([g.vert(p, c0) for p in (q + c * w - n * w * 0.25, q + n * epais * W * r, q - c * w - n * w * 0.25)])
+    tip = g.vert(P[-1], c1)
+    ts = [f[0] for f in forme]
+    ton = (1 + deux_tons, 1 - deux_tons, 0.5)
+
+    def f(ids, k, pan):
+        g.fc[len(g.f)] = [tuple(min(1.0, x * ton[pan]) for x in mix(c0, c1, a)) + (a,) for a in k]
+        g.face(ids, mat)
+    f((rows[0][0], rows[0][2], rows[0][1]), (ts[0],) * 3, 2)
+    for a, b, u, v in zip(rows, rows[1:], ts, ts[1:]):
+        for j, k in ((0, 1), (1, 2), (2, 0)):
+            f((a[j], a[k], b[k]), (u, u, v), j)
+            f((a[j], b[k], b[j]), (u, v, v), j)
+    for j, k in ((0, 1), (1, 2), (2, 0)):
+        f((rows[-1][j], rows[-1][k], tip), (ts[-1], ts[-1], 1.0), j)
+    return g
+
+
+def drape(vol, racine, pointe, leve=0.02, base=0.0, n=4):
+    """Chemin d'une mèche qui tombe de `racine` à `pointe` par-dessus un volume : points à donner à `crin`.
+
+    base, leve : hauteur au-dessus de la peau, à la racine et à la pointe (m)."""
+    a, b = np.asarray(racine, float), np.asarray(pointe, float)
+    out = []
+    for i in range(n):
+        t = i / (n - 1)
+        q, m = vol.poser(a + (b - a) * t)
+        out.append(q + m * (base + (leve - base) * t))
+    return out
+
+
+def sabot_plein(cx, cy, long, large, haut, talon, col, pente=0.60, n=10):
+    """Sabot de cheval, d'une pièce (matière Dur), posé à z = 0. cy : milieu de la couronne ; haut, talon : hauteur devant et derrière.
+
+    pente : avancée de la pince en part de la hauteur."""
+    secs = []
+    for t, k in ((0.0, 1.0), (0.5, 0.94), (1.0, 0.86)):
+        s = []
+        for j in range(n):
+            a = 2 * math.pi * (j + 0.5) / n
+            u, v = math.sin(a), math.cos(a)                       # u : côté, v : avant
+            z = (haut + (talon - haut) * (0.5 - 0.5 * v)) * t
+            s.append((cx + u * large / 2 * k, cy + v * long / 2 * k * (1.0 if v > 0 else 0.92) + (1 - t) * pente * haut * (0.6 + 0.4 * v), z))
+        secs.append(s)
+    m = cage(secs, DUR)
+    for k in range(len(m.f)):
+        ce = sum((m.v[i] for i in m.f[k][0]), Vector()) / 3
+        m.fc[k] = tuple(min(1.0, x * (0.86 + 0.30 * pas(0.0, haut, ce.z)) * (1 + 0.13 * _alea((round(ce.x, 2), round(ce.y, 2), 0), 4))) for x in col[:3])
+    return m

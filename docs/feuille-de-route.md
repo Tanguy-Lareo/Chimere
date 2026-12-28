@@ -65,7 +65,7 @@ Demande du 28 décembre 2026 : « un biome de montagne avec des cavernes et gale
 | Phase | Contenu | État |
 | --- | --- | --- |
 | 1. Cellule | Petits organismes mous dans l'eau, commandes très simples : manger, fuir, grossir. Artwork : `concept-art/17`. Conception : `mode-cellule.md`. | Prototype jouable, relié à la phase créature |
-| 2. Créature | Choix du milieu (eau, air, terre), création de la bête, repas, points d'ADN, achat de pièces. | Jouable sur terre : lignée, ADN, nid, vie sauvage. Eau et air à faire |
+| 2. Créature | Choix du milieu (eau, air, terre), création de la bête, repas, points d'ADN, achat de pièces. | Jouable sur terre : lignée, ADN, nid, vie sauvage. Vol et nage jouables ; faune et décor marins à faire |
 | 3. Civilisation | Seulement quand la phase créature est entièrement jouable et sans bogue. | Plus tard |
 
 ### Passage de l'eau à la créature

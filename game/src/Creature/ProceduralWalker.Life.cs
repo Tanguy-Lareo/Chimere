@@ -186,7 +186,7 @@ public partial class ProceduralWalker
             flex = 0.42f * _gallop * (meanH - meanF);        // pattes rassemblées : le dos s'arrondit
             rock = -0.13f * _gallop * (upF - upH);           // avant levé : le poitrail monte
         }
-        if (Swimming) { float a = 0.05f * _elong * _elong, w = Mathf.Sin(_swimPhase * 0.9f); hipY = -a * w; chestY = a * w * 0.7f; hipR = chestR = 0; }
+        if (Swimming) { float a = (_plate ? 0.02f : 0.05f + 0.03f * _ardeur * _caudale) * _elong * _elong, w = Mathf.Sin(_swimPhase * 0.9f); hipY = -a * w; chestY = a * w * 0.7f; hipR = chestR = 0; }
         else if (!afoot) hipY = chestY = hipR = chestR = 0;
 
         float cap = Mathf.Atan2(xf.Basis.Z.X, xf.Basis.Z.Z);
@@ -441,6 +441,13 @@ public partial class ProceduralWalker
         if (_c.Head == null || Swimming || MouthAt.Y > 0.35f) return;
         var xf = _c.GlobalTransform;
         float under = Ground(xf * MouthAt, xf.Origin.Y).Y - xf.Origin.Y + 0.01f;
+        // Tête portée bas : en marche elle voit venir la bosse ou la marche et se relève avant, sans à-coup.
+        float vient = under;
+        if (_reachHold <= 0 && !Striking && Velocity.Length() > 0.3f)
+            for (int i = 1; i <= 3; i++) vient = Mathf.Max(vient, Ground(xf * MouthAt + Velocity * (0.1f * i), xf.Origin.Y).Y - xf.Origin.Y + 0.01f);
+        if (_solTete.X < under - 0.5f) _solTete.X = under;
+        _solTete.Step(vient, 14f, dt);
+        under = Mathf.Max(under, _solTete.X);
         var root = PartValidator.RelativeTransform(_c.Neck ?? _c.Head, _c).Origin;
         for (int i = 0; i < 2 && MouthAt.Y < under; i++)
         {
@@ -453,6 +460,7 @@ public partial class ProceduralWalker
     }
 
     float _lift;
+    Spring _solTete;
     void Raise(float still) =>
         PoseHead(_pitch + _lifePitch, _neckP.X + _lift + (_nod.X + _lookPitch.X * 0.6f + 0.012f * Mathf.Sin(_breath)) * still,
             _headP.X + (_lookPitch.X * 0.4f - _nod.X * 0.5f) * still, _aimYaw.X + _lookYaw.X * still + Regard);
@@ -463,7 +471,7 @@ public partial class ProceduralWalker
     {
         // Queue : chaque segment suit le précédent avec du retard, et se balance.
         float amp = Mathf.DegToRad(4.5f + Mathf.Min(speed, 6f) * 1.2f), freq = 1.3f + Mathf.Min(speed, 6f) * 0.7f;
-        float lead = _lastCap + _lifeYaw + (_hipYaw.X - _chestYaw.X) * 0.5f, wave = Swimming ? 0.22f : 0f;
+        float lead = _lastCap + _lifeYaw + (_hipYaw.X - _chestYaw.X) * 0.5f, wave = Swimming ? 0.22f + _caudale * (0.03f + 0.22f * _ardeur) : 0f;
         _tailRest ??= TailHeadings();
         float unroll = Mathf.Clamp(speed / 1.2f, 0, 1), before = 0;
         _unroll = Mathf.Lerp(_unroll, unroll, 1 - Mathf.Exp(-2.5f * dt));
@@ -473,11 +481,13 @@ public partial class ProceduralWalker
             float goal = _tail[i].X + Mathf.AngleDifference(_tail[i].X, lead);
             _tail[i].Step(goal, 11f - 2.2f * i, dt);
             float lag = Mathf.Clamp(Mathf.AngleDifference(lead, _tail[i].X), -0.5f, 0.5f);
-            float swing = Mathf.Sin(_time * freq - i * 0.9f) * amp * (0.5f + 0.3f * i) + wave * Mathf.Sin(_swimPhase * 0.9f - 1.2f - i);
-            _c.TailSegments[i].Rotation = new Vector3(Mathf.Clamp(_nod.X * 0.9f, -0.12f, 0.12f) - 0.05f * _gallop + 0.15f * _wingFly, lag + swing - (_tailRest[i] - before) * _unroll, 0);
+            float swing = Mathf.Sin(_time * freq - i * 0.9f) * amp * (0.5f + 0.3f * i) + (_plate ? 0f : wave * Mathf.Sin(_swimPhase * 0.9f - 1.2f - i));
+            float plat = _plate ? wave * 0.9f * Mathf.Sin(_swimPhase * 0.9f - 0.8f - 0.9f * i) : 0f;
+            _c.TailSegments[i].Rotation = new Vector3(Mathf.Clamp(_nod.X * 0.9f, -0.12f, 0.12f) + (_tailLow ? 0.10f : -0.05f) * _gallop + 0.15f * _wingFly + plat, lag + swing - (_tailRest[i] - before) * _unroll, 0);
             before = _tailRest[i];
             lead = _tail[i].X;
         }
+        SolveFins(speed, dt);
         // Ailes : elles respirent au repos, se serrent en course, battent en l'air.
         if (_c.Wings.Count > 0)
         {
@@ -518,6 +528,7 @@ public partial class ProceduralWalker
     float _wingAir, _wingBeat;
     float[] _tailRest;
     float _unroll;
+    bool _tailLow;   // queue qui traîne au sol : au galop elle se relève au lieu de s'abaisser
 
     /// <summary>Cap de chaque segment d'une queue modelée enroulée (0 = droit derrière) : elle se déroule quand l'animal avance.</summary>
     float[] TailHeadings()

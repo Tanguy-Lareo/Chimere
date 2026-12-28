@@ -57,7 +57,8 @@ public static class PartValidator
             var lower = upper?.FindChild("Lower", false, false) as Node3D;
             var foot = lower?.FindChild("Foot", false, false) as Node3D;
             var tip = foot?.FindChild("FootTip", false, false) as Node3D;
-            if (upper == null || lower == null || foot == null || tip == null)
+            if (def.Nageoire) { if (lower == null) errs.Add("chaîne de nageoire incorrecte (Upper → Lower)"); }
+            else if (upper == null || lower == null || foot == null || tip == null)
                 errs.Add("chaîne de membre incorrecte (Upper → Lower → Foot → FootTip)");
             else
             {

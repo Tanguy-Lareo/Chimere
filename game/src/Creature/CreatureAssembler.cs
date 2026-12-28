@@ -29,8 +29,8 @@ public static class CreatureAssembler
         _ => "cuir",
     };
 
-    /// <summary>Peau d'un animal pur. Les modèles d'après les artworks 09 à 11 portent leurs propres couleurs.</summary>
-    public static string SkinOfAnimal(string animal) => NormalizeSkin(animal) is var s and not "cuir" ? s : "naturelle";
+    /// <summary>Peau d'un animal pur. Les modèles définitifs (artworks 09 à 11 et 18) portent leurs propres couleurs.</summary>
+    public static string SkinOfAnimal(string animal) => animal is "crocodile" ? animal : "naturelle";
 
     /// <summary>Teinte naturelle d'une peau (teinte, saturation, valeur).</summary>
     public static (float h, float s, float v) SkinTint(string skin) => NormalizeSkin(skin) switch
@@ -270,6 +270,16 @@ public static class CreatureAssembler
     {
         foreach (var (_, piece) in c.Parts)
             foreach (var m in SeamFuser.OwnMeshes(piece)) m.SetMeta("repos", PartValidator.RelativeTransform(m, piece));
+    }
+
+    static readonly Dictionary<string, Vector3> _front = new();
+    /// <summary>Où planter une corne sur une tête : en dedans et un peu en avant de ses oreilles, qu'elle garde.</summary>
+    public static Vector3 SiegeCorne(PartDef tete)
+    {
+        if (_front.TryGetValue(tete.Id, out var v)) return v;
+        var n = tete.Model.Instantiate<Node3D>(); var o = OwnAnchors(n).FirstOrDefault(a => a.Name == "Anchor_oreilles_L");
+        v = o != null ? PartValidator.RelativeTransform(o, n).Origin : new Vector3(0.08f, 0.12f, 0.05f); n.Free();
+        return _front[tete.Id] = new Vector3(v.X * 0.68f, v.Y + 0.04f, v.Z + 0.05f);
     }
 
     static void AttachChildren(Creature c, CreatureBlueprint bp, Node3D parent)
@@ -514,6 +524,7 @@ public static class CreatureAssembler
         foreach (var (leg, left) in new[] { (legL, true), (legR, false) })
         {
             if (leg == null) continue;
+            if (bp.Def(legSlot).Nageoire) Prolonge(leg);
             var foot = leg.FindChild("Foot", true, false) as Node3D;
             var tip = foot?.FindChild("FootTip", false, false) as Node3D;
             if (tip == null) continue;
@@ -539,8 +550,18 @@ public static class CreatureAssembler
                     tip.Position = new Vector3(tip.Position.X, Lowest(piece), tip.Position.Z);
             }
             AddLeg(c, leg, legSlot == Slots.Avant, left, grounded, bp.Parts[legSlot].Rot);
+            if (bp.Def(legSlot).Nageoire && c.Arms.Count > 0 && c.Arms[^1].Root == leg) { c.Fins.Add(c.Arms[^1]); c.Arms.RemoveAt(c.Arms.Count - 1); }
         }
         if (info.Node != null) c.Anchors.Add(info);
+    }
+
+    /// <summary>Une nageoire n'a pas de pied : on lui donne un bout, là où finit sa dernière partie.</summary>
+    static void Prolonge(Node3D root)
+    {
+        if (root.FindChild("Foot", true, false) != null || root.FindChild("Lower", true, false) is not Node3D bas) return;
+        var bout = new Vector3(0, -0.1f, 0); float loin = 0;
+        if (bas is MeshInstance3D { Mesh: not null } m) foreach (var v in m.Mesh.GetFaces()) if (v.Length() > loin) { loin = v.Length(); bout = v; }
+        var pied = new Node3D { Name = "Foot", Position = bout }; bas.AddChild(pied); pied.AddChild(new Node3D { Name = "FootTip" });
     }
 
     static void AddLeg(Creature c, Node3D root, bool front, bool left, bool grounded, Vector3 rot)

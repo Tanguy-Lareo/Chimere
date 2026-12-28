@@ -52,6 +52,8 @@ public partial class Creature : Node3D
     public readonly List<LegRig> Legs = new();
     /// <summary>Membres portés en l'air (case « Posé au sol » décochée) : ils pendent et balancent.</summary>
     public readonly List<LegRig> Arms = new();
+    /// <summary>Nageoires : elles rament ou gouvernent dans l'eau, et se replient à terre.</summary>
+    public readonly List<LegRig> Fins = new();
     public readonly List<AnchorInfo> Anchors = new();
     public readonly List<Node3D> TailSegments = new();
     /// <summary>Ailes d'une pièce de dos (nœuds « Aile_L » et « Aile_R »), et leur orientation de repos.</summary>
@@ -119,7 +121,11 @@ public partial class Creature : Node3D
 
     /// <summary>Allure de marche, bornée par la longueur des pattes : au-delà il faudrait trotter.</summary>
     public float WalkSpeed => Mathf.Min(RunSpeed * 0.45f, 0.3f + 0.72f * Mathf.Sqrt(9.8f * LegLength));
-    public float SwimSpeed => (0.8f + Stats[StatKeys.Nage] * 0.45f) * Stats.LoadFactor;
+    /// <summary>L'eau porte : le poids freine peu.</summary>
+    public float SwimSpeed => (0.8f + Stats[StatKeys.Nage] * 0.45f) * Mathf.Max(0.8f, Stats.LoadFactor);
+    /// <summary>Sans appui au sol : à terre elle échoue.</summary>
+    public bool Aquatique => Legs.Count == 0 && Fins.Count > 0;
+    public bool Branchies => Stats.Has("branchies");
     public float JumpHeight => 0.35f + Stats[StatKeys.Saut] * 0.18f;
 
     /// <summary>Maillages des pièces, sans la peau continue qui les réunit.</summary>
