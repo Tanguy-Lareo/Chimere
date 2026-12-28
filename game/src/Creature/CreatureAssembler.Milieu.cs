@@ -145,4 +145,33 @@ public static partial class CreatureAssembler
         foreach (var m in Cuisse(l)) { var b = PartValidator.RelativeTransform(m, c.BodyPivot) * m.GetAabb(); de = Mathf.Min(de, b.Position.Z); a = Mathf.Max(a, b.End.Z); }
         return de < a ? (de, a) : (0, 0);
     }
+
+    /// <summary>
+    /// Pieds trop larges pour la voie (gorille sous un lion) : à la pose d'assemblage ils se toucheraient, la peau les souderait l'un à
+    /// l'autre et une nappe se tendrait sous le ventre à chaque pas. La paire s'ouvre donc avant la soudure. Au milieu, la marche
+    /// reprend l'écart (« Voie ») : les pieds se posent aussi loin l'un de l'autre.
+    /// </summary>
+    static void Degage(Creature c, CreatureBlueprint bp)
+    {
+        foreach (var l in c.Legs.Concat(c.Arms).Where(l => !l.Souple && (l.Rang == 1 || c.Legs.Contains(l) && bp.Def(Slots.Membres[l.Rang])?.Animal != bp.Def(Slots.Corps)?.Animal)))
+        {
+            var bout = l.Lower.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Where(m => m.Mesh != null).ToList();
+            if (l.Lower is MeshInstance3D { Mesh: not null } mollet) bout.Add(mollet);
+            var haut = PartValidator.RelativeTransform(l.Root, c.BodyPivot) * l.Upper.Position; var pose = l.Upper.Basis; float angle = 0f;
+            var faces = bout.Select(m => (m, m.Mesh.GetFaces())).ToList();
+            for (int tour = 0; tour < 5; tour++)
+            {
+                float manque = 0f;
+                foreach (var (m, f) in faces)
+                {
+                    var xf = PartValidator.RelativeTransform(m, c.BodyPivot);
+                    foreach (var v in f) { var p = xf * v; float jambe = haut.Y - p.Y; if (jambe > 0.05f) manque = Mathf.Max(manque, (0.02f + 0.02f * jambe - p.X * l.Mirror) / jambe); }
+                }
+                // Devant et derrière, seule une paire étrangère au corps, dont les pieds se touchent vraiment, s'ouvre.
+                if (manque < (tour == 0 && l.Rang != 1 ? 0.02f / 0.6f : 0.004f)) break;
+                angle = Mathf.Min(0.5f, angle + manque); l.Upper.Basis = new Basis(Vector3.Back, angle) * pose;
+            }
+            if (l.Rang == 1) l.Voie = Mathf.Tan(angle) * Mathf.Max(0f, -l.RestReach.Y) * Mathf.Abs(PartValidator.RelativeTransform(l.Root, c.BodyPivot).Basis.Scale.Y);
+        }
+    }
 }
