@@ -536,7 +536,7 @@ public static partial class CreatureAssembler
             var inst = Place(c, def, scale, anchor, slot);
             if (slot == Slots.Dos)
             {
-                BendBack(c, anchor, inst);
+                if (def.Category != "carapace") BendBack(c, anchor, inst);   // ses tuiles se replantent une à une (Carapace)
                 Ailes.Declare(c, def, inst);
                 if (c.Wings.Count > 0) inst.Scale *= MatchWings(def, bp.Def(Slots.Corps));
             }

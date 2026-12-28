@@ -61,7 +61,7 @@ public static class Collerette
     }
 
     /// <summary>Distance d'un rayon à un triangle, ou 0 s'il le manque.</summary>
-    static float Touche(Vector3 o, Vector3 d, Vector3 a, Vector3 b, Vector3 c)
+    internal static float Touche(Vector3 o, Vector3 d, Vector3 a, Vector3 b, Vector3 c)
     {
         Vector3 e1 = b - a, e2 = c - a, h = d.Cross(e2); float det = e1.Dot(h);
         if (Mathf.Abs(det) < 1e-12f) return 0;

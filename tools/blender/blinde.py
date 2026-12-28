@@ -35,7 +35,7 @@ EPAULE, COUDE, POIGNET = (0.262, 0.370, 0.460), (0.262, 0.262, 0.296), (0.262, 0
 HANCHE, GENOU, CHEVILLE = (0.262, -0.310, 0.440), (0.262, -0.418, 0.286), (0.262, -0.326, 0.078)
 MACHOIRE = (0, 0.590, 0.415)
 OEIL = (0.1385, 0.676, 0.482)
-FRONT = (0, 0.640, 0.570)
+FRONT, JOUE = (0, 0.640, 0.570), (0.150, 0.560, 0.440)
 
 
 # ----------------------------------------------------------------------------- la peau : cou, tronc, queue
@@ -289,6 +289,11 @@ def casque():
     return souligne(dalle(P, F, retrait, ton, mix(ROUILLE, FILET, 0.35), DUR), large=0.0042, eclat=0.55).both()
 
 
+def plaque():
+    """Une tuile isolée : plaque de joue du blindé, à poser où l'on veut sur les autres bêtes."""
+    return tuile(Geo(), (0.590, 3.05), (0.425, 2.86), 0.130, 0.052, 1, 0.12, dos=0.030, epais=0.014, mat=DUR)
+
+
 # ----------------------------------------------------------------------------- pattes
 PANS = [(0.92, 0.30), (0.20, 1.0), (-0.78, 0.74), (-1.0, -0.10), (-0.50, -0.86), (0.58, -0.80)]        # l'arête forte court sur le dehors
 
@@ -344,11 +349,13 @@ def animal(seulement=None):
         a.piece("dos", DOS, [("Carapace", carapace(), DOS, None)])
     if veut("cou"):
         a.piece("cou", COU, [("Cou", cou(), COU, None)], [("Anchor_tete", TETE)])
-    t = tete() if veut("tete") or veut("cornes") else None
+    t = tete() if any(veut(k) for k in ("tete", "cornes", "plaque")) else None
     if veut("tete"):
         a.piece("tete", TETE, [("Tete", t, TETE, None)], [("Anchor_bouche", MACHOIRE), ("Anchor_yeux_L", OEIL, None, regard), ("Anchor_oreilles_L", (0.120, 0.560, 0.530))])
     if veut("cornes"):
         a.cornes("cornes", casque(), t, FRONT, TETE)
+    if veut("plaque"):
+        a.cornes("plaque", plaque(), t, JOUE, TETE)
     if veut("bouche"):
         a.piece("bouche", MACHOIRE, [("Jaw", bouche(), MACHOIRE, None)])
     if veut("yeux"):

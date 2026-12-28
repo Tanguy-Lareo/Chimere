@@ -63,7 +63,7 @@ NAMES = {
     ("poulpe", "avant"): ("tentacule", "Bras avant de poulpe"), ("poulpe", "arriere"): ("tentacule", "Bras arrière de poulpe"), ("poulpe", "tete"): ("", "Tête et manteau de poulpe"), ("poulpe", "bouche"): ("", "Bec de poulpe"), ("poulpe", "corps"): ("", "Ombrelle de poulpe"),
     ("blinde", "avant"): ("jambe", "Patte fouisseuse du blindé"), ("blinde", "arriere"): ("jambe", "Patte arrière du blindé"), ("blinde", "pied_avant"): ("pied", "Griffes avant du blindé"), ("blinde", "pied_arriere"): ("pied", "Griffes arrière du blindé"),
     ("blinde", "corps"): ("", "Corps du blindé"), ("blinde", "cou"): ("", "Cou du blindé"), ("blinde", "tete"): ("", "Tête du blindé"), ("blinde", "bouche"): ("", "Mâchoire du blindé"), ("blinde", "queue"): ("", "Queue à tuiles du blindé"),
-    ("blinde", "yeux"): ("", "Œil de braise du blindé"), ("blinde", "dos"): ("carapace", "Carapace de tuiles"), ("blinde", "cornes"): ("corne", "Casque du blindé"),
+    ("blinde", "yeux"): ("", "Œil de braise du blindé"), ("blinde", "dos"): ("carapace", "Carapace de tuiles"), ("blinde", "cornes"): ("corne", "Casque du blindé"), ("blinde", "plaque"): ("corne", "Tuile du blindé"),
     ("coureur", "avant"): ("bras", "Bras atrophié du coureur"), ("coureur", "arriere"): ("jambe", "Échasse du coureur"), ("coureur", "pied_avant"): ("main", "Crochet du coureur"), ("coureur", "pied_arriere"): ("pied", "Serre du coureur"),
     ("coureur", "corps"): ("", "Corps du coureur"), ("coureur", "cou"): ("", "Cou du coureur"), ("coureur", "tete"): ("", "Tête du coureur"), ("coureur", "bouche"): ("", "Mâchoire du coureur"), ("coureur", "queue"): ("", "Queue du coureur"),
     ("coureur", "yeux"): ("", "Grand œil du coureur"), ("coureur", "yeux2"): ("", "Œil médian du coureur"), ("coureur", "yeux3"): ("", "Œil de museau du coureur"), ("coureur", "oreilles"): ("oreille", "Lame de nuque du coureur"), ("coureur", "cornes"): ("corne", "Lame de front du coureur"),
@@ -76,10 +76,10 @@ NAMES = {
     ("effraie", "arriere"): ("jambe", "Patte d’effraie"), ("effraie", "pied_arriere"): ("pied", "Serre d’effraie"), ("effraie", "dos"): ("", "Ailes d’effraie"), ("effraie", "bouche"): ("", "Bec d’effraie"),
     ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
 }
-TYPE_OF = {"cornes": "oreilles", "yeux2": "yeux", "yeux3": "yeux"}     # cornes et bois d'un animal : pièce du slot « oreilles », catégorie « corne »
+TYPE_OF = {"cornes": "oreilles", "plaque": "oreilles", "yeux2": "yeux", "yeux3": "yeux"}     # cornes et bois d'un animal : pièce du slot « oreilles », catégorie « corne »
 # Bornes de la molette, volontairement larges : le joueur gonfle ou réduit chaque pièce comme il l'entend.
 SCALE = {"corps": (0.5, 2.0), "cou": (0.4, 2.5), "tete": (0.4, 3.0), "bouche": (0.5, 2.0), "avant": (0.5, 2.0), "arriere": (0.5, 2.0),
-         "queue": (0.4, 2.5), "dos": (0.4, 2.5), "cornes": (0.3, 3.0), "yeux": (0.4, 3.5), "yeux2": (0.4, 3.5), "yeux3": (0.4, 3.5),
+         "queue": (0.4, 2.5), "dos": (0.4, 2.5), "cornes": (0.3, 3.0), "plaque": (0.3, 3.0), "yeux": (0.4, 3.5), "yeux2": (0.4, 3.5), "yeux3": (0.4, 3.5),
          "oreilles": (0.4, 3.0), "accessoires": (0.3, 3.0)}
 
 # animal -> type -> (poids kg, stats, capacités, extra)
@@ -412,6 +412,7 @@ P["blinde"] = {
     "bouche": (3, {"resistance": 0.5}, [], {"diet": ["proie", "charogne"]}),
     "yeux": (0.1, {}, ["vision_precise"], {}),
     "cornes": (6, {"resistance": 1.5}, [], {"siege": (0.0, 0.0856, 0.0730)}),
+    "plaque": (1.5, {"resistance": 0.5}, [], {"siege": (0.1528, -0.0408, -0.0059)}),
     "avant": (12, {"vitesse": 1.5, "resistance": 1, "portance": 170}, [], {"milieu": True}),
     "arriere": (13, {"vitesse": 1.5, "saut": 1, "resistance": 1, "portance": 170}, [], {}),
     "pied_avant": (1.5, {"resistance": 1}, ["fouille"], {"milieu": True}),
