@@ -36,11 +36,12 @@ public partial class ProceduralWalker
         return t.Max() > 1.3f * t.Min() || t.Max() > 1.3f || t.Min() < 0.7f;
     }
 
-    /// <summary>Pattes et corps d'espèces différentes, ou tailles poussées.</summary>
+    /// <summary>Pattes et corps d'espèces différentes, tailles poussées, ou paire que cet animal a d'ordinaire et qu'on lui a ôtée.</summary>
     static bool Depareillee(Creature c)
     {
         string corps = c.Blueprint.Def(Slots.Corps)?.Animal;
-        return Poussees(c.Blueprint) || c.Legs.Any(l => c.Blueprint.Def(l.Front ? Slots.Avant : Slots.Arriere)?.Animal != corps);
+        bool Manque(string slot) => !c.Blueprint.Parts.ContainsKey(slot) && PartRegistry.All.Any(d => d.Animal == corps && d.Accepts(slot));
+        return Poussees(c.Blueprint) || Manque(Slots.Avant) || Manque(Slots.Arriere) || c.Legs.Any(l => c.Blueprint.Def(l.Front ? Slots.Avant : Slots.Arriere)?.Animal != corps);
     }
 
     static float Descente(LegRig leg) => Mathf.Max(-leg.RestReach.Y, 0.3f * (leg.Knee.Length() + leg.Ankle.Length())) * leg.Scale * 0.985f;
@@ -52,7 +53,7 @@ public partial class ProceduralWalker
     /// </summary>
     internal static bool AttacheBas(Creature c)
     {
-        if (c.Legs.Count == 0 || !c.Parts.TryGetValue(Slots.Corps, out var corps)) return false;
+        if (c.Legs.Count == 0 || !Depareillee(c) || !c.Parts.TryGetValue(Slots.Corps, out var corps)) return false;
         var v = new List<Vector3>();
         foreach (var m in SeamFuser.OwnMeshes(corps)) { var t = PartValidator.RelativeTransform(m, c.BodyPivot); v.AddRange(m.Mesh.GetFaces().Distinct().Select(p => t * p)); }
         if (v.Count == 0) return false;
@@ -136,6 +137,9 @@ public partial class ProceduralWalker
         l1 *= leg.Etire; l2 *= leg.Etire;
     }
 
+    /// <summary>Ce qui porte le tronc à cet instant, pour la trace du banc.</summary>
+    public string Tronc() => $"tronc {_bodyY:0.000} flexion {_crouch:0.000} vie {_lifeY:0.000} élan {_lunge.X:0.000} jeu {Mathf.Min(_jeu, 9f):0.000}{(_presse ? " pressé" : "")}";
+
     /// <summary>La posture en une ligne, pour le banc : tangage, hauteur, et pour chaque paire la hanche, la patte et l'écart du pied.</summary>
     public string Bilan() => $"tangage {Mathf.RadToDeg(PosturePitch):0}°, hauteur {RestHeight:0.00}, ventre {(_belly.Count > 0 ? RestHeight + _belly.Min(p => (new Basis(Vector3.Right, PosturePitch) * p).Y) : 9):0.00}, flexion {_flexionMax:0.0}, cou {_couMax:0.0}"
         + string.Concat(_feet.Where(f => f.Leg.Left).Select(f => $", {(f.Leg.Front ? "avant" : "arrière")} hanche {RestHip(f.Leg):0.00} patte {f.Leg.RestDrop:0.00} place {f.HomeLocal.X - _hips.X:0.00}/{f.HomeLocal.Z - (PartValidator.RelativeTransform(f.Leg.Root, _c) * f.Leg.Upper.Position).Z:0.00}{(f.Leg.Ecartee ? " écartée" : "")}"))
@@ -181,7 +185,7 @@ public partial class ProceduralWalker
             for (int k = Mathf.Min(n - 1, i + 1 + (int)(loin / pas)); k > i + 1; k--) vient = Mathf.Max(vient, sol[k] - y - monte * (z0 + pas * k - p.Z));
         }
         float ras = Mathf.Min(Mathf.Max(vient, -_jeu), 0.6f);
-        _presse = _bodyY < hauteur - _jeu - 0.6f * marge;   // la hauteur affichée est déjà en dessous de ce qu'il faut
+        _presse = _bodyY - Mathf.Max(0f, _crouch) < hauteur - _jeu - 0.6f * marge;   // la hauteur affichée est déjà en dessous de ce qu'il faut
         return ras;
     }
 
@@ -191,6 +195,14 @@ public partial class ProceduralWalker
         float lourd = Mathf.Clamp(Mathf.Sqrt(0.8f / Mathf.Max(0.1f, _legLen)), 0.55f, 1f), base_ = _feet.Count > 2 ? 12f : 9f;
         return _presse && ecart < 0f ? 45f : lourd * (ecart >= 0f || _jeu >= 0f ? base_ : 20f);
     }
+
+    /// <summary>Un grand tronc bascule plus lentement : au bout d'un long corps, la tête partirait comme un fouet.</summary>
+    float Bascule() => !_libre || _c.Head == null ? 1f
+        : Mathf.Clamp(Mathf.Sqrt(1.1f / Mathf.Max(0.1f, PartValidator.RelativeTransform(_c.Head, _c.BodyPivot).Origin.DistanceTo(_hips))), 0.6f, 1f);
+
+    /// <summary>Longueur de l'élan quand elle attaque : celle des pattes, mais telles qu'elles se tiennent, ouvertes ou pliées.</summary>
+    float Elan() => !_libre || _feet.Count == 0 ? Mathf.Max(_legLen, 0.32f * _c.Living.BackLength)
+        : Mathf.Max(0.28f, Mathf.Min(Mathf.Max(_legLen, 0.32f * _c.Living.BackLength), 0.75f * _feet.Average(f => RestHip(f.Leg))));
 
     /// <summary>Sur deux pattes, au pas, on ne lève pas un pied tant que l'autre n'est pas presque posé.</summary>
     bool AttendLAutre(FootState f, float run) => _feet.Count <= 2 && run < 0.05f && _feet.Any(o => o != f && o.Stepping && o.T < 0.85f);

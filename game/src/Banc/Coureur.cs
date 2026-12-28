@@ -237,7 +237,7 @@ public partial class Coureur : Node3D
     void Raconte(Releve r)
     {
         if (Epreuve != Trace) return; var piv = Bete.BodyPivot; var t = Bete.Head == null ? Vector3.Zero : ToLocal(Bete.Head.GlobalPosition);
-        GD.Print(System.FormattableString.Invariant($"T {Plan.Name} {r.Temps:0.000} corps {ToLocal(piv.GlobalPosition).Y:0.000} {Mathf.RadToDeg(piv.Rotation.X):0.0}° tête {t.X:0.000} {t.Y:0.000} {t.Z - Bete.Position.Z:0.000}")
+        GD.Print(System.FormattableString.Invariant($"T {Plan.Name} {r.Temps:0.000} corps {ToLocal(piv.GlobalPosition).Y:0.000} {Mathf.RadToDeg(piv.Rotation.X):0.0}° tête {t.X:0.000} {t.Y:0.000} {t.Z - Bete.Position.Z:0.000} ") + Bete.Walker.Tronc()
             + string.Concat(Bete.Walker.Feet.Select(f =>
             {
                 var b = ToLocal(f.leg.Tip.GlobalPosition); var v = ToLocal(f.target); var h = ToLocal(f.leg.Upper.GlobalPosition); var k = ToLocal(f.leg.Lower.GlobalPosition);

@@ -408,7 +408,7 @@ public partial class ProceduralWalker
         float fast = Striking ? om : 7f;
         if (_becDessous) { neck *= 0.35f; head *= 0.35f; }   // la tête porte le manteau : elle hoche à peine
         _neckP.Step(neck, om, dt); _headP.Step(head, om, dt); _aimYaw.Step(yaw, fast, dt);
-        _bowS.Step(Mathf.Min(bow, _flexionMax), Striking ? 14f : 6f, dt); _lunge.Step(lunge * Mathf.Max(Mathf.Max(_legLen, 0.32f * _c.Living.BackLength), _libre ? 0.28f : 0f), Striking ? om : 9f, dt);
+        _bowS.Step(Mathf.Min(bow, _flexionMax), Striking ? 14f : 6f, dt); _lunge.Step(lunge * Elan(), Striking ? om : 9f, dt);
         _jaw.Step(jaw, 28f, dt);
         _c.SetJaw(Mathf.Max(0, _jaw.X));
 

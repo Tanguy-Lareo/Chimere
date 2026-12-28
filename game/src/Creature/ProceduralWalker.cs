@@ -483,7 +483,8 @@ public partial class ProceduralWalker : Node
                 roll = Mathf.Clamp(Mathf.Atan(side / w), -0.35f, 0.35f) * 0.8f;
             }
             pitch += PenteAffalee(xf, all) + PenteVentre(xf, pair);
-            _pitchS.X = _pitch; _pitch = _pitchS.Step(pitch, _feet.Count > 2 ? 10f : 8f, dt); leaned = true;
+            if (_libre) pitch = Mathf.Clamp(pitch, _pitch - 0.2f, _pitch + 0.2f);
+            _pitchS.X = _pitch; _pitch = _pitchS.Step(pitch, (_feet.Count > 2 ? 10f : 8f) * Bascule(), dt); leaned = true;
             // Ventre au ras du sol : il se soulève par-dessus marches et bosses au lieu de les traverser.
             if (_libre && _belly.Count > 0) { ras = VentreDevant(xf, targetY, bowed, dip, speed); targetY += ras; }
             else if (_belly.Count > 0)
@@ -563,6 +564,7 @@ public partial class ProceduralWalker : Node
         if (_libre && _belly.Count > 0) need = Mathf.Min(need, Mathf.Max(0f, _jeu));
         float before = _crouch;
         if (Swimming || Airborne) { need = 0f; _crouchHold = 0f; }
+        if (_libre) need = Mathf.Clamp(need, _crouch - 0.12f, _crouch + 0.12f);   // pas d'à-coup : un grand bassin se baisse ou se hisse en plusieurs images
         _crouch = _crouchS.Step(need, need < 0f ? 17f : 15f, dt);
         _c.BodyPivot.Position = pos - new Vector3(0, _crouch, 0);
         foreach (var f in _feet) if (f.Stretch > 0) f.Stretch -= _crouch - before;
