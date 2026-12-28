@@ -36,6 +36,7 @@ public partial class AnchorOverlay : Control
     void ComputeDots()
     {
         _dots.Clear();
+        if (Builder is { ModePeinture: true }) return;
         var c = Builder?.Creature;
         var cam = Builder?.Stage?.Camera;
         if (c == null || cam == null) return;
@@ -189,6 +190,7 @@ public partial class AnchorOverlay : Control
     public override void _GuiInput(InputEvent e)
     {
         if (Builder == null) return;
+        if (Builder.ModePeinture) { Peint(e); return; }
         if (e is InputEventMouseButton mb)
         {
             switch (mb.ButtonIndex)
@@ -225,6 +227,24 @@ public partial class AnchorOverlay : Control
         }
     }
 
+    // ------------------------------------------------------------------ atelier de peinture
+    /// <summary>Clic gauche : peindre (Alt : prélever la teinte). Clic droit : tourner. Molette : zoom, Maj ou Ctrl : taille du pinceau.</summary>
+    void Peint(InputEvent e)
+    {
+        if (e is InputEventMouseButton mb)
+        {
+            if (mb.ButtonIndex == MouseButton.Left) { if (mb.Pressed) { Builder.PeintSurvol(mb.Position); Builder.PeintDebut(mb.Position, mb.AltPressed); } else { Builder.PeintVers(mb.Position); Builder.PeintFin(); } }
+            else if (mb.ButtonIndex is MouseButton.Right or MouseButton.Middle) { _orbiting = mb.Pressed; Builder.PeintSurvol(mb.Pressed ? null : mb.Position); }
+            else if (mb.Pressed && mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown) { int d = mb.ButtonIndex == MouseButton.WheelUp ? 1 : -1; if (mb.ShiftPressed || mb.CtrlPressed) Builder.ChangeTaille(d); else Builder.Stage.Zoom(d); }
+            AcceptEvent();
+        }
+        else if (e is InputEventMouseMotion mm)
+        {
+            if (_orbiting) Builder.Stage.Orbit(mm.Relative); else Builder.PeintSurvol(mm.Position);
+            MouseDefaultCursorShape = _orbiting ? CursorShape.Drag : CursorShape.Cross;
+        }
+    }
+
     // ------------------------------------------------------------------ pièce glissée depuis la liste
     Vector2? _dropAt;
     bool _dropOk;
@@ -232,7 +252,7 @@ public partial class AnchorOverlay : Control
     public override bool _CanDropData(Vector2 at, Variant data)
     {
         var def = PartRegistry.Get(data.AsString());
-        if (def == null) return false;
+        if (def == null || Builder.ModePeinture) return false;
         _dropAt = at;
         return _dropOk = !Slots.IsDetail(Slots.Natural(def.Type)) || Builder.DetailSpot(at) != null;
     }
@@ -242,12 +262,12 @@ public partial class AnchorOverlay : Control
     public override void _Notification(int what)
     {
         if (what == NotificationDragEnd) _dropAt = null;
-        if (what == NotificationMouseExit) { _hover = null; _hoverRing = _hoverSpine = -1; }
+        if (what == NotificationMouseExit) { Builder?.PeintSurvol(null); _hover = null; _hoverRing = _hoverSpine = -1; }
     }
 
     public override void _Draw()
     {
-        if (Builder == null) return;
+        if (Builder == null || Builder.ModePeinture) return;
         var bp = Builder.Blueprint;
         float pulse = 0.5f + 0.5f * Mathf.Sin((float)_time * 3.2f);
         DrawRings();

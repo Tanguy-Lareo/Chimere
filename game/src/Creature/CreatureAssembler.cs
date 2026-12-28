@@ -70,7 +70,9 @@ public static class CreatureAssembler
         Ailes.Plie(c);
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
         if (!fuse) SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
+        if (peau != null && !bp.Peinture.Vide) peau += "/" + bp.Peinture.Empreinte;   // même corps, autre peinture : autre peau
         c.Living = new LivingSkin(c, fuse, fuse ? peau : null, differe);
+        if (!fuse) Apercu.Peins(c, c.Living.BackLength);
         return c.Living.ACalculer ? c : Acheve(c, animated);
     }
 
