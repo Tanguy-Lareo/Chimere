@@ -76,6 +76,8 @@ Piste, non essayée : aigle, `plume` par rangs, rémiges à la main.
 - Une queue modelée enroulée se déroule d'elle-même en marche. Une langue se pose sur la tête, pas sur la mâchoire.
 - Ailes : nœuds `Aile_L` et `Aile_R` dans la pièce de dos ; ils battent seuls.
 - Os d'un membre de longueurs voisines (cuisse ≥ 60 % de la jambe) : sinon la patte ne se replie pas et le pied s'enfonce.
+- Croupe et poitrail remontent au-delà des pattes : ce qui dépasse en porte-à-faux racle les bosses dans les mélanges.
+- Cheville basse (5 à 6 cm sur une patte de 35) et en retrait du genou : sinon l'animal d'à côté, dressé dessus, patine.
 - Caler les cotes : projeter les points relevés sur l'image avec la caméra de la planche fait gagner trois tours.
 
 Singes (chimpanzé, gorille) :
