@@ -569,7 +569,7 @@ public partial class Planete
         for (int i = 0; i < n; i++)
         {
             float y = 1 - 2 * (i + 0.5f) / n, r = Mathf.Sqrt(1 - y * y), a = i * 2.3999632f; var d = new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r);
-            float loin = d.DistanceTo(pres); if (loin >= note || Altitude(d) > -fond) continue;
+            float loin = d.DistanceTo(pres); if (loin >= note || Altitude(d) > -fond || Merveilles?.Pres(d, 10f) == true) continue;
             var b = Base(d); bool libre = true;
             for (int k = 0; k < 6 && libre; k++) { float t = k * Mathf.Tau / 6; libre = Altitude((d * Rayon + (b.X * Mathf.Cos(t) + b.Z * Mathf.Sin(t)) * 14f).Normalized()) < -fond * 0.6f; }
             if (libre) { note = loin; choix = d; }

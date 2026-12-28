@@ -23,7 +23,7 @@ void vertex() {
 void fragment() {
 	float y = 1.0 - UV.y;
 	float x = (UV.x * 2.0 - 1.0) / mix(mix(0.38, 1.0, y), 1.0, smoothstep(0.09, 0.04, montee));
-	float forme = smoothstep(1.0, 0.10, abs(x)) * smoothstep(1.0, 0.35, y) * smoothstep(0.0, 0.07, y);
+	float forme = smoothstep(1.0, 0.10, abs(x)) * smoothstep(1.0, 0.35, y) * smoothstep(0.0, mix(0.34, 0.07, smoothstep(0.45, 0.6, force)), y);
 	float n = fbm2(vec2(UV.x * 3.1 + graine * 17.0 + TIME * 0.02, y * 2.6 - TIME * montee * 2.6 + graine * 31.0), 4);
 	// Les panaches de geyser sont denses et blancs ; les brumes restent des voiles.
 	float dense = smoothstep(0.55, 1.0, force);

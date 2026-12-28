@@ -24,6 +24,7 @@ public partial class Globe
         // Dessinées après la mer (transparente elle aussi), sinon elle les efface.
         _chute = Mat("merveille_chute"); _chute.RenderPriority = 2; _nappe = Mat("merveille_nappe"); _nappe.RenderPriority = 1; _vapeur = Mat("merveille_vapeur"); _vapeur.RenderPriority = 4; _jet = Mat("merveille_jet");
         _quadVapeur = new QuadMesh { Size = Vector2.One, Material = _vapeur };
+        Eclats();
         if (OS.GetCmdlineUserArgs().Contains("--eruption")) { _vapeur.SetShaderParameter("toujours", 1f); _jet.SetShaderParameter("toujours", 1f); }
     }
 
@@ -55,12 +56,15 @@ public partial class Globe
         foreach (var f in m.Durs) Fais(() =>
         {
             n.AddChild(new MeshInstance3D { Mesh = f.Maillage(_solide), CastShadow = GeometryInstance3D.ShadowCastingSetting.DoubleSided });
+        });
+        foreach (var f in m.Durs) Fais(() =>
+        {
             var c = new StaticBody3D { Name = "Roche", CollisionLayer = 1, CollisionMask = 0 }; c.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = f.V.ToArray(), BackfaceCollision = true } }); n.AddChild(c);
         });
+        foreach (var (f, mat) in new[] { (m.Decor, _solide), (m.Feuilles, _feuillage), (m.Lueur, _lueur) }) if (f.V.Count > 0) Fais(() => n.AddChild(new MeshInstance3D { Mesh = f.Maillage(mat) }));
+        foreach (var (e, mat) in new[] { (m.Nappes, _nappe), (m.Chutes, _chute) }) if (e.V.Count > 0) Fais(() => n.AddChild(new MeshInstance3D { Mesh = e.Maillage(), MaterialOverride = mat, CastShadow = Sans }));
         Fais(() =>
         {
-            foreach (var (f, mat) in new[] { (m.Decor, _solide), (m.Feuilles, _feuillage), (m.Lueur, _lueur) }) if (f.V.Count > 0) n.AddChild(new MeshInstance3D { Mesh = f.Maillage(mat) });
-            foreach (var (e, mat) in new[] { (m.Nappes, _nappe), (m.Chutes, _chute) }) if (e.V.Count > 0) n.AddChild(new MeshInstance3D { Mesh = e.Maillage(), MaterialOverride = mat, CastShadow = Sans });
             foreach (var p in m.Panaches)
             {
                 float l = Mathf.Max(p.Large, p.Haut); var v = new MeshInstance3D { Mesh = _quadVapeur, CastShadow = Sans, CustomAabb = new Aabb(-1, -1, -1, 2, 2.5f, 2) }; n.AddChild(v);

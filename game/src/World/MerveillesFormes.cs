@@ -387,10 +387,11 @@ public class Pitons : Merveille
         }
         var f = _p[0].f; float a0 = av + 0.55f; const float tr = 5.15f;
         float Tr(float s) => Mathf.PosMod(f.Angle(s) - a0 + 0.4f, Mathf.Tau) - 0.4f;
-        f.RAlt = s => Mele(H + 2f, 3f, Mathf.Clamp(Tr(s) / tr, 0, 1)); f.RLarge = s => 4.8f * Lisse(-0.28f, -0.03f, Tr(s)) * Lisse(tr + 0.34f, tr + 0.03f, Tr(s));
+        f.RAlt = s => Mele(H + 2f, 2.3f, Mathf.Clamp(Tr(s) / (tr - 0.06f), 0, 1)); f.RLarge = s => 4.8f * Lisse(-0.28f, -0.03f, Tr(s)) * Lisse(tr + 0.34f, tr + 0.03f, Tr(s));
         Coeurs.Add(new Vector3(0, H + 1, 0)); Coeurs.Add(V3(Rond(a0 + tr + 0.5f, 26), 3)); Coeurs.Add(V3(Rond(a0 + 2, 26), 3)); Coeurs.Add(V3(_voisin, H + 1));
-        var v = new List<Vector2> { Rond(a0 + tr + 0.55f, 27), Rond(a0 + tr + 0.32f, 23f) }; for (float t = tr - 0.04f; t > 0.1f; t -= 0.26f) v.Add(f.Rampe(f.S(a0 + t))); v.Add(f.Rampe(f.S(a0 + 0.03f), 0.7f)); v.Add(Rond(a0 - 0.15f, 7)); v.Add(Rond(av, 4)); for (float x = 9; x < 39; x += 5) v.Add(Rond(av, x)); v.Add(_voisin);
+        var v = new List<Vector2> { Rond(a0 + tr - 0.02f, 32), Rond(a0 + tr - 0.04f, 26.5f) }; for (float t = tr - 0.1f; t > 0.1f; t -= 0.26f) v.Add(f.Rampe(f.S(a0 + t))); v.Add(f.Rampe(f.S(a0 + 0.03f), 0.7f)); v.Add(Rond(a0 - 0.15f, 7)); v.Add(Rond(av, 4)); for (float x = 9; x < 39; x += 5) v.Add(Rond(av, x)); v.Add(_voisin);
         Parcours.Add(("gravit le grand piton et passe le pont", v.ToArray())); 
+        Vues.Add(("rampe", V3(Rond(a0 + tr + 0.1f, 34), 9), V3(Rond(a0 + tr - 0.15f, 19), 4), 60));
         Vues.Add(("pied", new Vector3(62, 6, -4), new Vector3(-8, 24, 2), 70)); Vues.Add(("haut", V3(Rond(av + 2.6f, 8), H + 4.5f), V3(_voisin * 1.3f, H - 1), 74)); Vues.Add(("ciel", new Vector3(110, 92, 80), new Vector3(0, 12, 0), 56)); Vues.Add(("entre", new Vector3(24, 5.5f, -30), new Vector3(-30, 20, 12), 74));
     }
 
