@@ -171,10 +171,17 @@ public partial class Sons : Node
     }
 
     public override void _ExitTree()
-    { if (DisplayServer.GetName() == "headless" && Joues + Partition.Fragments.Count > 0) GD.Print("[son] interface : " + string.Join(", ", Compte.Where(x => x.Key.StartsWith("interface/")).Select(x => $"{x.Key[10..]} {x.Value}")) + " ; musique : " + string.Join(", ", Partition.Fragments.Select(x => $"{x.n} à {x.t:0} s").Take(40)));
+    {
+        if (DisplayServer.GetName() == "headless" && Joues + Partition.Fragments.Count > 0) GD.Print("[son] interface : " + string.Join(", ", Compte.Where(x => x.Key.StartsWith("interface/")).Select(x => $"{x.Key[10..]} {x.Value}")) + " ; musique : " + string.Join(", ", Partition.Fragments.Select(x => $"{x.n} à {x.t:0} s").Take(40)));
        
         foreach (var l in _l3) { l.N.Stop(); l.N.Stream = null; } foreach (var (n, _) in _l2) { n.Stop(); n.Stream = null; }
         _variantes.Clear(); Greffe.Vide(); Moi = null;
+        // Tout lecteur encore ouvert, où qu'il soit : sinon il ne s'arrête qu'à sa destruction, trop tard pour que le mélange le rende.
+        foreach (var n in GetTree().Root.FindChildren("*", "AudioStreamPlayer", true, false)) { ((AudioStreamPlayer)n).Stop(); ((AudioStreamPlayer)n).Stream = null; }
+        foreach (var n in GetTree().Root.FindChildren("*", "AudioStreamPlayer3D", true, false)) { ((AudioStreamPlayer3D)n).Stop(); ((AudioStreamPlayer3D)n).Stream = null; }
+        // Le moteur ne lâche un son arrêté qu'aux mélanges suivants, sur son propre fil : on en attend huit, une seconde au plus.
+        double avant = AudioServer.GetTimeSinceLastMix(); ulong t0 = Time.GetTicksMsec();
+        for (int k = 0; k < 8 && Time.GetTicksMsec() - t0 < 1000;) { OS.DelayMsec(2); double ici = AudioServer.GetTimeSinceLastMix(); if (ici < avant) k++; avant = ici; }
         // Les sons décodés vivent côté C# : on les rend avant que le moteur ne compte ce qui reste.
         GC.Collect(); GC.WaitForPendingFinalizers();
     }

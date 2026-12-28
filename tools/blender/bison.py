@@ -117,8 +117,8 @@ def corps():
     m = fini(v, 280, 0.016, plans, limites=[(cape, 0.15, 0.10)], doux=0.8, regul=0.0, nuance=0.14)
     # cape : grandes lames tombantes, couchées vers l'arrière sur la bosse, courtes en haut, longues en bas
     r = _toison(lambda p, n: 1.0 if cape(p) > 0.02 and p.y < 0.86 and p.z > 0.62 else 0.0,
-                lambda p: 0.20 + 0.08 * pas(1.35, 0.95, p.z), lambda p: 0.180 + 0.03 * pas(1.35, 0.95, p.z),
-                lambda p: (0, -1.05 * pas(1.05, 1.42, p.z) - 0.18, -1.0))
+                lambda p: 0.20 + 0.08 * pas(1.35, 0.95, p.z) - 0.05 * pas(1.44, 1.54, p.z), lambda p: 0.180 + 0.03 * pas(1.35, 0.95, p.z),
+                lambda p: (0, -1.05 * pas(1.05, 1.42, p.z) - 0.18, -1.0), leve=lambda p: 0.07 - 0.06 * pas(1.42, 1.52, p.z))      # plaquées au sommet : dressées, elles flotteraient
     m.add(meches(v, r, nuage(v, 0.020), 3, ensemble()))
     # touffe du fourreau sous le ventre
     m.add(touffe(v, [((dx, -0.02 + dy, 0.60), (dx * 1.2, -0.06 + dy, 0.475), 0.075, SOMBRE) for dx, dy in ((0.02, 0.0), (-0.02, 0.03), (0.0, -0.04))], graine=8, leve=0.02, epais=0.2, colle=-1))

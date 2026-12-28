@@ -29,6 +29,7 @@ public partial class DevE2E : Node
         {
             ProcessMode = ProcessModeEnum.Always;
             DirAccess.MakeDirRecursiveAbsolute(Out);
+            if (OS.GetCmdlineUserArgs().Contains("--silhouettes")) { Silhouettes.Enregistre(); GetTree().Quit(); return; }
             GetTree().ChangeSceneToFile("res://scenes/Builder.tscn");
             await Frames(30);
             var builder = GetTree().CurrentScene as BuilderUi.Builder;
@@ -57,6 +58,8 @@ public partial class DevE2E : Node
             Check("le builder a rechargé la créature", builder != null && builder.Blueprint.ToJson() == before);
             Shot("3-retour");
             if (builder != null) MilieuAuBuilder(builder);
+            var ecarts = Silhouettes.Ecarts(); foreach (var e in ecarts) GD.Print("[e2e]   " + e);
+            Check("les bêtes d'origine gardent leur silhouette", ecarts.Count == 0);
             PiecesSeparees();
             PaireDuMilieu();
             Finish();

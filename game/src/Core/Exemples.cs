@@ -24,6 +24,7 @@ public static class Exemples
         var mots = dit.Split('+'); var b = CreatureBlueprint.Pure(mots[0]); b.Name = dit;
         foreach (var m in mots.Skip(1))
         {
+            if (m.StartsWith("dos=")) { b.Spine = m[4..].Split('_').Select(x => x.ToFloat()).ToArray(); continue; }   // « dos=0_6_28_26 » : redresse le corps
             // « tete@2.5 » gonfle la pièce en place ; « tete@2.5:corbeau » la remplace et la gonfle.
             string gauche = m.Split(':')[0], quoi = gauche.Split('@')[0]; float taille = gauche.Contains('@') ? gauche.Split('@')[1].ToFloat() : 1f;
             void Gonfle(string slot) { if (b.Parts.TryGetValue(slot, out var x)) x.Scale = Mathf.Clamp(x.Scale * taille, PartRegistry.Get(x.Id).MinScale, PartRegistry.Get(x.Id).MaxScale); }

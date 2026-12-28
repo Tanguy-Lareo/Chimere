@@ -207,7 +207,7 @@ public static partial class CreatureAssembler
         if (tete?.Model == null) return 0;
         lock (_pendants) if (_pendants.TryGetValue(tete.Id, out float v)) return v;
         var n = tete.Model.Instantiate<Node3D>(); var b = (n.FindChild("Anchor_bouche", true, false) as Node3D)?.Position ?? Vector3.Zero; n.Free();
-        lock (_pendants) return _pendants[tete.Id] = b.Y < -0.12f && Mathf.Abs(b.Z) < -0.5f * b.Y ? -b.Y : 0f;
+        lock (_pendants) return _pendants[tete.Id] = b.Y < -0.12f && Mathf.Abs(b.Z) < -0.15f * b.Y ? -b.Y : 0f;   // poney (0,39) et rhinocéros (0,29) baissent le nez, ils ne pendent pas
     }
 
     /// <summary>

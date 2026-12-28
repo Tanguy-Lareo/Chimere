@@ -404,3 +404,13 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 
 ![](captures/67-bete-affalee.jpg)
 ![](captures/68-builder-premier-ecran.jpg)
+
+## 27. Six pattes, et un garde-fou
+
+- **Paire du milieu** : tout corps à pattes accepte une troisième paire, pattes ou bras. Au pas elles avancent en vague, à la course en trépied. Si l'avant ne touche plus le sol, on obtient un centaure.
+- **Bug corrigé** : la pose de la tête de poulpe tordait aussi celles du poney et du rhinocéros, prises pour des bouches pendantes. Aucun essai ne regardait les têtes.
+- **Garde-fou** : `parts/silhouettes.json` garde place, taille et sens de chaque pièce des animaux d'origine ; l'E2E échoue si l'une bouge. Après un modèle refait exprès : `E2E.tscn -- --silhouettes`.
+- **Cellule** : elle a ses sons, sourds et liquides, sans musique ([écouter](sons-cellule.ogg)). La voix des bêtes suit la taille de la tête et du corps.
+- **Banc** : `--suite --part=2/3` coupe la suite en morceaux à lancer côte à côte.
+
+![](captures/72-six-pattes-melange.jpg)
