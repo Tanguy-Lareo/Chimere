@@ -66,7 +66,7 @@ public static partial class Modeles
     public static Facettes CorailDoigts(int graine, Color col)
     {
         var rng = new Random(graine); var f = new Facettes(); int n = 9 + graine % 4;
-        for (int i = 0; i < n; i++) { float a = i * 2.4f + rng.R(-0.3f, 0.3f), d = 0.075f * Mathf.Sqrt(i), h = rng.R(0.20f, 0.42f), r = rng.R(0.055f, 0.085f); var o = new Vector3(Mathf.Cos(a) * d, -0.08f, Mathf.Sin(a) * d); var t = o + new Vector3(Mathf.Cos(a) * h * 0.34f, h, Mathf.Sin(a) * h * 0.34f); f.Tube(new[] { o, o.Lerp(t, 0.6f), t }, new[] { r, r * 0.9f, r * 0.45f }, 4, Facettes.Nuance(col, rng.R(0.75f, 1.2f)), rng, 0.15f); }
+        for (int i = 0; i < n; i++) { float a = i * 2.4f + rng.R(-0.3f, 0.3f), d = 0.075f * Mathf.Sqrt(i), h = rng.R(0.20f, 0.42f), r = rng.R(0.055f, 0.085f); var o = new Vector3(Mathf.Cos(a) * d, -0.08f, Mathf.Sin(a) * d); var t = o + new Vector3(Mathf.Cos(a) * h * 0.34f, h, Mathf.Sin(a) * h * 0.34f); f.Tube(new[] { o, o.Lerp(t, 0.6f), t }, new[] { r, r * 0.9f, r * 0.45f }, 3, Facettes.Nuance(col, rng.R(0.75f, 1.2f)), rng, 0.15f); }
         return f;
     }
 
@@ -151,7 +151,7 @@ public static partial class Modeles
             for (int j = 0; j < k; j++) { float t = j / (k - 1f); p[j] = o + new Vector3(rng.R(-0.05f, 0.05f) * h, t * l - (j == 0 ? 0.6f : 0), rng.R(-0.05f, 0.05f) * h); ra[j] = r * Mathf.Lerp(1.5f, 0.62f, t) * rng.R(0.75f, 1.3f); }
             m.Bois.Tube(p, ra, 7, Facettes.Nuance(noir, rng.R(0.8f, 1.25f)), rng, 0.25f, 0.35f);
             var g = p[^1] + Vector3.Up * 0.03f; float rg = ra[^1] * 0.62f; for (int j = 0; j < 6; j++) { float b = j * 1.0472f, c = b + 1.0472f; m.Lueur.TriDehors(g, g + new Vector3(Mathf.Cos(b), 0, Mathf.Sin(b)) * rg, g + new Vector3(Mathf.Cos(c), 0, Mathf.Sin(c)) * rg, g - Vector3.Up, new Color(1f, 0.42f, 0.12f, 0.1f)); }
-            for (int j = 0; j < 7; j++) { float b = rng.R(0, 6.28f), y = rng.R(0.1f, 0.8f); var q = o + new Vector3(Mathf.Cos(b) * r * 1.1f, y * l, Mathf.Sin(b) * r * 1.1f); m.Bois.Tube(new[] { q, q + new Vector3(Mathf.Cos(b), rng.R(0.1f, 0.9f), Mathf.Sin(b)) * h * 0.07f }, new[] { h * 0.028f, 0f }, 4, j % 3 == 0 ? new Color(0.52f, 0.42f, 0.12f) : new Color(0.30f, 0.15f, 0.08f), rng); }
+            for (int j = 0; j < 7; j++) { float b = rng.R(0, 6.28f), y = rng.R(0.1f, 0.8f); var q = o + new Vector3(Mathf.Cos(b) * r * 0.75f, y * l, Mathf.Sin(b) * r * 0.75f); m.Bois.Tube(new[] { q, q + new Vector3(Mathf.Cos(b), rng.R(0.1f, 0.9f), Mathf.Sin(b)) * h * 0.07f }, new[] { h * 0.028f, 0f }, 4, j % 3 == 0 ? new Color(0.34f, 0.28f, 0.11f) : new Color(0.19f, 0.12f, 0.085f), rng); }
         }
         return m;
     }

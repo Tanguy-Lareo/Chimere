@@ -23,7 +23,7 @@ public partial class Catalogue
         Laminaires = Ajoute(3, i => Brin(Teinte(Modeles.AlgueBasse(1220 + i, new Color(0.36f, 0.30f, 0.11f), 2.1f, 0.34f)), basse, 62f));
         AlguesBrunes = Ajoute(3, i => Brin(Teinte(Modeles.AlgueBasse(1230 + i, new Color(0.30f, 0.33f, 0.13f), 0.9f, 0.16f)), basse, 62f));
         AlguesRouges = Ajoute(3, i => Brin(Modeles.AlgueBasse(1240 + i, new Color(0.40f, 0.12f, 0.13f), 0.65f, 0.13f), basse, 62f));
-        HerbeMarine = Ajoute(3, i => Brin(Modeles.HerbeMarine(1250 + i, 11, 0.95f, 0.36f, 0.040f), pre, 44f));
+        HerbeMarine = Ajoute(3, i => Brin(Modeles.HerbeMarine(1250 + i, 10, 0.95f, 0.40f, 0.046f), pre, 44f));
         HerbeMarineLoin = Ajoute(1, i => Brin(Modeles.HerbeMarine(1260, 7, 1.0f, 0.8f, 0.13f), preLoin, 80f));
 
         Color[] cor = { new(0.62f, 0.34f, 0.27f), new(0.66f, 0.48f, 0.28f), new(0.48f, 0.30f, 0.44f), new(0.62f, 0.58f, 0.47f), new(0.36f, 0.37f, 0.44f), new(0.40f, 0.41f, 0.29f) };
@@ -153,11 +153,11 @@ public partial class Semeur
         Fond(_c.AlguesRouges, 220, 0.5f, 1.5f, 0.15f, k => (_mer[k].Varech * 0.55f + _mer[k].Recif * 0.45f + 0.07f) * Bruit.Lisse(-34f, -22f, X(k)), 0.6f, 6f);
         Fond(_c.Gorgones, 130, 0.9f, 2.6f, 0.3f, k => _mer[k].Recif * 0.7f + 0.35f * _mer[k].Roche * Bruit.Lisse(-7f, -11f, X(k)) * Bruit.Lisse(-42f, -34f, X(k)), 0.5f, 10f);
         Fond(_c.Eponges, 90, 0.7f, 1.9f, 0.4f, k => _mer[k].Recif * 0.6f + 0.25f * _mer[k].Roche * Bruit.Lisse(-7f, -12f, X(k)), 0.5f, 9f, null, null, 0.4f);
-        Fond(_c.CorauxDoigts, 520, 0.6f, 2.1f, 0.15f, k => _mer[k].Recif * 1.3f, 0.35f, 8f, null, null, 0.4f);
+        Fond(_c.CorauxDoigts, 380, 0.6f, 2.1f, 0.15f, k => _mer[k].Recif * 1.3f, 0.35f, 8f, null, null, 0.4f);
         Fond(_c.Vers, 46, 0.7f, 1.6f, 0.4f, k => _mer[k].Sources * 0.9f, 0.4f, 6f);
         Fond(_c.Cailloux, 120, 0.12f, 0.55f, 0.1f, k => 0.25f + 0.5f * _mer[k].Roche + 0.3f * _mer[k].Sources, 0.6f, 9f, new[] { Pierre(-12f), Pierre(-34f) });
         var h1 = _p.Flore(new Color(0.30f, 0.42f, 0.15f)); var h2 = _p.Flore(new Color(0.42f, 0.46f, 0.18f)); var h3 = _p.Flore(new Color(0.24f, 0.33f, 0.17f));
-        for (int q = 0; q < 4; q++) { Prairie(q, 2300, false, Un(_c.HerbeMarine)); Prairie(q, 420, true, _c.HerbeMarineLoin[0]); }
+        for (int q = 0; q < 4; q++) { Prairie(q, 1500, false, Un(_c.HerbeMarine)); Prairie(q, 420, true, _c.HerbeMarineLoin[0]); }
 
         void Prairie(int quart, int essais, bool loin, int modele)
         {

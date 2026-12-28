@@ -456,7 +456,7 @@ public partial class Globe : Terrain
         q.Corps = new StaticBody3D { Name = "Lieu", CollisionLayer = 1, CollisionMask = 0 };
         if (m.Solide.V.Count > 0) q.Corps.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = m.Solide.V.ToArray(), BackfaceCollision = true } });
         q.N.AddChild(q.Corps);
-        if (l.Marin) PoseLieuMarin(l, q.N);
+        if (l.Marin) PoseLieuMarin(l, q);
         AddChild(q.N);
     }
     ShaderMaterial _appel;

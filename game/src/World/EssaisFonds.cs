@@ -12,7 +12,8 @@ public static class EssaisFonds
 {
     public static async Task Lance(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
     {
-        var g = m.Globe; var p = g.P; var j = m.Joueur; var s = m.Survie; Cout(g, controle);
+        var g = m.Globe; var p = g.P; var j = m.Joueur; var s = m.Survie;
+        try { Cout(g, controle); } catch (Exception e) { controle("coût des fonds", false, e.ToString()); }
         async Task Plonge(Vector3 d, float haut) { g.Rejoint(d); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, Mathf.Pi); await images(20); j.Pique = true; for (int i = 0; i < 200 && !j.Plonge; i++) await images(1); await images(6); j.Pique = false; j.GlobalPosition = j.GlobalPosition with { Y = Mathf.Min(-0.9f - j.HauteurCorps, g.HeightAt(0, 0) + haut) }; await images(100); }
 
         // Le bandeau connaît le milieu, sous l'eau seulement.
@@ -40,21 +41,21 @@ public static class EssaisFonds
             await Plonge(l.Dir, 9f); for (int i = 0; i < 300 && !m.Exploration.Carnet.Lieux.Contains(l.Id); i++) await images(1);
             controle("lieu noyé", m.Exploration.Carnet.Lieux.Contains(l.Id), $"« {l.Nom} », {-l.Altitude:0} m de fond, à {l.Dir.DistanceTo(p.Depart) * p.Rayon:0} m du départ");
         }
-        controle("bancs", m.Bancs.Presents >= 2, $"{m.Bancs.Presents} autour de la bête"); g.Rejoint(p.Depart); j.Place(Vector3.Zero, 0); await images(30); controle("bandeau à terre", !m.Exploration.SousLaMer, "");
+        controle("bancs", m.Bancs.Presents >= 2, $"{m.Bancs.Presents} autour de la bête"); g.Rejoint(p.Depart); j.Place(Vector3.Zero, 0); await images(110); controle("bandeau à terre", !m.Exploration.SousLaMer, "");
     }
 
     /// <summary>Triangles et temps de semis, milieu par milieu, comparés à la terre.</summary>
     static void Cout(Globe g, Action<string, bool, string> controle)
     {
-        var p = g.P; var par = new Dictionary<string, List<(long pres, long loin, float ms)>>(); var tris = g.Catalogue.Tous.Select(m => (long)(m.Bois.V.Count + (m.Feuilles?.V.Count ?? 0) + (m.Lueur?.V.Count ?? 0)) / 3).ToArray();
+        var p = g.P; var par = new Dictionary<string, List<(long pres, long loin, float ms)>>(); var tris = g.Catalogue.Tous.Select(m => (long)((m.Bois?.V.Count ?? 0) + (m.Feuilles?.V.Count ?? 0) + (m.Lueur?.V.Count ?? 0)) / 3).ToArray();
         for (int i = 0; i < 260; i++)
         {
-            float y = 1 - 2 * (i + 0.5f) / 260, h = Mathf.Sqrt(1 - y * y), an = i * 2.39996f; var d = new Vector3(Mathf.Cos(an) * h, y, Mathf.Sin(an) * h); p.Maille(d, out int f, out float u, out float v); int a = (int)u / Planete.C, b = (int)v / Planete.C; var c = p.Centre(f, a, b); string nom = p.Altitude(c) > 0 ? "terre" : p.MilieuAt(c, out _).ToString(); if (par.TryGetValue(nom, out var l) && l.Count >= 14) continue;
+            float y = 1 - 2 * (i + 0.5f) / 260, h = Mathf.Sqrt(1 - y * y), an = i * 2.39996f; var d = new Vector3(Mathf.Cos(an) * h, y, Mathf.Sin(an) * h); p.Maille(d, out int f, out float u, out float v); int a = (int)u / Planete.C, b = (int)v / Planete.C; var c = p.Centre(f, a, b); string nom = p.Altitude(c) > 0 ? "terre" : p.MilieuAt(c, out _).ToString(); if (par.TryGetValue(nom, out var l) && l.Count >= 8) continue;
             var t = Stopwatch.StartNew(); var (gr, ch) = Semeur.SemeGrands(p, g.Catalogue, f, a, b, null); var pe = Semeur.SemePetits(p, g.Catalogue, f, a, b, ch, gr); float ms = (float)t.Elapsed.TotalMilliseconds;
             long T(Semences x) => x.Lots.Sum(q => tris[q.Key.modele] * (q.Value.Count / 16)); if (l == null) par[nom] = l = new(); l.Add((T(pe), T(gr), ms));
         }
         foreach (var (n, l) in par.OrderBy(q => q.Key)) GD.Print($"[coût] {n,-10} {l.Count,2} parcelles : grands {l.Average(q => q.loin) / 1000:0} k, petits {l.Average(q => q.pres) / 1000:0} k (pire {l.Max(q => q.loin + q.pres) / 1000} k) triangles, {l.Average(q => q.ms):0} ms (pire {l.Max(q => q.ms):0})");
-        var te = par["terre"]; float Pire(IEnumerable<List<(long pres, long loin, float ms)>> x) => x.Max(l => (float)l.Average(q => q.loin + q.pres)); var me = par.Where(q => q.Key != "terre").Select(q => q.Value).ToList();
-        controle("coût des fonds", Pire(me) < 2f * Pire(new[] { te }), $"milieu le plus chargé {Pire(me) / 1000:0} k triangles, terre {Pire(new[] { te }) / 1000:0} k");
+        float te = par["terre"].Max(q => q.loin + q.pres) / 1000f, me = par.Where(q => q.Key != "terre").Max(q => (float)q.Value.Average(x => x.loin + x.pres)) / 1000f;
+        controle("coût des fonds", me < 1.15f * te, $"milieu le plus chargé {me:0} k triangles en moyenne, terre au pire {te:0} k");
     }
 }

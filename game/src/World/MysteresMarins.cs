@@ -96,10 +96,10 @@ public partial class Planete
 
 public partial class Globe
 {
-    static ShaderMaterial _oeil;
     /// <summary>Ce qu'un lieu sous-marin a de plus que ses maillages : le globe vivant de l'œil.</summary>
-    void PoseLieuMarin(Lieu l, Node3D n)
+    void PoseLieuMarin(Lieu l, LieuPose q)
     {
+        var n = q.N;   // le trait d'appel ne se voit que de la surface : le voile de l'eau (rang 7) le recouvre
         if (l.Genre != GenreMystere.OeilDeLAbime) return;
         var m = Mat("oeil"); Herbes.Add(m); m.SetShaderParameter("tour", l.Graine % 628 * 0.01f); float r = Mysteres.RayonOeil;
         n.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = r, Height = 2 * r, RadialSegments = 48, Rings = 24 }, MaterialOverride = m, Position = Vector3.Down * Mysteres.CreuxOeil, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });

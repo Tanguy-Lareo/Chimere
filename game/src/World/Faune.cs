@@ -222,6 +222,7 @@ public partial class Faune : Node3D
             a.Phase += dt * (1f + a.Vitesse * (poisson ? 3f : 1.6f));
 
             float y, tang = 0, lacet = 0;
+            if (poisson && a.Prof < 0.5f && dist > 20f && _m.Joueur.Plonge && _m.Joueur.Fond > 2f) Etage(a, a.Pos.X, a.Pos.Z);   // hors de vue, les bancs descendent avec la bête
             if (poisson && a.Prof > 0.5f) { y = Nage(a, d, dt, out tang); lacet = Mathf.Sin(a.Phase * 2f) * 0.22f; }
             else if (poisson) { y = _ile.Eau(a.Pos.X, a.Pos.Z) - 0.17f * a.Ech + Mathf.Sin(a.Phase * 0.5f) * 0.04f; lacet = Mathf.Sin(a.Phase * 2f) * 0.22f; }
             else
