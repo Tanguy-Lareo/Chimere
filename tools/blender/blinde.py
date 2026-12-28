@@ -84,11 +84,12 @@ def chair(ys, L, k0=None, k1=None):
 
 
 # ----------------------------------------------------------------------------- les tuiles
-def tuile(g, a, b, W, leve, ton, biais=0.0, dos=0.035, epais=0.015, mat=POIL):
+def tuile(g, a, b, W, leve, ton, biais=0.0, dos=0.035, epais=0.015, mat=POIL, peau=peau, dehors=dehors, teinte=None, forme=None):
     """Une tuile : feuille de pierre à arête, rebord clair, tranche épaisse, pointe décollée vers l'arrière.
 
     a, b : (y, u) de la racine et de la pointe sur la peau. W : largeur (m). leve : décollement de la pointe. biais : pointe rejetée
-    vers le haut (+) ou le bas (-), en part de W. ton : 0 ardoise, 1 rouille en bas de tuile, 2 rouille. Une seule maille : le jeu la porte d'un bloc."""
+    vers le haut (+) ou le bas (-), en part de W. ton : 0 ardoise, 1 rouille en bas de tuile, 2 rouille. Une seule maille : le jeu la porte d'un bloc.
+    Pour une autre bête : peau, dehors (sa peau), teinte(t, bas, alea) à la place de ton, forme : contour [(t, s)] de 7 points."""
     ech = lambda y, u: max(0.02, float(np.linalg.norm(peau(y, u + 0.5) - peau(y, u - 0.5))))
     L = float(np.linalg.norm(peau(*a) - peau(*b)))
     e0 = ech((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
@@ -105,6 +106,7 @@ def tuile(g, a, b, W, leve, ton, biais=0.0, dos=0.035, epais=0.015, mat=POIL):
         return peau(y, u) + dehors(y, u) * h
     ha = lambda t: -0.012 + (dos - 0.002) * pas(0, 0.45, t) + leve * max(0.0, (t - 0.35) / 0.65) ** 1.5
     C = [(0.0, 0.36), (0.34, 0.56), (0.72, 0.38 + 0.50 * biais), (1.0, biais), (0.70, -0.40 + 0.45 * biais), (0.34, -0.54), (0.0, -0.36)]
+    C = [(t, s + (biais if t == 1.0 else 0.0)) for t, s in forme] if forme else C
     P = [pt(t, s, ha(t) - 0.010 * (abs(s) > 0.3 and 0 < t < 1)) for t, s in C]
     R = [pt(t, s, ha(t) + k) for t, s, k in ((0.05, 0, 0.004), (0.42, 0.04, 0.017), (0.80, 0.55 * biais, 0.012))]
     ce = sum(P) / len(P)
@@ -125,6 +127,8 @@ def tuile(g, a, b, W, leve, ton, biais=0.0, dos=0.035, epais=0.015, mat=POIL):
 
     def pierre(t, k, bas):
         """Ton d'un pan : t avance vers la pointe ; bas : côté du ventre."""
+        if teinte:
+            return tuple(x * (1 + 0.10 * al(k + 7)) for x in teinte(t, bas, al(k)))
         c = mix(BLEU_S, BLEU, 0.75 + 0.35 * al(k)) if bas else mix(BLEU, BLEU_C, 0.42 + 0.40 * al(k))
         r = mix(ROUILLE, ROUILLE_C, 0.35 + 0.35 * al(k + 3)) if not bas else mix(ROUILLE_S, ROUILLE, 0.70 + 0.3 * al(k + 3))
         part = {0: 0.10 if t > 0.7 else 0.0, 1: (0.0, 0.42, 0.95)[int(t * 2.9)], 2: 0.90}[ton]

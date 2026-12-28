@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/veilleur/veilleur_queue.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "veilleur_queue"
+DisplayName = "Queue du veilleur"
+Animal = "veilleur"
+Type = 8
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("queue")
+MinScale = 0.4
+MaxScale = 2.5
+Weight = 16.0
+Stats = {"resistance": 1.5, "endurance": 0.5}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray()
+Posture = 0
