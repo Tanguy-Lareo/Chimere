@@ -302,7 +302,7 @@ public partial class ProceduralWalker
         float tilt = pair ? 0.55f : 0.26f, now = Bowing;
         // Ce qu'une unité de flexion fait descendre la base du cou.
         float perBow = Mathf.Max(0.05f, 0.20f * _legLen + tilt * Mathf.Max(0f, at.Z - _hips.Z - _bodyZ));
-        float high = at.Y + now * perBow - ground, most = _c.Neck != null ? 1.75f : 0.9f;
+        float high = at.Y + now * perBow - ground, most = _c.Aquatique ? 0.65f : _c.Neck != null ? 1.75f : 0.9f;   // marin dressé : le museau ne rentre pas dans le ventre
         PoseHead(_pitch + _lifePitch, _goalN, _goalH, 0);
         float len = Flat(MouthPoint() - at).Length();
         // Tête tendue seulement s'il manque de la longueur.

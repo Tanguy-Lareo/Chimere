@@ -47,7 +47,7 @@ public static class Collerette
         // Monter tant que le corps déborde de la collerette ; s'arrêter avant de coiffer la tête.
         float cran = longueur * 0.08f, limite = Mathf.Max(s0, longueur * 0.78f), s1 = s0; var sec = Section(s1);
         while (s1 < limite && sec.Average() > 1.9f * r0) { s1 = Mathf.Min(limite, s1 + cran); sec = Section(s1); }
-        for (int k = 0; k < Rayons; k++) sec[k] = Mathf.Clamp(sec[k], r0, 2.6f * r0);
+        for (int k = 0; k < Rayons; k++) sec[k] = Mathf.Clamp(sec[k], r0, 1.9f * r0);
         for (int tour = 0; tour < 2; tour++) sec = sec.Select((x, k) => (sec[(k + Rayons - 1) % Rayons] + 2 * x + sec[(k + 1) % Rayons]) / 4).ToArray();
 
         for (int i = 0; i < brins.Count; i++)
@@ -55,7 +55,7 @@ public static class Collerette
             var racine = racines[i]; var h = Hors(racine); float r = h.Length(); if (r < 1e-4f) continue;
             float a = Mathf.PosMod(Mathf.Atan2(h.Dot(v), h.Dot(u)) / Mathf.Tau * Rayons, Rayons); int k0 = (int)a % Rayons;
             float large = Mathf.Lerp(sec[k0], sec[(k0 + 1) % Rayons], a - (int)a) / r0;
-            var ou = racine + axe * (s1 - s0) + h * (large - 1f); float taille = Mathf.Lerp(1f, large, 0.75f);
+            var ou = racine + axe * (s1 - s0) + h * (large - 1f); float taille = Mathf.Lerp(1f, large, 0.6f);
             foreach (int t in brins[i]) for (int j = 0; j < 3; j++) plumes[3 * t + j] = ou + (plumes[3 * t + j] - racine) * taille;
         }
     }

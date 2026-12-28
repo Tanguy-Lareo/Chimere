@@ -23,6 +23,7 @@ ART = {9: "09-definitif-aigle-gorille-varan-bouquetin.png", 10: "10-definitif-ce
 HG, HD, BG, BD = (3, 3, 833, 467), (839, 3, 1669, 467), (3, 473, 833, 938), (839, 473, 1669, 938)
 
 # corps, tete : cadres dans l'artwork (px). pose : avance des pieds avG, avD, arG, arD (m), à lire sur l'image.
+# flotte : marin en pleine eau, vues de contrôle élargies d'autant. nageoires : rotation (degrés) des pièces « avant ».
 # regard : tête tournée (degrés, + = vers la gauche de l'animal).
 # trois, tete_cam : azimut (0 = de face, -90 = côté droit), élévation, y avant et z haut du point visé, hauteur cadrée (m).
 # Sans caméra réglée, la vue est cadrée d'après la hauteur de la créature : à régler avant de juger la silhouette.
@@ -59,6 +60,10 @@ ANIMAUX = {
     "effraie": dict(art=12, corps=(562, 3, 1111, 467), tete=(840, 20, 1010, 170), trois=(-50, 3, -0.022, 0.278, 0.761), tete_cam=(-50, 3, 0.115, 0.503, 0.246), regard=-12),
     "vautour": dict(art=12, corps=(3, 473, 556, 938), tete=(300, 480, 490, 650), trois=(-50, 3, -0.066, 0.360, 1.012), tete_cam=(-50, 3, 0.185, 0.663, 0.37)),
     "requin": dict(art=13, corps=(3, 3, 555, 467), tete=(400, 130, 555, 310), trois=(-55, 2, 0.055, 0.327, 1.60), tete_cam=(-55, 2, 0.80, 0.38, 0.612), flotte=1.9),
+    "roussette": dict(art=12, corps=(1116, 473, 1669, 938), tete=(1401, 577, 1536, 715), trois=(-55, 3, -0.036, 0.424, 1.064), tete_cam=(-55, 3, 0.176, 0.56, 0.312)),
+    "hippocampe": dict(art=13, corps=(1270, 473, 1600, 937), tete=(1420, 480, 1590, 680), trois=(-68, 2, 0.083, 0.212, 1.299), tete_cam=(-68, 2, 0.253, 0.560, 0.560), flotte=1.3),
+    "raie": dict(art=13, corps=(3, 473, 555, 937), tete=(330, 630, 540, 810), trois=(-50, 0, -0.155, 0.222, 1.198), tete_cam=(-50, 0, 0.385, 0.140, 0.465),
+                 flotte=1.6, nageoires=(0, 0, 11.5)),
 }
 VUES = ["trois", "tete", "profil", "face", "dos"]
 
@@ -78,6 +83,8 @@ def rendre(nom, a, dos, blender):
         cmd.append("--flotte=%s" % a["flotte"])
     if a.get("regard"):
         cmd.append("--regard=%s" % a["regard"])
+    if a.get("nageoires"):
+        cmd.append("--nageoires=%s" % ",".join(str(x) for x in a["nageoires"]))
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

@@ -124,10 +124,30 @@ Singes (chimpanzé, gorille) :
   Modeler à demi ouvert, comme sur l'artwork : le vol et le pli contre le flanc sont déduits du modèle et du corps porteur (`Ailes.cs`).
   Il faut des articulations bien placées, un bras à peu près selon x, et trois ou quatre plumes de jonction portées par le bras
   sous la main (`aigle.py`) : elles comblent l'écart quand le poignet s'ouvre. Pointes des rémiges à 0,12 m du sol au moins.
+- Une pièce `dos` ne dépasse pas 2 m d'envergure au repos : au-delà le jeu l'écarte au chargement avec un simple avertissement, et la bête apparaît sans ailes.
+- Aile de peau (roussette) : le jeu resserre l'aile pliée selon l'axe x ; un bras modelé très relevé se plie donc vers l'avant. Attacher la voile au flanc court (un coin bas se dresse dans le dos
+  quand la bête se penche) et prolonger jusqu'à la cuisse par un tablier fixé au nœud `Dos`. La pente entre `Anchor_dos` et `Anchor_queue` règle le pli et l'assiette en vol.
 - Juger une aile : `Film.tscn` avec `--action=marche`, `mange`, `vol`, `plane`, `etire`, et sur un quadrupède (`loup+dos:aigle`).
 - Nouvel oiseau : partir de `oiseau.py` (`aile`, `eventail`, `pied`, `plumage`, `oeil_rond`), comme `corbeau.py` et `vautour.py`. Racines des plumes enfouies dans l'os : sinon
   elles dépassent en dents de scie, aile pliée. Queue en toit (`tombe`) et inclinée d'environ 30° : de profil, un éventail plat blanchit et se relève en vol.
+- Matière « Plume » (`oiseau.plume`) : comme le poil, sans le liseré clair qui blanchissait les plumes vues par la tranche. Sur un cou, elle désigne la
+  collerette : `Collerette.cs` la remonte et l'élargit sur un corps étranger. Au repos, l'aile emplumée avance de `Ailes.Avance` ; ne pas compenser dans le modèle.
+- Rémiges barrées : `barre=(devant, dos)` dans les couleurs de `aile` et dans `eventail`. Détail plus fin que les facettes (larme de l'effraie) : un `boudin`
+  aplati posé 3 mm au-dessus de la peau ; une `limite` de couleur étroite se coupe en îlots.
 - Animal sans une pièce (oiseau sans membres avant) : l'indiquer dans `ABSENTES` de `verify_glb.py`.
+
+### Marins (raie, hippocampe)
+
+- Nageoire : pièce `avant` ou `arriere`, nœuds `Upper` puis `Lower` sans `Foot`, catégorie « nageoire » dans `NAMES`. Lame d'au moins 1 cm d'épaisseur
+  près du bord : plus mince, la soudure la déchire. Au coude, chaque tronçon s'amincit de 25 % dans son voisin : deux surfaces confondues font des échardes.
+- Queue en fouet : racine en `Robe`, reste en `Dur`, trop mince pour être soudé. Le jeu ne prend pour une caudale qu'une lame d'un seul tenant,
+  dix fois plus large qu'épaisse (`PrepareNage`) ; sans elle, ce sont les nageoires avant qui rament.
+- Planche : `flotte` (ni sol ni queue relevée) et `nageoires=(x, y, z)`, rotation des ailes pour reprendre la pose de l'artwork.
+- Essais : `World.tscn -- --planete=7 --essai --volet=nage --creature=raie`, et `Film.tscn -- --creature=raie --action=nage`. La suite du banc saute les marins.
+- Cuirasse d'anneaux (`hippocampe.py`) : `cuirasse_` marque les plaques (alpha 0,8). Entre deux pièces cuirassées le congé tombe à 1,2 cm, sinon la
+  soudure fond les anneaux ; avec toute autre pièce il reste normal. L'anneau de recouvrement fait 96 % de son voisin, pas moins : l'encolure se pincerait.
+  Nervures : `toit`, deux pans posés sur l'arête, quatre triangles.
+- Dans l'eau, la queue d'un marin garde la forme modelée ; elle ne se relève qu'échouée.
 
 ### Tête à grandes mèches (dromadaire)
 
