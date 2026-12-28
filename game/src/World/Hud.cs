@@ -14,7 +14,7 @@ public partial class Hud : CanvasLayer
     /// <summary>Assombrissement des bords : net au marais, à peine sensible sous un ciel clair.</summary>
     public void Vignette(float force) => _vignette.SetShaderParameter("force", force);
 
-    Label _sousZone, _nomLieu, _recit, _rangLieu, _compteur; ColorRect _filet; VBoxContainer _panneau; float _tLieu = 99; string _monde; Button _btnMonde;
+    Label _sousZone, _nomLieu, _recit, _rangLieu, _compteur; ColorRect _filet; VBoxContainer _panneau; float _tLieu = 99; string _monde; Button _btnMonde; Control _son;
     Label _zone, _aide, _invite, _titre, _soustitre;
     ColorRect _voile, _noir;
     VBoxContainer _menu;
@@ -118,6 +118,7 @@ public partial class Hud : CanvasLayer
         Bouton("Retour au builder", () => RetourBuilder?.Invoke());
         _btnMonde = Bouton("Autre planète", () => AutreMonde?.Invoke()); _btnMonde.Visible = false;
         Bouton("Quitter", () => Quitter?.Invoke());
+        _menu.AddChild(_son = new Son.ReglagesSon());
 
         _noir = new ColorRect { Color = new Color(0.01f, 0.012f, 0.015f), MouseFilter = Control.MouseFilterEnum.Ignore };
         _noir.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -195,7 +196,7 @@ public partial class Hud : CanvasLayer
 
     public void MontrePause(bool oui)
     {
-        _mort = false;
+        _mort = false; _son.Visible = true;
         _titre.Text = "PAUSE"; _soustitre.Text = _monde == null ? "L’île attend." : $"{_monde} attend."; _btnPrincipal.Text = "Reprendre";
         _voile.Visible = oui;
         if (oui) _btnPrincipal.GrabFocus();
@@ -203,7 +204,7 @@ public partial class Hud : CanvasLayer
 
     public void MontreMort(string cause)
     {
-        _mort = true;
+        _mort = true; _son.Visible = false;
         _titre.Text = "TA CHIMÈRE EST MORTE"; _soustitre.Text = cause; _btnPrincipal.Text = "Renaître";
         _voile.Visible = true; _btnPrincipal.GrabFocus();
     }

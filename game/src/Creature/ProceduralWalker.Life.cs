@@ -59,6 +59,8 @@ public partial class ProceduralWalker
     /// <summary>La bouche touche ce que la créature veut manger ou boire.</summary>
     public bool MouthThere { get; private set; }
     public bool Striking => _strikeT >= 0f;
+    /// <summary>Ce que fait la bouche posée sur son but ; rien si elle n'y est pas.</summary>
+    public MouthUse? Bouche => MouthThere && _reachHold > 0 ? _reachUse : null;
     /// <summary>Instant où le coup porte.</summary>
     public event Action StrikeLands;
     public AttackKind Attack { get; private set; }
