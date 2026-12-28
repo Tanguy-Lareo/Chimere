@@ -256,10 +256,12 @@ public partial class Joueur : CharacterBody3D
             _enAir = 1f; float a = Mathf.Clamp(Aisance, 0.5f, 1.5f), elan = Mathf.Clamp(_vitesse / vMax, 0, 1.2f);
             // Plus haut, l'air porte moins.
             float air = 1f - Bruit.Lisse(Plafond - 25f, Plafond, pos.Y);
-            float vy = Pique ? -13f : ToucheSaut && Bat ? (Aisance >= 1f ? 4.4f * a * air : -0.5f) : EnSprint && Bat && Aisance >= 1f ? 0f : -Mathf.Lerp(4.2f, 1.15f, Mathf.Min(elan, 1f)) / a;
+            // Le piqué tombe selon la vitesse de la bête ; le redressement suit, pour se rattraper toujours en 8 m environ.
+            float chute = Mathf.Clamp(1.35f * vMax, 11f, 20f), redresse = vel.Y < 0 ? 11f * Mathf.Max(1f, chute * chute / 169f) : 11f;
+            float vy = Pique ? -chute : ToucheSaut && Bat ? (Aisance >= 1f ? 4.4f * a * air : -0.5f) : EnSprint && Bat && Aisance >= 1f ? 0f : -Mathf.Lerp(4.2f, 1.15f, Mathf.Min(elan, 1f)) / a;
             // Près du sol, elle cabre et se pose en douceur.
             if (!Pique && vy < 0 && Altitude < 3f) vy = Mathf.Max(vy, -1.7f);
-            vel.Y = Mathf.MoveToward(vel.Y, vy, (Pique ? 24f : 11f) * dt);
+            vel.Y = Mathf.MoveToward(vel.Y, vy, (Pique ? 24f : redresse) * dt);
             if (IsOnWall()) vel.Y = Mathf.Max(vel.Y, 2.4f);
         }
         else if (Nage)

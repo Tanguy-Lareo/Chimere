@@ -101,6 +101,16 @@ public static class Ailes
     /// <summary>Aile de plumes (matière « Plume »), et non de peau : la roussette a un poignet, elle aussi.</summary>
     static bool Emplumee(Node3D n) => SeamFuser.OwnMeshes(n).Any(m => Enumerable.Range(0, m.Mesh.GetSurfaceCount()).Any(k => SoftNormals.MatterOf(m.Mesh, k) == SoftNormals.Matter.Plume));
 
+    static readonly Dictionary<string, bool> _oiseaux = new();
+
+    /// <summary>Animal dont les ailes d'origine sont emplumées. À appeler sur le fil du jeu.</summary>
+    public static bool Oiseau(string animal)
+    {
+        if (_oiseaux.TryGetValue(animal, out bool v)) return v;
+        if (PartRegistry.Get(animal + "_dos")?.Model?.Instantiate<Node3D>() is { } n) { v = n.FindChildren("Aile_?", "Node3D", true, false).OfType<Node3D>().Any(Emplumee); n.Free(); }
+        return _oiseaux[animal] = v;
+    }
+
     /// <summary>Resserre l'espace le long d'une direction.</summary>
     static Basis Serre(Vector3 axe, float k)
     {
