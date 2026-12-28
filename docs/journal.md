@@ -255,8 +255,8 @@ Demande : un générateur de mondes complet, de premières parties, des interact
 - **Lignée** : l'ADN se gagne en vivant (repas, victoires, alliances, lieux, régions). La créature « vaut » la somme de ses
   pièces ; en retirer une rend tout. Les pièces rares s'apprennent d'abord. On évolue au nid. Six âges.
 - **Corrigé** : l'assemblage d'une bête figeait le jeu environ 200 ms à chaque naissance. La peau est maintenant partagée
-  par espèce, et les espèces voisines sont préparées pendant le chargement. Il reste un accroc d'environ 70 ms (mesuré sur
-  cette machine) à la rencontre d'une espèce lointaine : l'union des volumes ne peut se faire que sur le fil du jeu.
+  par espèce, et les espèces voisines sont préparées pendant le chargement. L'accroc d'environ 70 ms
+  qui restait à la rencontre d'une espèce lointaine a été corrigé ensuite (voir § 34).
 - **Reste** : coût et fluidité à mesurer sur un vrai GPU.
 
 ![](captures/20-lieux-mysteres.jpg)

@@ -10,6 +10,7 @@ Ton : sombre et hostile, pas mignon.
 - [Guide des modèles 3D](docs/guide-modeles.md)
 - [Les sons](docs/sons.md)
 - [Journal d'avancement](docs/journal.md)
+- [Contribuer](CONTRIBUTING.md)
 - Concept arts : `docs/concept-art/`
 
 Les concept arts donnent l'intention visuelle. En cas d'écart, la pré-spec fait foi
