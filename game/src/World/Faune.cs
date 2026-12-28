@@ -53,7 +53,7 @@ public partial class Faune : Node3D
         // Des proies dans chaque biome de terre ferme, au pelage du pays ; des poissons au marais et au lagon.
         foreach (var b in Biomes.Tous)
         {
-            if (b.Pelage.A < 0.5f) continue;
+            if (b.Pelage.A < 0.5f || (!_nomade && Biomes.Special(b.Zone))) continue;
             var rongeur = Rongeur(b.Pelage).Maillage(solide); _pelages[b.Zone] = rongeur;
             for (int i = 0; i < (_nomade ? 3 : b.Zone == Zone.Prairie ? 20 : 7); i++) Ajoute("proie", rongeur, R(0.85f, 1.25f), null, b.Zone);
         }
@@ -76,7 +76,7 @@ public partial class Faune : Node3D
     {
         float h = _ile.Emerge(x, z);
         if (a.Aliment == "poisson") return h < -0.75f && (_nomade ? h > -7f : _ile.Mer(x, z) < 0.12f);
-        return h > 0.35f && _ile.Mer(x, z) < 0.05f && _ile.NormalAt(x, z).Y > 0.8f;
+        return h > 0.35f && !_ile.Mortel(x, z) && _ile.Mer(x, z) < 0.05f && _ile.NormalAt(x, z).Y > 0.8f;
     }
 
     void Renait(Animal a)

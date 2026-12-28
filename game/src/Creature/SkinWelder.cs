@@ -38,9 +38,9 @@ public static class SkinWelder
     static Vector3I Key(Vector3 p) => new(Mathf.RoundToInt(p.X * 20000f), Mathf.RoundToInt(p.Y * 20000f), Mathf.RoundToInt(p.Z * 20000f));
 
     /// <param name="radius">Rayon du congé entre deux étiquettes ; 0 si elles ne doivent pas se toucher.</param>
-    public static Result Weld(List<Shell> shells, Func<int, int, float> radius, Func<int, Vector3, bool> keep = null)
+    /// <param name="tris">Union des volumes, obtenue par <see cref="Union"/>. Tout le reste est un calcul pur.</param>
+    public static Result Weld(List<Shell> shells, List<(Vector3[] p, int shell, int tri)> tris, Func<int, int, float> radius, Func<int, Vector3, bool> keep = null)
     {
-        var tris = Union(shells);
         if (tris == null) return null;
         var r = new Result();
         var ids = new Dictionary<Vector3I, int>();
@@ -77,7 +77,8 @@ public static class SkinWelder
 
     // ------------------------------------------------------------------ union exacte
 
-    static List<(Vector3[] p, int shell, int tri)> Union(List<Shell> shells)
+    /// <summary>Union exacte des volumes. Passe par le moteur : à n'appeler que sur le fil du jeu.</summary>
+    public static List<(Vector3[] p, int shell, int tri)> Union(List<Shell> shells)
     {
         // Le module de géométrie constructive de Godot fait l'union ; chaque face garde, dans son UV, le numéro
         // du triangle d'où elle vient, ce qui permet de retrouver couleurs et pièce ensuite.

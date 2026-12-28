@@ -45,7 +45,7 @@ public static class CreatureAssembler
 
     /// <param name="animated">false : créature figée en posture de repos (vignettes, tests).</param>
     /// <param name="fuse">false : raccords non fondus, pour un aperçu rapide pendant un réglage à la souris.</param>
-    public static Creature Build(CreatureBlueprint bp, bool animated = true, bool fuse = true)
+    public static Creature Build(CreatureBlueprint bp, bool animated = true, bool fuse = true, string peau = null, bool differe = false)
     {
         var c = new Creature { Name = "Creature", Blueprint = bp, Stats = CreatureStats.Compute(bp) };
         c.SkinMaterial = MakeSkin(bp);
@@ -69,8 +69,14 @@ public static class CreatureAssembler
         PlaceDetails(c, bp);
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
         if (!fuse) SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
-        c.Living = new LivingSkin(c, fuse);
+        c.Living = new LivingSkin(c, fuse, fuse ? peau : null, differe);
+        return c.Living.ACalculer ? c : Acheve(c, animated);
+    }
 
+    /// <summary>Fin d'un assemblage différé, une fois la peau calculée (« Living.Calcule ») : peau, marche, mesures.</summary>
+    public static Creature Acheve(Creature c, bool animated = true)
+    {
+        if (c.Living.ACalculer) c.Living.Finit();
         c.Walker = new ProceduralWalker { Name = "Walker", Animated = animated };
         c.AddChild(c.Walker);
         c.Walker.Setup(c);

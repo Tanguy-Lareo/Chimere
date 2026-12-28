@@ -1,0 +1,142 @@
+using System;
+using System.Linq;
+using Godot;
+using Chimere.BuilderUi;
+using Chimere.Core;
+using Chimere.Creatures;
+
+namespace Chimere.World;
+
+/// <summary>
+/// Écran titre : la dernière créature de la lignée, à contre-jour devant sa planète, et les chemins vers chaque mode.
+/// Options : --shot=dossier (une capture puis sortie). Les options de capture de l'atelier y renvoient directement.
+/// </summary>
+public partial class Titre : Node3D
+{
+    ApercuGlobe _globe; Camera3D _cam; Creature _bete; Lignee _derniere; float _t; ColorRect _noir;
+    static readonly Color Ivoire = new(0.95f, 0.93f, 0.87f), Pale = new(0.70f, 0.70f, 0.66f);
+
+    public override async void _Ready()
+    {
+        var args = OS.GetCmdlineUserArgs(); var shot = args.FirstOrDefault(a => a.StartsWith("--shot="));
+        if (args.Any(a => a.StartsWith("--gestes=") || a.StartsWith("--vitrine="))) { GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://scenes/Builder.tscn"); return; }
+        Session.Lignee = null; Session.Heritage = null; Session.Planete = null; Session.Current = null;
+        Input.MouseMode = Input.MouseModeEnum.Visible; _derniere = Lignee.Toutes().FirstOrDefault();
+        Decor(); Interface();
+        if (shot != null) RenderingServer.RenderLoopEnabled = false;
+        await _globe.Montre(_derniere?.Planete ?? ParamPlanete.Hasard(3), 72);
+        if (shot == null) return;
+        for (int i = 0; i < 90; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        RenderingServer.RenderLoopEnabled = true; for (int i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        DirAccess.MakeDirRecursiveAbsolute(shot[7..]); GetViewport().GetTexture().GetImage().SavePng($"{shot[7..]}/titre.png"); GetTree().Quit();
+    }
+
+    // ---------- Scène ----------
+
+    void Decor()
+    {
+        var ciel = new Shader { Code = @"shader_type sky;
+float h(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+void sky(){
+	vec3 q = EYEDIR * 190.0; vec3 c = floor(q); vec3 f = fract(q) - 0.5; float a = h(c);
+	float e = smoothstep(0.9970, 1.0, a) * smoothstep(0.42, 0.0, length(f));
+	COLOR = mix(vec3(0.040, 0.058, 0.066), vec3(0.008, 0.011, 0.016), smoothstep(-0.12, 0.34, EYEDIR.y)) + vec3(0.9, 0.93, 1.0) * e * 1.3 * smoothstep(0.0, 0.25, EYEDIR.y);
+}" };
+        // Le ciel et la planète ont leur propre scène : l'atmosphère se calcule pour un globe de rayon 1.
+        var loin = new SubViewport { OwnWorld3D = true, Size = new Vector2I(1280, 720), RenderTargetUpdateMode = SubViewport.UpdateMode.Always, Msaa3D = Viewport.Msaa.Msaa4X }; AddChild(loin);
+        loin.AddChild(new WorldEnvironment { Environment = Ambiance_(new Color(0.20f, 0.30f, 0.42f), 0.16f, ciel) });
+        var s = new DirectionalLight3D { LightColor = new Color(1f, 0.88f, 0.72f), LightEnergy = 3.1f, ShadowEnabled = true, DirectionalShadowMaxDistance = 12f, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal };
+        loin.AddChild(s); s.LookAtFromPosition(new Vector3(1.0f, 0.62f, -0.95f) * 5f, Vector3.Zero);
+        _globe = new ApercuGlobe(); loin.AddChild(_globe);
+        var halo = new Shader { Code = @"shader_type spatial; render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
+uniform vec3 astre; varying vec3 n; void vertex(){ n = normalize(VERTEX); }
+void fragment(){
+	float bord = 1.0 - abs(dot(NORMAL, VIEW)); float cote = dot(n, normalize(astre));
+	float loin = clamp((bord - 0.447) / 0.553, 0.0, 1.0); float air = smoothstep(0.12, 0.447, bord) * pow(1.0 - loin, 2.6);
+	ALBEDO = mix(vec3(0.10, 0.34, 0.42), vec3(1.0, 0.70, 0.42), smoothstep(0.25, 0.95, cote)) * air * (0.10 + 1.7 * smoothstep(-0.35, 0.9, cote));
+}" };
+        var mh = new ShaderMaterial { Shader = halo }; mh.SetShaderParameter("astre", new Vector3(1.0f, 0.62f, -0.95f));
+        loin.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 1.2f, Height = 2.4f, RadialSegments = 96, Rings = 48, Material = mh } });
+        var cam = new Camera3D { Fov = 36, Near = 0.02f, Far = 60, Position = new Vector3(-0.62f, -0.62f, 4.1f) }; loin.AddChild(cam); cam.MakeCurrent();
+        var toile = new CanvasLayer { Layer = -1 }; AddChild(toile); var image = new TextureRect { Texture = loin.GetTexture(), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered }; image.SetAnchorsPreset(Control.LayoutPreset.FullRect); toile.AddChild(image);
+        void Ajuste() => loin.Size = (Vector2I)GetViewport().GetVisibleRect().Size; Ajuste(); GetViewport().SizeChanged += Ajuste; TreeExiting += () => GetViewport().SizeChanged -= Ajuste;
+
+        // Contre-jour : la même lumière, derrière la bête, ne laisse que des arêtes.
+        AddChild(new WorldEnvironment { Environment = Ambiance_(new Color(0.34f, 0.42f, 0.52f), 0.24f, null) });
+        var k0 = new DirectionalLight3D { LightColor = new Color(1f, 0.86f, 0.70f), LightEnergy = 3.4f, ShadowEnabled = true, DirectionalShadowMaxDistance = 24f, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal };
+        AddChild(k0); k0.LookAtFromPosition(new Vector3(7f, 4.4f, -6f), Vector3.Zero);
+        var f = new DirectionalLight3D { LightColor = new Color(0.55f, 0.70f, 0.82f), LightEnergy = 0.28f }; AddChild(f); f.LookAtFromPosition(new Vector3(-4f, 2.5f, 6f), Vector3.Zero);
+
+        // La crête : un éperon de roche sombre où la bête s'arrête.
+        var r = new Facettes(); const int n = 46; const float l = 26f;
+        Vector3 P(int i, int j)
+        {
+            float x = (i / (float)n - 0.5f) * l + (Bruit.Alea(i, j, 5) - 0.5f) * 0.3f, z = 5f - j / (float)n * 17f + (Bruit.Alea(i, j, 6) - 0.5f) * 0.3f, d = new Vector2((x - 1.8f) / 2.2f, z / 1.9f).Length();
+            float plat = 1f - Mathf.SmoothStep(0.8f, 2.1f, d);
+            float h = -0.35f - 0.085f * Mathf.Abs(x - 1.8f) - Mathf.Max(0, -z - 1.5f) * 0.42f + (Bruit.Alea(i / 3, j / 3, 7) - 0.5f) * 0.55f + (Bruit.Alea(i, j, 8) - 0.5f) * 0.34f;
+            return new Vector3(x, Mathf.Lerp(h, (Bruit.Alea(i, j, 9) - 0.5f) * 0.03f, plat), z);
+        }
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++)
+        {
+            Vector3 a = P(i, j), b = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1); float g = 0.034f + 0.022f * Bruit.Alea(i, j, 10);
+            r.Tri(a, d, c, new Color(g * 0.94f, g, g * 1.10f)); r.Tri(a, c, b, new Color(g, g * 1.08f, g * 1.2f));
+        }
+        AddChild(new MeshInstance3D { Mesh = r.Maillage(new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 1f, MetallicSpecular = 0.04f, CullMode = BaseMaterial3D.CullModeEnum.Disabled }) });
+
+        var plan = _derniere?.Creature ?? CreatureBlueprint.Pure("loup");
+        _bete = CreatureAssembler.Build(plan); AddChild(_bete); _bete.Position = new Vector3(1.9f, 0, 0); _bete.RotationDegrees = new Vector3(0, -58f, 0);
+        float k = Mathf.Clamp(2.05f / Mathf.Max(_bete.TopHeight, _bete.BodyLength * 0.75f), 0.5f, 2.2f); _bete.Scale = Vector3.One * k;
+        _cam = new Camera3D { Fov = 38, Near = 0.05f, Far = 200 }; AddChild(_cam); _cam.MakeCurrent(); Cadre();
+    }
+
+    static Godot.Environment Ambiance_(Color ambiant, float force, Shader ciel)
+    {
+        var e = new Godot.Environment
+        {
+            AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = ambiant, AmbientLightEnergy = force, ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
+            TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapExposure = 1.05f, TonemapWhite = 2.4f, GlowEnabled = true, GlowIntensity = 0.4f, GlowBloom = 0.03f,
+        };
+        if (ciel != null) { e.BackgroundMode = Godot.Environment.BGMode.Sky; e.Sky = new Sky { SkyMaterial = new ShaderMaterial { Shader = ciel }, RadianceSize = Sky.RadianceSizeEnum.Size64 }; }
+        else { e.BackgroundMode = Godot.Environment.BGMode.Canvas; e.BackgroundCanvasMaxLayer = -1; e.TonemapMode = Godot.Environment.ToneMapper.Linear; e.GlowEnabled = false; }
+        return e;
+    }
+
+    void Cadre() { _cam.Position = new Vector3(0.15f + 0.10f * Mathf.Sin(_t * 0.11f), 0.62f + 0.03f * Mathf.Sin(_t * 0.17f), 6.2f); _cam.LookAt(new Vector3(0.25f, 1.12f, 0)); }
+
+    public override void _Process(double delta)
+    {
+        if (_cam == null) return; float dt = (float)delta; _t += dt; Cadre();
+        _globe.Tourne.Basis = new Basis(Vector3.Right, 0.35f) * new Basis(Vector3.Up, _t * 0.012f);
+        if (_noir.Color.A > 0) _noir.Color = new Color(0, 0, 0, Mathf.Max(0, 1.15f - _t * 0.8f)); else _noir.Visible = false;
+    }
+
+    // ---------- Interface ----------
+
+    void Interface()
+    {
+        var c = new CanvasLayer(); AddChild(c);
+        var u = new Control { Theme = Ui.CreerTheme(), MouseFilter = Control.MouseFilterEnum.Ignore }; u.SetAnchorsPreset(Control.LayoutPreset.FullRect); c.AddChild(u);
+        var v = new VBoxContainer(); v.SetAnchorsPreset(Control.LayoutPreset.LeftWide); v.OffsetLeft = 92; v.OffsetRight = 520; v.Alignment = BoxContainer.AlignmentMode.Center; v.AddThemeConstantOverride("separation", 8); u.AddChild(v);
+        var t = Hud.Texte(74, 16, Ivoire); t.Text = "CHIMÈRE"; v.AddChild(t);
+        var s = Hud.Texte(19, 1, Pale); s.Text = "Rien ici ne t’attend. Tout te regarde."; v.AddChild(s); v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 26) });
+        Button premier = null;
+        void Choix(string nom, string dit, Action a)
+        {
+            var b = Ui.Bouton_(nom, 19); b.CustomMinimumSize = new Vector2(380, 46); b.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin; b.TooltipText = dit; b.FocusMode = Control.FocusModeEnum.All; b.Pressed += a; v.AddChild(b); premier ??= b;
+        }
+        if (_derniere is { } l)
+        {
+            var c0 = l.Creature; string nom = string.IsNullOrWhiteSpace(c0.Name) ? "ta lignée" : c0.Name;
+            Choix($"Reprendre {nom}", $"{l.Planete.Nom}, {l.NomAge}, génération {l.F.Generation}, {l.Adn} ADN", () => { Session.Lignee = l; Session.Planete = l.Planete.Copie(); Session.Current = c0; Va("World"); });
+            var d = Hud.Texte(15, 1, Pale); d.Text = $"{l.Planete.Nom}   ·   {l.NomAge}   ·   génération {l.F.Generation}"; v.AddChild(d); v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
+        }
+        Choix("Nouvelle lignée", "Commencer au début : une cellule, dans une goutte d’eau", () => Va("Cellule"));
+        Choix("Naître sur la terre ferme", "Passer la cellule et choisir tout de suite un monde", () => Va("Generateur"));
+        Choix("Atelier libre", "Assembler ce que tu veux, sans compter l’ADN", () => Va("Builder"));
+        Choix("Quitter", "", () => GetTree().Quit());
+        _noir = new ColorRect { Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore }; _noir.SetAnchorsPreset(Control.LayoutPreset.FullRect); c.AddChild(_noir);
+        premier?.CallDeferred(Control.MethodName.GrabFocus);
+    }
+
+    void Va(string scene) => GetTree().ChangeSceneToFile($"res://scenes/{scene}.tscn");
+}

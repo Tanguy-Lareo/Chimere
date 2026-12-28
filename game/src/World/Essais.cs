@@ -88,7 +88,7 @@ public class Essais
             if (e < 0.45f) { pire = Mathf.Max(pire, e); n++; }   // au-delà : rocher
         }
         Controle("hauteur = collision", pire < 0.02f && n > 300 && manques < 4, $"écart max {pire:0.000} m sur {n} points");
-        Controle("biomes", Biomes.Tous.All(b => b.Zone == Zone.Prairie || ile.ZoneAt(b.Centre.X, b.Centre.Y) == b.Zone) && ile.ZoneAt(0, 40) == Zone.Prairie && ile.ZoneAt(0, 345) == Zone.Mer, $"{Biomes.Nb} biomes et la mer");
+        Controle("biomes", Biomes.Tous.Take(Biomes.NbBase).All(b => b.Zone == Zone.Prairie || ile.ZoneAt(b.Centre.X, b.Centre.Y) == b.Zone) && ile.ZoneAt(0, 40) == Zone.Prairie && ile.ZoneAt(0, 345) == Zone.Mer, $"{Biomes.NbBase} biomes et la mer");
 
         // 2. Course sur le plat, à fond.
         j.Place(new Vector3(4, 0, 12), 0); j.Voulu = Vector3.Back; j.Sprint = true;

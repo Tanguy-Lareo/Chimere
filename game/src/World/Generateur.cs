@@ -109,7 +109,7 @@ void sky(){
         var autre = Ui.Bouton_("Autre planète", 16); autre.CustomMinimumSize = new Vector2(0, 40); autre.Pressed += Autre; v.AddChild(autre);
         var deux = new HBoxContainer(); deux.AddThemeConstantOverride("separation", 8); v.AddChild(deux);
         var garder = Ui.Bouton_("Garder", 14); garder.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; garder.TooltipText = "Ajoute ce monde à la liste de droite."; garder.Pressed += () => { var c = new Carnet(_p); c.F.TotalLieux = _globe.P?.Lieux.Count ?? c.F.TotalLieux; c.Enregistre(); Garde(); }; deux.AddChild(garder);
-        var retour = Ui.Bouton_("Retour au builder", 14); retour.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; retour.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/Builder.tscn"); deux.AddChild(retour);
+        var retour = Ui.Bouton_("Écran titre", 14); retour.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; retour.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/Titre.tscn"); deux.AddChild(retour);
 
         // Au centre : le globe, et une aide.
         var mil = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.End, MouseFilter = Control.MouseFilterEnum.Ignore }; rang.AddChild(mil);
@@ -121,10 +121,10 @@ void sky(){
         var w = new VBoxContainer(); w.AddThemeConstantOverride("separation", 7); d.AddChild(w);
         w.AddChild(Ui.Intertitre("Biomes"));
         _biomes = new VBoxContainer(); _biomes.AddThemeConstantOverride("separation", 4); w.AddChild(_biomes);
-        for (int i = 0; i <= Biomes.Nb; i++)
+        foreach (var z in Rangs)
         {
             var l = new HBoxContainer(); l.AddThemeConstantOverride("separation", 8);
-            var t = Ui.Texte(i < Biomes.Nb ? Biomes.Tous[i].Nom : "La mer", 13); t.CustomMinimumSize = new Vector2(138, 0); l.AddChild(t);
+            var t = Ui.Texte(Biomes.Tous[(int)z].Nom, 13); t.CustomMinimumSize = new Vector2(138, 0); l.AddChild(t);
             var fond = new ColorRect { Color = Ui.FondCreux, CustomMinimumSize = new Vector2(74, 7), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter }; fond.AddChild(new ColorRect { Name = "Barre", Size = new Vector2(0, 7) }); l.AddChild(fond);
             var n = Ui.Texte("", 12, Ui.OsTerne); n.Name = "Part"; n.CustomMinimumSize = new Vector2(34, 0); n.HorizontalAlignment = HorizontalAlignment.Right; l.AddChild(n);
             _biomes.AddChild(l);
@@ -200,20 +200,23 @@ void sky(){
         await _globe.Montre(_p.Copie(), maille, complet);
     }
 
+    /// <summary>Ordre du bilan : les biomes, les pays spéciaux, la mer.</summary>
+    static readonly Zone[] Rangs = Biomes.Terres.Append(Zone.Mer).ToArray();
+
     void Bilan()
     {
-        var p = _globe.P; const int n = 3000; var c = new int[Biomes.Nb + 1]; Span<float> w = stackalloc float[Biomes.Nb];
+        var p = _globe.P; const int n = 3000; var c = new int[Biomes.Nb]; Span<float> w = stackalloc float[Biomes.Nb];
         for (int i = 0; i < n; i++)
         {
             float y = 1 - 2 * (i + 0.5f) / n, k = i * 2.39996f, h = Mathf.Sqrt(1 - y * y); var d = new Vector3(Mathf.Cos(k) * h, y, Mathf.Sin(k) * h);
             p.Poids(d, w, out _); int b = 0; for (int j = 1; j < w.Length; j++) if (w[j] > w[b]) b = j;
-            c[p.Mer(d) > 0.5f && b != (int)Zone.Lagon ? Biomes.Nb : b]++;
+            c[p.Mer(d) > 0.5f && b != (int)Zone.Lagon ? (int)Zone.Mer : b]++;
         }
         float max = c.Max();
-        for (int i = 0; i <= Biomes.Nb; i++)
+        for (int k = 0; k < Rangs.Length; k++)
         {
-            var l = _biomes.GetChild(i); var b = (ColorRect)l.GetChild(1).GetChild(0); b.Size = new Vector2(74f * c[i] / max, 7);
-            b.Color = i == Biomes.Nb ? Biomes.EauMer.Lightened(0.15f) : (Zone)i is Zone.Lagon ? Biomes.Tous[i].Eau : Biomes.Tous[i].Sol1.Lerp(Biomes.Tous[i].Herbe1, Mathf.Min(1, Biomes.Tous[i].Rase)).Lightened(0.12f);
+            int i = (int)Rangs[k]; var l = _biomes.GetChild(k); var b = (ColorRect)l.GetChild(1).GetChild(0); b.Size = new Vector2(74f * c[i] / max, 7);
+            b.Color = Rangs[k] switch { Zone.Mer => Biomes.EauMer.Lightened(0.15f), Zone.Feu => new Color(0.92f, 0.36f, 0.10f), Zone.Soufre => new Color(0.86f, 0.74f, 0.24f), Zone.Cristal => new Color(0.52f, 0.44f, 0.90f), Zone.Foudre => new Color(0.58f, 0.72f, 0.96f), _ => (Zone)i is Zone.Lagon ? Biomes.Tous[i].Eau : Biomes.Tous[i].Sol1.Lerp(Biomes.Tous[i].Herbe1, Mathf.Min(1, Biomes.Tous[i].Rase)).Lightened(0.12f) };
             ((Label)l.GetChild(2)).Text = $"{100f * c[i] / n:0} %";
         }
         if (p.Lieux.Count > 0)
@@ -235,7 +238,7 @@ void sky(){
         if (_globe.EnCalcul && _globe.P == null) return;
         var l = Lignee.Ouvre(_p.Copie()); Session.Lignee = l; Session.Planete = l.Planete.Copie();
         if (l.Creature is { IsPlayable: true } c) { Session.Current = c; GetTree().ChangeSceneToFile("res://scenes/World.tscn"); return; }
-        l.F.Generation = 0; Session.Current = l.Ancetre("poney"); Session.Current.Name = ""; GetTree().ChangeSceneToFile("res://scenes/Builder.tscn");
+        l.F.Generation = 0; l.Herite(Session.Heritage); Session.Current = l.Ancetre(Lignee.AnimalDe(Session.Heritage)); Session.Current.Name = ""; GetTree().ChangeSceneToFile("res://scenes/Builder.tscn");
     }
 
     void Explore()
@@ -360,5 +363,5 @@ void sky(){
         Carnet.Oublie(gardee); V("oublier un monde", Carnet.Toutes().Count == avant);
         GD.Print($"[essai] générateur terminé, {mal} échec(s)"); GetTree().Quit(mal == 0 ? 0 : 1);
     }
-    float Part() => _biomes.GetChild(Biomes.Nb).GetChild<Label>(2).Text.Replace(" %", "").ToFloat();
+    float Part() => _biomes.GetChild(Rangs.Length - 1).GetChild<Label>(2).Text.Replace(" %", "").ToFloat();
 }

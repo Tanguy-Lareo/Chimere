@@ -12,7 +12,7 @@ import struct
 import sys
 
 TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos", "cornes"]
-ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "loup", "varan", "dragon", "cerf", "ornements"]
+ANIMALS = ["poney", "crocodile", "dromadaire", "chimpanze", "loup", "varan", "dragon", "cerf", "bouquetin", "ornements"]
 DEFINITIFS = {"loup", "varan", "dragon", "cerf", "bouquetin", "bison"}     # modèles d'après les artworks 09 à 11 : fourrure en relief, budgets plus larges
 BUDGET = {"corps": 500, "tete": 800, "cou": 700, "avant": 700, "arriere": 700, "queue": 600, "bouche": 450, "dos": 650}
 BUDGET_DEFINITIF = {"corps": 3000, "cou": 2800, "tete": 3400, "bouche": 800, "yeux": 400, "oreilles": 400, "avant": 1800, "arriere": 2000,

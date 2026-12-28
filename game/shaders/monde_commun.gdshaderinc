@@ -39,6 +39,9 @@ global uniform vec3 nuage_sombre;
 global uniform vec3 astre;
 global uniform vec3 brume_air;
 global uniform float couvert;
+// Biomes spéciaux : étoiles et aurore (0 à 1) ; éclair en cours (direction, force).
+global uniform float aurore;
+global uniform vec4 eclair;
 
 // Planète : chemin parcouru dans le plan (m), rayon (0 = monde plat), lunes (direction, cosinus du rayon apparent).
 global uniform vec2 defile;
@@ -83,6 +86,20 @@ vec3 lune(vec3 col, vec3 d, vec4 l) {
 	return mix(col, mix(nuage_clair, vec3(0.92), 0.4) * mers, jour * bord * 0.62);
 }
 
+// Étoiles et voiles d'aurore : fixes, pour que le reflet du ciel ne soit pas recalculé sans fin.
+vec3 voiles(vec3 d, float y) {
+	vec3 g = floor(d * 150.0);
+	vec3 f = fract(d * 150.0) - 0.5;
+	float h = hash31(g);
+	vec3 r = vec3(1.0) * smoothstep(0.985, 1.0, h) * smoothstep(0.34, 0.05, length(f)) * (0.35 + 0.9 * fract(h * 917.0));
+	vec2 q = d.xz / (y + 0.30);
+	float onde = fbm2(q * 0.55 + 4.0, 3);
+	float l = abs(fbm2(vec2(q.x * 0.8 + q.y * 0.5, q.y * 0.35 - q.x * 0.2) + onde * 1.6, 3) - 0.5);
+	float rideau = smoothstep(0.13, 0.0, l) * (0.55 + 0.45 * bruit2(vec2(atan(d.x, d.z) * 26.0, y * 2.0)));
+	rideau *= smoothstep(0.05, 0.22, y) * smoothstep(0.95, 0.45, y);
+	return r + rideau * mix(vec3(0.05, 0.62, 0.52), vec3(0.36, 0.12, 0.72), smoothstep(0.18, 0.55, y + 0.35 * (onde - 0.5))) * 0.62;
+}
+
 // Ciel peint : dégradé, nuages à bords francs quand il est dégagé, plafond lourd et trouée pâle quand il est couvert.
 vec3 ciel(vec3 d, int octaves) {
 	float y = max(d.y, 0.0);
@@ -98,6 +115,7 @@ vec3 ciel(vec3 d, int octaves) {
 
 	vec3 col = mix(ciel_bas, ciel_haut, smoothstep(0.0, 0.62, pow(y, 0.72)));
 	col = lune(lune(col, d, lune_b), d, lune_a);
+	if (aurore > 0.002) col += voiles(d, y) * aurore;
 	float seuil = mix(0.66, 0.40, couvert);
 	float franc = smoothstep(seuil, seuil + 0.055, n);
 	float mou = clamp(smoothstep(0.36, 0.66, n) * 0.92 + (detail - 0.5) * 0.42, 0.0, 1.0);
@@ -121,5 +139,7 @@ vec3 ciel(vec3 d, int octaves) {
 	// Voile de brume sur l'horizon, un peu plus clair vers la lumière.
 	vec3 voile = brume_air * (1.0 + mix(0.35, 0.9, lourd) * exp(-(1.0 - c) * 3.0));
 	col = mix(voile, col, smoothstep(0.0, mix(0.11, 0.20, lourd), y));
+	// L'éclair allume les nuages de l'intérieur.
+	if (eclair.w > 0.002) col += vec3(0.50, 0.60, 0.95) * eclair.w * (0.06 + 1.7 * pow(max(dot(d, eclair.xyz), 0.0), 9.0)) * (0.35 + 1.5 * smoothstep(0.35, 0.75, n * 0.6 + detail * 0.4));
 	return col;
 }

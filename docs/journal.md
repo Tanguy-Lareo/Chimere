@@ -244,3 +244,48 @@ Demande : des modèles au plus près des artworks 09 à 11, esthétique naturali
 
 ![](captures/22-loup-artwork-jeu.jpg)
 ![](captures/23-loup-attaque-builder.jpg)
+
+## 15. La planète, la vie sauvage, la lignée
+
+Demande : un générateur de mondes complet, de premières parties, des interactions entre animaux.
+
+- **Générateur** : mini planète ronde, régions nommées, lieux à découvrir, recette automatique (graines 1 à 4 : 0 défaut).
+- **Vie sauvage** : des centaines de nids par planète, des espèces mélangées selon le pays. Les bêtes broutent, chassent, fuient, se
+  défendent, mangent les carcasses, et deviennent des alliées si on les appelle avec patience.
+- **Lignée** : l'ADN se gagne en vivant (repas, victoires, alliances, lieux, régions). La créature « vaut » la somme de ses
+  pièces ; en retirer une rend tout. Les pièces rares s'apprennent d'abord. On évolue au nid. Six âges.
+- **Corrigé** : l'assemblage d'une bête figeait le jeu environ 200 ms à chaque naissance. La peau est maintenant partagée
+  par espèce, et les espèces voisines sont préparées pendant le chargement. Il reste un accroc d'environ 70 ms (mesuré sur
+  cette machine) à la rencontre d'une espèce lointaine : l'union des volumes ne peut se faire que sur le fil du jeu.
+- **Reste** : coût et fluidité à mesurer sur un vrai GPU.
+
+![](captures/20-lieux-mysteres.jpg)
+
+## 16. Le mode cellule et l'écran titre
+
+Demande : conceptualiser le mode cellule d'après l'artwork 17.
+
+- **Cellule** : cinq paliers, six espèces, dix organites, mort et mutation, choix du milieu. 12 parties complètes au pilote
+  automatique, de 6,8 à 10,2 minutes. Personne n'y a encore joué à la main.
+- **Héritage** : la cellule lègue jusqu'à 60 points d'ADN, un trait qui agit dans la phase créature (Véloce, Agile, Cuirassée…) et
+  un premier animal selon son régime. L'eau et l'air se choisissent mais mènent encore à la terre ferme.
+- **Écran titre** : la dernière créature de la lignée devant sa planète ; reprendre, nouvelle lignée, terre ferme, atelier libre.
+- **Reste** : difficulté sans doute trop douce, trait « Hérissée » trop fréquent, pas de son.
+
+![](captures/24-cellule-artwork-comparaison.jpg)
+![](captures/25-cellule-jeu.jpg)
+![](captures/26-ecran-titre.jpg)
+
+## 17. Biomes spéciaux
+
+Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus loin que Spore.
+
+- **Terres de feu** : volcan à cratère, coulées et lacs de lave, colonne de cendres visible de loin, arbres calcinés.
+- **Champs de soufre** : sources brûlantes colorées, geysers qui grondent et tracent un cercle avant de jaillir.
+- **Forêt de cristal** : gerbes et arbres translucides qui s'éveillent à l'approche, dalles réfléchissantes, aurore.
+- **Terres foudroyées** : orage permanent, arbres fendus, fulgurites ; la foudre annonce son point de chute.
+- Au moins une région de chaque par planète, jamais au départ, plus fréquentes sur un monde étrange (`Speciaux.cs`).
+- Dangers dans `Dangers.cs` : ils ouvrent des plaies qui se referment seules. L'île de test n'en a pas.
+- **Reste** : fluidité non mesurée sur une vraie carte graphique ; aucun son.
+
+![](captures/27-biomes-speciaux.jpg)

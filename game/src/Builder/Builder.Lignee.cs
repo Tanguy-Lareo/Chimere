@@ -67,7 +67,8 @@ public partial class Builder
     {
         if (L == null) return false;
         if (string.IsNullOrWhiteSpace(Blueprint.Name)) Blueprint.Name = "Chimère";
-        if (!L.Evolue(Blueprint)) { Toast(Blueprint.IsPlayable ? "Cette créature dépasse ce que ta lignée peut donner." : "Créature incomplète.", true); return false; }
+        bool nait = Naissance; if (!L.Evolue(Blueprint)) { Toast(Blueprint.IsPlayable ? "Cette créature dépasse ce que ta lignée peut donner." : "Créature incomplète.", true); return false; }
+        if (nait) Session.Heritage = null;   // légué une fois pour toutes
         return Part();
     }
 

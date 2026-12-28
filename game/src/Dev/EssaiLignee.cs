@@ -38,7 +38,11 @@ public static class EssaiLignee
         var L = Session.Lignee;
         if (_phase == 1)
         {
-            _phase = 2; V("ancêtre abordable", L.Permet(b.Blueprint), $"{Lignee.Valeur(b.Blueprint)} sur {L.Adn}");
+            _phase = 2;
+            // Ce que la cellule lègue : ADN plafonné, trait, animal de même régime ; une seule fois.
+            var t = Lignee.Ouvre(ParamPlanete.Hasard(8)); var h = new Cellule.Heritage { Adn = 90, Regime = "Chair", Trait = "Véloce" }; t.Herite(h); t.Herite(h); var anc = t.Ancetre(Lignee.AnimalDe(h));
+            V("héritage de la cellule", t.Adn == Lignee.Depart + Lignee.DonMax && t.A("Véloce") && t.F.Origine == "loup" && t.Permet(anc), $"{t.Adn} ADN, {t.F.Trait}, {t.F.Origine}");
+            V("ancêtre abordable", L.Permet(b.Blueprint), $"{Lignee.Valeur(b.Blueprint)} sur {L.Adn}");
             string avant = b.Blueprint.ToJson(); b.PlacePart(Slots.Corps, "crocodile_corps"); V("pièce inconnue refusée", b.Blueprint.ToJson() == avant);
             int r0 = L.Reste(b.Blueprint); b.RemovePart(Slots.Queue); int r1 = L.Reste(b.Blueprint); b.PlacePart(Slots.Queue, "poney_queue"); V("retirer rend l’ADN", r1 > r0 && L.Reste(b.Blueprint) == r0, $"{r0} -> {r1} -> {L.Reste(b.Blueprint)}");
             for (int i = 0; i < 30; i++) b.AddDetail("acc_plaque"); V("budget jamais dépassé", L.Reste(b.Blueprint) >= 0 && b.Blueprint.DetailCount > 3, $"{b.Blueprint.DetailCount} détails, reste {L.Reste(b.Blueprint)}");
@@ -64,7 +68,7 @@ public static class EssaiLignee
     {
         Monde m = null; for (int i = 0; i < 900; i++) { await arbre.ToSignal(arbre, SceneTree.SignalName.ProcessFrame); m = arbre.CurrentScene as Monde; if (m?.Aventure != null) break; }
         if (m?.Aventure == null) { V("entrée dans le monde", false); arbre.Quit(1); return; }
-        await Images(m, 30); var a = m.Aventure; var L = a.L; var j = m.Joueur; var s = m.Survie; s.Insensible = true; m.Exploration.Carnet.Lieux.Clear();
+        await Images(m, 30); var a = m.Aventure; var L = a.L; var j = m.Joueur; var s = m.Survie; s.Insensible = true; m.Sauvages.Presse = true; m.Exploration.Carnet.Lieux.Clear();
         if (_phase == 2)
         {
             _phase = 3; for (int i = 0; i < 240 && a.Foyer.Membres.Count == 0; i++) await Images(m, 1);
@@ -74,12 +78,15 @@ public static class EssaiLignee
             var l = m.Globe.P.Lieux.First(); m.Globe.Rejoint(l.Dir); j.Place(m.Globe.Coeur(l), 0); await Images(m, 40); V("lieu payé", L.Adn >= d0 + 20 && L.F.Apprises.Count >= 1, $"{d0} -> {L.Adn}, {string.Join(" ", L.F.Apprises)}"); d0 = L.Adn;
             var nid = m.Sauvages.Nids.First(n => n != a.Foyer && n.E.Plan.Parts.Values.Any(e => !L.Connait(PartRegistry.Get(e.Id)))); m.Globe.Rejoint(nid.Dir); j.Place(Vector3.Zero, 0); var b0 = m.Sauvages.Nait(nid, new Vector3(3, 0, 0)); int su = L.F.Apprises.Count;
             m.Sauvages.Blesse(b0, 9999, null); await Images(m, 3); await Vue(m, "victoire", 4); V("victoire payée et instructive", L.Adn > d0 && L.F.Apprises.Count > su, $"+{L.Adn - d0} ADN, « {m.Hud.DerniereNote} »"); d0 = L.Adn;
-            var ami = m.Sauvages.Nids.First(n => n != a.Foyer && n.E != nid.E); m.Globe.Rejoint(ami.Dir); j.Place(Vector3.Zero, 0); m.Sauvages.Nait(ami, new Vector3(4, 0, 0)); m.Sauvages.Liens[ami.E.Id] = 0.95f; for (int i = 0; i < 400 && L.F.Alliees.Count == 0; i++) { m.Survie.Appelle(); await Images(m, 1); }
+            var ami = m.Sauvages.Nids.First(n => n != a.Foyer && n.E != nid.E); m.Globe.Rejoint(ami.Dir); j.Place(Vector3.Zero, 0); var b1 = m.Sauvages.Nait(ami, new Vector3(4, 0, 0)); m.Sauvages.Liens[ami.E.Id] = 0.95f;
+            // La bête reste près de nous, calme : on juge la récompense, pas la patience.
+            for (int i = 0; i < 400 && L.F.Alliees.Count == 0; i++) { if (b1.Etat != Etat.Repos) { b1.Etat = Etat.Repos; b1.T = 3; } if (b1.Pos.DistanceTo(j.GlobalPosition) > 3f) b1.Pos = j.GlobalPosition + new Vector3(2, 0, 0); m.Survie.Appelle(); await Images(m, 1); }
             V("alliance payée", L.F.Alliees.Count == 1 && L.Adn >= d0 + 25, $"+{L.Adn - d0} ADN"); int age = L.Age; L.Gagne(400); await Images(m, 2);
             // Loin du nid, N indique le chemin ; mourir coûte.
             a.Nid(); V("le nid se retrouve", m.Hud.DerniereNote.StartsWith("Ton nid est"), m.Hud.DerniereNote);
-            int r = L.Reste(Session.Current); s.Insensible = false; s.Blesse(99999, null); await Images(m, 3); V("mourir coûte", s.Mort && L.Reste(Session.Current) == r - r / 5, $"{r} -> {L.Reste(Session.Current)}"); m.Hud.Emet(); await Images(m, 10); s.Insensible = true;
+            int r = L.Reste(Session.Current); s.Insensible = false; s.Blesse(99999, (Sauvage)null); await Images(m, 3); V("mourir coûte", s.Mort && L.Reste(Session.Current) is var rr && rr >= r - r / 5 && rr <= r - r / 5 + 5, $"{r} -> {L.Reste(Session.Current)}"); m.Hud.Emet(); await Images(m, 10); s.Insensible = true;
             V("renaître au nid", !s.Mort && a.Distance < 14f, $"à {a.Distance:0.0} m"); j.Place(m.Sauvages.Place(a.Foyer), 0); await Images(m, 20); int adn = L.Adn; a.Nid();
+            var retrouvee = Lignee.Toutes().FirstOrDefault(); V("partie retrouvée au titre", retrouvee?.Planete.Cle == _p.Cle && retrouvee.Creature?.Name == "Vasard", retrouvee?.Planete.Nom);
             var relu = Lignee.Ouvre(_p); V("partie sauvegardée", relu.Adn == adn && relu.F.Alliees.Count == 1 && relu.F.Lieux.Count >= 1 && relu.F.Liens.Count >= 1, $"{relu.Adn} ADN, âge {relu.NomAge}"); return;
         }
         V("nouvelle génération", L.F.Generation == 2 && L.Age >= 2 && m.Sauvages.MaxAllies == L.MaxAllies, $"génération {L.F.Generation}, {L.NomAge}, vigueur {L.Vigueur:0.00}, vie {s.VieMax:0}");

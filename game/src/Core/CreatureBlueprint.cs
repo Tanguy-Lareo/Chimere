@@ -263,4 +263,6 @@ public static class Session
     public static CreatureBlueprint Current;
     /// <summary>Partie en cours ; nulle : exploration libre et atelier sans limite.</summary>
     public static Lignee Lignee;
+    /// <summary>Ce que la cellule vient de léguer, en attendant que sa lignée choisisse un monde.</summary>
+    public static Cellule.Heritage Heritage;
 }

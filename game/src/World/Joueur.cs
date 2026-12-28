@@ -55,6 +55,9 @@ public partial class Joueur : CharacterBody3D
     public float Cap => _cap;
     public Vector3 Avant => new(Mathf.Sin(_cap), 0, Mathf.Cos(_cap));
 
+    /// <summary>Trait légué par la cellule : il ne joue que pendant une partie.</summary>
+    bool Trait(string nom) => _ile is Globe && Session.Lignee?.A(nom) == true;
+
     public void Prepare(CreatureBlueprint bp, Terrain ile)
     {
         Name = "Joueur";
@@ -64,7 +67,7 @@ public partial class Joueur : CharacterBody3D
         if (Bete != null)
         {
             HauteurCorps = Mathf.Max(Bete.StandHeight, 0.2f); Longueur = Mathf.Max(Bete.BodyLength, 0.6f); Largeur = Mathf.Max(Bete.BodyWidth, 0.25f);
-            Course = Bete.RunSpeed; Marche = Bete.WalkSpeed; VitNage = Bete.SwimSpeed; Saut = Bete.JumpHeight; Portee = Bete.Reach; Sommet = Bete.TopHeight;
+            float vif = Trait("Véloce") ? 1.1f : 1f; Course = Bete.RunSpeed * vif; Marche = Bete.WalkSpeed * vif; VitNage = Bete.SwimSpeed; Saut = Bete.JumpHeight; Portee = Bete.Reach; Sommet = Bete.TopHeight;
             _grimpe = Bete.Stats.Has("grimpe");
             Bete.Walker.GroundProbe = p => SolSous(p);
             _visuel = Bete;
@@ -151,7 +154,7 @@ public partial class Joueur : CharacterBody3D
         {
             float but = tourne ? Mathf.Atan2(cote.X, cote.Z) : Mathf.Atan2(voulu.X, voulu.Z);
             float ecart = Mathf.AngleDifference(_cap, but);
-            float max = _tourMax * (Nage ? 0.65f : 1f) * (1.25f - 0.45f * Mathf.Clamp(_vitesse / Mathf.Max(Course, 1f), 0, 1));
+            float max = _tourMax * (Trait("Agile") ? 1.3f : 1f) * (Nage ? 0.65f : 1f) * (1.25f - 0.45f * Mathf.Clamp(_vitesse / Mathf.Max(Course, 1f), 0, 1));
             _cap = Mathf.Wrap(_cap + Mathf.Clamp(ecart * 9f * dt, -max * dt, max * dt), -Mathf.Pi, Mathf.Pi);
             aligne = Mathf.Max(0.12f, Mathf.Cos(Mathf.AngleDifference(_cap, but)));
         }

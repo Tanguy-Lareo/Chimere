@@ -1,6 +1,6 @@
 # Sculpter un animal définitif
 
-But : un modèle qui soutient la comparaison avec son artwork (images 09 à 11), dans le jeu, assemblé.
+But : un modèle qui soutient la comparaison avec son artwork (images 09 à 11 et 18), dans le jeu, assemblé.
 Esthétique naturaliste, pas l'absurde de Spore. Exemple complet : `tools/blender/loup.py`.
 
 ## 1. La boucle de jugement (obligatoire)
