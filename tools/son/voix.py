@@ -617,8 +617,8 @@ FAMILLES = dict(
     crocodile=(crocodile, 48, {}), varan=(varan, 24, {}), dragon=(dragon, 74, {}), aigle=(aigle, 10, {}), corbeau=(corbeau, 13, {}), vautour=(vautour, 16, {}),
     effraie=(effraie, 10, {}), roussette=(roussette, 7, {}), orque=(orque, 20, {}), abysse=(abysse, 70, {}), phoque=(phoque, 30, {}), coureur=(coureur, 30, {}), poulpe=(poulpe, 30, {}),
 )
-GRAVES = {"lion", "ours", "bison", "rhinoceros", "gorille", "crocodile", "abysse", "dragon", "dromadaire", "phoque", "sanglier"}      # rien d'utile au-dessus de 11 kHz
-LARGE_BANDE = {"aigle", "effraie", "roussette", "orque", "corbeau", "vautour", "varan", "coureur"}
+GRAVES = {"lion", "ours", "bison", "rhinoceros", "gorille", "crocodile", "abysse", "dragon", "dromadaire", "phoque", "sanglier", "loup", "cerf", "chimpanze", "bouquetin", "corbeau"}      # rien d'utile au-dessus de 11 kHz
+LARGE_BANDE = {"aigle", "effraie", "roussette", "orque", "vautour", "varan", "coureur"}
 
 
 def cri(famille, genre, i):

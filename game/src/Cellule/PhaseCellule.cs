@@ -49,7 +49,7 @@ public partial class PhaseCellule : Node3D
         });
         Cam = new Camera3D { Fov = 40, Near = 0.3f, Far = 220 }; AddChild(Cam); Cam.MakeCurrent();
         Eau = new Eau { Name = "Eau" }; AddChild(Eau); Eau.Pose(0);
-        Eco = new Ecosysteme(graine, this); Ui = new InterfaceCellule { Name = "Interface" }; AddChild(Ui); Ui.Prepare(this);
+        Eco = new Ecosysteme(graine, this); Ui = new InterfaceCellule { Name = "Interface" }; AddChild(Ui); Ui.Prepare(this); AddChild(new Son.SonsCellule(this));
         Eco.Dit += (t, p, c) => Ui.Mot(t, p, c); Eco.Secoue += f => _secousse = Mathf.Max(_secousse, f);
         Eco.PalierAtteint += p => { Eau.Passe(p, Eco.Joueur.Pos); Ui.Annonce(Paliers.Tous[p].Nom, Paliers.Tous[p].Sous); };
         Eco.JoueurMort += cause => { _gel = 1.1f; _cause = cause; };
