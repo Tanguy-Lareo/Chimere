@@ -57,6 +57,8 @@ public class Tentacule
     public Node3D[] Os;
     /// <summary>D'une articulation à la suivante, au repos (unités du modèle), et rayon du bras à chacune.</summary>
     public Vector3[] Pas; public float[] Rayon;
+    /// <summary>De combien le bras a été allongé pour ce corps (1 : tel quel).</summary>
+    public float Allonge = 1f;
     public int N => Pas.Length;
     public float Longueur => Pas.Sum(p => p.Length()) * Membre.Scale;
 }
@@ -89,6 +91,8 @@ public partial class Creature : Node3D
     public readonly List<LegRig> Fins = new();
     public readonly List<AnchorInfo> Anchors = new();
     public readonly List<Node3D> TailSegments = new();
+    /// <summary>Longue queue d'un seul maillage, porté par une file de nœuds vides (murène, serpent) : voir ProceduralWalker.Ondule.</summary>
+    public bool QueueSouple => TailSegments.Count > 5 && TailSegments[1] is not MeshInstance3D;
     /// <summary>Ailes d'une pièce de dos (nœuds « Aile_L » et « Aile_R »), et leurs poses.</summary>
     public readonly List<Aile> Wings = new();
     public Node3D Jaw, Neck, Head;

@@ -37,8 +37,8 @@ public partial class ProceduralWalker
     Node3D _manteau; Vector3 _manteauTaille;
     bool _becDessous;     // bouche sous le corps : c'est le corps qui se pose sur la nourriture, pas la tête qui plonge
 
-    /// <summary>Ce que les bras ajoutent à la portée d'une attaque (m).</summary>
-    float AllongeBras => _brins.Count == 0 ? 0f : 0.55f * _brins.Where(b => b.T.Membre.Front).Select(b => b.L).DefaultIfEmpty(0f).Max();
+    /// <summary>Ce que les bras ajoutent à la portée d'une attaque (m) : allongés pour une épaule haute, ils ne portent pas plus loin que chez le poulpe.</summary>
+    float AllongeBras => _brins.Count == 0 ? 0f : 0.55f * _brins.Where(b => b.T.Membre.Front).Select(b => b.L / b.T.Allonge).DefaultIfEmpty(0f).Max();
 
     void PrepareTentacules()
     {

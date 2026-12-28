@@ -414,3 +414,11 @@ Demande : des biomes spéciaux, « avec des volcans, du feu », et aller plus lo
 - **Banc** : `--suite --part=2/3` coupe la suite en morceaux à lancer côte à côte.
 
 ![](captures/72-six-pattes-melange.jpg)
+
+## 28. Murène
+
+- **Modèle** d'après la planche 14. Elle rampe : la queue repasse où la tête est passée ; au repos elle se love, à l'attaque elle se détend d'un coup.
+- **Queue souple** : elle se greffe partout, prend la section de la croupe et traîne au sol. Prête pour un futur serpent.
+- **Extrêmes** : tête de 0,4 à 3, queue de 0,4 à 2,5 regardées en images. Le crocodile à tête ×3 penche un peu mais marche.
+
+![](captures/63-murene.jpg)

@@ -19,12 +19,13 @@ warnings.simplefilter("ignore")
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = {9: "09-definitif-aigle-gorille-varan-bouquetin.png", 10: "10-definitif-cerf-ours-rhinoceros-sanglier.png",
-       11: "11-definitif-dragon-lion-loup-bison.png", 12: "12-definitif-volants.png", 13: "13-definitif-marins.png", 15: "15-aliens.png", 18: "18-bestiaire-premiers-animaux.png"}
+       11: "11-definitif-dragon-lion-loup-bison.png", 12: "12-definitif-volants.png", 13: "13-definitif-marins.png", 14: "14-marins-2.png", 15: "15-aliens.png", 18: "18-bestiaire-premiers-animaux.png"}
 HG, HD, BG, BD = (3, 3, 833, 467), (839, 3, 1669, 467), (3, 473, 833, 938), (839, 473, 1669, 938)
 
 # corps, tete : cadres dans l'artwork (px). pose : avance des pieds avG, avD, arG, arD (m), à lire sur l'image.
 # flotte : marin en pleine eau, vues de contrôle élargies d'autant. nageoires : rotation (degrés) des pièces « avant ».
 # vol : en plein vol, (phase, tangage, roulis) : battement figé à cette phase (radians ; 1,6 = ailes hautes, 2,6 = début de l'abattée). Seulement pour « trois » et « tete ».
+# gueule : mâchoire ouverte (degrés).
 # regard : tête tournée (degrés, + = vers la gauche de l'animal).
 # trois, tete_cam : azimut (0 = de face, -90 = côté droit), élévation, y avant et z haut du point visé, hauteur cadrée (m).
 # Sans caméra réglée, la vue est cadrée d'après la hauteur de la créature : à régler avant de juger la silhouette.
@@ -70,6 +71,7 @@ ANIMAUX = {
     "hippocampe": dict(art=13, corps=(1270, 473, 1600, 937), tete=(1420, 480, 1590, 680), trois=(-68, 2, 0.083, 0.212, 1.299), tete_cam=(-68, 2, 0.253, 0.560, 0.560), flotte=1.3),
     "raie": dict(art=13, corps=(3, 473, 555, 937), tete=(330, 630, 540, 810), trois=(-50, 0, -0.155, 0.222, 1.198), tete_cam=(-50, 0, 0.385, 0.140, 0.465),
                  flotte=1.6, nageoires=(0, 0, 11.5)),
+    "murene": dict(art=14, corps=(3, 473, 555, 937), tete=(15, 700, 310, 870), trois=(62, 25, 0.22, 0.29, 1.00), tete_cam=(60, 22, 0.50, 0.235, 0.38), flotte=3.8, gueule=24),
     "toucan": dict(art=12, corps=(560, 473, 1112, 938), tete=(767, 480, 1087, 680), trois=(-62, 3, 0.034, 0.269, 0.80), tete_cam=(-62, 3, 0.206, 0.486, 0.345), plie=1),
 }
 VUES = ["trois", "tete", "profil", "face", "dos"]
@@ -92,6 +94,8 @@ def rendre(nom, a, dos, blender):
         cmd.append("--vol=%s" % ",".join(str(x) for x in a["vol"]))
     if a.get("plie"):
         cmd.append("--plie")
+    if a.get("gueule"):
+        cmd.append("--gueule=%s" % a["gueule"])
     if a.get("regard"):
         cmd.append("--regard=%s" % a["regard"])
     if a.get("nageoires"):

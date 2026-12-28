@@ -132,7 +132,7 @@ public partial class ProceduralWalker : Node
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
         SetupLife();
-        PrepareTentacules();
+        PrepareTentacules(); PrepareFile();
     }
 
     /// <summary>
@@ -207,7 +207,8 @@ public partial class ProceduralWalker : Node
         // Le ventre ne doit pas traverser le sol.
         if (c.Parts.TryGetValue(Slots.Corps, out var body))
         {
-            float low = 0f;
+            bool rampe = c.Legs.Count == 0 && c.QueueSouple;   // un petit corps redescend aussi jusqu'au sol
+            float low = rampe ? float.MaxValue : 0f;
             _belly.Clear();
             var under = new Dictionary<int, Vector3>();
             var rot = new Transform3D(new Basis(Vector3.Right, pitch), Vector3.Zero);
@@ -224,7 +225,14 @@ public partial class ProceduralWalker : Node
                         if (!under.TryGetValue(bin, out var q) || p.Y < q.Y) under[bin] = p;
                     }
             }
-            height = Mathf.Max(height, (_demesure ? 0.09f : 0.02f) - low);
+            // Sans pattes, la tête repose au sol comme le tronc : plus grosse que lui, c'est elle qui le soulève.
+            if (rampe)
+            {
+                foreach (var cle in new[] { Slots.Cou, Slots.Tete, Slots.Bouche })
+                    if (c.Parts.TryGetValue(cle, out var piece)) foreach (var m in SeamFuser.OwnMeshes(piece)) { var t = rot * PartValidator.RelativeTransform(m, c.BodyPivot); low = Mathf.Min(low, Surface.Flesh(m.Mesh).Select(v => (t * v).Y).DefaultIfEmpty(0).Min()); }
+                height = 0.013f - low;
+            }
+            else height = Mathf.Max(height, (_demesure ? 0.09f : 0.02f) - low);
             // Corps bas sur pattes : on surveillera ces points sous le ventre pendant la marche.
             if (height + low < 0.45f) foreach (var p in under.Values) _belly.Add(rot.Inverse() * p);
         }
@@ -240,6 +248,7 @@ public partial class ProceduralWalker : Node
     void LiftTail()
     {
         if (!_c.Parts.TryGetValue(Slots.Queue, out var tail)) return;
+        if (_c.QueueSouple) { _queueSol = _c.TailBase; CreatureAssembler.ApplyRotation(tail, _c.TailBase); return; }   // elle se pose seule (Ondule)
         // Tronc incliné : la queue pend et rattrape l'essentiel de la pente au lieu de pointer dans l'axe.
         CreatureAssembler.ApplyRotation(tail, new Quaternion(Vector3.Right, -PosturePitch * 0.8f) * _c.TailBase);
         for (int pass = 0; pass < 3; pass++)
@@ -277,7 +286,7 @@ public partial class ProceduralWalker : Node
         _dt = 0;
         foreach (var f in _feet) SolveLeg(f.Leg, f.HomeLocal);
         SolveArms(0f, 0f);
-        PoseTentacules();
+        PoseTentacules(); PoseFileRepos();
         _c.Living.Commit();
     }
 
@@ -287,6 +296,7 @@ public partial class ProceduralWalker : Node
         foreach (var f in _feet) { f.Pos = t * f.Pos; f.From = t * f.From; f.To = t * f.To; f.LastHome = t * f.LastHome; f.HomeVel = t.Basis * f.HomeVel; }
         _lastPos = t * _lastPos; _lastOy = _lastPos.Y; Velocity = t.Basis * Velocity;
         _reachAt = t * _reachAt;
+        _capVu += Mathf.Atan2(t.Basis.Z.X, t.Basis.Z.Z); if (_file.Length > 0) System.Array.Fill(_fileSol, float.NaN);
         if (_strikeAt is { } s) _strikeAt = t * s;
         foreach (var b in _brins) { b.Appui = t * b.Appui; b.De = t * b.De; b.A = t * b.A; b.Avant = t * b.Avant; b.Allure = t.Basis * b.Allure; for (int i = 0; i < b.D.Length; i++) { b.D[i] = t.Basis * b.D[i]; b.V[i] = t.Basis * b.V[i]; } }
     }
@@ -529,6 +539,7 @@ public partial class ProceduralWalker : Node
             _bob = Mathf.Lerp(_bob, lift / _feet.Count * 0.09f * _c.LegLength * (0.4f + _gaitEnergy), 1f - Mathf.Exp(-18f * dt));
             targetY += _bob - 0.012f * _gaitEnergy;
         }
+        else if (_serpent && !Swimming && !Airborne) TroncAuSol(xf, ref targetY, ref pitch);
         else if (Flying)
         {
             // Le tronc monte quand les ailes descendent.
