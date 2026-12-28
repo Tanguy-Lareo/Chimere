@@ -313,12 +313,13 @@ La mer entoure l'île : eau salée (non buvable), nager au large épuise.
 - Faim : baisse en continu, plus vite en courant. Soif : idem, × 2 dans le désert (× 1 avec `sobre`). Endurance : baisse au sprint, à la nage, à la grimpe ; remonte au repos, plus lentement si faim ou soif < 25 %.
 - Manger (`E`) : uniquement ce que la bouche permet. Herbe et plantes : immobiles. Proies : fuient à l'approche, il faut les rattraper. Poissons : dans l'eau profonde du marais. Fruits : à hauteur ; atteignables si portée suffisante, ou en grimpant un rocher voisin.
 - Attaquer (clic gauche ou `F`) : morsure, coup de cornes ou griffes selon les pièces. La proie abattue reste au sol et se mange avec `E`. Coûte un peu d'endurance.
+- Menacer (`X`) : chaque pièce a son geste (collerette ouverte, tuiles et crins hérissés, ailes déployées, crocs, sabot qui martèle, tentacules dressés ; à défaut, tête basse et grondement). Les craintives fuient, les fières et les territoriales reculent ou ripostent, un prédateur en chasse hésite et peut renoncer. Le rapport de force compte le poids, la vie restante, la taille de la tête et des pièces effrayantes, telles que le joueur les a gonflées. Coûte 14 d'endurance, repos de 4,5 s ; répétée, elle impressionne de moins en moins. Menacer une alliée abîme le lien.
 - Boire (`E`) : au bord de l'eau douce.
 - Une jauge à zéro (faim ou soif), ou l'endurance à zéro en eau profonde : écran de mort sobre qui nomme la cause, puis réapparition au départ ou retour au builder.
 
 ### 7.3 Commandes
 
-Déplacement ZQSD / WASD (touches physiques), souris = caméra, `Maj` = sprint, `Espace` = saut, `E` = manger / boire, clic gauche ou `F` = attaquer, `Échap` = pause (reprendre, retour au builder, quitter).
+Déplacement ZQSD / WASD (touches physiques), souris = caméra, `Maj` = sprint, `Espace` = saut, `E` = manger / boire, clic gauche ou `F` = attaquer, `X` = menacer, `Échap` = pause (reprendre, retour au builder, quitter).
 
 ### 7.4 HUD
 

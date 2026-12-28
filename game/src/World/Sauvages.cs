@@ -7,7 +7,7 @@ using Chimere.Creatures;
 
 namespace Chimere.World;
 
-public enum Etat { Repos, Erre, Mange, Rentre, Fuit, Menace, Traque, Attaque, Suit, Mort, Plane }
+public enum Etat { Repos, Erre, Mange, Rentre, Fuit, Menace, Traque, Attaque, Suit, Mort, Plane, Recule }
 
 /// <summary>Un nid : une espèce y vit, y revient et le défend. Posé sur la planète, toujours au même endroit.</summary>
 public class Nid
@@ -290,6 +290,7 @@ public partial class Sauvages : Node3D
     void Reflechit(Sauvage s)
     {
         var pj = _j.GlobalPosition; float dj = Plat(s.Pos, pj); bool joueur = _m.Survie?.Mort != true && !s.Allie && !HorsPortee(s); var e = s.E;
+        if (Intimidee(s, dj, joueur)) return;
         // Déjà engagée : on suit ou on lâche.
         if (s.Etat is Etat.Traque or Etat.Attaque)
         {
@@ -315,7 +316,7 @@ public partial class Sauvages : Node3D
         if (s.Etat == Etat.Fuit) { if (s.T <= 0) Oublie(s); return; }
         if (s.Allie) { Accompagne(s, dj); return; }
         // Une bête fière ou territoriale ne laisse pas approcher ses petits.
-        if (joueur && Lien(e) < 0.45f && e.Humeur is Humeur.Territoriale or Humeur.Fiere && dj < (e.Humeur == Humeur.Territoriale ? 7.5f : 4f) * (1f - Mathf.Clamp(Lien(e), 0, 1)) && s.Vie > e.Vie * 0.35f)
+        if (joueur && s.Craint <= 0 && Lien(e) < 0.45f && e.Humeur is Humeur.Territoriale or Humeur.Fiere && dj < (e.Humeur == Humeur.Territoriale ? 7.5f : 4f) * (1f - Mathf.Clamp(Lien(e), 0, 1)) && s.Vie > e.Vie * 0.35f)
         { s.Joueur = true; Passe(s, Etat.Menace, e.Humeur == Humeur.Territoriale ? 2.4f : 3.4f); return; }
         // La faim : charogne d'abord, puis petite proie, troupeau, ou le joueur.
         if (e.Chasse && s.Faim > 0.4f && s.Souffle > 0.5f)
@@ -326,7 +327,7 @@ public partial class Sauvages : Node3D
             if (e.Regime == Regime.Carnivore)
             {
                 foreach (var o in Betes) if (o.Vivante && o.E != e && o.E.Regime == Regime.Herbivore && o.E.Vie < e.Vie * 1.8f && !TropHaut(s, o) && Plat(o.Pos, s.Pos) * 0.75f is var d && d < mieux) { mieux = d; b = o; a = null; }
-                if (joueur && Lien(e) < 0.45f && dj * (Lien(e) < -0.2f ? 0.7f : 1f) < Mathf.Min(mieux, 26f)) { moi = true; b = null; a = null; }
+                if (joueur && s.Craint <= 0 && Lien(e) < 0.45f && dj * (Lien(e) < -0.2f ? 0.7f : 1f) < Mathf.Min(mieux, 26f)) { moi = true; b = null; a = null; }
             }
             if (moi || b != null || a != null) { s.Joueur = moi; s.Bete = b; s.Proie = a; Passe(s, Etat.Traque, 16f); return; }
         }
@@ -404,8 +405,9 @@ public partial class Sauvages : Node3D
                 voulu = voulu.Normalized() + (Place(s.Nid) - s.Pos).Normalized() * 0.25f + new Vector3(Mathf.Sin(s.Age * 1.3f + s.Rayon * 9), 0, Mathf.Cos(s.Age * 1.1f)) * 0.3f; allure = s.Course * Mathf.Lerp(0.55f, 0.96f, s.Souffle) * Mathf.Lerp(0.55f, 1f, Mathf.Clamp(s.Vie / s.E.Vie * 1.25f, 0, 1));   // blessée, elle boite
                 break;
             case Etat.Menace:
-                regarde = _j.GlobalPosition; if (s.T > 0.5f && s.TCoup <= 0) { w.Chew(0.5f); s.TCoup = 1.1f; }
+                regarde = _j.GlobalPosition; if (s.T > 0.5f && s.TCoup <= 0) { w.Menace(1.4f); s.TCoup = 1.1f; }
                 break;
+            case Etat.Recule: Recule(s, ref voulu, ref allure, ref regarde); break;
             case Etat.Traque or Etat.Attaque:
                 if (Cible(s) is not { } c) { Oublie(s); break; }
                 voulu = c - s.Pos; voulu.Y = 0; float d = voulu.Length(), portee = Portee(s); regarde = c;

@@ -89,7 +89,7 @@ public partial class Hud : CanvasLayer
         _racine.AddChild(_invite);
 
         _aide = Texte(15, 1, new Color(0.94f, 0.93f, 0.88f, 0.95f));
-        _aide.Text = "ZQSD  se déplacer     Maj  sprint     Espace  saut     E  manger, boire     Clic gauche  attaquer     Molette  distance     Échap  pause";
+        _aide.Text = "ZQSD  se déplacer     Maj  sprint     Espace  saut     E  manger, boire     Clic gauche  attaquer     X  menacer     Molette  distance     Échap  pause";
         _aide.HorizontalAlignment = HorizontalAlignment.Center;
         _aide.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
         _aide.OffsetTop = -44; _aide.OffsetBottom = -18;

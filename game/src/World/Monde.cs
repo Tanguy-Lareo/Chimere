@@ -177,6 +177,8 @@ public partial class Monde : Node3D
 
     void Attaque() { if (Survie != null) Survie.Attaque(); else Joueur.Frappe(null); }
 
+    void Menace() { if (Survie != null) Survie.Menace(); else Joueur.Bete?.Walker.Menace(); }
+
     void Pause(bool oui)
     {
         _pause = oui;
@@ -202,6 +204,7 @@ public partial class Monde : Node3D
             else if (k.PhysicalKeycode == Key.Space) Joueur.SautDemande = true;
             else if (k.PhysicalKeycode == Key.F && !_pause) Attaque();
             else if (k.PhysicalKeycode == Key.C && !_pause) Survie?.Appelle();
+            else if (k.PhysicalKeycode == Key.X && !_pause) Menace();
             else if (k.PhysicalKeycode == Key.N && !_pause) Aventure?.Nid();
         }
         if (Input.MouseMode != Input.MouseModeEnum.Captured) return;

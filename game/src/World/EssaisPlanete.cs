@@ -251,6 +251,7 @@ public class EssaisPlanete
         if (volet == "mer") { await Large(); return; }
         if (volet == "visiteur") { await Visite(); return; }
         if (volet == "robes") { await Robes(); return; }
+        if (volet == "menace") { await EssaisMenace.Lance(_m, Controle, Images, Chez); return; }
         if (volet != "alliance") loup = await Chasses();
         if (volet != "chasse") await Alliances();
         return;
