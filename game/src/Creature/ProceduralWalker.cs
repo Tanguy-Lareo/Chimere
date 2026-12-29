@@ -390,14 +390,14 @@ public partial class ProceduralWalker : Node
                 f.Under = Ground(p, xf.Origin.Y).Y;
                 if (_six) f.Under = Mathf.Max(f.Under, Ground(p + f.HomeVel * 0.03f, xf.Origin.Y).Y);   // levers plus brefs : le pied voit venir la marche
                 p.Y = Mathf.Max(p.Y, f.Under);   // passe par-dessus une marche ou une bosse
-                if (!_six) p = Contremarche(f, p, dt);
+                if (!_six) p = Contremarche(f, p, dt, xf.Origin.Y);
                 f.Pos = p;
                 if (f.T >= 1f)
                 {
                     f.Stepping = false; f.Pos = f.To; if (!f.Leg.Raide) PiedPose?.Invoke(f.To, f.Leg.Front, Velocity.Length());
                     // Le pied épouse la pente sous lui.
                     var fwd = xf.Basis.Z * 0.09f;
-                    f.Slope = Mathf.Clamp(Mathf.Atan2(Ground(p - fwd, xf.Origin.Y).Y - Ground(p + fwd, xf.Origin.Y).Y, 0.18f), -0.45f, 0.45f);
+                    f.Slope = EpousePente * Mathf.Clamp(Mathf.Atan2(Ground(p - fwd, xf.Origin.Y).Y - Ground(p + fwd, xf.Origin.Y).Y, 0.18f), -0.45f, 0.45f);
                 }
                 continue;
             }
@@ -419,6 +419,12 @@ public partial class ProceduralWalker : Node
             }
         }
     }
+
+    /// <summary>
+    /// Part de la pente que prend le pied posé. À zéro : une valeur invalide annulait ce calcul depuis toujours, et toutes les marches sont
+    /// réglées pied à plat. À 1, les pieds longs décollent en côte (varan : 21 % du temps) ; à rouvrir avec le tronc, pas seul.
+    /// </summary>
+    const float EpousePente = 0f;
 
     static void Lift(FootState f, float duration)
     {

@@ -249,9 +249,10 @@ public partial class ProceduralWalker
     }
 
     /// <summary>Le nez d'une marche se franchit en montant d'abord : le pied grimpe contre elle, sans sauter plus haut que la patte ne sait se plier.</summary>
-    static Vector3 Contremarche(FootState f, Vector3 p, float dt)
+    Vector3 Contremarche(FootState f, Vector3 p, float dt, float haut)
     {
         float max = 15f * dt * f.Leg.Length; if (p.Y - f.Pos.Y <= max || f.Under - f.Pos.Y <= max) return p;
+        if (f.Under - Ground(f.Pos, haut).Y < 0.8f * new Vector2(p.X - f.Pos.X, p.Z - f.Pos.Z).Length()) return p;   // une pente, si raide soit-elle, n'est pas une marche
         f.T = Mathf.Min(f.T, 0.98f);   // il finit de monter avant de se poser
         return new Vector3(f.Pos.X, f.Pos.Y + max, f.Pos.Z);
     }
