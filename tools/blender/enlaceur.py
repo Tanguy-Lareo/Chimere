@@ -19,10 +19,17 @@ from souffleur import en_place
 A = "enlaceur"
 
 NOIR = srgb("#0d0c0b")
-VERT_C, VERT, VERT_S = srgb("#757862"), srgb("#535845"), srgb("#30332a")
-CREME_C, CREME, CREME_S = srgb("#a69a83"), srgb("#7d725e"), srgb("#423b31")
-ROUILLE_C, ROUILLE, ROUILLE_S = srgb("#8c6757"), srgb("#6b493b"), srgb("#3c271f")
-MAIN_C, MAIN, MAIN_S = srgb("#96987e"), srgb("#676b56"), srgb("#383c30")
+
+
+def lum(h, k):
+    """Teinte de l'artwork ramenée au soleil du jeu, k fois plus claire que le premier jet."""
+    return tuple(min(1.0, c * k) for c in srgb(h)[:3])
+
+
+VERT_C, VERT, VERT_S = lum("#757862", 1.55), lum("#535845", 1.55), lum("#30332a", 1.63)
+CREME_C, CREME, CREME_S = lum("#a69a83", 1.50), lum("#7d725e", 1.50), lum("#423b31", 1.58)
+ROUILLE_C, ROUILLE, ROUILLE_S = lum("#8c6757", 1.45), lum("#6b493b", 1.45), lum("#3c271f", 1.52)
+MAIN_C, MAIN, MAIN_S = lum("#96987e", 1.30), lum("#676b56", 1.30), lum("#383c30", 1.37)
 CHAIR, CHAIR_S = srgb("#4a2420"), srgb("#1a0c0b")
 DENT, DENT_P = srgb("#9c9276"), srgb("#d8d0b4")
 
@@ -52,7 +59,7 @@ def porte(g):
 MACHOIRE = (0, 0.655, 0.588)
 OEIL = (0.0588, 0.684, 0.648)
 NUQUE = (0.040, 0.590, 0.678)
-NQ, PAS = 16, 0.130                    # os de la queue et leur longueur
+NQ, PAS = 16, 0.144                    # os de la queue et leur longueur (le jeu refuse une queue de plus de 2,40 m)
 
 
 # ----------------------------------------------------------------------------- tronc
@@ -102,7 +109,7 @@ def cou():
     return chair([0.300, 0.370, 0.450, 0.530, 0.600], 0.090, k0=(-0.030, 0.75), de=9)
 
 
-BAGUES = "CVCRCRrCRRrCRCRRr" + "R" * 8
+BAGUES = "VCRCRrCRRCRrCRRrR" + "R" * 8
 
 
 def queue():
@@ -111,7 +118,7 @@ def queue():
     n = NQ * 2 + 1
 
     def rayon(t):
-        return float(np.interp(t, [0, 0.10, 0.30, 0.55, 0.80, 0.95, 1.0], [1.0, 0.93, 0.76, 0.58, 0.38, 0.22, 0.05]))
+        return float(np.interp(t, [0, 0.10, 0.30, 0.55, 0.80, 0.95, 1.0], [1.0, 0.95, 0.84, 0.69, 0.47, 0.27, 0.05]))
     s = []
     for i in range(-1, n):
         y = QUEUE[1] - max(i, 0) * PAS / 2 if i >= 0 else y0

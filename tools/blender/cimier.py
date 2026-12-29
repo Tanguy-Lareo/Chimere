@@ -23,7 +23,7 @@ SABOT, NOIR, GUEULE = srgb("#3a3832"), srgb("#12100f"), srgb("#4a231d")
 
 COU, TETE, QUEUE, CORPS, DOS = (0, 0.355, 1.010), (0, 0.602, 1.440), (0, -0.400, 0.975), (0, 0, 0.930), (0, 0.020, 1.080)
 EPAULE, COUDE, POIGNET = (0.125, 0.250, 0.960), (0.125, 0.140, 0.610), (0.125, 0.235, 0.118)
-HANCHE, GENOU, CHEVILLE = (0.125, -0.300, 0.950), (0.125, -0.215, 0.690), (0.125, -0.465, 0.122)
+HANCHE, GENOU, CHEVILLE = (0.125, -0.300, 0.950), (0.125, -0.205, 0.690), (0.125, -0.520, 0.122)
 Q2, Q3 = (0, -0.545, 0.880), (0, -0.650, 0.745)
 MACHOIRE = (0, 0.665, 1.440)
 OEIL = (0.0655, 0.722, 1.508)
@@ -237,22 +237,22 @@ def avant():
     x = EPAULE[0]; v = lambda dx, y, z, a, b: ((x + dx, y, z), a, b)
     t = lambda i, j, n, ce: _teinte(j, n, ce, 0.420, 0.400)
     haut = _membre([v(-0.045, 0.255, 1.030, 0.040, 0.030), v(-0.004, 0.255, 0.985, 0.104, 0.062), v(0.006, 0.232, 0.880, 0.104, 0.068), v(0.004, 0.190, 0.755, 0.074, 0.055), v(0, 0.150, 0.655, 0.051, 0.045), v(0, 0.140, 0.608, 0.047, 0.042), v(0, 0.146, 0.575, 0.028, 0.026)], t)
-    bas_ = _membre([v(0, 0.132, 0.648, 0.032, 0.030), v(0, 0.140, 0.606, 0.049, 0.044), v(0, 0.158, 0.520, 0.044, 0.039), v(0, 0.178, 0.420, 0.035, 0.032), v(0, 0.190, 0.360, 0.038, 0.034), v(0, 0.214, 0.240, 0.029, 0.027), v(0, 0.232, 0.146, 0.033, 0.031), v(0, 0.237, 0.104, 0.022, 0.022)], t)
+    bas_ = _membre([v(0, 0.132, 0.648, 0.032, 0.030), v(0, 0.140, 0.606, 0.049, 0.044), v(0, 0.158, 0.520, 0.043, 0.038), v(0, 0.178, 0.420, 0.030, 0.027), v(0, 0.194, 0.372, 0.041, 0.036), v(0, 0.196, 0.325, 0.034, 0.031), v(0, 0.212, 0.255, 0.0200, 0.019), v(0, 0.226, 0.180, 0.0200, 0.019), v(0, 0.228, 0.140, 0.036, 0.030), v(0, 0.237, 0.104, 0.022, 0.022)], t)
     return haut, bas_, pied(POIGNET)
 
 
 def arriere():
     x = HANCHE[0]; v = lambda dx, y, z, a, b: ((x + dx, y, z), a, b)
     t = lambda i, j, n, ce: _teinte(j, n, ce, 0.440, 0.420)
-    haut = _membre([v(-0.050, -0.300, 1.035, 0.045, 0.030), v(-0.004, -0.300, 0.985, 0.120, 0.070), v(0.010, -0.282, 0.865, 0.132, 0.080), v(0.007, -0.242, 0.755, 0.100, 0.066), v(0, -0.217, 0.690, 0.077, 0.056), v(0, -0.240, 0.650, 0.045, 0.040)], t)
-    bas_ = _membre([v(0, -0.196, 0.712, 0.046, 0.040), v(0, -0.222, 0.682, 0.074, 0.054), v(0, -0.335, 0.612, 0.057, 0.045), v(0, -0.440, 0.555, 0.045, 0.038), v(0, -0.478, 0.508, 0.047, 0.039), v(0, -0.476, 0.430, 0.037, 0.033), v(0, -0.468, 0.280, 0.030, 0.028), v(0, -0.465, 0.150, 0.034, 0.032), v(0, -0.463, 0.106, 0.022, 0.022)], t)
+    haut = _membre([v(-0.050, -0.300, 1.035, 0.045, 0.030), v(-0.004, -0.300, 0.985, 0.120, 0.070), v(0.010, -0.282, 0.865, 0.132, 0.080), v(0.007, -0.242, 0.755, 0.100, 0.066), v(0, -0.208, 0.690, 0.077, 0.056), v(0, -0.240, 0.650, 0.045, 0.040)], t)
+    bas_ = _membre([v(0, -0.188, 0.712, 0.046, 0.040), v(0, -0.214, 0.682, 0.074, 0.054), v(0, -0.318, 0.612, 0.054, 0.043), v(0, -0.408, 0.555, 0.038, 0.033), v(0, -0.466, 0.518, 0.055, 0.040), v(0, -0.464, 0.450, 0.036, 0.030), v(0, -0.480, 0.350, 0.0215, 0.020), v(0, -0.504, 0.205, 0.0200, 0.019), v(0, -0.522, 0.148, 0.038, 0.031), v(0, -0.518, 0.106, 0.022, 0.022)], t)
     return haut, bas_, pied(CHEVILLE)
 
 
 def pied(c):
     """Boulet, paturon court, deux onglons fendus, sombres et tranchants."""
     x, y, z = c
-    g = filets(colore(fut([(x, y - 0.004, z + 0.030), (x, y - 0.002, z + 0.004), (x, y + 0.016, z - 0.034), (x, y + 0.034, 0.052), (x, y + 0.040, 0.034)], PANS, [(0.022, 0.022), (0.036, 0.034), (0.032, 0.032), (0.036, 0.037), (0.020, 0.022)], (0, 1, 0.3)), 6,
+    g = filets(colore(fut([(x, y - 0.004, z + 0.030), (x, y - 0.002, z + 0.004), (x, y + 0.016, z - 0.034), (x, y + 0.034, 0.052), (x, y + 0.040, 0.034)], PANS, [(0.022, 0.022), (0.035, 0.033), (0.026, 0.027), (0.034, 0.036), (0.020, 0.022)], (0, 1, 0.3)), 6,
                       lambda i, j, n, ce: mix(BRUN, BRUN_S, 0.15 if j in (0, 1) else 0.6), 0.09))
     for s in (1, -1):
         o = x + s * 0.020
@@ -270,18 +270,25 @@ def haut_perche(p):
     return (p[0], p[1], p[2] + PLUS * min(1.0, max(0.0, (p[2] - 0.13) / 0.56)))
 
 
+def tendu(p):
+    """Le cou s'étire à partir de sa base ; la tête monte d'un bloc."""
+    k = min(1.0, max(0.0, (p[2] - 1.02) / 0.34))
+    return haut_perche((p[0], p[1] + 0.045 * k, p[2] + 0.120 * k))
+
+
 class Perche(Animal):
     def piece(self, typ, origine, noeuds, ancres=()):
         if tuple(origine) == (0, 0, 0):                    # yeux, crêtes : décrits autour de leur point de pose
             return super().piece(typ, origine, noeuds, ancres)
+        f = tendu if typ in ("cou", "tete", "bouche") else haut_perche
         for q in noeuds:
-            q[1].v = [Vector(haut_perche(p)) for p in q[1].v]
-        return super().piece(typ, haut_perche(origine), [(q[0], q[1], haut_perche(q[2]), q[3]) for q in noeuds], [(q[0], haut_perche(q[1])) + tuple(q[2:]) for q in ancres])
+            q[1].v = [Vector(f(p)) for p in q[1].v]
+        return super().piece(typ, f(origine), [(q[0], q[1], f(q[2]), q[3]) for q in noeuds], [(q[0], f(q[1])) + tuple(q[2:]) for q in ancres])
 
 
 def animal(seulement=None):
     a = Perche(A)
-    regard = a.pose("yeux", haut_perche(OEIL), yaw=16, roll=-4)
+    regard = a.pose("yeux", tendu(OEIL), yaw=16, roll=-4)
     veut = lambda t: not seulement or t in seulement
     if veut("corps"):
         a.piece("corps", CORPS, [("Corps", corps(), CORPS, None)], [("Anchor_cou", COU), ("Anchor_queue", QUEUE), ("Anchor_dos", DOS), ("Anchor_avant_L", EPAULE), ("Anchor_arriere_L", HANCHE)])

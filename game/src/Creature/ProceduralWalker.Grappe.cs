@@ -90,7 +90,7 @@ public partial class ProceduralWalker
         if (bouge) _vague = Mathf.PosMod(_vague + dt / periode, 1f);
         _sonPatte -= dt;
         _tape8 -= dt; int hasard = -1; if (!bouge && _tape8 <= 0) { _tape8 = _rng.RandfRange(0.7f, 3.2f); hasard = _rng.RandiRange(0, n - 1); }
-        int enLAir = _patins.Count(p => p.Leve), i = 0;
+        int enLAir = _patins.Count(p => p.Leve), i = 0; var inv = xf.AffineInverse();
         foreach (var p in _patins)
         {
             var place = xf * Chez(p);
@@ -112,7 +112,9 @@ public partial class ProceduralWalker
                 p.Attente = loin > 0.10f * (p.A + p.B) ? p.Attente + dt : 0;
                 float quand = Mathf.PosMod(_vague - p.Phase, 1f);
                 bool tour = bouge ? quand < 0.6f * Air : p.Attente > 0.15f && enLAir < 3 || i == hasard;
-                if (tour || loin > 0.45f * (p.A + p.B))
+                // Au départ de la course, l'appui de l'arrêt file derrière elle : la patte se lève avant d'être tendue.
+                float traine = (p.Place.Z - (inv * p.Appui).Z) / (p.A + p.B) + Mathf.Max(0f, p.Recul);
+                if (tour || loin > 0.45f * (p.A + p.B) || bouge && traine > 0.40f)
                 {
                     p.Leve = true; p.Pas = 0; p.De = p.Appui; p.Attente = 0; p.Duree = bouge ? Mathf.Clamp((Air - (quand < Air ? quand : 0)) * periode, 0.06f, 0.5f) : 0.26f; enLAir++;
                     if (!bouge) p.Vers = Ground(xf * (p.Place + (i == hasard ? new Vector3(_rng.RandfRange(-0.10f, 0.10f), 0, _rng.RandfRange(-0.14f, 0.14f)) * (p.A + p.B) : Vector3.Zero)), y);

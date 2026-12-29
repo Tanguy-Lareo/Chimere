@@ -46,10 +46,12 @@ public partial class Joueur : CharacterBody3D
     /// <summary>Elle vit dans l'eau ; à terre, elle échoue.</summary>
     public bool Aquatique { get; private set; }
     public bool Echouee => Aquatique && !Nage && _enAir < 0.3f;
-    /// <summary>Marine portée par des bras (poulpe) : hors de l'eau elle rampe à son allure et sèche lentement, au lieu de se débattre sur place.</summary>
-    public bool Rampe => Aquatique && Bete?.Legs.Count > 0;
+    /// <summary>Marine portée par des bras (poulpe) ou griffée aux palmes (« rive » : phoque) : hors de l'eau elle rampe à son allure et sèche lentement, au lieu de se débattre sur place.</summary>
+    public bool Rampe => Aquatique && (Bete?.Legs.Count > 0 || SurRive);
+    /// <summary>Sans pattes, elle se hisse sur la rive à coups de reins ; si elle respire l’air, elle peut y rester.</summary>
+    public bool SurRive => Aquatique && Bete?.Legs.Count == 0 && Bete.Stats.Has("rive");
     /// <summary>Allure la plus vive à terre (m/s), telle que le jeu la prévoit pour cette bête.</summary>
-    public float CourseTerre => Aquatique && !Rampe ? 0.6f : Course;
+    public float CourseTerre => SurRive ? 0.9f + 1.1f * Mathf.Sqrt(Longueur) : Aquatique && !Rampe ? 0.6f : Course;
     /// <summary>Bête de fond (« fond ») posée sur le lit de la mer ou d'un lac : elle y marche de toutes ses pattes au lieu de nager. Nage et Plonge restent vrais.</summary>
     public bool AuFond { get; private set; }
     bool _deFond;

@@ -21,6 +21,7 @@ public partial class ProceduralWalker
         public float[] Long, U;            // longueur (m) et place de chaque tronçon, de 0 (corps) à 1 (pointe)
         public Quaternion[] Q;
         public Vector3 Vers;               // côté où va le bras, à plat (créature)
+        public Vector3 Eventail; public float Serre;   // filaments nés d'un museau étroit : côté propre à chacun, et à quel point ils sont serrés (0 à 1)
         public Vector3 Place;              // appui de repos (créature)
         public float L, R, Phase, Sens;    // longueur, distance de l'appui, décalage propre, côté où la pointe s'enroule
         public Vector3 Appui, De, A;       // point d'appui, départ et arrivée d'un pas (monde)

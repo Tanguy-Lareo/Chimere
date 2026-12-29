@@ -130,12 +130,12 @@ public partial class ProceduralWalker
             _mouthBind = head * _mouthLocal;
         }
         _ears.Clear();
-        bool horns = false; var cornes = new HashSet<string>();
+        bool horns = false; var cornes = new HashSet<string>(); _estoc = 0f;
         foreach (var (key, node) in c.Parts)
         {
             string slot = key.EndsWith("_R") ? key[..^2] : key;
             if (Slots.Base(slot) != Slots.Oreilles || c.Blueprint.Def(slot) is not { } def) continue;
-            if (def.Category == "corne") { if (Inerte(node)) continue; if (c.Blueprint.HostOf(slot) is null or Slots.Tete or Slots.Bouche) { horns = true; cornes.Add(def.Animal); } }
+            if (def.Category == "corne") { if (Inerte(node)) continue; if (c.Blueprint.HostOf(slot) is null or Slots.Tete or Slots.Bouche) { horns = true; cornes.Add(def.Animal); _estoc = Mathf.Max(_estoc, Lance(node)); } }
             else _ears.Add((node, node.Basis, !key.EndsWith("_R")));
         }
         // Une bête de proie cornue (dragon) mord d'abord ; ses cornes ne servent d'arme que sur une autre gueule.
@@ -144,6 +144,15 @@ public partial class ProceduralWalker
         foreach (var f in _feet) f.Toe = ToeLength(f.Leg);
         PreparePinces();
         MesureDessous();
+    }
+
+    float _estoc;   // 1 : ses cornes sont des lances couchées vers l'avant, comme la dent du narval
+
+    /// <summary>De 0 à 1 : combien une corne, telle qu'elle est plantée, pointe déjà droit devant.</summary>
+    float Lance(Node3D corne)
+    {
+        var bout = SeamFuser.OwnMeshes(corne).SelectMany(m => { var xf = PartValidator.RelativeTransform(m, corne); return m.Mesh.GetFaces().Select(v => xf * v); }).DefaultIfEmpty().MaxBy(v => v.LengthSquared());
+        var d = PartValidator.RelativeTransform(corne, _c).Basis * bout; return d.LengthSquared() < 1e-6f ? 0f : Mathf.SmoothStep(0.80f, 0.96f, d.Normalized().Z);
     }
 
     /// <summary>Du point d'appui au bout de l'orteil ou de la pince (unités du modèle).</summary>
@@ -235,11 +244,12 @@ public partial class ProceduralWalker
         _lifeX = _sway.X + lean;
         Penche(dt, ref _lifeX, ref _lifeRoll);
         _lifeY = Mathf.Max(_dip.X, -0.28f * _legLen) + (air - 0.5f) * 0.008f * (1f + _effort);
-        var bend = new Vector3(_flex.X, _chestYaw.X - _hipYaw.X + bendTurn, _chestRoll.X - _hipRoll.X);
+        float dos = _flex.X + Reptation(xf, dt, speed);
+        var bend = new Vector3(dos, _chestYaw.X - _hipYaw.X + bendTurn, _chestRoll.X - _hipRoll.X);
         _c.Living.Elan = _eventail && _dive > 0.1f ? _wingFly : 0f;
         Coulisse(dt, Velocity.Length());
         _c.Living.BendSpine(bend, (air - 0.35f) * (0.7f + 0.8f * _effort));
-        _chestTwist = new Vector3(_flex.X * 0.5f, _lifeYaw + bend.Y * 0.5f, _lifeRoll + bend.Z * 0.5f);
+        _chestTwist = new Vector3(dos * 0.5f, _lifeYaw + bend.Y * 0.5f, _lifeRoll + bend.Z * 0.5f);
     }
     Vector3 _chestTwist;
     float _gallop; bool _sinue;
@@ -292,7 +302,7 @@ public partial class ProceduralWalker
         {
             PoseHead(_pitch + _lifePitch, _goalN, _goalH, 0);
             var at = PartValidator.RelativeTransform(root, _c).Origin;
-            _goalN = Mathf.Clamp(_goalN + PitchTo(Flat(MouthPoint() - at), Flat(target - at)) * 0.7f, -0.9f, Mathf.Min(_couMax, _c.Neck != null ? 1.75f : 0.75f));
+            _goalN = Mathf.Clamp(_goalN + PitchTo(Flat(MouthPoint() - at), Flat(target - at)) * 0.7f, -0.9f, Mathf.Min(Mathf.Min(_couMax, _epaules), _c.Neck != null ? 1.75f : 0.75f));
             if (_c.Neck == null) continue;
             PoseHead(_pitch + _lifePitch, _goalN, _goalH, 0);
             at = PartValidator.RelativeTransform(_c.Head, _c).Origin;
@@ -319,11 +329,17 @@ public partial class ProceduralWalker
         float tilt = pair ? 0.55f : 0.26f, now = Bowing;
         // Ce qu'une unité de flexion fait descendre la base du cou.
         float perBow = Mathf.Max(0.05f, 0.20f * _legLen + tilt * Mathf.Max(0f, at.Z - _hips.Z - _bodyZ));
-        float high = at.Y + now * perBow - ground, most = Mathf.Min(_couMax, _c.Aquatique ? 0.65f : _c.Neck != null ? 1.75f : 0.9f);   // marin dressé : le museau ne rentre pas dans le ventre
+        float high = at.Y + now * perBow - ground, most = Mathf.Min(Mathf.Min(_couMax, _epaules), _c.Aquatique ? 0.65f : _c.Neck != null ? 1.75f : 0.9f);   // marin dressé : le museau ne rentre pas dans le ventre
         PoseHead(_pitch + _lifePitch, _goalN, _goalH, 0);
         Deplie(_c.Living.Sinueux is { } s ? Mathf.Max(high * 1.10f, s.Corde + 0.4f * (s.Longueur - s.Corde)) : 0f, dt); float len = Flat(MouthPoint() - at).Length();
         // Tête tendue seulement s'il manque de la longueur.
-        if (_c.Neck != null) _goalH = Mathf.MoveToward(_goalH, high > len * 0.96f ? -0.55f : 0f, dt * 2.5f);
+        if (_c.Neck != null) 
+        {
+            float tend = high > len * 0.96f ? -0.55f : 0f;
+            // Un bec courbé se pose sur la pointe, il ne se retourne pas sous la gorge. Celui qui filtre la vase, si.
+            if (_reachUse != MouthUse.Filtrer) tend = Mathf.Min(tend, Mathf.Max(-1.4f, TientLeMuseau(_goalN, tend, -1.45f)));
+            _goalH = Mathf.MoveToward(_goalH, tend, dt * 4f); PoseHead(_pitch + _lifePitch, _goalN, _goalH, 0);
+        }
         float want = can ? Mathf.Clamp((high - len * 0.93f) / perBow + _trim, 0f, _flexionMax) : 0f;
         _bow = Mathf.MoveToward(_bow, want, dt * 4f);
         float drop = Mathf.Min(high - _bow * perBow, len * 0.995f);
@@ -428,12 +444,17 @@ public partial class ProceduralWalker
                     // Menton rentré, puis coup de bas en haut.
                     neck = wind ? 0.55f : hit ? -0.30f : 0; head = wind ? 0.62f : hit ? 0.10f : 0;
                     bow = wind ? 0.5f : 0f;
+                    // Une lance déjà pointée frappe d'estoc : la tête reste droite, c'est la fente qui porte le coup.
+                    neck = Mathf.Lerp(neck, wind ? -0.12f : hit ? 0.05f : 0, _estoc); head = Mathf.Lerp(head, wind ? 0.10f : hit ? -0.03f : 0, _estoc); bow *= 1f - 0.8f * _estoc; if (hit) lunge += 0.22f * _estoc;
                     break;
                 default:
                     neck = wind ? -0.15f : hit ? 0.2f : 0; jaw = wind || hit ? 0.6f : 0;
                     _clawW = Mathf.SmoothStep(0, 0.10f, _strikeT) * (1 - Mathf.SmoothStep(Impact + 0.08f, StrikeEnd - 0.08f, _strikeT));
                     break;
             }
+            // Bec courbé, tête entre deux bras géants : le museau vise devant, l'encolure ne plonge pas sous les épaules.
+            neck = Mathf.Min(neck, _epaules);
+            if (_strikeT < Impact + 0.06f && Attack != AttackKind.Cornes) head = TientLeMuseau(neck, head, wind ? Mathf.Min(-0.85f, _museauRepos - _crochet + 0.30f) : Mathf.Clamp(Mathf.Atan2(t.Y - MouthAt.Y, Mathf.Max(0.05f, t.Z - MouthAt.Z)), -1.15f, -0.65f));
             if (!_strikeDone && _strikeT >= Impact) { _strikeDone = true; StrikeLands?.Invoke(); }
             if (_strikeT >= StrikeEnd) _strikeT = -1f;
         }
@@ -506,7 +527,7 @@ public partial class ProceduralWalker
     float _lift;
     Spring _solTete;
     void Raise(float still) =>
-        PoseHead(_pitch + _lifePitch, _neckP.X + _lift + (_nod.X + _lookPitch.X * 0.6f + 0.012f * Mathf.Sin(_breath)) * still,
+        PoseHead(_pitch + _lifePitch, _neckP.X + _lift + (_nod.X + _lookPitch.X * 0.6f + 0.012f * _souffleTete * Mathf.Sin(_breath)) * still,
             _headP.X + (_lookPitch.X * 0.4f - _nod.X * 0.5f) * still, _aimYaw.X + _lookYaw.X * still + Regard);
 
     // ------------------------------------------------------------------ queue, oreilles
@@ -528,7 +549,7 @@ public partial class ProceduralWalker
             float lag = Mathf.Clamp(Mathf.AngleDifference(lead, _tail[i].X), -0.5f, 0.5f);
             float swing = Mathf.Sin(_time * freq - i * 0.9f) * amp * (0.5f + 0.3f * i) + (_plate ? 0f : wave * Mathf.Sin(_swimPhase * 0.9f - 1.2f - i));
             float plat = _plate ? wave * 0.9f * Mathf.Sin(_swimPhase * 0.9f - 0.8f - 0.9f * i) : 0f;
-            _c.TailSegments[i].Rotation = new Vector3(Mathf.Clamp(_nod.X * 0.9f, -0.12f, 0.12f) + (_tailLow ? 0.10f : -0.05f) * _gallop + QueueEnVol(i) + QueueMenace(i) + plat, lag + swing * (1f + 1.6f * _garde.X) - (_tailRest[i] - before) * _unroll, 0);
+            _c.TailSegments[i].Rotation = new Vector3(Mathf.Clamp(_nod.X * 0.9f, -0.12f, 0.12f) + (_tailLow ? 0.10f : -0.05f) * _gallop + QueueEnVol(i) + QueueMenace(i) + QueueRive(i) + plat, lag + swing * (1f + 1.6f * _garde.X) - (_tailRest[i] - before) * _unroll, 0);
             before = _tailRest[i];
             lead = _tail[i].X;
         }

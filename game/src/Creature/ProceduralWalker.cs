@@ -118,6 +118,7 @@ public partial class ProceduralWalker : Node
             foreach (var f in _feet) f.HomeLocal.Z += shift;
             _slant = Mathf.Abs(shift) / drop;   // pattes déjà obliques : les enjambées raccourcissent
             RestHeight -= drop - Mathf.Sqrt(drop * drop - shift * shift);
+            _libre |= _slant > 0.3f;   // une tête énorme a déjà mis les pattes à l’oblique : elles ont droit aux règles des bêtes délirantes
             _bodyY = RestHeight;
             _bodyZ = -(feet + shift);
             foreach (var f in _feet) f.HomeLocal.Z += _bodyZ;
@@ -132,7 +133,7 @@ public partial class ProceduralWalker : Node
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
         SetupLife(); BorneFlexion(); BorneCou();
-        PrepareTentacules(); PrepareAntennes(); PreparePetales(); PreparePatins(); PrepareFile(); PrepareVoile();
+        PrepareTentacules(); PrepareAntennes(); PreparePetales(); PreparePatins(); PrepareFile(); PrepareVoile(); PrepareRive(); PrepareMuseau();
         if (_soudee) _flexionMax = Mathf.Min(_flexionMax, 0.32f);   // ses pinces portent la nourriture à la bouche : elle ne bascule pas dessus
     }
 
@@ -511,7 +512,10 @@ public partial class ProceduralWalker : Node
                     : _feet.Sum(f => (f.Leg.Left ? 1f : -1f) * Ground(xf * f.HomeLocal, oy).Y);
                 roll = Mathf.Clamp(Mathf.Atan(side / w), -0.35f, 0.35f) * 0.8f;
             }
-            pitch += PenteAffalee(xf, all) + (Grappe ? PentePatins(xf) : PenteVentre(xf, pair));
+            // La pente du sol ne se lit qu'une fois : portée aussi par ses nageoires, elle la lit entre elles et ses pattes. Au bout du compte,
+            // posture et pente réunies ne dressent jamais le tronc au-delà de 52°, sauf si sa posture de repos l'est déjà davantage.
+            pitch += _affale ? PenteAffalee(xf, all) : Grappe ? PentePatins(xf) : PenteVentre(xf, pair);
+            float dresse = Mathf.Max(0.90f, Mathf.Abs(PosturePitch)); pitch = Mathf.Clamp(pitch, -dresse, dresse);
             if (_libre) pitch = Mathf.Clamp(pitch, _pitch - 0.2f, _pitch + 0.2f);
             _pitchS.X = _pitch; _pitch = _pitchS.Step(pitch, (_feet.Count > 2 ? 10f : 8f) * Bascule(), dt); leaned = true;
             // Ventre au ras du sol : il se soulève par-dessus marches et bosses au lieu de les traverser.
