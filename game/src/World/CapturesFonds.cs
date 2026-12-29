@@ -44,6 +44,13 @@ public static class CapturesFonds
             var v = m.Sauvages; var ici = g.Ici(m.Joueur.GlobalPosition); var e = v.FondeFoyer(ici, Core.CreatureBlueprint.Pure("homard"), 0).E; v.Liens.Remove(e.Id);
             for (int i = 0; i < 2; i++) v.Nait(new Nid { Id = 99990 + i, Dir = ici, E = e, Effectif = 0 }, m.Joueur.GlobalPosition + new Vector3(-1.2f + 1.6f * i, 0, -2.2f - 1.2f * i));
         });
+        // La bête du joueur sortie de l'eau, en plein effort sur la grève.
+        if (voulue("mer-rive"))
+        {
+            var j = m.Joueur; Vector3 d = dep, eau = p.EauLibre(dep, 3f); for (int i = 0; i < 4000; i++) { var q = dep.Slerp(eau, i / 4000f).Normalized(); if (p.Altitude(q) < 0.9f) { d = q; break; } }
+            m.Hud.EffaceDecouverte(); g.Rejoint(d, eau); j.Place(Vector3.Zero, 0.6f); m.Survie.Insensible = true; m.Cam.Cadre(j, g); m.Cam.Suit = true; m.Cam.Lacet = 1.5f; m.Cam.Tangage = 0.10f; m.Cam.Distance = 4.5f; m.Ambiance.Suit(g, Vector3.Zero, 0, true);
+            j.Voulu = Vector3.Back.Rotated(Vector3.Up, 0.6f); await images(45); enregistre("mer-rive"); GD.Print($"[capture] mer-rive : échouée {j.Echouee}, {j.VitesseSol:0.0} m/s"); j.Voulu = Vector3.Zero;
+        }
         await Vue("mer-lagon", Endroit(p, dep, (q, h, l) => q.Recif > 0.8f && l > 0.9f && h < -4f), null, 2f, 0.4f, 0.10f, 7f);
         await Vue("mer-herbier", Endroit(p, dep, (q, h, _) => q.Herbier > 0.85f && h < -4.5f && h > -11f), null, 1.6f, 0.5f, 0.12f, 7f);
         await Vue("mer-talus", Endroit(p, dep, (q, h, _) => q.Roche > 0.6f && h < -14f && h > -32f), null, 8f, 0.6f, 0.05f, 8f);

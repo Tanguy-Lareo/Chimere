@@ -249,7 +249,7 @@ public class EssaisPlanete
         }
         j.Voulu = Vector3.Zero; g.Rejoint(p.Depart); j.Place(Vector3.Zero, 0); await Images(60);
         j.Voulu = Vector3.Forward; s.Souffle = s.SouffleMax; await Images(120); j.Voulu = Vector3.Zero;
-        Controle(eau ? "échouée" : "à pied", j.Echouee == eau && (eau ? (j.Rampe ? j.VitesseSol > 0.4f : j.VitesseSol < 1f) && s.Souffle < s.SouffleMax : j.VitesseSol > 1f), $"{j.VitesseSol:0.0} m/s, souffle {s.Souffle:0}/{s.SouffleMax:0}");
+        Controle(eau ? "échouée" : "à pied", j.Echouee == eau && (eau ? (j.Rampe ? j.VitesseSol > 0.4f : j.VitesseSol < 1f) && (s.Souffle < s.SouffleMax || j.SurRive && !ouies) : j.VitesseSol > 1f), $"{j.VitesseSol:0.0} m/s, souffle {s.Souffle:0}/{s.SouffleMax:0}");
     }
 
     /// <summary>« --vie » : la vie sauvage. Régimes, naissance, fuite, chasse, défense, combat, charogne, alliance, coût.</summary>

@@ -133,7 +133,7 @@ public partial class ProceduralWalker : Node
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
         SetupLife(); BorneFlexion(); BorneCou();
-        PrepareTentacules(); PrepareAntennes(); PreparePetales(); PreparePatins(); PrepareFile();
+        PrepareTentacules(); PrepareAntennes(); PreparePetales(); PreparePatins(); PrepareFile(); PrepareRive();
         if (_soudee) _flexionMax = Mathf.Min(_flexionMax, 0.32f);   // ses pinces portent la nourriture à la bouche : elle ne bascule pas dessus
     }
 

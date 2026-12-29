@@ -232,11 +232,12 @@ public partial class ProceduralWalker
         _lifeX = _sway.X + lean;
         Penche(dt, ref _lifeX, ref _lifeRoll);
         _lifeY = Mathf.Max(_dip.X, -0.28f * _legLen) + (air - 0.5f) * 0.008f * (1f + _effort);
-        var bend = new Vector3(_flex.X, _chestYaw.X - _hipYaw.X + bendTurn, _chestRoll.X - _hipRoll.X);
+        float dos = _flex.X + Reptation(xf, dt, speed);
+        var bend = new Vector3(dos, _chestYaw.X - _hipYaw.X + bendTurn, _chestRoll.X - _hipRoll.X);
         _c.Living.Elan = _eventail && _dive > 0.1f ? _wingFly : 0f;
         Coulisse(dt, Velocity.Length());
         _c.Living.BendSpine(bend, (air - 0.35f) * (0.7f + 0.8f * _effort));
-        _chestTwist = new Vector3(_flex.X * 0.5f, _lifeYaw + bend.Y * 0.5f, _lifeRoll + bend.Z * 0.5f);
+        _chestTwist = new Vector3(dos * 0.5f, _lifeYaw + bend.Y * 0.5f, _lifeRoll + bend.Z * 0.5f);
     }
     Vector3 _chestTwist;
     float _gallop;
@@ -525,7 +526,7 @@ public partial class ProceduralWalker
             float lag = Mathf.Clamp(Mathf.AngleDifference(lead, _tail[i].X), -0.5f, 0.5f);
             float swing = Mathf.Sin(_time * freq - i * 0.9f) * amp * (0.5f + 0.3f * i) + (_plate ? 0f : wave * Mathf.Sin(_swimPhase * 0.9f - 1.2f - i));
             float plat = _plate ? wave * 0.9f * Mathf.Sin(_swimPhase * 0.9f - 0.8f - 0.9f * i) : 0f;
-            _c.TailSegments[i].Rotation = new Vector3(Mathf.Clamp(_nod.X * 0.9f, -0.12f, 0.12f) + (_tailLow ? 0.10f : -0.05f) * _gallop + QueueEnVol(i) + QueueMenace(i) + plat, lag + swing * (1f + 1.6f * _garde.X) - (_tailRest[i] - before) * _unroll, 0);
+            _c.TailSegments[i].Rotation = new Vector3(Mathf.Clamp(_nod.X * 0.9f, -0.12f, 0.12f) + (_tailLow ? 0.10f : -0.05f) * _gallop + QueueEnVol(i) + QueueMenace(i) + QueueRive(i) + plat, lag + swing * (1f + 1.6f * _garde.X) - (_tailRest[i] - before) * _unroll, 0);
             before = _tailRest[i];
             lead = _tail[i].X;
         }

@@ -131,7 +131,7 @@ public partial class SonsMonde : Node
         if (_j.Nage && _nageait && _j.Plonge != _plongeait) Sons.Moi.Joue(_j.Plonge ? "corps/plonge" : "corps/surface", _j.GlobalPosition, _j.Plonge ? -4f : -5f, 1f, 7f, 3);
         _plongeait = _j.Plonge; _nageait = _j.Nage;
         if (_j.Echouee && _j.VitesseSol > 0.2f && (_tEcume -= dt) <= 0) { _tEcume = R(0.6f, 1f); Sons.Moi.Joue("corps/glisse", _j.GlobalPosition, -2f, 1f, 4f, 1); }
-        if (_j.Echouee && !_echouait) _moi.Crie(Cri.Douleur, -5f); _echouait = _j.Echouee;
+        if (_j.Echouee && !_echouait && !_j.SurRive) _moi.Crie(Cri.Douleur, -5f); _echouait = _j.Echouee;
     }
     float _brule;
 
