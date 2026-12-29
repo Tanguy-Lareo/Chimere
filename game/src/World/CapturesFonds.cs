@@ -51,7 +51,15 @@ public static class CapturesFonds
         foreach (var l in p.Lieux.Where(l => l.Marin).GroupBy(l => l.Genre).Select(q => q.First()))
         {
             var pl = new Plan(l.Dir, p.Rayon); bool oeil = l.Genre == GenreMystere.OeilDeLAbime;
-            await Vue(oeil ? "mer-oeil" : "mer-couvee", pl.De(oeil ? new Vector2(3, 9) : new Vector2(6, 21)), l.Dir, oeil ? 9f : 5f, 0.2f, oeil ? 0.62f : -0.08f, oeil ? 7f : 8f);
+            if (l.Genre <= GenreMystere.OeilDeLAbime) await Vue(oeil ? "mer-oeil" : "mer-couvee", pl.De(oeil ? new Vector2(3, 9) : new Vector2(6, 21)), l.Dir, oeil ? 9f : 5f, 0.2f, oeil ? 0.62f : -0.08f, oeil ? 7f : 8f);
+            // Les autres, de loin puis de près.
+            if (l.Genre > GenreMystere.OeilDeLAbime)
+            {
+                string nom = l.Genre switch { GenreMystere.CarcasseHabitee => "carcasse", GenreMystere.GouffreQuiRespire => "gouffre", GenreMystere.Enlises => "enlises", _ => "oeufs" }; var b = Planete.Base(l.Dir) * new Basis(Vector3.Up, l.Graine % 628 * 0.01f); var ce = l.Dir * p.Rayon;
+                Vector3 A(float x, float z) => (ce + b * new Vector3(x, 0, z)).Normalized(); float s0 = l.Genre == GenreMystere.CarcasseHabitee ? Mathf.Sign(g.CoeurLocal(l).X) : 1;
+                await Vue($"mer-{nom}-loin", A(19 * s0, 15), l.Dir, l.Genre == GenreMystere.GouffreQuiRespire ? 11f : 6.5f, 0.12f, l.Genre == GenreMystere.GouffreQuiRespire ? 0.22f : 0.05f, 7f, 60);
+                await Vue($"mer-{nom}", l.Genre == GenreMystere.CarcasseHabitee ? A(8.5f * s0, 2.5f) : l.Genre == GenreMystere.GouffreQuiRespire ? A(7.5f, 1.5f) : A(9.5f, 1f), l.Dir, l.Genre == GenreMystere.GouffreQuiRespire ? 9.5f : 1.6f, 0.55f, l.Genre == GenreMystere.GouffreQuiRespire ? 0.62f : 0.08f, 4.2f, 60);
+            }
         }
         await Vue("mer-surface", Endroit(p, dep, (q, h, _) => q.Recif > 0.5f && h < -9f), null, 30f, 0.5f, -0.75f, 7f);
     }

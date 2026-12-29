@@ -85,19 +85,24 @@ public partial class Planete
             for (int k = -8; k <= 8; k++) for (int j = -9; j <= 9; j++) { var q = f.Plan.De(f.Axe * k * f.Longueur * 0.09f + tr * j * 2f); float pres = 99f; foreach (var (s, _) in f.Sources) pres = Mathf.Min(pres, s.DistanceTo(q) * Rayon); float note = f.Ecart(q) + Bruit.Lisse(52f, 34f, pres) * 3f; if (note < e) { e = note; mieux = q; } } Ajoute(GenreMystere.OeilDeLAbime, mieux, 13.5f); }
         // Les couvées : à mi-pente, sur un replat, pas trop loin du départ pour qu'on les trouve un jour.
         const int n = 5000; int pose = 0;
+        // Le plus proche du départ est une couvée, le second un cercle d'enlisés, puis les autres à tour de rôle : ils ne se répètent jamais deux fois de suite.
+        GenreMystere[] tour = { GenreMystere.CouveeNoyee, GenreMystere.Enlises, GenreMystere.CarcasseHabitee, GenreMystere.ChampDOeufs, GenreMystere.GouffreQuiRespire }; int rang = 0;
+        static float Large(GenreMystere g) => g switch { GenreMystere.CouveeNoyee => 12f, GenreMystere.CarcasseHabitee => 17f, _ => 15f };
         foreach (var d in Enumerable.Range(0, n).Select(i => Fibonacci(i, n)).Where(d => Mer(d) > 0.9f && d.DistanceTo(Depart) * Rayon > 140f).OrderBy(d => d.DistanceTo(Depart)))
         {
             if (pose >= 2) break; float h = Hauteur(d); if (h > -23f || h < -39f || Lieux.Any(l => l.Dir.DistanceTo(d) * Rayon < (l.Marin ? 480f : 60f)) || Ossuaires.Any(o => o.Plan.Dir.DistanceTo(d) * Rayon < 110f) || Fosses.Any(f => f.Ecart(d) < 2.2f)) continue;
+            if (Parts(d, h, Mer(d), 0).Varech > 0.35f) continue;   // le varech les cacherait
             var pl = new Plan(d, Rayon); float pire = 0; for (int k = 0; k < 6; k++) pire = Mathf.Max(pire, Mathf.Abs(Hauteur(pl.De(new Vector2(Mathf.Cos(k * 1.047f), Mathf.Sin(k * 1.047f)) * 13f)) - h)); if (pire > 5f) continue;
-            Ajoute(GenreMystere.CouveeNoyee, d, 12f); pose++;
+            var ge = tour[rang++ % tour.Length]; Ajoute(ge, d, Large(ge)); pose++;
         }
         // Le reste du large : une bête de mer ne peut pas gagner les lieux de la terre, il lui en faut à elle, où qu'elle naisse.
         pose = 0;
         foreach (var d in Enumerable.Range(0, n).Select(i => Fibonacci(i, n)).Where(d => Mer(d) > 0.9f).OrderBy(_ => r.Next()))
         {
             if (pose >= 10) break; float h = Hauteur(d); if (h > -15f || h < -42f || Lieux.Any(l => l.Dir.DistanceTo(d) * Rayon < (l.Marin ? 320f : 60f)) || Ossuaires.Any(o => o.Plan.Dir.DistanceTo(d) * Rayon < 60f) || Fosses.Any(f => f.Ecart(d) < 1.8f)) continue;
+            if (Parts(d, h, Mer(d), 0).Varech > 0.35f) continue;   // le varech les cacherait
             var pl = new Plan(d, Rayon); float pire = 0; for (int k = 0; k < 6; k++) pire = Mathf.Max(pire, Mathf.Abs(Hauteur(pl.De(new Vector2(Mathf.Cos(k * 1.047f), Mathf.Sin(k * 1.047f)) * 13f)) - h)); if (pire > 6f) continue;
-            Ajoute(GenreMystere.CouveeNoyee, d, 12f); pose++;
+            var ge = tour[rang++ % tour.Length]; Ajoute(ge, d, Large(ge)); pose++;
         }
     }
 }
@@ -108,7 +113,7 @@ public partial class Globe
     void PoseLieuMarin(Lieu l, LieuPose q)
     {
         var n = q.N;   // le trait d'appel ne se voit que de la surface : le voile de l'eau (rang 7) le recouvre
-        if (l.Genre != GenreMystere.OeilDeLAbime) return;
+        PoseVivant(l, q); if (l.Genre != GenreMystere.OeilDeLAbime) return;
         var m = Mat("oeil"); Herbes.Add(m); m.SetShaderParameter("tour", l.Graine % 628 * 0.01f); float r = Mysteres.RayonOeil;
         n.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = r, Height = 2 * r, RadialSegments = 48, Rings = 24 }, MaterialOverride = m, Position = Vector3.Down * Mysteres.CreuxOeil, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         n.TreeExited += () => Herbes.Remove(m);

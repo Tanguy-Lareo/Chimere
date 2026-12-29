@@ -191,6 +191,22 @@ public class EssaisPlanete
         Controle("virage", vire > 0.5f, $"{Mathf.RadToDeg(vire):0}° en une seconde"); j.Voulu = Vector3.Forward;
         j.ToucheSaut = true; await Images(240); j.ToucheSaut = false; y0 = j.GlobalPosition.Y; j.Pique = true; await Images(75); j.Pique = false; float pique = y0 - j.GlobalPosition.Y;
         Controle("piqué", pique > 4f, $"{pique:0.0} m en 1,25 s, {j.VitesseSol:0.0} m/s");
+        if (j.Aisance >= 1f && _m.Survie is { } su && _m.Sauvages is { } sv && sv.Nids.Where(q => q.Membres.All(b => !b.Marine) && _m.Globe.P.Altitude(q.Dir) > 1f && q != _m.Aventure?.Foyer && !q.E.Unique && q.E.Stats.Aisance < 1f).OrderBy(q => q.Dir.DistanceTo(g.Ici(j.GlobalPosition))).FirstOrDefault() is { } nid)
+        {
+            // Un vrai piqué : dix mètres plus haut, droit sur la bête ; le même coup posé à terre sert de mesure.
+            g.Rejoint(nid.Dir); j.Place(Vector3.Zero, Mathf.Pi); await Images(120); var c = sv.Betes.Where(b => b.Libre && b.Vivante && b.Nid == nid).OrderBy(b => b.Pos.DistanceTo(j.GlobalPosition)).FirstOrDefault(); float coup = 0, vif = 0; bool sonnee = false;
+            for (int e = 0; e < 4 && c != null && coup <= 0; e++)
+            {
+                c.E.Vie = 400; foreach (var b in nid.Membres) b.Vie = 400; await Saute(); j.ToucheSaut = true; for (int i = 0; i < 900 && j.Altitude < 11f; i++) { j.Voulu = (c.Pos - j.GlobalPosition with { Y = 0 }).Normalized() * (new Vector2(c.Pos.X - j.GlobalPosition.X, c.Pos.Z - j.GlobalPosition.Z).Length() > 15 ? 1 : -1); await Images(1); }
+                j.ToucheSaut = false; bool porte = false; float Reste() => nid.Membres.Min(b => b.Vie); float vie = Reste();
+                for (int i = 0; i < 700 && Reste() >= vie - 1 && (j.EnVol || i < 60); i++)
+                {
+                    var d = c.Pos - j.GlobalPosition; float plat = new Vector2(d.X, d.Z).Length(); j.Voulu = (d with { Y = 0 }).Normalized(); float t = -d.Y / Mathf.Max(6f, -j.Velocity.Y); j.Pique = plat < j.VitesseSol * t + 5f; vif = Mathf.Max(vif, j.Velocity.Length()); if (!porte && d.Length() - c.Rayon < su.Elan + 0.18f * j.Velocity.Length()) { porte = su.Attaque(); } await Images(1);
+                }
+                j.Pique = false; await Images(30); coup = vie - Reste(); sonnee = nid.Membres.Any(b => b.TAssomme > 0); await Images(60);
+            }
+            Controle("coup en piqué", c != null && coup > su.Degats * 1.5f && sonnee, $"{coup:0} de dégâts contre {su.Degats:0} à terre, à {vif:0.0} m/s"); j.ToucheSaut = false;
+        }
         // Lâcher les commandes : elle descend et se pose seule, sans choc ni passage sous le sol.
         j.Voulu = Vector3.Zero; int n = 0; float pire = 0; while (j.EnVol && n < 3000) { await Images(5); n += 5; if (j.Altitude < 1.5f) pire = Mathf.Min(pire, j.Velocity.Y); }
         await Images(40); float ecart = j.GlobalPosition.Y - g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z);

@@ -41,6 +41,8 @@ public partial class Joueur : CharacterBody3D
     public bool Nage { get; private set; }
     /// <summary>Sous la surface : elle va et vient en profondeur.</summary>
     public bool Plonge { get; private set; }
+    /// <summary>Courant subi en plongée (m/s), à redonner à chaque instant par ce qui le produit.</summary>
+    public Vector3 Courant;
     /// <summary>Elle vit dans l'eau ; à terre, elle échoue.</summary>
     public bool Aquatique { get; private set; }
     public bool Echouee => Aquatique && !Nage && _enAir < 0.3f;
@@ -297,7 +299,7 @@ public partial class Joueur : CharacterBody3D
                 float veut = !Actif ? 0 : Pique ? -1f : ToucheSaut ? 1f : Pente * force; _monte = Mathf.MoveToward(_monte, veut, 3f * dt);
                 float vy = _monte * Mathf.Max(1.6f, 0.75f * VitNage * (EnSprint ? 1.35f : 1f)) + (Aquatique || veut < -0.1f ? 0f : 0.35f);
                 if (Fond < 0.5f && vy > 0 && !(EnSprint && ToucheSaut)) vy = Mathf.Min(vy, 0.8f);
-                vel.Y = Mathf.Lerp(vel.Y, vy, 1f - Mathf.Exp(-3.5f * dt));
+                vel += new Vector3(Courant.X, 0, Courant.Z); vel.Y = Mathf.Lerp(vel.Y, vy + Courant.Y, 1f - Mathf.Exp(-3.5f * dt)); Courant = Vector3.Zero;
                 // Bond : lancée à pleine vitesse vers le haut, elle crève la surface.
                 if (pos.Y >= flotte)
                 {

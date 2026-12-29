@@ -38,8 +38,19 @@ public static class EssaisFonds
         }
         foreach (var l in p.Lieux.Where(l => l.Marin).GroupBy(l => l.Genre).Select(q => q.First()))
         {
+            float faim = 0; if (s != null) { s.Insensible = false; s.Faim = s.FaimMax * 0.3f; s.Souffle = s.SouffleMax * 0.7f; faim = s.Faim; }
             await Plonge(l.Dir, 9f); for (int i = 0; i < 300 && !m.Exploration.Carnet.Lieux.Contains(l.Id); i++) await images(1);
-            controle("lieu noyé", m.Exploration.Carnet.Lieux.Contains(l.Id), $"« {l.Nom} », {-l.Altitude:0} m de fond, à {l.Dir.DistanceTo(p.Depart) * p.Rayon:0} m du départ");
+            controle("lieu noyé", m.Exploration.Carnet.Lieux.Contains(l.Id), $"« {l.Nom} », {-l.Altitude:0} m de fond, à {l.Dir.DistanceTo(p.Depart) * p.Rayon:0} m du départ{(s != null && l.Genre == GenreMystere.CarcasseHabitee ? $", faim {faim:0} puis {s.Faim:0}" : "")}, « {m.Hud.DerniereNote} »");
+            if (s != null) { s.Insensible = true; s.Vie = s.VieMax; s.Souffle = s.SouffleMax; }
+            // Les enlisés se tournent, mais jamais sous les yeux ; le gouffre tire, puis repousse.
+            if (l.Genre == GenreMystere.Enlises)
+            {
+                var t = m.Globe.FindChildren("*", "", true, false).OfType<Guetteur>().ToList(); m.Cam.Lacet += 0.001f; var a = t.Select(x => x.Rotation.Y).ToArray(); await images(240); int vus = 0, bouge = 0; var cam = m.GetViewport().GetCamera3D();
+                for (int i = 0; i < t.Count; i++) { bool vu = cam.IsPositionInFrustum(t[i].GlobalPosition + Vector3.Up * 3); if (vu) vus++; if (Mathf.Abs(Mathf.AngleDifference(a[i], t[i].Rotation.Y)) > 0.02f) { bouge++; if (vu) bouge += 100; } }
+                m.Cam.Lacet += Mathf.Pi; await images(240); int apres = t.Where((x, i) => Mathf.Abs(Mathf.AngleDifference(a[i], x.Rotation.Y)) > 0.05f).Count();
+                controle("les enlisés se tournent hors de vue", t.Count > 5 && bouge < 100 && apres > 0, $"{t.Count} statues, {vus} en vue et immobiles, {apres} ont tourné une fois dans le dos");
+            }
+            if (l.Genre == GenreMystere.GouffreQuiRespire) { float mn = 0, mx = 0; j.Voulu = Vector3.Zero; for (int i = 0; i < 620; i++) { await images(1); if (!j.Plonge) { j.Pique = true; await images(10); j.Pique = false; } var c = m.Globe.Coeur(l) - j.GlobalPosition; if (c.Length() > 1) { float v = j.Courant.Dot(c.Normalized()); mn = Mathf.Min(mn, v); mx = Mathf.Max(mx, v); } } controle("le gouffre respire", mx > 0.15f && mn < -0.5f, $"il aspire à {mx:0.0} m/s et souffle à {-mn:0.0} m/s"); }
         }
         controle("bancs", m.Bancs.Presents >= 2, $"{m.Bancs.Presents} autour de la bête"); g.Rejoint(p.Depart); j.Place(Vector3.Zero, 0); await images(110); controle("bandeau à terre", !m.Exploration.SousLaMer, "");
     }

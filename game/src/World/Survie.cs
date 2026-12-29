@@ -368,6 +368,11 @@ public partial class Survie : Node
     /// <summary>Distance à laquelle un assaut peut atteindre une bête, élan compris.</summary>
     public float Elan => Mathf.Clamp(_j.Course * 0.32f, 1.35f, 1.9f) + _j.Longueur * 0.55f;
 
+    float _vifVol; bool _piqueDit;
+    /// <summary>Ce qu'un coup porté en plein vol gagne : rien en planant, jusqu'à trois fois la force au bout d'un vrai piqué. Une bête ailée est légère : c'est sa vitesse qui tue.</summary>
+    public float ForcePique => 1f + 2f * Bruit.Lisse(5.5f, 13f, _vifVol);
+    void NoteVol() { if (_j.EnVol) _vifVol = Mathf.Max(_vifVol, new Vector2(_j.VitesseSol, _j.Velocity.Y).Length()); }
+
     /// <summary>Frappe la bête la plus proche devant soi, ou le vide.</summary>
     public bool Attaque()
     {
@@ -375,18 +380,20 @@ public partial class Survie : Node
         Lache(); Repose(); _gibier = null; _ennemi = null;
         float mieux = 99f;
         var p = _j.GlobalPosition;
+        // En vol, le coup part de plus loin et de plus haut : la vitesse fait le reste du chemin avant l'impact.
+        float allonge = _j.EnVol ? 0.30f * _j.VitesseSol : 0, dessous = _j.EnVol ? 2.4f + _j.HauteurCorps + 0.40f * Mathf.Max(0, -_j.Velocity.Y) : 0;
         if (_m.Faune != null)
             foreach (var a in _m.Faune.Betes)
             {
                 if (a.Absent > 0 || a.Carcasse > 0) continue;
                 var d = new Vector2(a.Pos.X - p.X, a.Pos.Z - p.Z);
                 float ecart = Mathf.Abs(Mathf.AngleDifference(_j.Cap, Mathf.Atan2(d.X, d.Y)));
-                if (Mathf.Max(d.Length(), Ecart(a, p)) > Elan + 0.2f || (ecart > 1.3f && d.Length() > 1.2f)) continue;
+                if (Mathf.Max(d.Length(), Ecart(a, p)) > Elan + 0.2f + allonge || (ecart > 1.3f && d.Length() > 1.2f)) continue;
                 float note = d.Length() + ecart * 0.8f;
                 if (note < mieux) { mieux = note; _gibier = a; }
             }
-        if (_m.Sauvages?.Devant(Elan + 0.3f) is { Allie: false } s && s.Pos.DistanceTo(p) - s.Rayon < mieux) { _ennemi = s; _gibier = null; }
-        if (!_j.Frappe(_ennemi != null ? Flanc(_ennemi) : _gibier?.Pos)) return false;
+        if (_m.Sauvages?.Devant(Elan + 0.3f + allonge, 1.3f, dessous) is { Allie: false } s && s.Pos.DistanceTo(p) - s.Rayon < mieux) { _ennemi = s; _gibier = null; }
+        if (!_j.Frappe(_ennemi != null ? Flanc(_ennemi) : _gibier?.Pos)) return false; _vifVol = 0; NoteVol();
         if (_gibier != null) _gibier.Fige = 0.42f;   // sursaut : la proie se tasse avant de détaler
         Endurance = Mathf.Max(0.02f, Endurance - 6f);
         return true;
@@ -397,8 +404,8 @@ public partial class Survie : Node
     {
         if (_ennemi is { Vivante: true } e)
         {
-            var q = Flanc(e); var g = _j.Bete.Walker.Mouth; _ennemi = null;
-            if (new Vector2(q.X - g.X, q.Z - g.Z).Length() < 0.95f || new Vector2(q.X - _j.GlobalPosition.X, q.Z - _j.GlobalPosition.Z).Length() < 0.5f + _j.Longueur * 0.5f) { _m.Sauvages.Blesse(e, Degats, null); _m.Cam.Secoue(0.22f); }
+            var q = Flanc(e); var g = _j.Bete.Walker.Mouth; _ennemi = null; NoteVol(); float force = ForcePique, large = 0.35f * (force - 1f);
+            if (new Vector2(q.X - g.X, q.Z - g.Z).Length() < 0.95f + large || new Vector2(q.X - _j.GlobalPosition.X, q.Z - _j.GlobalPosition.Z).Length() < 0.5f + large + _j.Longueur * 0.5f) { _m.Sauvages.Blesse(e, Degats * force, null); _m.Cam.Secoue(0.22f * Mathf.Sqrt(force)); if (force > 1.5f) { _m.Sauvages.Assomme(e, 0.5f + 0.6f * force); if (!_piqueDit) { _piqueDit = true; _m.Hud.Note("Fauchée en plein piqué"); } } }
             _tCible = 0; return;
         }
         var a = _gibier; _gibier = null;

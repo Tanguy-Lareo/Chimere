@@ -21,7 +21,7 @@ public partial class Sauvage
 {
     public Espece E; public Nid Nid; public Creature C; public AnimatableBody3D Corps;
     public Vector3 Pos, But; public float Cap, Vitesse, Vie, Faim, Souffle = 1f, Rayon;
-    public Etat Etat; public float T, Age, TCoup, TDevie, Devie, TRayon, TBlesse = 99f, Pense; public Vector3 Recul;
+    public Etat Etat; public float T, Age, TAssomme, TCoup, TDevie, Devie, TRayon, TBlesse = 99f, Pense; public Vector3 Recul;
     /// <summary>Temps depuis le dernier coup du joueur : une bête qu'il a entamée reste sa victoire, même si une alliée l'achève.</summary>
     public float TJoueur = 99f;
     /// <summary>Ce qu'elle chasse ou fuit : une autre bête, une petite proie, ou le joueur.</summary>
@@ -443,7 +443,7 @@ public partial class Sauvages : Node3D
         SuitNids(dt); if (!Actives) return;
         foreach (var s in Betes.ToArray())
         {
-            s.Age += dt; s.TBlesse += dt; s.TJoueur += dt; s.T -= dt; s.TCoup -= dt; s.TPose -= dt; s.Pense -= dt;
+            s.Age += dt; s.TAssomme -= dt; s.TBlesse += dt; s.TJoueur += dt; s.T -= dt; s.TCoup -= dt; s.TPose -= dt; s.Pense -= dt;
             if (!s.Vivante) { Git(s, dt); continue; }
             if (s.Pris) continue;
             s.Faim = Mathf.Min(1f, s.Faim + dt / 150f); if (s.TBlesse > 12f) s.Vie = Mathf.Min(s.E.Vie, s.Vie + s.E.Vie * 0.012f * dt);
@@ -492,6 +492,7 @@ public partial class Sauvages : Node3D
                 else { w.Reach(w.GrazePoint(), s.E.Stats.Diet.Contains("vase") ? MouthUse.Filtrer : MouthUse.Brouter); s.Faim = Mathf.Max(0, s.Faim - dt * 0.05f); if (s.T <= 0) w.Chew(1.2f); }
                 break;
         }
+        if (s.TAssomme > 0 && !s.Marine) { voulu = Vector3.Zero; allure = 0; }
         bool effort = allure > s.Marche * 1.3f; s.Souffle = Mathf.Clamp(s.Souffle + (effort ? -dt / (s.EnVol ? 26f : 11f) : dt / 14f)   /* en vol, elle plane entre deux passages */, 0, 1);
         if (s.Marine) { Croise(s, voulu, allure, dt); return; }
         Envole(s, ref voulu, ref allure, dt);
@@ -607,6 +608,9 @@ public partial class Sauvages : Node3D
         foreach (var o in s.Nid.Membres.Where(o => o.Vivante && !o.Allie && (o == s || Plat(o.Pos, s.Pos) < 14f && o.Etat is not (Etat.Attaque or Etat.Fuit))).Take(3)) { o.Joueur = par == null; o.Bete = par; o.Proie = null; Passe(o, Etat.Attaque, 12f); }
     }
 
+    /// <summary>Jetée à terre par un piqué : elle ne fuit ni ne frappe avant de s'être relevée.</summary>
+    public void Assomme(Sauvage s, float duree) { if (!s.Vivante || s.E.Unique) return; s.TAssomme = duree; s.TCoup = Mathf.Max(s.TCoup, duree + 0.3f); s.Vitesse = 0; }
+
     void Meurt(Sauvage s, Sauvage par)
     {
         s.Vie = 0; s.Vivante = false; s.Etat = Etat.Mort; s.Age = 0; s.Sens = R(0, 1) < 0.5f ? 1 : -1; s.C.Walker.Animated = false; s.Nid.Morts++; s.Nid.Repeuple = 150f;
@@ -642,12 +646,12 @@ public partial class Sauvages : Node3D
     }
 
     /// <summary>Bête vivante la plus proche devant le joueur : celle que l'on vise, que l'on nomme.</summary>
-    public Sauvage Devant(float portee, float angle = 1.3f)
+    public Sauvage Devant(float portee, float angle = 1.3f, float dessous = 0)
     {
         Sauvage m = null; float mieux = 99f;
         foreach (var s in Betes)
         {
-            if (!s.Vivante) continue; var d = s.Pos - _j.GlobalPosition; if (Mathf.Abs(d.Y) > Atteinte + _j.HauteurCorps) continue; float l = new Vector2(d.X, d.Z).Length() - s.Rayon, e = Mathf.Abs(Mathf.AngleDifference(_j.Cap, Mathf.Atan2(d.X, d.Z)));
+            if (!s.Vivante) continue; var d = s.Pos - _j.GlobalPosition; if (Mathf.Abs(d.Y) > Atteinte + _j.HauteurCorps && !(d.Y < 0 && -d.Y < dessous)) continue; float l = new Vector2(d.X, d.Z).Length() - s.Rayon, e = Mathf.Abs(Mathf.AngleDifference(_j.Cap, Mathf.Atan2(d.X, d.Z)));
             if (l > portee || e > angle && l > 0.8f) continue; float q = l + e * 0.8f; if (q < mieux) { mieux = q; m = s; }
         }
         return m;

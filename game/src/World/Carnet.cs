@@ -22,6 +22,8 @@ public class Carnet
         public float Etrangete { get; set; }
         public List<int> Lieux { get; set; } = new();
         public List<int> Regions { get; set; } = new();
+        /// <summary>Lieux montrés par les enlisés sans qu'on y soit allé.</summary>
+        public List<int> Entrevus { get; set; } = new();
         public int TotalLieux { get; set; }
         /// <summary>Le grand prédateur : son nom une fois connu, et ce qu'on lui a fait (World.Seigneur.Fait).</summary>
         public string Seigneur { get; set; }
@@ -45,14 +47,14 @@ public class Carnet
     static string Chemin(ParamPlanete p) => Path.Combine(Dossier, p.Cle + ".json");
 
     public readonly Fiche F;
-    public readonly HashSet<int> Lieux, Regions;
+    public readonly HashSet<int> Lieux, Regions, Entrevus;
     readonly ParamPlanete _p;
 
     public Carnet(ParamPlanete p)
     {
         _p = p; F = Lit(Chemin(p)) ?? new Fiche();
         F.Nom = p.Nom; F.Graine = p.Graine; F.Rayon = p.Rayon; F.Eau = p.Eau; F.Temperature = p.Temperature; F.Humidite = p.Humidite; F.Relief = p.Relief; F.Etrangete = p.Etrangete;
-        Lieux = F.Lieux.ToHashSet(); Regions = F.Regions.ToHashSet();
+        Lieux = F.Lieux.ToHashSet(); Regions = F.Regions.ToHashSet(); Entrevus = (F.Entrevus ?? new()).ToHashSet();
     }
 
     static Fiche Lit(string chemin)
@@ -64,7 +66,7 @@ public class Carnet
 
     public void Enregistre()
     {
-        F.Lieux = Lieux.OrderBy(x => x).ToList(); F.Regions = Regions.OrderBy(x => x).ToList(); F.Vue = DateTime.UtcNow;
+        F.Lieux = Lieux.OrderBy(x => x).ToList(); F.Entrevus = Entrevus.OrderBy(x => x).ToList(); F.Regions = Regions.OrderBy(x => x).ToList(); F.Vue = DateTime.UtcNow;
         try
         {
             Directory.CreateDirectory(Dossier); var c = Chemin(_p);

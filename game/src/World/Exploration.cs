@@ -134,7 +134,7 @@ public partial class Carte : CanvasLayer
     }
 
     /// <summary>Un lieu se montre s'il est découvert, ou si sa région a été traversée.</summary>
-    bool Connu(Lieu l) => _x.Carnet.Lieux.Contains(l.Id) || _x.Carnet.Regions.Contains(l.Region);
+    bool Connu(Lieu l) => _x.Carnet.Lieux.Contains(l.Id) || _x.Carnet.Entrevus.Contains(l.Id) || _x.Carnet.Regions.Contains(l.Region);
 
     Vector2? Ecran(Vector3 dir)
     {

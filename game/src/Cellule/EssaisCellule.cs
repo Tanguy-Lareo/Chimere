@@ -90,10 +90,11 @@ public class EssaisCellule
     /// Mesure de la difficulté (« --mesure ») : des joueurs imités, novices puis habitués, jouent chacun une partie entière.
     /// Une ligne par niveau et par régime ; le détail par palier dit où l'on meurt.
     /// </summary>
+    /// <summary>D'une graine à l'autre, une même bouche va de 0 à 7 morts : sous une vingtaine de graines, la moyenne ne dit rien.</summary>
     async Task Mesure()
     {
-        int n = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--graines=")) is { } g ? int.Parse(g[10..]) : 6;
-        foreach (bool novice in new[] { true, false }) foreach (var regime in new[] { Regime.Algues, Regime.Chair, Regime.Deux })
+        int n = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--graines=")) is { } g ? int.Parse(g[10..]) : 24; string seul = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--mesure="))?[9..];
+        foreach (bool novice in new[] { true, false }) foreach (var regime in new[] { Regime.Algues, Regime.Chair, Regime.Deux }.Where(r => seul == null || r.ToString().ToLowerInvariant() == seul))
         {
             var durees = new List<float>(); var morts = new List<int>(); var parPalier = new float[5]; var mortsPalier = new int[5]; var causes = new List<string>(); float alerte = 0, total = 0; int abandons = 0; var premiere = new List<float>();
             for (int k = 1; k <= n; k++)
@@ -156,7 +157,7 @@ public class EssaisCellule
     public async Task Lance()
     {
         await _m.ToSignal(_m.GetTree(), SceneTree.SignalName.ProcessFrame);
-        if (OS.GetCmdlineUserArgs().Contains("--mesure")) { await Mesure(); _m.GetTree().Quit(); return; }
+        if (OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--mesure"))) { await Mesure(); _m.GetTree().Quit(); return; }
         try
         {
             Regles(); Organes(); Echelle(); await Scene(); await Gestes(); _m.Fige = true; int n = OS.GetCmdlineUserArgs().Contains("--long") ? 4 : 1;

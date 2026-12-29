@@ -459,6 +459,7 @@ public partial class Globe : Terrain
     }
     ShaderMaterial _appel;
 
+    public Vector3 CoeurLocal(Lieu l) => (_lieux[l.Id].M ??= Modele(l)).Coeur;
     /// <summary>Position du cœur d'un lieu, dans la scène.</summary>
     public Vector3 Coeur(Lieu l)
     {

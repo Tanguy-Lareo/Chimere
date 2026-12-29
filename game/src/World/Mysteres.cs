@@ -4,10 +4,10 @@ using Godot;
 
 namespace Chimere.World;
 
-public enum GenreMystere { CercleDePierres, OssuaireGeant, ArbreMonde, Monolithe, Nid, Meteore, Arche, Statue, Epave, Puits, JardinDeCristal, Orgues, CouveeNoyee, OeilDeLAbime }
+public enum GenreMystere { CercleDePierres, OssuaireGeant, ArbreMonde, Monolithe, Nid, Meteore, Arche, Statue, Epave, Puits, JardinDeCristal, Orgues, CouveeNoyee, OeilDeLAbime, CarcasseHabitee, GouffreQuiRespire, Enlises, ChampDOeufs }
 
 /// <summary>Un lieu à découvrir : trois maillages (un par shader) et ses repères au sol.</summary>
-public class ModeleMystere
+public partial class ModeleMystere
 {
     /// <summary>solide.gdshader (collision), feuillage.gdshader, lueur.gdshader.</summary>
     public Facettes Solide = new(), Feuilles = new(), Lueur = new();
@@ -691,6 +691,10 @@ public static partial class Mysteres
             case GenreMystere.JardinDeCristal: Jardin(m, rng); break;
             case GenreMystere.CouveeNoyee: Couvee(m, rng); break;
             case GenreMystere.OeilDeLAbime: OeilAbime(m, rng); break;
+            case GenreMystere.CarcasseHabitee: Carcasse(m, rng); break;
+            case GenreMystere.GouffreQuiRespire: Gouffre(m, rng); break;
+            case GenreMystere.Enlises: Enlises(m, rng); break;
+            case GenreMystere.ChampDOeufs: Champ(m, rng); break;
             default: Orgues(m, rng); break;
         }
         foreach (var f in new[] { m.Solide, m.Feuilles, m.Lueur })
@@ -1753,6 +1757,7 @@ public static partial class Mysteres
 
     public static string Nom(GenreMystere g, Random rng) => g switch
     {
+        >= GenreMystere.CarcasseHabitee => NomNoye(g, rng),
         GenreMystere.CouveeNoyee or GenreMystere.OeilDeLAbime => NomMarin(g, rng),
         GenreMystere.CercleDePierres => Tire(rng, "Les Dormeurs", "Le Conseil muet", "La Ronde", "Les Neuf Absents", "Le Cercle des Témoins", "L’Assemblée", "Ceux qui attendent"),
         GenreMystere.OssuaireGeant => Tire(rng, "La Côte du Titan", "La Nef d’os", "Le Grand Gisant", "La Bête recousue", "Le Dernier Pas", "L’Échine", "Celui qui est tombé"),
@@ -1770,6 +1775,7 @@ public static partial class Mysteres
 
     public static string Recit(GenreMystere g, Random rng) => g switch
     {
+        >= GenreMystere.CarcasseHabitee => RecitNoye(g, rng),
         GenreMystere.CouveeNoyee or GenreMystere.OeilDeLAbime => RecitMarin(g, rng),
         GenreMystere.CercleDePierres => Tire(rng,
             "Chaque pierre porte un signe : une griffe, une aile, un œil. La place du dernier est vide.",
@@ -1836,7 +1842,7 @@ public static partial class Mysteres
     /// <summary>Biomes où le lieu peut apparaître.</summary>
     public static Zone[] Biomes(GenreMystere g) => g switch
     {
-        GenreMystere.CouveeNoyee or GenreMystere.OeilDeLAbime => Array.Empty<Zone>(),   // sous la mer, placés par PlaceLieuxMarins
+        >= GenreMystere.CouveeNoyee => Array.Empty<Zone>(),   // sous la mer, placés par PlaceLieuxMarins
         GenreMystere.CercleDePierres => new[] { Zone.Prairie, Zone.Bosquet, Zone.Neige, Zone.Marais },
         GenreMystere.OssuaireGeant => new[] { Zone.Desert, Zone.Savane, Zone.Neige, Zone.Marais },
         GenreMystere.ArbreMonde => new[] { Zone.Bosquet, Zone.Jungle, Zone.Prairie, Zone.Champignons },
