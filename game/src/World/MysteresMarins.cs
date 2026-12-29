@@ -65,11 +65,11 @@ public static partial class Mysteres
     }
 
     static string NomMarin(GenreMystere g, Random rng) => g == GenreMystere.CouveeNoyee
-        ? Tire(rng, "La Couvée noyée", "Les Captifs", "Ceux qu’on a retenus", "Le Berceau sous la mer", "Les Cœurs attachés")
+        ? Tire(rng, "La Couvée noyée", "Les Captifs", "Ceux qu’on a retenus", "Le Berceau sous la mer", "Les Cœurs attachés", "Les Lestés", "La Dernière Portée", "Ce qui bat au fond", "Les Jamais nés", "La Nourrice noire", "Les Cousues", "Le Chapelet")
         : Tire(rng, "L’Œil d’en dessous", "Celui qui ne dort pas", "La Paupière", "Le Regard du fond", "Ce que l’on a voulu coudre");
 
     static string RecitMarin(GenreMystere g, Random rng) => g == GenreMystere.CouveeNoyee
-        ? Tire(rng, "Les câbles ne les retiennent pas de couler. Ils les empêchent de remonter.", "Des coutures les tiennent fermés. L’une d’elles a cédé, de l’intérieur, il n’y a pas si longtemps.", "Ils battent tous au même rythme. Le tien vient de s’y accorder.")
+        ? Tire(rng, "Les câbles ne les retiennent pas de couler. Ils les empêchent de remonter.", "Des coutures les tiennent fermés. L’une d’elles a cédé, de l’intérieur, il n’y a pas si longtemps.", "Ils battent tous au même rythme. Le tien vient de s’y accorder.", "Quelqu’un les a comptés. Il en manque un.", "Aucun poisson ne s’approche. Aucun ne s’est jamais approché.", "Les nœuds sont frais.")
         : Tire(rng, "On a tenté de la recoudre. Les fils tiennent encore d’un côté.", "Il ne te suit pas. Il te reconnaît.", "La fosse n’est pas un gouffre. C’est l’endroit où la paupière s’est ouverte.");
 }
 
@@ -79,7 +79,7 @@ public partial class Planete
     void PlaceLieuxMarins()
     {
         var r = new Random(_g * 17 + 401);
-        void Ajoute(GenreMystere g, Vector3 d, float emprise) { var rn = new Random(r.Next()); Span<float> w = stackalloc float[Biomes.Nb]; Lieux.Add(new Lieu { Id = Lieux.Count, Graine = r.Next(), Genre = g, Dir = d, Altitude = Hauteur(d), Emprise = emprise, Region = Poids(d, w, out _), Marin = true, Nom = Mysteres.Nom(g, rn), Recit = Mysteres.Recit(g, rn) }); }
+        void Ajoute(GenreMystere g, Vector3 d, float emprise) { var rn = new Random(r.Next()); string nom = Mysteres.Nom(g, rn); for (int t = 0; t < 30 && Lieux.Any(l => l.Nom == nom); t++) nom = Mysteres.Nom(g, rn); Span<float> w = stackalloc float[Biomes.Nb]; Lieux.Add(new Lieu { Id = Lieux.Count, Graine = r.Next(), Genre = g, Dir = d, Altitude = Hauteur(d), Emprise = emprise, Region = Poids(d, w, out _), Marin = true, Nom = nom, Recit = Mysteres.Recit(g, rn) }); }
         if (Fosses.Count > 0) { var f = Fosses.OrderBy(f => f.Plan.Dir.DistanceTo(Depart)).First(); var mieux = f.Plan.Dir; float e = 99; var tr = new Vector2(-f.Axe.Y, f.Axe.X);
             // Au creux de la fosse, mais à l'écart des cheminées : on ne doit pas tomber dessus en venant voir la fumée.
             for (int k = -8; k <= 8; k++) for (int j = -9; j <= 9; j++) { var q = f.Plan.De(f.Axe * k * f.Longueur * 0.09f + tr * j * 2f); float pres = 99f; foreach (var (s, _) in f.Sources) pres = Mathf.Min(pres, s.DistanceTo(q) * Rayon); float note = f.Ecart(q) + Bruit.Lisse(52f, 34f, pres) * 3f; if (note < e) { e = note; mieux = q; } } Ajoute(GenreMystere.OeilDeLAbime, mieux, 13.5f); }
@@ -89,6 +89,14 @@ public partial class Planete
         {
             if (pose >= 2) break; float h = Hauteur(d); if (h > -23f || h < -39f || Lieux.Any(l => l.Dir.DistanceTo(d) * Rayon < (l.Marin ? 480f : 60f)) || Ossuaires.Any(o => o.Plan.Dir.DistanceTo(d) * Rayon < 110f) || Fosses.Any(f => f.Ecart(d) < 2.2f)) continue;
             var pl = new Plan(d, Rayon); float pire = 0; for (int k = 0; k < 6; k++) pire = Mathf.Max(pire, Mathf.Abs(Hauteur(pl.De(new Vector2(Mathf.Cos(k * 1.047f), Mathf.Sin(k * 1.047f)) * 13f)) - h)); if (pire > 5f) continue;
+            Ajoute(GenreMystere.CouveeNoyee, d, 12f); pose++;
+        }
+        // Le reste du large : une bête de mer ne peut pas gagner les lieux de la terre, il lui en faut à elle, où qu'elle naisse.
+        pose = 0;
+        foreach (var d in Enumerable.Range(0, n).Select(i => Fibonacci(i, n)).Where(d => Mer(d) > 0.9f).OrderBy(_ => r.Next()))
+        {
+            if (pose >= 10) break; float h = Hauteur(d); if (h > -15f || h < -42f || Lieux.Any(l => l.Dir.DistanceTo(d) * Rayon < (l.Marin ? 320f : 60f)) || Ossuaires.Any(o => o.Plan.Dir.DistanceTo(d) * Rayon < 60f) || Fosses.Any(f => f.Ecart(d) < 1.8f)) continue;
+            var pl = new Plan(d, Rayon); float pire = 0; for (int k = 0; k < 6; k++) pire = Mathf.Max(pire, Mathf.Abs(Hauteur(pl.De(new Vector2(Mathf.Cos(k * 1.047f), Mathf.Sin(k * 1.047f)) * 13f)) - h)); if (pire > 6f) continue;
             Ajoute(GenreMystere.CouveeNoyee, d, 12f); pose++;
         }
     }
