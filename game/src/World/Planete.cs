@@ -566,8 +566,10 @@ public partial class Planete
     public Vector3 Sol(Vector3 p) => Sol(p, false);
     Vector3 Sol(Vector3 p, bool nu) { var d = p.Normalized(); return d * (Rayon + Altitude(d, nu)); }
 
+    /// <summary>Perpendiculaire au sol, tâtée à « e » mètres de part et d'autre. « p » : un point du sol, ou une simple direction, ramenée au rayon.</summary>
     public Vector3 Normale(Vector3 p, float e = 0.9f, bool nu = false)
     {
+        if (p.LengthSquared() < 4f) p = p.Normalized() * Rayon;   // une direction : sans cela, « e » vaudrait presque un rayon de planète et toute pente semblerait plate
         var b = Base(p.Normalized());
         var n = (Sol(p + b.Z * e, nu) - Sol(p - b.Z * e, nu)).Cross(Sol(p + b.X * e, nu) - Sol(p - b.X * e, nu));
         return n.Normalized();
