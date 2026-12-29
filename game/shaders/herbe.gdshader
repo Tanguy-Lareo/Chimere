@@ -9,6 +9,8 @@ uniform float approche = 0.0;      // en deçà, la touffe s'efface (relais par 
 uniform vec3 joueur = vec3(0.0, -1000.0, 0.0);
 uniform float rayon = 1.0;        // rayon d'écartement
 uniform float contre_jour = 0.35;
+uniform vec4 foulees[10];          // herbe arrachée par une grosse bête : point (monde) et rayon
+uniform int nb_foulees = 0;
 
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
@@ -18,6 +20,7 @@ void vertex() {
 	float ech = 1.0 - smoothstep(portee * 0.7, portee, d + alea * portee * 0.15);
 	ech *= approche > 0.0 ? smoothstep(approche * 0.6, approche, d) : 1.0;
 	ech *= smoothstep(0.5, 1.7, distance(o.xz, cam.xz)); // rien devant l'objectif
+	for (int i = 0; i < nb_foulees; i++) ech *= 0.12 + 0.88 * smoothstep(0.65, 1.05, distance(o.xz, foulees[i].xz) / foulees[i].w + alea * 0.2);
 	vec3 w = mix(o, VERTEX, ech);
 	float haut = max(w.y - o.y, 0.0);
 	float rafale = bruit2((o.xz + defile) * 0.07 + vec2(TIME * 0.55, TIME * 0.21));

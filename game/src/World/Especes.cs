@@ -25,9 +25,13 @@ public class Espece
     public int Min, Max;
     public float Vie, Degats;
     public float Poids => Stats.Weight;
+    /// <summary>Seule de son espèce, elle porte un nom propre : le grand prédateur.</summary>
+    public bool Unique;
+    /// <summary>Son nom dans une phrase : « le X des bois », ou son nom propre.</summary>
+    public string Avec(string article) => Unique ? Nom : $"{article} {Nom}";
     public bool Chasse => Regime != Regime.Herbivore;
     /// <summary>Points d'ADN gagnés à la vaincre, une bouchée à la fois.</summary>
-    public int Adn => Mathf.Clamp(Mathf.RoundToInt(2 + Vie * 0.03f + Degats * 0.08f), 2, 14);
+    public int Adn => Unique ? 120 : Mathf.Clamp(Mathf.RoundToInt(2 + Vie * 0.03f + Degats * 0.08f), 2, 14);
 }
 
 /// <summary>Règles de combat communes au joueur et aux bêtes sauvages : tout vient de la fiche de la créature.</summary>

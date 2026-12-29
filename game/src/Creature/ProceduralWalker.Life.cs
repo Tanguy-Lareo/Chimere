@@ -410,7 +410,7 @@ public partial class ProceduralWalker
             if (!_strikeDone && _strikeT >= Impact) { _strikeDone = true; StrikeLands?.Invoke(); }
             if (_strikeT >= StrikeEnd) _strikeT = -1f;
         }
-        if (!Striking && !reaching) GesteMenace(ref neck, ref head, ref bow, ref lunge, ref jaw, ref yaw);
+        if (!Striking && !reaching) { GesteMenace(ref neck, ref head, ref bow, ref lunge, ref jaw, ref yaw); GesteSommeil(ref neck, ref head, ref yaw, ref jaw, dt); }
         float fast = Striking ? om : 7f;
         if (_becDessous) { neck *= 0.35f; head *= 0.35f; }   // la tête porte le manteau : elle hoche à peine
         if (_c.Poche) head -= 0.26f * Mathf.Clamp(jaw, 0f, 1.2f);
@@ -434,7 +434,7 @@ public partial class ProceduralWalker
             float calm = Mathf.Min(1f, 0.75f / Mathf.Max(0.1f, reach));
             _lookGoalYaw *= calm; _lookGoalPitch *= calm;
         }
-        float away = idle ? 1f : reaching || Striking ? 0f : 0.12f;
+        float away = Dort ? 0f : idle ? 1f : reaching || Striking ? 0f : 0.12f;
         _lookYaw.Step(_lookGoalYaw * away * _calme + Mathf.Clamp(_turn.X * 0.16f, -0.4f, 0.4f), idle ? 4.5f : 7f, dt);
         _lookPitch.Step(_lookGoalPitch * away * _calme, 4f, dt);
     }

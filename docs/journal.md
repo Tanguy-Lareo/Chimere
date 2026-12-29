@@ -541,3 +541,15 @@ Demande : « un biome de montagne avec des cavernes et galeries pleines de champ
 - **Reste** (deuxième partie) : champignons plus étranges, lueurs qui réagissent, lac noir, sons, la chose à ne pas réveiller, un lieu au fond.
 
 ![](captures/84-montagnes-creuses.jpg)
+
+## 37. Le grand prédateur
+
+Demande : des créatures « ultra dark, type dragon, ultra prédatrice, qui bouffe tout le monde ».
+
+- **Une bête unique et nommée par planète**, tirée de six charpentes, deux fois plus grande que les autres. On trouve d'abord ses traces :
+  carcasses, troncs brisés, empreintes, silence des autres bêtes.
+- **Juste** : elle avertit environ 3 s avant de charger, un coup ôte au plus 36 % de la vie, et elle renonce si on recule, se cache ou l'effraie.
+- **Récompense** : 120 ADN et jusqu'à trois pièces ; 40 ADN et une pièce pour la première bouchée volée.
+- **Corrigé au passage** : sur une très grande bête, la numérotation des facettes de la peau dépassait la précision d'un nombre à virgule.
+
+![](captures/81-grand-predateur.jpg)

@@ -22,6 +22,8 @@ public sealed class Toile
     /// <summary>Une surface de la peau continue : trois coins par facette, espace créature.</summary>
     public record Etoffe(string Cle, bool Dur, Vector3[] P, Color[] C, float[] Repos, float[] Face, int[] Os, float[] Poids);
 
+    const int PlusDePoints = (1 << 24) / 32 - 64;
+    static int Finesse(Vector3[] p, int i, float maille) => Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(p[i].DistanceTo(p[i + 1]), Mathf.Max(p[i + 1].DistanceTo(p[i + 2]), p[i + 2].DistanceTo(p[i]))) / maille), 1, 31);
     static int Semis(int n) => (n + 1) * (n + 2) / 2;
 
     /// <summary>
@@ -32,11 +34,13 @@ public sealed class Toile
     {
         double aire = 0; foreach (var e in l) for (int i = 0; i < e.P.Length; i += 3) aire += (e.P[i + 1] - e.P[i]).Cross(e.P[i + 2] - e.P[i]).Length() * 0.5;
         float maille = Mathf.Clamp(Mathf.Sqrt((float)aire / (0.433f * (sauvage ? CibleSauvage : Cible))), 0.011f, 0.08f); int debut = 0;
+        // Le rang et la finesse tiennent dans un seul nombre à virgule, exact jusqu'à 2^24 : une très grande peau prend une maille plus lâche.
+        int Total() { long t = 0; foreach (var e in l) for (int i = 0; i < e.P.Length; i += 3) t += Semis(Finesse(e.P, i, maille)); return (int)Math.Min(t, int.MaxValue); }
+        while (Total() > PlusDePoints && maille < 10f) maille *= 1.15f;
         foreach (var e in l)
             for (int i = 0; i < e.P.Length; i += 3)
             {
-                float cote = Mathf.Max(e.P[i].DistanceTo(e.P[i + 1]), Mathf.Max(e.P[i + 1].DistanceTo(e.P[i + 2]), e.P[i + 2].DistanceTo(e.P[i])));
-                int n = Mathf.Clamp(Mathf.CeilToInt(cote / maille), 1, 31); float code = debut * 32 + n; debut += Semis(n);
+                int n = Finesse(e.P, i, maille); float code = debut * 32 + n; debut += Semis(n);
                 for (int j = 0; j < 3; j++) e.Repos[4 * (i + j) + 3] = code;
             }
     }
