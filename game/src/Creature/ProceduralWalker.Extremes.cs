@@ -306,7 +306,7 @@ public partial class ProceduralWalker
     }
 
     /// <summary>
-    /// Avant la soudure : deux mains géantes qui se croisent sous la bête seraient fondues en une seule chair. Les membres s'ouvrent, comme
+    /// Avant la soudure : deux mains ou deux cuisses géantes qui se croisent sous la bête seraient fondues en une seule chair. Les membres s'ouvrent, comme
     /// un mannequin, jusqu'à ne plus se toucher ; la marche les ramène ensuite à leur place.
     /// </summary>
     internal static void Ecarquille(Creature c)
@@ -320,7 +320,7 @@ public partial class ProceduralWalker
         foreach (var p in paires)
         {
             if (p.FirstOrDefault(l => l.Left) is not { } g || p.Count < 2) continue;
-            for (int i = 0; i < 9 && Bas(g).Position.X < 0.015f; i++) Tourne(p, Vector3.Back, pas);
+            for (int i = 0; i < 9 && Bas(g).Merge(Boite(g.Upper)).Position.X < 0.015f; i++) Tourne(p, Vector3.Back, pas);
         }
         // Et l'une derrière l'autre : l'avant s'ouvre vers l'avant, l'arrière vers l'arrière, le milieu ne bouge pas.
         foreach (var (av, ar) in paires.Zip(paires.Skip(1)))
