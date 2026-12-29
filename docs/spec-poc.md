@@ -319,7 +319,7 @@ La mer entoure l'île : eau salée (non buvable), nager au large épuise.
 
 ### 7.3 Commandes
 
-Déplacement ZQSD / WASD (touches physiques), souris = caméra, `Maj` = sprint, `Espace` = saut, `E` = manger / boire, clic gauche ou `F` = attaquer, `X` = menacer, `Échap` = pause (reprendre, retour au builder, quitter).
+Déplacement ZQSD / WASD (touches physiques), souris = caméra, `Maj` = sprint, `Ctrl` = à pas de loup (au sol : les bêtes s’inquiètent d’un quart plus tard), `Espace` = saut, `E` = manger / boire, clic gauche ou `F` = attaquer, `X` = menacer, `Échap` = pause (reprendre, retour au builder, quitter).
 
 ### 7.4 HUD
 

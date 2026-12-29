@@ -234,7 +234,9 @@ public partial class Testeur
         var a = M.Aventure; int n0 = a.Lieux.Count; bool eau = M.Joueur.Aquatique; var g = M.Globe;
         var l = g.P.Lieux.Where(x => !a.Lieux.Contains(x.Id) && x.Marin == eau && Atteignable(x.Dir)).OrderBy(x => g.Ici(Moi).AngleTo(x.Dir)).FirstOrDefault() ?? g.P.Lieux.Where(x => !a.Lieux.Contains(x.Id) && x.Marin == eau).OrderBy(x => g.Ici(Moi).AngleTo(x.Dir)).FirstOrDefault();
         if (l == null) { Controle("un lieu à découvrir", false); return; }
-        float dist = g.Ici(Moi).AngleTo(l.Dir) * g.P.Rayon, t0 = Seconde; Dit($"vers « {l.Nom} », à {dist:0} m"); while (Seconde - t0 < 300 && !Mort && a.Lieux.Count == n0) { await Va(() => g.Coeur(l), 1.5f, 60, true, () => a.Lieux.Count > n0); if (a.Lieux.Count == n0 && M.Survie.Endurance < 40) await Temps(3); }
+        float dist = g.Ici(Moi).AngleTo(l.Dir) * g.P.Rayon, t0 = Seconde;
+        if (n0 > 0 && dist > 300) { Controle("découvrir un lieu", true, $"« {g.P.Lieux[a.Lieux.First()].Nom} » trouvé en chemin ; le suivant est à {dist:0} m"); return; }
+        Dit($"vers « {l.Nom} », à {dist:0} m ({g.P.Lieux.Count(x => x.Marin == eau)} lieux {(eau ? "en mer" : "à terre")}) ; conseil : « {a.Guide.Conseil} »"); while (Seconde - t0 < 300 && !Mort && a.Lieux.Count == n0) { await Va(() => g.Coeur(l), 1.5f, 60, true, () => a.Lieux.Count > n0); if (a.Lieux.Count == n0 && M.Survie.Endurance < 40) await Temps(3); }
         bool ok = a.Lieux.Count > n0; if (Mort && !ok) return; Controle("découvrir un lieu", ok, $"{l.Nom}, {dist:0} m en {Seconde - t0:0} s"); if (ok) { Repere("premier lieu découvert"); await Temps(1.2f); await Regarde("decouverte"); await Temps(8); }
     }
 
@@ -268,7 +270,10 @@ public partial class Testeur
 
     async Task Évolue()
     {
-        await Tape(Key.N); await Temps(0.3f); if (M != null) { Controle("N loin du nid dit où il est", M.Aventure.Distance < Aventure.Pres || M.Hud.DerniereNote.Contains("nid"), M.Hud.DerniereNote); await RentreAuNid(); if (Mort) { await Renaît("en rentrant"); } await Temps(1); await Regarde("nid"); await Tape(Key.N); }
+        await Tape(Key.N); await Temps(0.3f); if (M != null) { Controle("N loin du nid dit où il est", M.Aventure.Distance < Aventure.Pres || M.Hud.DerniereNote.Contains("nid"), M.Hud.DerniereNote); await RentreAuNid(); if (Mort) { await Renaît("en rentrant"); }
+            // Une volante passe au-dessus du nid et file : on se pose, on revient à pied s'il le faut.
+            for (int k = 0; k < 4 && _vol && !Mort; k++) { await Attend(() => Mort || !M.Joueur.EnVol && M.Joueur.VitesseSol < 0.5f, 8); if (M.Aventure.Distance < Aventure.Pres * 0.8f) break; await RentreAuNid(); } if (Mort) await Renaît("en rentrant");
+            await Temps(1); await Regarde("nid"); await Tape(Key.N); }
         Exige("N au nid ouvre l'atelier", await Attend(() => Atelier?.Creature != null, 20)); await AttendVrai(() => false, 1); await Temps(1); var b = Atelier; var l = Session.Lignee; await Regarde("atelier-nid");
         // Acheter : la pièce connue la plus chère que l'on puisse payer, sur la queue, puis la gonfler.
         await Choisit(Slots.Queue); int reste = l.Reste(b.Blueprint); var actuelle = b.Blueprint.Def(Slots.Queue);

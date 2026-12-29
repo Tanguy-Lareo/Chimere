@@ -114,11 +114,17 @@ public partial class Aventure : Node
     {
         if (_m.Survie.Mort) return;
         if (Distance < Pres) { Evolue(); return; }
-        var v = _m.Sauvages.Place(Foyer) - _m.Joueur.GlobalPosition; float d = Foyer.Dir.AngleTo(_m.Globe.Ici(_m.Joueur.GlobalPosition)) * _m.Globe.P.Rayon;
+        _m.Hud.Note($"Ton nid est {Ou(Foyer.Dir)}");
+    }
+
+    /// <summary>« sur ta gauche, à 230 m » : où se trouve ce point de la planète, vu de la caméra.</summary>
+    public string Ou(Vector3 dir)
+    {
+        var v = _m.Globe.VersScene(dir * _m.Globe.P.Rayon) - _m.Joueur.GlobalPosition; float d = dir.AngleTo(_m.Globe.Ici(_m.Joueur.GlobalPosition)) * _m.Globe.P.Rayon;
         // Loin sur la sphère, la direction se lit dans le plan tangent.
         float a = Mathf.AngleDifference(_m.Cam.Lacet + Mathf.Pi, Mathf.Atan2(v.X, v.Z));
         string ou = Mathf.Abs(a) < 0.5f ? "droit devant" : Mathf.Abs(a) > 2.6f ? "derrière toi" : a > 0 ? "sur ta gauche" : "sur ta droite";
-        _m.Hud.Note($"Ton nid est {ou}, à {(d < 1000 ? $"{Mathf.Round(d / 10) * 10:0} m" : $"{d / 1000:0.0} km")}");
+        return $"{ou}, à {(d < 1000 ? $"{Mathf.Round(d / 10) * 10:0} m" : $"{d / 1000:0.0} km")}";
     }
 
     void Evolue()
