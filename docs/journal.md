@@ -538,7 +538,7 @@ Demande : « un biome de montagne avec des cavernes et galeries pleines de champ
 - **Noir** : le jour s'éteint sur 15 m. La lumière des champignons est cuite dans la roche ; quatre vraies lampes au plus suivent la bête, pour elle seule.
 - **Décor** : les changements de forme à 13–66 m se fondent point par point (`fondu.gdshaderinc`). Avant, un arbre changeait d'un coup de silhouette.
 - Essais : `--essai --volet=creux --creature=geant-rhinoceros` (pièces au maximum), `--recette --plan-creux` (plan des réseaux). Captures : `--seul=creux-bouche,creux-grande`.
-- Deuxième partie : §43.
+- Deuxième partie : §44.
 
 ![](captures/84-montagnes-creuses.jpg)
 
@@ -607,7 +607,18 @@ Mesuré sans affichage, sur une machine très chargée ; rien n'est encore mesur
 
 ![](captures/82-partie.jpg)
 
-## 43. Montagnes creuses, deuxième partie
+## 43. Homard, requin-marteau, enlaceur, linceul
+
+- **Homard** : pinces inégales qui claquent à l'attaque et à la menace, huit pattes raides ; il marche au fond de l'eau et tient 150 s sur la rive.
+  Ses pinces se montent sur toute bête, en membres avant ou au bout d'une patte.
+- **Requin-marteau** : un œil au bout de chaque aile de la tête, grande faux dorsale détachable.
+- **Linceul** : voile à nervures et filaments qui engourdissent. Sur une autre bête, la voile tombe en suaire à la marche et s'ouvre à la menace.
+- **Enlaceur** : doigts à ventouses, antennes, queue qui s'enroule. **À étoffer** : ses membres sont plus grêles que sur l'artwork.
+
+![](captures/87-homard-requin-marteau.jpg)
+![](captures/88-enlaceur-linceul.jpg)
+
+## 44. Montagnes creuses, deuxième partie
 
 - **Champignons** : sept espèces au lieu d'un parapluie. Géants à lamelles modélisées et pied gonflé, vieux géant pourri effondré, cloches
   pendantes, étagères sur les parois et les piliers, langues dressées, tapis de fils, couvées. Bave, chairs fendues, os pris dans le mycélium ;

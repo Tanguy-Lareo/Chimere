@@ -200,7 +200,7 @@ public partial class LivingSkin
         bool libre = ProceduralWalker.Depareillee(c);
         foreach (var leg in c.Legs.Concat(c.Arms).Concat(c.Fins))
         {
-            if (leg.Souple) { foreach (var b in leg.Bras) Enfile(b.Chair, b.Os); continue; }
+            if (leg.Souple) { foreach (var b in leg.Bras) Enfile(b.Chair, b.Os, raide: leg.Raide); continue; }
             Group u = Segment(leg.Upper), l = Segment(leg.Lower), f = Segment(leg.Foot);
             Vector3 hip = Rel(leg.Upper).Origin, knee = Rel(leg.Lower).Origin, ankle = Rel(leg.Foot).Origin;
             Vector3 d1 = (knee - hip).Normalized(), d2 = (ankle - knee).Normalized();
@@ -246,6 +246,7 @@ public partial class LivingSkin
         Pendent();
         foreach (var v in c.Volets) Segment(v.Node);
         foreach (var a in c.Antennes) Enfile(a.Chair, a.Os, libre: true);
+        if (c.Voile != null) Tisse(c.Voile);
         if (!draw) { Assouplit(); return; }
         Reperes = new Gabarit(c, BackLength);
         if (peau != null && _peaux.TryGetValue(peau, out var deja)) { Partage(deja); return; }
@@ -291,7 +292,7 @@ public partial class LivingSkin
             for (int i = 0; i < Surfaces.Count; i++)
             {
                 var a = Mesh.Mesh.SurfaceGetArrays(i);
-                l.Add(new Toile.Etoffe(Surfaces[i].key, Surfaces[i].hard, a[(int)Godot.Mesh.ArrayType.Vertex].AsVector3Array(), a[(int)Godot.Mesh.ArrayType.Color].AsColorArray(), a[(int)Godot.Mesh.ArrayType.Custom0].AsFloat32Array(),
+                l.Add(new Toile.Etoffe(Surfaces[i].key, Surfaces[i].hard && !CreatureAssembler.EstMembrane(Mesh.Mesh.SurfaceGetMaterial(i)), a[(int)Godot.Mesh.ArrayType.Vertex].AsVector3Array(), a[(int)Godot.Mesh.ArrayType.Color].AsColorArray(), a[(int)Godot.Mesh.ArrayType.Custom0].AsFloat32Array(),
                     a[(int)Godot.Mesh.ArrayType.Custom1].AsFloat32Array(), a[(int)Godot.Mesh.ArrayType.Bones].AsInt32Array(), a[(int)Godot.Mesh.ArrayType.Weights].AsFloat32Array()));
             }
             Reperes.Prepare(_c.Blueprint.Peinture); _toile = new Toile(Reperes, l); _toile.Peint(_c.Blueprint.Peinture); return _toile;
@@ -312,7 +313,8 @@ public partial class LivingSkin
 
     ShaderMaterial _corne;
     /// <summary>Matières qui portent la peinture : la chair, et la corne si elle est peinte.</summary>
-    public IEnumerable<ShaderMaterial> Peintes => _corne == null ? new[] { _c.SkinMaterial } : new[] { _c.SkinMaterial, _corne };
+    public IEnumerable<ShaderMaterial> Peintes => new[] { _c.SkinMaterial, _corne, _outre, _outre?.NextPass as ShaderMaterial }.Where(m => m != null);
+    ShaderMaterial _outre;   // membrane de la vessie, propre à cette bête dès qu'elle est peinte
 
     /// <summary>Corne prête à recevoir la peinture et le trait du pinceau, même encore nue.</summary>
     public void PrepareCorne() => Enduit(true);
@@ -323,6 +325,11 @@ public partial class LivingSkin
         {
             _corne = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/dur.gdshader") };
             for (int i = 0; i < Surfaces.Count; i++) if (Surfaces[i].hard && Mesh.Mesh.SurfaceGetMaterial(i) != CreatureAssembler.Membrane) Mesh.SetSurfaceOverrideMaterial(i, _corne);   // une membrane reste translucide
+        }
+        if ((Vessie || _c.Voile != null) && _outre == null && Mesh != null && (corne || _teinte != null))
+        {
+            _outre = (ShaderMaterial)CreatureAssembler.Membrane.Duplicate(); _outre.NextPass = (ShaderMaterial)CreatureAssembler.Membrane.NextPass.Duplicate();
+            for (int i = 0; i < Surfaces.Count; i++) if (CreatureAssembler.EstMembrane(Mesh.Mesh.SurfaceGetMaterial(i))) Mesh.SetSurfaceOverrideMaterial(i, _outre);
         }
         foreach (var m in Peintes) Colle(m);
     }
@@ -354,7 +361,7 @@ public partial class LivingSkin
     }
 
     /// <summary>Bras souple : une file d'os sous un seul maillage. Chaque sommet suit les deux os les plus proches le long du bras, enroulements compris.</summary>
-    void Enfile(Node3D chair, Node3D[] os, bool memeBete = false, bool libre = false)
+    void Enfile(Node3D chair, Node3D[] os, bool memeBete = false, bool libre = false, bool raide = false)
     {
         int n = os.Length - 1, b0 = _bones.Count; const int Fin = 5;
         var j = os.Select(o => Rel(o).Origin).ToArray();
@@ -375,7 +382,9 @@ public partial class LivingSkin
             }
             return u;
         }
-        var g = new Group { Base = (x, w, m) => Along(Ou(x) - 0.5f, n, b0, w, m) };
+        // Carapace : la peau ne se fond qu'au ras des articulations.
+        static float Net(float u) { float k = Mathf.Floor(u); return k + Mathf.Clamp((u - k - 0.5f) / 0.30f + 0.5f, 0f, 1f); }
+        var g = new Group { Base = raide ? (x, w, m) => Along(Net(Ou(x) - 0.5f), n, b0, w, m) : (x, w, m) => Along(Ou(x) - 0.5f, n, b0, w, m) };
         _groups[chair] = g; foreach (var o in os) _groups[o] = g;
         _files.Add((chair, g, b0, n));
         if (libre) return;   // planté sur une pièce posée : rien à fondre
@@ -592,7 +601,8 @@ public partial class LivingSkin
         }
         Etage();
         Vector3[] Corps() => shells.Where(s => owners[s.Tag].key == Slots.Corps).SelectMany(s => s.P).ToArray();
-        if (_carapace != null) foreach (var t in tufts) if (t.Key == Slots.Dos) _carapace.Pose(t.P, Corps(), shells.Where(s => owners[s.Tag].key is { } k && Slots.IsLeg(k.EndsWith("_R") ? k[..^2] : k)).SelectMany(s => s.P).Concat(tufts.Where(x => x.Key == Slots.Corps).SelectMany(x => x.P)).ToArray());
+        if (_carapace != null) foreach (var t in tufts) if (t.Key == Slots.Dos) _carapace.Pose(t.P, Corps(), shells.Where(s => owners[s.Tag].key is { } k && Slots.IsLeg(k.EndsWith("_R") ? k[..^2] : k)).SelectMany(s => s.P).Concat(_carapace.Anneaux != null ? Array.Empty<Vector3>() : tufts.Where(x => x.Key == Slots.Corps).SelectMany(x => x.P)).ToArray());
+        if (_carapace?.Anneaux != null) foreach (var t in tufts) if (t.Key is Slots.Corps or Slots.Cou) _carapace.Couche(t.P);
         // Collerette sur un corps qui n'est pas le sien : elle remonte et s'élargit pour ne pas y disparaître.
         if (_col is not { } col || _animaux.GetValueOrDefault(Slots.Corps) == _animaux.GetValueOrDefault(Slots.Cou)) return;
         var corps = Corps();
@@ -669,14 +679,16 @@ public partial class LivingSkin
     /// <summary>Range les facettes dans la toile et, si la bête est peinte, calcule sa peinture : après le mélange des robes, qu'elle recouvre.</summary>
     void Toiles()
     {
-        var l = _tissus.Select(t => new Toile.Etoffe(t.Cle.key, t.Cle.hard, t.P, t.C, t.OP, t.OF, t.OB, t.OW)).ToList();
-        Toile.Numerote(l, _sauvage); Enduis(l);
+        var l = Etoffes(); Toile.Numerote(l, _sauvage); Enduis(l);
     }
+
+    /// <summary>Une membrane est rangée avec les matières dures, mais se peint comme la chair.</summary>
+    List<Toile.Etoffe> Etoffes() => _tissus.Select(t => new Toile.Etoffe(t.Cle.key, t.Cle.hard && !CreatureAssembler.EstMembrane(t.Mat), t.P, t.C, t.OP, t.OF, t.OB, t.OW)).ToList();
 
     void Enduis(List<Toile.Etoffe> l = null)
     {
         var p = _c.Blueprint.Peinture; if (p.Vide) return;
-        _toile = new Toile(Reperes, l ?? _tissus.Select(t => new Toile.Etoffe(t.Cle.key, t.Cle.hard, t.P, t.C, t.OP, t.OF, t.OB, t.OW)).ToList()); _toile.Peint(p);
+        _toile = new Toile(Reperes, l ?? Etoffes()); _toile.Peint(p);
     }
 
     /// <summary>Dernier temps, sur le fil du jeu : confie la peau au moteur et l'attache au squelette.</summary>

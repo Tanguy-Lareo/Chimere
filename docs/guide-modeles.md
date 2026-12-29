@@ -140,6 +140,15 @@ Singes (chimpanzé, gorille) :
 - Une seule paroi, volume fermé : le moteur dessine le fond, puis le devant. Nervures couchées sur les facettes, pas sur la forme lisse, sinon elles flottent.
 - Sur un autre dos, `AssoitVessie` resserre le col et lui fait épouser l'échine. Souffle, enflure et décharge : `ProceduralWalker.Vessie.cs`.
 
+### Voile, filaments, bête suspendue (linceul)
+
+- Pièce `dos` de catégorie « voile » : un seul maillage `Voile`, modelé ouvert, et par nervure une file de nœuds vides `Nerf1_0` à `Nerf1_3` (trois os et la pointe), droite vue de dessus.
+  Le jeu y met la matière translucide de la vessie : alpha 1 pour une nervure pleine, moins de 0,97 pour la membrane.
+- Une bête sans patte au sol qui la porte flotte (`Creature.Suspendue`) : le tronc monte à chaque contraction. Sur les autres, `ProceduralWalker.Voile.cs` calcule un suaire :
+  chaque nervure descend autant que le permet la silhouette de la bête, vue de dessus. Aucun angle à écrire, quel que soit le corps ou la taille.
+- Filaments : des antennes (`Bras1`, `Os1_0`…) avec, à côté, un nœud vide `Pend` : ils tombent, traînent au sol et s'écartent en filet à la menace. Deux sections de maille par os au moins.
+- `"levre": True` dans la fiche : posée sur une autre tête, la pièce va à la babine (barbillons, filaments) au lieu du front.
+
 ### Volets et antennes (veilleur)
 
 - Volet mobile : un maillage `Volet1`, `Volet2`… posé sur sa charnière, et sous lui deux nœuds vides, `Ferme1` et `Ouvert1`. Le jeu le tourne de la première
@@ -249,6 +258,7 @@ Singes (chimpanzé, gorille) :
   Le jeu y passe les os, sans soudure ni marche ; l'animal s'ajoute à `QUEUES_SOUPLES` dans `verify_glb.py`. `ProceduralWalker.Ondule.cs` fait le reste :
   trace de la tête, onde (fixe dans le monde à terre, fuyante dans l'eau), corps lové au repos, détente à l'attaque. Rien n'y est propre à la murène :
   un serpent n'a qu'à ne pas avoir de `avant`. Sur une bête à pattes, la queue descend au sol et suit.
+- Un nœud vide `Spire` dans une telle queue : elle se love en crosse au calme, se dresse au-dessus de l'échine à la menace et fouette (`ProceduralWalker.Spire.cs`). La modeler droite, une bague de couleur par os.
 - Racine de queue et bout de cou s'accordent seuls à la pièce voisine, même gonflée (`Raccorde`, `Effile`).
 - Tronc, cou et queue : mêmes courbes `haut`, `bas`, `large`, en `cuirasse_` (alpha 0,8 ou 0,7), pour que rien ne marque leur limite.
 - `murene.mouchetures` : taches rognées au bord des facettes, à 1,2 mm de la peau ; plus haut, elles flottent près des soudures.
@@ -271,6 +281,20 @@ Singes (chimpanzé, gorille) :
 - Tête dont la bouche pend dessous (`Pendant`) : sur un cou étranger, `Coiffe` replie la bouche vers l'avant et relève l'arrière du crâne.
 - Une bête posée sur ses seuls bras et qui a des branchies est « aquatique ». Sans branchies, elle marche à terre.
 - Planche : `flotte` montre la pose modelée ; sans lui, les bras sont étalés au sol.
+
+### Pattes raides et pinces (homard)
+
+- Grappe de pattes articulées : même format que les bras souples, catégorie « pattes », animal ajouté à `GRAPPES`. La chaîne a un genou à `Os_2` ; entre deux
+  nœuds le tronçon reste droit. `ProceduralWalker.Grappe.cs` pose chaque pointe au sol. Elle se greffe à la place des pattes arrière de n'importe quelle bête.
+- Pince : le doigt mobile est un `Volet` sous `Foot` (repères `Ferme`, `Ouvert`). `ProceduralWalker.Pinces.cs` l'arme, le referme au coup, le fait claquer en menace.
+  Montée seule sur une patte (`loup+pied_avant:homard`), elle se couche à plat et sert de pied.
+- Mains différentes à gauche et à droite : ajouter un nœud `FootD` à côté de `Foot`, animal dans `PORTES`. Il est modelé à gauche comme le reste.
+- Capacité « fond » : une bête aquatique coule, marche sur le lit de la mer et remonte à Espace.
+- Volume mince et très creusé dont des morceaux partent à l'envers à l'export : `geo.dehors = True`.
+
+### Tête en travers (requin-marteau)
+
+- L'aile du marteau est un `fuseau` dont on échange les axes, fondu dans le crâne par `ajoute`. L'ancre des yeux est au bout de l'aile : tout œil s'y pose.
 
 ### Tête à grandes mèches (dromadaire)
 

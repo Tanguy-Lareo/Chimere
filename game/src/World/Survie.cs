@@ -67,7 +67,7 @@ public partial class Survie : Node
         {
             _regime = s.Diet; _resistance = s[StatKeys.Resistance]; _nage = s[StatKeys.Nage]; _endu = s[StatKeys.Endurance];
             _sobre = s.Has("sobre"); _capNage = s.Has("nage");
-            SouffleMax = _j.Aquatique ? 75f : 14f + 4f * _nage + (_capNage ? 10f : 0f);
+            SouffleMax = _j.Aquatique ? s.Has("fond") ? 150f : 75f : 14f + 4f * _nage + (_capNage ? 10f : 0f);
             SoifMax = 70f + s[StatKeys.ReserveEau] * 14f;
             EnduranceMax = 55f + _endu * 9f;
             float vigueur = _m.Globe != null ? Session.Lignee?.Vigueur ?? 1f : 1f; VieMax = Combat.Vie(s) * vigueur; Degats = Combat.Degats(_j.Bete.Blueprint, s) * vigueur;

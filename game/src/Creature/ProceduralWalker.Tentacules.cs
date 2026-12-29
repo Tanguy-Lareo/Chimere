@@ -43,11 +43,12 @@ public partial class ProceduralWalker
     void PrepareTentacules()
     {
         _brins.Clear(); _aTerre = new Spring { X = 1 }; _prend = default; _rampe = _jet = 0;
-        _manteau = _c.Neck == null && _c.Tentacules.Any() && _c.Blueprint.Def(Slots.Tete)?.Animal == _c.Blueprint.Def(Slots.Avant)?.Animal ? _c.Head : null;
+        _manteau = _c.Neck == null && _c.Tentacules.Any(t => !t.Membre.Raide) && _c.Blueprint.Def(Slots.Tete)?.Animal == _c.Blueprint.Def(Slots.Avant)?.Animal ? _c.Head : null;
         if (_manteau != null) _manteauTaille = _manteau.Scale;
         var corps = _c.BodyPivot.Transform; int k = 0;
         foreach (var t in _c.Tentacules)
         {
+            if (t.Membre.Raide) continue;
             var racine = PartValidator.RelativeTransform(t.Membre.Root, _c);
             var b = new Brin { T = t, Long = new float[t.N], U = new float[t.N], D = new Vector3[t.N], V = new Vector3[t.N], Q = new Quaternion[t.N], Repos = new Vector3[t.N], Sols = new float[t.N], Vus = new float[t.N] };
             System.Array.Fill(b.Sols, float.MinValue); System.Array.Fill(b.Vus, float.MinValue);

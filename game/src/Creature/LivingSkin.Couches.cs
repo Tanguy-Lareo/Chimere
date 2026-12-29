@@ -140,7 +140,7 @@ public partial class LivingSkin
         foreach (var (a, b, repos, pas) in Ouvertures().ToList()) if (repos > Ouverture || pas > OuvertureAuPas) Desunit(a, b);
         _contacts.Clear(); if (_separes.Count == avant) { Garde(); return false; }
         _aGarder = null; _teinteAGarder = null;
-        _c.RemoveChild(_skeleton); _skeleton.Free(); _skeleton = null; Mesh = null; _corne = null; _toile = null; _teinte = _enduit = null; Surfaces.Clear(); Repliees.Clear();
+        _c.RemoveChild(_skeleton); _skeleton.Free(); _skeleton = null; Mesh = null; _corne = _outre = null; _toile = null; _teinte = _enduit = null; Surfaces.Clear(); Repliees.Clear();
         foreach (var b in _bones) b.Tendeur = -1;
         _lus = lus; return true;
     }
