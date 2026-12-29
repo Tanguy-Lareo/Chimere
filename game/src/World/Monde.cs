@@ -57,6 +57,7 @@ public partial class Monde : Node3D
             if (a.StartsWith("--planete=")) Session.Planete = int.Parse(a[10..]) is var g && g == new ParamPlanete().Graine ? new ParamPlanete() : ParamPlanete.Hasard(g);
             if (a == "--sans-survie") _survie = false;
             if (a == "--essai") _essai = true;
+            if (a == "--lignee" && Session.Planete != null) { Session.Lignee ??= Lignee.Ouvre(Session.Planete); Session.Current ??= Session.Lignee.Creature ?? CreatureBlueprint.Pure("loup"); Session.Lignee.F.Creature = Session.Current.ToJson(); }   // essais avec récompenses, après --planete
         }
         Hud = new Hud();
         AddChild(Hud);

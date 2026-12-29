@@ -60,6 +60,7 @@ public partial class Sauvages
         foreach (var s in Betes.ToArray())
         {
             if (!s.Libre || s.Pris || HorsPortee(s) || Mathf.Abs(s.Pos.Y - pj.Y) > 9f) continue;
+            if (s.Etat != Etat.Fuit && Maitre?.Defie(s, moi, portee, r) == true) continue;
             float d = Plat(s.Pos, pj), face = Mathf.Abs(Mathf.AngleDifference(_j.Cap, Mathf.Atan2(s.Pos.X - pj.X, s.Pos.Z - pj.Z)));
             if (d > (face < 1.3f ? portee : portee * 0.5f)) continue;
             // Elle détalait déjà : elle court de plus belle, et l'on voit que la menace a porté.
@@ -174,8 +175,8 @@ public partial class Survie
         if (_m.Sauvages == null) return;
         var r = DernierEffet = _m.Sauvages.Intimide(moi, portee); Menacee?.Invoke(r);
         if (r.Total == 0 && r.Amie == null && _m.Sauvages.Betes.Any(s => s.Libre && s.Pos.DistanceTo(_j.GlobalPosition) < 30f)) { _m.Hud.Note("Trop loin : aucune bête ne bronche."); return; }
-        string nom = r.Devant?.E.Nom;
+        string nom = r.Devant?.E.Avec("Le");
         if (r.Amie != null) _m.Hud.Note(r.Amie.Allie ? $"Le {r.Amie.E.Nom} s’écarte de toi, blessé." : $"Le {r.Amie.E.Nom} ne te suit plus.");
-        else if (nom != null) _m.Hud.Note(r.Devant.Etat switch { Etat.Fuit => $"Le {nom} détale.", Etat.Recule when r.Devant.Renonce => $"Le {nom} renonce.", Etat.Recule => r.Devant.E.Regime == Regime.Carnivore ? $"Le {nom} hésite." : $"Le {nom} recule.", _ => $"Le {nom} ne cède pas." });
+        else if (nom != null) _m.Hud.Note(r.Devant.Etat switch { Etat.Fuit => $"{nom} détale.", Etat.Recule when r.Devant.Renonce => $"{nom} renonce.", Etat.Recule => r.Devant.E.Regime == Regime.Carnivore ? $"{nom} hésite." : $"{nom} recule.", _ => $"{nom} ne cède pas." });
     }
 }

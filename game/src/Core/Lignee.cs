@@ -39,6 +39,8 @@ public class Lignee
         public double[] Monde { get; set; }
         /// <summary>Trait légué par la phase cellule ; vide si la lignée a commencé sur la terre ferme.</summary>
         public string Trait { get; set; } = "";
+        /// <summary>Ce que la lignée a obtenu du grand prédateur (World.Seigneur.Fait).</summary>
+        public int Seigneur { get; set; }
     }
 
     /// <summary>De quoi naître : un animal simple, ou un premier mélange modeste.</summary>

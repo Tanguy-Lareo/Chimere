@@ -53,6 +53,9 @@ public partial class Aventure : Node
     /// <summary>Trace du Moissonneur : un peu d'ADN, et des pièces que rien ne porte sur ce monde.</summary>
     public void Contact(int adn, string quoi, int pieces, Random r) => Gagne(adn, Suite(quoi, L.Contact(pieces, r)));
 
+    /// <summary>Prise sur le grand prédateur : de l'ADN, et ses pièces les plus rares.</summary>
+    public void Trophee(int adn, string quoi, CreatureBlueprint plan, int pieces) => Gagne(adn, Suite(quoi, L.Apprend(plan, pieces)));
+
     void Gagne(int adn, string quoi)
     {
         L.Gagne(adn); _m.Hud.Note(string.Join("   ·   ", new[] { adn > 0 ? $"+{adn} ADN" : "", quoi }.Where(x => x != ""))); _tSauve = Mathf.Max(_tSauve, 0.01f);
@@ -76,7 +79,7 @@ public partial class Aventure : Node
         int adn = aliment switch { "fruit" => 2, "plante_coriace" => 3, "proie" => 3, "poisson" => 3, "carcasse" => 3, _ => 0 };
         if (adn == 0 || e == Foyer.E) return;
         // Goûter une espèce pour la première fois apprend quelque chose d'elle.
-        if (e != null && !L.F.Especes.Contains(e.Id)) { L.F.Especes.Add(e.Id); Gagne(adn + 8, Suite($"tu goûtes au {e.Nom}", L.Apprend(e.Plan, 1))); return; }
+        if (e != null && !L.F.Especes.Contains(e.Id)) { L.F.Especes.Add(e.Id); Gagne(adn + 8, Suite($"tu goûtes {(e.Unique ? "à" : "au")} {e.Nom}", L.Apprend(e.Plan, 1))); return; }
         Gagne(adn, "");
     }
 
@@ -84,7 +87,7 @@ public partial class Aventure : Node
 
     void Tuee(Sauvage s, bool parJoueur)
     {
-        if (!parJoueur || s.E == Foyer.E) return;
+        if (!parJoueur || s.E == Foyer.E || s.E.Unique) return;   // le grand prédateur a sa propre récompense
         L.F.Victoires++; Gagne(s.E.Adn, Suite("", L.Apprend(s.E.Plan, 1)).TrimStart(' ', '·'));
     }
 

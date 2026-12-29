@@ -64,6 +64,9 @@ public static partial class CreatureAssembler
             AttachChildren(c, bp, body);
             Rangs(c, bp);
             MatchLimbs(c, bp);
+            // Pattes trop courtes attachées plus bas : celle du milieu se règle de nouveau sur elles.
+            if (ProceduralWalker.AttacheBas(c)) AccordeMilieu(c, bp, c.Legs.FirstOrDefault(l => l.Front), c.Legs.FirstOrDefault(l => l.Hind));
+            ProceduralWalker.SortLeCou(c);
             AffineMilieu(c, bp);
             Raccorde(c, body);
             Voile(c, bp, body);
@@ -75,6 +78,7 @@ public static partial class CreatureAssembler
         Eveille(c);
         Ailes.Plie(c, peau);
         Degage(c, bp);
+        ProceduralWalker.Ecarquille(c);
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
         if (!fuse) SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
         if (peau != null && !bp.Peinture.Vide) peau += "/" + bp.Peinture.Empreinte;   // même corps, autre peinture : autre peau
@@ -129,7 +133,7 @@ public static partial class CreatureAssembler
                 var r = Rel(ferme);
                 float sol = (r * ferme.Upper.Position).Y - Mathf.Max(0.05f, -(ferme.Knee + ferme.Ankle + ferme.TipOffset).Y) * Mathf.Abs(r.Basis.Scale.Y);
                 float epaule = ((Rel(l) * l.Upper.Position).Y - sol) / s, plus = Mathf.Clamp(Mathf.Snapped(0.23f * 2.4f * epaule / haut, 0.05f), 1f, 2.4f);
-                if (plus > 1f) { foreach (var b in l.Bras) Etire(c.Blueprint.Def(l.Front ? Slots.Avant : Slots.Arriere).Id, b, plus); haut *= plus; }
+                if (plus > 1f) { foreach (var b in l.Bras) Etire(c.Blueprint.Def(Slots.Membres[l.Rang]).Id, b, plus); haut *= plus; }
                 haut = Mathf.Clamp(epaule, 0.6f * haut, 3.1f * haut);
             }
             // Genou imaginaire bien plié : un bras a de la réserve, le corps passe marches et côtes sans décoller ses appuis.
@@ -184,6 +188,8 @@ public static partial class CreatureAssembler
         float r = 0; if (PartRegistry.Get(id)?.Model?.Instantiate<Node3D>() is { } n)
         {
             foreach (var m in SeamFuser.OwnMeshes(n)) { var t = m.GetAabb().Size; r = Mathf.Max(r, Mathf.Sqrt(t.X * t.Y)); }
+            // Un cou en S compte pour son tube, pas pour la boîte de sa courbe.
+            if (SCou.Ligne(n) is { } l && SeamFuser.OwnMeshes(n).SelectMany(m => m.Mesh.GetFaces()).Select(p => SCou.Ecart(l, p)).OrderBy(d => d).ToList() is { Count: > 0 } e) r = 2f * e[e.Count / 2];
             n.Free();
         }
         lock (_sections) _sections[id] = r; return r;
@@ -263,7 +269,7 @@ public static partial class CreatureAssembler
         bool pend = Pendant(tete) > 0; float k = Mathf.Clamp(Mathf.Snapped(b / a, 0.02f), pend ? 0.48f : 0.40f, 1.35f);
         if (Mathf.Abs(k - 1f) < 0.05f) return;
         var fin = PartValidator.RelativeTransform(bout, cou).Origin; float l2 = fin.LengthSquared(); if (l2 < 1e-5f) return;
-        int i = 0;
+        int i = 0; var ligne = SCou.Ligne(cou);
         foreach (var m in SeamFuser.OwnMeshes(cou).ToList())
         {
             var key = (def.Id, $"bout {k:0.00}{pend}", i++);
@@ -273,6 +279,7 @@ public static partial class CreatureAssembler
                 _fitted[key] = mesh = SpineCurve.Warp(m.Mesh, v =>
                 {
                     var p = xf * v; float t = p.Dot(fin) / l2; var axe = fin * t;
+                    if (ligne != null) { float q = SCou.Rang(ligne, p); axe = SCou.Point(ligne, q); return back * (axe + (p - axe) * Mathf.Lerp(1f, k, Mathf.SmoothStep(0.35f, 1f, q / (ligne.Length - 1f)))); }
                     // Ce qui dépasse l'ancre était fait pour se perdre dans une grosse tête : une petite s'y noierait.
                     var pose = t > 1f && k < 1f ? fin * (1f + (t - 1f) * k * k * 0.5f) : axe;
                     return back * (pose + (p - axe) * Mathf.Lerp(1f, k, pend ? Mathf.SmoothStep(-0.2f, 1f, t) : Mathf.SmoothStep(0.15f, 0.95f, t)));

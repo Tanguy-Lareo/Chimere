@@ -230,7 +230,7 @@ public partial class BuilderStage : Node3D
         _targetGoal = new Vector3(0, Mathf.Max(box.GetCenter().Y, 0.25f), box.GetCenter().Z);
         _fitRadius = r;
         float foot = Mathf.Max(Mathf.Max(Mathf.Abs(box.Position.Z), Mathf.Abs(box.End.Z)), box.Size.X * 0.5f);
-        _socleGoal = Mathf.Clamp(foot * 0.85f + 0.2f, 0.8f, 3.0f);
+        _socleGoal = Mathf.Clamp(foot * 0.85f + 0.2f, 0.8f, 6.5f);
         if (snap) { _target = _targetGoal; _socleScale = _socleGoal; UpdateCamera(1f, true); }
     }
     float _fitRadius = 1f;
