@@ -67,6 +67,7 @@ public partial class ProceduralWalker : Node
         public Spring Roll, Tilt;       // déroulé du pied, et inclinaison selon le sol
         public float Under;            // hauteur du sol sous le pied levé (monde)
         public float Serre;            // doigts refermés en l'air (échassiers), de 0 à 1
+        public float Sol = float.NaN;  // sol relu sous le pied au repos (monde)
         public float Stretch;          // ce qui manque à la patte tendue pour atteindre son appui (m)
     }
 
@@ -284,7 +285,7 @@ public partial class ProceduralWalker : Node
     /// <summary>Le monde a bougé d'un bloc autour de la créature : appuis et vitesses mémorisés suivent, sans déclencher de pas.</summary>
     public void Rebase(Transform3D t)
     {
-        foreach (var f in _feet) { f.Pos = t * f.Pos; f.From = t * f.From; f.To = t * f.To; f.LastHome = t * f.LastHome; f.HomeVel = t.Basis * f.HomeVel; }
+        foreach (var f in _feet) { float y = f.Pos.Y; f.Pos = t * f.Pos; f.Sol += f.Pos.Y - y; f.From = t * f.From; f.To = t * f.To; f.LastHome = t * f.LastHome; f.HomeVel = t.Basis * f.HomeVel; }
         _lastPos = t * _lastPos; _lastOy = _lastPos.Y; Velocity = t.Basis * Velocity;
         _reachAt = t * _reachAt;
         _capVu += Mathf.Atan2(t.Basis.Z.X, t.Basis.Z.Z); if (_file.Length > 0) System.Array.Fill(_fileSol, float.NaN);
@@ -302,7 +303,7 @@ public partial class ProceduralWalker : Node
         float dt = (float)delta;
         if (dt <= 0) return;
         _time += dt; _dt = Mathf.Min(dt, 0.05f);
-        var xf = _c.GlobalTransform;
+        var xf = _c.GlobalTransform; if (_arrive) Atterrit(xf);
         if (!_started)
         {
             _started = true; _lastPos = xf.Origin;
@@ -413,8 +414,8 @@ public partial class ProceduralWalker : Node
             }
             else
             {
-                // À l'arrêt, les pieds mal placés reviennent un par un.
-                f.IdleTimer = dist > 0.04f + 0.06f * leg ? f.IdleTimer + dt : 0f;
+                // À l'arrêt, les pieds mal placés reviennent un par un ; ceux que le sol ne porte plus, ou qu'il a recouverts, aussi.
+                f.IdleTimer = dist > 0.04f + 0.06f * leg || Decolle(f, xf, dt) ? f.IdleTimer + dt : 0f;
                 if (f.IdleTimer > 0.2f && (_six ? _feet.Count(o => o.Stepping) < 2 : !_feet.Any(o => o.Stepping))) Lift(f, 0.24f);
             }
         }
@@ -428,7 +429,7 @@ public partial class ProceduralWalker : Node
 
     static void Lift(FootState f, float duration)
     {
-        f.Stepping = true; f.T = 0; f.From = f.Pos; f.Under = f.Pos.Y; f.IdleTimer = 0;
+        f.Stepping = true; f.T = 0; f.Sol = float.NaN; f.From = f.Pos; f.Under = f.Pos.Y; f.IdleTimer = 0;
         f.Duration = Mathf.Max(0.07f, duration);
     }
 
