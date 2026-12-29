@@ -17,10 +17,10 @@ public static class Seigneurs
     record Charpente(string Corps, string[] Tetes, string[] Dos, string[] Queues, string Pattes = "", string Bras = "", bool Double = false, float Tete = 1.3f, float Taille = 2.4f);
     static readonly Charpente[] Charpentes =
     {
-        new("dragon", new[] { "dragon", "coureur", "veilleur", "crocodile" }, new[] { "dragon", "dragon", "blinde" }, new[] { "dragon" }, Tete: 1.1f, Taille: 2.2f),
+        new("dragon", new[] { "dragon", "coureur", "veilleur", "crocodile", "avaleur" }, new[] { "dragon", "dragon", "blinde" }, new[] { "dragon", "cisaille" }, Tete: 1.1f, Taille: 2.2f),
         new("crocodile", new[] { "crocodile", "dragon", "coureur" }, new[] { "blinde", "veilleur", "crocodile" }, new[] { "dragon", "crocodile" }, "dragon"),
-        new("varan", new[] { "dragon", "crocodile", "coureur" }, new[] { "crocodile", "blinde", "veilleur", "corolle", "linceul" }, new[] { "dragon", "varan", "enlaceur" }, Double: true),
-        new("ours", new[] { "coureur", "crocodile", "dragon" }, new[] { "blinde", "veilleur", "corolle", "linceul" }, new[] { "dragon", "blinde", "enlaceur" }, Bras: "gorille", Tete: 1.25f, Taille: 2.2f),
+        new("varan", new[] { "dragon", "crocodile", "coureur", "avaleur" }, new[] { "crocodile", "blinde", "veilleur", "corolle", "linceul" }, new[] { "dragon", "varan", "enlaceur" }, Double: true),
+        new("ours", new[] { "coureur", "crocodile", "dragon", "avaleur" }, new[] { "blinde", "veilleur", "corolle", "linceul" }, new[] { "dragon", "blinde", "enlaceur", "cisaille" }, Bras: "gorille", Tete: 1.25f, Taille: 2.2f),
         new("gorille", new[] { "crocodile", "coureur", "dragon" }, new[] { "", "blinde", "linceul" }, new[] { "blinde", "dragon" }, Taille: 2.1f),
         new("blinde", new[] { "crocodile", "dragon", "coureur" }, new[] { "blinde", "dragon" }, new[] { "blinde" }, Tete: 1.15f),
     };
@@ -111,7 +111,7 @@ public static class Seigneurs
 
     const int Tirages = 6;
     /// <summary>À augmenter quand les charpentes, les pièces ou le tirage changent : les choix gardés au carnet sont alors refaits.</summary>
-    public const int Version = 4;
+    public const int Version = 5;
     /// <summary>Le choix déjà fait à une visite précédente, ou un nouveau.</summary>
     public static (CreatureBlueprint plan, int essai, List<string> defauts) Retrouve(Node hote, ParamPlanete p, Zone pays, float etrangete)
     {
