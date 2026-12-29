@@ -371,3 +371,12 @@ godot --headless --fixed-fps 60 --path game res://scenes/E2E.tscn -- "--peaux=ly
 il compte aussi les mèches plantées sur un autre membre. Un animal d'origine doit rester à zéro (l'E2E le vérifie). Dans un nom de mélange,
 `@1.6` est la taille et `^-35` ou `^0_70_0` l'angle (tangage, lacet, roulis) : `loup+queue@1.6^-35`. Ce contrôle ne voit pas un trou :
 regarder aussi le mélange en marche avec `Film.tscn`.
+
+Les raccords se corrigent à l'assemblage (`CreatureAssembler.Raccords.cs`), jamais dans la pièce : une racine de queue ou de cou prend la section
+du tronc ; un tronc coupé net s'affine vers une pièce plus fine ; une pièce de dos garde sa hauteur au-dessus de la peau, pas au-dessus de son
+dos d'origine. Tout se mesure sur la chair, autour des ancres. Dessine donc la racine de la queue et du cou à la section du tronc (un rapport de
+plus de 0,78 fait passer le tronc pour « coupé net »), et pose l'ancre du dos sur la peau. Pour juger un raccord de près :
+
+```
+godot --path game res://scenes/Melanges.tscn -- --pres=queue "--liste=loup+queue:crocodile,requin+queue:loup!90" --out=/dossier   # tete, cou, avant, arriere, dos
+```

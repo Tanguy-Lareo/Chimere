@@ -131,7 +131,7 @@ public partial class ProceduralWalker
     /// </summary>
     void Allonge(LegRig leg, float loin, ref float l1, ref float l2)
     {
-        float veut = Mathf.Clamp(loin / ((l1 + l2) * 0.95f), 1f, 1.8f);
+        float veut = Mathf.Clamp(loin / ((l1 + l2) * 0.95f), 1f, !_libre ? 1.15f : leg.Souple ? 2.6f : 1.8f);   // un tentacule s'étire bien plus qu'une patte
         leg.Etire = _dt > 0 ? Mathf.MoveToward(leg.Etire, veut, 7f * _dt) : veut;
         leg.Lower.Position = leg.Knee * leg.Etire; leg.Foot.Position = leg.Ankle * leg.Etire;
         l1 *= leg.Etire; l2 *= leg.Etire;
@@ -208,7 +208,7 @@ public partial class ProceduralWalker
     /// </summary>
     static Vector3 Replie(LegRig leg, Vector3 d)
     {
-        float min = Folded(leg) * leg.Etire, plat = new Vector2(d.X, d.Z).Length();
+        float min = 0.77f * Folded(leg) * leg.Etire, plat = new Vector2(d.X, d.Z).Length();
         if (d.Length() >= min || Mathf.Abs(d.Y) >= min || plat < 0.12f * min) return d;
         float k = Mathf.Sqrt(min * min - d.Y * d.Y) / plat;
         return new Vector3(d.X * k, d.Y, d.Z * k);
@@ -221,6 +221,7 @@ public partial class ProceduralWalker
     float Effleure(float sol, float dt, out float haut)
     {
         haut = _libre ? 0.85f : 1f; if (!_libre) return sol;
+        if (!Striking && _reachHold <= 0) sol += 0.006f * (1f + Mathf.Sin(_breath));   // une tête trop lourde repose presque au sol : le souffle la soulève encore
         float m = Mathf.Max(0f, _douce.Step(Striking || _reachHold > 0 || Velocity.Length() < 0.3f ? 0f : 0.09f, 8f, dt)), x = MouthAt.Y - sol;
         return m < 0.004f || x > 5f * m ? sol : sol + (x < -8f * m ? 0f : m * Mathf.Log(1f + Mathf.Exp(x / m)));
     }
@@ -232,6 +233,42 @@ public partial class ProceduralWalker
     /// <summary>Longueur de l'élan quand elle attaque : celle des pattes, mais telles qu'elles se tiennent, ouvertes ou pliées.</summary>
     float Elan() => !_libre || _feet.Count == 0 ? Mathf.Max(_serpent ? 0.45f * _fileL : _legLen, 0.32f * _c.Living.BackLength)
         : Mathf.Max(0.28f, Mathf.Min(Mathf.Max(_legLen, 0.32f * _c.Living.BackLength), 0.95f * _feet.Average(f => RestHip(f.Leg))));
+
+    /// <summary>Patte trop longue pour la place qui reste, pliée à fond ou pas assez vite : elle se tasse d'un quart au plus, plutôt que d'enfoncer le pied.</summary>
+    static void Tasse(LegRig leg, float veut, ref float dist, ref float l1, ref float l2)
+    {
+        veut += 0.02f * leg.Length; if (dist <= veut) return;   // quelques millimètres ne méritent pas qu'on y touche
+        float k = Mathf.Max(0.75f, veut / dist), e = leg.Etire * k; l1 *= k; l2 *= k; dist *= k;
+        leg.Lower.Position = leg.Knee * e; leg.Foot.Position = leg.Ankle * e;   // leg.Etire reste tel quel : le tassement ne dure qu'une image, sinon le pied manque le sol en se posant
+    }
+
+    bool _greffe;   // un pied d'un autre animal au bout d'une patte : elle n'a plus tout à fait la longueur qu'il faut, elle s'étire un peu
+    void PrepareGreffe()
+    {
+        _greffe = !_six && _c.Blueprint is { } bp && Slots.Membres.Any(s => bp.Def(s) is { } patte && bp.Def("pied_" + s) is { Model: not null } pied && pied.Animal != patte.Animal);
+    }
+
+    /// <summary>Le nez d'une marche se franchit en montant d'abord : le pied grimpe contre elle, sans sauter plus haut que la patte ne sait se plier.</summary>
+    Vector3 Contremarche(FootState f, Vector3 p, float dt, float haut)
+    {
+        float max = 15f * dt * f.Leg.Length; if (p.Y - f.Pos.Y <= max || f.Under - f.Pos.Y <= max) return p;
+        if (f.Under - Ground(f.Pos, haut).Y < 0.8f * new Vector2(p.X - f.Pos.X, p.Z - f.Pos.Z).Length()) return p;   // une pente, si raide soit-elle, n'est pas une marche
+        f.T = Mathf.Min(f.T, 0.98f);   // il finit de monter avant de se poser
+        return new Vector3(f.Pos.X, f.Pos.Y + max, f.Pos.Z);
+    }
+
+    /// <summary>De combien la hanche sera trop basse quand le pied levé passera dessous, dans les quelques images qui viennent.</summary>
+    float Serre(FootState f, Transform3D xf, Transform3D inv)
+    {
+        float pire = float.MinValue;
+        for (int i = 1; i <= 3; i++)
+        {
+            float d = 0.025f * i, t = Mathf.Min(1f, f.T + d / f.Duration), e = t * t * (3 - 2 * t);
+            var p = f.From.Lerp(f.To, e); p.Y = Mathf.Max(p.Y, Ground(p, xf.Origin.Y).Y);
+            pire = Mathf.Max(pire, Squash(f, inv * (p - f.HomeVel * d)));   // la bête aussi aura avancé
+        }
+        return pire;
+    }
 
     /// <summary>Sur deux pattes, au pas, on ne lève pas un pied tant que l'autre n'est pas presque posé.</summary>
     bool AttendLAutre(FootState f, float run) => _feet.Count <= 2 && run < 0.05f && _feet.Any(o => o != f && o.Stepping && o.T < 0.85f);
