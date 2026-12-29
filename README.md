@@ -27,7 +27,14 @@ Les concept arts donnent l'intention visuelle. En cas d'écart, la pré-spec fai
 | ![](docs/concept-art/07-ambiance-sombre-plaine.png) | Direction artistique : plaine sombre |
 | ![](docs/concept-art/08-ambiance-sombre-marais.png) | Direction artistique : marais |
 
-## Lancer le jeu
+## Jouer
+
+Rien à installer : ouvrir l'archive `Chimere-windows.zip` (ou `linux`, `macos`), puis lancer `Chimere.exe`. Windows prévient que le jeu n'est pas
+signé : « Informations complémentaires », « Exécuter quand même ». Si c'est lent : Réglages, qualité basse. Tout le reste est dans `LISEZ-MOI.txt`.
+
+Ces archives ne sont pas dans le dépôt. Les fabriquer, avec les outils ci-dessous : `python3 tools/exporter.py` (résultat dans `dist/`).
+
+## Développer
 
 Il faut **Godot 4.5.1 .NET** (la version « .NET », pas la standard) et le **SDK .NET 8**.
 

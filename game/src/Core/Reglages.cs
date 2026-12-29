@@ -40,7 +40,7 @@ public static class Reglages
     public static float Ombres => Selon(42f, 70f, 100f);
     /// <summary>Portée du décor (arbres, roches) et de ses formes détaillées, par rapport à la qualité haute.</summary>
     public static float Decor => Selon(0.72f, 0.88f, 1f);
-    public static float Detail => Selon(0.6f, 0.8f, 1f);
+    public static float Detail => Selon(0.75f, 1f, 1f);
     /// <summary>Portée et densité de l'herbe.</summary>
     public static float Herbe => Selon(0.6f, 0.82f, 1f);
     public static float Densite => Selon(0.45f, 0.75f, 1f);
@@ -106,7 +106,7 @@ public static class Reglages
     static void Applique()
     {
         var r = _arbre.Root; r.Msaa3D = Lissage; r.ScreenSpaceAA = Selon(Viewport.ScreenSpaceAAEnum.Fxaa, Viewport.ScreenSpaceAAEnum.Disabled, Viewport.ScreenSpaceAAEnum.Disabled);
-        r.Scaling3DMode = Rendu < 1f ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear; r.Scaling3DScale = Rendu;
+        r.Scaling3DMode = Selon(Viewport.Scaling3DModeEnum.Fsr, Viewport.Scaling3DModeEnum.Bilinear, Viewport.Scaling3DModeEnum.Bilinear); r.FsrSharpness = 0.9f; r.Scaling3DScale = Rendu;
         RenderingServer.DirectionalShadowAtlasSetSize(Selon(2048, 4096, 4096), true);
     }
 
