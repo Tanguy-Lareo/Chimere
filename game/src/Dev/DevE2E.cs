@@ -158,6 +158,26 @@ public partial class DevE2E : Node
                 c.Free(); return ok;
             }
             Check("la vessie respire, s'enfle à la menace et se vide au coup", Outre("souffleur") && Outre("loup+dos@2:souffleur"));
+            // Pointe de la queue au-dessus du dos à la menace, sous lui au calme.
+            bool Love(string nom)
+            {
+                var c = Creatures.CreatureAssembler.Build(Exemples.Get(nom)); c.Walker.GroundProbe = _ => 0f; AddChild(c); var w = c.Walker; void Passe(int n) { for (int i = 0; i < n; i++) w._Process(1 / 60.0); }
+                float Haut() => c.TailSegments.Max(s => s.GlobalPosition.Y); float Bas() => c.TailSegments.Min(s => s.GlobalPosition.Y);
+                Passe(90); float calme = Haut(), sol = Bas(); w.Menace(); Passe(70); bool ok = Haut() > calme + 0.15f && w.Dard > 0.8f; Passe(400); ok &= w.Dard < 0.05f && sol > -0.02f;
+                c.Free(); return ok;
+            }
+            Check("la queue de l'enlaceur se love au calme et se dresse à la menace", Love("enlaceur") && Love("loup+queue:enlaceur"));
+            // La voile porte ce qui n'a pas de pattes ; sur les autres, elle tombe en suaire, puis s'ouvre.
+            bool Voile(string nom, bool porte)
+            {
+                var plan = Exemples.Get(nom); var c = Creatures.CreatureAssembler.Build(plan); c.Walker.GroundProbe = _ => 0f; AddChild(c); var w = c.Walker; void Passe(int n) { for (int i = 0; i < n; i++) w._Process(1 / 60.0); }
+                bool ok = c.Voile?.Nerfs.Length == 10 && c.Suspendue == porte && plan.Suspendue == porte && plan.IsPlayable && !c.Aquatique; float Bout() => c.Voile.Nerfs.Average(n => n.Os[3].GlobalPosition.Y);
+                Passe(30); float bas = Bout(), y0 = 9, y1 = -9; for (int i = 0; i < 260; i++) { Passe(1); y0 = Mathf.Min(y0, c.BodyPivot.Position.Y); y1 = Mathf.Max(y1, c.BodyPivot.Position.Y); }
+                ok &= porte ? y1 - y0 > 0.04f && y0 > 0.4f : w.Etale < 0.05f; w.Menace(); Passe(60); ok &= Bout() > bas + (porte ? 0.05f : 0.3f) && w.Etale > 0.9f; Passe(500); ok &= porte || w.Etale < 0.05f;
+                if (!ok) GD.Print($"   {nom} : tronc {y0:0.00} à {y1:0.00}, bouts {bas:0.00} puis {Bout():0.00}, étalée {w.Etale:0.00}"); c.Free(); return ok;
+            }
+            Check("la voile fait flotter ce qui n'a pas de pattes", Voile("linceul", true) && Voile("murene+dos:linceul", true));
+            Check("la voile tombe en suaire et s'ouvre à la menace", Voile("loup+dos:linceul", false) && Voile("ours+dos@2:linceul", false));
             string Menace(string nom, Creatures.Parade voulue, bool relief)
             {
                 var c = Creatures.CreatureAssembler.Build(Exemples.Get(nom)); c.Walker.GroundProbe = _ => 0f; AddChild(c); var w = c.Walker; void Passe(int n) { for (int i = 0; i < n; i++) w._Process(1 / 60.0); }

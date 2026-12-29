@@ -11,6 +11,9 @@ public partial class ProceduralWalker
 {
     bool _spire; Spring _crosse, _dard, _detente;
 
+    /// <summary>À quel point la queue se dresse pour menacer, de 0 à 1.</summary>
+    public float Dard => _dard.X;
+
     void PrepareSpire()
     {
         _spire = _file.Length > 0 && _file[0].GetParent().FindChild("Spire", true, false) != null;

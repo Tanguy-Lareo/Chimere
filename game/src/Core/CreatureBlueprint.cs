@@ -100,7 +100,7 @@ public class CreatureBlueprint
     public List<string> Missing()
     {
         var m = Slots.Required.Where(s => Def(s) == null).ToList();
-        if (!Slots.Membres.Any(IsGrounded) && !Nageuse) m.Add(Slots.Appui);
+        if (!Slots.Membres.Any(IsGrounded) && !Nageuse && !Suspendue) m.Add(Slots.Appui);
         return m;
     }
 
@@ -109,6 +109,9 @@ public class CreatureBlueprint
 
     /// <summary>Bête sans appui au sol mais qui a des nageoires : elle vit dans l'eau.</summary>
     public bool Nageuse => Def(Slots.Avant)?.Nageoire == true || Def(Slots.Arriere)?.Nageoire == true;
+
+    /// <summary>Aucune patte au sol, mais une voile qui la tient en l'air.</summary>
+    public bool Suspendue => Def(Slots.Dos)?.Category == "voile" && !Slots.Membres.Any(IsGrounded);
 
     public bool IsPlayable => Missing().Count == 0;
 

@@ -30,5 +30,5 @@ void fragment() {
 	vec4 k = toile_curseur(repos); ALBEDO = mix(ALBEDO, k.rgb, k.a); ALPHA = max(ALPHA, k.a);
 #endif
 	EMISSION = t.rgb * corps.x * t.a * 0.85;
-	ROUGHNESS = mix(0.60, 0.34, peau); SPECULAR = 0.45;
+	ROUGHNESS = mix(0.60, 0.42, peau); SPECULAR = 0.36;
 }

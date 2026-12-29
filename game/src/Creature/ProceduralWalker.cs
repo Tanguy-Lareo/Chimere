@@ -132,7 +132,7 @@ public partial class ProceduralWalker : Node
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
         SetupLife(); BorneFlexion(); BorneCou();
-        PrepareTentacules(); PrepareAntennes(); PreparePetales(); PrepareFile();
+        PrepareTentacules(); PrepareAntennes(); PreparePetales(); PrepareFile(); PrepareVoile();
     }
 
     /// <summary>
@@ -190,12 +190,12 @@ public partial class ProceduralWalker : Node
             var l = c.Legs[0];
             height = l.RestDrop - Hip(l).Y;
         }
-        else height = 0f;   // sans pattes : le ventre repose au sol
+        else height = c.Suspendue ? Suspend() : 0f;   // sans pattes : le ventre repose au sol, sauf sous une voile
 
         // Le ventre ne doit pas traverser le sol.
         if (c.Parts.TryGetValue(Slots.Corps, out var body))
         {
-            bool rampe = c.Legs.Count == 0 && c.QueueSouple;   // un petit corps redescend aussi jusqu'au sol
+            bool rampe = c.Legs.Count == 0 && c.QueueSouple && !c.Suspendue;   // un petit corps redescend aussi jusqu'au sol
             float low = rampe ? float.MaxValue : 0f;
             _belly.Clear();
             var under = new Dictionary<int, Vector3>();
@@ -275,7 +275,7 @@ public partial class ProceduralWalker : Node
         _dt = 0;
         foreach (var f in _feet) SolveLeg(f.Leg, f.HomeLocal);
         SolveArms(0f, 0f);
-        PoseTentacules(); PoseAntennes(); PoseFileRepos();
+        PoseTentacules(); PoseAntennes(); PoseFileRepos(); PoseVoile();
         _c.Living.Commit();
     }
 
@@ -326,7 +326,7 @@ public partial class ProceduralWalker : Node
         SolveArms(speed, dt);
         UpdateSecondary(dt, speed);
         UpdateTentacules(xf, dt, speed);
-        UpdateAntennes(xf, dt); UpdatePetales(dt);
+        UpdateAntennes(xf, dt); UpdatePetales(dt); UpdateVoile(dt, speed);
         _c.Living.Dt = dt; _c.Living.Commit();
         _c.UpdateJoints();
     }
@@ -537,6 +537,7 @@ public partial class ProceduralWalker : Node
             _bob = Mathf.Lerp(_bob, lift / _feet.Count * 0.09f * _c.LegLength * (0.4f + _gaitEnergy), 1f - Mathf.Exp(-18f * dt));
             targetY += _bob - 0.012f * _gaitEnergy;
         }
+        else if (_c.Suspendue && !Airborne && !Swimming) TroncSuspendu(xf, dt, speed, ref targetY, ref pitch, ref roll);
         else if (_serpent && !Swimming && !Airborne) TroncAuSol(xf, ref targetY, ref pitch);
         else if (Flying)
         {

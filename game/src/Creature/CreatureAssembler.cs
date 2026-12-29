@@ -678,7 +678,8 @@ public static partial class CreatureAssembler
             if (slot == Slots.Dos)
             {
                 if (def.Category == "vessie") { float k = MatchWings(def, bp.Def(Slots.Corps)); inst.Scale *= k; AssoitVessie(inst, def, bp.Def(Slots.Corps), scale * k); }
-                if (def.Category != "carapace") BendBack(c, anchor, inst);   // ses tuiles se replantent une à une (Carapace)
+                if (def.Category == "voile") inst.Scale *= Mathf.Min(1.7f, MatchWings(PartRegistry.Get("loup_corps"), bp.Def(Slots.Corps)));
+                if (def.Category is not ("carapace" or "voile")) BendBack(c, anchor, inst);   // ses tuiles se replantent une à une (Carapace)
                 Ailes.Declare(c, def, inst);
                 if (c.Wings.Count > 0) inst.Scale *= MatchWings(def, bp.Def(Slots.Corps));
             }
@@ -810,7 +811,7 @@ public static partial class CreatureAssembler
             {
                 var src = m.Mesh.SurfaceGetMaterial(i);
                 string n = src?.ResourceName ?? "";
-                m.SetSurfaceOverrideMaterial(i, m.Name.ToString().StartsWith("Vessie") ? Membrane : n.StartsWith("Dur") ? HardMaterial() : c.SkinMaterial);
+                m.SetSurfaceOverrideMaterial(i, m.Name.ToString() is var nom && (nom.StartsWith("Vessie") || nom == "Voile") ? Membrane : n.StartsWith("Dur") ? HardMaterial() : c.SkinMaterial);
             }
         }
     }

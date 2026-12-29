@@ -309,7 +309,7 @@ public partial class Joueur : CharacterBody3D
         else
         {
             if (IsOnFloor()) { _enAir = 0; if (vel.Y < 0) vel.Y = 0; }
-            else { _enAir += dt; vel.Y -= Gravite * dt; }
+            else { _enAir += dt; vel.Y -= Gravite * dt; if (Bete?.Voile != null && (ToucheSaut || Bete.Suspendue)) vel.Y = Mathf.Max(vel.Y, -2.4f); }
             if (SautDemande && _enAir < 0.14f && Actif) { vel.Y = Mathf.Sqrt(2f * Gravite * (Aquatique ? 0.3f : Saut)); if (Aquatique) _vitesse = 2.2f; _enAir = 1f; }
             // Grimpe : une bête qui saisit s'élève le long des parois qu'elle pousse.
             if (_grimpe && PeutSprinter && force > 0.3f && IsOnWall() && GetWallNormal().Dot(avant) < -0.35f)

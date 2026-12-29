@@ -246,6 +246,7 @@ public partial class LivingSkin
         Pendent();
         foreach (var v in c.Volets) Segment(v.Node);
         foreach (var a in c.Antennes) Enfile(a.Chair, a.Os, libre: true);
+        if (c.Voile != null) Tisse(c.Voile);
         if (!draw) { Assouplit(); return; }
         Reperes = new Gabarit(c, BackLength);
         if (peau != null && _peaux.TryGetValue(peau, out var deja)) { Partage(deja); return; }
@@ -324,7 +325,7 @@ public partial class LivingSkin
             _corne = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/dur.gdshader") };
             for (int i = 0; i < Surfaces.Count; i++) if (Surfaces[i].hard && Mesh.Mesh.SurfaceGetMaterial(i) != CreatureAssembler.Membrane) Mesh.SetSurfaceOverrideMaterial(i, _corne);   // une membrane reste translucide
         }
-        if (Vessie && _outre == null && Mesh != null && (corne || _teinte != null))
+        if ((Vessie || _c.Voile != null) && _outre == null && Mesh != null && (corne || _teinte != null))
         {
             _outre = (ShaderMaterial)CreatureAssembler.Membrane.Duplicate(); _outre.NextPass = (ShaderMaterial)CreatureAssembler.Membrane.NextPass.Duplicate();
             for (int i = 0; i < Surfaces.Count; i++) if (CreatureAssembler.EstMembrane(Mesh.Mesh.SurfaceGetMaterial(i))) Mesh.SetSurfaceOverrideMaterial(i, _outre);

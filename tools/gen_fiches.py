@@ -13,8 +13,8 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "blinde": "blindé", "veilleur": "veilleur", "corolle": "corolle", "souffleur": "souffleur", "enlaceur": "enlaceur", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène", "casoar": "casoar", "albatros": "albatros", "ara": "ara", "flamant": "flamant", "pelican": "pélican"}
-ANIMAL_DE = {"albatros": "d’albatros", "ara": "d’ara", "ours": "d’ours", "corolle": "de la corolle", "souffleur": "du souffleur", "enlaceur": "de l’enlaceur", "blinde": "du blindé", "veilleur": "du veilleur", "hippocampe": "d’hippocampe"}      # élision
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "blinde": "blindé", "veilleur": "veilleur", "corolle": "corolle", "souffleur": "souffleur", "enlaceur": "enlaceur", "linceul": "linceul", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène", "casoar": "casoar", "albatros": "albatros", "ara": "ara", "flamant": "flamant", "pelican": "pélican"}
+ANIMAL_DE = {"albatros": "d’albatros", "ara": "d’ara", "ours": "d’ours", "corolle": "de la corolle", "souffleur": "du souffleur", "enlaceur": "de l’enlaceur", "linceul": "du linceul", "blinde": "du blindé", "veilleur": "du veilleur", "hippocampe": "d’hippocampe"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
 # Les extrémités (pieds, mains) sont taillées dans le modèle du membre : nœud « Foot ».
@@ -68,6 +68,8 @@ NAMES = {
     ("enlaceur", "avant"): ("jambe", "Bras grimpeur de l’enlaceur"), ("enlaceur", "arriere"): ("jambe", "Cuisse coudée de l’enlaceur"), ("enlaceur", "pied_avant"): ("pied", "Main à cinq disques"), ("enlaceur", "pied_arriere"): ("pied", "Pied à cinq disques"),
     ("enlaceur", "corps"): ("", "Corps d’enlaceur"), ("enlaceur", "cou"): ("", "Nuque de l’enlaceur"), ("enlaceur", "tete"): ("", "Tête effilée de l’enlaceur"), ("enlaceur", "bouche"): ("", "Mâchoire à aiguilles"),
     ("enlaceur", "yeux"): ("", "Œil d’encre de l’enlaceur"), ("enlaceur", "dos"): ("carapace", "Lames d’échine"), ("enlaceur", "cornes"): ("corne", "Antennes couchées"), ("enlaceur", "queue"): ("", "Queue qui enlace"),
+    ("linceul", "corps"): ("", "Moyeu du linceul"), ("linceul", "tete"): ("", "Bourgeon du linceul"), ("linceul", "bouche"): ("", "Ventouse à crochets"), ("linceul", "yeux"): ("", "Ocelles du linceul"),
+    ("linceul", "dos"): ("voile", "Voile du linceul"), ("linceul", "cornes"): ("corne", "Filaments du linceul"),
     ("souffleur", "corps"): ("", "Corps de souffleur"), ("souffleur", "cou"): ("", "Nuque du souffleur"), ("souffleur", "tete"): ("", "Tête plate du souffleur"), ("souffleur", "bouche"): ("", "Gueule fendue du souffleur"),
     ("souffleur", "yeux"): ("", "Œil noir du souffleur"), ("souffleur", "dos"): ("vessie", "Vessie nervurée"), ("souffleur", "cornes"): ("corne", "Barbillons du souffleur"),
     ("corolle", "avant"): ("jambe", "Patte-pieu de la corolle"), ("corolle", "arriere"): ("jambe", "Patte arrière de la corolle"), ("corolle", "pied_avant"): ("pied", "Pointe avant de la corolle"), ("corolle", "pied_arriere"): ("pied", "Pointe arrière de la corolle"),
@@ -578,6 +580,16 @@ P["enlaceur"] = {
     "pied_arriere": (0.4, {"saut": 0.5}, ["grimpe"], {}),
     "queue": (9, {"resistance": 1, "endurance": 1}, ["saisie"], {}),
     "dos": (1.5, {"resistance": 1}, [], {}),
+}
+
+# Linceul d'ailleurs (artwork 15) : presque sans poids, il flotte sous sa voile ; ses filaments engourdissent ce qu'ils touchent. Fragile.
+P["linceul"] = {
+    "corps": (4, {"endurance": 3.5, "nage": 2, "vitesse": 1}, ["branchies"], {}),
+    "tete": (1.4, {"resistance": 0.5}, [], {}),
+    "bouche": (0.2, {"resistance": 0.5}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.05, {}, ["vision_large"], {}),
+    "cornes": (0.5, {"portee": 1.5}, ["engourdit"], {"siege": (0.0639, 0.0093, -0.0011), "levre": True}),
+    "dos": (2.2, {"endurance": 2, "saut": 1.5, "nage": 1}, ["suspend"], {}),
 }
 
 # Coureur d'ailleurs (artwork 15) : bipède de course qui voit partout à la fois. Fragile ; ses bras ne portent rien (portance 0).

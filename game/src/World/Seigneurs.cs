@@ -19,9 +19,9 @@ public static class Seigneurs
     {
         new("dragon", new[] { "dragon", "coureur", "veilleur", "crocodile" }, new[] { "dragon", "dragon", "blinde" }, new[] { "dragon" }, Tete: 1.1f, Taille: 2.2f),
         new("crocodile", new[] { "crocodile", "dragon", "coureur" }, new[] { "blinde", "veilleur", "crocodile" }, new[] { "dragon", "crocodile" }, "dragon"),
-        new("varan", new[] { "dragon", "crocodile", "coureur" }, new[] { "crocodile", "blinde", "veilleur", "corolle" }, new[] { "dragon", "varan" }, Double: true),
-        new("ours", new[] { "coureur", "crocodile", "dragon" }, new[] { "blinde", "veilleur", "corolle" }, new[] { "dragon", "blinde" }, Bras: "gorille", Tete: 1.25f, Taille: 2.2f),
-        new("gorille", new[] { "crocodile", "coureur", "dragon" }, new[] { "", "blinde" }, new[] { "blinde", "dragon" }, Taille: 2.1f),
+        new("varan", new[] { "dragon", "crocodile", "coureur" }, new[] { "crocodile", "blinde", "veilleur", "corolle", "linceul" }, new[] { "dragon", "varan", "enlaceur" }, Double: true),
+        new("ours", new[] { "coureur", "crocodile", "dragon" }, new[] { "blinde", "veilleur", "corolle", "linceul" }, new[] { "dragon", "blinde", "enlaceur" }, Bras: "gorille", Tete: 1.25f, Taille: 2.2f),
+        new("gorille", new[] { "crocodile", "coureur", "dragon" }, new[] { "", "blinde", "linceul" }, new[] { "blinde", "dragon" }, Taille: 2.1f),
         new("blinde", new[] { "crocodile", "dragon", "coureur" }, new[] { "blinde", "dragon" }, new[] { "blinde" }, Tete: 1.15f),
     };
 
@@ -111,7 +111,7 @@ public static class Seigneurs
 
     const int Tirages = 6;
     /// <summary>À augmenter quand les charpentes, les pièces ou le tirage changent : les choix gardés au carnet sont alors refaits.</summary>
-    public const int Version = 3;
+    public const int Version = 4;
     /// <summary>Le premier tirage sans défaut ; à défaut, le moins mauvais.</summary>
     public static (CreatureBlueprint plan, int essai, List<string> defauts) Choisit(Node hote, int graine, Zone pays, float etrangete)
     {

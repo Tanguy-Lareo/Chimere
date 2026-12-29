@@ -37,7 +37,7 @@ public partial class ProceduralWalker
             if (_c.Volets.Any(v => !v.Porte)) p |= Parade.Collerette;
             if (_c.Blueprint.Def(Slots.Dos)?.Category == "carapace") p |= Parade.Tuiles;
             else if (_c.Living.Relief > 0.045f) p |= Parade.Crins;
-            if (_c.Wings.Count > 0) p |= Parade.Ailes;
+            if (_c.Wings.Count > 0 || _c.Voile != null) p |= Parade.Ailes;
             if (_c.Antennes.Count > 0 || _brins.Count > 0) p |= Parade.Tentacules;
             if (Attack == AttackKind.Cornes) p |= Parade.Cornes;
             else if (Croque) p |= Parade.Crocs;
