@@ -43,7 +43,7 @@ public partial class Testeur
         for (int k = 0; k < max * Ips; k++)
         {
             if (Mort || M == null) break; if (fini?.Invoke() == true) break; if (but() is not { } p) break; float d = Plat(p, Moi), dh = p.Y - Moi.Y; bool sousEau = j.Aquatique && j.Nage;
-            if (respire && j.Nage && !j.Aquatique && M.Survie.Endurance < M.Survie.EnduranceMax * 0.6f && !_versRive && Rive() is { } rive)
+            if (respire && j.Nage && !j.Aquatique && M.Survie.Endurance < M.Survie.EnduranceMax * 0.6f && !_versRive && Rive(p) is { } rive)
             {
                 // Comme le dit le conseil : au plus court vers la terre, et l'on se repose.
                 if (_trace) Dit($"  à la nage, {M.Survie.Endurance:0} d'endurance, rive à {Plat(rive, Moi):0} m");
@@ -141,10 +141,15 @@ public partial class Testeur
         return null;
     }
 
-    /// <summary>La terre la plus proche, un peu au-dessus de l'eau.</summary>
-    Vector3? Rive()
+    /// <summary>La terre la plus proche, un peu au-dessus de l'eau. Avec un but : à peine plus loin, on préfère la rive d'en face, sinon on tournerait sans fin devant un bras de mer.</summary>
+    Vector3? Rive(Vector3? but = null)
     {
-        for (float r = 4; r < 500; r += r < 60 ? 4 : 12) for (int k = 0; k < 24; k++) { float a = Mathf.Tau * k / 24 + r; var p = Moi + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * r; float h = M.Sol.HeightAt(p.X, p.Z); if (h > M.Sol.Eau(p.X, p.Z) + 0.7f && h < 6) return new Vector3(p.X, h, p.Z); }
+        var pres = Berge(null, 1e9f); if (but is not { } b || pres is not { } q) return pres;
+        float porte = Mathf.Max(4f, M.Survie.Endurance * 0.28f); return Berge(b, porte) is { } face && Plat(face, b) < Plat(q, b) - 3 ? face : q;
+    }
+    Vector3? Berge(Vector3? but, float porte)
+    {
+        for (float r = 4; r < 500; r += r < 60 ? 4 : 12) for (int k = 0; k < 24; k++) { float a = Mathf.Tau * k / 24 + r; var p = Moi + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * r; float h = M.Sol.HeightAt(p.X, p.Z); if (h > M.Sol.Eau(p.X, p.Z) + 0.7f && h < 6 && r < porte && (but is not { } b || Plat(p, b) < Plat(Moi, b) - r * 0.5f)) return new Vector3(p.X, h, p.Z); }
         return null;
     }
 
@@ -229,11 +234,13 @@ public partial class Testeur
 
     async Task Menace()
     {
-        Emoi r = null; bool ok = false;
+        Emoi r = null; bool ok = false; int passes = 0;
         for (int essai = 0; essai < 3 && !ok && !Mort; essai++)
         {
             var s = await Cherche(x => true, 150); if (s == null) { if (!Mort) Controle("trouver une bête à menacer", false); return; }
-            await Va(() => s.Vivante ? s.Pos : null, 8 + s.Rayon, 40, false, null, false, true, true); Oriente(s.Pos, 1); await Attend(() => M.Survie.Endurance > 30 && Seconde - _tMenace > 5, 20); _tMenace = Seconde; var avant = M.Survie.DernierEffet;
+            // On souffle d'abord, on approche ensuite : l'inverse laissait à la bête vingt secondes pour s'éloigner. Et l'on ne crie pas de loin.
+            await Attend(() => Mort || M.Survie.Endurance > 45 && Seconde - _tMenace > 5, 20); await Va(() => s.Vivante ? s.Pos : null, 8 + s.Rayon, 40, false, null, false, true, true);
+            if (Plat(s.Pos, Moi) > 10 + s.Rayon && passes++ < 4) { essai--; continue; } Oriente(s.Pos, 1); _tMenace = Seconde; var avant = M.Survie.DernierEffet;
             if (_trace) Dit($"  X sur {s.E.Nom} ({s.E.Humeur}) à {Plat(s.Pos, Moi):0.0} m, état {s.Etat}, moi {M.Joueur.VitesseSol:0.0} m/s, furtive {M.Joueur.Furtive}");
             await Tape(Key.X); await Temps(0.9f); r = M.Survie.DernierEffet; ok = r != null && r != avant && r.Total > 0;
         }
