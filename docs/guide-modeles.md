@@ -380,3 +380,4 @@ plus de 0,78 fait passer le tronc pour « coupé net »), et pose l'ancre du dos
 ```
 godot --path game res://scenes/Melanges.tscn -- --pres=queue "--liste=loup+queue:crocodile,requin+queue:loup!90" --out=/dossier   # tete, cou, avant, arriere, dos
 ```
+- Bête immobile sur le vrai terrain : `World.tscn -- --planete=7 --essai --volet=aplomb [--seul=sauts|corps] [--betes=loup,ours] [--vues=dossier]`. Qui déplace une bête d'un coup prévient sa marche (`Walker.Arrive()`), sinon ses pieds gardent la hauteur de l'ancien sol.
