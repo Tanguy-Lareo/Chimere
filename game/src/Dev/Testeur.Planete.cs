@@ -168,7 +168,7 @@ public partial class Testeur
         while (Seconde - t0 < max && !Mort)
         {
             var s = M.Sauvages.Betes.Where(x => x.Libre && x.Nid != M.Aventure.Foyer && f(x)).OrderBy(x => Plat(x.Pos, Moi)).FirstOrDefault(); if (s != null) return s;
-            var n = M.Sauvages.Nids.Where(x => x != M.Aventure.Foyer && !vus.Contains(x) && f(new Sauvage { E = x.E }) && Atteignable(x.Dir)).OrderBy(x => Plat(M.Sauvages.Place(x), Moi)).FirstOrDefault(); if (n == null) return null; vus.Add(n);
+            var n = M.Sauvages.Nids.Where(x => x != M.Aventure.Foyer && !vus.Contains(x) && f(new Sauvage { E = x.E }) && Atteignable(x.Dir)).OrderBy(x => M.Globe.Ici(Moi).AngleTo(x.Dir)).FirstOrDefault(); if (n == null) return null; vus.Add(n);
             await Va(() => M.Sauvages.Place(n), 12, Mathf.Min(60, max), true, () => M.Sauvages.Betes.Any(x => x.Libre && x.Nid != M.Aventure.Foyer && f(x))); if (M.Survie.Endurance < 30) await Temps(4);
         }
         return null;
@@ -232,7 +232,7 @@ public partial class Testeur
     async Task Découverte()
     {
         var a = M.Aventure; int n0 = a.Lieux.Count; bool eau = M.Joueur.Aquatique; var g = M.Globe;
-        var l = g.P.Lieux.Where(x => !a.Lieux.Contains(x.Id) && x.Marin == eau && Atteignable(x.Dir)).OrderBy(x => Plat(g.Coeur(x), Moi)).FirstOrDefault() ?? g.P.Lieux.Where(x => !a.Lieux.Contains(x.Id) && x.Marin == eau).OrderBy(x => g.Ici(Moi).AngleTo(x.Dir)).FirstOrDefault();
+        var l = g.P.Lieux.Where(x => !a.Lieux.Contains(x.Id) && x.Marin == eau && Atteignable(x.Dir)).OrderBy(x => g.Ici(Moi).AngleTo(x.Dir)).FirstOrDefault() ?? g.P.Lieux.Where(x => !a.Lieux.Contains(x.Id) && x.Marin == eau).OrderBy(x => g.Ici(Moi).AngleTo(x.Dir)).FirstOrDefault();
         if (l == null) { Controle("un lieu à découvrir", false); return; }
         float dist = g.Ici(Moi).AngleTo(l.Dir) * g.P.Rayon, t0 = Seconde; Dit($"vers « {l.Nom} », à {dist:0} m"); while (Seconde - t0 < 300 && !Mort && a.Lieux.Count == n0) { await Va(() => g.Coeur(l), 1.5f, 60, true, () => a.Lieux.Count > n0); if (a.Lieux.Count == n0 && M.Survie.Endurance < 40) await Temps(3); }
         bool ok = a.Lieux.Count > n0; if (Mort && !ok) return; Controle("découvrir un lieu", ok, $"{l.Nom}, {dist:0} m en {Seconde - t0:0} s"); if (ok) { Repere("premier lieu découvert"); await Temps(1.2f); await Regarde("decouverte"); await Temps(8); }
@@ -242,7 +242,7 @@ public partial class Testeur
 
     async Task VitSurPlanète()
     {
-        await Arrive(); Repere("arrivée sur la planète"); await Regarde("arrivee"); _vol = M.Joueur.Aisance >= 1f; var j = M.Joueur; Dit($"{(j.Aquatique ? "marine" : _vol ? "volante" : "terrestre")}, mange {Regime(j.Bete.Stats.Diet)}, vie {M.Survie.VieMax:0}, dégâts {M.Survie.Degats:0}, course {j.Course:0.0} m/s, {M.Aventure.L.Adn} ADN");
+        await Arrive(); Repere("arrivée sur la planète"); await Regarde("arrivee"); _vol = M.Joueur.Aisance >= 1f; var j = M.Joueur; Dit($"{(j.Aquatique ? "marine" : _vol ? "volante" : "terrestre")}, mange {Regime(j.Bete.Stats.Diet)}, vie {M.Survie.VieMax:0}, dégâts {M.Survie.Degats:0}, {(j.Aquatique ? $"nage {j.VitNage:0.0}" : $"course {j.Course:0.0}")} m/s, {M.Aventure.L.Adn} ADN");
         var p0 = Ici; Place(Key.W, true); await Temps(1.5f); Place(Key.W, false); Controle($"{Clavier.Deplacement[0]} fait avancer", Depuis(p0) > 2f, $"{Depuis(p0):0.0} m");
         float l0 = M.Cam.Lacet, z0 = M.Cam.Distance; Tourne(new Vector2(200, 0)); await Images(3); Controle("la souris tourne la caméra", Mathf.Abs(Mathf.AngleDifference(l0, M.Cam.Lacet)) > 0.2f); await Molette(-3); Controle("la molette éloigne la caméra", M.Cam.Distance > z0); await Molette(3);
         await Tape(Key.M); Controle("M ouvre la carte", M.Exploration.Carte.Ouverte); await AttendVrai(() => M.Exploration.Carte.Globe.P != null, 30); await Temps(1); await Regarde("carte"); if (M.Exploration.Carte.Ouverte) await Tape(Key.M); Controle("M ferme la carte", !M.Exploration.Carte.Ouverte && !GetTree().Paused);

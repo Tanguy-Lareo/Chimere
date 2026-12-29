@@ -223,7 +223,8 @@ public partial class Joueur : CharacterBody3D
             cible = vMax * (Pique ? 1.35f : EnSprint ? 1.2f : force > 0.05f ? 0.85f : Altitude < 4f ? 0.22f : 0.5f);
             force = 1f; aligne = Mathf.Max(0.75f, aligne);
         }
-        else if (Nage) cible = VitNage * (EnSprint ? 1.35f : 1f) * (Plonge ? 1.1f * Mathf.Cos(0.7f * _monte) : 1f);
+        // Une bête de mer est chez elle : elle croise et file mieux qu'une bête de terre tombée à l'eau.
+        else if (Nage) cible = VitNage * (EnSprint ? Aquatique ? 1.7f : 1.35f : Aquatique ? 1.2f : 1f) * (Plonge ? 1.1f * Mathf.Cos(0.7f * _monte) : 1f);
         else if (Echouee) cible = !Rampe || EnSprint ? CourseTerre : 0.8f * CourseTerre;
         else
         {

@@ -145,7 +145,9 @@ public class EssaisCellule
         float ang = e.Plan.Poses.LastOrDefault(p => p.O == Organite.Cils).Angle; await Clic(ui.Vise(ang), MouseButton.Right); Controle("glisser déplace, clic droit retire et rembourse", Mathf.Abs(ang - 2.3f) < 0.06f && e.Plan.Nombre(Organite.Cils) == 0 && Mathf.IsEqualApprox(e.Adn, 50), $"angle {ang:0.00}");
         await Touche(Key.O); bool reprise = !ui.Ecran; await Touche(Key.Escape); bool pause = ui.Ecran; await Touche(Key.Escape); Controle("O referme, Échap met en pause puis reprend", reprise && pause && !ui.Ecran);
         e.Joueur.Vie = -5; for (int i = 0; i < 1500 && !ui.Ecran; i++) await Attends(1); bool mort = ui.Ecran && !e.Vivant; await Clic(Milieu(ui.PremierBouton())); await Attends(2); Controle("mort puis renaissance par le bouton", mort && e.Vivant && !ui.Ecran);
-        e.Palier = 4; e.Croissance = 1.1f; await Attends(6); bool fin = ui.Ecran && e.Fini; await Clic(Milieu(ui.PremierBouton())); await Attends(2); Controle("fin de phase et choix du milieu", fin && Heritage.Lit()?.Milieu == "eau");
+        // Un coup mortel à l'instant même où la lignée s'accomplit : l'écran de mort ne doit pas remplacer celui de la fin.
+        e.Termine += () => e.Joueur.Vie = -5;
+        e.Palier = 4; e.Croissance = 1.1f; await Attends(90); bool fin = ui.Ecran && e.Fini && e.Vivant; await Clic(Milieu(ui.PremierBouton())); await Attends(2); Controle("fin de phase et choix du milieu", fin && Heritage.Lit()?.Milieu == "eau");
     }
 
     public async Task Lance()

@@ -426,7 +426,7 @@ public class Ecosysteme
 
     void MortDuJoueur(Organisme tueur, string cause)
     {
-        var j = Joueur; if (j.Mort) return; Morts++; int perdu = Mathf.FloorToInt(Adn * 0.25f); Adn -= perdu; if (tueur != null) tueur.AdnVole += perdu; Retire(j); AdnPerdu = perdu; Tueur = tueur;
+        var j = Joueur; if (j.Mort || _fini) return; Morts++; int perdu = Mathf.FloorToInt(Adn * 0.25f); Adn -= perdu; if (tueur != null) tueur.AdnVole += perdu; Retire(j); AdnPerdu = perdu; Tueur = tueur;
         for (int i = 0; i < 5; i++) { float an = i * Mathf.Tau / 5; var v = Ajoute(GenreVivre.Chair, j.R * 0.28f, j.Pos + Vector2.Right.Rotated(an) * 0.6f); v.Vit = Vector2.Right.Rotated(an) * 2.4f; }
         CentrePassage = j.Pos; JoueurMort?.Invoke(cause);
     }
