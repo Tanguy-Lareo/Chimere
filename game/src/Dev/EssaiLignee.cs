@@ -89,7 +89,7 @@ public static class EssaiLignee
             // La règle : une part de l'ADN non dépensé, plafonnée (Core/Rythme.cs). On se place assez loin du dernier seuil pour que ce prix tienne en entier.
             int Prix(int reste) => Mathf.Min(Mathf.FloorToInt(reste * Rythme.MortPart), Rythme.MortMax);
             while (L.Adn - Lignee.Seuils[L.Age] < Prix(L.Reste(Session.Current)) + 10) L.Gagne(5); int ageMort = L.Age;
-            int r = L.Reste(Session.Current); s.Insensible = false; s.Blesse(99999, (Sauvage)null); await Images(m, 3); V("mourir coûte", s.Mort && L.Reste(Session.Current) is var rr && rr >= r - Prix(r) && rr <= r - Prix(r) + 5 && L.Age == ageMort, $"{r} -> {L.Reste(Session.Current)}, prix = {Prix(r)}");
+            int r = L.Reste(Session.Current); s.Insensible = false; s.Blesse(99999, (Sauvage)null); await Images(m, 3); V("mourir coûte", s.Mort && L.Reste(Session.Current) is var rr && rr >= r - Prix(r) && rr <= r - Prix(r) + Rythme.Gain(Rythme.Terre, L.Age) && L.Age == ageMort, $"{r} -> {L.Reste(Session.Current)}, prix = {Prix(r)}");
             // L'autre moitié de la règle : à peine passé un âge, la mort ne le reprend pas.
             { int garde = L.F.Adn, morts = L.F.Morts; L.F.Adn = Lignee.Seuils[ageMort] + 3; int perte = L.Meurt(Session.Current); V("mourir ne reprend pas un âge", L.Reste(Session.Current) + perte >= 20 && perte == 3 && L.Age == ageMort, $"perte {perte}, âge {L.Age}, reste {L.Reste(Session.Current)}"); L.F.Adn = garde; L.F.Morts = morts; } m.Hud.Emet(); await Images(m, 10); s.Insensible = true;
             V("renaître au nid", !s.Mort && a.Distance < 14f, $"à {a.Distance:0.0} m"); j.Place(m.Sauvages.Place(a.Foyer), 0); await Images(m, 20); int adn = L.Adn; a.Nid();

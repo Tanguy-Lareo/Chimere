@@ -13,7 +13,7 @@ public static class Rythme
     /// <summary>Capital d'ADN qui ouvre chaque âge, du premier au sixième.</summary>
     public static readonly int[] Seuils = { 0, 220, 360, 560, 840, 1200 };
     /// <summary>Tout gain d'ADN est multiplié par ce nombre, selon l'âge où l'on est : les âges coûtent de plus en plus, une lignée ancienne apprend plus vite.</summary>
-    public static readonly float[] Elan = { 1f, 1f, 1.2f, 1.5f, 1.8f, 1.8f };
+    public static readonly float[] Elan = { 1f, 1f, 1.3f, 1.5f, 1.8f, 1.8f };
     public static int Gain(int adn, int age) => adn <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(adn * Elan[Mathf.Clamp(age, 0, Elan.Length - 1)]));
 
     // ---------- Gains ----------
@@ -35,10 +35,17 @@ public static class Rythme
     /// <summary>ADN en réserve à partir duquel le conseil rappelle qu'il se perd et se dépense au nid.</summary>
     public const int Reserve = 120;
 
+    // ---------- Besoins ----------
+
+    /// <summary>Secondes pour vider cent points de jauge, sans courir, dans un pays tempéré (le désert et les terres brûlées vont jusqu'à deux fois plus vite, voir Biomes).</summary>
+    public const float FaimVide = 480f, SoifVide = 500f;
+    /// <summary>Courir creuse et assèche d'autant plus vite.</summary>
+    public const float FaimEffort = 1.9f, SoifEffort = 1.7f;
+
     // ---------- Secours du monde (World/Pistes.cs) ----------
 
     /// <summary>Part de la jauge de soif sous laquelle les traces des bêtes qui vont boire, la nuée et les oiseaux se remarquent.</summary>
-    public const float SoifTraces = 0.55f;
+    public const float SoifTraces = 0.65f;
     /// <summary>Parts de soif et de faim sous lesquelles une bête arrêtée flaire ce qui lui manque.</summary>
     public const float SoifOdeur = 0.40f, FaimOdeur = 0.35f;
     /// <summary>Immobilité avant de flairer, durée de l'odeur visible, repos avant la suivante (s).</summary>

@@ -53,11 +53,11 @@ public partial class Testeur
             {
                 // Soif ou faim : on s'en occupe en chemin, avant le rouge.
                 _soin = true; if (_souple && M.Survie.Invite.Contains("boire") && M.Survie.Soif < M.Survie.SoifMax * 0.8f) { Place(Key.W, false); Place(Key.Shift, false); await Gorgee(); }   // l'eau est là : on n'attend pas d'avoir soif
-                if (M.Survie.Soif < M.Survie.SoifMax * 0.4f && (_souple && M.Pistes?.Eau != null || Eau() != null)) await Boit(); if (!Mort && M.Survie.Faim < M.Survie.FaimMax * 0.3f) await Mange(60); _soin = false; if (Mort) break;
+                if ((_souple ? Assoiffee : M.Survie.Soif < M.Survie.SoifMax * 0.4f && Eau() != null)) await Boit(); if (!Mort && M.Survie.Faim < M.Survie.FaimMax * 0.3f) await Mange(60); _soin = false; if (Mort) break;
             }
             if (respire && M.Survie.Souffle < M.Survie.SouffleMax * 0.4f && !j.Bete.Branchies && j.Plonge) { await Respire(); continue; }
             if (d < arret && (sousEau ? Mathf.Abs(dh) < Mathf.Max(1.5f, arret) : !_vol || !j.EnVol || Mathf.Abs(dh) < Mathf.Max(2.5f, arret))) { ok = true; break; }
-            var vise = Contourne(p, d); float ecart = Oriente(vise, 0.22f, sousEau ? Mathf.Atan2(-dh, Mathf.Max(d, 1f)) + 0.14f : 0.18f); Place(Key.W, ecart < 1.2f || k > 20 && d > 6);
+            var vise = Evite(Contourne(p, d)); float ecart = Oriente(vise, 0.22f, sousEau ? Mathf.Atan2(-dh, Mathf.Max(d, 1f)) + 0.14f : 0.18f); Place(Key.W, ecart < 1.2f || k > 20 && d > 6);
             Place(Key.Shift, vite && (_vol && j.EnVol ? M.Survie.Endurance > 60 : Court(d)));
             // Une volante ne part pas fatiguée : elle souffle au sol avant de s'envoler, sauf si on l'attaque.
             if (_vol && respire && !j.EnVol && !j.Nage && d > 25 && M.Survie.Endurance < M.Survie.EnduranceMax * 0.6f && !M.Sauvages.Betes.Any(s => s.Joueur && s.Etat is Etat.Attaque)) { Place(Key.W, false); await Attend(() => Mort || M.Survie.Endurance > M.Survie.EnduranceMax * 0.95f, 12); if (Mort) break; }
@@ -72,6 +72,20 @@ public partial class Testeur
         }
         foreach (var t in new[] { Key.W, Key.Shift, Key.Space, Key.Ctrl }) Place(t, false); if (M != null && but() is { } z) Suit($"  trajet {(ok ? "fait" : "raté")} : reste {Plat(z, Moi):0.0} m ({z.Y - Moi.Y:0.0} de haut), vol {M.Joueur.EnVol}, nage {M.Joueur.Nage}, plonge {M.Joueur.Plonge}, vie {M.Survie.Vie:0}, endurance {M.Survie.Endurance:0}, calée {cale}, menaces {menaces}, « {M.Aventure.Guide.Conseil} »"); return ok;
     }
+    List<(Vector3 p, float r)> _durs = new(); float _tDurs = -9;
+    /// <summary>Un rocher ou un tronc en travers : on vise à côté, du côté où l'on penche déjà, comme le ferait n'importe quel joueur.</summary>
+    Vector3 Evite(Vector3 p)
+    {
+        var j = M.Joueur; if (j.EnVol || j.Nage) return p; if (Seconde - _tDurs > 1.5f) { _tDurs = Seconde; var ici = M.Globe.VersPlanete(Moi); _durs = M.Globe.Encombrement().Where(o => o.p.DistanceTo(ici) < 26f + o.r).ToList(); }
+        var a = new Vector2(p.X - Moi.X, p.Z - Moi.Z); float L = a.Length(); if (L < 1.5f) return p; a /= L; float mieux = Mathf.Min(L, 13f); Vector2? cap = null;
+        foreach (var (q, r) in _durs)
+        {
+            var s = M.Globe.VersScene(q); var o = new Vector2(s.X - Moi.X, s.Z - Moi.Z); float loin = o.Dot(a), cote = o.X * a.Y - o.Y * a.X, large = r + 1f; if (loin < 0 || loin - r > mieux || Mathf.Abs(cote) > large || o.DistanceTo(a * L) < large) continue;
+            mieux = Mathf.Max(0.5f, loin - r); var n = new Vector2(-a.Y, a.X) * (cote > 0 ? 1f : -1f); cap = o + n * (r + 1.8f);
+        }
+        return cap is { } c ? new Vector3(Moi.X + c.X, p.Y, Moi.Z + c.Y) : p;
+    }
+
     /// <summary>Terre, mer ou pente raide en travers de la route : on longe la côte du même côté jusqu'à ce que le passage s'ouvre, au lieu de s'échouer ou de nager.</summary>
     Vector3 Contourne(Vector3 p, float d)
     {
@@ -199,7 +213,7 @@ public partial class Testeur
     async Task<bool> Gorgee()
     {
         if (M.Joueur.Aquatique) return true; if ((Eau() ?? (_souple && M.Pistes?.Eau is { } loin ? M.Globe.VersScene(loin.But * M.Globe.P.Rayon) : null)) is not { } p0) { Dit("pas d'eau douce à 260 m"); return false; }
-        if (_souple && !_vol && M.Pistes?.Eau is { } piste && M.Pistes.Traces > 0.5f) await Suis(piste.Pts, () => M.Survie.Invite.Contains("boire"));
+        if (_souple && !_vol && M.Pistes?.Eau is { } piste && M.Pistes.Traces > 0.5f) { await Suis(piste.Pts, () => M.Survie.Invite.Contains("boire")); if (Mort) return false; p0 = Eau(false, 60) ?? M.Globe.VersScene(piste.But * M.Globe.P.Rayon); }   // la scène a bougé sous elle : le point d'eau se relit
         var dir = M.Globe.VersPlanete(p0); if (!M.Survie.Invite.Contains("boire")) await Va(() => M.Globe.VersScene(dir), 0.5f, 90, true, () => !M.Joueur.EnVol && M.Survie.Invite.Contains("boire")); await Temps(0.6f);
         float s0 = M.Survie.Soif; Lettre(Key.E, true); await Attend(() => M.Survie.Soif > Mathf.Min(s0 + (_souple ? 999 : 15), M.Survie.SoifMax * 0.95f) || Mort || !M.Survie.Invite.Contains("boire") && M.Survie.Soif > s0 + 3, 9); Lettre(Key.E, false); return M.Survie.Soif > s0;
     }
@@ -231,7 +245,7 @@ public partial class Testeur
             for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++)
             {
                 if (a == 0 && b == 0) continue; var n = (c.Item1 + a, c.Item2 + b); if (pris.Contains(n)) continue; float L = pas * (a != 0 && b != 0 ? 1.414f : 1f), hn = A(n), f = 1f; bool arrivee = V(n).DistanceTo(fin) < 40;
-                if (mer) { if (hn > -2.2f && V(n).Length() > 30 && !arrivee) continue; if (hn > -4f) f = 2f; } else { float raide = Mathf.Abs(hn - h) / L; if (raide > 0.6f && !arrivee || p.Danger(pl.De(V(n))) < 2f) continue; f = (1f + 2.5f * raide * raide) * (hn < -1.1f ? 9f : hn < -0.35f ? 4f : 1f); }
+                if (mer) { if (hn > -2.2f && V(n).Length() > 30 && !arrivee) continue; if (hn > -4f) f = 2f; } else { float raide = Mathf.Abs(hn - h) / L; if (!arrivee && (raide > 0.95f || Mathf.Abs(p.Altitude(pl.De((V(c) + V(n)) / 2)) - h) > L * 0.55f) || p.Danger(pl.De(V(n))) < 2f) continue; f = (1f + 2.5f * raide * raide + (raide > 0.6f ? 4f : 0f)) * (hn < -1.1f ? 9f : hn < -0.35f ? 4f : 1f); }
                 float e = dc + L * f; if (e < cout.GetValueOrDefault(n, 1e9f) && e < 2500) { cout[n] = e; vient[n] = c; q.Enqueue(n, e + V(n).DistanceTo(fin)); }
             }
         }
@@ -246,7 +260,7 @@ public partial class Testeur
         float t0 = Seconde; var vus = new HashSet<Nid>();
         while (Seconde - t0 < max && !Mort)
         {
-            if (_souple && !_soin && !M.Joueur.Aquatique && M.Survie.Soif < M.Survie.SoifMax * 0.4f) { _soin = true; await Boit(); _soin = false; if (Mort) break; }
+            if (_souple && !_soin && !M.Joueur.Aquatique && Assoiffee) { _soin = true; await Boit(); _soin = false; if (Mort) break; }
             if (M.Survie.Faim < M.Survie.FaimMax * 0.25f && !_soin) { _soin = true; await Mange(60); _soin = false; if (Mort) break; }
             var s = M.Sauvages.Betes.Where(x => x.Libre && x.Nid != M.Aventure.Foyer && f(x)).OrderBy(x => Plat(x.Pos, Moi)).FirstOrDefault(); if (s != null) return s;
             var n = M.Sauvages.Nids.Where(x => x != M.Aventure.Foyer && !vus.Contains(x) && f(new Sauvage { E = x.E }) && Atteignable(x.Dir)).OrderBy(x => M.Globe.Ici(Moi).AngleTo(x.Dir)).FirstOrDefault(); if (n == null) return null; vus.Add(n);
@@ -261,6 +275,8 @@ public partial class Testeur
         float e = M.Survie.Endurance / M.Survie.EnduranceMax; if (e < 0.26f) _souffle = true; else if (e > (_soin || d < 15 ? 0.4f : 0.75f)) _souffle = false; return !_souffle && e > 0.25f;
     }
     bool _souffle;
+    /// <summary>Il est temps d'aller boire : plus tôt quand les traces viennent de loin.</summary>
+    bool Assoiffee => !M.Joueur.Aquatique && M.Survie.Soif < M.Survie.SoifMax * (M.Pistes?.Eau is { } e && M.Pistes.Traces > 0.5f ? Mathf.Clamp(0.36f + e.Long / 1300f, 0.4f, 0.63f) : 0.4f) && (M.Pistes?.Eau != null || Eau() != null);
 
     /// <summary>Le chemin à vol d'oiseau reste-t-il dans l'élément de la bête ?</summary>
     bool Atteignable(Vector3 dir)

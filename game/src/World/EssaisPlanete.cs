@@ -413,6 +413,7 @@ public class EssaisPlanete
                 foreach (var (h, touchee) in new[] { (0f, true), (10f, false) })
                 {
                     s.Vie = s.VieMax; float haut = 0, vols = 0, pres = 99; int n = 0; async Task Envole() { j.SautDemande = true; await Images(14); j.SautDemande = true; await Images(3); } for (int i = 0; i < 500 && j.Altitude < h; i++) { if (!j.EnVol) await Envole(); j.ToucheSaut = true; j.Voulu = j.Avant * 0.6f; await Images(1); }
+                    for (int i = 0; i < 400 && h == 0 && j.EnVol; i++) { j.Voulu = Vector3.Zero; j.ToucheSaut = false; j.Pique = j.Altitude > 3f; await Images(1); } j.Pique = false;   // le coup d'avant a pu la faire s'envoler : on la veut posée
                     loup.Pos = j.GlobalPosition - j.Avant * 7; loup.Pos.Y = g.HeightAt(loup.Pos.X, loup.Pos.Z); s.Insensible = false; bas = s.Vie; v0 = s.Vie;
                     for (int i = 0; i < 1200 && bas >= v0; i++)
                     {

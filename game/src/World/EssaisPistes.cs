@@ -16,6 +16,19 @@ public static class EssaisPistes
         for (int i = 0; i < 4000 && k < n; i++) { float a = (float)r.NextDouble() * Mathf.Tau, l = loin * Mathf.Sqrt((float)r.NextDouble()); var d = pl.De(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * l); if (p.Altitude(d) < 0.6f || p.Aplomb(d) < 0.9f || p.Danger(d) < 4f) continue; k++; yield return d; }
     }
 
+    /// <summary>« --volet=pistes --la=x,y,z » : d'un point de la planète, jusqu'où une bête à pattes peut-elle aller, à la marche et à la nage, selon la pente qu'elle passe ?</summary>
+    static string Issue(Planete p, Vector3 de)
+    {
+        var pl = new Plan(de, p.Rayon); var dit = new List<string>(); const float pas = 2f; var alt = new Dictionary<(int, int), float>(); float A((int, int) c) { if (!alt.TryGetValue(c, out float h)) alt[c] = h = p.Altitude(pl.De(new Vector2(c.Item1, c.Item2) * pas)); return h; }
+        foreach (float max in new[] { 0.5f, 0.7f, 0.9f, 1.05f })
+        {
+            var vu = new HashSet<(int, int)> { (0, 0) }; var q = new Queue<(int, int)>(); q.Enqueue((0, 0)); float loin = 0;
+            while (q.TryDequeue(out var c) && loin < 260) { float h = Mathf.Max(A(c), 0); loin = Mathf.Max(loin, new Vector2(c.Item1, c.Item2).Length() * pas); foreach (var (a, b) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }) { var n = (c.Item1 + a, c.Item2 + b); if (!vu.Contains(n) && Mathf.Max(A(n), 0) - h < pas * max) { vu.Add(n); q.Enqueue(n); } } }
+            dit.Add($"pente {max:0.00} : {loin:0} m, {vu.Count * pas * pas:0} m²");
+        }
+        return $"altitude {p.Altitude(de):0.0}, {p.ZoneAt(de)} ; {string.Join(" ; ", dit)} ; lieux à moins de 300 m : {string.Join(", ", p.Lieux.Where(l => l.Dir.DistanceTo(de) * p.Rayon < 300).Select(l => $"{l.Nom} ({l.Genre}{l.Merveille?.Genre}) {l.Dir.DistanceTo(de) * p.Rayon:0} m"))}";
+    }
+
     static string Contre(Monde m)
     {
         var j = m.Joueur; var s = new List<string>(); for (int i = 0; i < j.GetSlideCollisionCount(); i++) { var c = j.GetSlideCollision(i); s.Add($"{(c.GetCollider() as Node)?.GetPath().ToString().Split("World/")[^1]} {((c.GetColliderShape() as CollisionShape3D)?.Shape)?.GetType().Name} normale {c.GetNormal().Y:0.0}"); }
@@ -27,6 +40,7 @@ public static class EssaisPistes
 
     public static async Task Lance(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
     {
+        foreach (var o in OS.GetCmdlineUserArgs()) if (o.StartsWith("--la=")) { var c = o[5..].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); GD.Print("[issue] " + Issue(m.Globe.P, new Vector3(c[0], c[1], c[2]).Normalized())); return; }
         var g = m.Globe; var p = g.P; var j = m.Joueur; var s = m.Survie; var pi = m.Pistes; int n = 0, bu = 0, sans = 0; var rates = new List<string>(); var longs = new List<float>(); var temps = new List<float>(); float pire = 0;
         foreach (var d in Endroits(p, p.Depart, 1500f, 5, 14))
         {
