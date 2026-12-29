@@ -78,7 +78,8 @@ public static class Recette
         var parts = Parts(p, out float mer);
         foreach (var z in Biomes.Terres) V(parts[(int)z] > 0.005f, $"{Biomes.Nom(z)} presque absent ({parts[(int)z] * 100:0.0} %)");
         // D'où que l'on soit, on ressort à pied ou à la nage ; et deux parcelles voisines ont trouvé les mêmes éboulis.
-        var trous = RecetteCuvettes.Cherche(p, out _, out int decousus); V(decousus == 0, $"{decousus} bords de parcelles décousus");
+        // « --vite » : sans les cuvettes, qui demandent la planète entière et font les deux tiers du temps.
+        int decousus = 0; var trous = OS.GetCmdlineUserArgs().Contains("--vite") ? new() : RecetteCuvettes.Cherche(p, out _, out decousus); V(decousus == 0, $"{decousus} bords de parcelles décousus");
         V(trous.Count == 0, $"{trous.Count} endroits sans sortie : {string.Join(", ", trous.Take(6).Select(c => $"{c.Ou} ({c.Facettes} facettes, altitude {c.Bas:0.0}, {c.Dir})"))}");
         Speciaux(p, V); RecetteFonds.Controle(p, V); EssaisCreux.Recette(p, V); if (OS.GetCmdlineUserArgs().Contains("--plan-creux")) foreach (var m in p.Massifs) EssaisCreux.Dessine(p, m);
         float voulu = Mathf.Lerp(0.04f, 0.72f, p.Param.Eau);
