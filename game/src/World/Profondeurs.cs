@@ -32,7 +32,7 @@ public partial class Profondeurs : Node3D
     public void Prepare(Monde m)
     {
         _m = m; _g = m.Globe; _j = m.Joueur; for (int i = 0; i < 3; i++) { var n = Regard(0.055f, new Color(0.62f, 0.60f, 0.34f)); n.Visible = false; AddChild(n); _paires.Add(new Paire { N = n, T = R(3, 9) }); }
-        _yeux[0] = Regard(0.16f, new Color(0.60f, 0.16f, 0.10f)); _yeux[0].Visible = false; AddChild(_yeux[0]);
+        _yeux[0] = Regard(0.16f, new Color(0.42f, 0.055f, 0.03f)); _yeux[0].Visible = false; AddChild(_yeux[0]);
     }
 
     /// <summary>Deux fentes qui luisent, et rien autour.</summary>
@@ -82,7 +82,7 @@ public partial class Profondeurs : Node3D
         var corps = new StaticBody3D { CollisionLayer = 1, CollisionMask = 0 }; corps.AddToGroup("creux"); corps.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = p.Corps.ToArray(), BackfaceCollision = true } }); _masse.AddChild(corps);
     }
 
-    void Change(Phase p) { Ou = p; _tPhase = 0; }
+    void Change(Phase p) { Ou = p; _tPhase = 0; _paix = 0; }
 
     void Veille(float dt, bool dessous, float bruit, Vector3 ici)
     {
@@ -125,6 +125,9 @@ public partial class Profondeurs : Node3D
     }
     /// <summary>Coups reçus d'elle ; et, pour les essais, elle agit même quand le joueur ne craint rien.</summary>
     public int Prises { get; private set; } public bool Essai;
+
+    /// <summary>Prises de vue : la mettre d'emblée dans un état.</summary>
+    public void Montre(Phase p) { _repos = 0; Eveil = p == Phase.Suit ? 1 : p == Phase.Regarde ? 0.95f : 0; Change(p); Elle = _siege; _tNuit = p == Phase.Suit ? 5f : 0; Nuit = p == Phase.Suit ? 15f : 0; _paix = 1.5f; }
 
     void Rendort(float repos) { Eveil = 0; _repos = repos; Change(Phase.Dort); _tNuit = 0; }
 }

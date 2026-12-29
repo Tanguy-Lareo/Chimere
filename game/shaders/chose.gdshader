@@ -21,6 +21,8 @@ void vertex() {
 void fragment() {
 	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	c *= 1.0 + (bruit3(ici * 3.1) - 0.5) * 0.4;
+	// Dessous la paupière, rien ne luit tant qu'elle dort.
+	c *= mix(1.0, mix(0.03, 1.0, oeil), smoothstep(0.02, 0.2, cuite.w));
 	ALBEDO = c; ROUGHNESS = 1.0; AO = 0.0; AO_LIGHT_AFFECT = 1.0;
-	EMISSION = c * (cuite.rgb * cuite.rgb * 1.6 + cuite.rgb * 0.45 + vec3(0.010, 0.014, 0.0165)) * 2.6 * vie_creux(ici) + c * cuite.w * 2.4 * oeil;
+	EMISSION = c * (cuite.rgb * cuite.rgb * 1.6 + cuite.rgb * 0.45 + vec3(0.010, 0.014, 0.0165)) * 2.6 * vie_creux(ici) + c * cuite.w * 3.2 * oeil;
 }

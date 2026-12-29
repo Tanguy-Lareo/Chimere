@@ -268,10 +268,13 @@ public partial class Planete
         foreach (int i in liens) { bool l = i == p1 || i == p2; Creuse(m, r, S(i), 0, l ? 7f : Entre(r, 2.6f, 3.4f), l ? 11.2f : Entre(r, 3.8f, 5.2f), l, mou); }
         foreach (int i in portes) if (!Perce(m, r, S(i), i == p1 || i == p2, mou)) return false;
         // Piliers de la grande salle : jamais dans le passage des grandes bêtes.
-        var g = m.Salles[0]; Amenage(m); for (int e = 0; e < 60 && g.Colonnes.Count < 5; e++)
+        var g = m.Salles[0]; Amenage(m); var bouts = m.Galeries.Where(q => q.Large && (q.De == 0 || q.Vers == 0)).Select(q => q.De == 0 ? q.P[0] : q.P[^1]).ToList();
+        // D'une grande galerie à l'autre, une allée que rien n'encombre : la plus large des bêtes y passe sans frotter.
+        float Allee(Vector2 p) { float d = 99f; for (int i = 0; i < bouts.Count; i++) for (int k = i + 1; k < bouts.Count; k++) d = Mathf.Min(d, p.DistanceTo(Geometry2D.GetClosestPointToSegment(p, bouts[i], bouts[k]))); return d; }
+        for (int e = 0; e < 140 && g.Colonnes.Count < 5; e++)
         {
             var p = g.P + Polaire(Entre(r, 0, Mathf.Tau), Entre(r, 0.25f, 0.72f) * g.R); float ray = Entre(r, 1.3f, 2.4f);
-            if (g.Colonnes.Any(o => o.p.DistanceTo(p) < 9f) || m.AUnAtelier && m.Atelier.DistanceTo(p) < ray + 8.5f || m.Galeries.Any(q => q.P.Any(x => x.DistanceTo(p) < ray + (q.Large ? 8.7f : 4.5f)))) continue;
+            if (g.Colonnes.Any(o => o.p.DistanceTo(p) < 9f) || Allee(p) < ray * 1.2f + 7f || m.AUnAtelier && m.Atelier.DistanceTo(p) < ray + 8.5f || m.Galeries.Any(q => q.P.Any(x => x.DistanceTo(p) < ray + (q.Large ? 8.7f : 4.5f)))) continue;
             g.Colonnes.Add((p, ray));
         }
         // De la grande salle, on ne voit pas le jour : il faut l'avoir perdu pour que les champignons éclairent.

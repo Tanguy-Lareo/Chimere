@@ -341,7 +341,7 @@ public partial class Globe : Terrain
         var lu = speciale ? new Vector2[l * l] : null; if (speciale) for (int k = 0; k < l * l; k++) lu[k] = P.Lueur(p[k].Normalized(), w.AsSpan(k * Biomes.Nb, Biomes.Nb));
         Vector2 U(int k) => lu[k];
         // Près d'une montagne creuse, le sol s'ouvre devant ses entrées.
-        var perce = pas == 1 && q.Percee ? P.MassifPres(q.Dir, out _) : null;
+        var perce = pas == 1 && q.Percee ? P.Massifs.MinBy(m => m.Entrees.Min(e => e.Dir.DistanceSquaredTo(q.Dir))) : null;
         void Tri(int a, int b, int c, float nu)
         {
             Vector3 A = p[a], B = p[b], C = p[c]; var nr = (C - A).Cross(B - A).Normalized(); if (nr.Dot(A) < 0) { (b, c) = (c, b); (B, C) = (C, B); nr = -nr; }

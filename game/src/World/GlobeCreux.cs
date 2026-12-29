@@ -176,13 +176,14 @@ public partial class Globe
         return Bruit.Lisse(1.5f, 16f, c.S);
     }
 
+    /// <summary>Un pied de géant, ou la chose, à moins de r mètres ? Les bêtes n'ont pas de corps physique : elles en font le tour d'elles-mêmes.</summary>
+    public bool Pied(Vector3 p, float r) { var m = Antre_(p, out var q, out var e); if (m != null) foreach (var (o, l) in e.Pieds) if (q.DistanceTo(o) < l + r) return true; return false; }
+
     public override bool Boyau(Vector3 p, out Passage b)
     {
         b = default; var m = Lis(p, out var q, out var c, out var d, out _); if (m == null) return false;
         const float e = 0.5f; m.Lit(q + new Vector2(e, 0), out var cx); m.Lit(q - new Vector2(e, 0), out var cx2); m.Lit(q + new Vector2(0, e), out var cz); m.Lit(q - new Vector2(0, e), out var cz2);
         var g = new Vector2(cx.W - cx2.W, cz.W - cz2.W); g = g.LengthSquared() > 1e-6f ? g.Normalized() : Vector2.Zero;
-        // Le pied d'un géant compte comme une paroi.
-        if (c.R > 6f && EntraillesDe(m) is { } en) foreach (var (o, r) in en.Pieds) if (q.DistanceTo(o) - r is var l && l < c.W) { c.W = l; g = (q - o).Normalized(); }
         var v = _q * (m.Plan.X * g.X + m.Plan.Z * g.Y); v.Y = 0; b = new Passage { Paroi = c.W, Large = c.R, Haut = c.H, Profond = c.S, Dedans = v.LengthSquared() > 1e-6f ? v.Normalized() : Vector3.Zero };
         return true;
     }

@@ -108,7 +108,7 @@ public static class Especes
         foreach (var k in b.Parts.Keys.Where(k => Slots.Base(k) == Slots.Oreilles).ToList()) b.Parts.Remove(k); foreach (var s in new[] { Slots.Tete, Slots.Bouche, Slots.Oreilles }) if (q.Parts.TryGetValue(s, out var e)) b.Parts[s] = e;
         if (chasse) b.Parts.Remove(Slots.Yeux); else if (q.Parts.TryGetValue(Slots.Yeux, out var y)) b.Parts[Slots.Yeux] = y;
         foreach (var s in new[] { Slots.Avant, Slots.Arriere }) if (b.Parts.TryGetValue(s, out var e)) e.Grounded = true;
-        float t = chasse ? 1.05f + 0.2f * (float)r.NextDouble() : 0.62f + 0.12f * (float)r.NextDouble(); foreach (var e in b.Parts.Values) { var d = PartRegistry.Get(e.Id); e.Scale = Mathf.Clamp(e.Scale * t, d.MinScale, d.MaxScale); }
+        float t = chasse ? 1.28f + 0.2f * (float)r.NextDouble() : 0.62f + 0.12f * (float)r.NextDouble(); foreach (var e in b.Parts.Values) { var d = PartRegistry.Get(e.Id); e.Scale = Mathf.Clamp(e.Scale * t, d.MinScale, d.MaxScale); }
         b.Hue = 0.05f; b.Saturation = 0.10f; b.Value = chasse ? 0.60f : 0.52f; b.Peinture.Couches.AddRange(RobesSauvages.Bleme(r, chasse)); var st = CreatureStats.Compute(b); var reg = Combat.Regime(st);
         var esp = new Espece { Id = id, Plan = b, Stats = st, Regime = reg, Pays = Zone.Montagne, Grotte = true, Aveugle = chasse, Nom = $"{Noms.Mot(r)} {(chasse ? "sans yeux" : "blême")}", Vie = Combat.Vie(st), Degats = Combat.Degats(b, st) * 0.62f, Humeur = chasse ? Humeur.Predatrice : Humeur.Craintive, Min = 1, Max = 3 }; b.Name = esp.Nom; return esp;
     }

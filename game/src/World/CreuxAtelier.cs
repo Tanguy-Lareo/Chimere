@@ -149,7 +149,7 @@ public partial class Entrailles
     Salle _chezElle; Vector2 _verselle; float _demi, _dresse, _saille;
 
     /// <summary>Rayon de la paroi, vu du milieu de la salle, à une hauteur donnée.</summary>
-    float Fond(Vector2 u, float y) { for (float l = _chezElle.R * 0.35f; l < _chezElle.R + 6f; l += 0.12f) { var a = _chezElle.P + u * l; if (!M.Lit(a, out var c) || M.Vide(a, Mathf.Max(y, c.F + 0.6f), c) < 0) return l; } return _chezElle.R + 6f; }
+    float Fond(Vector2 u, float y) { for (float l = _chezElle.R * 0.35f; l < _chezElle.R + 6f; l += 0.12f) { var a = _chezElle.P + u * l; if (!M.Lit(a, out var c) || M.Vide(a, Mathf.Max(y, c.F + 0.6f), c) > -0.05f) return l; } return _chezElle.R + 6f; }
 
     void PlaceChose()
     {
@@ -169,18 +169,26 @@ public partial class Entrailles
         {
             float bord = Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow(Mathf.Abs(a), 2.6f))), haut = 0.93f - 0.30f * Mathf.Abs(a + 0.25f), v = b / haut, dos = v >= 1 ? 0 : Mathf.Sqrt(1 - v * v) * (0.80f + 0.20f * Mathf.Sin(v * 2.6f));
             float tete = Mathf.Exp(-((a - tx) * (a - tx) / 0.045f + (b - ty) * (b - ty) / 0.050f)) * 0.55f, cou = -Mathf.Exp(-(a - 0.27f) * (a - 0.27f) / 0.006f) * 0.16f * dos;
-            float cotes = a > -0.72f && a < 0.16f ? 0.075f * Mathf.Pow(Mathf.Abs(Mathf.Sin((a + b * 0.16f) * 21f)), 0.6f) * Mathf.Sin(Mathf.Clamp(v, 0, 1) * Mathf.Pi) : 0;
-            return P * (bord * (dos + tete * (v < 1.15f ? 1 : 0.4f)) + cou + cotes) + 0.22f * Bruit.Perlin(a * 5f, b * 4f, gr + 61) - 0.55f * (1 - bord * Mathf.Min(1, dos * 2f));
+            return P * (bord * (dos + tete * (v < 1.15f ? 1 : 0.4f)) + cou) + 0.22f * Bruit.Perlin(a * 5f, b * 4f, gr + 61) - 0.55f * (1 - bord * Mathf.Min(1, dos * 2f));
         }
         var fond = new float[nu + 1, nv + 1]; for (int i = 0; i <= nu; i++) for (int j = 0; j <= nv; j++) fond[i, j] = Fond(u0.Rotated((i / (float)nu * 2 - 1) * W / o.R), F - 0.1f + Mathf.Max(0.3f, j / (float)nv * H));
         float Mur(float a, float b) { float x = Mathf.Clamp((a + 1) / 2 * nu, 0, nu - 0.001f), y = Mathf.Clamp(b * nv, 0, nv - 0.001f); int i = (int)x, j = (int)y; return Mathf.Lerp(Mathf.Lerp(fond[i, j], fond[i + 1, j], x - i), Mathf.Lerp(fond[i, j + 1], fond[i + 1, j + 1], x - i), y - j); }
         Vector3 S(float a, float b, float plus = 0) => V3(o.P + u0.Rotated(a * W / o.R) * (Mur(a, b) - Pousse(a, b) - plus), F - 0.35f + b * H);
-        var chair = new Color(0.215f, 0.150f, 0.145f); var pale = new Color(0.36f, 0.27f, 0.25f);
-        Color Teint(float a, float b, Vector3 p) { float k = 0.5f + 0.5f * Bruit.Perlin(p / 1.3f, gr + 63), e = Mathf.Abs(Mathf.Sin((a + b * 0.16f) * 21f)); var c = chair.Lerp(pale, 0.55f * Mathf.Pow(e, 5f) * (a < 0.16f ? 1 : 0.2f) + 0.25f * k); return Nu(r, c.Lerp(Roche(Ez(a), p), Bruit.Lisse(0.72f, 0.98f, Mathf.Max(Mathf.Abs(a), b))), 0.12f); }
-        for (int i = 0; i < nu; i++) for (int j = 0; j < nv; j++)
+        var chair = new Color(0.30f, 0.205f, 0.195f); var pale = new Color(0.47f, 0.36f, 0.33f);
+        Color Teint(float a, float b, Vector3 p) { float k = 0.5f + 0.5f * Bruit.Perlin(p / 1.3f, gr + 63), c0 = 0.35f * Bruit.Lisse(0.1f, 0.9f, k); var c = chair.Lerp(pale, c0); return Nu(r, c.Lerp(Roche(Ez(a), p), Bruit.Lisse(0.72f, 0.98f, Mathf.Max(Mathf.Abs(a), b))), 0.12f); }
+        // Mailles de travers, comme celles de la roche : ni rangs ni colonnes.
+        const int mu = 21, mv = 8; var g = new Vector3[mu + 1, mv + 1]; var ga = new float[mu + 1, mv + 1]; var gb = new float[mu + 1, mv + 1];
+        for (int j = 0; j <= mv; j++) for (int i = 0; i <= mu; i++) { bool li = i > 0 && i < mu, lj = j > 0 && j < mv; float a = ga[i, j] = Mathf.Clamp((i + (li ? R(r, -0.33f, 0.33f) + (j % 2 - 0.5f) * 0.3f : 0)) / mu * 2 - 1, -1, 1), b = gb[i, j] = (j + (lj ? R(r, -0.3f, 0.3f) : 0)) / (float)mv; g[i, j] = S(a, b); }
+        for (int i = 0; i < mu; i++) for (int j = 0; j < mv; j++)
         {
-            float a0 = i / (float)nu * 2 - 1, a1 = (i + 1) / (float)nu * 2 - 1, b0 = j / (float)nv, b1 = (j + 1) / (float)nv; Vector3 A = S(a0, b0), B = S(a1, b0), C = S(a0, b1), D = S(a1, b1), dd = (A + D) * 0.5f - Ez(a0) * 3f + Vector3.Down * 1.2f; var ca = Teint(a0, b0, A); var cd = Teint(a1, b1, D);
-            if ((i + j) % 2 == 0) { f.TriDehors(A, B, C, dd, ca); f.TriDehors(B, D, C, dd, cd); } else { f.TriDehors(A, B, D, dd, ca); f.TriDehors(A, D, C, dd, cd); }
+            Vector3 A = g[i, j], B = g[i + 1, j], C = g[i, j + 1], D = g[i + 1, j + 1], dd = (A + D) * 0.5f - Ez(ga[i, j]) * 3f + Vector3.Down * 1.2f; var ca = Teint((ga[i, j] + ga[i + 1, j] + ga[i, j + 1]) / 3, (gb[i, j] + gb[i + 1, j] + gb[i, j + 1]) / 3, A); var cd = Teint((ga[i + 1, j] + ga[i, j + 1] + ga[i + 1, j + 1]) / 3, (gb[i + 1, j] + gb[i, j + 1] + gb[i + 1, j + 1]) / 3, D);
+            if (A.DistanceTo(D) > B.DistanceTo(C)) { f.TriDehors(A, B, C, dd, ca); f.TriDehors(B, D, C, dd, cd); } else { f.TriDehors(A, B, D, dd, ca); f.TriDehors(A, D, C, dd, cd); }
+        }
+        // Les côtes, tendues sous la peau.
+        for (int i = 0; i < 7; i++)
+        {
+            var l = new List<Vector3>(); var t = new List<float>(); float a = -0.66f + i * 0.125f, h = 0.93f - 0.30f * Mathf.Abs(a + 0.25f); for (int k = 0; k <= 6; k++) { float v = 0.16f + k * 0.115f; l.Add(S(a - 0.10f * v + 0.05f * Mathf.Sin(v * 3f), v * h, -0.02f)); t.Add((0.10f + 0.10f * Mathf.Sin(k / 6f * Mathf.Pi)) * W / 7.5f + 0.02f); }
+            f.Tube(l, t, 6, Nu(r, pale.Lerp(chair, 0.25f), 0.1f), r, 0.12f, 0.12f);
         }
         // L'échine crève la peau, puis la roche.
         for (int i = 0; i < 13; i++) { float a = -0.80f + i * 0.085f, b = (0.93f - 0.30f * Mathf.Abs(a + 0.25f)) * 0.90f; var p = S(a, b, -0.1f); var ez = Ez(a); float t = R(r, 0.10f, 0.20f); f.Tube(new[] { p, p + (Vector3.Up + ez * 0.8f) * t * 1.6f, p + (Vector3.Up * 1.1f + ez * 0.6f) * t * 3.4f }, new[] { t * 1.4f, t * 0.9f, 0f }, 5, Nu(r, Os.Lerp(Peau, 0.55f), 0.15f), r, 0.14f); }
@@ -194,9 +202,11 @@ public partial class Entrailles
         for (int s = -1; s <= 1; s += 2) for (int i = 0; i < np; i++)
         {
             // Rang 0 : le bord de la fente ; 1 : le bourrelet ; 2 : là où il se fond dans la joue.
-            Vector3 L(int k, int e) { float a = k / (float)np * 2 - 1, x = Mathf.Sqrt(Mathf.Max(0, 1 - a * a * 0.97f)); return oe + lo * a * to * (1f + 0.22f * e) + ha * (s * to * x * (e == 0 ? 0.055f : e == 1 ? 0.30f : 0.66f) - 0.10f * to * a * a) + no * (e == 0 ? 0.10f : e == 1 ? 0.26f * (0.4f + 0.6f * x) : -0.08f); }
-            Color c0 = Nu(r, new Color(0.17f, 0.085f, 0.08f)), c1 = Nu(r, pale.Lerp(chair, 0.4f)), c2 = Nu(r, chair); f.TriDehors(L(i, 0), L(i + 1, 0), L(i, 1), dans, c0, c0, c1); f.TriDehors(L(i + 1, 0), L(i + 1, 1), L(i, 1), dans, c0, c1, c1); f.TriDehors(L(i, 1), L(i + 1, 1), L(i, 2), dans, c1, c1, c2); f.TriDehors(L(i + 1, 1), L(i + 1, 2), L(i, 2), dans, c1, c2, c2);
-            float w = 1f - Mathf.Abs((i + 0.5f) / np * 2 - 1); var feu = new Color(0.55f + 0.35f * w, 0.16f + 0.26f * w, 0.09f, 0.55f - 0.55f * w); var mi = oe + no * 0.06f + lo * ((i + 0.5f) / np * 2 - 1) * to * 0.9f; f.TriDehors(L(i, 0) - no * 0.02f, L(i + 1, 0) - no * 0.02f, mi, dans, feu);
+            Vector3 L(int k, int e) { float a = k / (float)np * 2 - 1, x = Mathf.Sqrt(Mathf.Max(0, 1 - a * a * 0.97f)); return oe + lo * a * to * (1f + 0.22f * e) + ha * (s * to * x * (e == 0 ? 0.10f : e == 1 ? 0.30f : 0.66f) - 0.10f * to * a * a) + no * (e == 0 ? 0.10f : e == 1 ? 0.26f * (0.4f + 0.6f * x) : -0.08f); }
+            Color c0 = Nu(r, new Color(0.22f, 0.09f, 0.085f)), c1 = Nu(r, pale.Lerp(chair, 0.4f)), c2 = Nu(r, chair); f.TriDehors(L(i, 0), L(i + 1, 0), L(i, 1), dans, c0, c0, c1); f.TriDehors(L(i + 1, 0), L(i + 1, 1), L(i, 1), dans, c0, c1, c1); f.TriDehors(L(i, 1), L(i + 1, 1), L(i, 2), dans, c1, c1, c2); f.TriDehors(L(i + 1, 1), L(i + 1, 2), L(i, 2), dans, c1, c2, c2);
+// Le globe : ambre au milieu, sang au bord, et une fente noire en travers.
+            Vector3 G(int k) => oe + no * 0.05f + lo * (k / (float)np * 2 - 1) * to * 0.97f - ha * 0.10f * to * Mathf.Pow(k / (float)np * 2 - 1, 2); float w = 1f - Mathf.Abs((i + 0.5f) / np * 2 - 1); var feu = i == np / 2 ? new Color(0.03f, 0.01f, 0.01f) : new Color(0.42f + 0.38f * w, 0.10f + 0.30f * w, 0.07f, 0.70f - 0.45f * w);
+            f.TriDehors(L(i, 0) - no * 0.02f, L(i + 1, 0) - no * 0.02f, G(i), dans, feu); f.TriDehors(L(i + 1, 0) - no * 0.02f, G(i + 1), G(i), dans, feu);
         }
         // Des champignons lui sont venus sur l'épaule : elle dort depuis longtemps.
         for (int i = 0; i < 8; i++) { float a = R(r, -0.75f, 0.05f), b = R(r, 0.45f, 0.72f); Etagere(f, r, S(a, b, -0.08f), Ez(a), R(r, 0.14f, 0.34f), Froid.Lerp(Vert, 0.3f)); }

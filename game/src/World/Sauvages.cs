@@ -334,7 +334,7 @@ public partial class Sauvages : Node3D
         if (s.Marine) return PasseMer(s, p);
         float sol = _g.HeightAt(p.X, p.Z, s.Pos.Y + 0.5f), h = sol - _g.Eau(p.X, p.Z); if (h < -s.C.StandHeight * 0.55f) return false;
         // Dans une galerie : ni dans la paroi, ni sous une voûte trop basse, ni du haut d'un porche.
-        if (_g.Boyau(new Vector3(p.X, s.Pos.Y + 0.5f, p.Z), out var b) && (b.Paroi < Mathf.Min(s.Rayon, b.Large * 0.7f) && b.Profond > 3f || b.Haut < s.C.StandHeight * 1.25f || s.Pos.Y - sol > 2.5f)) return false;
+        if (_g.Boyau(new Vector3(p.X, s.Pos.Y + 0.5f, p.Z), out var b) && (b.Paroi < Mathf.Min(s.Rayon, b.Large * 0.7f) && b.Profond > 3f || b.Haut < s.C.StandHeight * 1.25f || s.Pos.Y - sol > 2.5f || s.Dessous && _g.Pied(new Vector3(p.X, s.Pos.Y + 0.5f, p.Z), Mathf.Min(s.Rayon, 0.45f)) && !_g.Pied(s.Pos + Vector3.Up * 0.5f, 0.1f))) return false;
         return sol - s.Pos.Y < 1.15f * Mathf.Max(0.6f, Plat(p, s.Pos)) + 0.1f;
     }
 
