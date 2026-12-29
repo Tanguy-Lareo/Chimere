@@ -78,7 +78,7 @@ public partial class PhaseCellule : Node3D
         if (e is InputEventMouseMotion m) { if (m.Relative.Length() > 1.5f) _clavier = false; _souris = m.Position; }
         if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } && !_pause) _elanDemande = true;
         if (e is not InputEventKey { Pressed: true, Echo: false } k) return;
-        if (k.PhysicalKeycode == Key.O && Eco.Vivant && !Eco.EnPassage && (_organites || !_pause)) Bascule();
+        if (Core.Clavier.Est(k, Key.O) && Eco.Vivant && !Eco.EnPassage && (_organites || !_pause)) Bascule();
         else if (k.PhysicalKeycode == Key.Space && !_pause) _elanDemande = true;
         else if (k.PhysicalKeycode == Key.Escape) { if (_organites) Bascule(); else if (!_pause && Eco.Vivant) { _pause = true; Ui.Pause(Reprend, Recommence, VersTitre); } else if (_pause && Eco.Vivant && Eco.Temps > 0 && !Eco.Fini) Reprend(); }
     }
@@ -93,6 +93,12 @@ public partial class PhaseCellule : Node3D
         foreach (var o in Eco.Betes) if (o.Vue != null && !o.EstJoueur) o.Vue.Visible = !_organites; foreach (var v in Eco.Vivres) if (v.Vue != null) v.Vue.Visible = !_organites;
     }
 
+    /// <summary>La cellule nage vers le curseur, d'autant plus fort qu'il est loin.</summary>
+    public static Vector2 Vers(Organisme j, Vector2 curseur)
+    {
+        var v = curseur - j.Pos; float l = v.Length(), r = j.R; return l < r * 0.8f ? Vector2.Zero : v / l * Mathf.Clamp((l - r * 0.8f) / (r * 3.5f), 0.15f, 1);
+    }
+
     void Commandes()
     {
         float x = 0, y = 0;
@@ -102,9 +108,7 @@ public partial class PhaseCellule : Node3D
         if (_clavier) Eco.Consigne = new Vector2(x, y).LimitLength(1);
         else
         {
-            // La cellule nage vers le curseur, d'autant plus fort qu'il est loin.
-            var o = Cam.ProjectRayOrigin(_souris); var d = Cam.ProjectRayNormal(_souris); var p = o + d * (-o.Z / Mathf.Min(d.Z, -0.01f)); var v = new Vector2(p.X, p.Y) - (Eco.Joueur?.Pos ?? Vector2.Zero); float l = v.Length(), r = Eco.Joueur?.R ?? 1;
-            Eco.Consigne = l < r * 0.8f ? Vector2.Zero : v / l * Mathf.Clamp((l - r * 0.8f) / (r * 3.5f), 0.15f, 1);
+            var o = Cam.ProjectRayOrigin(_souris); var d = Cam.ProjectRayNormal(_souris); var p = o + d * (-o.Z / Mathf.Min(d.Z, -0.01f)); Eco.Consigne = Eco.Joueur == null ? Vector2.Zero : Vers(Eco.Joueur, new Vector2(p.X, p.Y));
         }
         Eco.VeutElan = _elanDemande; _elanDemande = false; Eco.VeutToxine = Input.IsMouseButtonPressed(MouseButton.Right) || Input.IsPhysicalKeyPressed(Key.E);
     }
@@ -117,7 +121,7 @@ public partial class PhaseCellule : Node3D
 
     public void Tic(float dt)
     {
-        if (_gel > 0) { _gel -= dt; Eco.Consigne = Vector2.Zero; Eco.Avance(dt * 0.35f); if (_gel <= 0) { if (Pilote != null) { Eco.Renait(); } else { _pause = true; Ui.Mort(_cause, Eco.AdnPerdu, Eco.Tueur != null, Renait, () => GetTree().Quit()); } } }
+        if (_gel > 0) { _gel -= dt; Eco.Consigne = Vector2.Zero; Eco.Avance(dt * 0.35f); if (_gel <= 0) { if (Pilote != null) { Eco.Renait(); } else { _pause = true; Ui.Mort(_cause, Eco.AdnPerdu, Eco.Tueur != null, Renait, VersTitre); } } }
         else if (!_pause)
         {
             if (Pilote != null) { Pilote.Decide(dt); if (_t % 4 < dt) Pilote.Achete(); } else Commandes();

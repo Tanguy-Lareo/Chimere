@@ -49,9 +49,10 @@ public partial class Seigneur : Node
         var s = new Seigneur { Name = "Seigneur", _m = m, _g = m.Globe, _j = m.Joueur, _v = v }; var p = m.Globe.P.Param; var carnet = new Carnet(p).F;
         s.Acquis = (Fait)(Session.Lignee?.F.Seigneur ?? carnet.FaitSeigneur);
         if (!s.PoseTerritoire()) { s.Free(); return null; }
+        Chrono.Marque("seigneur : territoire");
         v.AddChild(s); var pays = m.Globe.P.ZoneAt(s.Centre); ulong t0 = Sauvages.Depart(); bool connu = carnet.TirageSeigneur / 100 == Seigneurs.Version;
-        var (plan, essai, defauts) = connu ? (Seigneurs.Tire(p.Graine, carnet.TirageSeigneur % 100, pays, p.Etrangete), carnet.TirageSeigneur % 100, new List<string>()) : Seigneurs.Choisit(s, p.Graine, pays, p.Etrangete);
-        s._tirage = Seigneurs.Version * 100 + essai; var (nom, titre) = Seigneurs.Nomme(p.Graine, pays); plan.Name = nom; var st = Seigneurs.Chiffres(plan);
+        var (plan, essai, defauts) = connu ? (Seigneurs.Tire(p.Graine, carnet.TirageSeigneur % 100, pays, p.Etrangete), carnet.TirageSeigneur % 100, new List<string>()) : Seigneurs.Retrouve(s, p, pays, p.Etrangete);
+        Chrono.Marque("seigneur : jugement"); s._tirage = Seigneurs.Version * 100 + essai; var (nom, titre) = Seigneurs.Nomme(p.Graine, pays); plan.Name = nom; var st = Seigneurs.Chiffres(plan);
         s.Titre = titre;
         s.E = new Espece
         {
@@ -67,22 +68,24 @@ public partial class Seigneur : Node
     /// <summary>Un grand morceau de terre ferme, ni trop près de l'arrivée ni à l'autre bout du monde, et une ronde de douze étapes.</summary>
     bool PoseTerritoire()
     {
+        var t = Memoire.Garde(_g.P.Param, "territoire", () => { ChercheTerritoire(); return new[] { Centre }.Concat(_circuit).Select(v => new[] { v.X, v.Y, v.Z }).ToArray(); });
+        var l = t.Select(v => new Vector3(v[0], v[1], v[2])).ToList(); Centre = l[0]; _circuit.Clear(); _circuit.AddRange(l.Skip(1)); return _circuit.Count >= 4;
+    }
+
+    void ChercheTerritoire()
+    {
         var p = _g.P; var r = new Random(p.Param.Graine * 47 + 3); var a0 = _g.Arrivee; var b = Planete.Base(a0); float mieux = -1;
         Vector3 Loin(Vector3 de, float angle, float l) { var q = Planete.Base(de); float t = l / p.Rayon; return (de * Mathf.Cos(t) + (q.X * Mathf.Cos(angle) + q.Z * Mathf.Sin(angle)) * Mathf.Sin(t)).Normalized(); }
         bool Sec(Vector3 d) => p.Altitude(d) is > 0.8f and < 30f && p.Danger(d) >= 1f;
-        for (int i = 0; i < 40; i++)
-        {
-            var c = Loin(a0, (float)r.NextDouble() * Mathf.Tau, 520f + 380f * (float)r.NextDouble()); int sec = 0;
-            for (int k = 0; k < 32; k++) if (Sec(Loin(c, k * 2.4f, 40f + 7f * k))) sec++;
-            float note = sec / 32f - 0.0002f * c.AngleTo(a0) * p.Rayon; if (note > mieux) { mieux = note; Centre = c; }
-        }
+        var candidats = Enumerable.Range(0, 40).Select(_ => Loin(a0, (float)r.NextDouble() * Mathf.Tau, 520f + 380f * (float)r.NextDouble())).ToArray(); var secs = new int[candidats.Length];
+        System.Threading.Tasks.Parallel.For(0, candidats.Length, i => { for (int k = 0; k < 32; k++) if (Sec(Loin(candidats[i], k * 2.4f, 40f + 7f * k))) secs[i]++; });
+        for (int i = 0; i < candidats.Length; i++) { float note = secs[i] / 32f - 0.0002f * candidats[i].AngleTo(a0) * p.Rayon; if (note > mieux) { mieux = note; Centre = candidats[i]; } }
         for (int k = 0; k < 12; k++)
             for (int i = 0; i < 12; i++)
             {
                 var d = Loin(Centre, (k + 0.6f * (float)r.NextDouble()) * Mathf.Tau / 12, 110f + 160f * (float)r.NextDouble());
                 if (Sec(d) && !p.Lieux.Any(q => q.Dir.DistanceTo(d) * p.Rayon < q.Emprise + 10f)) { _circuit.Add(d); break; }
             }
-        return _circuit.Count >= 4;
     }
 
     // ---------- Horloge ----------
@@ -262,6 +265,16 @@ public partial class Seigneur : Node
     {
         float v = _j.VitesseSol, loin = alerte ? 46f : v > 4f ? 40f : v > 1f ? 28f : 17f; if (dj > loin) return false; if (dj < 5f) return true;
         var d = _j.GlobalPosition - s.Pos; if (!alerte && dj > 9f && Mathf.Abs(Mathf.AngleDifference(s.Cap, Mathf.Atan2(d.X, d.Z))) > 1.75f) return false; return Visible(s);
+    }
+
+    /// <summary>Pour les essais : la vue est dégagée entre lui et le joueur.</summary>
+    internal bool Degage => Bete is { } s && Visible(s);
+    /// <summary>Pour les essais : son humeur, et ce qui s'interpose entre lui et le joueur.</summary>
+    internal string Regard()
+    {
+        if (Bete is not { } s) return "absent"; var o = s.Pos + Vector3.Up * Mathf.Max(1.2f, s.C.TopHeight * 0.85f); var a = _j.GlobalPosition + Vector3.Up * Mathf.Max(0.4f, _j.HauteurCorps); using var q = PhysicsRayQueryParameters3D.Create(o, a, 1); q.Exclude = new() { _j.GetRid() };
+        using var hit = s.C.GetWorld3D().DirectSpaceState.IntersectRay(q); string gene = hit.Count == 0 ? "rien" : $"{((Node)hit["collider"].AsGodotObject()).GetPath()} à {hit["position"].AsVector3().DistanceTo(o):0.0} m";
+        return $"{Etat}/{s.Etat}, à {Distance:0.0} m (hauteur {s.Pos.Y - _j.GlobalPosition.Y:0.0}), ignore {_ignore:0}, faim {s.Faim:0.0}, tourné de {Mathf.RadToDeg(Mathf.Abs(Mathf.AngleDifference(s.Cap, Mathf.Atan2(a.X - o.X, a.Z - o.Z)))):0}°, entre eux : {gene}, nage {_j.Nage}, raison « {Raison} »";
     }
 
     /// <summary>Rien de solide entre ses yeux et le dos du joueur.</summary>

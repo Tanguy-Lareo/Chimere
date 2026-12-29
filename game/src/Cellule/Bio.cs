@@ -94,8 +94,10 @@ public class Plan
     public float Epine(float angle)
     {
         float d = 0; foreach (var p in Poses) if (p.O == Organite.Piquant && Mathf.Abs(Mathf.AngleDifference(p.Angle, angle)) < 0.62f) d += 16;
-        return d;
+        return Mathf.Min(d, PiqureMax);
     }
+    /// <summary>Au-delà de deux piquants côte à côte, un de plus ne blesse pas davantage : une rayonnée ne tue pas en deux contacts.</summary>
+    public const float PiqureMax = 30f;
 }
 
 /// <summary>Couleurs d'une cellule (sRGB).</summary>
@@ -136,14 +138,14 @@ public static class Bestiaire
     };
     public static readonly Espece Lance = new()
     {
-        Nom = "Chasseresse", Article = "une chasseresse", Conduite = Conduite.Chasse, Forme = Forme.Lance, Vitesse = 4.6f, Vie = 90, Degats = 22, RMin = 0.8f, RMax = 2.1f, Livre = Organite.Machoire,
-        Plan = new((Organite.Machoire, 0), (Organite.Flagelle, 172), (Organite.Flagelle, 188), (Organite.Tache, 38)), Densite = new[] { 0.25f, 0.7f, 0.9f, 1.0f, 1.2f },
+        Nom = "Chasseresse", Article = "une chasseresse", Conduite = Conduite.Chasse, Forme = Forme.Lance, Vitesse = 5.7f, Vie = 90, Degats = 25, RMin = 0.8f, RMax = 2.1f, Livre = Organite.Machoire,
+        Plan = new((Organite.Machoire, 0), (Organite.Flagelle, 172), (Organite.Flagelle, 188), (Organite.Tache, 38)), Densite = new[] { 0.7f, 1.1f, 1.4f, 1.3f, 1.8f },
         Teintes = new() { Clair = new(0.60f, 0.45f, 0.41f), Ombre = new(0.17f, 0.14f, 0.17f), Lisere = new(0.96f, 0.72f, 0.55f), Dessous = new(0.70f, 0.34f, 0.24f), Noyau = new(0.46f, 0.17f, 0.16f), Vacuole = new(0.52f, 0.36f, 0.34f), Cil = new(0.80f, 0.62f, 0.50f), Flagelle = new(0.62f, 0.46f, 0.42f), Opacite = 0.68f },
     };
     public static readonly Espece Amibe = new()
     {
         Nom = "Amibe", Article = "une amibe", Conduite = Conduite.Guette, Forme = Forme.Amibe, Vitesse = 1.5f, Vie = 150, Degats = 14, RMin = 1.0f, RMax = 2.6f, Livre = Organite.Paroi, Frequence = 120,
-        Plan = new((Organite.Machoire, 0)), Densite = new[] { 0.15f, 0.6f, 0.6f, 1.3f, 0.7f },
+        Plan = new((Organite.Machoire, 0)), Densite = new[] { 0.25f, 0.8f, 0.8f, 1.4f, 0.8f },
         Teintes = new() { Clair = new(0.80f, 0.74f, 0.67f), Ombre = new(0.40f, 0.40f, 0.36f), Noyau = new(0.76f, 0.46f, 0.26f), Dessous = new(0.90f, 0.72f, 0.46f), Opacite = 0.36f },
     };
     public static readonly Espece Larve = new()

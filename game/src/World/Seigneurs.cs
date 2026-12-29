@@ -112,6 +112,13 @@ public static class Seigneurs
     const int Tirages = 6;
     /// <summary>À augmenter quand les charpentes, les pièces ou le tirage changent : les choix gardés au carnet sont alors refaits.</summary>
     public const int Version = 4;
+    /// <summary>Le choix déjà fait à une visite précédente, ou un nouveau.</summary>
+    public static (CreatureBlueprint plan, int essai, List<string> defauts) Retrouve(Node hote, ParamPlanete p, Zone pays, float etrangete)
+    {
+        var defauts = new List<string>(); var essai = Memoire.Garde(p, "seigneur", () => { var c = Choisit(hote, p.Graine, pays, etrangete); defauts = c.defauts; return new[] { c.essai }; })[0];
+        return (Tire(p.Graine, essai, pays, etrangete), essai, defauts);
+    }
+
     /// <summary>Le premier tirage sans défaut ; à défaut, le moins mauvais.</summary>
     public static (CreatureBlueprint plan, int essai, List<string> defauts) Choisit(Node hote, int graine, Zone pays, float etrangete)
     {

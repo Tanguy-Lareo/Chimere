@@ -22,6 +22,8 @@ public partial class Sauvage
     public Espece E; public Nid Nid; public Creature C; public AnimatableBody3D Corps;
     public Vector3 Pos, But; public float Cap, Vitesse, Vie, Faim, Souffle = 1f, Rayon;
     public Etat Etat; public float T, Age, TCoup, TDevie, Devie, TRayon, TBlesse = 99f, Pense, Engourdi; public Vector3 Recul;
+    /// <summary>Temps depuis le dernier coup du joueur : une bête qu'il a entamée reste sa victoire, même si une alliée l'achève.</summary>
+    public float TJoueur = 99f;
     /// <summary>Ce qu'elle chasse ou fuit : une autre bête, une petite proie, ou le joueur.</summary>
     public Sauvage Bete; public Animal Proie; public bool Joueur;
     public int Viande; public float Couche; public int Sens = 1;
@@ -62,7 +64,7 @@ public partial class Sauvages : Node3D
         _m = m; _g = m.Globe; _j = m.Joueur; Especes.AddRange(World.Especes.Genere(_g.P.Param));
         _regimeJoueur = _j.Bete != null ? Combat.Regime(_j.Bete.Stats) : Regime.Herbivore;
         _matNid = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/solide.gdshader") };
-        PoseNids(); _g.Rejoints += Quitte; Maitre = Seigneur.Cree(this, m); Avance();
+        PoseNids(); _g.Rejoints += Quitte; Chrono.Marque("espèces, nids"); Maitre = Seigneur.Cree(this, m); Chrono.Marque("seigneur : signes"); Avance();
     }
 
     /// <summary>Le joueur est ailleurs d'un coup (renaissance) : les bêtes de là-bas y restent, les alliées le retrouvent.</summary>
@@ -171,18 +173,18 @@ public partial class Sauvages : Node3D
         {
             var c = CreatureAssembler.Build(e.Plan, peau: Peau(e), differe: true);
             return (e, c, t: c.Living.ACalculer ? System.Threading.Tasks.Task.Run(c.Living.Trie) : null);
-        }).ToList();
-        var peaux = suite.Select(q => { if (q.t == null) return null; try { q.t.Wait(); q.c.Living.Unit(); return new System.Threading.Tasks.Task(q.c.Living.Soude); } catch (AggregateException x) { return System.Threading.Tasks.Task.FromException(x); } }).ToList();
+        }).ToList(); Chrono.Marque("peaux : pièces");
+        var peaux = suite.Select(q => { if (q.t == null) return null; try { q.t.Wait(); Chrono.Marque("peaux : attente du tri"); q.c.Living.Unit(); Chrono.Marque("peaux : unions"); return new System.Threading.Tasks.Task(q.c.Living.Soude); } catch (AggregateException x) { return System.Threading.Tasks.Task.FromException(x); } }).ToList();
         for (int i = 0; i < suite.Count; i++) _enCours.Add((suite[i].e, suite[i].c, peaux[i] ?? System.Threading.Tasks.Task.CompletedTask, 0));
         // Les voisines d'abord, prêtes au premier pas ; les lointaines finissent pendant la promenade.
         void Lance(IEnumerable<System.Threading.Tasks.Task> l) { foreach (var t in l) if (t is { Status: System.Threading.Tasks.TaskStatus.Created }) t.Start(); }
-        Lance(peaux.Take(Voisines)); for (int i = 0; i < Voisines && _enCours.Count > 0; i++) Leve(0, true);
+        Lance(peaux.Take(Voisines)); for (int i = 0; i < Voisines && _enCours.Count > 0; i++) Leve(0, true); Chrono.Marque("peaux : les six voisines");
         Lance(peaux);
         PireNaissance = PireUnion = 0; PireEtape = "";
     }
 
     /// <summary>Bêtes dont la peau se calcule en tâche de fond. Étape 0 : la première peau ; 1 et 2 : la reprise de celles dont deux pièces se la disputent.</summary>
-    readonly List<(Espece e, Creature c, System.Threading.Tasks.Task t, int etape)> _enCours = new();
+    readonly List<(Espece e, Creature c, System.Threading.Tasks.Task t, int etape)> _enCours = new(); public int EnChantier => _enCours.Count;
 
     /// <summary>Fait avancer d'une étape une bête dont la peau se calculait en tâche de fond, ou la termine (« entiere »).</summary>
     void Leve(int i, bool entiere = false)
@@ -192,10 +194,10 @@ public partial class Sauvages : Node3D
         {
             t.Wait();
             if (etape == 0) { CreatureAssembler.Acheve(c, separe: false); if (c.Living.Defait()) (t, etape) = (System.Threading.Tasks.Task.Run(c.Living.Trie), 1); }
-            else if (etape == 1) { c.Living.Unit(); (t, etape) = (System.Threading.Tasks.Task.Run(c.Living.Soude), 2); }
-            else { c.Living.Finit(); c.Living.Commit(); etape = 0; }
+            else if (etape == 1) { if (entiere) c.Living.Unit(); else if (!c.Living.UnitUne()) { _enCours.Insert(i, (e, c, t, 1)); return; } (t, etape) = (System.Threading.Tasks.Task.Run(c.Living.Soude), 2); }
+            else { c.Living.Finit(); c.Living.Commit(); c.Living.Garde(); etape = 0; }
             if (etape > 0) { _enCours.Insert(i, (e, c, t, etape)); if (entiere) Leve(i, true); return; }
-            var garde = _prepare; _prepare = e; Range(c); _prepare = garde;
+            var garde = (_prepare, _chantier); _prepare = e; Range(c); (_prepare, _chantier) = garde;   // une autre bête peut être en chantier
         }
         catch (AggregateException x) { GD.PushError($"bête non assemblée ({e.Nom}) : {x.InnerException}"); c.QueueFree(); }
     }
@@ -203,7 +205,12 @@ public partial class Sauvages : Node3D
     static string Peau(Espece e) => $"{e.Id}/{e.Nom}";
     /// <summary>Plus long arrêt du fil du jeu pour une naissance (ms), et l'étape en cause.</summary>
     public string PireEtape { get; private set; } = ""; public float PireUnion { get; private set; }
-    void Mesure(ulong t0, string etape) { float ms = (Depart() - t0) / 1000f; if (etape == "union") PireUnion = Mathf.Max(PireUnion, ms); else if (ms > PireNaissance) { PireNaissance = ms; PireEtape = etape; } if (ms > 15 && OS.GetCmdlineUserArgs().Contains("--trace")) GD.Print($"[naissance] {etape} {ms:0} ms"); }
+    double _arrets;
+    void Mesure(ulong t0, string etape)
+    {
+        float ms = (Depart() - t0) / 1000f; double arrets = GC.GetTotalPauseDuration().TotalMilliseconds; if (etape == "union") PireUnion = Mathf.Max(PireUnion, ms); else if (ms > PireNaissance) { PireNaissance = ms; PireEtape = etape; }
+        if (ms > 15 && OS.GetCmdlineUserArgs().Contains("--trace")) GD.Print($"[naissance] {etape} {ms:0} ms, ramasse-miettes {arrets - _arrets:0} ms depuis la mesure d'avant"); _arrets = arrets;
+    }
 
     /// <summary>Horloge des essais, en µs : le temps de calcul du seul fil du jeu quand le système le donne, pour ne pas compter celui des autres programmes.</summary>
     internal static ulong Depart()
@@ -335,7 +342,7 @@ public partial class Sauvages : Node3D
     {
         if (s.Allie || Lien(s.E) >= 1f || _m.Survie?.Mort == true) return 0;
         float v = _j.VitesseSol, d = 3f + v * 1.7f;
-        if (_regimeJoueur == Regime.Herbivore) d *= 0.6f; if (Lien(s.E) < -0.2f) d += 6f;
+        if (_regimeJoueur == Regime.Herbivore) d *= 0.6f; if (Lien(s.E) < -0.2f) d += 6f; if (_j.Furtive) d *= 0.75f;
         return d * (1f - 0.6f * Mathf.Clamp(Lien(s.E), 0, 1));
     }
 
@@ -380,7 +387,7 @@ public partial class Sauvages : Node3D
             if (e.Regime == Regime.Carnivore)
             {
                 foreach (var o in Betes) if (o.Vivante && o.E != e && o.E.Regime == Regime.Herbivore && o.E.Vie < e.Vie * 1.8f && !TropHaut(s, o) && Plat(o.Pos, s.Pos) * 0.75f is var d && d < mieux) { mieux = d; b = o; a = null; }
-                if (joueur && s.Craint <= 0 && Lien(e) < 0.45f && dj * (Lien(e) < -0.2f ? 0.7f : 1f) < Mathf.Min(mieux, 26f)) { moi = true; b = null; a = null; }
+                if (joueur && !Treve && s.Craint <= 0 && Lien(e) < 0.45f && dj * (Lien(e) < -0.2f ? 0.7f : 1f) < Mathf.Min(mieux, 26f)) { moi = true; b = null; a = null; }
             }
             if (moi || b != null || a != null) { s.Joueur = moi; s.Bete = b; s.Proie = a; Passe(s, Etat.Traque, 16f); return; }
         }
@@ -417,6 +424,9 @@ public partial class Sauvages : Node3D
         s.Etat = Etat.Suit;
     }
     Sauvage _cibleJoueur;
+    /// <summary>Le temps de regarder autour de soi après une naissance : aucune affamée ne se met en chasse du joueur, sauf s'il a frappé le premier. Les bêtes territoriales menacent toujours.</summary>
+    public float Repit = 35f;
+    bool Treve => Age < Repit && _cibleJoueur == null;
 
     Vector3? Cible(Sauvage s)
     {
@@ -435,7 +445,7 @@ public partial class Sauvages : Node3D
         SuitNids(dt); if (!Actives) return;
         foreach (var s in Betes.ToArray())
         {
-            s.Age += dt; s.TBlesse += dt; s.T -= dt; s.TCoup -= dt * s.Vif; s.Engourdi -= dt; s.TPose -= dt; s.Pense -= dt;
+            s.Age += dt; s.TBlesse += dt; s.TJoueur += dt; s.T -= dt; s.TCoup -= dt * s.Vif; s.Engourdi -= dt; s.TPose -= dt; s.Pense -= dt;
             if (!s.Vivante) { Git(s, dt); continue; }
             if (s.Pris) continue;
             s.Faim = Mathf.Min(1f, s.Faim + dt / 150f); if (s.TBlesse > 12f) s.Vie = Mathf.Min(s.E.Vie, s.Vie + s.E.Vie * 0.012f * dt);
@@ -591,8 +601,7 @@ public partial class Sauvages : Node3D
         if (!s.Vivante) return;
         if (par == null || par.Allie) degats *= Maitre?.Touche(s, par == null) ?? 1f;
         s.Vie -= degats; s.TBlesse = 0; if (s.EnVol) s.TPose = 1.4f; var de = par?.Pos ?? _j.GlobalPosition; var sens = s.Pos - de; sens.Y = 0; sens = sens.LengthSquared() > 1e-4f ? sens.Normalized() : Vector3.Back; s.Recul = sens * Mathf.Clamp(260f / Mathf.Max(60f, s.E.Poids), 0.6f, 2.6f);
-        if (par == null) { _cibleJoueur = s; Liens[s.E.Id] = Mathf.Max(-1f, Lien(s.E) - (s.Allie ? 1f : 0.35f)); s.Allie = false; }
-        if (par == null && _j.Bete?.Stats.Has("engourdit") == true) s.Engourdi = 4f;
+        if (par == null) { if (_j.Bete?.Stats.Has("engourdit") == true) s.Engourdi = 4f; _cibleJoueur = s; s.TJoueur = 0; Liens[s.E.Id] = Mathf.Max(-1f, Lien(s.E) - (s.Allie ? 1f : 0.35f)); s.Allie = false; }
         if (s.Vie <= 0) { Meurt(s, par); return; }
         // Touchée : les craintives détalent, les autres rendent les coups, et le groupe s'en mêle.
         bool lache = s.E.Humeur == Humeur.Craintive || s.Vie < s.E.Vie * 0.25f;
@@ -605,7 +614,7 @@ public partial class Sauvages : Node3D
         s.Vie = 0; s.Vivante = false; s.Etat = Etat.Mort; s.Age = 0; s.Sens = R(0, 1) < 0.5f ? 1 : -1; s.C.Walker.Animated = false; s.Nid.Morts++; s.Nid.Repeuple = 150f;
         if (_cibleJoueur == s) _cibleJoueur = null;
         foreach (var o in Betes) if (o.Bete == s && o.Vivante) { if (o.E.Chasse && !o.Allie) { o.Joueur = false; Passe(o, Etat.Mange, 25f); } else Oublie(o); }
-        Tuee?.Invoke(s, par == null);
+        Tuee?.Invoke(s, par == null || s.TJoueur < 20f);
     }
 
     // ---------- Liens ----------

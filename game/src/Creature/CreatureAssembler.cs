@@ -45,7 +45,7 @@ public static partial class CreatureAssembler
 
     /// <param name="animated">false : créature figée en posture de repos (vignettes, tests).</param>
     /// <param name="fuse">false : raccords non fondus, pour un aperçu rapide pendant un réglage à la souris.</param>
-    public static Creature Build(CreatureBlueprint bp, bool animated = true, bool fuse = true, string peau = null, bool differe = false)
+    public static Creature Build(CreatureBlueprint bp, bool animated = true, bool fuse = true, string peau = null, bool differe = false, bool atelier = false)
     {
         var c = new Creature { Name = "Creature", Blueprint = bp, Stats = CreatureStats.Compute(bp) };
         c.SkinMaterial = MakeSkin(bp);
@@ -82,7 +82,7 @@ public static partial class CreatureAssembler
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
         if (!fuse) SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
         if (peau != null && !bp.Peinture.Vide) peau += "/" + bp.Peinture.Empreinte;   // même corps, autre peinture : autre peau
-        c.Living = new LivingSkin(c, fuse, fuse ? peau : null, differe);
+        c.Living = new LivingSkin(c, fuse, fuse ? peau : null, differe, atelier);
         if (!fuse) Apercu.Peins(c, c.Living.BackLength);
         return c.Living.ACalculer || differe && peau != null ? c : Acheve(c, animated);
     }
@@ -1036,6 +1036,7 @@ public static partial class CreatureAssembler
     };
 
     /// <summary>Lecture seule : possible hors du fil du jeu.</summary>
+    internal static Material MembraneFaite => _membrane;
     internal static bool EstMembrane(Material m) => m != null && m == _membrane;
 
     static StandardMaterial3D HardMaterial() => _hardMaterial ??= new StandardMaterial3D

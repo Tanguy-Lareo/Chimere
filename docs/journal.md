@@ -584,3 +584,25 @@ Deux bêtes de la planche d'aliens, apportées par le Moissonneur comme les pré
 - **Reste** : robe du souffleur plus tachetée que sur l'artwork, quelques mèches de l'ours à travers le premier anneau.
 
 ![](captures/86-corolle-souffleur.jpg)
+
+## 41. Chargement et fluidité
+
+Mesuré sans affichage, sur une machine très chargée ; rien n'est encore mesuré sur une vraie carte graphique.
+
+- **Revenir sur une planète** : 11 à 12 s au lieu de 30 à 35. Les peaux finies sont gardées dans `user://peaux` (600 Mo au plus), les calculs du
+  grand prédateur dans `user://memoire`. La première visite reste longue (22 à 32 s).
+- **À-coups en marchant** : pire image 25 ms au lieu de 110 à 163 sur une planète déjà visitée. Le ramasse-miettes attendait trop.
+- **Atelier** : un cran de molette fige 12 à 23 ms au lieu de 180 à 375. L'aperçu s'affiche aussitôt, la peau soudée le remplace.
+- Outils : `World.tscn -- --chrono`, `Builder.tscn -- --essai-atelier`, `E2E.tscn -- --garde`, `--sans-peaux`, `--soudure-directe`.
+
+## 42. La partie entière
+
+- **`tools/partie.sh`** joue trois parties complètes au clavier et à la souris (terre, eau, air), de l'écran titre à la reprise d'une sauvegarde.
+- Corrigé grâce à lui : fin de cellule volée par une mort au même instant, noyade dans 1 m d'eau à trois mètres du bord, mer presque
+  vide de lieux (13 au lieu de 3), carnivore incapable d'approcher (`Ctrl` : pas de loup), aide à l'écran selon AZERTY ou QWERTY.
+- **Durées relevées** : cellule 11 à 16 min, première alliance 1 à 2 min 30 après l'arrivée, première évolution 5 à 10 min.
+- **Limite** : l'automate lit les positions dans le jeu ; il ne dit pas si un inconnu trouve son chemin.
+- **Corrigé aussi** : après une renaissance, les petites proies restaient sur l'ancien terrain, parfois sous l'eau ; un rapace faisait
+  demi-tour dès qu'une rivière le séparait de sa proie.
+
+![](captures/82-partie.jpg)

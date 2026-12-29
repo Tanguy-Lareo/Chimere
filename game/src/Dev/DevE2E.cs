@@ -32,6 +32,7 @@ public partial class DevE2E : Node
             if (OS.GetCmdlineUserArgs().Contains("--silhouettes")) { Silhouettes.Enregistre(); GetTree().Quit(); return; }
             if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--peaux")) is { } peaux) { Peaux.Publie(peaux.Contains('=') ? peaux[8..].Split(',') : null); GetTree().Quit(); return; }
             if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--demesure=")) is { } dem) { int gr = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--graine=")) is { } q ? q[9..].ToInt() : 1; GetTree().Quit(EssaiDemesure.Passe(this, dem[11..].ToInt(), gr) == 0 ? 0 : 1); return; }
+            if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--garde")) is { } garde) { GetTree().Quit(EssaiGarde.Passe(garde.Contains('=') ? garde[8..].Split(',') : null) == 0 ? 0 : 1); return; }
             if (OS.GetCmdlineUserArgs().Contains("--ailes")) { EssaiAiles.Passe(this, Check); GetTree().Quit(); return; }
             GetTree().ChangeSceneToFile("res://scenes/Builder.tscn");
             await Frames(30);
