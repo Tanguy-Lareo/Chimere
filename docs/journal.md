@@ -682,3 +682,13 @@ Mesuré sans affichage, sur une machine très chargée ; rien n'est encore mesur
 - **Reste** : l'ara mange le bec un peu tourné vers l'arrière ; tête secouée en pente sur un cou de flamant à 225 %.
 
 ![](captures/94-retouches-aliens-animations.jpg)
+
+## 49. Démarrage, mémoire, fermeture
+
+- **Icône** du jeu (`tools/icone.py`) : gueule de crocodile, corne de bouquetin, oreille de singe, à contre-jour.
+- **Démarrage** : titre et « Préparation… » avant les shaders ; le menu arrive vite, mais peut rester figé pendant que le décor se prépare.
+- **Mémoire** (`Core/Menage.cs`) : la scène quittée est rendue avant de construire la suivante. Cinq mondes de suite : palier vers 2,3 Go
+  au lieu d'une montée jusqu'à 3 Go (rendu logiciel). Banc : `Memoire.tscn -- --mondes=5`.
+- **Fermeture** : le jeu a planté une fois en se fermant, après la sauvegarde : le ramasse-miettes rendait un objet pendant que le moteur
+  se démontait. On attend maintenant les travaux de fond, puis on arrête le ramasse-miettes. Le plantage n'a pas pu être reproduit
+  à volonté (36 fermetures sans échec avant correction) : à surveiller.

@@ -17,6 +17,9 @@ public partial class LivingSkin
     readonly List<(MeshInstance3D chair, Transform3D repos, Skeleton3D os, int b0, int n)> _souples = new();
     static readonly Dictionary<ulong, ArrayMesh> _habilles = new();   // le même modèle ressert à chaque image du geste
 
+    /// <summary>Oublie les modèles habillés pour le geste (changement de scène).</summary>
+    public static void Oublie() => _habilles.Clear();
+
     void Assouplit()
     {
         foreach (var (noeud, g, b0, n) in _files)

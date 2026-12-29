@@ -122,6 +122,8 @@ public static class SeamFuser
 
     // Les maillages des pièces sont partagés et ne changent pas : on ne les relit pas à chaque assemblage.
     static readonly Dictionary<(string path, int surface), Godot.Collections.Array> _read = new();
+    /// <summary>Oublie les maillages relus : ils doublent ceux des modèles (changement de scène).</summary>
+    public static void Oublie() => _read.Clear();
 
     static Godot.Collections.Array Arrays(Mesh m, int surface)
     {
