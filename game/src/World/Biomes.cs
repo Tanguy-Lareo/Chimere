@@ -171,11 +171,11 @@ public static class Biomes
         new()
         {
             Zone = Zone.Cristal, Nom = "La forêt de cristal",
-            Sol1 = C(0.125f, 0.130f, 0.185f), Sol2 = C(0.185f, 0.180f, 0.265f), Tache = C(0.16f, 0.21f, 0.27f), Greve = C(0.20f, 0.21f, 0.28f), Roche = C(0.17f, 0.17f, 0.24f),
+            Sol1 = C(0.215f, 0.225f, 0.255f), Sol2 = C(0.300f, 0.305f, 0.345f), Tache = C(0.245f, 0.280f, 0.305f), Greve = C(0.22f, 0.23f, 0.27f), Roche = C(0.15f, 0.155f, 0.19f),
             Herbe1 = C(0.20f, 0.26f, 0.36f), Herbe2 = C(0.30f, 0.30f, 0.46f), HerbeTache = C(0.22f, 0.36f, 0.42f), Rase = 0f, Haute = 0f,
             Eau = C(0.06f, 0.16f, 0.30f), Trouble = 0.7f, Faim = 1.35f, Repos = 1.7f, Pelage = C(0.42f, 0.44f, 0.60f),
-            Climat = new() { CielHaut = C(0.075f, 0.085f, 0.20f), CielBas = C(0.30f, 0.29f, 0.50f), NuageClair = C(0.34f, 0.34f, 0.54f), NuageSombre = C(0.12f, 0.13f, 0.24f), Astre = C(0.72f, 0.80f, 1f), Brume = C(0.17f, 0.18f, 0.33f),
-                Soleil = C(0.74f, 0.82f, 1f), Ambiante = C(0.44f, 0.48f, 0.74f), Couvert = 0.30f, ForceSoleil = 1.2f, ForceAmbiante = 1.6f, Densite = 0.0050f, Saturation = 1.06f, Exposition = 1.14f, Aurore = 1f },
+            Climat = new() { CielHaut = C(0.050f, 0.062f, 0.125f), CielBas = C(0.235f, 0.285f, 0.365f), NuageClair = C(0.27f, 0.30f, 0.40f), NuageSombre = C(0.080f, 0.092f, 0.150f), Astre = C(0.72f, 0.84f, 0.96f), Brume = C(0.180f, 0.220f, 0.290f),
+                Soleil = C(0.72f, 0.84f, 0.98f), Ambiante = C(0.44f, 0.51f, 0.63f), Couvert = 0.42f, ForceSoleil = 1.35f, ForceAmbiante = 1.80f, Densite = 0.0078f, Saturation = 0.92f, Exposition = 1.14f, Aurore = 0.6f },
         },
         new()
         {

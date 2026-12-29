@@ -38,7 +38,7 @@ public partial class Dangers : Node
     {
         _t += dt;
         var p = _g.VersPlanete(_m.Joueur.GlobalPosition);
-        SuitGeysers(p); SuitFoudre(dt, p); SuitFeux(dt, p); Brule(dt, p);
+        SuitGeysers(p); SuitFoudre(dt, p); SuitCristal(dt, p); SuitFeux(dt, p); Brule(dt, p);
         _choc = Mathf.Max(0, _choc - dt * 1.6f); _tAlerte -= dt;
         float plaies = _m.Survie?.Plaies / 100f ?? 0, f = Mathf.Max(_choc, plaies * 0.75f);
         _voile.Visible = f > 0.01f; if (_voile.Visible) { _matVoile.Regle("force", f); _matVoile.Regle("teinte", _teinteChoc); }

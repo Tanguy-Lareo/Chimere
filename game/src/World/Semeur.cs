@@ -240,6 +240,7 @@ public partial class Semeur
         // Le devant des bouches reste libre : on doit les voir, et une grande bête doit pouvoir en sortir.
         foreach (var m in _p.Massifs) foreach (var e in m.Entrees) if (e.Dir.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 90f) for (int i = 1; i < 4; i++) _s.Occupe.Add((_p.Sol(m.Plan.De(e.P - e.U * (7f * i))), e.Principale ? 7f : 5f));
         if (_p.Depart.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 80f) _s.Occupe.Add((_p.Sol(_p.Depart), 3.4f));
+        foreach (var (d, r) in _p.Secrets.Vides) if (d.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 75f + r) _s.Occupe.Add((_p.Sol(d), r));
         return _s;
     }
 
