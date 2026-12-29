@@ -82,12 +82,15 @@ def lance(*c):
 
 def rendu(godot):
     """De quoi exporter avec une carte graphique (même simulée) : les shaders sont alors préparés d'avance et le premier lancement
-    est bien plus court. Sans affichage ni Vulkan, l'export se fait quand même, sans eux."""
-    vide = [] if platform.system() != "Linux" or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") else ["xvfb-run", "-a"]
-    if platform.system() == "Darwin" or vide and not shutil.which("xvfb-run"): return None
-    c = [*vide, godot, "--rendering-driver", "vulkan", "--rendering-method", "forward_plus", "--audio-driver", "Dummy"]
-    code, dit = lance(*c, "--path", JEU, "--editor", "--quit")
-    return c if code == 0 and "Vulkan" in dit else None
+    est plus court. Rien si la machine n'a pas d'écran, même virtuel : l'export se fait quand même, sans eux."""
+    if platform.system() == "Darwin": return None   # Metal ne sait pas préparer les shaders de Vulkan
+    vide = platform.system() == "Linux" and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    if vide and not shutil.which("xvfb-run"): return None
+    return [*(["xvfb-run", "-a"] if vide else []), godot, "--rendering-driver", "vulkan", "--rendering-method", "forward_plus", "--audio-driver", "Dummy"]
+
+
+def contient(f, mot):
+    return f.exists() and mot in f.read_bytes()
 
 
 def main():
@@ -106,11 +109,15 @@ def main():
     # Importer d'abord : sans cela, un projet fraîchement cloné s'exporte sans ses modèles.
     lance("dotnet", "build", JEU / "Chimere.csproj", "-v", "q"); lance(o.godot, "--headless", "--path", JEU, "--import")
     avec = None if o.sans_shaders else rendu(o.godot)
-    if avec is None: print("shaders non préparés : le premier lancement du jeu sera plus long", flush=True)
     rates = []; o.sortie = o.sortie.resolve(); o.sortie.mkdir(parents=True, exist_ok=True)
     for c in cibles:
         nom, fichier, _ = CIBLES[c]; d = o.sortie / f"Chimere-{c}"; shutil.rmtree(d, ignore_errors=True); d.mkdir()
-        code, dit = lance(*(avec or [o.godot, "--headless"]), "--path", JEU, "--export-release", nom, d / fichier)
+        quoi = ["--path", JEU, "--export-release", nom, d / fichier]; prets = False
+        if avec and c != "macos":
+            code, dit = lance(*avec, *quoi); prets = not code and contient(d / "Chimere.pck", b".vulkan.cache")
+        if not prets:
+            if c != "macos": print("  shaders non préparés : le premier lancement du jeu sera plus long", flush=True)
+            shutil.rmtree(d); d.mkdir(); code, dit = lance(o.godot, "--headless", *quoi)
         # Godot rend parfois 0 malgré une erreur : c'est le fichier produit qui fait foi.
         # Sans Chimere.sln, il réussit même en oubliant tout le code C# : d'où le contrôle du dossier data_.
         if c == "macos" and (d / fichier).exists():

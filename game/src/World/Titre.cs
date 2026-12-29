@@ -29,10 +29,11 @@ public partial class Titre : Node3D
         PartRegistry.EnsureLoaded(); _derniere = Lignee.Toutes().FirstOrDefault(); Marque("pièces lues");
         Menu(); if (!await Images(2)) return; Marque("menu");
         if (shot != null) RenderingServer.RenderLoopEnabled = false;
-        Decor(); Marque("décor construit"); if (!await Images(1)) return;
+        Decor(); Dessine(false); Marque("décor construit"); if (!await Images(1)) return;
         Bete(); Marque("créature construite"); if (!await Images(1)) return;
         await _globe.Montre(_derniere?.Planete ?? ParamPlanete.Hasard(3), 72); if (!Present) return;
-        Marque("planète construite"); if (!await Images(3)) return;   // les premières images, les plus longues, restent sous le voile
+        // Rien du décor n'est dessiné avant d'être complet : le menu répond, et les shaders se préparent en une fois, sur leurs propres fils.
+        Marque("planète construite"); Dessine(true); if (!await Images(3)) return;   // les premières images, les plus longues, restent sous le voile
         _pret = true; Marque("décor montré");
         if (shot == null) return;
         for (int i = 0; i < 90; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -43,6 +44,11 @@ public partial class Titre : Node3D
     /// <summary>Laisse passer des images ; faux si l'on a quitté l'écran titre entre-temps.</summary>
     async System.Threading.Tasks.Task<bool> Images(int n) { for (int i = 0; i < n; i++) { if (!Present) return false; var a = GetTree(); await a.ToSignal(a, SceneTree.SignalName.ProcessFrame); } return Present; }
     bool Present => IsInstanceValid(this) && IsInsideTree();
+
+    SubViewport _loin;
+    void Dessine(bool oui) { GetViewport().Disable3D = !oui; _loin.RenderTargetUpdateMode = oui ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled; }
+    /// <summary>La scène suivante dessine, elle, dès sa première image.</summary>
+    public override void _ExitTree() => GetViewport().Disable3D = false;
 
     static readonly bool Mesure = OS.GetCmdlineUserArgs().Contains("--depart");
     static void Marque(string quoi) { if (Mesure) GD.Print($"[départ] {Time.GetTicksMsec(),7} ms  {quoi}"); }
@@ -59,7 +65,7 @@ void sky(){
 	COLOR = mix(vec3(0.040, 0.058, 0.066), vec3(0.008, 0.011, 0.016), smoothstep(-0.12, 0.34, EYEDIR.y)) + vec3(0.9, 0.93, 1.0) * e * 1.3 * smoothstep(0.0, 0.25, EYEDIR.y);
 }" };
         // Le ciel et la planète ont leur propre scène : l'atmosphère se calcule pour un globe de rayon 1.
-        var loin = new SubViewport { OwnWorld3D = true, Size = new Vector2I(1280, 720), RenderTargetUpdateMode = SubViewport.UpdateMode.Always, Msaa3D = Reglages.Lissage }; AddChild(loin);
+        var loin = new SubViewport { OwnWorld3D = true, Size = new Vector2I(1280, 720), RenderTargetUpdateMode = SubViewport.UpdateMode.Always, Msaa3D = Reglages.Lissage }; AddChild(loin); _loin = loin;
         loin.AddChild(new WorldEnvironment { Environment = Ambiance_(new Color(0.20f, 0.30f, 0.42f), 0.16f, ciel) });
         var s = new DirectionalLight3D { LightColor = new Color(1f, 0.88f, 0.72f), LightEnergy = 3.1f, ShadowEnabled = true, DirectionalShadowMaxDistance = 12f, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal };
         loin.AddChild(s); s.LookAtFromPosition(new Vector3(1.0f, 0.62f, -0.95f) * 5f, Vector3.Zero);
