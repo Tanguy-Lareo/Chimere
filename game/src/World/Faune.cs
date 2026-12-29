@@ -152,6 +152,7 @@ public partial class Faune : Node3D
     /// <summary>Après la pose de la créature : la proie tenue suit la mâchoire, molle, à l'image près.</summary>
     public override void _Process(double delta)
     {
+        using var _poste = Chrono.Poste("petite faune");
         foreach (var a in Betes)
         {
             if (!a.Tenue || _m.Joueur.Bete?.Walker is not { } w) continue;
@@ -189,6 +190,7 @@ public partial class Faune : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        using var _poste = Chrono.Poste("petite faune, pas");
         float dt = (float)delta;
         var j = _m.Joueur.GlobalPosition;
         foreach (var a in Betes)

@@ -24,6 +24,19 @@ public static class Chrono
         _l[nom] = (v.fil + (f - _fil) / 1000.0, v.montre + (m - _montre) / 1000.0, v.tous + c - _tous, v.n + 1); (_fil, _montre, _tous) = (f, m, c);
     }
 
+    // ---------- Image par image : quel poste a pris le temps du fil du jeu ? ----------
+
+    static readonly Dictionary<string, double> _image = new(); static readonly int _filDuJeu = System.Environment.CurrentManagedThreadId;
+
+    /// <summary>« using var _ = Chrono.Poste("sol"); » : range la durée du bloc sous ce nom, pour l'image en cours. Sans effet hors de « --chrono ».</summary>
+    public static Mesure Poste(string nom) => new(Actif && System.Environment.CurrentManagedThreadId == _filDuJeu ? nom : null);
+    public readonly struct Mesure : System.IDisposable
+    {
+        readonly string _nom; readonly ulong _t0;
+        public Mesure(string nom) { _nom = nom; _t0 = nom == null ? 0 : Sauvages.Depart(); }
+        public void Dispose() { if (_nom != null) _image[_nom] = _image.GetValueOrDefault(_nom) + (Sauvages.Depart() - _t0) / 1000.0; }
+    }
+
     public static void Publie()
     {
         if (!Actif) return;
@@ -43,11 +56,11 @@ public static class Chrono
             m.Joueur.Voulu = i % 600 < 480 ? Vector3.Forward : Vector3.Zero;   // une halte de deux secondes de temps à autre
             await m.ToSignal(m.GetTree(), SceneTree.SignalName.ProcessFrame);
             ulong t = Sauvages.Depart(); l.Add((t - avant) / 1000.0); avant = t; double arret = System.GC.GetTotalPauseDuration().TotalMilliseconds; int passes = System.GC.CollectionCount(2);
-            if (l[^1] > 25) GD.Print($"[chrono] image n° {i} : {l[^1]:0} ms de fil, dont ramasse-miettes {arret - arretAvant:0} ms ({passes - passesAvant} passe complète)"); (arretAvant, passesAvant) = (arret, passes);
+            if (l[^1] > 15) GD.Print($"[chrono] image n° {i} : {l[^1]:0} ms de fil, dont ramasse-miettes {arret - arretAvant:0} ms ({passes - passesAvant} passe complète) ; {string.Join(", ", _image.Where(p => p.Value > 0.8).OrderByDescending(p => p.Value).Select(p => $"{p.Key} {p.Value:0.0}"))}"); _image.Clear(); (arretAvant, passesAvant) = (arret, passes);
             if (prets < 0 && m.Sauvages is not { EnChantier: > 0 }) { prets = i; GD.Print($"[chrono] toutes les espèces prêtes à l'image {i}, {Time.GetTicksMsec() - t0} ms à la montre après l'entrée"); }
         }
         var tri = l.OrderByDescending(x => x).ToList();
-        GD.Print($"[chrono] marche : pires images {string.Join(", ", tri.Take(8).Select(x => $"{x:0}"))} ms de fil, médiane {tri[tri.Count / 2]:0.0} ms, {l.Count(x => x > 30)} au-dessus de 30 ms ; naissance au pire {m.Sauvages?.PireNaissance:0} ms ({m.Sauvages?.PireEtape}), union {m.Sauvages?.PireUnion:0} ms");
+        GD.Print($"[chrono] marche : pires images {string.Join(", ", tri.Take(8).Select(x => $"{x:0}"))} ms de fil, médiane {tri[tri.Count / 2]:0.0} ms, {l.Count(x => x > 30)} au-dessus de 30 ms ; naissance au pire {m.Sauvages?.PireNaissance:0} ms ({m.Sauvages?.PireEtape})");
         m.GetTree().Quit();
     }
 }

@@ -391,7 +391,7 @@ public class EssaisPlanete
             Controle("naissance", nid != null && nid.Membres.Count >= 2 && sol < 0.3f, $"{v.Betes.Count} bêtes, nid de {nid?.E.Nom} ({nid?.Membres.Count}), écart au sol {sol:0.00} m ({haute?.E.Nom}, {haute?.Etat}, à {haute?.Pos.Length():0} m, y {haute?.Pos.Y:0.0})");
             double t0 = Sauvages.Depart() / 1000.0; await Images(240); double cout = (Sauvages.Depart() / 1000.0 - t0) / 240; int nb = v.Betes.Count; v.Actives = false; foreach (var b in v.Betes) b.C.Walker.Animated = false; t0 = Sauvages.Depart() / 1000.0; await Images(240); double nu = (Sauvages.Depart() / 1000.0 - t0) / 240; v.Actives = true; foreach (var b in v.Betes) b.C.Walker.Animated = true;
             Controle("coût des bêtes", (cout - nu) < 9, $"{cout - nu:0.0} ms par image pour {nb} bêtes");
-            Controle("naissances sans à-coup", v.PireNaissance < 30, $"au pire {v.PireNaissance:0.0} ms sur le fil du jeu ({v.PireEtape}), union faite à l'arrêt {v.PireUnion:0} ms, {v.Naissances} naissances");
+            Controle("naissances sans à-coup", v.PireNaissance < 20, $"au pire {v.PireNaissance:0.0} ms sur le fil du jeu ({v.PireEtape}), {v.Naissances} naissances");
             // Fuite devant une charge.
             var proie = nid.Membres[0]; j.Place(proie.Pos + new Vector3(0, 0, 9f), Mathf.Pi); j.Sprint = true; float d0 = 9f, dmax = 0; bool fuit = false;
             for (int i = 0; i < 240; i++) { var d = proie.Pos - j.GlobalPosition; d.Y = 0; j.Voulu = d.Normalized(); await Images(1); fuit |= proie.Etat == Etat.Fuit; dmax = Mathf.Max(dmax, proie.Vitesse); }

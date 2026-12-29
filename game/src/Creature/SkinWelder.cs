@@ -77,12 +77,32 @@ public static class SkinWelder
 
     // ------------------------------------------------------------------ union exacte
 
-    /// <summary>Union exacte des volumes. Passe par le moteur : à n'appeler que sur le fil du jeu.</summary>
+    // Une racine posée hors du fil du jeu ne doit laisser aucun message au moteur : à l'image suivante, il referait l'union sur le fil du jeu,
+    // sur des nœuds que l'autre fil est en train de remplir ou de détruire. Un nœud de géométrie n'envoie ce message que s'il se croyait à jour ;
+    // en passant un instant sous un parent, celle-ci se sait à refaire sans l'avoir dit. Elles naissent et meurent sur le fil du jeu.
+    static readonly System.Collections.Concurrent.ConcurrentQueue<CsgCombiner3D> _racines = new(), _rendues = new(); const int Reserve = 4;
+
+    static CsgCombiner3D Racine()
+    {
+        var parent = new CsgCombiner3D(); var r = new CsgCombiner3D { UseCollision = false }; parent.AddChild(r); parent.RemoveChild(r); parent.Free(); return r;
+    }
+
+    /// <summary>Le fil du jeu répond aux unions des autres fils : à chaque image, et sans relâche tant qu'il attend l'une d'elles.</summary>
+    public static void Sert(bool attend)
+    {
+        while (_rendues.TryDequeue(out var r)) r.Free(); while (_racines.Count < Reserve) _racines.Enqueue(Racine());
+        if (attend) RenderingServer.ForceSync();
+    }
+    /// <summary>Plus aucune union en cours : rend les racines.</summary>
+    public static void Ferme() { while (_rendues.TryDequeue(out var r)) r.Free(); while (_racines.TryDequeue(out var r)) r.Free(); }
+    static bool FilDuJeu => OS.GetThreadCallerId() == OS.GetMainThreadId();
+
+    /// <summary>Union exacte des volumes, par le moteur. Hors du fil du jeu, il faut que celui-ci appelle « Sert ».</summary>
     public static List<(Vector3[] p, int shell, int tri)> Union(List<Shell> shells)
     {
         // Le module de géométrie constructive de Godot fait l'union ; chaque face garde, dans son UV, le numéro
         // du triangle d'où elle vient, ce qui permet de retrouver couleurs et pièce ensuite.
-        var root = new CsgCombiner3D { UseCollision = false };
+        bool ici = FilDuJeu; CsgCombiner3D root; if (ici) root = Racine(); else while (!_racines.TryDequeue(out root)) System.Threading.Thread.Sleep(1);
         var starts = new List<int>();
         int n = 0;
         foreach (var s in shells)
@@ -97,7 +117,7 @@ public static class SkinWelder
             arr[(int)Mesh.ArrayType.TexUV] = uv;
             var m = new ArrayMesh();
             m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
-            root.AddChild(new CsgMesh3D { Mesh = m });
+            var volume = new CsgMesh3D(); root.AddChild(volume); volume.Mesh = m;
         }
         root.Call("_update_shape");
         var baked = root.BakeStaticMesh();
@@ -120,7 +140,7 @@ public static class SkinWelder
                 }
             }
         }
-        root.Free();
+        if (ici) root.Free(); else _rendues.Enqueue(root);
         // Une union vide ou amputée : on y renonce plutôt que d'afficher une créature trouée.
         return res != null && res.Count > n / 3 ? res : null;
     }

@@ -80,7 +80,7 @@ public partial class Sauvages
         s.TRayon -= dt; s.TDevie -= dt; var avant = new Vector3(Mathf.Sin(s.Cap), 0, Mathf.Cos(s.Cap));
         if (s.TRayon <= 0)
         {
-            s.TRayon = 0.2f; var o = s.Pos + Vector3.Up * s.C.StandHeight; using var q = PhysicsRayQueryParameters3D.Create(o, o + avant * (1.5f + s.Vitesse * 0.9f), 1); using var hit = GetWorld3D().DirectSpaceState.IntersectRay(q);
+            s.TRayon = 0.2f; var o = s.Pos + Vector3.Up * s.C.StandHeight; using var hit = Rayon.Lance(GetWorld3D().DirectSpaceState, o, o + avant * (1.5f + s.Vitesse * 0.9f));
             if (hit.Count > 0 && hit["normal"].AsVector3().Y < 0.7f && s.Haut > 0.5f) s.TDevie = 0.9f;
         }
         float devant = Mathf.Max(sol, Mathf.Max(_g.HeightAt(s.Pos.X + avant.X * s.Vitesse, s.Pos.Z + avant.Z * s.Vitesse, s.Pos.Y + 0.5f), 0f + _g.Eau(s.Pos.X, s.Pos.Z)));

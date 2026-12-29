@@ -144,8 +144,8 @@ public partial class Monde : Node3D
         decor.Pose(ile, solide);
         Ambiance.PoseBrume(ile);
         ile.MatEau = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/eau.gdshader") };
-        ile.MatEau.SetShaderParameter("carte", ile.CarteEau());
-        ile.MatEau.SetShaderParameter("demi", Ile.Demi);
+        ile.MatEau.Regle("carte", ile.CarteEau());
+        ile.MatEau.Regle("demi", Ile.Demi);
         AddChild(new MeshInstance3D
         {
             Name = "Eau", Mesh = new PlaneMesh { Size = new Vector2(3200, 3200), SubdivideWidth = 24, SubdivideDepth = 24 },
@@ -252,6 +252,7 @@ public partial class Monde : Node3D
 
     public override void _Process(double delta)
     {
+        using var _poste = Chrono.Poste("monde");
         if (!_pret) return;
         float dt = (float)delta;
         Ramasse(); Roule(dt);
@@ -308,9 +309,9 @@ public partial class Monde : Node3D
     {
         var p = Joueur.PositionAffichee;
         float r = Mathf.Clamp(Joueur.Longueur * 0.42f, 0.5f, 1.5f);
-        foreach (var m in Sol.Herbes) { m.SetShaderParameter("joueur", p); m.SetShaderParameter("rayon", r); }
+        foreach (var m in Sol.Herbes) { m.Regle("joueur", p); m.Regle("rayon", r); }
         float f = Joueur.ProfondeurEau > 0.03f ? Mathf.Clamp(0.15f + Joueur.VitesseSol * 0.25f, 0, 1) : 0f;
-        Sol.MatEau.SetShaderParameter("sillage", new Vector4(p.X, p.Z, r, f));
+        Sol.MatEau.Regle("sillage", new Vector4(p.X, p.Z, r, f));
     }
 
     static readonly Vector3[] Parcours =

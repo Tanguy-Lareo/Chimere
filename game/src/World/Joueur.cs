@@ -165,8 +165,7 @@ public partial class Joueur : CharacterBody3D
         if (espace == null) return h;
         float y0 = _posApres.Y + Mathf.Max(0.55f, HauteurCorps * 0.6f);
         if (h > y0) return Mathf.Min(h, y0);   // talus plus haut que l'épaule
-        using var q = PhysicsRayQueryParameters3D.Create(new Vector3(p.X, y0, p.Z), new Vector3(p.X, h - 0.05f, p.Z), 1);
-        using var r = espace.IntersectRay(q);
+        using var r = Rayon.Lance(espace, new Vector3(p.X, y0, p.Z), new Vector3(p.X, h - 0.05f, p.Z));
         return r.Count > 0 ? Mathf.Max(h, r["position"].AsVector3().Y) : h;
     }
 
@@ -182,6 +181,7 @@ public partial class Joueur : CharacterBody3D
 
     public override void _PhysicsProcess(double delta)
     {
+        using var _poste = Chrono.Poste("joueur, pas");
         if (_ile == null) return;
         float dt = (float)delta;
         _posAvant = _posApres;
@@ -376,6 +376,7 @@ public partial class Joueur : CharacterBody3D
 
     public override void _Process(double delta)
     {
+        using var _poste = Chrono.Poste("joueur, image");
         if (_ile == null) return;
         float f = (float)Engine.GetPhysicsInterpolationFraction();
         _capAffiche = Mathf.LerpAngle(_capAffiche, _cap, 1f - Mathf.Exp(-22f * (float)delta));

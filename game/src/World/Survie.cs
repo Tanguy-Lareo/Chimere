@@ -124,6 +124,7 @@ public partial class Survie : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        using var _poste = Chrono.Poste("survie");
         float dt = (float)delta;
         for (int i = _repousse.Count - 1; i >= 0; i--)
         {

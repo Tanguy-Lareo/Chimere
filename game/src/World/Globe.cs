@@ -54,20 +54,20 @@ public partial class Globe : Terrain
         Name = "Globe"; P = p; _r = p.Rayon; ProcessPriority = -100;
         _solide = Mat("solide"); _feuillage = Mat("feuillage"); _lueur = Mat("lueur"); _cristal = Mat("cristal"); Herbes.Add(_cristal);
         _brume = Mat("brume"); _brume.RenderPriority = 4; _quadBrume = new QuadMesh { Size = Vector2.One, Material = _brume };
-        Catalogue = new Catalogue(p, (portee, vent) => { var m = Mat("herbe"); m.SetShaderParameter("portee", portee); m.SetShaderParameter("vent", vent); Herbes.Add(m); return m; }, _solide, _feuillage, _lueur, _cristal); Herbes.AddRange(Catalogue.Algues);
+        Catalogue = new Catalogue(p, (portee, vent) => { var m = Mat("herbe"); m.Regle("portee", portee); m.Regle("vent", vent); Herbes.Add(m); return m; }, _solide, _feuillage, _lueur, _cristal); Herbes.AddRange(Catalogue.Algues);
         _toutes = new Parcelle[6 * p.NP * p.NP];
         for (int f = 0; f < 6; f++) for (int a = 0; a < p.NP; a++) for (int b = 0; b < p.NP; b++) _toutes[p.Cle(f, a, b)] = new Parcelle { F = f, A = a, B = b, Dir = p.Centre(f, a, b), Fine = p.Merveilles.Pres(p.Centre(f, a, b), 46f), Percee = p.PercePres(p.Centre(f, a, b), 64f) };
         _lieux = p.Lieux.Select(_ => new LieuPose()).ToArray();
         Oriente(Arrivee, DirectionDepart());
         PrepareMerveilles(); PoseEau(); PoseLunes();
-        RenderingServer.GlobalShaderParameterSet("rayon_planete", _r); RegleQualite(); Core.Reglages.Change += RegleQualite;
+        Nom.Partout("rayon_planete", _r); RegleQualite(); Core.Reglages.Change += RegleQualite;
     }
 
     public override void _ExitTree()
     {
         _fini = true; Core.Reglages.Change -= RegleQualite;
-        RenderingServer.GlobalShaderParameterSet("rayon_planete", 0f); RenderingServer.GlobalShaderParameterSet("defile", Vector2.Zero);
-        RenderingServer.GlobalShaderParameterSet("lune_a", new Vector4(0, -1, 0, 2)); RenderingServer.GlobalShaderParameterSet("lune_b", new Vector4(0, -1, 0, 2));
+        Nom.Partout("rayon_planete", 0f); Nom.Partout("defile", Vector2.Zero);
+        Nom.Partout("lune_a", new Vector4(0, -1, 0, 2)); Nom.Partout("lune_b", new Vector4(0, -1, 0, 2));
     }
 
     // ---------- Passage scène ↔ planète ----------
@@ -92,8 +92,8 @@ public partial class Globe : Terrain
     {
         _q = _q.Normalized(); var b = new Basis(_q); _inv = b.Transposed();
         Transform = new Transform3D(b, new Vector3(0, -_r, 0));
-        RenderingServer.GlobalShaderParameterSet("defile", _defile);
-        MatEau?.SetShaderParameter("vers_planete", _inv);
+        Nom.Partout("defile", _defile);
+        MatEau?.Regle("vers_planete", _inv);
         Lunes(b);
     }
 
@@ -183,7 +183,7 @@ public partial class Globe : Terrain
         });
         for (int f = 0; f < 6; f++) { teintes.Add(Image.CreateFromData(n, n, false, Image.Format.Rgba8, oct[f])); mers.Add(Image.CreateFromData(n, n, false, Image.Format.R8, oce[f])); }
         var ct = new Cubemap(); ct.CreateFromImages(teintes); var cm = new Cubemap(); cm.CreateFromImages(mers);
-        MatEau = Mat("eau"); MatEau.SetShaderParameter("carte_globe", ct); MatEau.SetShaderParameter("mer_globe", cm); MatEau.SetShaderParameter("globe", true); MatEau.SetShaderParameter("vers_planete", _inv);
+        MatEau = Mat("eau"); MatEau.Regle("carte_globe", ct); MatEau.Regle("mer_globe", cm); MatEau.Regle("globe", true); MatEau.Regle("vers_planete", _inv);
 
         // Calotte centrée sur la bête, plus fine de près.
         var v = new List<Vector3> { Vector3.Zero }; var id = new List<int>(); const int tours = 96; int rangs = 0;
@@ -216,7 +216,7 @@ public partial class Globe : Terrain
     {
         if (_luneA == default) return;
         Vector4 T(Vector4 l) { var d = b * new Vector3(l.X, l.Y, l.Z); return new Vector4(d.X, d.Y, d.Z, l.W > 0 ? Mathf.Cos(l.W) : 2f); }
-        RenderingServer.GlobalShaderParameterSet("lune_a", T(_luneA)); RenderingServer.GlobalShaderParameterSet("lune_b", T(_luneB));
+        Nom.Partout("lune_a", T(_luneA)); Nom.Partout("lune_b", T(_luneB));
     }
 
     // ---------- Chargement ----------
@@ -225,11 +225,11 @@ public partial class Globe : Terrain
     public void Suit(float dt)
     {
         ulong t0 = Time.GetTicksUsec();
-        while (Time.GetTicksUsec() - t0 < 3000 && _faits.TryDequeue(out var fait)) fait();
+        while (Time.GetTicksUsec() - t0 < 3000 && _faits.TryDequeue(out var fait)) { using var _ = Chrono.Poste("poses"); fait(); }
         _tTri -= dt;
-        if (_tTri <= 0) { _tTri = 0.2f; Trie(); }
-        if (_enCours < 3) Lance();
-        SuitCreux(false); SuitFormes(false); SuitLieux(); SuitContrees(false); SuitSources();
+        if (_tTri <= 0) { _tTri = 0.2f; using var _ = Chrono.Poste("tri des parcelles"); Trie(); }
+        if (_enCours < 3) { using var _ = Chrono.Poste("lancement"); Lance(); }
+        using (Chrono.Poste("suivi du décor")) { SuitCreux(false); SuitFormes(false); SuitLieux(); SuitContrees(false); SuitSources(); }
     }
 
     static GeometryInstance3D.ShadowCastingSetting Ombre(bool oui) => oui ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
@@ -275,6 +275,9 @@ public partial class Globe : Terrain
 
     static int PasVoulu(Parcelle p) => p.Fine || p.Percee && p.Dist < PorteeBouche || p.Dist < PorteeFin || (p.Pas == 1 && p.Dist < PorteeFin * 1.12f) ? 1 : p.Dist < PorteeMoyen || (p.Pas is 1 or 2 && p.Dist < PorteeMoyen * 1.08f) ? 2 : 4;
 
+    /// <summary>Vrai si « Travail » a quelque chose à rendre. Se demande pour mille six cents parcelles à chaque image : ici, rien n'est alloué.</summary>
+    static bool AFaire(Parcelle p) => p.Dist < PorteeCorps && (p.Corps == null || p.Obstacles == null && p.Semis != null) || p.Dist < PorteeSol && p.Pas != PasVoulu(p) || p.Dist < PorteeDecor && p.Grands == null || p.Dist < PorteeDetail && p.Petits == null && p.Semis != null;
+
     /// <summary>Prochain travail à faire pour une parcelle : calcul (hors du fil principal) puis pose. Rien si elle est complète.</summary>
     (Action calcul, Action pose)? Travail(Parcelle p)
     {
@@ -292,17 +295,21 @@ public partial class Globe : Terrain
         foreach (var p in _actives)
         {
             if (p.Occupee) { reste++; continue; }
-            if (Travail(p) is not { } t) continue;
+            if (!AFaire(p)) continue;
             reste++;
-            if (_enCours >= 3) continue;
-            p.Occupee = true; _enCours++;
-            Task.Run(() =>
-            {
-                try { t.calcul(); _faits.Enqueue(() => { p.Occupee = false; _enCours--; if (!_fini) t.pose(); }); }
-                catch (Exception e) { _faits.Enqueue(() => { p.Occupee = false; _enCours--; GD.PushError($"parcelle {p.F}/{p.A}/{p.B} : {e}"); }); }
-            });
+            if (_enCours < 3) Confie(p);
         }
         EnAttente = reste;
+    }
+
+    void Confie(Parcelle p)
+    {
+        var t = Travail(p).Value; p.Occupee = true; _enCours++;
+        Task.Run(() =>
+        {
+            try { t.calcul(); _faits.Enqueue(() => { p.Occupee = false; _enCours--; if (!_fini) t.pose(); }); }
+            catch (Exception e) { _faits.Enqueue(() => { p.Occupee = false; _enCours--; GD.PushError($"parcelle {p.F}/{p.A}/{p.B} : {e}"); }); }
+        });
     }
 
     /// <summary>Charge tout de suite les environs ; « tout » : jusqu'à l'horizon, sinon le strict nécessaire pour marcher.</summary>
@@ -332,10 +339,12 @@ public partial class Globe : Terrain
         if (pas == 1) { ch ??= new Champs(P, q.F, q.A, q.B); p = ch.P; w = ch.W; mer = ch.Mer; sen = ch.Sentier; }
         else
         {
+            // Le sol à mi-distance porte ses éboulis, comme de près. Au-delà, on ne les montre que s'ils sont déjà calculés : à trois cents mètres, ils ne se voient plus.
+            var fin = pas == 2 ? P.Parcelle(q.F, q.A, q.B) : P.ParcelleSue(q.F, q.A, q.B);
             p = new Vector3[l * l]; w = new float[l * l * Biomes.Nb]; mer = new float[l * l]; sen = new float[l * l];
             for (int i = 0; i < l; i++) for (int j = 0; j < l; j++)
             {
-                int k = i * l + j; p[k] = P.Calcule(q.F, q.A * Planete.C + i * pas, q.B * Planete.C + j * pas); var d = p[k].Normalized();
+                int k = i * l + j; p[k] = fin != null ? fin[(i * (Planete.C + 1) + j) * pas] : P.Calcule(q.F, q.A * Planete.C + i * pas, q.B * Planete.C + j * pas); var d = p[k].Normalized();
                 P.Poids(d, w.AsSpan(k * Biomes.Nb, Biomes.Nb), out _); mer[k] = P.Mer(d); sen[k] = pas == 2 ? P.Sentier(d) : 99f;
             }
         }
@@ -376,6 +385,7 @@ public partial class Globe : Terrain
 
     void PoseSol(Parcelle p, Facettes f, int pas)
     {
+        using var _ = Chrono.Poste("pose sol");
         p.Sol?.QueueFree();
         p.Sol = new MeshInstance3D { Mesh = f.Maillage(_solide), CastShadow = pas == 1 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off };
         p.Pas = pas; AddChild(p.Sol);
@@ -383,6 +393,7 @@ public partial class Globe : Terrain
 
     void PoseCorps(Parcelle p, Facettes f)
     {
+        using var _ = Chrono.Poste("pose corps");
         p.Corps = new StaticBody3D { Name = "Sol", CollisionLayer = 1, CollisionMask = 0 }; p.Corps.AddToGroup("sol");
         p.Corps.SetMeta("sol", true);
         p.Corps.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = f.V.Take(f.Plein).ToArray() } });
@@ -392,6 +403,7 @@ public partial class Globe : Terrain
 
     void PoseGrands(Parcelle p)
     {
+        using var _ = Chrono.Poste("pose grands");
         var s = p.Semis; p.Grands = new Node3D { Name = "Grands" };
         p.RGrands = PoseLots(p.Grands, s);
         if (s.Lianes != null) p.Grands.AddChild(new MeshInstance3D { Mesh = s.Lianes.Maillage(_solide), VisibilityRangeEnd = 95f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
@@ -407,6 +419,7 @@ public partial class Globe : Terrain
 
     void PoseObstacles(Parcelle p)
     {
+        using var _ = Chrono.Poste("pose obstacles");
         p.Obstacles = new StaticBody3D { Name = "Obstacles", CollisionLayer = 1, CollisionMask = 0 };
         foreach (var (id, t) in p.Semis.Obstacles)
         {
@@ -425,6 +438,7 @@ public partial class Globe : Terrain
 
     void PosePetits(Parcelle p, Semences s)
     {
+        using var _ = Chrono.Poste("pose petits");
         p.Petits = new Node3D { Name = "Petits" }; p.OmbreVivres = p.Dist < 62f;
         p.RPetits = PoseLots(p.Petits, s);
         foreach (var (aliment, t, id) in p.Semis.Vivres.Concat(s.Vivres))
@@ -446,6 +460,7 @@ public partial class Globe : Terrain
 
     void PoseLieu(int i)
     {
+        using var _ = Chrono.Poste("pose lieu");
         var l = P.Lieux[i]; var q = _lieux[i]; var m = q.M;
         q.N = new Node3D { Name = "Lieu" + i, Transform = new Transform3D(Planete.Base(l.Dir) * new Basis(Vector3.Up, l.Graine % 628 * 0.01f), l.Dir * (_r + l.Altitude)) };
         foreach (var (f, mat) in new[] { (m.Solide, _solide), (m.Feuilles, _feuillage), (m.Lueur, _lueur) })
@@ -489,10 +504,10 @@ public partial class Globe : Terrain
                 continue;
             }
             if (q.EnCours || c < cos) continue;
-            q.EnCours = true; int k = i;
-            Task.Run(() => { var m = Modele(P.Lieux[k]); _faits.Enqueue(() => { q.EnCours = false; q.M = m; if (!_fini && q.N == null) PoseLieu(k); }); });
+            q.EnCours = true; DemandeLieu(q, i);
         }
     }
+    void DemandeLieu(LieuPose q, int k) => Task.Run(() => { var m = Modele(P.Lieux[k]); _faits.Enqueue(() => { q.EnCours = false; q.M = m; if (!_fini && q.N == null) PoseLieu(k); }); });
 
     /// <summary>Lieu non découvert dont on touche le cœur, s'il y en a un.</summary>
     /// <summary>À terre, la hauteur compte peu : une volante posée au sommet d'un arbre-monde l'a bel et bien trouvé.</summary>

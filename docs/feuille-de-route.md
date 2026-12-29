@@ -17,7 +17,7 @@ Le jeu s'inspire d'un genre. Nom, univers, modèles, interface et textes restent
 | Bestiaire des planches 09 à 16 et 18 | Fait : 50 animaux et aliens, toutes leurs pièces détachables et mélangeables |
 | Mélanges et tailles délirantes | Fait pour l'essentiel : la plupart des bêtes tirées au hasard marchent ; petits défauts connus au journal, §53 |
 | Atelier de création et de peinture | Prototype avancé |
-| Générateur de planètes | Fait ; contrôlé sans défaut sur 20 planètes, élargi en cours à 200 |
+| Générateur de planètes | Fait ; contrôlé sans défaut sur 200 planètes (graines 1 à 200) |
 | Vie sauvage, chasse, alliances, seigneurs | Jouable |
 | Vol, nage, fonds marins | Jouables |
 | Cellule | Jouable de bout en bout, sauvegardée |

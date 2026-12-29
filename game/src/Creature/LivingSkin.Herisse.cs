@@ -18,8 +18,8 @@ public partial class LivingSkin
     public void Herisse(float k)
     {
         if (Relief <= 0f || Mathf.Abs(k - _herisse) < 0.004f && (k > 0f || _herisse == 0f)) return;
-        _herisse = k; _c.SkinMaterial.SetShaderParameter("herisse", k);
-        _c.SkinMaterial.SetShaderParameter("echine", Mathf.Min(_hind.Y, _front.Y));
+        _herisse = k; _c.SkinMaterial.Regle("herisse", k);
+        _c.SkinMaterial.Regle("echine", Mathf.Min(_hind.Y, _front.Y));
     }
 
     /// <summary>Note le soulèvement de chaque mèche. Calcul pur : tourne hors du fil du jeu.</summary>

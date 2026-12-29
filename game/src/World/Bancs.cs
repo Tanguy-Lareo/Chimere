@@ -85,7 +85,7 @@ public partial class Bancs : Node3D
             var d = p + v.Normalized() * (b.S.Forme.X + 3f); float fond = _g.Emerge(d.X, d.Z), marge = b.S.Forme.Y * 1.1f + 0.5f; if (fond > -3f) { b.Cap += 2.4f * dt; v *= 0.3f; }
             float ici = _g.Emerge(p.X, p.Z), bas = Mathf.Max(ici, fond) + marge, y = Mathf.Clamp(b.Haut, Mathf.Min(bas, -marge * 0.8f), -marge * 0.8f), eau = _g.Eau(p.X, p.Z), vy = Mathf.Clamp(y - (p.Y - eau), -1.2f, 1.6f); v.Y = vy;
             p += v * dt; b.V = v; b.P = _g.VersPlanete(p); b.Horloge += dt * (1f + 2.2f * b.Effroi); b.N.GlobalPosition = p;
-            b.M.SetShaderParameter("course", v); b.M.SetShaderParameter("effroi", b.Effroi); b.M.SetShaderParameter("horloge", b.Horloge); b.M.SetShaderParameter("joueur", q); b.M.SetShaderParameter("rayon", g);
+            b.M.Regle("course", v); b.M.Regle("effroi", b.Effroi); b.M.Regle("horloge", b.Horloge); b.M.Regle("joueur", q); b.M.Regle("rayon", g);
         }
     }
 }
