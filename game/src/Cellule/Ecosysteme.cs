@@ -11,7 +11,7 @@ public enum GenreVivre { Algue, Doree, Chair, Perle, Capsule }
 public class Vivre
 {
     public GenreVivre Genre; public Vector2 Pos, Vit; public float R, Age, Graine; public int Adn; public Organite? Organite; public MeshInstance3D Vue;
-    public float Valeur => Genre switch { GenreVivre.Algue => 1.4f + 9f * R * R, GenreVivre.Doree => 4f + 9f * R * R, GenreVivre.Chair => 1.8f + 14f * R * R, _ => 0.6f };
+    public float Valeur => Genre switch { GenreVivre.Algue => 1.4f + 9f * R * R, GenreVivre.Doree => 4f + 9f * R * R, GenreVivre.Chair => 3f + 18f * R * R, _ => 0.6f };
     public Material Matiere => Genre switch { GenreVivre.Algue => Matieres.Algue, GenreVivre.Doree => Matieres.AlgueDoree, GenreVivre.Chair => Matieres.Chair, GenreVivre.Perle => Matieres.Perle, _ => Matieres.Capsule };
 }
 
@@ -25,7 +25,7 @@ public class Ecosysteme
 {
     public const float RMaxJoueur = 1.9f, DureePassage = 3.2f, LimiteX = 34f;
     /// <summary>Points de croissance demandés à chaque palier.</summary>
-    public static readonly float[] Besoin = { 150, 250, 310, 340, 400 };
+    public static readonly float[] Besoin = { 110, 190, 240, 230, 280 };
 
     public readonly List<Organisme> Betes = new(); public readonly List<Vivre> Vivres = new(); public readonly List<Nuage> Nuages = new();
     public Organisme Joueur; public Plan Plan = new((Organite.Filtre, 0), (Organite.Flagelle, 180));
@@ -33,9 +33,11 @@ public class Ecosysteme
     public readonly HashSet<Organite> Connus = new(Organites.ConnusAuDepart);
     public readonly Random Rng; public Node3D Scene;
     public Vector2 Consigne; public bool VeutElan, VeutToxine;
-    public float Grace = 30;
+    public float Grace = 14;
     /// <summary>Faux : personne n'apparaît (essais).</summary>
     public bool Naissances = true;
+    /// <summary>Vie rendue par point de nourriture : manger soigne, mais ne remplace pas la fuite.</summary>
+    const float Soin = 0.5f;
     float _tPeuple, _tBlesse = 99, _tToxine; float _kPrecedent = 1;
 
     public event Action<string, Vector2, Color> Dit; public event Action<int> PalierAtteint; public event Action<string> JoueurMort; public event Action Termine; public event Action<Organite> Appris;
@@ -55,7 +57,7 @@ public class Ecosysteme
 
     public void Commence(Plan plan, int palier = 0)
     {
-        Vide(); _fini = false; Morts = Avalees = Mordues = 0; Subis = Adn = 0; Plan = plan; Palier = palier; Croissance = 0; Temps = 0; Passage = -1; Grace = palier == 0 ? 30 : 6;
+        Vide(); _fini = false; Morts = Avalees = Mordues = 0; Subis = Adn = 0; Plan = plan; Palier = palier; Croissance = 0; Temps = 0; Passage = -1; Grace = palier == 0 ? 14 : 5;
         Incarne(new Vector2(0, 4)); for (int i = 0; i < 60; i++) Peuple(true);
     }
 
@@ -119,7 +121,7 @@ public class Ecosysteme
             float total = Bestiaire.Tous.Sum(e => e.Densite[Palier]), x = R(0, total); var esp = Bestiaire.Tous[0];
             foreach (var e in Bestiaire.Tous) { x -= e.Densite[Palier]; esp = e; if (x <= 0) break; }
             float u = R(0, 1), r = Mathf.Lerp(esp.RMin, esp.RMax, u * u * 0.6f + u * 0.4f); bool menace = Menace(esp) || esp.Conduite == Conduite.Parasite;
-            if (menace && (Grace > 0 || Betes.Count(b => !b.Fond && Menace(b.E) && b.R > 0.7f * (Joueur?.R ?? 1)) >= 2 + Palier / 2)) return;
+            if (menace && (Grace > 0 || Betes.Count(b => !b.Fond && Menace(b.E) && b.R > 0.7f * (Joueur?.R ?? 1)) >= 3 + Palier / 2)) return;
             var p = Bord(debut); if (menace && debut && Mathf.Abs(p.X - (Joueur?.Pos.X ?? 0)) < 18) return;
             int n = esp.Conduite == Conduite.Fuit ? 2 + Rng.Next(3) : esp.Conduite == Conduite.Parasite ? 1 + Rng.Next(2) : 1;
             for (int i = 0; i < n; i++) Ajoute(esp, esp.Plan, r * R(0.85f, 1.1f), Tient(p + new Vector2(R(-1, 1), R(-1, 1)) * 2.2f * (n - 1), r));
@@ -177,7 +179,7 @@ public class Ecosysteme
             j.Souffle -= 35; _tToxine = 1.2f; j.Heurte(j.Cap + Mathf.Pi, 3f, 0.6f); var n = new Nuage { Pos = j.Pos - j.Nez * j.R * 1.4f, R = j.R * (1.9f + 0.8f * j.T.Toxines) }; Nuages.Add(n);
             if (Scene != null) { n.Vue = new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One * 2 }, MaterialOverride = Matieres.Neuve("nuage") }; Scene.AddChild(n.Vue); }
         }
-        if (_tBlesse > 4) j.Vie = Mathf.Min(j.VieMax, j.Vie + j.VieMax * 0.016f * dt);
+        if (_tBlesse > 5) j.Vie = Mathf.Min(j.VieMax, j.Vie + j.VieMax * 0.010f * dt);
         if (j.T.Photosynthese > 0) Grandit(0.20f * j.T.Photosynthese * Lumiere(j.Pos.Y) * dt, 0);
         j.R = Mathf.Lerp(j.R, Mathf.Lerp(1, RMaxJoueur, Mathf.Min(1, Croissance)), EnPassage ? 0 : 1f - Mathf.Exp(-2.5f * dt));
         if (Croissance >= 1 && !EnPassage) { if (Palier < 4) Passe(); else if (Temps > 0) { Croissance = 1; if (!_fini) { _fini = true; Termine?.Invoke(); } } }
@@ -284,15 +286,15 @@ public class Ecosysteme
         if (o.Cible == null || o.Cible.Mort || (o.Cible.Pos - o.Pos).Length() > 17) o.Cible = null;
         if (o.Cible == null && o.Humeur <= 0)
         {
-            float m = float.MaxValue; foreach (var b in Betes) if (b != o && Peut(o, b) && b.R < o.R * 1.05f && b.R > o.R * 0.16f && !(b.EstJoueur && Grace > 0)) { float d = (b.Pos - o.Pos).Length(); if (d < 12 && d * (b.EstJoueur ? 0.85f : 1) < m) { m = d; o.Cible = b; } }
+            float m = float.MaxValue; foreach (var b in Betes) if (b != o && Peut(o, b) && b.R < o.R * 1.05f && b.R > o.R * 0.16f && !(b.EstJoueur && Grace > 0)) { float d = (b.Pos - o.Pos).Length(); if (d < 14 && d * (b.EstJoueur ? 0.7f : 1) < m) { m = d; o.Cible = b; } }
         }
         o.Humeur -= dt;
         if (o.Cible == null) { o.Voulue = Erre(o, 0.5f); return; }
         // Approche lente, puis ruée courte ; à bout de souffle, elle abandonne quelques secondes.
         var c = o.Cible; float l = (c.Pos - o.Pos).Length() - c.R - o.R; var vise = c.Pos + c.Vit * Mathf.Clamp(l * 0.10f, 0, 0.6f);
         o.Voulue = Vers(o, vise, l > 6 ? 0.55f : 0.9f);
-        if (l < 5.5f && o.Elan <= 0 && o.Repit <= 0 && o.Souffle > 45) { o.Elan = 0.8f; o.Repit = 1.6f; o.Souffle -= 45; o.Morsure = 0; }
-        if (o.Souffle < 25) { o.Humeur = 4.5f; o.Cible = null; }
+        if (l < 5.5f && o.Elan <= 0 && o.Repit <= 0 && o.Souffle > 45) { o.Elan = 0.9f; o.Repit = 1.3f; o.Souffle -= 38; o.Morsure = 0; }
+        if (o.Souffle < 25) { o.Humeur = 3.2f; o.Cible = null; }
     }
 
     void Guette(Organisme o, float dt)
@@ -391,7 +393,7 @@ public class Ecosysteme
         {
             if (b.Plan.Epine(angle + Mathf.Pi - b.Cap) > 0 && b.EstJoueur) return;
             a.Gobe(b.R, Matieres.Facette(b.E.Teintes.Noyau)); a.Repit = Mathf.Max(a.Repit, 0.3f); if (a.E.Conduite == Conduite.Chasse) { a.Cible = null; a.Humeur = 7; }
-            if (a.EstJoueur) { Avalees++; Gagne(b, 2.5f + 24f * b.R * b.R / (a.R * a.R), b.R > 0.8f ? 2 : b.R > 0.42f ? 1 : 0); }
+            if (a.EstJoueur) { Avalees++; Gagne(b, 4f + 32f * b.R * b.R / (a.R * a.R), b.R > 0.8f ? 2 : b.R > 0.42f ? 1 : 0); }
             if (b.EstJoueur) MortDuJoueur(a, $"Avalée par {a.E.Article}."); else Retire(b);
             return;
         }
@@ -402,7 +404,7 @@ public class Ecosysteme
 
     void Gagne(Organisme b, float valeur, int adn)
     {
-        float r = Joueur.T.Rendement; Grandit(valeur * r, adn); Joueur.Vie = Mathf.Min(Joueur.VieMax, Joueur.Vie + valeur * 1.5f); if (adn > 0) Dit?.Invoke($"+{adn} ADN", Joueur.Bouche, Bleu); Apprend(b.E.Livre, b.E.Nom); Rend(b);
+        float r = Joueur.T.Rendement; Grandit(valeur * r, adn); Joueur.Vie = Mathf.Min(Joueur.VieMax, Joueur.Vie + valeur * Soin); if (adn > 0) Dit?.Invoke($"+{adn} ADN", Joueur.Bouche, Bleu); Apprend(b.E.Livre, b.E.Nom); Rend(b);
     }
 
     void Rend(Organisme b) { if (b.AdnVole <= 0) return; Adn += b.AdnVole; Dit?.Invoke($"Tu reprends ton noyau : +{b.AdnVole} ADN", b.Pos, Os); b.AdnVole = 0; }
@@ -424,7 +426,7 @@ public class Ecosysteme
 
     void MortDuJoueur(Organisme tueur, string cause)
     {
-        var j = Joueur; if (j.Mort) return; Morts++; int perdu = Mathf.FloorToInt(Adn * 0.25f); Adn -= perdu; if (tueur != null) tueur.AdnVole += perdu; Retire(j); AdnPerdu = perdu; Tueur = tueur;
+        var j = Joueur; if (j.Mort || _fini) return; Morts++; int perdu = Mathf.FloorToInt(Adn * 0.25f); Adn -= perdu; if (tueur != null) tueur.AdnVole += perdu; Retire(j); AdnPerdu = perdu; Tueur = tueur;
         for (int i = 0; i < 5; i++) { float an = i * Mathf.Tau / 5; var v = Ajoute(GenreVivre.Chair, j.R * 0.28f, j.Pos + Vector2.Right.Rotated(an) * 0.6f); v.Vit = Vector2.Right.Rotated(an) * 2.4f; }
         CentrePassage = j.Pos; JoueurMort?.Invoke(cause);
     }
@@ -461,7 +463,7 @@ public class Ecosysteme
                 {
                     // Trop grosse pour être avalée : on la broute, elle fond à vue d'œil.
                     float r0 = v.R, r1 = Mathf.Max(v.R * 0.80f, 0.12f), avant = v.Valeur; v.R = r1; float part = avant - v.Valeur; v.R = r1; o.TMorsure = o.EstJoueur ? 0.38f : 0.9f; o.Morsure = 1; o.Heurte(o.Cap + o.Plan.AngleBouche, 1.6f, 0.4f);
-                    if (o.EstJoueur) { Grandit(part * o.T.Rendement, part * 0.06f); o.Vie = Mathf.Min(o.VieMax, o.Vie + part); }
+                    if (o.EstJoueur) { Grandit(part * o.T.Rendement, part * 0.06f); o.Vie = Mathf.Min(o.VieMax, o.Vie + part * Soin); }
                 }
                 // Le corps repousse ce qu'il ne peut avaler.
                 var e = v.Pos - o.Pos; float le = e.Length(), rr = o.RayonMonde(e.Angle()) + v.R; if (le < rr && le > 0.01f && v.R >= o.R * 0.60f) { var n = e / le; float m = v.R * v.R / (v.R * v.R + o.R * o.R); v.Pos += n * (rr - le) * (1 - m) * 0.5f; o.Pos -= n * (rr - le) * m * 0.5f; o.Heurte(e.Angle(), Mathf.Clamp(o.Vit.Dot(n) * 0.4f, 0, 3), 0.5f); }
@@ -479,7 +481,7 @@ public class Ecosysteme
     void Digere(Vivre v, float part)
     {
         bool pur = v.Genre is GenreVivre.Perle or GenreVivre.Capsule; float val = v.Valeur * part * (pur ? 1 : Joueur.T.Rendement); float adn = v.Adn + (pur ? 0 : val * 0.075f);
-        Grandit(val, adn); Joueur.Vie = Mathf.Min(Joueur.VieMax, Joueur.Vie + val * 1.2f);
+        Grandit(val, adn); Joueur.Vie = Mathf.Min(Joueur.VieMax, Joueur.Vie + val * Soin);
         if (v.Adn > 0) Dit?.Invoke($"+{v.Adn} ADN", v.Pos, Bleu);
         if (v.Organite is { } o) Apprend(o, "capsule"); if (v.Genre == GenreVivre.Doree) { Apprend(Organite.Chloroplaste, "algue"); }
     }

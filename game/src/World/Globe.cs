@@ -312,8 +312,8 @@ public partial class Globe : Terrain
         {
             var l = _actives.Where(p => tout || p.Dist < PorteeCorps).Select(p => (p, t: Travail(p))).Where(x => x.t != null).ToArray();
             if (l.Length == 0) break;
-            Parallel.ForEach(l, x => x.t.Value.calcul());
-            foreach (var x in l) x.t.Value.pose();
+            Chrono.Marque("globe : parcelles, tri"); Parallel.ForEach(l, x => x.t.Value.calcul()); Chrono.Marque("globe : parcelles, calcul");
+            foreach (var x in l) x.t.Value.pose(); Chrono.Marque("globe : parcelles, pose");
         }
         for (int i = 0; i < _lieux.Length; i++) if (P.Lieux[i].Merveille == null && P.Lieux[i].Fond == null && P.Lieux[i].Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(PorteeLieu / _r) && _lieux[i].N == null) { _lieux[i].M = Modele(P.Lieux[i]); PoseLieu(i); }
         SuitCreux(true); SuitMerveilles(true); SuitFormes(true); SuitLieux(); SuitContrees(true); SuitSources();

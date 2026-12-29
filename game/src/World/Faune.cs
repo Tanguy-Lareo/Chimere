@@ -44,7 +44,7 @@ public partial class Faune : Node3D
 
     public void Peuple(Monde m)
     {
-        _m = m; _ile = m.Sol; _nomade = _ile is Globe;
+        _m = m; _ile = m.Sol; _nomade = _ile is Globe; if (_ile is Globe g) g.Rejoints += Retrouve;
         var solide = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/solide.gdshader") };
         solide.SetShaderParameter("humidite", 0f);
         var poisson = Poisson(new Color(0.24f, 0.26f, 0.25f)).Maillage(solide);
@@ -126,6 +126,9 @@ public partial class Faune : Node3D
         }
         a.Absent = R(1.5f, 4f); a.Noeud.Visible = false;
     }
+
+    /// <summary>Le joueur est ailleurs d'un coup (renaissance, enlèvement) : le sol a changé, chacune se réinstalle autour de lui.</summary>
+    void Retrouve() { foreach (var a in Betes) Installe(a, Vector3.Zero); }
 
     /// <summary>La planète a roulé : les bêtes suivent.</summary>
     public void Rebase(Transform3D t) { foreach (var a in Betes) { a.Pos = t * a.Pos; a.Choc = t.Basis * a.Choc; a.Noeud.Position = t * a.Noeud.Position; } }

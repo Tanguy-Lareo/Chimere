@@ -15,6 +15,7 @@ public partial class Aventure : Node
 {
     public Lignee L { get; private set; }
     public Nid Foyer { get; private set; }
+    public Guide Guide { get; private set; }
     /// <summary>Rayon autour du nid où l'on peut évoluer.</summary>
     public const float Pres = 8f;
     Monde _m; Label _ligne, _but; float _t; int _age; bool _presNid; readonly HashSet<int> _lieux, _regions; float _tSauve;
@@ -41,6 +42,7 @@ public partial class Aventure : Node
         m.Survie.Mange += Mange; s.Tuee += Tuee; s.Alliance += Alliance; m.Exploration.Atteint += Lieu; m.Exploration.Entre += Region;
         _ligne = Hud.Texte(17, 1, new Color(0.62f, 0.90f, 0.86f)); _but = Hud.Texte(15, 1, new Color(0.90f, 0.88f, 0.82f, 0.92f));
         m.Hud.Jauges.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) }); m.Hud.Jauges.AddChild(_ligne); m.Hud.Jauges.AddChild(_but);
+        Guide = new Guide { Name = "Guide" }; AddChild(Guide); Guide.Prepare(m, this);
         Affiche();
     }
 
@@ -117,11 +119,17 @@ public partial class Aventure : Node
     {
         if (_m.Survie.Mort) return;
         if (Distance < Pres) { Evolue(); return; }
-        var v = _m.Sauvages.Place(Foyer) - _m.Joueur.GlobalPosition; float d = Foyer.Dir.AngleTo(_m.Globe.Ici(_m.Joueur.GlobalPosition)) * _m.Globe.P.Rayon;
+        _m.Hud.Note($"Ton nid est {Ou(Foyer.Dir)}");
+    }
+
+    /// <summary>« sur ta gauche, à 230 m » : où se trouve ce point de la planète, vu de la caméra.</summary>
+    public string Ou(Vector3 dir)
+    {
+        var v = _m.Globe.VersScene(dir * _m.Globe.P.Rayon) - _m.Joueur.GlobalPosition; float d = dir.AngleTo(_m.Globe.Ici(_m.Joueur.GlobalPosition)) * _m.Globe.P.Rayon;
         // Loin sur la sphère, la direction se lit dans le plan tangent.
         float a = Mathf.AngleDifference(_m.Cam.Lacet + Mathf.Pi, Mathf.Atan2(v.X, v.Z));
         string ou = Mathf.Abs(a) < 0.5f ? "droit devant" : Mathf.Abs(a) > 2.6f ? "derrière toi" : a > 0 ? "sur ta gauche" : "sur ta droite";
-        _m.Hud.Note($"Ton nid est {ou}, à {(d < 1000 ? $"{Mathf.Round(d / 10) * 10:0} m" : $"{d / 1000:0.0} km")}");
+        return $"{ou}, à {(d < 1000 ? $"{Mathf.Round(d / 10) * 10:0} m" : $"{d / 1000:0.0} km")}";
     }
 
     void Evolue()
@@ -145,7 +153,7 @@ public partial class Aventure : Node
     void Affiche()
     {
         int reste = L.Reste(Session.Current); string age = $"Âge {Romain(L.Age)}  {L.NomAge}";
-        _ligne.Text = $"ADN  {reste} libre{(reste > 1 ? "s" : "")}"; _but.Text = L.Prochain > 0 ? $"{age}    {L.Adn} / {L.Prochain}" : age;
+        _ligne.Text = $"ADN  {reste} libre{(reste > 1 ? "s" : "")}"; _but.Text = L.Prochain > 0 ? $"{age}    {L.Adn} / {L.Prochain} ADN" : age;
     }
 
     public override void _Process(double delta)

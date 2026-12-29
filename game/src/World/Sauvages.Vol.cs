@@ -61,7 +61,12 @@ public partial class Sauvages
                 break;
         }
         // On ne se pose pas sur l'eau : elle rejoint la rive.
-        if (h < 1f && s.EnVol && _g.Emerge(s.Pos.X, s.Pos.Z) < -s.C.StandHeight * 0.4f) { h = 4f; voulu = Place(s.Nid) - s.Pos; allure = v * 0.6f; }
+        if (h < 1f && s.EnVol && _g.Emerge(s.Pos.X, s.Pos.Z) < -s.C.StandHeight * 0.4f) 
+        {
+            // Mais une rivière n'arrête pas un piqué : elle la passe en rasant l'eau si sa proie est au sec.
+            if (s.Etat is Etat.Traque or Etat.Attaque && s.TPose <= 0 && Cible(s) is { } sec && _g.Emerge(sec.X, sec.Z) > -0.1f) h = Mathf.Max(h, 1.1f);
+            else { h = 4f; voulu = Place(s.Nid) - s.Pos; allure = v * 0.6f; }
+        }
         s.Haut = h;
     }
 

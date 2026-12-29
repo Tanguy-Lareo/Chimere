@@ -12,7 +12,7 @@ public partial class Joueur
     public bool Coincee { get; private set; }
 
     /// <summary>Éclat de voix ou de colère qui retombe ; et le bruit que fait la bête, de 0 (immobile) à 1 (lancée ou criant). Au fond des montagnes, on n'est que cela.</summary>
-    public float Vacarme; public float Tapage => EnVol ? Mathf.Max(Vacarme, 0.35f) : Mathf.Clamp(Mathf.Max(Vacarme, Mathf.Pow(Mathf.Clamp((VitesseSol - 0.5f) / Mathf.Max(1f, Course - 0.5f), 0, 1), 1.3f) * Mathf.Clamp(0.72f + 0.10f * Longueur, 0.75f, 1.15f)), 0, 1.15f);
+    public float Vacarme; public float Tapage => EnVol ? Mathf.Max(Vacarme, 0.35f) : Mathf.Clamp(Mathf.Max(Vacarme, Mathf.Pow(Mathf.Clamp((VitesseSol - 0.5f) / Mathf.Max(1f, Course - 0.5f), 0, 1), 1.3f) * Mathf.Clamp(0.72f + 0.10f * Longueur, 0.75f, 1.15f) * (Furtive ? 0.5f : 1f)), 0, 1.15f);   // à pas de loup, moitié moins de bruit
 
     /// <summary>Demi-largeur et hauteur dont la bête a besoin, tête baissée.</summary>
     public const float Jeu = 0.96f;
