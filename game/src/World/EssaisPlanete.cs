@@ -41,6 +41,7 @@ public class EssaisPlanete
             if (volet == "bilan") await Bilan.Lance(_m, Controle, Images);
             if (V("fonds")) await EssaisFonds.Lance(_m, Controle, Images);
             if (V("creux")) await EssaisCreux.Lance(_m, Controle, Images);
+            if (volet != null && V("galeries")) await EssaisCreuxVie.Lance(_m, Controle, Images);
             if (V("faune")) { await Faune(); await Carte(); }
         }
         GD.Print($"[essai] planète {p.Param.Nom} terminée, {_echecs} échec(s)");
@@ -141,7 +142,7 @@ public class EssaisPlanete
     {
         var g = _m.Globe; var p = g.P; var j = _m.Joueur; var x = _m.Exploration;
         g.Rejoint(p.Depart); j.Place(Vector3.Zero, Mathf.Pi); x.Carnet.Lieux.Clear(); await Images(5);
-        float chemin = 0, t = 0, tBloc = 0, pireBloc = 0, sousSol = 0, tDevie = 0, signe = 1, cote = 0, pireImage = 0; int vides = 0, trouves = 0, abandons = 0, parcMax = 0; var ignore = new HashSet<int>(); Lieu but = null; float tBut = 0;
+        float chemin = 0, t = 0, tBloc = 0, pireBloc = 0, sousSol = 0, tDevie = 0, signe = 1, cote = 0, pireImage = 0; int vides = 0, trouves = 0, abandons = 0, parcMax = 0, butes = 0; Lieu gene = null; var ancre = Vector3.Up * 9f; var ignore = new HashSet<int>(); Lieu but = null; float tBut = 0;
         x.Trouve += _ => trouves++; long mem0 = GC.GetTotalMemory(true); var d0 = g.Ici(j.GlobalPosition); j.Sprint = true; int noeuds0 = (int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount);
         var montre = System.Diagnostics.Stopwatch.StartNew();
         while (t < duree)
@@ -149,11 +150,20 @@ public class EssaisPlanete
             if (but == null || x.Carnet.Lieux.Contains(but.Id) || tBut > 45)
             {
                 if (but != null && !x.Carnet.Lieux.Contains(but.Id)) { ignore.Add(but.Id); abandons++; }
-                var ici = g.Ici(j.GlobalPosition); but = p.Lieux.Where(l => !l.Marin && !x.Carnet.Lieux.Contains(l.Id) && !ignore.Contains(l.Id)).OrderBy(l => l.Dir.DistanceTo(ici)).FirstOrDefault(); tBut = 0;
+                var ici = g.Ici(j.GlobalPosition); var quitte = but; but = p.Lieux.Where(l => !l.Cache && !x.Carnet.Lieux.Contains(l.Id) && !ignore.Contains(l.Id)).OrderBy(l => l.Dir.DistanceTo(ici)).FirstOrDefault(); tBut = 0;
                 if (but == null) break;
+                // Le lieu qu'on vient de voir n'est pas une porte : on repart en le contournant, par le plus court.
+                if (quitte != null) { gene = quitte; var c = g.Coeur(gene) - j.GlobalPosition; var w = g.Coeur(but) - j.GlobalPosition; signe = new Vector3(c.Z, 0, -c.X).Dot(w) >= 0 ? 1 : -1; tDevie = 0; }
             }
             var v = g.Coeur(but) - j.GlobalPosition; v.Y = 0; v = v.Normalized();
-            if (tDevie > 0) v = v.Rotated(Vector3.Up, signe * 1.25f);
+            // Le lieu où l'on a buté : on en fait le tour, toujours du même côté, jusqu'à l'avoir derrière soi.
+            if (gene != null)
+            {
+                var c = g.Coeur(gene) - j.GlobalPosition; c.Y = 0; float dc = c.Length();
+                if (gene == but || dc > 24f || c.Dot(v) < 0) gene = null;
+                else if (tDevie <= 0) { var tour = c.Normalized().Rotated(Vector3.Up, signe * Mathf.Pi / 2); v = (tour - c.Normalized() * Mathf.Clamp((17f - dc) / 6f, -0.6f, 1f)).Normalized(); }
+            }
+            if (tDevie > 0) v = v.Rotated(Vector3.Up, signe * Mathf.Min(1.25f + 0.22f * (butes - 1), 2.3f));
             else
             {
                 // Comme un joueur : on contourne les eaux profondes et la lave, du même côté tant qu'elles durent.
@@ -164,7 +174,9 @@ public class EssaisPlanete
             float dt = 10f / 60f; t += dt; tBut += dt; tDevie -= dt;
             var d = g.Ici(j.GlobalPosition); float pas = d.DistanceTo(d0) * p.Rayon; d0 = d; chemin += pas;
             if (pas < 0.25f) { tBloc += dt; pireBloc = Mathf.Max(pireBloc, tBloc); if (tBloc > 2f && tBloc - dt <= 2f) GD.Print($"[essai]       bloqué en {g.ZoneAt(j.GlobalPosition.X, j.GlobalPosition.Z)}, près de {p.Lieux.Where(l => !l.Marin).Select(l => ($"{l.Genre} {l.Nom}", l.Dir.DistanceTo(d) * p.Rayon)).MinBy(l => l.Item2)}, but {but.Genre} à {g.Coeur(but).DistanceTo(j.GlobalPosition):0} m, vitesse {j.VitesseSol:0.0}, sol {j.GlobalPosition.Y - g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z):+0.0}, 2 m devant {g.HeightAt(j.GlobalPosition.X + v.X * 2, j.GlobalPosition.Z + v.Z * 2) - j.GlobalPosition.Y:+0.0} m, détourné {cote:0}, contact {(j.GetSlideCollisionCount() > 0 ? (j.GetSlideCollision(j.GetSlideCollisionCount() - 1).GetCollider() as Node)?.Name : "rien")}, heure {t:0.0}");
-                if (tDevie <= 0) { signe = -signe; tDevie = 1.1f; j.SautDemande = true; } } else tBloc = 0;
+                // Comme un joueur devant un mur : chaque fois qu'on y revient buter, on le longe plus loin.
+                if (tDevie <= 0) { butes = d.DistanceTo(ancre) * p.Rayon < 14f ? butes + 1 : 1; if (butes == 1) { ancre = d; signe = -signe; } else if (butes % 4 == 0) signe = -signe;
+                    gene = p.Lieux.Where(l => l != but && !l.Marin && l.Dir.DistanceTo(d) * p.Rayon < 16f).OrderBy(l => l.Dir.DistanceTo(d)).FirstOrDefault(); tDevie = 1.1f * butes; j.SautDemande = true; } } else tBloc = 0;
             sousSol = Mathf.Max(sousSol, g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z) - j.GlobalPosition.Y);
             if (g.EnAttente > 12) vides++; parcMax = Math.Max(parcMax, g.Parcelles);
         }
@@ -204,7 +216,7 @@ public class EssaisPlanete
         Controle("eau libre", p.Altitude(large) < -7f, $"{-p.Altitude(large):0.0} m de fond, à {large.DistanceTo(p.Depart) * p.Rayon:0} m du départ");
         g.Rejoint(large); j.Place(Vector3.Zero, 0); j.ToucheSaut = marcheur; await Images(90); j.ToucheSaut = false;   // une bête de fond coule dès qu'on cesse de la retenir
         Controle("flotte", j.Nage && !j.Plonge && Mathf.Abs(j.GlobalPosition.Y + j.Flottaison) < 0.25f, $"{j.GlobalPosition.Y:0.00} m, corps à {j.HauteurCorps:0.00} m, posée {j.IsOnFloor()} {(j.GetSlideCollisionCount() > 0 ? j.GetSlideCollision(0).GetCollider() : null)}");
-        if (j.Bete?.Stats.Diet.Contains("vase") == true)
+        if (j.Bete?.Stats.Diet.Contains("vase") == true && !eau)   // il faut des pattes pour filtrer debout
         {
             g.Rejoint(p.HautFond(p.Depart)); j.Place(Vector3.Zero, 0); s.Insensible = true; await Images(60); float fond = j.ProfondeurEau; bool debout = !j.Nage; s.Insensible = false; s.Faim = 40; s.Soif = s.SoifMax; float f0 = s.Bouchees;
             s.Agit = true; await Images(360); s.Agit = false; Controle("filtre la vase", debout && s.Faim > 46f && s.Bouchees - f0 > 2.5f, $"debout dans {fond:0.00} m d'eau, faim 40 → {s.Faim:0}, « {s.Invite} »"); s.Insensible = true;
@@ -404,7 +416,7 @@ public class EssaisPlanete
         if (_m.Faune == null) return;
         await Images(60);
         var pres = _m.Faune.Betes.Where(b => b.Absent <= 0 && b.Pos.DistanceTo(_m.Joueur.GlobalPosition) < 130f).ToList(); float pire = 0;
-        foreach (var b in pres.Where(b => b.Aliment == "proie" && b.Carcasse <= 0)) pire = Mathf.Max(pire, Mathf.Abs(b.Pos.Y - _m.Sol.HeightAt(b.Pos.X, b.Pos.Z)));
+        foreach (var b in pres.Where(b => b.Aliment == "proie" && b.Carcasse <= 0)) pire = Mathf.Max(pire, Mathf.Abs(b.Pos.Y - _m.Sol.HeightAt(b.Pos.X, b.Pos.Z, b.Pos.Y + 0.5f)));
         Controle("faune autour du joueur", pres.Count >= 3 && pire < 0.8f, $"{pres.Count} bêtes à moins de 130 m, écart au sol {pire:0.00} m");
     }
 

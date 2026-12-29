@@ -38,12 +38,25 @@ public partial class SonsLieux : Node
     };
     static readonly string[] Noyes = { "baleine", "coque", "baleine", "coque", "goutte" };
 
+    // Au fond des montagnes creuses : des gouttes surtout, la roche qui travaille, et ce qui se plaint au loin.
+    static readonly string[] Creuses = { "goutte", "goutte", "goutte", "creux", "pierre", "goutte", "grince", "plainte" };
+    float _noir, _salle;
+
+    /// <summary>Sous la roche, le vent s'éteint, tout résonne ; et quand la chose retient son souffle, plus rien.</summary>
+    float Profond(float dt, Vector3 p)
+    {
+        if (_m.Globe is not { } g || g.P.Massifs.Count == 0) return 0; float k = g.Dedans(p + Vector3.Up * 0.5f), taille = k > 0.02f && g.Boyau(p + Vector3.Up * 0.5f, out var b) ? Bruit.Lisse(3f, 18f, b.Large) : 0;
+        _noir = Mathf.MoveToward(_noir, k, dt * 0.8f); _salle = Mathf.MoveToward(_salle, taille, dt * 0.5f); Sons.Moi?.Resonne(_noir < 0.03f ? 0 : _noir, _salle); if (_noir < 0.03f) return 0;
+        float tait = 1 - (_m.Profondeurs?.Silence ?? 0); foreach (var n in _nappes.Values) if (n.Nom is not ("vol" or "sous_eau")) n.But *= (1 - _noir) * (1 - _noir);
+        var fond = Nap("champignons"); fond.But = Mathf.Max(fond.But, 0.42f * _noir * tait); var air = Nap("altitude"); air.But = Mathf.Max(air.But, 0.10f * _noir * tait * (1 - 0.6f * _salle)); return _noir;
+    }
+
     float _tIsole = 12, _tRive, _rive, _tFoyer; string _dernier; readonly List<(float t, Vector3 p, string n, float db)> _tonnerres = new(); readonly List<(Vector3 p, Color c, float portee)> _foyers = new();
     AudioStreamPlayer3D _lave; readonly Dictionary<Geyser, (AudioStreamPlayer3D gronde, AudioStreamPlayer3D jet)> _geysers = new();
 
     /// <summary>Tous les noms employés ici (essais).</summary>
     public static IEnumerable<string> Nappes => Pays.Values.SelectMany(p => p.nappes.Select(n => n.Item1)).Concat(new[] { "altitude", "vol", "sous_eau", "lave", "geyser_gronde", "geyser_jet", "moisson", "faisceau" }).Distinct();
-    public static IEnumerable<string> Isoles => Pays.Values.SelectMany(p => p.isoles).Concat(Noyes).Concat(new[] { "tonnerre_pres", "tonnerre_loin", "faisceau_ouvre", "faisceau_ferme" }).Distinct();
+    public static IEnumerable<string> Isoles => Pays.Values.SelectMany(p => p.isoles).Concat(Noyes).Concat(Creuses).Concat(new[] { "tonnerre_pres", "tonnerre_loin", "faisceau_ouvre", "faisceau_ferme" }).Distinct();
     /// <summary>Nappes entendues depuis le début (essais).</summary>
     public IEnumerable<string> Entendues => _nappes.Keys.Concat(_lieux);
     readonly HashSet<string> _lieux = new();
@@ -77,6 +90,7 @@ public partial class SonsLieux : Node
         if (k > 0) { foreach (var n in _nappes.Values) if (n.Nom is not ("vent_glace" or "pluie")) n.But *= 1 - 0.85f * k; Nap("altitude").But = k; }
         var vol = Nap("vol"); float v = j.Velocity.Length();
         if (j.EnVol) { vol.But = Mathf.Clamp(0.15f + (v - 4f) / 13f, 0.1f, 1.15f) * (j.Pique ? 1.35f : 1f); vol.Ton = Mathf.Lerp(vol.Ton, Mathf.Clamp(0.72f + v * 0.030f, 0.7f, 1.45f), 1 - Mathf.Exp(-3f * dt)); vol.N.PitchScale = vol.Ton; }
+        Profond(dt, p);
         // Dessous, il ne reste du monde d'en haut qu'une rumeur.
         if (dessous) { foreach (var n in _nappes.Values) n.But *= 0.35f; Nap("sous_eau").But = 1f; }
         bool pause = GetTree().Paused; if (!pause) Visite(dt);
@@ -128,11 +142,11 @@ public partial class SonsLieux : Node
     void Isole(float dt, Vector3 p, float mer, bool dessous)
     {
         if (_vie < 0.8f && _tIsole < 4f) _tIsole = 4f + R(0, 6);
-        if ((_tIsole -= dt) > 0) return; int z = 0; for (int i = 1; i < Biomes.Nb; i++) if (_w[i] > _w[z]) z = i; var q = Pays[mer > 0.6f ? Zone.Mer : (Zone)z]; var l = dessous ? Noyes : q.isoles;
+        if ((_tIsole -= dt) > 0) return; int z = 0; for (int i = 1; i < Biomes.Nb; i++) if (_w[i] > _w[z]) z = i; var q = Pays[mer > 0.6f ? Zone.Mer : (Zone)z]; bool creux = _noir > 0.6f && !dessous; if (creux && _m.Profondeurs?.Silence > 0.3f) { _tIsole = 2f; return; } var l = dessous ? Noyes : creux ? Creuses : q.isoles;
         // Le silence entre deux bruits compte plus que les bruits : attente très inégale.
-        _tIsole = (dessous ? 22f : q.attente) * (0.35f + (float)-Math.Log(1 - 0.93 * _r.NextDouble()) * 0.75f);
+        _tIsole = (dessous ? 22f : creux ? 7f : q.attente) * (0.35f + (float)-Math.Log(1 - 0.93 * _r.NextDouble()) * 0.75f);
         string nom = l[_r.Next(l.Length)]; if (nom == _dernier) nom = l[_r.Next(l.Length)]; _dernier = nom;
-        float a = R(0, Mathf.Tau), d = nom is "goutte" or "boue" or "cristal" ? R(6, 18) : R(24, 60); var ou = p + new Vector3(Mathf.Cos(a) * d, 0, Mathf.Sin(a) * d); ou.Y = _m.Sol.HeightAt(ou.X, ou.Z) + (nom is "corbeaux" or "oiseau" or "hulotte" or "grince" or "branche" ? 5f : 1f);
+        float a = R(0, Mathf.Tau), d = nom is "goutte" or "boue" or "cristal" ? R(6, 18) : R(24, creux ? 40 : 60); var ou = p + new Vector3(Mathf.Cos(a) * d, 0, Mathf.Sin(a) * d); ou.Y = _m.Sol.HeightAt(ou.X, ou.Z, p.Y + 0.5f) + (nom is "corbeaux" or "oiseau" or "hulotte" or "grince" or "branche" ? 5f : 1f);
         Sons.Moi?.Joue("loin/" + nom, ou, R(-5f, 1f), 1f, nom is "goutte" or "boue" or "cristal" ? 9f : 40f, 3, null, 0.08f);
     }
 

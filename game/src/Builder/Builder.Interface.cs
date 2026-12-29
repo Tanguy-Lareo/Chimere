@@ -246,7 +246,7 @@ public partial class Builder
         box.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
         _missing = Wrapped("", Ui.Rouge, 14);
         _missing.AddThemeStyleboxOverride("normal", Ui.Plat(Ui.FondCreux, Ui.BordDoux, 3, 9));
-        box.AddChild(_missing);
+        box.AddChild(_missing); BuildSorties(box);
     }
 
     void RefreshRight()

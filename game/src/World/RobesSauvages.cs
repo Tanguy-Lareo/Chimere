@@ -35,6 +35,14 @@ public static class RobesSauvages
         _ => (Rien, Rien),
     };
 
+    /// <summary>Peau des bêtes d'en dessous : blême et moite, veinée, les extrémités comme gelées.</summary>
+    public static List<Couche> Bleme(Random r, bool chasse)
+    {
+        Couche Mo(Motif m, Color a, Color? b, float taille, float densite, float etendue, float force, Effet effet = Effet.Mat) => new() { Outil = Outil.Motif, Motif = m, C1 = a, C2 = b ?? Colors.Black, Deux = b != null, Taille = taille, Densite = densite, Etendue = etendue, Force = force, Effet = effet, Graine = r.Next(1, 1000), Pieces = System.Array.Empty<string>() };
+        var dos = chasse ? new Color(0.76f, 0.675f, 0.63f) : new Color(0.60f, 0.575f, 0.55f); var ventre = chasse ? new Color(0.88f, 0.79f, 0.73f) : new Color(0.72f, 0.68f, 0.63f);
+        return new() { Mo(Motif.Ventre, dos, ventre, 0.5f, 0.5f, 0.7f, 0.93f, Effet.Luisant), Mo(Motif.Craquelures, new Color(0.42f, 0.22f, 0.22f), null, 0.75f, 0.05f, 0.9f, 0.5f), Mo(Motif.Extremites, new Color(0.27f, 0.17f, 0.165f), null, 0.5f, 0.5f, 0.28f, 0.75f) };
+    }
+
     /// <param name="chezElle">L'animal vit d'ordinaire dans ce pays, et toutes ses pièces sont à lui.</param>
     public static List<Couche> Tire(ParamPlanete p, Zone z, Regime regime, int id, bool chezElle)
     {

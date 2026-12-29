@@ -45,7 +45,8 @@ public partial class Ambiance : Node3D
             DirectionalShadowMaxDistance = 100f, ShadowBias = 0.06f, ShadowNormalBias = 2.2f, ShadowBlur = 1.3f,
             DirectionalShadowFadeStart = 0.7f, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
         };
-        RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftMedium);
+        void Regle() { Core.Reglages.Regle(Soleil); Env.SsaoEnabled = Core.Reglages.Occlusion; }
+        Regle(); Core.Reglages.Change += Regle; TreeExiting += () => Core.Reglages.Change -= Regle;
         AddChild(Soleil);
         Soleil.LookAtFromPosition(DirLumiere * 100f, Vector3.Zero);
         var appoint = _appoint = new DirectionalLight3D

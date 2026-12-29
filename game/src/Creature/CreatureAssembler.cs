@@ -1017,6 +1017,8 @@ public static partial class CreatureAssembler
         float t = Mathf.Abs(hipToAnkle.Y) > 1e-4f ? leg.Knee.Y / hipToAnkle.Y : 0.5f;
         float kneeOff = leg.Knee.Z - hipToAnkle.Z * t;
         leg.BendSign = Mathf.Abs(kneeOff) > 0.01f ? Mathf.Sign(kneeOff) : (front ? -1f : 1f);
+        var large = leg.Knee - hipToAnkle * (leg.Knee.Dot(hipToAnkle) / hipToAnkle.LengthSquared());
+        if (Mathf.Abs(large.X) > 0.06f) leg.Pole = large.Normalized();
         // Un membre d'appui ne peut pas viser le ciel : son écart est borné. Un bras porté est libre.
         if (grounded) rot = new Vector3(Mathf.Clamp(rot.X, -50, 50), Mathf.Clamp(rot.Y, -60, 60), Mathf.Clamp(rot.Z, -45, 45));
         leg.Aim = Basis.FromEuler(rot * (Mathf.Pi / 180f)).GetRotationQuaternion();

@@ -148,6 +148,7 @@ Singes (chimpanzé, gorille) :
   chaque nervure descend autant que le permet la silhouette de la bête, vue de dessus. Aucun angle à écrire, quel que soit le corps ou la taille.
 - Filaments : des antennes (`Bras1`, `Os1_0`…) avec, à côté, un nœud vide `Pend` : ils tombent, traînent au sol et s'écartent en filet à la menace. Deux sections de maille par os au moins.
 - `"levre": True` dans la fiche : posée sur une autre tête, la pièce va à la babine (barbillons, filaments) au lieu du front.
+- Nés d'un museau étroit, les filaments s'ouvrent en éventail, dans l'ordre où ils sont plantés. Une nervure de voile qui atteindrait la tête est réduite pour s'arrêter à la nuque.
 
 ### Volets et antennes (veilleur)
 
@@ -156,6 +157,16 @@ Singes (chimpanzé, gorille) :
 - Antenne : un bras souple comme celui du poulpe (`Bras1` et sa chaîne `Os1_0`…), sur une pièce posée (`cornes`). Elle garde sa pose modelée et ondule.
 - Une pièce à plusieurs nœuds posée sur une tête passe par `veilleur.en_place`, qui affiche aussi son `siege`.
 - Ouvert, un volet montre la même face que fermé. Ce qui doit surprendre se cache dessous : des lames de chair, qui paraissent entre les volets.
+
+### Lames couchées, gueule en gouffre, coudes écartés (avaleur, cisaille, enlaceur, cimier)
+
+- Vide `Couche1` près de `Volet1` : la lame est une nageoire ou une queue. Elle bat lentement au repos, se plaque à la vitesse, s'ouvre à la menace et au coup. Posé sur la pointe au repos, il vaut « presque fermée ».
+  Sur une queue, ces lames ne comptent pas comme une collerette (`Volet.Queue`) : la bête garde sa propre menace.
+- Vide `Gouffre` dans la mâchoire : la gueule s'ouvre à 50° au lieu de 28°. Modeler le gosier et l'attache des bajoues en conséquence.
+- `COUDES_ECARTES` : coudes et genoux hors du plan de la patte (posture de gecko). Partout ailleurs, hanche, genou et cheville gardent le même x.
+- Pièce de tête à plusieurs nœuds (éventail, crête) : `avaleur.en_place` la pose comme le jeu et affiche le siège à recopier dans `gen_fiches.py`. À x = 0, garder la pièce unique et le siège loin des plaques d'arcade,
+  qui faussent la normale : une crête couchée se retrouverait dressée.
+- Hautes pattes sans air grêle (cimier) : la masse va dans l'épaule et la cuisse, deux fois plus larges que le genou ; le bas s'affine seul. Tibia couché vers l'arrière et longs orteils : `LivingSkin.Orteils` les laisse au pied.
 
 ### Se hérisser (menace)
 
@@ -212,6 +223,8 @@ Singes (chimpanzé, gorille) :
 - Cou en S (flamant) : poser dans la pièce « cou » des ancres vides `Vert1`, `Vert2`… le long de la courbe, de la base à la tête. Le jeu en fait un os par vertèbre (`SCou.cs`) : courbe au repos,
   tendu en vol, déplié d'autant qu'il faut pour toucher le sol ou l'eau. Le maillage suit la ligne : un tube régulier, des plans courts dans les virages.
 - Bec dessiné de profil : `lame(stations, couleur, section=BEC_HAUT|BEC_BAS)`, une station par tranche (bord du dessus, bord du dessous, demi-largeur). Crochu, coudé ou droit, la couleur suit les arêtes. Pied palmé : `palmes`.
+- Bec crochu (ara, flamant) : sa courbure est mesurée sur la bête montée (`ProceduralWalker.Museau.cs`). Il frappe et mange devant lui, jamais replié sur le poitrail.
+- Pas de trait sombre le long d'un bec ailleurs qu'à la commissure : de loin, il passe pour un bec entrouvert.
 - Aile à trois segments (albatros) : une sous-classe de `Bouclier` fait passer la plaque de l'humérus par-dessus l'avant-bras. Une pièce de plus de 2 m est refusée : ramener l'animal entier par `ECHELLE`.
 - Régime « vase » : la bête filtre debout dans moins de 1,10 m d'eau, douce ou salée (`Survie.Tamise`).
 - Aile lisse, à grands plans (toucan, pélican) : `nappe` pose sur le dos de l'aile une seule feuille facettée. Repliées, des couvertures séparées font des rayures ; la nappe reste unie.

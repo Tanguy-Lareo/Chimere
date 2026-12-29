@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/avaleur/avaleur_avant.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "avaleur_avant"
+DisplayName = "Rame en feuille de l’avaleur"
+Animal = "avaleur"
+Type = 6
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("avant", "arriere")
+MinScale = 0.5
+MaxScale = 2.0
+Weight = 5.0
+Stats = {"nage": 1.5, "portance": 0.0}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray()
+Posture = 0
+Category = "nageoire"

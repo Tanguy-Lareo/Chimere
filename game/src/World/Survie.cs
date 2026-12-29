@@ -191,7 +191,7 @@ public partial class Survie : Node
     public void Appelle()
     {
         if (Mort || _tAppel > 0 || _m.Sauvages == null || _j.Bete == null || _j.Bete.Walker.Striking) return;
-        _tAppel = 1.5f; _j.Bete.Walker.Chew(0.8f);
+        _tAppel = 1.5f; _j.Vacarme = 1f; _j.Bete.Walker.Chew(0.8f);
         var e = _m.Sauvages.Appelle(Trait("Clairvoyante") ? 20f : 13f, _j.VitesseSol < 0.4f ? 0.17f : 0.09f); Appel?.Invoke(e); if (e == null) return;
         float l = _m.Sauvages.Lien(e); if (l < 1f) _m.Hud.Note(l < 0.4f ? $"Le {e.Nom} t’écoute." : l < 0.75f ? $"Le {e.Nom} te répond." : $"Le {e.Nom} s’approche de toi.");
     }

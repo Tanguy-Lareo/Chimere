@@ -64,6 +64,24 @@ public class Massif
     public readonly List<Salle> Salles = new(); public readonly List<Galerie> Galeries = new(); public readonly List<Entree> Entrees = new();
     public float Portee => A * 1.55f;
     public Salle Grande => Salles[0];
+    /// <summary>L'atelier, au bout de la grande salle : son centre, et la direction d'où on y vient.</summary>
+    public Vector2 Atelier, AtelierU; public bool AUnAtelier;
+    /// <summary>Le lac noir de la grande salle ; rayon nul : pas de lac.</summary>
+    public Vector2 Lac; public float LacR;
+    /// <summary>Tanières des bêtes d'en bas, dans les petites salles.</summary>
+    public readonly List<(Vector2 p, bool chasse)> Tanieres = new();
+
+    /// <summary>Distance aux passages d'une salle : du débouché de chaque galerie au centre.</summary>
+    public float Passage(Salle o, Vector2 q)
+    {
+        float m = 99f; int i = Salles.IndexOf(o);
+        foreach (var g in Galeries)
+        {
+            if (g.De != i && g.Vers != i) continue; var a = g.P[g.De == i ? 0 : ^1]; float large = g.Large ? 4f : 0f;
+            m = Mathf.Min(m, Dist(q, a, o.P, out _) - large); foreach (var x in g.P) m = Mathf.Min(m, q.DistanceTo(x) - large);
+        }
+        return m;
+    }
 
     // ---------- La montagne ----------
 
@@ -128,6 +146,8 @@ public class Massif
         float dedans = Bruit.Lisse(1f, 9f, c.S);
         c.W = 1.1f * Mathf.Log(somme) + (0.75f * Bruit.Perlin(q.X / 6.5f, q.Y / 6.5f, gr + 11) + 0.35f * Bruit.Perlin(q.X / 2.8f, q.Y / 2.8f, gr + 12)) * Mathf.Clamp(c.R / 6f, 0.45f, 1f);
         c.F += dedans * (0.30f * Bruit.Perlin(q.X / 10f, q.Y / 10f, gr + 13) + 0.09f * Bruit.Perlin(q.X / 3.7f, q.Y / 3.7f, gr + 14));
+        // Le lac : la roche plonge sous le niveau de la mer, l'eau y monte d'elle-même.
+        if (LacR > 0 && q.DistanceTo(Lac) is var dl && dl < LacR * 1.4f) { float av = c.F; /* une grève en pente égale : qui y tombe en ressort à pied */ c.F = Mathf.Lerp(-Mathf.Min(2.6f, LacR * 0.32f), c.F, Mathf.Clamp((dl * (1f + 0.10f * Bruit.Perlin(q.X / 5f, q.Y / 5f, gr + 17)) / LacR - 0.18f) / 0.92f, 0, 1)); c.H += av - c.F; }
         c.H *= 1f + 0.15f * dedans * Bruit.Perlin(q.X / 8f, q.Y / 8f, gr + 15);
         foreach (var o in Salles) foreach (var (p, r) in o.Colonnes)
         {
@@ -225,7 +245,7 @@ public partial class Planete
     /// </summary>
     bool Reseau(Massif m, Random r, int essai)
     {
-        m.Salles.Clear(); m.Galeries.Clear(); m.Entrees.Clear();
+        m.Salles.Clear(); m.Galeries.Clear(); m.Entrees.Clear(); m.Tanieres.Clear(); m.LacR = 0; m.AUnAtelier = false;
         float mou = Bruit.Lisse(59, 20, essai);   // de plus en plus sage au fil des essais
         int n = 4 + r.Next(essai < 30 ? 4 : 2); float depart = Entre(r, 0, Mathf.Tau);
         m.Salles.Add(new Salle { P = m.Place(Entre(r, 0, 6.28f), 0.05f), R = Entre(r, 22, 26), F = 1.7f, H = Entre(r, 19, 23), Majeure = true });
@@ -242,25 +262,53 @@ public partial class Planete
         if (coupe < 0) coupe = (p2 + n - 1) % n;
         // Les deux salles de part et d'autre de la coupure gardent chacune deux issues.
         foreach (int i in new[] { coupe, (coupe + 1) % n }) if (!portes.Contains(i)) liens.Add(i);
-        foreach (int i in new[] { p1, p2 }) { var o = m.Salles[S(i)]; o.R = Mathf.Max(o.R, 10.5f); o.H = Mathf.Max(o.H, 12f); }
+        foreach (int i in new[] { p1, p2 }) { var o = m.Salles[S(i)]; o.R = Mathf.Max(o.R, 11.5f); o.H = Mathf.Max(o.H, 13f); }
         var fond = Enumerable.Range(0, n).Where(i => !portes.Contains(i)).OrderBy(i => liens.Contains(i)).ToList(); if (fond.Count > 0) m.Salles[S(fond[0])].Fond = true;
         for (int i = 0; i < n; i++) if (i != coupe) Creuse(m, r, S(i), S(i + 1), Entre(r, 2.5f, 3.4f), Entre(r, 3.6f, 5.0f), false, mou);
-        foreach (int i in liens) { bool l = i == p1 || i == p2; Creuse(m, r, S(i), 0, l ? 5.7f : Entre(r, 2.6f, 3.4f), l ? 9.8f : Entre(r, 3.8f, 5.2f), l, mou); }
+        foreach (int i in liens) { bool l = i == p1 || i == p2; Creuse(m, r, S(i), 0, l ? 7.6f : Entre(r, 2.6f, 3.4f), l ? 11.2f : Entre(r, 3.8f, 5.2f), l, mou); }
         foreach (int i in portes) if (!Perce(m, r, S(i), i == p1 || i == p2, mou)) return false;
         // Piliers de la grande salle : jamais dans le passage des grandes bêtes.
-        var g = m.Salles[0]; for (int e = 0; e < 60 && g.Colonnes.Count < 5; e++)
+        var g = m.Salles[0]; Amenage(m); var bouts = m.Galeries.Where(q => q.Large && (q.De == 0 || q.Vers == 0)).Select(q => q.De == 0 ? q.P[0] : q.P[^1]).ToList();
+        // D'une grande galerie à l'autre, une allée que rien n'encombre : la plus large des bêtes y passe sans frotter.
+        float Allee(Vector2 p) { float d = 99f; for (int i = 0; i < bouts.Count; i++) for (int k = i + 1; k < bouts.Count; k++) d = Mathf.Min(d, p.DistanceTo(Geometry2D.GetClosestPointToSegment(p, bouts[i], bouts[k]))); return d; }
+        for (int e = 0; e < 140 && g.Colonnes.Count < 5; e++)
         {
             var p = g.P + Polaire(Entre(r, 0, Mathf.Tau), Entre(r, 0.25f, 0.72f) * g.R); float ray = Entre(r, 1.3f, 2.4f);
-            if (g.Colonnes.Any(o => o.p.DistanceTo(p) < 9f) || m.Galeries.Any(q => q.P.Any(x => x.DistanceTo(p) < ray + (q.Large ? 7.3f : 4.5f)))) continue;
+            if (g.Colonnes.Any(o => o.p.DistanceTo(p) < 9f) || Allee(p) < ray * 1.2f + 7f || m.AUnAtelier && m.Atelier.DistanceTo(p) < ray + 8.5f || m.Galeries.Any(q => q.P.Any(x => x.DistanceTo(p) < ray + (q.Large ? 9f : 4.5f)))) continue;
             g.Colonnes.Add((p, ray));
         }
-        return Tient(m);
+        // De la grande salle, on ne voit pas le jour : il faut l'avoir perdu pour que les champignons éclairent.
+        return Tient(m) && (essai > 45 || !m.Entrees.Any(e => Droit(m, m.Grande.P, e.G.P[1]) || Droit(m, m.Grande.P, e.G.P[3])));
+    }
+
+    static bool Droit(Massif m, Vector2 a, Vector2 b)
+    {
+        int n = Mathf.CeilToInt(a.DistanceTo(b) / 2f); for (int i = 1; i < n; i++) if (!m.Lit(a.Lerp(b, i / (float)n), out var c) || c.W < -1.1f) return false; return true;
+    }
+
+    /// <summary>L'atelier au plus loin des débouchés, le lac de l'autre côté, les tanières dans les petites salles.</summary>
+    static void Amenage(Massif m)
+    {
+        var g = m.Salles[0]; var r = new Random(m.Graine * 13 + 9); float mieux = 0; const int n = 90;
+        for (int i = 0; i < n; i++) { var u = Polaire(i * Mathf.Tau / n, 1f); var p = g.P + u * (g.R * 0.60f); float l = m.Passage(g, p); if (l > mieux) { mieux = l; m.Atelier = p; m.AtelierU = -u; } }
+        m.AUnAtelier = mieux > 6.5f; mieux = 0;
+        for (int i = 0; i < n * 3; i++)
+        {
+            var p = g.P + Polaire(i * Mathf.Tau / n, g.R * (0.46f + 0.09f * (i / n))); float l = Mathf.Min(m.Passage(g, p) + 0.8f, m.AUnAtelier ? p.DistanceTo(m.Atelier) - 6.5f : 99f); if (l > mieux) { mieux = l; m.Lac = p; }
+        }
+        m.LacR = mieux > 4.6f ? Mathf.Min(mieux, 9.5f) : 0;
+        // Deux tanières de chasseurs, deux de proies, jamais sur un passage ; la salle du fond est à autre chose.
+        int k = 0; foreach (var o in m.Salles.Skip(1).Where(o => !o.Fond).OrderBy(_ => r.Next()))
+        {
+            Vector2 ou = default; float note = -9f; for (int i = 0; i < 24; i++) { var p = o.P + Polaire(i * 0.2618f, o.R * 0.55f); float l = m.Passage(o, p); if (l > note) { note = l; ou = p; } }
+            if (note > 1.5f && k < 4) m.Tanieres.Add((ou, k++ % 2 == 0));
+        }
     }
 
     void Creuse(Massif m, Random r, int a, int b, float large, float haut, bool vaste, float mou)
     {
         Salle A = m.Salles[a], B = m.Salles[b]; var g = new Galerie { De = a, Vers = b, Large = vaste };
-        Trace(g, r, A.P, B.P, A.R * 0.75f, B.R * 0.8f, A.F, B.F, large, haut, (vaste ? 2.5f : 6f) * mou, _ => 60f); m.Galeries.Add(g);
+        Trace(g, r, A.P, B.P, A.R * 0.75f, B.R * 0.8f, A.F, B.F, large, haut, (vaste ? 4f : 6f) * mou, _ => 60f); m.Galeries.Add(g);
     }
 
     /// <summary>Ligne sinueuse entre deux points, sans pénétrer au cœur des salles.</summary>
@@ -293,10 +341,10 @@ public partial class Planete
         }
         if (note > 24f) return false;
         float alt = Brute(m.Plan.De(mieux)); var g = new Galerie { De = -1, Vers = salle, Large = principale };
-        Trace(g, r, mieux, de, 0, o.R * 0.75f, alt - 0.05f, o.F, principale ? 5.7f : Entre(r, 2.7f, 3.3f), principale ? 9.6f : Entre(r, 4f, 5f), 0, s => s);
+        Trace(g, r, mieux, de, 0, o.R * 0.75f, alt - 0.05f, o.F, principale ? 7.6f : Entre(r, 2.7f, 3.3f), principale ? 11f : Entre(r, 4f, 5f), 0, s => s);
         // Droite sur les premiers mètres, puis sinueuse : du fond, on ne voit plus le jour.
-        float l = g.S[^1], ph = r.NextDouble() < 0.5 ? 1 : -1, am = (principale ? 4f : 6.5f) * mou; var c = new Vector2(-cap.Y, cap.X);
-        for (int i = 0; i < g.P.Count; i++) { float t = Mathf.Clamp((g.S[i] - 9f) / Mathf.Max(1f, l - 9f), 0, 1); g.P[i] += c * (am * ph * Mathf.Sin(t * Mathf.Pi) * Mathf.Sin(t * 4.4f)); }
+        float l = g.S[^1], ph = r.NextDouble() < 0.5 ? 1 : -1, am = (principale ? 10f : 6.5f) * mou; var c = new Vector2(-cap.Y, cap.X);
+        for (int i = 0; i < g.P.Count; i++) { float t = Mathf.Clamp((g.S[i] - 9f) / Mathf.Max(1f, l - 9f), 0, 1); g.P[i] += c * (am * ph * (principale ? 0.9f * Mathf.Sin(t * Mathf.Pi) + 0.25f * Mathf.Sin(t * Mathf.Tau) : Mathf.Sin(t * Mathf.Pi) * Mathf.Sin(t * 4.4f))); }
         g.Ferme();
         var en = new Entree { P = mieux, U = cap, Alt = alt, Dir = m.Plan.De(mieux), Principale = principale, G = g };
         // À fleur de pente tant que la roche ne couvre pas franchement la voûte.

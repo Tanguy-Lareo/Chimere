@@ -22,6 +22,8 @@ public class LegRig
     public float Scale = 1f;                 // échelle monde de la pièce
     public float Mirror = 1f;                // -1 pour le côté droit
     public float BendSign;                   // +1 : genou vers l'avant, -1 : vers l'arrière
+    /// <summary>Genou modelé de côté (gecko) : direction où il pointe, en travers de la droite hanche-cheville. Nul : il plie droit devant ou derrière.</summary>
+    public Vector3 Pole;
     /// <summary>Orientation choisie par le joueur : écarte ou avance le membre, tourne le pied.</summary>
     public Quaternion Aim = Quaternion.Identity;
     public float Yaw;
@@ -85,6 +87,8 @@ public class Voile
         public Node3D[] Os; public Vector3 Racine, Vers, Axe;
         /// <summary>Longueur (m, créature) et pente au repos de chaque os ; flexion du suaire.</summary>
         public readonly float[] L = new float[3], Pente = new float[3], Suaire = new float[3];
+        /// <summary>Sur le dos d'une autre bête, une nervure qui passerait sur la tête est réduite d'autant.</summary>
+        public float Taille = 1f;
         internal readonly ProceduralWalker.Spring[] S = new ProceduralWalker.Spring[3];
     }
 }
@@ -95,10 +99,14 @@ public class Volet
     public Node3D Node; public Basis Repos; public Vector3 Axe; public float Angle;
     /// <summary>Porte de la gueule : elle s'écarte aussi dès que la mâchoire s'ouvre.</summary>
     public bool Porte;
+    /// <summary>Lame de nageoire ou de queue (vide « Couche ») : elle bat lentement au repos et se plaque quand la bête file. Part de l'angle, en arrière du repos.</summary>
+    public float Couche;
     /// <summary>Doigt mobile d'une pince : il claque. Paire et côté de la patte qui le porte.</summary>
     public bool Pince, Left; public int Rang;
     /// <summary>Pétale d'une gueule en fleur (ProceduralWalker.Petales.cs).</summary>
     public bool Petale;
+    /// <summary>Lame de queue : elle s'ouvre à la menace sans faire de la bête une bête à collerette.</summary>
+    public bool Queue;
 }
 
 /// <summary>Un emplacement d'ancre de la créature assemblée (pour le builder).</summary>
@@ -225,6 +233,9 @@ public partial class Creature : Node3D
 
     bool? _poche;
     /// <summary>Une poche pend sous la mandibule : elle buterait contre le cou. La mandibule s'ouvre moins et la tête se relève d'autant.</summary>
+    /// <summary>Gueule démesurée (vide « Gouffre » de la mâchoire) : elle bâille presque à angle droit.</summary>
+    public bool Gouffre => _gouffre ??= Jaw?.FindChild("Gouffre*", true, false) != null;
+    bool? _gouffre;
     public bool Poche => _poche ??= Jaw?.FindChild("Poche*", true, false) != null;
 
     /// <summary>La gueule est une fleur de pétales : pas de mâchoire à baisser.</summary>
@@ -237,6 +248,6 @@ public partial class Creature : Node3D
     public void SetJaw(float open)
     {
         if (Fleur) return;   // un gosier ne bascule pas : il avance (AvanceGosier)
-        if (Jaw != null) Jaw.Rotation = new Vector3(Mathf.DegToRad(Poche ? 15f : 28f) * Mathf.Clamp(open, 0, 1.2f), 0, 0);
+        if (Jaw != null) Jaw.Rotation = new Vector3(Mathf.DegToRad(Poche ? 15f : Gouffre ? 50f : 28f) * Mathf.Clamp(open, 0, 1.2f), 0, 0);
     }
 }
