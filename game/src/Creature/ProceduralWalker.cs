@@ -132,7 +132,8 @@ public partial class ProceduralWalker : Node
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
         SetupLife(); BorneFlexion(); BorneCou();
-        PrepareTentacules(); PrepareAntennes(); PreparePetales(); PrepareFile();
+        PrepareTentacules(); PrepareAntennes(); PreparePetales(); PreparePatins(); PrepareFile(); PrepareVoile();
+        if (_soudee) _flexionMax = Mathf.Min(_flexionMax, 0.32f);   // ses pinces portent la nourriture à la bouche : elle ne bascule pas dessus
     }
 
     /// <summary>
@@ -190,12 +191,12 @@ public partial class ProceduralWalker : Node
             var l = c.Legs[0];
             height = l.RestDrop - Hip(l).Y;
         }
-        else height = 0f;   // sans pattes : le ventre repose au sol
+        else height = c.Suspendue ? Suspend() : 0f;   // sans pattes : le ventre repose au sol, sauf sous une voile
 
         // Le ventre ne doit pas traverser le sol.
         if (c.Parts.TryGetValue(Slots.Corps, out var body))
         {
-            bool rampe = c.Legs.Count == 0 && c.QueueSouple;   // un petit corps redescend aussi jusqu'au sol
+            bool rampe = c.Legs.Count == 0 && c.QueueSouple && !c.Suspendue;   // un petit corps redescend aussi jusqu'au sol
             float low = rampe ? float.MaxValue : 0f;
             _belly.Clear();
             var under = new Dictionary<int, Vector3>();
@@ -275,7 +276,7 @@ public partial class ProceduralWalker : Node
         _dt = 0;
         foreach (var f in _feet) SolveLeg(f.Leg, f.HomeLocal);
         SolveArms(0f, 0f);
-        PoseTentacules(); PoseAntennes(); PoseFileRepos();
+        PoseTentacules(); PosePatins(); PoseAntennes(); PoseFileRepos(); PoseVoile();
         _c.Living.Commit();
     }
 
@@ -287,6 +288,7 @@ public partial class ProceduralWalker : Node
         _reachAt = t * _reachAt;
         _capVu += Mathf.Atan2(t.Basis.Z.X, t.Basis.Z.Z); if (_file.Length > 0) System.Array.Fill(_fileSol, float.NaN);
         if (_strikeAt is { } s) _strikeAt = t * s;
+        foreach (var p in _patins) { p.Appui = t * p.Appui; p.De = t * p.De; p.Vers = t * p.Vers; p.Avant = t * p.Avant; p.Allure = t.Basis * p.Allure; }
         foreach (var b in _guets) for (int i = 0; i < b.D.Length; i++) { b.D[i] = t.Basis * b.D[i]; b.V[i] = t.Basis * b.V[i]; }
         foreach (var b in _brins) { b.Appui = t * b.Appui; b.De = t * b.De; b.A = t * b.A; b.Avant = t * b.Avant; b.Allure = t.Basis * b.Allure; for (int i = 0; i < b.D.Length; i++) { b.D[i] = t.Basis * b.D[i]; b.V[i] = t.Basis * b.V[i]; } }
     }
@@ -325,8 +327,8 @@ public partial class ProceduralWalker : Node
         Doigts(dt);
         SolveArms(speed, dt);
         UpdateSecondary(dt, speed);
-        UpdateTentacules(xf, dt, speed);
-        UpdateAntennes(xf, dt); UpdatePetales(dt);
+        UpdateTentacules(xf, dt, speed); UpdatePatins(xf, dt); UpdatePinces(dt);
+        UpdateAntennes(xf, dt); UpdatePetales(dt); UpdateVoile(dt, speed);
         _c.Living.Dt = dt; _c.Living.Commit();
         _c.UpdateJoints();
     }
@@ -390,7 +392,7 @@ public partial class ProceduralWalker : Node
                 f.Pos = p;
                 if (f.T >= 1f)
                 {
-                    f.Stepping = false; f.Pos = f.To; PiedPose?.Invoke(f.To, f.Leg.Front, Velocity.Length());
+                    f.Stepping = false; f.Pos = f.To; if (!f.Leg.Raide) PiedPose?.Invoke(f.To, f.Leg.Front, Velocity.Length());
                     // Le pied épouse la pente sous lui.
                     var fwd = xf.Basis.Z * 0.09f;
                     f.Slope = Mathf.Clamp(Mathf.Atan2(Ground(p - fwd, xf.Origin.Y).Y - Ground(p + fwd, xf.Origin.Y).Y, 0.18f), -0.45f, 0.45f);
@@ -472,7 +474,7 @@ public partial class ProceduralWalker : Node
         bool leaned = false;
         // Geste : l'avant-train plonge, le tronc avance sur ses appuis.
         bool pair = !_affale && _feet.Count > 0 && (_feet.All(f => f.Leg.Front) || _feet.All(f => !f.Leg.Front));
-        float bowed = Bowing * (pair ? 0.55f : 0.26f), couchee = Affaissement(dt), dip = Bowing * 0.20f * _legLen + couchee;
+        float bowed = Bowing * (pair ? 0.55f : 0.26f), couchee = Affaissement(dt), dip = Bowing * (_soudee ? 1.55f : 0.20f) * _legLen + couchee;
         if (!Swimming && !Airborne && _feet.Count > 0)
         {
             float oy = xf.Origin.Y;
@@ -509,7 +511,7 @@ public partial class ProceduralWalker : Node
                     : _feet.Sum(f => (f.Leg.Left ? 1f : -1f) * Ground(xf * f.HomeLocal, oy).Y);
                 roll = Mathf.Clamp(Mathf.Atan(side / w), -0.35f, 0.35f) * 0.8f;
             }
-            pitch += PenteAffalee(xf, all) + PenteVentre(xf, pair);
+            pitch += PenteAffalee(xf, all) + (Grappe ? PentePatins(xf) : PenteVentre(xf, pair));
             if (_libre) pitch = Mathf.Clamp(pitch, _pitch - 0.2f, _pitch + 0.2f);
             _pitchS.X = _pitch; _pitch = _pitchS.Step(pitch, (_feet.Count > 2 ? 10f : 8f) * Bascule(), dt); leaned = true;
             // Ventre au ras du sol : il se soulève par-dessus marches et bosses au lieu de les traverser.
@@ -537,6 +539,7 @@ public partial class ProceduralWalker : Node
             _bob = Mathf.Lerp(_bob, lift / _feet.Count * 0.09f * _c.LegLength * (0.4f + _gaitEnergy), 1f - Mathf.Exp(-18f * dt));
             targetY += _bob - 0.012f * _gaitEnergy;
         }
+        else if (_c.Suspendue && !Airborne && !Swimming) TroncSuspendu(xf, dt, speed, ref targetY, ref pitch, ref roll);
         else if (_serpent && !Swimming && !Airborne) TroncAuSol(xf, ref targetY, ref pitch);
         else if (Flying)
         {
@@ -631,8 +634,10 @@ public partial class ProceduralWalker : Node
     void SolveArms(float speed, float dt)
     {
         float gait = Mathf.Clamp(speed / 2.5f, 0f, 1f);
+        foreach (var g in _bras2) PosePince(g, speed, dt);
         foreach (var arm in _c.Arms)
         {
+            if (Direct(arm)) continue;
             var hip = PartValidator.RelativeTransform(arm.Root, _c) * arm.Upper.Position;
             float len = arm.Length;
             float tipDrop = -arm.TipOffset.Y * arm.Scale;

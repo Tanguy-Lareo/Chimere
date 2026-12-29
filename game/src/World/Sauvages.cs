@@ -21,7 +21,7 @@ public partial class Sauvage
 {
     public Espece E; public Nid Nid; public Creature C; public AnimatableBody3D Corps;
     public Vector3 Pos, But; public float Cap, Vitesse, Vie, Faim, Souffle = 1f, Rayon;
-    public Etat Etat; public float T, Age, TCoup, TDevie, Devie, TRayon, TBlesse = 99f, Pense; public Vector3 Recul;
+    public Etat Etat; public float T, Age, TCoup, TDevie, Devie, TRayon, TBlesse = 99f, Pense, Engourdi; public Vector3 Recul;
     /// <summary>Temps depuis le dernier coup du joueur : une bête qu'il a entamée reste sa victoire, même si une alliée l'achève.</summary>
     public float TJoueur = 99f;
     /// <summary>Ce qu'elle chasse ou fuit : une autre bête, une petite proie, ou le joueur.</summary>
@@ -30,8 +30,10 @@ public partial class Sauvage
     public bool Allie, Vivante = true;
     /// <summary>Prise dans la lumière du visiteur : elle ne s'appartient plus.</summary>
     public bool Pris;
+    /// <summary>Touchée par des filaments, elle s'engourdit : ses gestes et sa course ralentissent un moment.</summary>
+    public float Vif => Engourdi > 0 ? 0.38f : 1f;
     public bool Libre => Vivante && !Allie;
-    public float Course => Marine ? C.SwimSpeed * 1.35f : C.RunSpeed; public float Marche => Marine ? C.SwimSpeed * 0.5f : C.WalkSpeed;
+    public float Course => Marine ? C.SwimSpeed * 1.35f : C.RunSpeed; public float Marche => Marine && !DeFond ? C.SwimSpeed * 0.5f : C.WalkSpeed;
 }
 
 /// <summary>
@@ -268,8 +270,8 @@ public partial class Sauvages : Node3D
         var s = new Sauvage { E = e, Nid = n, C = c, Corps = k, Vie = e.Vie, Faim = R(0.1f, 0.75f), Cap = R(0, Mathf.Tau), Rayon = Mathf.Clamp(c.BodyLength * 0.32f, 0.3f, 1.2f), Viande = Mathf.Clamp(Mathf.RoundToInt(e.Poids / 55f), 2, 6), T = R(0.5f, 3f) };
         var centre = Place(n); s.Pos = ou ?? centre;
         if (ou == null) for (int i = 0; i < 20; i++) { float a = R(0, Mathf.Tau), l = R(2.5f, 11f); var q = centre + new Vector3(Mathf.Cos(a) * l, 0, Mathf.Sin(a) * l); if (Passe(s, q)) { s.Pos = q; break; } }
-        s.Pos.Y = _g.HeightAt(s.Pos.X, s.Pos.Z, ou is { Y: > 1f } o ? o.Y + 0.5f : 1e4f); s.But = s.Pos; c.Walker.Flying = c.Walker.Airborne = false; c.Walker.Flap = 0; c.Walker.Swimming = s.Marine;
-        if (s.Marine) s.Pos.Y = Mathf.Lerp(s.Pos.Y, _g.Eau(s.Pos.X, s.Pos.Z), 0.4f);
+        s.Pos.Y = _g.HeightAt(s.Pos.X, s.Pos.Z, ou is { Y: > 1f } o ? o.Y + 0.5f : 1e4f); s.But = s.Pos; c.Walker.Flying = c.Walker.Airborne = false; c.Walker.Flap = 0; c.Walker.Swimming = s.Marine && !s.DeFond;
+        if (s.Marine && !s.DeFond) s.Pos.Y = Mathf.Lerp(s.Pos.Y, _g.Eau(s.Pos.X, s.Pos.Z), 0.4f);
         c.Transform = new Transform3D(new Basis(Vector3.Up, s.Cap), s.Pos); c.Visible = true; c.ProcessMode = ProcessModeEnum.Inherit; c.Walker.Animated = true; k.CollisionLayer = 4;
         if (c.GetParent() == null) AddChild(c);
         c.Transform = new Transform3D(new Basis(Vector3.Up, s.Cap), s.Pos);
@@ -443,7 +445,7 @@ public partial class Sauvages : Node3D
         SuitNids(dt); if (!Actives) return;
         foreach (var s in Betes.ToArray())
         {
-            s.Age += dt; s.TBlesse += dt; s.TJoueur += dt; s.T -= dt; s.TCoup -= dt; s.TPose -= dt; s.Pense -= dt;
+            s.Age += dt; s.TBlesse += dt; s.TJoueur += dt; s.T -= dt; s.TCoup -= dt * s.Vif; s.Engourdi -= dt; s.TPose -= dt; s.Pense -= dt;
             if (!s.Vivante) { Git(s, dt); continue; }
             if (s.Pris) continue;
             s.Faim = Mathf.Min(1f, s.Faim + dt / 150f); if (s.TBlesse > 12f) s.Vie = Mathf.Min(s.E.Vie, s.Vie + s.E.Vie * 0.012f * dt);
@@ -551,7 +553,7 @@ public partial class Sauvages : Node3D
         if (s.C.Walker.Striking && regarde is { } v) cap = Mathf.Atan2(v.X - s.Pos.X, v.Z - s.Pos.Z);
         float tour = Mathf.Clamp(5.6f - s.C.BodyLength * 0.75f - s.E.Poids * 0.003f, 1.6f, 5f), a = Mathf.AngleDifference(s.Cap, cap); s.Cap += Mathf.Clamp(a * 7f * dt, -tour * dt, tour * dt);
         float cible = va ? allure * Mathf.Max(0.15f, Mathf.Cos(a)) : 0; float eau = -_g.Emerge(s.Pos.X, s.Pos.Z); if (eau > 0) cible *= 1f - 0.5f * Mathf.Clamp(eau / s.C.StandHeight, 0, 1);
-        s.Vitesse = Mathf.MoveToward(s.Vitesse, cible, (cible > s.Vitesse ? 6.5f : 10f) * dt);
+        s.Vitesse = Mathf.MoveToward(s.Vitesse, cible * s.Vif, (cible > s.Vitesse ? 6.5f : 10f) * dt);
         var pas = new Vector3(Mathf.Sin(s.Cap), 0, Mathf.Cos(s.Cap)) * s.Vitesse * dt + s.Recul * dt; s.Recul *= Mathf.Exp(-6f * dt);
         if (!va && ecart.LengthSquared() > 0.01f) pas += ecart * Mathf.Min(1f, 1.2f * dt);
         // Le joueur ne se laisse pas traverser.
@@ -599,7 +601,7 @@ public partial class Sauvages : Node3D
         if (!s.Vivante) return;
         if (par == null || par.Allie) degats *= Maitre?.Touche(s, par == null) ?? 1f;
         s.Vie -= degats; s.TBlesse = 0; if (s.EnVol) s.TPose = 1.4f; var de = par?.Pos ?? _j.GlobalPosition; var sens = s.Pos - de; sens.Y = 0; sens = sens.LengthSquared() > 1e-4f ? sens.Normalized() : Vector3.Back; s.Recul = sens * Mathf.Clamp(260f / Mathf.Max(60f, s.E.Poids), 0.6f, 2.6f);
-        if (par == null) { _cibleJoueur = s; s.TJoueur = 0; Liens[s.E.Id] = Mathf.Max(-1f, Lien(s.E) - (s.Allie ? 1f : 0.35f)); s.Allie = false; }
+        if (par == null) { if (_j.Bete?.Stats.Has("engourdit") == true) s.Engourdi = 4f; _cibleJoueur = s; s.TJoueur = 0; Liens[s.E.Id] = Mathf.Max(-1f, Lien(s.E) - (s.Allie ? 1f : 0.35f)); s.Allie = false; }
         if (s.Vie <= 0) { Meurt(s, par); return; }
         // Touchée : les craintives détalent, les autres rendent les coups, et le groupe s'en mêle.
         bool lache = s.E.Humeur == Humeur.Craintive || s.Vie < s.E.Vie * 0.25f;

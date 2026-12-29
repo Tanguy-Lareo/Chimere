@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/requin_marteau/requin_marteau_avant.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "requin_marteau_avant"
+DisplayName = "Nageoire pectorale de requin-marteau"
+Animal = "requin_marteau"
+Type = 6
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("avant", "arriere")
+MinScale = 0.5
+MaxScale = 2.0
+Weight = 4.0
+Stats = {"nage": 1.0, "portance": 0.0}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray()
+Posture = 0
+Category = "nageoire"

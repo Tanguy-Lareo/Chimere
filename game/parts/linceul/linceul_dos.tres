@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/linceul/linceul_dos.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "linceul_dos"
+DisplayName = "Voile du linceul"
+Animal = "linceul"
+Type = 9
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("dos")
+MinScale = 0.4
+MaxScale = 2.5
+Weight = 2.2
+Stats = {"endurance": 2.0, "saut": 1.5, "nage": 1.0, "portance": 80.0}
+Capabilities = PackedStringArray("suspend")
+Diet = PackedStringArray()
+Posture = 0
+Category = "voile"

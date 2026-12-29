@@ -49,6 +49,10 @@ public class LegRig
     /// <summary>Bras souples de ce membre (tentacules). Genou et pied ne sont alors que des repères : ils portent le corps, les bras font le reste.</summary>
     public readonly List<Tentacule> Bras = new();
     public bool Souple => Bras.Count > 0;
+    /// <summary>Les « bras » sont des pattes raides : voir ProceduralWalker.Grappe.</summary>
+    public bool Raide;
+    /// <summary>Son pied est une pince couchée au sol : trop longue pour se dérouler comme une patte.</summary>
+    public bool Pince;
     /// <summary>Jusqu'où ce membre peut saisir (m).</summary>
     public float Allonge => Souple ? Bras.Max(b => b.Longueur) : Length;
 }
@@ -63,8 +67,26 @@ public class Tentacule
     public Vector3[] Pas; public float[] Rayon;
     /// <summary>De combien le bras a été allongé pour ce corps (1 : tel quel).</summary>
     public float Allonge = 1f;
+    /// <summary>Filament : il tombe et traîne, au lieu de tenir sa pose (nœud vide « Pend » dans la pièce).</summary>
+    public bool Pend;
     public int N => Pas.Length;
     public float Longueur => Pas.Sum(p => p.Length()) * Membre.Scale;
+}
+
+/// <summary>Voile en étoile : une toile d'un seul maillage, tendue sur des nervures à trois os. Voir ProceduralWalker.Voile.</summary>
+public class Voile
+{
+    public Node3D Piece; public MeshInstance3D Toile; public Nerf[] Nerfs;
+    /// <summary>Taille de la pièce dans la créature.</summary>
+    public float Echelle = 1f;
+    public class Nerf
+    {
+        /// <summary>Trois os, puis la pointe. « Vers » : direction à plat, « Axe » : ce qui l'abaisse en tournant (repère de la pièce).</summary>
+        public Node3D[] Os; public Vector3 Racine, Vers, Axe;
+        /// <summary>Longueur (m, créature) et pente au repos de chaque os ; flexion du suaire.</summary>
+        public readonly float[] L = new float[3], Pente = new float[3], Suaire = new float[3];
+        internal readonly ProceduralWalker.Spring[] S = new ProceduralWalker.Spring[3];
+    }
 }
 
 /// <summary>Un pan mobile, qui tourne de « Ferme » (repos) vers « Ouvert ».</summary>
@@ -73,6 +95,8 @@ public class Volet
     public Node3D Node; public Basis Repos; public Vector3 Axe; public float Angle;
     /// <summary>Porte de la gueule : elle s'écarte aussi dès que la mâchoire s'ouvre.</summary>
     public bool Porte;
+    /// <summary>Doigt mobile d'une pince : il claque. Paire et côté de la patte qui le porte.</summary>
+    public bool Pince, Left; public int Rang;
     /// <summary>Pétale d'une gueule en fleur (ProceduralWalker.Petales.cs).</summary>
     public bool Petale;
 }
@@ -169,7 +193,7 @@ public partial class Creature : Node3D
             float v = 2.2f + Stats[StatKeys.Vitesse] * 0.75f;
             v *= Mathf.Clamp(0.7f + 0.3f * LegLength / 1.0f, 0.7f, 1.25f);
             // Des bras rampent : ils tirent, ils ne courent pas.
-            if (Legs.Count > 0) v *= 1f - 0.4f * Legs.Count(l => l.Souple) / Legs.Count;
+            if (Legs.Count > 0) v *= 1f - 0.4f * Legs.Count(l => l.Souple && !l.Raide) / Legs.Count;
             return v * Stats.LoadFactor * (Affalee ? 0.5f : 1f);
         }
     }
@@ -179,11 +203,15 @@ public partial class Creature : Node3D
     /// <summary>L'eau porte : le poids freine peu.</summary>
     public float SwimSpeed => (0.8f + Stats[StatKeys.Nage] * 0.45f) * Mathf.Max(0.8f, Stats.LoadFactor);
     /// <summary>Sans appui au sol, ou portée par ses seuls tentacules et respirant dans l'eau : à terre elle échoue, ou se traîne.</summary>
-    public bool Aquatique => Legs.Count == 0 && Fins.Count > 0 || Legs.Count > 0 && Branchies && Legs.All(l => l.Souple);
+    public bool Aquatique => Legs.Count == 0 && Fins.Count > 0 && Voile == null || Legs.Count > 0 && Branchies && Legs.All(l => l.Souple);
     /// <summary>Tous les bras souples, posés ou portés.</summary>
     public IEnumerable<Tentacule> Tentacules => Legs.Concat(Arms).SelectMany(l => l.Bras);
     /// <summary>Bras souples d'une pièce posée (pédoncules, antennes) : ils guettent, ils ne portent rien. Voir ProceduralWalker.Antennes.</summary>
     public readonly List<Tentacule> Antennes = new();
+    /// <summary>Voile en étoile portée sur le dos, ou rien.</summary>
+    public Voile Voile { get; internal set; }
+    /// <summary>Aucune patte au sol, mais une voile : elle flotte dans l'air, au ras du sol.</summary>
+    public bool Suspendue => Voile != null && Legs.Count == 0;
     /// <summary>Pans mobiles d'une pièce (nœuds « Volet1 »...) : collerette, portes d'une gueule.</summary>
     public readonly List<Volet> Volets = new();
     public bool Branchies => Stats.Has("branchies");

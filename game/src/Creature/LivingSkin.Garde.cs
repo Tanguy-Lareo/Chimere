@@ -77,7 +77,7 @@ public partial class LivingSkin
     public void Garde()
     {
         if (_teinteAGarder is { } o) { _teinteAGarder = null; string t = _fichierTeinte; Task.Run(() => EcritTeinte(t, o)); }
-        var l = _aGarder; _aGarder = null; if (l == null || _fichier == null) return;
+        var l = _aGarder; _aGarder = null; if (l == null || _fichier == null || _bones.Count > 256) return;   // un os par octet dans le fichier
         var mats = Dures(); var rangs = l.Select(t => t.Mat == _c.SkinMaterial ? -1 : mats.FindIndex(m => ReferenceEquals(m, t.Mat) || m == t.Mat)).ToList();
         for (int i = 0; i < l.Count; i++) if (rangs[i] < 0 && l[i].Mat != _c.SkinMaterial) return;   // matière inconnue des pièces : on ne saurait pas la retrouver
         string f = _fichier; bool soudee = Welded; float relief = Relief; Task.Run(() => Ecrit(f, l, rangs, soudee, relief));
@@ -97,7 +97,7 @@ public partial class LivingSkin
                 w.Write(l.Count); w.Write(soudee); w.Write(relief);
                 for (int i = 0; i < l.Count; i++)
                 {
-                    var q = l[i]; w.Write(q.Cle.key); w.Write(q.Cle.hard); w.Write(rangs[i]); w.Write(q.P.Length); w.Write(q.P2 != null);
+                    var q = l[i]; w.Write(q.Cle.key); w.Write(q.Cle.hard); w.Write(rangs[i]); w.Write(CreatureAssembler.EstMembrane(q.Mat)); w.Write(q.P.Length); w.Write(q.P2 != null);
                     Points(w, q.P); Normales(w, q.N); Couleurs(w, q.C); Colonnes(w, MemoryMarshal.Cast<Vector2, float>(q.U)); Colonnes(w, MemoryMarshal.Cast<Vector2, float>(q.U2)); Os(w, q.OB, q.OW);
                     var genre = new byte[q.P.Length / 3]; var code = new float[4 * genre.Length];
                     for (int k = 0, m = genre.Length; k < m; k++) (genre[k], code[k], code[m + k], code[2 * m + k], code[3 * m + k]) = ((byte)q.OF[12 * k + 3], q.OP[12 * k + 3], q.OF[12 * k], q.OF[12 * k + 1], q.OF[12 * k + 2]);
@@ -161,7 +161,7 @@ public partial class LivingSkin
             int nb = r.ReadInt32(); bool soudee = r.ReadBoolean(); float relief = r.ReadSingle(); var l = new List<Tissu>(); var mats = new List<int>();
             for (int i = 0; i < nb; i++)
             {
-                string cle = r.ReadString(); bool dur = r.ReadBoolean(); mats.Add(r.ReadInt32()); int n = r.ReadInt32(); bool plis = r.ReadBoolean();
+                string cle = r.ReadString(); bool dur = r.ReadBoolean(); mats.Add(r.ReadInt32()); var mat = r.ReadBoolean() ? CreatureAssembler.MembraneFaite : null; int n = r.ReadInt32(); bool plis = r.ReadBoolean();
                 var p = Points(r, n); var no = Normales(r, n); var c = Couleurs(r, n); var u = new Vector2[n]; Colonnes(r, MemoryMarshal.Cast<Vector2, float>(u.AsSpan())); var u2 = new Vector2[n]; Colonnes(r, MemoryMarshal.Cast<Vector2, float>(u2.AsSpan()));
                 var (os, poids) = Os(r, n); var genre = Octets(r, n / 3); var code = new float[4 * (n / 3)]; Colonnes(r, code.AsSpan()); var op = new float[4 * n]; var of = new float[4 * n];
                 for (int o = 0; o < n; o++) (op[4 * o], op[4 * o + 1], op[4 * o + 2], op[4 * o + 3]) = (p[o].X, p[o].Y, p[o].Z, code[o / 3]);
@@ -169,7 +169,7 @@ public partial class LivingSkin
                 {
                     for (int o = 12 * t; o < 12 * t + 12; o += 4) (of[o], of[o + 1], of[o + 2], of[o + 3]) = (code[n / 3 + t], code[2 * (n / 3) + t], code[n + t], genre[t]);
                 }
-                l.Add(new Tissu((cle, dur), null, p, no, c, u, u2, os, poids, op, of, plis ? Points(r, n) : null, plis ? Normales(r, n) : null));
+                l.Add(new Tissu((cle, dur), mat, p, no, c, u, u2, os, poids, op, of, plis ? Points(r, n) : null, plis ? Normales(r, n) : null));
             }
             (_tissus, _matieres, Welded, Relief) = (l, mats, soudee, relief); if (!RelitTeinte()) Enduis(); System.Threading.Interlocked.Increment(ref Relues);
             try { File.SetLastWriteTimeUtc(_fichier, DateTime.UtcNow); } catch (Exception x) when (x is IOException or UnauthorizedAccessException) { }
