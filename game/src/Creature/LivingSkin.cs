@@ -200,7 +200,7 @@ public partial class LivingSkin
         bool libre = ProceduralWalker.Depareillee(c);
         foreach (var leg in c.Legs.Concat(c.Arms).Concat(c.Fins))
         {
-            if (leg.Souple) { foreach (var b in leg.Bras) Enfile(b.Chair, b.Os); continue; }
+            if (leg.Souple) { foreach (var b in leg.Bras) Enfile(b.Chair, b.Os, raide: leg.Raide); continue; }
             Group u = Segment(leg.Upper), l = Segment(leg.Lower), f = Segment(leg.Foot);
             Vector3 hip = Rel(leg.Upper).Origin, knee = Rel(leg.Lower).Origin, ankle = Rel(leg.Foot).Origin;
             Vector3 d1 = (knee - hip).Normalized(), d2 = (ankle - knee).Normalized();
@@ -353,7 +353,7 @@ public partial class LivingSkin
     }
 
     /// <summary>Bras souple : une file d'os sous un seul maillage. Chaque sommet suit les deux os les plus proches le long du bras, enroulements compris.</summary>
-    void Enfile(Node3D chair, Node3D[] os, bool memeBete = false, bool libre = false)
+    void Enfile(Node3D chair, Node3D[] os, bool memeBete = false, bool libre = false, bool raide = false)
     {
         int n = os.Length - 1, b0 = _bones.Count; const int Fin = 5;
         var j = os.Select(o => Rel(o).Origin).ToArray();
@@ -374,7 +374,9 @@ public partial class LivingSkin
             }
             return u;
         }
-        var g = new Group { Base = (x, w, m) => Along(Ou(x) - 0.5f, n, b0, w, m) };
+        // Carapace : la peau ne se fond qu'au ras des articulations.
+        static float Net(float u) { float k = Mathf.Floor(u); return k + Mathf.Clamp((u - k - 0.5f) / 0.30f + 0.5f, 0f, 1f); }
+        var g = new Group { Base = raide ? (x, w, m) => Along(Net(Ou(x) - 0.5f), n, b0, w, m) : (x, w, m) => Along(Ou(x) - 0.5f, n, b0, w, m) };
         _groups[chair] = g; foreach (var o in os) _groups[o] = g;
         _files.Add((chair, g, b0, n));
         if (libre) return;   // planté sur une pièce posée : rien à fondre

@@ -12,16 +12,16 @@ import struct
 import sys
 
 TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere", "queue", "dos", "cornes", "plaque", "yeux2", "yeux3"]     # yeux2, yeux3 : yeux de plus
-ANIMALS = ["blinde", "veilleur", "orque", "tortue", "poulpe", "requin", "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "raie", "hippocampe", "ornements", "coureur", "roussette", "toucan", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "casoar", "pelican", "flamant", "ara", "albatros", "murene"]
-DEFINITIFS = {"blinde", "veilleur", "coureur", "orque", "tortue", "poulpe", "requin", "crocodile", "poney", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "raie", "hippocampe", "roussette", "toucan", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "casoar", "pelican", "flamant", "ara", "albatros", "murene"}     # modèles d'après les artworks 09 à 11 et 18 : fourrure en relief, budgets plus larges
+ANIMALS = ["blinde", "veilleur", "orque", "tortue", "poulpe", "requin", "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "raie", "hippocampe", "ornements", "coureur", "roussette", "toucan", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "casoar", "pelican", "flamant", "ara", "albatros", "murene", "homard"]
+DEFINITIFS = {"blinde", "veilleur", "coureur", "orque", "tortue", "poulpe", "requin", "crocodile", "poney", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "bison", "aigle", "gorille", "raie", "hippocampe", "roussette", "toucan", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "casoar", "pelican", "flamant", "ara", "albatros", "murene", "homard"}     # modèles d'après les artworks 09 à 11 et 18 : fourrure en relief, budgets plus larges
 BUDGET = {"corps": 500, "tete": 800, "cou": 700, "avant": 700, "arriere": 700, "queue": 600, "bouche": 450, "dos": 650}
 BUDGET_DEFINITIF = {"corps": 3000, "cou": 2800, "tete": 3400, "bouche": 800, "yeux": 400, "oreilles": 400, "avant": 1800, "arriere": 2000,
                     "queue": 2000, "dos": 1500, "cornes": 1000, "plaque": 200}
 BUDGET_ANIMAL = 17000     # animal entier, membres et détails comptés deux fois
-BUDGET_PIECE = {"aigle_dos": 5400, "corbeau_dos": 5600, "vautour_dos": 5800, "effraie_dos": 6200, "faucon_dos": 7300, "serpentaire_dos": 5900, "albatros_dos": 6400, "ara_dos": 5800, "flamant_dos": 5900, "pelican_dos": 5900, "roussette_dos": 2800, "toucan_dos": 5000, "poulpe_avant": 2900, "poulpe_arriere": 2900, "murene_corps": 5000, "murene_queue": 4900, "murene_bouche": 1700, "murene_tete": 4000, "blinde_dos": 2600, "veilleur_cornes": 1300, "veilleur_plaque": 900}     # deux ailes emplumées ; un oiseau n'a pas de membres avant, son total reste sous le budget
+BUDGET_PIECE = {"aigle_dos": 5400, "corbeau_dos": 5600, "vautour_dos": 5800, "effraie_dos": 6200, "faucon_dos": 7300, "serpentaire_dos": 5900, "albatros_dos": 6400, "ara_dos": 5800, "flamant_dos": 5900, "pelican_dos": 5900, "roussette_dos": 2800, "toucan_dos": 5000, "poulpe_avant": 2900, "poulpe_arriere": 2900, "murene_corps": 5000, "murene_queue": 4900, "murene_bouche": 1700, "murene_tete": 4000, "blinde_dos": 2600, "veilleur_cornes": 1300, "veilleur_plaque": 900, "homard_avant": 3000}     # deux ailes emplumées ; un oiseau n'a pas de membres avant, son total reste sous le budget
 PAIRES = ("yeux", "yeux2", "yeux3", "oreilles", "cornes", "plaque", "avant", "arriere")
 FACULTATIVES = {"dos"}    # pièce qu'un modèle définitif peut ne pas avoir (le relief du dos fait partie du corps)
-ABSENTES = {a: {"avant", "oreilles"} for a in ("aigle", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "casoar", "pelican", "flamant", "ara", "albatros", "toucan")} | {"roussette": {"avant", "queue"}, "poulpe": {"cou", "oreilles", "queue"}, "blinde": {"oreilles"}, "veilleur": {"oreilles"}}     # l'animal n'a pas cette pièce
+ABSENTES = {a: {"avant", "oreilles"} for a in ("aigle", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "casoar", "pelican", "flamant", "ara", "albatros", "toucan")} | {"roussette": {"avant", "queue"}, "poulpe": {"cou", "oreilles", "queue"}, "blinde": {"oreilles"}, "veilleur": {"oreilles"}, "homard": {"cou", "oreilles"}}     # l'animal n'a pas cette pièce
 EMPTY_PIECES = {"chimpanze_queue", "gorille_queue"}
 # Marins : nageoires sans pied, articulées dans l'axe du membre et non dans le plan YZ ; pièces que l'animal n'a pas
 MARINS = {"requin": {"oreilles"}, "raie": {"cou", "oreilles", "arriere"}, "hippocampe": {"oreilles", "arriere"},
@@ -29,6 +29,8 @@ MARINS = {"requin": {"oreilles"}, "raie": {"cou", "oreilles", "arriere"}, "hippo
 NAGEOIRE = ["Upper", "Lower"]
 # Bras souples : un maillage fixe par bras (Bras1, Bras2), et à côté sa chaîne de nœuds vides (Os1_0, Os1_1 ...), où le jeu passe les os
 TENTACULES = {"poulpe"}
+GRAPPES = {"homard"}     # pattes arrière en grappe, même format que les bras souples
+PORTES = {"homard"}      # membres avant portés, coude hors du plan YZ ; seconde main « FootD » si la droite diffère
 BRAS = ["Bras1", "Os1_0", "Os1_1", "Os1_2", "Os1_3"]
 # Queues souples : un seul maillage (Seg1) et une file de nœuds vides emboîtés (Seg2 à SegN), le dernier à la pointe
 QUEUES_SOUPLES = {"murene"}
@@ -55,11 +57,17 @@ def read_glb(path):
     return json.loads(data[20:20 + ln].decode("utf-8"))
 
 
+def de_qui(path):
+    """Animal d'un fichier : son nom peut contenir un « _ » (requin_marteau)."""
+    nom = os.path.basename(path)
+    return max((a for a in ANIMALS if nom.startswith(a + "_")), key=len, default=nom.split("_")[0])
+
+
 def check(path, typ, report, budgets=BUDGET):
     errs = []
     g = read_glb(path)
-    souple = typ in ("avant", "arriere") and os.path.basename(path).split("_")[0] in TENTACULES
-    file_ = typ == "queue" and os.path.basename(path).split("_")[0] in QUEUES_SOUPLES
+    souple = typ in ("avant", "arriere") and de_qui(path) in TENTACULES or typ == "arriere" and de_qui(path) in GRAPPES
+    file_ = typ == "queue" and de_qui(path) in QUEUES_SOUPLES
     nodes = g.get("nodes", [])
     names = [n.get("name", "") for n in nodes]
     parent = {}
@@ -81,7 +89,7 @@ def check(path, typ, report, budgets=BUDGET):
             errs.append("nœud vide inattendu « %s »" % nm)
         if nm == "FootTip" and ("rotation" in n or "scale" in n):
             errs.append("rotation/échelle sur FootTip")
-    nageoire = typ in ("avant", "arriere") and os.path.basename(path).split("_")[0] in MARINS
+    nageoire = typ in ("avant", "arriere") and de_qui(path) in MARINS
     if nageoire and ("Foot" in names or "FootTip" in names):
         errs.append("une nageoire n'a pas de pied")
     for req in BRAS if souple else NAGEOIRE if nageoire else REQUIRED.get(typ, []):
@@ -114,7 +122,7 @@ def check(path, typ, report, budgets=BUDGET):
                 errs.append("« %s » n'est pas enfant de « %s »" % (b, a))
         if typ != "queue" and not nageoire:
             xs = [nodes[names.index(k)].get("translation", [0, 0, 0])[0] for k in ch[1:]]
-            if any(abs(x) > 1e-5 for x in xs):
+            if any(abs(x) > 1e-5 for x in xs) and not (typ == "avant" and de_qui(path) in PORTES):
                 errs.append("articulations hors du plan YZ")
     if typ == "bouche" and "Jaw" in names and "translation" in nodes[names.index("Jaw")]:
         errs.append("Jaw n'est pas à l'origine")

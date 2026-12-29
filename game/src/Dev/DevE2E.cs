@@ -115,7 +115,7 @@ public partial class DevE2E : Node
         {
             foreach (var animal in PartRegistry.Animals)
             {
-                var pur = CreatureBlueprint.Pure(animal); bool quatre = pur.IsGrounded(Slots.Arriere) && pur.Def(Slots.Avant) is { Category: "jambe" or "bras" };
+                var pur = CreatureBlueprint.Pure(animal); bool quatre = pur.IsGrounded(Slots.Arriere) && pur.Def(Slots.Arriere) is not { Tentacule: true } && pur.Def(Slots.Avant) is { Category: "jambe" or "bras" };
                 pur.Parts.Remove(Slots.Milieu); pur.Parts.Remove(Slots.PiedMilieu);   // le blindé naît avec les siennes
                 var bp = CreatureBlueprint.Pure(animal); bp.Parts[Slots.Milieu] = new PartEntry { Id = "loup_arriere" }; bp.Parts[Slots.PiedMilieu] = new PartEntry { Id = "loup_pied_arriere" };
                 var la = Presentes(bp); bool pese = CreatureStats.Compute(bp).Weight > CreatureStats.Compute(pur).Weight;

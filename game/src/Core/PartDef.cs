@@ -36,7 +36,10 @@ public partial class PartDef : Resource
     public bool Nageoire => Category == "nageoire";
 
     /// <summary>Faisceau de bras souples : il se pose au sol, rampe et saisit, sans genou ni extrémité à greffer.</summary>
-    public bool Tentacule => Category == "tentacule";
+    public bool Tentacule => Category is "tentacule" or "pattes";
+
+    /// <summary>Grappe de pattes raides (homard) : assemblée comme un faisceau de bras, elle marche au lieu de ramper.</summary>
+    public bool Raide => Category == "pattes";
 
     /// <summary>Petit bras qui ne porte rien (« bras » sans portance) : replié contre le corps, jamais posé au sol sur l'animal pur.</summary>
     public bool Atrophie => Category == "bras" && (!Stats.TryGetValue(StatKeys.Portance, out float p) || p <= 0);

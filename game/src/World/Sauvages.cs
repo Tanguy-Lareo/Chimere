@@ -29,7 +29,7 @@ public partial class Sauvage
     /// <summary>Prise dans la lumière du visiteur : elle ne s'appartient plus.</summary>
     public bool Pris;
     public bool Libre => Vivante && !Allie;
-    public float Course => Marine ? C.SwimSpeed * 1.35f : C.RunSpeed; public float Marche => Marine ? C.SwimSpeed * 0.5f : C.WalkSpeed;
+    public float Course => Marine ? C.SwimSpeed * 1.35f : C.RunSpeed; public float Marche => Marine && !DeFond ? C.SwimSpeed * 0.5f : C.WalkSpeed;
 }
 
 /// <summary>
@@ -261,8 +261,8 @@ public partial class Sauvages : Node3D
         var s = new Sauvage { E = e, Nid = n, C = c, Corps = k, Vie = e.Vie, Faim = R(0.1f, 0.75f), Cap = R(0, Mathf.Tau), Rayon = Mathf.Clamp(c.BodyLength * 0.32f, 0.3f, 1.2f), Viande = Mathf.Clamp(Mathf.RoundToInt(e.Poids / 55f), 2, 6), T = R(0.5f, 3f) };
         var centre = Place(n); s.Pos = ou ?? centre;
         if (ou == null) for (int i = 0; i < 20; i++) { float a = R(0, Mathf.Tau), l = R(2.5f, 11f); var q = centre + new Vector3(Mathf.Cos(a) * l, 0, Mathf.Sin(a) * l); if (Passe(s, q)) { s.Pos = q; break; } }
-        s.Pos.Y = _g.HeightAt(s.Pos.X, s.Pos.Z, ou is { Y: > 1f } o ? o.Y + 0.5f : 1e4f); s.But = s.Pos; c.Walker.Flying = c.Walker.Airborne = false; c.Walker.Flap = 0; c.Walker.Swimming = s.Marine;
-        if (s.Marine) s.Pos.Y = Mathf.Lerp(s.Pos.Y, _g.Eau(s.Pos.X, s.Pos.Z), 0.4f);
+        s.Pos.Y = _g.HeightAt(s.Pos.X, s.Pos.Z, ou is { Y: > 1f } o ? o.Y + 0.5f : 1e4f); s.But = s.Pos; c.Walker.Flying = c.Walker.Airborne = false; c.Walker.Flap = 0; c.Walker.Swimming = s.Marine && !s.DeFond;
+        if (s.Marine && !s.DeFond) s.Pos.Y = Mathf.Lerp(s.Pos.Y, _g.Eau(s.Pos.X, s.Pos.Z), 0.4f);
         c.Transform = new Transform3D(new Basis(Vector3.Up, s.Cap), s.Pos); c.Visible = true; c.ProcessMode = ProcessModeEnum.Inherit; c.Walker.Animated = true; k.CollisionLayer = 4;
         if (c.GetParent() == null) AddChild(c);
         c.Transform = new Transform3D(new Basis(Vector3.Up, s.Cap), s.Pos);

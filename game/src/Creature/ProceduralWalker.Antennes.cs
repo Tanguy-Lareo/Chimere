@@ -39,6 +39,7 @@ public partial class ProceduralWalker
     {
         foreach (var b in _guets) { foreach (var o in b.T.Os) o.Basis = Basis.Identity; System.Array.Clear(b.D); }
         foreach (var v in _c.Volets) v.Node.Basis = v.Repos;
+        for (int i = 0; i < _doigts.Length; i++) { _doigts[i] = default; _clos[i] = true; }
     }
 
     void UpdateAntennes(Transform3D xf, float dt)
@@ -52,7 +53,7 @@ public partial class ProceduralWalker
         float tremble = 0.035f * _ouvre.X * Mathf.Sin(_time * 34f), souffle = 0.02f * (1f + Mathf.Sin(_breath));
         for (int i = 0; i < _c.Volets.Count; i++)
         {
-            var v = _c.Volets[i]; float o = v.Porte ? _porte.X : _ouvre.X + souffle * (1 - _ouvre.X) + tremble * (i % 2 == 0 ? 1 : -1);
+            var v = _c.Volets[i]; if (v.Pince) continue; float o = v.Porte ? _porte.X : _ouvre.X + souffle * (1 - _ouvre.X) + tremble * (i % 2 == 0 ? 1 : -1);
             v.Node.Basis = new Basis(v.Axe, v.Angle * Mathf.Clamp(o, 0f, 1.08f)) * v.Repos;
         }
         if (_guets.Count == 0) return;

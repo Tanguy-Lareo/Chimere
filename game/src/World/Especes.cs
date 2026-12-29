@@ -66,7 +66,7 @@ public static class Especes
         ["faucon"] = new[] { Zone.Neige, Zone.Savane, Zone.Foudre, Zone.Montagne }, ["serpentaire"] = new[] { Zone.Savane, Zone.Prairie, Zone.Desert }, ["casoar"] = new[] { Zone.Jungle, Zone.Bosquet, Zone.Marais }, ["pelican"] = new[] { Zone.Lagon, Zone.Marais }, ["flamant"] = new[] { Zone.Lagon, Zone.Marais, Zone.Soufre }, ["ara"] = new[] { Zone.Jungle, Zone.Bosquet, Zone.Champignons }, ["albatros"] = new[] { Zone.Lagon, Zone.Neige, Zone.Foudre },
         ["effraie"] = new[] { Zone.Bosquet, Zone.Prairie, Zone.Cristal },
         ["roussette"] = new[] { Zone.Jungle, Zone.Champignons, Zone.Foudre, Zone.Montagne },
-        ["raie"] = new[] { Zone.Mer }, ["hippocampe"] = new[] { Zone.Mer }, ["orque"] = new[] { Zone.Mer }, ["tortue"] = new[] { Zone.Mer }, ["poulpe"] = new[] { Zone.Mer }, ["murene"] = new[] { Zone.Mer },
+        ["raie"] = new[] { Zone.Mer }, ["hippocampe"] = new[] { Zone.Mer }, ["orque"] = new[] { Zone.Mer }, ["tortue"] = new[] { Zone.Mer }, ["poulpe"] = new[] { Zone.Mer }, ["murene"] = new[] { Zone.Mer }, ["homard"] = new[] { Zone.Mer },
         ["toucan"] = new[] { Zone.Jungle, Zone.Lagon },
     };
     static readonly string[] Cornes = { "corne_belier", "corne_bois", "corne_bouc", "corne_rhino", "corne_spirale", "corne_taureau" };

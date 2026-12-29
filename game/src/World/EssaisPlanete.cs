@@ -200,9 +200,9 @@ public class EssaisPlanete
     /// <summary>Plonger, tenir une profondeur, manquer d'air, remonter ; et pour une bête marine, bondir et échouer.</summary>
     async Task Nage()
     {
-        var g = _m.Globe; var p = g.P; var j = _m.Joueur; var s = _m.Survie; var large = p.EauLibre(p.Depart, 7f); bool eau = j.Aquatique, ouies = j.Bete?.Branchies == true;
+        var g = _m.Globe; var p = g.P; var j = _m.Joueur; var s = _m.Survie; var large = p.EauLibre(p.Depart, 7f); bool eau = j.Aquatique, ouies = j.Bete?.Branchies == true, marcheur = eau && j.Rampe && j.Bete.Stats.Has("fond");
         Controle("eau libre", p.Altitude(large) < -7f, $"{-p.Altitude(large):0.0} m de fond, à {large.DistanceTo(p.Depart) * p.Rayon:0} m du départ");
-        g.Rejoint(large); j.Place(Vector3.Zero, 0); await Images(90);
+        g.Rejoint(large); j.Place(Vector3.Zero, 0); j.ToucheSaut = marcheur; await Images(90); j.ToucheSaut = false;   // une bête de fond coule dès qu'on cesse de la retenir
         Controle("flotte", j.Nage && !j.Plonge && Mathf.Abs(j.GlobalPosition.Y + j.Flottaison) < 0.25f, $"{j.GlobalPosition.Y:0.00} m, corps à {j.HauteurCorps:0.00} m, posée {j.IsOnFloor()} {(j.GetSlideCollisionCount() > 0 ? j.GetSlideCollision(0).GetCollider() : null)}");
         if (j.Bete?.Stats.Diet.Contains("vase") == true)
         {
@@ -225,7 +225,13 @@ public class EssaisPlanete
         Controle("plongée", j.Plonge && bas > 2.5f, $"{bas:0.0} m sous la surface, fond à {j.ProfondeurEau:0.0} m, souffle {s.Souffle:0}/{s.SouffleMax:0} s");
         await Images(60);   // l'élan de la plongée s'éteint
         float y0 = j.GlobalPosition.Y; j.Voulu = Vector3.Forward; j.Pente = 0; await Images(120);
-        Controle("entre deux eaux", j.Plonge && Mathf.Abs(j.GlobalPosition.Y - y0) < (eau ? 0.7f : 1.8f) && j.VitesseSol > 0.8f, $"{j.GlobalPosition.Y - y0:0.0} m d'écart, {j.VitesseSol:0.0} m/s");
+        if (marcheur)
+        {
+            int n = 0; while (!j.AuFond && n < 1800) { await Images(5); n += 5; } await Images(120); float sol = g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z);
+            Controle("marche au fond", j.AuFond && !j.Bete.Walker.Swimming && Mathf.Abs(j.PositionAffichee.Y - sol) < 0.35f && j.VitesseSol > 0.8f, $"à {j.Fond:0.0} m sous la surface après {n / 60f:0} s, {j.VitesseSol:0.0} m/s, {j.PositionAffichee.Y - sol:0.00} m du fond");
+            j.ToucheSaut = true; await Images(60); j.ToucheSaut = false; Controle("quitte le fond", j.Plonge && !j.AuFond && j.Bete.Walker.Swimming, $"{j.GlobalPosition.Y - sol:0.0} m au-dessus");
+        }
+        else Controle("entre deux eaux", j.Plonge && Mathf.Abs(j.GlobalPosition.Y - y0) < (eau ? 0.7f : 1.8f) && j.VitesseSol > 0.8f, $"{j.GlobalPosition.Y - y0:0.0} m d'écart, {j.VitesseSol:0.0} m/s");
         s.Insensible = false; s.Souffle = 0.5f; s.Vie = s.VieMax; await Images(120);
         Controle("souffle", ouies ? s.Vie >= s.VieMax * 0.99f && s.Souffle > 0.5f : s.Vie < s.VieMax * 0.95f, $"vie {100 * s.Vie / s.VieMax:0} %, souffle {s.Souffle:0.0} s"); s.Vie = s.VieMax; s.Insensible = true;
         if (eau)
@@ -243,7 +249,7 @@ public class EssaisPlanete
         }
         j.Voulu = Vector3.Zero; g.Rejoint(p.Depart); j.Place(Vector3.Zero, 0); await Images(60);
         j.Voulu = Vector3.Forward; s.Souffle = s.SouffleMax; await Images(120); j.Voulu = Vector3.Zero;
-        Controle(eau ? "échouée" : "à pied", j.Echouee == eau && (eau ? j.VitesseSol < 1f && s.Souffle < s.SouffleMax : j.VitesseSol > 1f), $"{j.VitesseSol:0.0} m/s, souffle {s.Souffle:0}/{s.SouffleMax:0}");
+        Controle(eau ? "échouée" : "à pied", j.Echouee == eau && (eau ? (j.Rampe ? j.VitesseSol > 0.4f : j.VitesseSol < 1f) && s.Souffle < s.SouffleMax : j.VitesseSol > 1f), $"{j.VitesseSol:0.0} m/s, souffle {s.Souffle:0}/{s.SouffleMax:0}");
     }
 
     /// <summary>« --vie » : la vie sauvage. Régimes, naissance, fuite, chasse, défense, combat, charogne, alliance, coût.</summary>

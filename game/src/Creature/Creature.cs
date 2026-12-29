@@ -49,6 +49,10 @@ public class LegRig
     /// <summary>Bras souples de ce membre (tentacules). Genou et pied ne sont alors que des repères : ils portent le corps, les bras font le reste.</summary>
     public readonly List<Tentacule> Bras = new();
     public bool Souple => Bras.Count > 0;
+    /// <summary>Les « bras » sont des pattes raides : voir ProceduralWalker.Grappe.</summary>
+    public bool Raide;
+    /// <summary>Son pied est une pince couchée au sol : trop longue pour se dérouler comme une patte.</summary>
+    public bool Pince;
     /// <summary>Jusqu'où ce membre peut saisir (m).</summary>
     public float Allonge => Souple ? Bras.Max(b => b.Longueur) : Length;
 }
@@ -73,6 +77,8 @@ public class Volet
     public Node3D Node; public Basis Repos; public Vector3 Axe; public float Angle;
     /// <summary>Porte de la gueule : elle s'écarte aussi dès que la mâchoire s'ouvre.</summary>
     public bool Porte;
+    /// <summary>Doigt mobile d'une pince : il claque. Paire et côté de la patte qui le porte.</summary>
+    public bool Pince, Left; public int Rang;
 }
 
 /// <summary>Un emplacement d'ancre de la créature assemblée (pour le builder).</summary>
@@ -167,7 +173,7 @@ public partial class Creature : Node3D
             float v = 2.2f + Stats[StatKeys.Vitesse] * 0.75f;
             v *= Mathf.Clamp(0.7f + 0.3f * LegLength / 1.0f, 0.7f, 1.25f);
             // Des bras rampent : ils tirent, ils ne courent pas.
-            if (Legs.Count > 0) v *= 1f - 0.4f * Legs.Count(l => l.Souple) / Legs.Count;
+            if (Legs.Count > 0) v *= 1f - 0.4f * Legs.Count(l => l.Souple && !l.Raide) / Legs.Count;
             return v * Stats.LoadFactor * (Affalee ? 0.5f : 1f);
         }
     }

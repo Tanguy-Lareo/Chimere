@@ -28,7 +28,7 @@ public static class Intimidation
     static readonly (Parade p, string slot, float poids)[] Effrayantes =
     {
         (Parade.Collerette, Slots.Oreilles, 0.35f), (Parade.Ailes, Slots.Dos, 0.25f), (Parade.Crocs, Slots.Bouche, 0.20f), (Parade.Cornes, Slots.Oreilles, 0.20f),
-        (Parade.Tuiles, Slots.Dos, 0.16f), (Parade.Tentacules, Slots.Avant, 0.16f), (Parade.Crins, Slots.Cou, 0.12f), (Parade.Sabots, Slots.Avant, 0.06f),
+        (Parade.Tuiles, Slots.Dos, 0.16f), (Parade.Tentacules, Slots.Avant, 0.16f), (Parade.Crins, Slots.Cou, 0.12f), (Parade.Sabots, Slots.Avant, 0.06f), (Parade.Pinces, Slots.PiedAvant, 0.18f),
     };
 
     /// <param name="vie">Part de vie restante, de 0 à 1 : une bête blessée impressionne moins.</param>

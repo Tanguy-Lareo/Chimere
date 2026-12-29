@@ -378,6 +378,26 @@ def _soft(v):
     return 0.75 + 0.25 * max(0.0, min(1.0, (v - 0.3) / 0.7))
 
 
+def _dehors(bm):
+    """Blender se trompe parfois de côté sur un volume mince et pointu (rostre) : tout îlot de volume négatif est retourné.
+
+    À demander pièce par pièce (« geo.dehors = True »), pour ne rien changer aux animaux déjà exportés."""
+    reste = set(bm.faces)
+    while reste:
+        ilot, pile = [], [reste.pop()]
+        while pile:
+            f = pile.pop()
+            ilot.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g in reste:
+                        reste.discard(g)
+                        pile.append(g)
+        c = ilot[0].verts[0].co.copy()
+        if sum((l[0].vert.co - c).dot((l[1].vert.co - c).cross(l[2].vert.co - c)) for l in (f.loops for f in ilot)) < 0:
+            bmesh.ops.reverse_faces(bm, faces=ilot)
+
+
 def _make_mesh(name, geo, origin, mats):
     bm = bmesh.new()
     lay = bm.loops.layers.float_color.new("Col")
@@ -418,6 +438,8 @@ def _make_mesh(name, geo, origin, mats):
     if lone:
         bmesh.ops.delete(bm, geom=lone, context='VERTS')
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if getattr(geo, "dehors", False):
+        _dehors(bm)
     bmesh.ops.triangulate(bm, faces=bm.faces)
     # nuance propre à chaque facette de peau (images 07/08) : très légère, déterministe
     for f in bm.faces:

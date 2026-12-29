@@ -7,7 +7,7 @@ namespace Chimere.Creatures;
 
 /// <summary>Ce qu'une bête montre quand elle menace. Plusieurs à la fois : tout vient de ses pièces.</summary>
 [Flags]
-public enum Parade { Aucune = 0, Collerette = 1, Tuiles = 2, Ailes = 4, Crins = 8, Crocs = 16, Sabots = 32, Tentacules = 64, Cornes = 128 }
+public enum Parade { Aucune = 0, Collerette = 1, Tuiles = 2, Ailes = 4, Crins = 8, Crocs = 16, Sabots = 32, Tentacules = 64, Cornes = 128, Pinces = 256 }
 
 /// <summary>
 /// La menace : un même élan (« garde ») que chaque pièce traduit à sa façon. Collerette et volets s'ouvrent, tuiles et crins se dressent, les
@@ -34,7 +34,8 @@ public partial class ProceduralWalker
         get
         {
             var p = Parade.Aucune;
-            if (_c.Volets.Any(v => !v.Porte)) p |= Parade.Collerette;
+            if (_c.Volets.Any(v => !v.Porte && !v.Pince)) p |= Parade.Collerette;
+            if (_c.Volets.Any(v => v.Pince)) p |= Parade.Pinces;
             if (_c.Blueprint.Def(Slots.Dos)?.Category == "carapace") p |= Parade.Tuiles;
             else if (_c.Living.Relief > 0.045f) p |= Parade.Crins;
             if (_c.Wings.Count > 0) p |= Parade.Ailes;
@@ -83,7 +84,7 @@ public partial class ProceduralWalker
             // Front bas, cornes en avant, de petits coups de tête.
             float coup = Mathf.Max(0f, Mathf.Sin(_time * 5.5f)); n = 0.50f - 0.14f * coup; h = 0.55f - 0.20f * coup; b = 0.35f; y = 0.13f * Mathf.Sin(_time * 2.1f);
         }
-        else if (_c.Volets.Any(v => !v.Porte)) { n = -0.06f; h = -0.06f; b = 0.08f; y = 0.05f * Mathf.Sin(_time * 17f) + 0.08f * Mathf.Sin(_time * 1.5f); }   // la couronne se montre de face : tête haute
+        else if (_c.Volets.Any(v => !v.Porte && !v.Pince)) { n = -0.06f; h = -0.06f; b = 0.08f; y = 0.05f * Mathf.Sin(_time * 17f) + 0.08f * Mathf.Sin(_time * 1.5f); }   // la couronne se montre de face : tête haute
         else if (_c.Wings.Count > 0 || Echassier > 0f)
         {
             // Dressée, elle avance le bec et siffle.

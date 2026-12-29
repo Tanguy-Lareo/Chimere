@@ -66,7 +66,7 @@ public static class PartValidator
                 if (lower.Position.Length() < 0.02f || foot.Position.Length() < 0.02f) errs.Add("segment de membre de longueur nulle");
                 foreach (var n in new[] { upper, lower, foot })
                     if (!n.Basis.IsEqualApprox(Basis.Identity)) errs.Add($"« {n.Name} » a une rotation ou une échelle");
-                if (lower.Position.Y > 0 || foot.Position.Y > 0) errs.Add("le membre ne pend pas vers le bas");
+                if (!def.Atrophie && def.Category != "main" && (lower.Position.Y > 0 || foot.Position.Y > 0)) errs.Add("le membre ne pend pas vers le bas");
             }
         }
 
