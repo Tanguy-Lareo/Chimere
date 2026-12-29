@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Chimere.World;
@@ -25,6 +26,8 @@ public class Animal
     public float Prof = 0.17f;
     /// <summary>Prise dans la gueule du joueur : elle suit la mâchoire.</summary>
     public bool Tenue;
+    /// <summary>Dans une galerie, et non au dehors.</summary>
+    public bool Dessous;
 }
 
 /// <summary>Proies et poissons : errance, fuite à l'approche, essoufflement. Elles se laissent tuer d'un coup ; aucune ne riposte.</summary>
@@ -34,7 +37,7 @@ public partial class Faune : Node3D
     Monde _m;
     Terrain _ile;
     bool _nomade;   // planète : la faune se renouvelle autour du joueur
-    readonly Dictionary<Zone, Mesh> _pelages = new();
+    readonly Dictionary<Zone, Mesh> _pelages = new(); Mesh _blafard;
     readonly Random _rng = new(5);
 
     float R(float a, float b) => a + (float)_rng.NextDouble() * (b - a);
@@ -52,6 +55,7 @@ public partial class Faune : Node3D
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.42f, 0.56f, 0.55f, 0.42f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha, NoDepthTest = true, RenderPriority = 6,
         };
+        _blafard = Rongeur(new Color(0.52f, 0.47f, 0.45f)).Maillage(solide);
         // Des proies dans chaque biome de terre ferme, au pelage du pays ; des poissons au marais et au lagon.
         foreach (var b in Biomes.Tous)
         {
@@ -77,6 +81,7 @@ public partial class Faune : Node3D
 
     bool Habitable(Animal a, float x, float z)
     {
+        if (a.Dessous) return _ile.Boyau(new Vector3(x, a.Pos.Y + 0.4f, z), out var b) && b.Paroi > 0.4f && _ile.HeightAt(x, z, a.Pos.Y + 0.4f) > _ile.Eau(x, z) + 0.1f;
         float h = _ile.Emerge(x, z);
         if (a.Aliment == "poisson") return h < -0.75f && (_nomade ? h < -a.Prof - 0.3f || h > -7f : _ile.Mer(x, z) < 0.12f);
         return h > 0.35f && !_ile.Mortel(x, z) && _ile.Mer(x, z) < 0.05f && _ile.NormalAt(x, z).Y > 0.8f;
@@ -102,7 +107,13 @@ public partial class Faune : Node3D
     /// <summary>Planète : la bête s'installe quelque part autour du joueur, au pelage du pays ; sinon elle attend.</summary>
     void Installe(Animal a, Vector3 j)
     {
-        a.Souffle = 1; a.Peur = 0; a.Vitesse = 0; a.Carcasse = 0; a.Fige = 0; a.Tenue = false; a.Cap = R(0, Mathf.Tau);
+        a.Souffle = 1; a.Peur = 0; a.Vitesse = 0; a.Carcasse = 0; a.Fige = 0; a.Tenue = false; a.Cap = R(0, Mathf.Tau); a.Dessous = false;
+        // Sous la montagne, ses proies y descendent aussi, pâles ; les autres attendent dehors.
+        if (_ile is Globe g && g.Dedans(j + Vector3.Up * 0.5f) > 0.6f)
+        {
+            if (a.Aliment == "proie" && Betes.Count(o => o.Dessous && o.Absent <= 0) < 7 && g.CoinDeGalerie(j, 14f, 75f, _rng, false) is { } p) { a.Dessous = true; a.Pos = p; a.Absent = 0; a.Noeud.Visible = true; ((MeshInstance3D)a.Noeud).Mesh = _blafard; return; }
+            a.Absent = R(3f, 6f); a.Noeud.Visible = false; return;
+        }
         for (int i = 0; i < 24; i++)
         {
             float c = R(0, Mathf.Tau), d = R(32, 105), x = j.X + Mathf.Cos(c) * d, z = j.Z + Mathf.Sin(c) * d;
@@ -161,7 +172,7 @@ public partial class Faune : Node3D
         a.Carcasse -= dt;
         if (a.Carcasse <= 0) { Mange(a); return; }
         bool poisson = a.Aliment == "poisson";
-        float sol = poisson ? _ile.Eau(a.Pos.X, a.Pos.Z) - 0.05f * a.Ech : _ile.HeightAt(a.Pos.X, a.Pos.Z) + 0.075f * a.Ech, age = 75f - a.Carcasse;
+        float sol = poisson ? _ile.Eau(a.Pos.X, a.Pos.Z) - 0.05f * a.Ech : _ile.HeightAt(a.Pos.X, a.Pos.Z, a.Pos.Y + 0.4f) + 0.075f * a.Ech, age = 75f - a.Carcasse;
         if (a.Choc != Vector3.Zero)
         {
             var p = a.Pos + a.Choc * dt; a.Choc.Y -= 11f * dt;
@@ -189,9 +200,10 @@ public partial class Faune : Node3D
             float dist = d.Length(); if (poisson && _m.Joueur.Plonge) dist = new Vector2(dist, a.Pos.Y - j.Y - _m.Joueur.HauteurCorps * 0.6f).Length();
             // La lueur traverse le décor : on ne l'allume que lorsque la bête a les pattes dans l'eau.
             if (a.Noeud.GetChildCount() > 0) ((Node3D)a.Noeud.GetChild(0)).Visible = dist < 32f && _m.Joueur.ProfondeurEau > 0.1f;
-            if (_nomade && dist > 150f) { Installe(a, j); continue; }
+            if (_nomade && (dist > 150f || a.Dessous && !_ile.Boyau(a.Pos + Vector3.Up * 0.4f, out _) || dist > 28f && a.Aliment == "proie" && ((Globe)_ile).Separe(a.Pos + Vector3.Up * 0.4f, j + Vector3.Up * 0.5f))) { Installe(a, j); continue; }
             if (dist > 130f) continue;
             // Une approche lente se remarque de plus près qu'une charge.
+            if (a.Dessous && dist < 40f && ((Globe)_ile).Separe(a.Pos + Vector3.Up * 0.4f, j + Vector3.Up * 0.5f)) dist = 40f;
             float alerte = (poisson ? 3.2f : 5f) + _m.Joueur.VitesseSol * (poisson ? 0.8f : 1.25f);
             if (dist < alerte) a.Peur = poisson ? 1.4f : 2.6f;
             a.Peur -= dt; a.Minuterie -= dt;
@@ -234,7 +246,7 @@ public partial class Faune : Node3D
             else
             {
                 float bond = a.Vitesse > 0.2f ? Mathf.Abs(Mathf.Sin(a.Phase * 1.5f)) : 0;
-                y = _ile.HeightAt(a.Pos.X, a.Pos.Z) + bond * (0.05f + a.Vitesse * 0.035f);
+                y = (a.Dessous ? _ile.HeightAt(a.Pos.X, a.Pos.Z, a.Pos.Y + 0.4f) : _ile.HeightAt(a.Pos.X, a.Pos.Z)) + bond * (0.05f + a.Vitesse * 0.035f);
                 tang = a.Vitesse > 0.2f ? -Mathf.Cos(a.Phase * 1.5f * 2f) * 0.18f : 0;
             }
             a.Pos.Y = y;

@@ -42,6 +42,8 @@ public partial class Sons : Node
         Bus(Air, Ambiance);
         AudioServer.AddBusEffect(AudioServer.GetBusIndex(Air), _sourdAir = new AudioEffectLowPassFilter { CutoffHz = 20000, Resonance = 0.4f });
         AudioServer.AddBusEffect(AudioServer.GetBusIndex(Betes), _sourdBetes = new AudioEffectLowPassFilter { CutoffHz = 20000, Resonance = 0.4f });
+        // Sous la montagne, tout résonne ; ailleurs, l'effet est débranché et ne coûte rien.
+        foreach (var b in new[] { Air, Betes }) { int i = AudioServer.GetBusIndex(b); AudioServer.AddBusEffect(i, _echos[b == Air ? 0 : 1] = new AudioEffectReverb { Dry = 1, Wet = 0, Hipass = 0.12f, PredelayMsec = 60, PredelayFeedback = 0.35f }); AudioServer.SetBusEffectEnabled(i, 1, false); }
         // Filet de sécurité : dix bêtes qui crient ensemble ne saturent pas.
         AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -0.8f, Release = 0.12f });
         var c = new ConfigFile(); c.Load(Fichier);
@@ -84,6 +86,14 @@ public partial class Sons : Node
     {
         if (Mathf.Abs(k - _immerge) < 0.005f && k is not (0f or 1f)) return;
         _immerge = k; _sourdAir.CutoffHz = 20000f * Mathf.Pow(320f / 20000f, k); _sourdBetes.CutoffHz = 20000f * Mathf.Pow(1300f / 20000f, k);
+    }
+
+    readonly AudioEffectReverb[] _echos = new AudioEffectReverb[2]; float _echo, _salle;
+    /// <summary>L'écho des galeries : k, sa force (0 : dehors) ; salle, de 0 (boyau) à 1 (grande salle).</summary>
+    public void Resonne(float k, float salle)
+    {
+        if (Mathf.Abs(k - _echo) < 0.02f && Mathf.Abs(salle - _salle) < 0.03f && (k > 0 || _echo == 0)) return; bool avant = _echo > 0; _echo = k; _salle = salle;
+        for (int i = 0; i < 2; i++) { var e = _echos[i]; e.Wet = k * Mathf.Lerp(0.16f, 0.42f, salle); e.RoomSize = Mathf.Lerp(0.35f, 0.95f, salle); e.Damping = Mathf.Lerp(0.65f, 0.38f, salle); e.PredelayMsec = Mathf.Lerp(18f, 110f, salle); if (avant != k > 0) AudioServer.SetBusEffectEnabled(AudioServer.GetBusIndex(i == 0 ? Air : Betes), 1, k > 0); }
     }
 
     // ---------- Sons en mémoire ----------
@@ -155,7 +165,7 @@ public partial class Sons : Node
     public int Actifs { get { int k = 0; foreach (var l in _l3) if (l.N.Playing) k++; return k; } }
 
     /// <summary>Tait les sons du monde (changement de scène).</summary>
-    public void Silence() { foreach (var l in _l3) { l.N.Stop(); l.Suit = null; } Immerge(0); }
+    public void Silence() { foreach (var l in _l3) { l.N.Stop(); l.Suit = null; } Immerge(0); Resonne(0, 0); }
 
     /// <summary>La planète a roulé : les sons posés suivent.</summary>
     public void Rebase(Transform3D t) { foreach (var l in _l3) if (l.N.Playing) { l.N.GlobalPosition = t * l.N.GlobalPosition; l.Ecart = t.Basis * l.Ecart; } }

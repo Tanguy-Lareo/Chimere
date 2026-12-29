@@ -99,8 +99,11 @@ public partial class Aventure : Node
 
     void Lieu(Lieu l)
     {
-        if (!_lieux.Add(l.Id)) return; L.F.Lieux.Add(l.Id); if (LieuNoye(l)) return; var d = L.Revele(l.Graine);
-        Gagne(20, d == null ? "" : Appris(new() { d }));
+        if (!_lieux.Add(l.Id)) return; L.F.Lieux.Add(l.Id);
+        // L'atelier en dit plus que les autres : trois pièces d'un coup.
+        if (l.Fond != null) { var vus = Enumerable.Range(0, 3).Select(i => L.Revele(l.Graine + i * 101)).Where(x => x != null).ToList(); Gagne(45, vus.Count == 0 ? "" : Appris(vus)); return; }
+        if (LieuNoye(l)) return;
+        var d = L.Revele(l.Graine); Gagne(20, d == null ? "" : Appris(new() { d }));
     }
 
     /// <summary>Les lieux noyés ne donnent pas tous la même chose : chacun donne ce qu'il est.</summary>

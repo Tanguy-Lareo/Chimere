@@ -130,7 +130,7 @@ public partial class Globe : Terrain
     Vector3 DirectionDepart(Vector3? de = null)
     {
         var d = de ?? Arrivee;
-        return P.Lieux.Count == 0 ? Planete.Base(d).Z : P.Lieux.Where(l => !l.Marin).OrderBy(l => Mathf.Abs(l.Dir.DistanceTo(d) * _r - 150f)).First().Dir;
+        return P.Lieux.Count == 0 ? Planete.Base(d).Z : P.Lieux.Where(l => !l.Cache).OrderBy(l => Mathf.Abs(l.Dir.DistanceTo(d) * _r - 150f)).First().Dir;
     }
 
     // ---------- Terrain, dans le repère de la scène ----------
@@ -317,7 +317,7 @@ public partial class Globe : Terrain
             Chrono.Marque("globe : parcelles, tri"); Parallel.ForEach(l, x => x.t.Value.calcul()); Chrono.Marque("globe : parcelles, calcul");
             foreach (var x in l) x.t.Value.pose(); Chrono.Marque("globe : parcelles, pose");
         }
-        for (int i = 0; i < _lieux.Length; i++) if (P.Lieux[i].Merveille == null && P.Lieux[i].Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(PorteeLieu / _r) && _lieux[i].N == null) { _lieux[i].M = Modele(P.Lieux[i]); PoseLieu(i); }
+        for (int i = 0; i < _lieux.Length; i++) if (P.Lieux[i].Merveille == null && P.Lieux[i].Fond == null && P.Lieux[i].Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(PorteeLieu / _r) && _lieux[i].N == null) { _lieux[i].M = Modele(P.Lieux[i]); PoseLieu(i); }
         SuitCreux(true); SuitMerveilles(true); SuitFormes(true); SuitLieux(); SuitContrees(true); SuitSources();
     }
 
@@ -343,7 +343,7 @@ public partial class Globe : Terrain
         var lu = speciale ? new Vector2[l * l] : null; if (speciale) for (int k = 0; k < l * l; k++) lu[k] = P.Lueur(p[k].Normalized(), w.AsSpan(k * Biomes.Nb, Biomes.Nb));
         Vector2 U(int k) => lu[k];
         // Près d'une montagne creuse, le sol s'ouvre devant ses entrées.
-        var perce = pas == 1 && q.Percee ? P.MassifPres(q.Dir, out _) : null;
+        var perce = pas == 1 && q.Percee ? P.Massifs.MinBy(m => m.Entrees.Min(e => e.Dir.DistanceSquaredTo(q.Dir))) : null;
         void Tri(int a, int b, int c, float nu)
         {
             Vector3 A = p[a], B = p[b], C = p[c]; var nr = (C - A).Cross(B - A).Normalized(); if (nr.Dot(A) < 0) { (b, c) = (c, b); (B, C) = (C, B); nr = -nr; }
@@ -466,6 +466,7 @@ public partial class Globe : Terrain
     public Vector3 Coeur(Lieu l)
     {
         if (l.Merveille != null) return CoeurMerveille(l.Merveille);
+        if (l.Fond != null) return VersScene(l.Dir * (_r + l.Altitude));
         var t = new Transform3D(Planete.Base(l.Dir) * new Basis(Vector3.Up, l.Graine % 628 * 0.01f), l.Dir * (_r + l.Altitude));
         return VersScene(t * (_lieux[l.Id].M?.Coeur ?? Vector3.Zero));
     }
@@ -475,7 +476,7 @@ public partial class Globe : Terrain
         SuitMerveilles(); var haut = _inv * Vector3.Up; float cos = Mathf.Cos(PorteeLieu / _r), cosLoin = Mathf.Cos(PorteeLieu * 1.2f / _r);
         for (int i = 0; i < _lieux.Length; i++)
         {
-            if (P.Lieux[i].Merveille != null) continue;
+            if (P.Lieux[i].Merveille != null || P.Lieux[i].Fond != null) continue;
             var q = _lieux[i]; float c = P.Lieux[i].Dir.Dot(haut);
             if (q.N != null)
             {
@@ -492,12 +493,12 @@ public partial class Globe : Terrain
 
     /// <summary>Lieu non découvert dont on touche le cœur, s'il y en a un.</summary>
     /// <summary>À terre, la hauteur compte peu : une volante posée au sommet d'un arbre-monde l'a bel et bien trouvé.</summary>
-    float Ecart(Lieu l, Vector3 scene) { var d = Coeur(l) - scene; if (!l.Marin) d.Y *= 0.35f; return d.Length(); }
+    float Ecart(Lieu l, Vector3 scene) { var d = Coeur(l) - scene; if (!l.Marin && l.Fond == null) d.Y *= 0.35f; return d.Length(); }
     public Lieu Touche(Vector3 scene, float rayon, HashSet<int> connus = null)
     {
         if (ToucheMerveille(scene, rayon, connus ?? Decouverts) is { } m) return m;
         foreach (var l in P.Lieux)
-            if (!(connus ?? Decouverts).Contains(l.Id) && _lieux[l.Id].M != null && l.Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(90f / _r) && Ecart(l, scene) < rayon + Mathf.Min(l.Emprise * 0.6f, 11f)) return l;
+            if (!(connus ?? Decouverts).Contains(l.Id) && (_lieux[l.Id].M != null || l.Fond != null) && l.Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(90f / _r) && Ecart(l, scene) < rayon + Mathf.Min(l.Emprise * 0.6f, 11f)) return l;
         return null;
     }
 }

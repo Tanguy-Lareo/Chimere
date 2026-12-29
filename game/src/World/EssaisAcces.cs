@@ -15,7 +15,7 @@ public static class EssaisAcces
     public static async Task Lance(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
     {
         string nom = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--lieu="))?[7..]; var g = m.Globe; var j = m.Joueur;
-        var lieux = g.P.Lieux.Where(l => !l.Marin && l.Merveille == null); lieux = nom != null ? lieux.Where(l => l.Nom.Contains(nom)) : lieux.GroupBy(l => l.Genre).Select(k => k.First());
+        var lieux = g.P.Lieux.Where(l => !l.Marin && l.Merveille == null && l.Fond == null); lieux = nom != null ? lieux.Where(l => l.Nom.Contains(nom)) : lieux.GroupBy(l => l.Genre).Select(k => k.First());
         foreach (var l in lieux.ToList())
         {
             int vus = 0, cotes = 0; var rates = new List<string>();

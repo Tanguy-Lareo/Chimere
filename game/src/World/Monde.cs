@@ -29,7 +29,7 @@ public partial class Monde : Node3D
     public Aventure Aventure;
     /// <summary>Lave, geysers, foudre : seulement sur une planète.</summary>
     public Dangers Dangers;
-    public Visiteurs Visiteurs;
+    public Visiteurs Visiteurs; public Profondeurs Profondeurs;
 
     string _dossierCaptures, _animal = "poney";
     bool _auto, _pret, _pause, _essai, _survie = true;
@@ -115,6 +115,7 @@ public partial class Monde : Node3D
         Chrono.Marque("bancs, survie");
         if (Globe != null) { Dangers = new Dangers { Name = "Dangers" }; AddChild(Dangers); Dangers.Prepare(this); }
         if (Sauvages != null) { Visiteurs = new Visiteurs { Name = "Visiteurs" }; AddChild(Visiteurs); Visiteurs.Prepare(this); }
+        if (Globe != null && Globe.P.Massifs.Count > 0) { Profondeurs = new Profondeurs { Name = "Profondeurs" }; AddChild(Profondeurs); Profondeurs.Prepare(this); }
         if (Globe != null) { Exploration = new Exploration { Name = "Exploration" }; AddChild(Exploration); Exploration.Prepare(this); }
         Hud.Monde(Globe?.P.Param.Nom);
         if (Joueur.Aisance >= 0.5f) Hud.AideVol(Joueur.Aisance >= 1f); else if (Joueur.Aquatique) Hud.AideNage();
@@ -200,7 +201,7 @@ public partial class Monde : Node3D
 
     void Attaque() { if (Survie != null) Survie.Attaque(); else Joueur.Frappe(null); }
 
-    void Menace() { if (Survie != null) Survie.Menace(); else Joueur.Bete?.Walker.Menace(); }
+    void Menace() { Joueur.Vacarme = 1f; if (Survie != null) Survie.Menace(); else Joueur.Bete?.Walker.Menace(); }
 
     void Pause(bool oui)
     {
@@ -318,7 +319,7 @@ public partial class Monde : Node3D
     /// <summary>Marche automatique sur la planète : d'un lieu à l'autre.</summary>
     void MarcheVersLieux()
     {
-        var l = Globe.P.Lieux.Where(l => !l.Marin && !Globe.Decouverts.Contains(l.Id)).OrderBy(l => Globe.Coeur(l).DistanceTo(Joueur.GlobalPosition)).FirstOrDefault();
+        var l = Globe.P.Lieux.Where(l => !l.Cache && !Globe.Decouverts.Contains(l.Id)).OrderBy(l => Globe.Coeur(l).DistanceTo(Joueur.GlobalPosition)).FirstOrDefault();
         if (l == null) return;
         var d = Globe.Coeur(l) - Joueur.GlobalPosition; d.Y = 0;
         Joueur.Voulu = d.Normalized(); Joueur.Sprint = true;

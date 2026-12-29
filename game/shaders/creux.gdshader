@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 #include "res://shaders/monde_commun.gdshaderinc"
+#include "res://shaders/creux_vie.gdshaderinc"
 
 uniform float force = 2.6;
 varying vec4 cuite;
@@ -22,7 +23,8 @@ void fragment() {
 	AO = clamp(UV.x, 0.0, 1.0);
 	AO_LIGHT_AFFECT = 0.0;
 	float souffle = 0.9 + 0.1 * sin(TIME * 0.8 + ici.x * 0.13 + ici.z * 0.11);
-	EMISSION = c * (cuite.rgb * cuite.rgb * 1.6 + cuite.rgb * 0.45 + vec3(0.006, 0.009, 0.011)) * force * souffle + c * cuite.w * 1.9 * souffle;
+	souffle *= vie_creux(ici);
+	EMISSION = c * (cuite.rgb * cuite.rgb * 1.6 + cuite.rgb * 0.45 + vec3(0.010, 0.014, 0.0165)) * force * souffle + c * cuite.w * 1.9 * souffle;
 }
 
 void light() {
