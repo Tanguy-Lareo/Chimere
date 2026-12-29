@@ -128,6 +128,16 @@ public partial class InterfaceCellule : CanvasLayer
 
     // ---------- Panneaux ----------
 
+    /// <summary>
+    /// Boutons sourds un instant. On s'élance d'un clic ou d'un coup d'espace : celui qui part au moment où l'écran paraît choisissait à la place du joueur.
+    /// </summary>
+    void Sourd(Control c, float duree)
+    {
+        var l = c.FindChildren("*", "Button", true, false).OfType<Button>().ToArray();
+        foreach (var b in l) { b.AddThemeStyleboxOverride("disabled", b.GetThemeStylebox("normal")); b.AddThemeColorOverride("font_disabled_color", b.GetThemeColor("font_color")); b.Disabled = true; }
+        GetTree().CreateTimer(duree).Timeout += () => { foreach (var b in l) if (IsInstanceValid(b)) b.Disabled = false; };
+    }
+
     void Ouvre(Control c) { Ferme(); _ecran = c; _racine.AddChild(c); _jeu.Visible = false; }
     public void Ferme() { _ecran?.QueueFree(); _ecran = null; _choix = false; _jeu.Visible = true; _choisi = null; }
 
@@ -166,7 +176,7 @@ public partial class InterfaceCellule : CanvasLayer
     {
         var v = Voile(out var col, 0.66f, 620); col.AddChild(Ligne("TA MEMBRANE S’OUVRE", 40, 9, Ivoire)); col.AddChild(Ligne(cause, 21, 1, new Color(0.90f, 0.62f, 0.52f)));
         col.AddChild(Ligne(perdu > 0 ? tueur ? $"Elle emporte {perdu} point{(perdu > 1 ? "s" : "")} d’ADN. Mange-la, et tu les reprends." : perdu > 1 ? $"{perdu} points d’ADN se dispersent." : "Un point d’ADN se disperse." : "Il ne reste rien de toi, sauf une cellule fille.", 18, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
-        Bouton(col, "Renaître dans une cellule fille", renaitre).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Écran titre", quitter); Ouvre(v);
+        Bouton(col, "Renaître dans une cellule fille", renaitre).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Écran titre", quitter); Ouvre(v); Sourd(v, 0.4f);
     }
 
     public void Pause(Action reprendre, Action recommencer, Action quitter)
@@ -181,7 +191,7 @@ public partial class InterfaceCellule : CanvasLayer
         var v = Voile(out var col, 0.64f); col.AddChild(Ligne("LE BORD DU MONDE", 50, 14, Ivoire)); col.AddChild(Ligne("Tu n’es plus une cellule. Où iras-tu grandir ?", 21, 1, Pale));
         col.AddChild(Ligne($"Tu emportes : {h.Adn} points d’ADN  ·  régime {h.NomRegime}  ·  {h.Trait}, {h.EffetTrait}", 17, 0, new Color(0.66f, 0.90f, 0.86f))); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
         var b = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; b.AddThemeConstantOverride("separation", 22); col.AddChild(b);
-        b.AddChild(Choix("L’eau", "Rester là où tout a commencé. Trois dimensions, et des ombres plus grandes que toi.", "Nageoires, branchies, tentacules", () => choisi("eau"))); b.AddChild(Choix("La terre", "Se hisser sur la vase, sécher, peser. Tenir debout.", "Pattes, sabots, mains", () => choisi("terre"))); b.AddChild(Choix("L’air", "Quitter le sol avant même de l’avoir connu.", "Ailes de plumes, ailes de peau", () => choisi("air"))); Ouvre(v);
+        b.AddChild(Choix("L’eau", "Rester là où tout a commencé. Trois dimensions, et des ombres plus grandes que toi.", "Nageoires, branchies, tentacules", () => choisi("eau"))); b.AddChild(Choix("La terre", "Se hisser sur la vase, sécher, peser. Tenir debout.", "Pattes, sabots, mains", () => choisi("terre"))); b.AddChild(Choix("L’air", "Quitter le sol avant même de l’avoir connu.", "Ailes de plumes, ailes de peau", () => choisi("air"))); Ouvre(v); Sourd(v, 0.9f);
     }
 
     public void Epilogue(string milieu, Heritage h, Action builder, Action recommencer, Action quitter)
