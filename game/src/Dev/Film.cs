@@ -8,8 +8,8 @@ namespace Chimere.Dev;
 
 /// <summary>
 /// Filme une créature image par image pour juger l'animation. Usage :
-/// Film.tscn -- --creature=poney --action=marche|course|arret|virage|mange|boit|filtre|attaque|saut|vol|plane|envol|etire|nage --out=/dossier [--n=30] [--angle=80] [--haut=0.16] [--zoom=1]
-/// À lancer avec --fixed-fps ; une image est enregistrée toutes les « --pas » images.
+/// Film.tscn -- --creature=poney --action=marche|course|arret|virage|mange|boit|filtre|attaque|saut|vol|plane|envol|etire|nage [--eau] --out=/dossier [--n=30] [--angle=80] [--haut=0.16] [--zoom=1]
+/// « --eau » : la même action entre deux eaux. À lancer avec --fixed-fps ; une image est enregistrée toutes les « --pas » images.
 /// </summary>
 public partial class Film : Node3D
 {
@@ -19,6 +19,7 @@ public partial class Film : Node3D
     Creature _c;
     Camera3D _cam;
     Vector3 _vise;
+    bool _eau;
     string _robe;   // « --robe=Tigre » : une peinture toute faite
 
     public override void _Ready()
@@ -32,7 +33,7 @@ public partial class Film : Node3D
             if (V("avant") is { } av) _avant = int.Parse(av);
             if (V("angle") is { } g) _angle = float.Parse(g, CultureInfo.InvariantCulture);
             if (V("haut") is { } h) _haut = float.Parse(h, CultureInfo.InvariantCulture);
-            _robe = V("robe") ?? _robe;
+            _robe = V("robe") ?? _robe; _eau |= a == "--eau";
             if (V("zoom") is { } z) _zoom = float.Parse(z, CultureInfo.InvariantCulture);
         }
         PartRegistry.EnsureLoaded();
@@ -91,7 +92,7 @@ public partial class Film : Node3D
             if (_i == 1) _c.Walker.RangeAiles(); float u = Mathf.Clamp((k - 6) / 45f, 0f, 1f); bool l = u is > 0f and < 1f;
             _c.Walker.Airborne = _c.Walker.Flying = l; _c.Walker.Flap = l ? 1f : 0f; _c.Position = _c.Position with { Y = 1.6f * Mathf.Sin(Mathf.Pi * u) };
         }
-        if (_action == "nage") { _c.Walker.Swimming = true; _c.Position = _c.Position with { Y = 2f }; }
+        if (_eau || _action == "nage") { _c.Walker.Swimming = true; _c.Position = _c.Position with { Y = 2f }; }
         if (_action == "etire" && _i == 5) _c.Walker.Etire();
         if (_action == "menace" && k == 4) _c.Walker.Menace();
         if (_action == "attaque" && k > 0 && (k - 2) % 45 == 0) _c.Walker.Strike(null);

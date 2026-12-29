@@ -650,3 +650,14 @@ Mesuré sans affichage, sur une machine très chargée ; rien n'est encore mesur
 - Essai : `--essai --volet=galeries`. Captures : `creux-atelier`, `-table`, `-lac`, `-taniere`, `-chasse`, `-chose`, `-oeil`, `-nuit`.
 
 ![](captures/93-galeries-vivantes.jpg)
+
+## 46. Les derniers aliens de la planche 15
+
+- **Avaleur** : collerettes ouvertes à la menace, plaquées à la nage ; gueule à fanons qui s'ouvre à 50°, même sur un loup.
+- **Cisaille** : planeur à membranes, deux lames de queue qui s'ouvrent en ciseaux.
+- **Cimier** : herbivore à crête. Bas des pattes encore trop droit, cou un peu court.
+- **Enlaceur** repris : posture de gecko, membres charnus. Encore sombre, queue courte.
+- **Griffes** : les longs orteils ne suivent plus le tibia, les griffes ne s'étirent plus à la marche.
+- Noms provisoires. Voix réglées, jamais écoutées.
+
+![](captures/92-avaleur-cisaille-cimier.jpg)

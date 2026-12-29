@@ -13,8 +13,8 @@ namespace Chimere.Son;
 /// </summary>
 public class Bruiteur
 {
-    static readonly HashSet<string> Sabots = new() { "poney", "cerf", "bison", "bouquetin", "sanglier" }, Pattes = new() { "loup", "lion" },
-        Pieds = new() { "gorille", "chimpanze", "ours", "rhinoceros", "dromadaire", "tortue", "phoque" }, Peaux = new() { "dragon", "roussette" };
+    static readonly HashSet<string> Sabots = new() { "poney", "cerf", "bison", "bouquetin", "sanglier", "cimier" }, Pattes = new() { "loup", "lion" },
+        Pieds = new() { "gorille", "chimpanze", "ours", "rhinoceros", "dromadaire", "tortue", "phoque" }, Peaux = new() { "dragon", "roussette", "cisaille" };
 
     public readonly Creature C; public readonly Voix Voix; public readonly float Poids;
     /// <summary>Retenue générale (dB) : les bruits du joueur, toujours tout près, restent discrets.</summary>

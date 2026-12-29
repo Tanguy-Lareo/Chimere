@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/cisaille/cisaille_cornes.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "cisaille_cornes"
+DisplayName = "Crête couchée"
+Animal = "cisaille"
+Type = 5
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("oreilles")
+MinScale = 0.3
+MaxScale = 3.0
+Weight = 0.3
+Stats = {"vitesse": 0.5}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray()
+Posture = 0
+Category = "corne"
+Siege = Vector3(0.0, 0.0479, -0.0287)

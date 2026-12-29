@@ -106,6 +106,7 @@ public partial class ProceduralWalker
         var c = _c;
         _legLen = c.Legs.Count > 0 ? Mathf.Max(0.12f, c.Legs.Average(l => l.RestDrop)) : 0.4f;
         // Corps long sur pattes courtes : il ondule davantage (crocodile).
+        _sinue = c.Parts.TryGetValue(Slots.Corps, out var tronc) && tronc.FindChild("Sinue", true, false) != null;
         _elong = Mathf.Clamp(c.Living.BackLength / _legLen, 0.6f, 2.6f);
         _rng.Seed = (ulong)(c.Blueprint.Parts.Count * 7919 + (int)(_legLen * 1000));
         _time = _rng.Randf() * 5f; _lookT = 1.2f; _standT = 2f;
@@ -193,6 +194,8 @@ public partial class ProceduralWalker
         if (Grappe) { hipY *= 0.15f; chestY *= 0.15f; hipR *= 0.15f; chestR *= 0.15f; side *= 0.15f; }   // huit appuis : le tronc glisse, il ne se dandine pas
         if (Swimming) { float a = (_plate ? 0.02f : 0.05f + 0.03f * _ardeur * _caudale) * _elong * _elong, w = Mathf.Sin(_swimPhase * 0.9f); hipY = -a * w; chestY = a * w * 0.7f; hipR = chestR = 0; }
         else if (!afoot) hipY = chestY = hipR = chestR = 0;
+        // Échine de lézard : au repos elle garde une courbe, que la marche défait et refait d'un pas sur l'autre.
+        if (_sinue && afoot) { float pose = 0.19f * Mathf.Clamp(1f - speed * 1.4f, 0f, 1f) * (1f - 0.4f * _posture); hipY = 1.7f * hipY - pose; chestY = 1.7f * chestY + pose; }
 
         float cap = Mathf.Atan2(xf.Basis.Z.X, xf.Basis.Z.Z);
         float rate = _capKnown ? Mathf.Clamp(Mathf.AngleDifference(_lastCap, cap) / dt, -6f, 6f) : 0f;
@@ -239,7 +242,7 @@ public partial class ProceduralWalker
         _chestTwist = new Vector3(_flex.X * 0.5f, _lifeYaw + bend.Y * 0.5f, _lifeRoll + bend.Z * 0.5f);
     }
     Vector3 _chestTwist;
-    float _gallop;
+    float _gallop; bool _sinue;
 
     // ------------------------------------------------------------------ tête et cou
 
