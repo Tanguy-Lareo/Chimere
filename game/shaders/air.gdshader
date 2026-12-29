@@ -9,6 +9,7 @@ uniform float taille = 0.045;
 uniform vec4 teinte : source_color = vec4(1.0);
 uniform float part = 1.0;
 uniform float force = 1.0;       // > 1 : lumineux
+global uniform vec4 nuit_ciel;
 uniform float etire = 0.0;       // > 0 : traits de pluie, de cette longueur (m)
 uniform float scintille = 0.0;
 uniform bool eau = false;           // neige marine : rien au-dessus de la surface
@@ -36,6 +37,6 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = teinte.rgb * force;
+	ALBEDO = teinte.rgb * (force > 1.0 ? force : 1.0 - 0.72 * nuit_ciel.w);
 	ALPHA = teinte.a * fondu;
 }

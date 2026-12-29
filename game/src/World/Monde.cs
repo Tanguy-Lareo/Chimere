@@ -9,6 +9,7 @@ namespace Chimere.World;
 /// Scène du monde jouable (spec §7). Options en ligne de commande, après « -- » :
 /// --shot=/dossier : captures automatiques puis sortie ; --autowalk : marche automatique ;
 /// --planete ou --planete=graine : mini-planète procédurale au lieu de l'île de test ;
+/// --heure=nuit, --meteo=orage, --cycle : heure et temps choisis, ou qui tournent, dans un essai ou une capture ;
 /// --creature=poney : animal pur à jouer si aucune créature n'est en session ; --sans-survie : exploration seule.
 /// </summary>
 public partial class Monde : Node3D
@@ -29,7 +30,7 @@ public partial class Monde : Node3D
     public Aventure Aventure;
     /// <summary>Lave, geysers, foudre : seulement sur une planète.</summary>
     public Dangers Dangers;
-    public Visiteurs Visiteurs; public Profondeurs Profondeurs; public Secrets Secrets;
+    public Visiteurs Visiteurs; public Profondeurs Profondeurs; public Secrets Secrets; public Nocturne Nocturne;
 
     string _dossierCaptures, _animal = "poney";
     bool _auto, _pret, _pause, _essai, _survie = true;
@@ -58,6 +59,9 @@ public partial class Monde : Node3D
             if (a == "--sans-survie") _survie = false;
             if (a == "--essai") _essai = true;
             if (a == "--secrets") PlacesSecrets.Tous = true;
+            if (a.StartsWith("--heure=")) Heures.Imposee = Heures.Lit(a[8..]);
+            if (a.StartsWith("--meteo=")) Meteo.Impose = Meteo.Lit(a[8..]);
+            if (a == "--cycle") Heures.Tourne = true;
             if (a == "--lignee" && Session.Planete != null) { Session.Lignee ??= Lignee.Ouvre(Session.Planete); Session.Current ??= Session.Lignee.Creature ?? CreatureBlueprint.Pure("loup"); Session.Lignee.F.Creature = Session.Current.ToJson(); }   // essais avec récompenses, après --planete
         }
         Hud = new Hud();
@@ -119,6 +123,7 @@ public partial class Monde : Node3D
         if (Globe != null && Globe.P.Massifs.Count > 0) { Profondeurs = new Profondeurs { Name = "Profondeurs" }; AddChild(Profondeurs); Profondeurs.Prepare(this); }
         if (Globe != null) { Exploration = new Exploration { Name = "Exploration" }; AddChild(Exploration); Exploration.Prepare(this); }
         if (Globe != null) { Secrets = new Secrets { Name = "Secrets" }; AddChild(Secrets); Secrets.Prepare(this); }
+        if (Globe != null) { Nocturne = new Nocturne { Name = "Nocturne" }; AddChild(Nocturne); Nocturne.Prepare(this); Ambiance.Suit(Sol, Joueur.GlobalPosition, 0, true); }
         Hud.Monde(Globe?.P.Param.Nom);
         if (Joueur.Aisance >= 0.5f) Hud.AideVol(Joueur.Aisance >= 1f); else if (Joueur.Aquatique) Hud.AideNage();
         if (Globe != null && _survie && Session.Lignee != null) { Aventure = new Aventure { Name = "Aventure" }; AddChild(Aventure); Aventure.Prepare(this, Session.Lignee); }
@@ -157,7 +162,9 @@ public partial class Monde : Node3D
     {
         Chrono.Marque("ambiance"); var p = new Planete(Session.Planete); Chrono.Marque("planète : calcul"); var g = new Globe(p); Sol = g; Chrono.Marque("globe : catalogue et modèles");
         AddChild(g);
-        g.Charge(true); Chrono.Marque("globe : parcelles");
+        // Essais, captures et mesures gardent la lumière fixe de chaque biome, sauf demande contraire.
+        bool vivant = Heures.Tourne || _dossierCaptures == null && !_essai && !_auto && !Chrono.Actif && Dev.CoutQualites.Dossier == null;
+        g.Charge(true); Chrono.Marque("globe : parcelles"); Ambiance.Heures = new Heures(g) { Phase = Heures.Naissance(p.Depart), Active = vivant || Heures.Imposee != null }; Ambiance.Meteo = new Meteo(p) { Active = vivant || Meteo.Impose != null };
     }
 
     /// <summary>La planète roule pour garder la bête au sommet ; tout ce qui vit dans la scène suit le même mouvement.</summary>
@@ -277,7 +284,7 @@ public partial class Monde : Node3D
         if (_dossierCaptures == null) Ambiance.Suit(Sol, Joueur.GlobalPosition, dt);
         Ambiance.Immerge(Sol, Cam, dt); Ambiance.Enfonce(Sol, Cam.GlobalPosition, dt);
         if (Joueur.Bete?.Walker is { } souffle) Ambiance.Souffle(Sol, souffle.Mouth, Joueur.Plonge && Joueur.Fond > 0.3f && Joueur.Bete.Branchies != true, Survie == null ? 1f : Survie.Souffle / Mathf.Max(1f, Survie.SouffleMax), dt);
-        Dangers?.Suit(dt); Bancs?.Suit(dt);
+        Nocturne?.Suit(dt); Dangers?.Suit(dt); Bancs?.Suit(dt);
         Hud.Vignette(0.16f + 0.42f * Bruit.Lisse(0.6f, 1f, Ambiance.Lourdeur));
         _tLarge -= dt;
 

@@ -45,6 +45,7 @@ public class EssaisPlanete
             if (V("creux")) await EssaisCreux.Lance(_m, Controle, Images);
             if (volet != null && V("galeries")) await EssaisCreuxVie.Lance(_m, Controle, Images);
             if (volet != null && V("secrets")) await EssaisSecrets.Lance(_m, Controle, Images);
+            if (volet != null && V("heures")) await EssaisHeures.Lance(_m, Controle, Images);
             if (V("faune")) { await Faune(); await Carte(); }
         }
         GD.Print($"[essai] planète {p.Param.Nom} terminée, {_echecs} échec(s)");

@@ -43,4 +43,6 @@ void fragment() {
 	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.55));
 	BACKLIGHT = ALBEDO * contre_jour;
 	EMISSION += ALBEDO * jour_dehors.rgb;
+	// La nuit, les fleurs bleues et violettes gardent une lueur.
+	EMISSION += ALBEDO * smoothstep(0.03, 0.12, ALBEDO.b - ALBEDO.g) * nuit_ciel.w * 0.45;
 }
