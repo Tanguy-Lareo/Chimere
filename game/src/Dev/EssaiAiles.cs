@@ -9,7 +9,7 @@ namespace Chimere.Dev;
 /// <summary>Épreuve des ailes repliées : bouclier contre le flanc et hors du sol, quel que soit le porteur ; plus rien du bouclier en vol.</summary>
 public static class EssaiAiles
 {
-    static readonly string[] Oiseaux = { "toucan", "pelican", "aigle", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "dragon", "roussette" };
+    static readonly string[] Oiseaux = { "toucan", "pelican", "flamant", "aigle", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "dragon", "roussette" };
     static readonly string[] Greffes = { "loup+dos:aigle", "loup+dos:aigle+dos@0.4", "loup+dos:aigle+dos@2.5", "ours+dos:vautour", "ours+dos:vautour+dos@2.5", "gorille+dos:corbeau", "gorille+dos:pelican", "gorille+dos:corbeau+dos@2.5", "gorille+dos:pelican+dos@2.5", "gorille+dos:aigle+dos=16_14_10_6", "loup+dos:vautour+dos=0_6_28_26", "crocodile+dos:faucon", "loup+dos:dragon", "loup+dos:dragon+dos@2.5", "gorille+dos:roussette", "gorille+dos:roussette+dos@2.5" };
 
     public static void Passe(Node parent, Action<string, bool> verdict)

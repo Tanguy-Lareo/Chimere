@@ -204,10 +204,19 @@ public class EssaisPlanete
         Controle("eau libre", p.Altitude(large) < -7f, $"{-p.Altitude(large):0.0} m de fond, à {large.DistanceTo(p.Depart) * p.Rayon:0} m du départ");
         g.Rejoint(large); j.Place(Vector3.Zero, 0); await Images(90);
         Controle("flotte", j.Nage && !j.Plonge && Mathf.Abs(j.GlobalPosition.Y + j.Flottaison) < 0.25f, $"{j.GlobalPosition.Y:0.00} m, corps à {j.HauteurCorps:0.00} m, posée {j.IsOnFloor()} {(j.GetSlideCollisionCount() > 0 ? j.GetSlideCollision(0).GetCollider() : null)}");
+        if (j.Bete?.Stats.Diet.Contains("vase") == true)
+        {
+            g.Rejoint(p.HautFond(p.Depart)); j.Place(Vector3.Zero, 0); s.Insensible = true; await Images(60); float fond = j.ProfondeurEau; bool debout = !j.Nage; s.Insensible = false; s.Faim = 40; s.Soif = s.SoifMax; float f0 = s.Bouchees;
+            s.Agit = true; await Images(360); s.Agit = false; Controle("filtre la vase", debout && s.Faim > 46f && s.Bouchees - f0 > 2.5f, $"debout dans {fond:0.00} m d'eau, faim 40 → {s.Faim:0}, « {s.Invite} »"); s.Insensible = true;
+            g.Rejoint(large); j.Place(Vector3.Zero, 0); await Images(90);
+        }
         if (j.Flotte)
         {
             s.Endurance = 0.3f * s.EnduranceMax; s.Insensible = false; await Images(240); Controle("repos sur l'eau", s.Endurance > 0.45f * s.EnduranceMax, $"endurance {100 * s.Endurance / s.EnduranceMax:0} % après 4 s");
-            var x = _m.Faune.Betes.Where(b => b.Aliment == "poisson" && b.Absent <= 0 && b.Carcasse <= 0).OrderBy(b => b.Pos.DistanceTo(j.GlobalPosition)).First(); int coups = 0; s.Faim = 30;
+        }
+        if (j.Flotte && j.Bete.Stats.Diet.Contains("poisson"))
+        {
+            s.Insensible = false; var x = _m.Faune.Betes.Where(b => b.Aliment == "poisson" && b.Absent <= 0 && b.Carcasse <= 0).OrderBy(b => b.Pos.DistanceTo(j.GlobalPosition)).First(); int coups = 0; s.Faim = 30;
             for (; coups < 25 && x.Carcasse <= 0; coups++) { x.Pos = j.GlobalPosition + j.Avant * (j.Longueur * 0.5f + 0.5f); x.Prof = 0.3f; x.Pos.Y = -0.2f; await Images(4); s.Attaque(); await Images(40); }
             bool pris = x.Carcasse > 0; await Images(30); s.Agit = true; for (int i = 0; i < 400 && s.Faim < 36f; i++) await Images(1); s.Agit = false;
             Controle("pêche en surface", pris && s.Faim > 34f && j.Nage && !j.Plonge, $"prise en {coups} coup(s), faim {s.Faim:0}, « {s.Invite} »"); s.Insensible = true; s.Vie = s.VieMax;

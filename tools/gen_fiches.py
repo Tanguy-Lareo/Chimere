@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "blinde": "blindé", "veilleur": "veilleur", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène", "casoar": "casoar", "pelican": "pélican"}
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "blinde": "blindé", "veilleur": "veilleur", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène", "casoar": "casoar", "flamant": "flamant", "pelican": "pélican"}
 ANIMAL_DE = {"ours": "d’ours", "blinde": "du blindé", "veilleur": "du veilleur", "hippocampe": "d’hippocampe"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
@@ -78,6 +78,7 @@ NAMES = {
     ("faucon", "arriere"): ("jambe", "Patte de faucon"), ("faucon", "pied_arriere"): ("pied", "Serre de faucon"), ("faucon", "dos"): ("", "Ailes en faux de faucon"), ("faucon", "bouche"): ("", "Bec de faucon"),
     ("serpentaire", "arriere"): ("jambe", "Échasse de serpentaire"), ("serpentaire", "pied_arriere"): ("pied", "Serre de serpentaire"), ("serpentaire", "dos"): ("", "Ailes de serpentaire"), ("serpentaire", "bouche"): ("", "Bec de serpentaire"),
     ("casoar", "arriere"): ("jambe", "Colonne de casoar"), ("casoar", "pied_arriere"): ("pied", "Pied à dague de casoar"), ("casoar", "dos"): ("", "Manteau de casoar"), ("casoar", "bouche"): ("", "Bec de casoar"), ("casoar", "tete"): ("", "Tête casquée de casoar"),
+    ("flamant", "arriere"): ("jambe", "Échasse de flamant"), ("flamant", "pied_arriere"): ("pied", "Pied palmé de flamant"), ("flamant", "dos"): ("", "Ailes de flamant"), ("flamant", "bouche"): ("", "Bec filtreur de flamant"), ("flamant", "cou"): ("", "Cou en S de flamant"),
     ("pelican", "arriere"): ("jambe", "Patte de pélican"), ("pelican", "pied_arriere"): ("pied", "Pied palmé de pélican"), ("pelican", "dos"): ("", "Ailes de pélican"), ("pelican", "bouche"): ("", "Bec à poche de pélican"),
     ("effraie", "arriere"): ("jambe", "Patte d’effraie"), ("effraie", "pied_arriere"): ("pied", "Serre d’effraie"), ("effraie", "dos"): ("", "Ailes d’effraie"), ("effraie", "bouche"): ("", "Bec d’effraie"),
     ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
@@ -380,6 +381,19 @@ P["serpentaire"] = {
     "pied_arriere": (0.3, {"vitesse": 1, "resistance": 1}, [], {}),
     "queue": (0.3, {"endurance": 1}, [], {}),
     "dos": (1.8, {"saut": 2, "endurance": 1}, ["vole"], {"voilure": 85}),
+}
+
+# Flamant : haut perché, frugal, infatigable. Il marche dans l'eau et tamise la vase ; il vole tendu, cou et pattes à l'horizontale.
+P["flamant"] = {
+    "corps": (2.2, {"endurance": 3}, ["flotte"], {}),
+    "cou": (0.5, {"portee": 3}, [], {}),
+    "tete": (0.25, {"portee": 0.5}, [], {}),
+    "bouche": (0.1, {"endurance": 1}, [], {"diet": ["vase"]}),
+    "yeux": (0.05, {}, ["vision_large"], {}),
+    "arriere": (0.5, {"vitesse": 2, "saut": 3, "endurance": 1, "portance": 10}, [], {}),
+    "pied_arriere": (0.15, {"nage": 1.5}, [], {}),
+    "queue": (0.1, {"endurance": 0.5}, [], {}),
+    "dos": (1.1, {"saut": 2.5, "endurance": 2, "vitesse": 0.5}, ["vole"], {"voilure": 62}),
 }
 
 # Pélican : lourd et creux. Il plane longtemps, lentement, se pose sur l'eau, y flotte et pêche ; à terre, il se dandine.

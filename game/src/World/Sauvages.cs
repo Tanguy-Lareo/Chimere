@@ -478,7 +478,7 @@ public partial class Sauvages : Node3D
                 break;
             case Etat.Mange:
                 if (s.Bete != null) MangeCarcasse(s, ref voulu, ref allure, ref regarde, dt);
-                else { w.Reach(w.GrazePoint(), MouthUse.Brouter); s.Faim = Mathf.Max(0, s.Faim - dt * 0.05f); if (s.T <= 0) w.Chew(1.2f); }
+                else { w.Reach(w.GrazePoint(), s.E.Stats.Diet.Contains("vase") ? MouthUse.Filtrer : MouthUse.Brouter); s.Faim = Mathf.Max(0, s.Faim - dt * 0.05f); if (s.T <= 0) w.Chew(1.2f); }
                 break;
         }
         bool effort = allure > s.Marche * 1.3f; s.Souffle = Mathf.Clamp(s.Souffle + (effort ? -dt / (s.EnVol ? 26f : 11f) : dt / 14f)   /* en vol, elle plane entre deux passages */, 0, 1);
