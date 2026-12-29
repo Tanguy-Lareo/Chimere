@@ -132,7 +132,7 @@ public partial class ProceduralWalker : Node
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
         SetupLife(); BorneFlexion(); BorneCou();
-        PrepareTentacules(); PrepareAntennes(); PreparePatins(); PrepareFile();
+        PrepareTentacules(); PrepareAntennes(); PreparePetales(); PreparePatins(); PrepareFile();
         if (_soudee) _flexionMax = Mathf.Min(_flexionMax, 0.32f);   // ses pinces portent la nourriture à la bouche : elle ne bascule pas dessus
     }
 
@@ -328,7 +328,7 @@ public partial class ProceduralWalker : Node
         SolveArms(speed, dt);
         UpdateSecondary(dt, speed);
         UpdateTentacules(xf, dt, speed); UpdatePatins(xf, dt); UpdatePinces(dt);
-        UpdateAntennes(xf, dt);
+        UpdateAntennes(xf, dt); UpdatePetales(dt);
         _c.Living.Dt = dt; _c.Living.Commit();
         _c.UpdateJoints();
     }

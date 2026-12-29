@@ -1,0 +1,53 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace Chimere.World;
+
+/// <summary>
+/// Ce que coûte l'entrée dans un monde, étape par étape : « --chrono ». Deux nombres : le temps de calcul du seul fil du jeu, qui ne
+/// dépend pas des autres programmes, et le temps passé à la montre. Après l'entrée, la bête marche et l'on relève l'image la plus longue.
+/// </summary>
+public static class Chrono
+{
+    public static readonly bool Actif = OS.GetCmdlineUserArgs().Contains("--chrono");
+    static readonly Dictionary<string, (double fil, double montre, int n)> _l = new(); static readonly List<string> _ordre = new();
+    static ulong _fil, _montre;
+
+    public static void Debut() { if (!Actif) return; _l.Clear(); _ordre.Clear(); _fil = Sauvages.Depart(); _montre = Time.GetTicksUsec(); }
+
+    /// <summary>Range sous ce nom ce qui s'est passé depuis la marque précédente.</summary>
+    public static void Marque(string nom)
+    {
+        if (!Actif) return; ulong f = Sauvages.Depart(), m = Time.GetTicksUsec();
+        if (!_l.TryGetValue(nom, out var v)) _ordre.Add(nom);
+        _l[nom] = (v.fil + (f - _fil) / 1000.0, v.montre + (m - _montre) / 1000.0, v.n + 1); (_fil, _montre) = (f, m);
+    }
+
+    public static void Publie()
+    {
+        if (!Actif) return;
+        foreach (var n in _ordre) GD.Print($"[chrono] {n,-34} {_l[n].fil,7:0} ms de fil {_l[n].montre,7:0} ms à la montre  ×{_l[n].n}");
+        GD.Print($"[chrono] ramasse-miettes : {System.GC.GetTotalPauseDuration().TotalMilliseconds:0} ms d'arrêt depuis le lancement, {System.GC.CollectionCount(2)} passes complètes ; {System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime.TotalSeconds:0.0} s de calcul, tous fils réunis ; {Creatures.LivingSkin.Relues} peaux relues");
+        GD.Print($"[chrono] {"ENTRÉE",-34} {_l.Values.Sum(v => v.fil),7:0} ms de fil {_l.Values.Sum(v => v.montre),7:0} ms à la montre");
+    }
+
+    /// <summary>Marche après l'entrée : images longues, et moment où toutes les espèces sont prêtes.</summary>
+    public static async System.Threading.Tasks.Task Marche(Monde m)
+    {
+        var l = new List<double>(); ulong avant = Sauvages.Depart(), t0 = Time.GetTicksMsec(); int prets = -1; m.Joueur.Voulu = Vector3.Forward;
+        double arretAvant = System.GC.GetTotalPauseDuration().TotalMilliseconds; int passesAvant = System.GC.CollectionCount(2);
+        if (m.Survie != null) m.Survie.Insensible = true;
+        for (int i = 0; i < 1800; i++)
+        {
+            m.Joueur.Voulu = i % 600 < 480 ? Vector3.Forward : Vector3.Zero;   // une halte de deux secondes de temps à autre
+            await m.ToSignal(m.GetTree(), SceneTree.SignalName.ProcessFrame);
+            ulong t = Sauvages.Depart(); l.Add((t - avant) / 1000.0); avant = t; double arret = System.GC.GetTotalPauseDuration().TotalMilliseconds; int passes = System.GC.CollectionCount(2);
+            if (l[^1] > 25) GD.Print($"[chrono] image n° {i} : {l[^1]:0} ms de fil, dont ramasse-miettes {arret - arretAvant:0} ms ({passes - passesAvant} passe complète)"); (arretAvant, passesAvant) = (arret, passes);
+            if (prets < 0 && m.Sauvages is not { EnChantier: > 0 }) { prets = i; GD.Print($"[chrono] toutes les espèces prêtes à l'image {i}, {Time.GetTicksMsec() - t0} ms à la montre après l'entrée"); }
+        }
+        var tri = l.OrderByDescending(x => x).ToList();
+        GD.Print($"[chrono] marche : pires images {string.Join(", ", tri.Take(8).Select(x => $"{x:0}"))} ms de fil, médiane {tri[tri.Count / 2]:0.0} ms, {l.Count(x => x > 30)} au-dessus de 30 ms ; naissance au pire {m.Sauvages?.PireNaissance:0} ms ({m.Sauvages?.PireEtape}), union {m.Sauvages?.PireUnion:0} ms");
+        m.GetTree().Quit();
+    }
+}

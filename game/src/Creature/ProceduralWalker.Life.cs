@@ -234,6 +234,7 @@ public partial class ProceduralWalker
         _lifeY = Mathf.Max(_dip.X, -0.28f * _legLen) + (air - 0.5f) * 0.008f * (1f + _effort);
         var bend = new Vector3(_flex.X, _chestYaw.X - _hipYaw.X + bendTurn, _chestRoll.X - _hipRoll.X);
         _c.Living.Elan = _eventail && _dive > 0.1f ? _wingFly : 0f;
+        Coulisse(dt, Velocity.Length());
         _c.Living.BendSpine(bend, (air - 0.35f) * (0.7f + 0.8f * _effort));
         _chestTwist = new Vector3(_flex.X * 0.5f, _lifeYaw + bend.Y * 0.5f, _lifeRoll + bend.Z * 0.5f);
     }

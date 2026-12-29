@@ -7,7 +7,7 @@ namespace Chimere.Creatures;
 
 /// <summary>
 /// Chairs molles : barbillons, poches. Un maillage nommé « Mou… » pend de son origine comme une petite corde ; un maillage
-/// nommé « Poche… » reste cousu par le haut et ballotte par le bas. Rien d'autre à déclarer : la chair voyage avec sa pièce,
+/// nommé « Poche… » reste cousu par le haut et ballotte par le bas ; un maillage nommé « Vessie… » tient au dos par son pied, tremble comme une outre et se gonfle. Rien d'autre à déclarer : la chair voyage avec sa pièce,
 /// donc elle se greffe partout, à toutes les tailles.
 /// </summary>
 public partial class LivingSkin
@@ -16,10 +16,13 @@ public partial class LivingSkin
     {
         public Vector3 At, Dir; public float L;      // racine, direction et longueur au repos (espace créature)
         public (int bone, float w)[] Hote;           // os de la peau qui la porte, à sa racine
-        public int Os, N; public bool Poche;         // premier os, nombre d'os
+        public int Os, N; public bool Poche, Vessie;         // premier os, nombre d'os
         public Vector3[] P, V; public Vector3 Racine; public bool Prete;   // simulation, dans le monde
     }
     readonly List<Chair> _chairs = new();
+    /// <summary>La bête porte une vessie ; et ce qu'elle a pris d'air de plus qu'au repos (0,3 : un tiers plus large).</summary>
+    public bool Vessie { get; private set; }
+    public float Souffle;
     /// <summary>Durée de l'image, donnée avant Commit par la marche ; nulle : la chair pend, immobile.</summary>
     public float Dt;
 
@@ -36,10 +39,10 @@ public partial class LivingSkin
         foreach (var (key, piece) in _c.Parts)
             foreach (var m in SeamFuser.OwnMeshes(piece).ToList())
             {
-                string nom = m.Name; bool poche = nom.StartsWith("Poche"); if (!poche && !nom.StartsWith("Mou") || _groups.ContainsKey(m)) continue;
+                string nom = m.Name; bool vessie = nom.StartsWith("Vessie"), poche = vessie || nom.StartsWith("Poche"); Vessie |= vessie; if (!poche && !nom.StartsWith("Mou") || _groups.ContainsKey(m)) continue;
                 if (GroupOf(m.GetParent()) is not { } hote) continue;
                 var xf = Rel(m); var pts = Surface.Flesh(m.Mesh).Select(v => xf * v).ToArray(); if (pts.Length == 0) continue;
-                var c = new Chair { At = xf.Origin, Os = _bones.Count, N = poche ? 1 : 2, Poche = poche };
+                var c = new Chair { At = xf.Origin, Os = _bones.Count, N = poche ? 1 : 2, Poche = poche, Vessie = vessie };
                 // La poche pend de sa couture vers son milieu ; le barbillon va de sa racine à son point le plus éloigné.
                 var bout = pts.MaxBy(p => p.DistanceSquaredTo(c.At)) - c.At; c.Dir = (poche ? pts.Aggregate((a, b) => a + b) / pts.Length - c.At : bout).Normalized();
                 c.L = Mathf.Max(0.02f, pts.Max(p => (p - c.At).Dot(c.Dir)));
@@ -81,7 +84,7 @@ public partial class LivingSkin
             else
             {
                 const int Pas = 2; float h = dt / Pas; var v0 = (racine - c.Racine) / dt; var de = c.Racine;
-                float k = c.Poche ? 110f : Mathf.Clamp(14f / l, 40f, 160f), f = c.Poche ? 5f : 5.5f; var poitrail = g * _bones[Spine - 1].Now; var dedans = poitrail.AffineInverse();
+                float k = c.Vessie ? 150f / Mathf.Clamp(l / 0.35f, 0.5f, 3f) : c.Poche ? 110f : Mathf.Clamp(14f / l, 40f, 160f), f = c.Poche ? 5f : 5.5f; var poitrail = g * _bones[Spine - 1].Now; var dedans = poitrail.AffineInverse();
                 for (int s = 1; s <= Pas; s++)
                 {
                     var haut = de.Lerp(racine, (float)s / Pas); var vh = v0;
@@ -89,7 +92,7 @@ public partial class LivingSkin
                     {
                         var avant = c.P[i]; c.V[i] += ((haut + pend * l - c.P[i]) * k - (c.V[i] - vh) * f) * h;
                         var d = c.P[i] + c.V[i] * h - haut;
-                        if (c.Poche) d = pend * l + (d - pend * l).LimitLength(0.45f * l);
+                        if (c.Poche) d = pend * l + (d - pend * l).LimitLength((c.Vessie ? 0.16f : 0.45f) * l);
                         else
                         {
                             d = d.LengthSquared() > 1e-10f ? d.Normalized() * l : pend * l;
@@ -102,6 +105,12 @@ public partial class LivingSkin
                     }
                 }
                 c.Racine = racine;
+            }
+            if (c.Vessie)
+            {
+                // Elle s'enfle surtout en largeur, autour de son pied.
+                var ec = inv.Basis * (c.P[0] - racine - pend * l); var b = hote.Basis * Basis.FromScale(new Vector3(1f + Souffle, 1f + 0.62f * Souffle, 1f + 0.90f * Souffle));
+                _bones[c.Os].Now = new Transform3D(b, ici + ec - b * c.At); continue;
             }
             if (c.Poche) { var ecart = inv.Basis * (c.P[0] - racine - pend * l); _bones[c.Os].Now = new Transform3D(hote.Basis, hote.Origin + ecart); continue; }
             var repos = tour * c.Dir; var ou = ici; var pivot = c.At; var h0 = racine;
