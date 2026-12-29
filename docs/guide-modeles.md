@@ -176,7 +176,11 @@ Singes (chimpanzé, gorille) :
 - Aile de peau (roussette) : main sans aucune surface `Poil`, un doigt au bord de la voile du bras. `Ailes.Tension` tend alors cette voile entre le flanc, le bras et la main : pas de pan de jonction,
   et le bord intérieur se modèle de l'épaule à la cuisse. Pliée, le bras pend le long du flanc et l'éventail se ferme. La pente entre `Anchor_dos` et `Anchor_queue` règle le pli et l'assiette en vol.
 - Fourrure pleine (collerette de la roussette) : une boule de la couleur du poil, puis des `fuseau` fins à six triangles semés serré. De grandes lames sur un cou sombre se lisent comme des feuilles mortes.
-- Aile de plumes pliée : `Ailes.PliePlumes` couche les plumes dans la pente du dos et raccourcit le bras. Cet étirement en biais passe par un os « tendeur » (`LivingSkin`) :
+- Aile de plumes repliée : elle se dessine. `Bouclier` (`oiseau.py`) donne à chaque sommet une seconde place, en bouclier contre le flanc ; `aile(..., pli=Bouclier(L))` et `nappe(..., pli=…)` la remplissent,
+  deux jeux d'UV du glb la portent, et le jeu passe d'une forme à l'autre (`LivingSkin.Replie`). Réglages : `L` longueur, `hauteur`, `biais` (pente des rangs), `rangs` (début et fin de chaque rang),
+  `sec` et `pri` (portée des rémiges). Le jeu plaque ce bouclier sur le corps porteur (`Ailes.Plaque`) : ne pas compenser dans le modèle. Trop long, il cache la queue ; comparer à l'artwork 12 ou 16.
+  Un sommet déplacé hors de ces fonctions doit garder son `pli`, sinon il reste ouvert. Épreuve : `EssaiAiles.cs`, seule avec `E2E.tscn -- --ailes`. Décollage et atterrissage : `Film.tscn --action=envol`.
+- Aile de plumes sans `pli`, et aperçu du builder pendant un geste : `Ailes.PliePlumes` couche les plumes dans la pente du dos et raccourcit le bras. Cet étirement en biais passe par un os « tendeur » (`LivingSkin`) :
   un os de Godot ne garde que rotation et échelle. `plie=1` dans `planche_modele.py` photographie l'oiseau ailes fermées.
 - Bec ou corne à taches nettes (toucan) : `coque`, une grille dont les arêtes suivent les limites de couleur. Découper un volume par `limites` coûtait sept fois plus de triangles, avec des bords déchirés.
 - Aile lisse, à grands plans (toucan, pélican) : `nappe` pose sur le dos de l'aile une seule feuille facettée. Repliées, des couvertures séparées font des rayures ; la nappe reste unie.

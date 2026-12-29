@@ -27,8 +27,6 @@ void fragment() {
 	float ecart = VERTEX.z - v.z / v.w;
 	a *= smoothstep(0.0, 7.0, ecart) * smoothstep(7.0, 26.0, -VERTEX.z);
 	ALBEDO = brume_air * 1.28;
-	// La nappe flotte sur l'eau : sa moitié immergée, que la surface ne sait pas masquer, blanchirait la mer.
-	a *= smoothstep(0.0, 1.6, altitude((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz));
 	a *= opacite;
 	ALPHA = (a > 0.0 && a < 1.0) ? a : 0.0; // écarte aussi les NaN
 }

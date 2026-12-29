@@ -18,8 +18,7 @@ varying vec3 monde;
 
 float prof_vue(vec2 uv, mat4 inv_proj) {
 	vec4 v = inv_proj * vec4(uv * 2.0 - 1.0, texture(profondeur, uv).r, 1.0);
-	// Rien derrière (le fond marin sort du champ) : la division n'a plus de sens, et l'eau deviendrait transparente.
-	return v.w > 1e-6 ? min(v.z / v.w, -0.001) : -9000.0;
+	return v.z / v.w;
 }
 
 float onde(vec2 p) {
@@ -69,6 +68,8 @@ void fragment() {
 	// Vue de dessous : une fenêtre sur le ciel à l'aplomb (réfraction), un miroir sombre et moiré au-delà.
 	vec3 vm = normalize((INV_VIEW_MATRIX * vec4(vue, 0.0)).xyz);
 	if (dot(vm, radiale) > 0.0) {
+		// Hors de l'eau, ce dessous est celui de la mer aux antipodes, vu à travers le globe : il repeindrait la surface proche.
+		if (globe && altitude(INV_VIEW_MATRIX[3].xyz) > 0.0) discard;
 		pente *= net_ride;
 		vec3 nd = normalize(radiale + vec3(-pente.x, 0.0, -pente.y) * (0.10 + force * 1.6));
 		float c = dot(vm, nd);

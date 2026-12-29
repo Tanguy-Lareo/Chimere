@@ -234,6 +234,9 @@ public partial class Semeur
         // Les lieux et le point de départ restent dégagés.
         _merveille = _p.Merveilles.Pres(_s.Centre / _p.Rayon, 50f);
         foreach (var l in _p.Lieux) if (l.Merveille == null && l.Dir.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 75f + l.Emprise) _s.Occupe.Add((l.Dir * (_p.Rayon + l.Altitude), l.Emprise));
+        foreach (var m in _p.Massifs) foreach (var e in m.Entrees) if (e.Dir.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 90f) for (int i = 0; i <= e.Fleur; i += 2) _s.Occupe.Add((_p.Sol(m.Plan.De(e.G.P[i])), e.G.L[i] + (i == 0 ? 6.5f : 4.5f)));
+        // Le devant des bouches reste libre : on doit les voir, et une grande bête doit pouvoir en sortir.
+        foreach (var m in _p.Massifs) foreach (var e in m.Entrees) if (e.Dir.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 90f) for (int i = 1; i < 4; i++) _s.Occupe.Add((_p.Sol(m.Plan.De(e.P - e.U * (7f * i))), e.Principale ? 7f : 5f));
         if (_p.Depart.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 80f) _s.Occupe.Add((_p.Sol(_p.Depart), 3.4f));
         return _s;
     }
@@ -311,7 +314,7 @@ public partial class Semeur
             var d = Point(out int k); var w = _ch.Poids(k); float h = _ch.Alt[k], tir = A(0, 1), t = Mathf.Pow(A(0, 1), 2.2f);
             if (h < -2.4f) continue;
             float rive = _ch.Mer[k] > 0.02f && h < 0.9f ? 0.9f : 0f, haut = Bruit.Lisse(12, 26, h);
-            float p = w[3] * 0.9f + w[0] * 0.20f + w[1] * 0.35f + w[2] * 0.20f + w[4] * 0.35f + w[5] * 0.32f + w[6] * 0.5f + w[7] * 0.22f + w[8] * 0.3f + w[(int)Zone.Feu] * 0.5f + w[(int)Zone.Soufre] * 0.22f + w[(int)Zone.Cristal] * 0.12f + w[(int)Zone.Foudre] * 0.45f + rive + haut * 0.6f;
+            float p = w[3] * 0.9f + w[0] * 0.20f + w[1] * 0.35f + w[2] * 0.20f + w[4] * 0.35f + w[5] * 0.32f + w[6] * 0.5f + w[7] * 0.22f + w[8] * 0.3f + w[(int)Zone.Feu] * 0.5f + w[(int)Zone.Soufre] * 0.22f + w[(int)Zone.Cristal] * 0.12f + w[(int)Zone.Foudre] * 0.45f + w[(int)Zone.Montagne] * 0.95f + rive + haut * 0.6f;
             if (tir > p * 0.6f) continue;
             t = Mathf.Lerp(0.9f, w[3] > 0.5f ? 7.0f : rive > 0 || w[6] > 0.5f || haut > 0.5f ? 5f : 3.4f, t);
             var s = d * (_p.Rayon + h);
@@ -335,6 +338,7 @@ public partial class Semeur
         Relief(0.30f, _c.Mesas, k => _ch.Poids(k)[(int)Zone.Savane] > P && _ch.Alt[k] > 1f, 0.8f);
         Relief(0.30f, _c.MesasPetites, k => _ch.Poids(k)[(int)Zone.Savane] + _ch.Poids(k)[(int)Zone.Desert] > P && _ch.Alt[k] > 1f, 0.8f);
         Relief(0.32f, _c.Pics, k => _ch.Poids(k)[(int)Zone.Neige] > P && Mathf.Abs(_ch.Alt[k] - Planete.AltitudeLac) > 0.4f && _ch.Alt[k] > 1f, 1.5f);
+        Relief(0.34f, _c.Pics, k => _ch.Poids(k)[(int)Zone.Montagne] > P && _ch.Alt[k] is > 1f and < 40f, 2f);
         Relief(0.16f, _c.Basaltes, k => _ch.Poids(k)[(int)Zone.Bosquet] + _ch.Poids(k)[(int)Zone.Marais] + _ch.Poids(k)[(int)Zone.Champignons] > P || (_ch.Mer[k] > 0.05f && _ch.Alt[k] is > -4f and < 2f && _ch.Poids(k)[(int)Zone.Lagon] < 0.3f), 1.2f);
 
         Arbres(Zone.Marais, 13, _c.Morts, 0.65f, 1.15f, 5.5f, -0.7f, 12f, 0.7f);
@@ -347,6 +351,8 @@ public partial class Semeur
         Arbres(Zone.Jungle, 13, _c.Geants, 0.7f, 1.12f, 6.5f, 0.3f, 18f, 0.8f, 0f, true);
         Arbres(Zone.Jungle, 13, _c.PalmiersJungle, 0.7f, 1.2f, 3.2f, 0.2f, 18f, 0.8f);
         Arbres(Zone.Neige, 24, _c.Sapins, 0.6f, 1.25f, 4.2f, 1f, 30f, 0.78f, 0.6f);
+        Arbres(Zone.Montagne, 7, _c.Sapins, 0.45f, 0.95f, 5f, 1f, 42f, 0.76f, 0.6f);
+        Arbres(Zone.Montagne, 6, _c.Morts, 0.45f, 0.85f, 6f, 1f, 46f, 0.74f, 0.3f);
         Arbres(Zone.Lagon, 20, _c.Palmiers, 0.75f, 1.2f, 3.8f, 0.35f, 9f, 0.8f, 0.4f);
         Arbres(Zone.Champignons, 10, _c.Champignons, 0.7f, 1.3f, 6.5f, 0.2f, 20f, 0.8f);
         Arbres(Zone.Champignons, 18, _c.ChampisMoyens, 0.7f, 1.3f, 2.4f, 0.1f, 20f, 0.75f);

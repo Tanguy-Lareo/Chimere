@@ -27,6 +27,16 @@ public class Aile
     /// <summary>Aile emplumée grande ouverte : la main dans le prolongement du bras. Le modèle, lui, a le poignet plié.</summary>
     public Quaternion MainTendue = Quaternion.Identity; public bool Plumes;
     public float Cote => Left ? 1f : -1f;
+    /// <summary>
+    /// Aile qui porte sa forme repliée, sculptée dans le modèle : chaque sommet a une seconde place, en bouclier contre le flanc.
+    /// Bouclier : axes de cette forme (vers l'arrière, vers le haut, vers l'extérieur) dans le repère du bras.
+    /// Galbe : surface du second degré qui épouse le corps porteur, en part de l'échelle de la pièce.
+    /// </summary>
+    public bool Sculptee; public Basis Bouclier = Basis.Identity; public float[] Galbe;
+    /// <summary>Le bouclier vu du tronc : de ses coordonnées vers l'espace du pivot du corps, échelle comprise.</summary>
+    public Transform3D Flanc = Transform3D.Identity;
+    /// <summary>Points les plus bas du bouclier, dans le repère du bras : la marche les tient hors du sol.</summary>
+    public Vector3[] Bas;
 }
 
 public static class Ailes
@@ -61,6 +71,114 @@ public static class Ailes
             return l.ToArray();
         }
         return _points[cle] = (De(aile, main), main == null ? System.Array.Empty<Vector3>() : De(main, null));
+    }
+
+    static readonly Dictionary<string, Vector4[]> _places = new();
+
+    /// <summary>Places repliées d'une aile (arrière, haut, dehors, dehors sans l'épaisseur des plumes), depuis l'épaule ; vide si le modèle n'en porte pas.</summary>
+    static Vector4[] Places(string id, Node3D aile)
+    {
+        string cle = id + aile.Name; if (_places.TryGetValue(cle, out var p)) return p;
+        var l = new HashSet<Vector4>();
+        foreach (var m in aile.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Append(aile as MeshInstance3D))
+            for (int s = 0; s < (m?.Mesh?.GetSurfaceCount() ?? 0); s++) { if (Places(m.Mesh.SurfaceGetArrays(s)) is not { } q) return _places[cle] = System.Array.Empty<Vector4>(); l.UnionWith(q); }
+        return _places[cle] = l.ToArray();
+    }
+
+    /// <summary>Seconde place de chaque sommet d'une surface, rangée par le modèle dans ses deux jeux d'UV ; nulle s'il n'en a pas.</summary>
+    static Vector4[] Places(Godot.Collections.Array a)
+    {
+        if (a[(int)Mesh.ArrayType.TexUV].VariantType == Variant.Type.Nil || a[(int)Mesh.ArrayType.TexUV2].VariantType == Variant.Type.Nil) return null;
+        var u = a[(int)Mesh.ArrayType.TexUV].AsVector2Array(); var v = a[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+        return u.Length == 0 || v.Length == 0 ? null : u.Zip(v, (x, y) => new Vector4(x.X, x.Y, y.X, y.Y)).ToArray();
+    }
+
+    /// <summary>Forme repliée d'une surface d'aile, dans le repère de son nœud (bras ou main) ; nulle si l'aile n'en a pas.</summary>
+    public static Vector3[] Repliee(Creature c, Node3D maillage, Godot.Collections.Array surface)
+    {
+        foreach (var a in c.Wings)
+        {
+            if (!a.Sculptee || maillage != a.Node && !a.Node.IsAncestorOf(maillage)) continue;
+            if (Places(surface) is not { } q) return null;
+            bool main = maillage == a.Main || a.Main.IsAncestorOf(maillage); var h = new Basis(a.MainPlie.Inverse());
+            return q.Select(k => { var x = a.Bouclier * Epouse(a, k); return main ? h * (x - a.Poignet) : x; }).ToArray();
+        }
+        return c.Wings.Count == 2 && c.Wings.All(a => a.Sculptee) ? surface[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? null : Scapulaires(c, maillage, surface[(int)Mesh.ArrayType.Vertex].AsVector3Array(), surface[(int)Mesh.ArrayType.Index].AsInt32Array()) : null;
+    }
+
+    /// <summary>Hauteur du sol sous la bête au repos, vue du pivot du corps ; très bas si elle n'a pas de pattes.</summary>
+    static float Sol(Creature c) => c.Legs.Count == 0 ? -99f : c.Legs.Min(l => (PartValidator.RelativeTransform(l.Foot, c.BodyPivot) * l.TipOffset).Y);
+
+    /// <summary>
+    /// Plumes d'épaule, plantées dans le dos : sous une aile repliée elles s'effacent contre le corps. Sur leur oiseau elles y sont
+    /// déjà ; sur un autre dos, ou agrandies, elles traverseraient le bouclier.
+    /// </summary>
+    static Vector3[] Scapulaires(Creature c, Node3D maillage, Vector3[] v, int[] index)
+    {
+        var t = PartValidator.RelativeTransform(maillage, c.BodyPivot); var retour = t.AffineInverse(); string id = c.Blueprint.Parts[Slots.Dos].Id;
+        var ailes = c.Wings.OrderBy(a => a.Left ? 0 : 1).Select(a => (vers: a.Flanc.AffineInverse(), a, lieux: Places(id, a.Node).Select(k => Epouse(a, k)).ToArray())).ToArray();
+        float large = ailes[0].lieux.Max(k => k.X) * 0.07f, sol = Sol(c); var res = (Vector3[])v.Clone();
+        // Une plume s'efface d'un bloc : tirée par un seul coin, elle se dresserait en écharde.
+        foreach (var plume in LivingSkin.Pieces(index.Select(i => v[i]).ToArray()))
+        {
+            var coins = plume.SelectMany(f => new[] { index[3 * f], index[3 * f + 1], index[3 * f + 2] }).Distinct().ToArray();
+            var (vers, a, lieux) = ailes[coins.Sum(i => (t * v[i]).X) >= 0 ? 0 : 1]; float trop = 0;
+            foreach (int i in coins)
+            {
+                var q = vers * (t * v[i]); float dessous = float.MaxValue;
+                foreach (var k in lieux) if (Mathf.Abs(k.X - q.X) < large && Mathf.Abs(k.Y - q.Y) < large && k.Z < dessous) dessous = k.Z;
+                trop = Mathf.Max(trop, q.Z - dessous);
+            }
+            // Sans passer de l'autre côté de l'échine, ni ressortir sous le ventre.
+            trop = Mathf.Min(trop, coins.Average(i => Mathf.Abs((t * v[i]).X)) / a.Flanc.Basis.Z.Length() + 0.02f); trop = Mathf.Max(0f, trop);
+            // Une plume de l'échine descend se cacher sous l'aile ; celle qui pend déjà sur le flanc n'a pas à descendre davantage.
+            float descend = coins.Average(i => (vers * (t * v[i])).Y) > 0f ? Mathf.Min(1.6f * large, 1.5f * trop) : 0f;
+            var place = coins.Select(i => a.Flanc * (vers * (t * v[i]) - new Vector3(0, descend, trop))).ToArray();
+            float monte = Mathf.Max(0f, sol + 0.02f - place.Min(p => p.Y));   // manteau de 250 % : il pendrait dans le sol
+            for (int k = 0; k < coins.Length; k++) res[coins[k]] = retour * (place[k] + new Vector3(0, monte, 0));
+        }
+        return res;
+    }
+
+    /// <summary>Place d'un sommet replié une fois l'aile plaquée sur le corps qui la porte.</summary>
+    static Vector3 Epouse(Aile a, Vector4 k) => new(k.X, k.Y, a.Galbe == null ? k.Z : k.Z - k.W + Relief * k.W + Courbe(a.Galbe, k.X, k.Y));
+    static float Courbe(float[] g, float x, float y) => g[0] + g[1] * x + g[2] * y + g[3] * x * x + g[4] * y * y + g[5] * x * y;
+
+    /// <summary>Part du bombé d'origine gardée par le bouclier une fois plaqué ; poids du modèle face au corps ; poids d'un point où le corps dépasserait ; poids d'un point plus haut que le dos, qui se rabat vers l'échine ; poids du modèle là où il n'y a pas de corps.</summary>
+    const float Relief = 0.80f, PoidsModele = 0.06f, PoidsDehors = 5f, PoidsDos = 0.15f, PoidsVide = 0.45f;
+
+    /// <summary>
+    /// Plaque le bouclier sur le flanc : la surface du second degré la plus proche du corps, plutôt dehors que dedans. Elle ne suit ni
+    /// les muscles ni le poil, si bien que l'aile garde ses grands plans lisses, sur un oiseau comme sur un ours.
+    /// </summary>
+    static void Plaque(Aile a, Vector4[] places, Flanc flanc, Vector3 epaule, float ech, Vector3 arriere, Vector3 haut)
+    {
+        a.Galbe = null; float s = a.Cote; var pts = new List<(float x, float y, float e, float w)>();
+        for (int i = 0; i < places.Length; i += 2)
+        {
+            var k = places[i]; var p = epaule + ech * (arriere * k.X + haut * k.Y); float l = flanc.Largeur(p.Y, p.Z);
+            pts.Add((k.X, k.Y, k.W, l > 0f ? PoidsModele : PoidsVide)); if (l > 0f) pts.Add((k.X, k.Y, (l - epaule.X * s) / ech, 1f)); else if (p.Y > flanc.Dos(p.Z)) pts.Add((k.X, k.Y, -epaule.X * s / ech, PoidsDos));
+        }
+        float[] g = null;
+        for (int tour = 0; tour < 6; tour++)
+        {
+            var m = new double[6, 7];
+            foreach (var (x, y, e, w0) in pts)
+            {
+                double w = w0; if (g != null && w0 >= 1f && e > Courbe(g, x, y)) w *= PoidsDehors;
+                double[] b = { 1, x, y, x * x, y * y, x * y };
+                for (int i = 0; i < 6; i++) { for (int j = 0; j < 6; j++) m[i, j] += w * b[i] * b[j]; m[i, 6] += w * b[i] * e; }
+            }
+            for (int i = 0; i < 6; i++) m[i, i] += 1e-6;
+            for (int i = 0; i < 6; i++)
+            {
+                int q = i; for (int j = i + 1; j < 6; j++) if (System.Math.Abs(m[j, i]) > System.Math.Abs(m[q, i])) q = j;
+                for (int j = 0; j < 7; j++) (m[i, j], m[q, j]) = (m[q, j], m[i, j]);
+                for (int r = 0; r < 6; r++) { if (r == i) continue; double f = m[r, i] / m[i, i]; for (int j = i; j < 7; j++) m[r, j] -= f * m[i, j]; }
+            }
+            g = Enumerable.Range(0, 6).Select(i => (float)(m[i, 6] / m[i, i])).ToArray();
+        }
+        a.Galbe = g;
     }
 
     /// <summary>Rotation qui mène le couple d'axes (u, c) sur (u2, c2) ; c et c2 sont redressés.</summary>
@@ -207,7 +325,7 @@ public static class Ailes
         if (c.Wings.Count == 0) return;
         if (espece != null && _plis.TryGetValue(espece, out var su) && su.Length == c.Wings.Count)
         {
-            for (int i = 0; i < su.Length; i++) { var (a, q) = (c.Wings[i], su[i]); (a.Pli, a.Ecart, a.Serre, a.BrasPlie, a.MainPlie, a.DoigtsFermes) = (q.Pli, q.Ecart, q.Serre, q.BrasPlie, q.MainPlie, q.DoigtsFermes); }
+            for (int i = 0; i < su.Length; i++) { var (a, q) = (c.Wings[i], su[i]); (a.Pli, a.Ecart, a.Serre, a.BrasPlie, a.MainPlie, a.DoigtsFermes) = (q.Pli, q.Ecart, q.Serre, q.BrasPlie, q.MainPlie, q.DoigtsFermes); (a.Sculptee, a.Bouclier, a.Galbe, a.Flanc, a.Bas) = (q.Sculptee, q.Bouclier, q.Galbe, q.Flanc, q.Bas); }
             return;
         }
         Range(c);
@@ -219,12 +337,24 @@ public static class Ailes
     /// <summary>Oublie les plis partagés (changement de monde).</summary>
     public static void Vide() => _plis.Clear();
 
+    /// <summary>Pente des ailes sculptées, redressée autant qu'il faut pour que de très grandes ailes ne traînent pas par terre.</summary>
+    static float HorsSol(Creature c, float tau)
+    {
+        var a = c.Wings[0]; if (!a.Plumes || c.Legs.Count == 0 || Places(c.Blueprint.Parts[Slots.Dos].Id, a.Node) is not { Length: > 0 } places) return tau;
+        float sol = Sol(c);
+        var parent = PartValidator.RelativeTransform((Node3D)a.Node.GetParent(), c.BodyPivot); float ech = parent.Basis.Scale.X, y = (parent * a.Origine).Y;
+        float libre = (y - sol) * 0.93f;
+        for (float t = tau; t > tau - 0.7f; t -= 0.05f) if (places.Max(k => ech * (k.X * Mathf.Sin(t) - k.Y * Mathf.Cos(t))) < libre) return t;
+        return tau - 0.7f;
+    }
+
     static void Range(Creature c)
     {
         var flanc = new Flanc(c);
         float tau = Mathf.Max(0f, Pente(c) * 0.88f - 0.06f);
         // Sur un dos plat, des plumes rangées à l'horizontale se dresseraient en éventail au-dessus de la croupe : elles plongent un peu.
         if (Emplumee(c.Wings[0].Node)) tau = Mathf.Max(tau, 0.30f);
+        tau = HorsSol(c, tau);
         var arriere = new Vector3(0, -Mathf.Sin(tau), -Mathf.Cos(tau));
         var bas = new Vector3(0, -Mathf.Cos(tau), Mathf.Sin(tau));
         foreach (var a in c.Wings)
@@ -243,6 +373,14 @@ public static class Ailes
                 a.Serre = SerreMembrane;
                 pli0 = new Basis(Vector3.Right, -tau + 0.02f);
                 bas = Vector3.Up;
+            }
+            if (a.Plumes && Places(c.Blueprint.Parts[Slots.Dos].Id, a.Node) is { Length: > 0 } places)
+            {
+                a.Sculptee = true; a.Ecart = Vector3.Zero; a.Pli = (droit.Transposed() * pli0).Orthonormalized().GetRotationQuaternion();
+                a.Bouclier = pli0.Transposed() * new Basis(arriere, -bas, new Vector3(s, 0, 0));
+                a.Flanc = new Transform3D(new Basis(arriere * ech, -bas * ech, new Vector3(s * ech, 0, 0)), parent.Origin + parent.Basis * a.Origine);
+                Plaque(a, places, flanc, parent.Origin + parent.Basis * a.Origine, ech, arriere, -bas);
+                a.Bas = new[] { 0f, 0.35f, 0.8f, 3f }.Select(x => a.Bouclier * Epouse(a, places.MaxBy(k => x * k.X - k.Y))).ToArray(); continue;
             }
             // Échantillon de l'aile, hors de l'attache qui est faite pour plonger dans le dos.
             var pts = new List<Vector3>();
@@ -324,6 +462,13 @@ public static class Ailes
                 }
             }
         }
+        /// <summary>Hauteur du dos à cette longueur ; infinie devant et derrière le corps.</summary>
+        public float Dos(float z)
+        {
+            if (_dos.Count == 0) foreach (var (y, k) in _l.Keys) if (!_dos.TryGetValue(k, out int h) || y > h) _dos[k] = y;
+            return _dos.TryGetValue(Mathf.FloorToInt(z / Pas), out int m) ? (m + 1) * Pas : float.MaxValue;
+        }
+        readonly Dictionary<int, int> _dos = new();
         public float Largeur(float y, float z) => _l.TryGetValue((Mathf.FloorToInt(y / Pas), Mathf.FloorToInt(z / Pas)), out var w) ? w : float.MinValue;
     }
 }

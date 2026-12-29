@@ -121,7 +121,7 @@ public partial class Planete
         // Teintes étrangères : au plus la moitié du cercle pour la flore, un quart pour le ciel.
         _teinteFlore = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.5f; _teinteCiel = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.28f;
         for (int i = 0; i < Biomes.Nb; i++) Climats[i] = TeinteClimat(Biomes.Tous[i].Climat);
-        Continents(); PlaceRegions(r); Relie(); ChoisitDepart(); PlaceSpeciaux(); if (complet) { Merveilles = new Merveilles(this); PlaceLieux(); Merveilles.Inscrit(); }
+        Continents(); PlaceRegions(r); Relie(); ChoisitDepart(); PlaceSpeciaux(); PlaceMontagnes(); if (complet) { Merveilles = new Merveilles(this); PlaceLieux(); Merveilles.Inscrit(); }
         PlaceFonds(); if (complet) PlaceLieuxMarins();
     }
 
@@ -207,7 +207,7 @@ public partial class Planete
             var q = Regions.Where(x => (int)x.Zone < 0).OrderBy(x => Ecart(x, b)).First();
             q.Zone = (Zone)b; compte[b]++;
         }
-        ChoisitSpeciales(compte);
+        ChoisitSpeciales(compte); ChoisitMontagnes(compte);
         foreach (var q in Regions.Where(x => (int)x.Zone < 0))
         {
             int b = Enumerable.Range(0, Biomes.NbBase).OrderBy(b => Ecart(q, b) + 0.10f * compte[b] + (b is 7 or 8 ? 0.05f : 0)).First();
@@ -328,7 +328,7 @@ public partial class Planete
         if ((x = w[(int)Zone.Lagon]) > Min) h += x * (-0.75f + 3.1f * Bruit.Fbm(p / 27f, 3, g + 95));
         if ((x = w[(int)Zone.Champignons]) > Min) h += x * Mathf.Lerp(3.4f + 3.2f * Bruit.Fbm(p / 27f, 3, g + 85), -1.1f, mare);
 
-        float special = w[(int)Zone.Feu] + w[(int)Zone.Soufre] + w[(int)Zone.Cristal] + w[(int)Zone.Foudre];
+        float special = w[(int)Zone.Feu] + w[(int)Zone.Soufre] + w[(int)Zone.Cristal] + w[(int)Zone.Foudre] + w[(int)Zone.Montagne];
         if (special > Min) h += SolSpecial(w, p, g);
 
         // Chaînes de montagnes : arêtes longues, coupées de cols ; jamais sur le lagon, le marais ni le départ.
@@ -339,6 +339,11 @@ public partial class Planete
         h = Mathf.Lerp(2.2f, h, Bruit.Lisse(7, 24, dep));
 
         float mer = Mer(d) * (1f - 0.88f * lagon), cone = 0;
+        foreach (var m in Massifs)
+        {
+            if (d.Dot(m.Plan.Dir) < 0.9f) continue; var q = m.Plan.Vers(d); if (q.LengthSquared() > m.Portee * m.Portee) continue;
+            float x2 = m.Relief(q, out float abri); h = Mathf.Lerp(h, m.Plaine, abri); mer *= 1 - abri; cone += x2;
+        }
         if (w[(int)Zone.Feu] > Min)
             foreach (var c in Contrees)
             {
@@ -352,11 +357,11 @@ public partial class Planete
     // ---------- Lieux ----------
 
     /// <summary>Un biome spécial accueille aussi les lieux du biome ordinaire qui lui ressemble.</summary>
-    static Zone Parent(Zone z) => z switch { Zone.Feu => Zone.Desert, Zone.Soufre => Zone.Savane, Zone.Cristal => Zone.Champignons, Zone.Foudre => Zone.Marais, _ => z };
+    static Zone Parent(Zone z) => z switch { Zone.Feu => Zone.Desert, Zone.Soufre => Zone.Savane, Zone.Cristal => Zone.Champignons, Zone.Foudre => Zone.Marais, Zone.Montagne => Zone.Neige, _ => z };
 
     /// <summary>Un lieu par région au moins, deux dans les grandes ; jamais trop près l'un de l'autre ni du départ.</summary>
     /// <summary>Rayon au sol de chaque genre de lieu, au plus large de ses variantes : construire le modèle serait bien plus long.</summary>
-    static readonly float[] Emprises = { 25, 32, 17, 14, 13, 16, 19, 20, 23, 14, 18, 18 };
+    static readonly float[] Emprises = { 25, 32, 17, 14, 13, 16, 19, 20, 23, 14, 18, 19 };
 
     void PlaceLieux()
     {
@@ -373,9 +378,11 @@ public partial class Planete
                 float a = (float)rng.NextDouble() * Mathf.Tau, l = Mathf.Lerp(12f, 190f, Mathf.Sqrt((float)rng.NextDouble())) / Rayon;
                 var d = (q.Dir + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * l).Normalized();
                 if (d.DistanceTo(Depart) * Rayon < 70f || Lieux.Any(o => o.Dir.DistanceTo(d) * Rayon < 130f) || Merveilles.Pres(d, 45f)) continue;
-                float h = Brute(d); if (h < 0.9f || h > 32f || Danger(d) < 24f) continue;
+                float h = Brute(d); if (h < 0.9f || h > 32f || Danger(d) < 24f || Massifs.Any(m => m.Plan.Dir.DistanceTo(d) * Rayon < m.A * 1.12f + 62f)) continue;
                 Span<float> w = stackalloc float[Biomes.Nb]; Poids(d, w, out _);
                 if (w[(int)q.Zone] < 0.8f) continue;
+                // Un lieu aplanit le sol jusqu'à 1,9 fois son emprise : la lave qu'il raboterait resterait suspendue. Le tirage sauté garde les autres planètes telles quelles.
+                if (Danger(d) < Emprises[(int)genres[0]] * 1.9f + 2f) { rng.NextDouble(); continue; }
                 // Le plus plat des endroits essayés, un peu à l'écart des sentiers.
                 float pente = 0; for (int c = 0; c < 6; c++) pente = Mathf.Max(pente, Mathf.Abs(Brute((d + (b.X * Mathf.Cos(c * 1.047f) + b.Z * Mathf.Sin(c * 1.047f)) * 12f / Rayon).Normalized()) - h));
                 float n = pente + Bruit.Lisse(14, 4, Sentier(d)) * 6f + (float)rng.NextDouble() * 1.5f;

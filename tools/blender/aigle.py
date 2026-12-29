@@ -9,7 +9,7 @@ import math
 import numpy as np
 
 from atelier import *
-from oiseau import COUVERTURE, REMIGE, _hasard, _sur, plume
+from oiseau import COUVERTURE, REMIGE, Bouclier, _hasard, _sur, plume
 
 A = "aigle"
 
@@ -282,7 +282,7 @@ DOIGT = (0.610, 0.050, 0.590)
 DEVANT = (0.10, 1.0, 0.18)      # le dessous de l'aile, à demi ouverte, regarde devant
 
 
-def _rang(g, os_, bouts, n, long, W, dy, couleur, dos, profil=COUVERTURE, graine=0, t0=0.0, t1=1.0):
+def _rang(g, os_, bouts, n, long, W, dy, couleur, dos, profil=COUVERTURE, graine=0, t0=0.0, t1=1.0, place=None):
     """Un rang de plumes le long de l'os : bases sur os_, orientées vers les points de « bouts », longueur en part de l'écart."""
     for i in range(n):
         t = t0 + (t1 - t0) * (i + 0.5) / n
@@ -290,12 +290,14 @@ def _rang(g, os_, bouts, n, long, W, dy, couleur, dos, profil=COUVERTURE, graine
         o = np.array((0, dy + 0.0025 * (i % 2), 0))
         L = long(t) if callable(long) else long
         c = couleur(t, i)
-        plume(g, a + o, a + (b - a) * L + o * 1.15, W(t) if callable(W) else W, DEVANT, c, dos(t, i) if dos else None, profil, graine=graine + i, epais=0.05)
+        plume(g, a + o, a + (b - a) * L + o * 1.15, W(t) if callable(W) else W, DEVANT, c, dos(t, i) if dos else None, profil, graine=graine + i, epais=0.05, pli=place(t, i))
 
 
 def aile():
     """Aile gauche à demi ouverte. Renvoie (bras, main) : le bras porte les secondaires, la main les primaires."""
     bras, main = Geo(), Geo()
+    S = Bouclier(0.69)
+    cache = lambda t, i: S.cache(t)
     axe_b = [(0.060, 0.035, 0.575), AILE, COUDE, MAIN]
     axe_m = [MAIN, DOIGT]
     # bouts des rémiges, relevés sur l'artwork (du corps vers l'extrémité)
@@ -307,40 +309,46 @@ def aile():
     for i in range(7):
         t = (i + 0.5) / 7
         a = _sur([(0.115, 0.010, 0.560), (0.265, -0.005, 0.550), (0.455, 0.060, 0.615)], t)
-        plume(bras, a, _sur(sec, t) + np.array((0, 0.003 * i, 0)), 0.084, DEVANT, brun(0.30 + 0.22 * (i % 2)), mix(MAUVE, SOMBRE, 0.45), graine=i, epais=0.05, galbe=0.02)
+        plume(bras, a, _sur(sec, t) + np.array((0, 0.003 * i, 0)), 0.084, DEVANT, brun(0.30 + 0.22 * (i % 2)), mix(MAUVE, SOMBRE, 0.45), graine=i, epais=0.05, galbe=0.02, pli=S.tuile(t, 1.7 / 7, 0.34, S.sec[0] + S.sec[1] * t, 1.0))
     for i, b in enumerate(pri):
         t = i / 8
         a = _sur([(0.470, 0.062, 0.620), (0.545, 0.055, 0.610), (0.605, 0.040, 0.580)], t)
         c = mix(brun(0.45 + 0.25 * (i % 2)), ROUILLE, 0.10 if i < 8 else 0.55)
-        plume(main, a, np.asarray(b) + np.array((0, 0.004 * i, 0)), 0.082 - 0.018 * t, DEVANT, c, mix(MAUVE, SOMBRE, 0.40), graine=i + 9, epais=0.05, galbe=0.03 * t)
+        plume(main, a, np.asarray(b) + np.array((0, 0.004 * i, 0)), 0.082 - 0.018 * t, DEVANT, c, mix(MAUVE, SOMBRE, 0.40), graine=i + 9, epais=0.05, galbe=0.03 * t,
+              pli=S.primaire(i, len(pri)))
     # plumes de jonction : portées par le bras, cachées sous la main au repos, elles comblent l'écart quand le poignet s'ouvre
     for i, (b, k) in enumerate((((0.505, -0.128, 0.222), 0.40), ((0.585, -0.140, 0.236), 0.55), ((0.655, -0.140, 0.270), 0.45))):
         o = np.array((0.452 + 0.008 * i, 0.052, 0.618))
         b = np.asarray(b)
-        plume(bras, o, b, 0.088, DEVANT, brun(k), mix(MAUVE, SOMBRE, 0.40), graine=i + 20, epais=0.04)
+        plume(bras, o, b, 0.088, DEVANT, brun(k), mix(MAUVE, SOMBRE, 0.40), graine=i + 20, epais=0.04, pli=S.tuile(0.3 + 0.2 * i, 0.30, 0.36, 0.86, 0.6))
         for dy, L, W, c in ((0.008, 0.56, 0.070, mix(PALE, BRUN, 0.20 + 0.15 * (i % 2))), (-0.034, 0.56, 0.086, mix(MAUVE, BRUN, 0.55))):
             e = np.array((0, dy, 0))
-            plume(bras, o + e, o + (b - o) * L + e, W, DEVANT, c, None, COUVERTURE, graine=i + 24, epais=0.05)
+            plume(bras, o + e, o + (b - o) * L + e, W, DEVANT, c, None, COUVERTURE, graine=i + 24, epais=0.05, pli=S.cache(0.3 + 0.2 * i))
     # dessous (devant) : grandes couvertures, pâles à la main, sombres au bras ; moyennes rouille ; petites dorées
     ob, om = axe_b[1:], [(0.470, 0.080, 0.640), (0.610, 0.050, 0.592)]
-    _rang(bras, ob, sec, 5, 0.62, 0.084, 0.012, lambda t, i: brun(0.55 + 0.3 * (i % 2)) if t < 0.60 else mix(PALE, BRUN, 0.25), None, graine=30)
-    _rang(main, om, pri, 7, lambda t: 0.56 + 0.05 * math.sin(9 * t) - 0.14 * t, 0.062, 0.014, lambda t, i: mix(mix(PALE, CREME, 0.10 + 0.25 * (i % 2)), BRUN, 0.55 * pas(0.60, 0.95, t)), None, REMIGE, graine=40)
-    _rang(bras, ob, sec, 6, 0.43, 0.082, 0.024, lambda t, i: mix(ROUILLE, BRUN, 0.55 + 0.25 * (i % 2)), None, graine=50)
-    _rang(main, om, pri, 5, 0.34, 0.062, 0.026, lambda t, i: mix(BRUN, ROUILLE, 0.35 + 0.3 * (i % 2)), None, graine=60)
-    _rang(bras, ob, sec, 6, 0.28, 0.078, 0.036, lambda t, i: mix(ROUILLE, FAUVE, 0.35 + 0.35 * (i % 2)), None, graine=70)
-    _rang(main, om, pri, 4, 0.20, 0.052, 0.036, lambda t, i: mix(ROUILLE, FAUVE, 0.55 + 0.3 * (i % 2)), None, graine=80)
+    _rang(bras, ob, sec, 5, 0.62, 0.084, 0.012, lambda t, i: brun(0.55 + 0.3 * (i % 2)) if t < 0.60 else mix(PALE, BRUN, 0.25), None, graine=30, place=cache)
+    _rang(main, om, pri, 7, lambda t: 0.56 + 0.05 * math.sin(9 * t) - 0.14 * t, 0.062, 0.014, lambda t, i: mix(mix(PALE, CREME, 0.10 + 0.25 * (i % 2)), BRUN, 0.55 * pas(0.60, 0.95, t)), None, REMIGE, graine=40, place=cache)
+    _rang(bras, ob, sec, 6, 0.43, 0.082, 0.024, lambda t, i: mix(ROUILLE, BRUN, 0.55 + 0.25 * (i % 2)), None, graine=50, place=cache)
+    _rang(main, om, pri, 5, 0.34, 0.062, 0.026, lambda t, i: mix(BRUN, ROUILLE, 0.35 + 0.3 * (i % 2)), None, graine=60, place=cache)
+    _rang(bras, ob, sec, 6, 0.28, 0.078, 0.036, lambda t, i: mix(ROUILLE, FAUVE, 0.35 + 0.35 * (i % 2)), None, graine=70, place=cache)
+    _rang(main, om, pri, 4, 0.20, 0.052, 0.036, lambda t, i: mix(ROUILLE, FAUVE, 0.55 + 0.3 * (i % 2)), None, graine=80, place=cache)
     # dessus (derrière) : mêmes étages, brun violacé puis doré au bord d'attaque
     d = lambda k: (lambda t, i: mix(MAUVE, BRUN, k + 0.3 * (i % 2)))
     for g, o, b, n, gr in ((bras, ob, sec, 5, 100), (main, om, pri, 5, 140)):
-        _rang(g, o, b, n, 0.58, 0.092, -0.030, d(0.45), d(0.30), graine=gr)
-        _rang(g, o, b, n, 0.40, 0.088, -0.042, d(0.10), d(0.05), graine=gr + 10)
-        _rang(g, o, b, n, 0.24, 0.080, -0.050, lambda t, i: mix(FAUVE, MAUVE, 0.35), lambda t, i: mix(FAUVE, MAUVE, 0.30 + 0.3 * (i % 2)), graine=gr + 20)
+        m = g is main
+        tuile = lambda r: (lambda t, i: S.tuile(t, 1.45 / 5, S.rangs[r][0], S.rangs[r][1] - 0.05 * m, 2.0 + r - 0.5 * m))
+        _rang(g, o, b, n, 0.58, 0.092, -0.030, d(0.45), d(0.30), graine=gr, place=tuile(0))
+        _rang(g, o, b, n, 0.40, 0.088, -0.042, d(0.10), d(0.05), graine=gr + 10, place=tuile(1))
+        _rang(g, o, b, n, 0.24, 0.080, -0.050, lambda t, i: mix(FAUVE, MAUVE, 0.35), lambda t, i: mix(FAUVE, MAUVE, 0.30 + 0.3 * (i % 2)), graine=gr + 20, place=tuile(2))
     # bras charnu et bord d'attaque doré
     peau = lambda t, j, p: mix(mix(FAUVE, OR, 0.65 if j in (0, 1, 7) else 0.15), ROUILLE, 0.55 if j in (3, 4, 5) else 0.0)
+    ib, im = len(bras.v), len(main.v)
     bras.add(boudin(lisse([axe_b[0] + (0.040,), AILE + (0.052,), (0.180, 0.030, 0.590, 0.046), COUDE + (0.040,), (0.370, 0.055, 0.622, 0.038), MAIN + (0.042,), (0.500, 0.085, 0.650, 0.020)], 2), peau, n=8, plat=0.85, axe=(0, 0, 1), mat=POIL, nuance=0.26))
     main.add(boudin(lisse([(0.440, 0.082, 0.650, 0.026), MAIN + (0.043,), (0.535, 0.078, 0.632, 0.037), (0.600, 0.058, 0.592, 0.027), (0.668, 0.030, 0.520, 0.016), (0.730, 0.000, 0.440, 0.001)], 2), peau, n=8, plat=0.75, axe=(0, 0, 1), mat=POIL, nuance=0.26))
+    S.manche(bras, ib, 8)
+    S.manche(main, im, 8, epaule=False)
     # alule
-    plume(main, (0.545, 0.080, 0.640), (0.755, 0.000, 0.440), 0.050, DEVANT, mix(FAUVE, ROUILLE, 0.4), mix(MAUVE, FAUVE, 0.3), COUVERTURE, graine=3)
+    plume(main, (0.545, 0.080, 0.640), (0.755, 0.000, 0.440), 0.050, DEVANT, mix(FAUVE, ROUILLE, 0.4), mix(MAUVE, FAUVE, 0.3), COUVERTURE, graine=3, pli=S.cache(0.5))
     return bras, main
 
 

@@ -27,7 +27,7 @@ public partial class LivingSkin
     {
         string slot = p.Key.EndsWith("_R") ? p.Key[..^2] : p.Key;
         if (p.Kind == SoftNormals.Matter.Plume ? slot is not (Slots.Corps or Slots.Cou or Slots.Tete) : p.Kind != SoftNormals.Matter.Poil) return;
-        if (Slots.IsLeg(slot)) return;
+        if (Slots.IsLeg(slot) || p.P2 != null) return;   // une aile ne se hérisse pas : elle s'ouvre
         p.U2 = new Vector2[p.P.Length];
         var grandes = new System.Collections.Generic.List<(Aabb boite, float aire, float z0, float z1, float h)>();
         foreach (var (b, boite) in Pieces(p.P).Select(b => (b, boite: Boite(p.P, b))).OrderByDescending(x => x.boite.Size.LengthSquared()))

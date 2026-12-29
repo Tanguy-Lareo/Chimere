@@ -10,7 +10,7 @@ public partial class CameraSuivi : Camera3D
     /// <summary>Faux : caméra posée à la main (captures).</summary>
     public bool Suit = true;
     public float Lacet = 0.35f, Tangage = 0.14f, Distance = 5.5f;
-    float _dist, _distMin = 2f, _distMax = 14f, _lacet, _tangage;
+    float _serre = 1f, _dist, _distMin = 2f, _distMax = 14f, _lacet, _tangage;
     /// <summary>La caméra est sous la surface.</summary>
     public bool SousEau { get; private set; }
     Vector3 _pivot;
@@ -54,23 +54,32 @@ public partial class CameraSuivi : Camera3D
         float dt = (float)delta;
         var but = Cible.PositionAffichee + Vector3.Up * Mathf.Max(Cible.HauteurCorps * 1.18f, 0.55f);
         if (!_init) { _pivot = but; _lacet = Lacet; _tangage = Tangage; _init = true; }
+        // Dans une galerie, elle se serre derrière la bête et descend sous la voûte.
+        float serre = 1f;
+        if (Sol.Boyau(Cible.PositionAffichee, out var b) && b.Profond > 0)
+        {
+            float etroit = Bruit.Lisse(16f, 5f, b.Haut) * Bruit.Lisse(1f, 9f, b.Profond), voute = Sol.Plafond(but.X, but.Z, Cible.PositionAffichee.Y + 0.3f); serre = Mathf.Lerp(1f, 0.62f, etroit);
+            but.Y = Mathf.Min(but.Y, Mathf.Lerp(Cible.PositionAffichee.Y, voute, 0.62f));
+        }
+        _serre = Mathf.Lerp(_serre, serre, _init ? 1f - Mathf.Exp(-2.5f * dt) : 1f);
         float kx = 1f - Mathf.Exp(-11f * dt), ky = 1f - Mathf.Exp(-6f * dt), kr = 1f - Mathf.Exp(-24f * dt);
         _pivot = new Vector3(Mathf.Lerp(_pivot.X, but.X, kx), Mathf.Lerp(_pivot.Y, but.Y, ky), Mathf.Lerp(_pivot.Z, but.Z, kx));
         _lacet = Mathf.LerpAngle(_lacet, Lacet, kr); _tangage = Mathf.Lerp(_tangage, Tangage, kr);
         var dir = new Vector3(Mathf.Sin(_lacet) * Mathf.Cos(_tangage), Mathf.Sin(_tangage), Mathf.Cos(_lacet) * Mathf.Cos(_tangage));
 
         // Recul libre : rochers par lancer de rayon ; se rapproche vite, s'éloigne doucement.
-        float d = Distance;
-        using var q = PhysicsRayQueryParameters3D.Create(_pivot, _pivot + dir * (Distance + 0.35f), 1);
+        float recul = Mathf.Max(Distance * _serre, Mathf.Min(Distance, _distMin * 0.8f)), d = recul;
+        using var q = PhysicsRayQueryParameters3D.Create(_pivot, _pivot + dir * (recul + 0.35f), 1);
         using var hit = GetWorld3D().DirectSpaceState.IntersectRay(q);
         if (hit.Count > 0) d = Mathf.Max(0.9f, _pivot.DistanceTo(hit["position"].AsVector3()) - 0.35f);
         _dist = d < _dist ? Mathf.Lerp(_dist, d, 1f - Mathf.Exp(-18f * dt)) : Mathf.Lerp(_dist, d, 1f - Mathf.Exp(-3.5f * dt));
         var p = _pivot + dir * _dist;
         // Sous l'eau, elle suit ; elle ne reste jamais à cheval sur la surface.
-        float eau = Sol.Eau(p.X, p.Z), fond = Sol.HeightAt(p.X, p.Z); bool noye = eau > fond;
+        float eau = Sol.Eau(p.X, p.Z), fond = Sol.HeightAt(p.X, p.Z, _pivot.Y); bool noye = eau > fond;
         if (Cible.Plonge && Cible.Fond > 0.4f) SousEau = true; else if (!Cible.Plonge) SousEau = false;
         if (SousEau && noye) p.Y = Mathf.Clamp(p.Y, Mathf.Min(fond + 0.35f, eau - 0.5f), eau - 0.45f);
         else { SousEau &= noye; p.Y = Mathf.Max(p.Y, Mathf.Max(fond, eau) + 0.38f); }
+        p.Y = Mathf.Min(p.Y, Mathf.Max(fond + 0.3f, Sol.Plafond(p.X, p.Z, _pivot.Y) - 0.25f));
         GlobalPosition = p;
         LookAt(_pivot + Vector3.Up * _dist * 0.07f, Vector3.Up);
         if (_secousse > 0.01f)
