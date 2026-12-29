@@ -31,6 +31,9 @@ public partial class ProceduralWalker
         f.Pos.Y = Mathf.MoveToward(f.Pos.Y, f.Sol, 0.15f * dt); return false;
     }
 
+    /// <summary>Pente dans le sens de la marche, lissée (positive : elle monte).</summary>
+    Spring _cote;
+
     /// <summary>
     /// Le pied posé épouse la pente, de long et de travers. Incliné, il emmène la cheville vers l'aval : sa place remonte d'autant, pour que la hanche
     /// reste au-dessus d'elle. Sans cela, en côte, la patte de derrière manquerait de longueur et décollerait.

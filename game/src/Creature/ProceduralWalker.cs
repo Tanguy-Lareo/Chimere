@@ -371,6 +371,11 @@ public partial class ProceduralWalker : Node
         _gaitEnergyFast = Mathf.MoveToward(_gaitEnergyFast, moving ? 1f : 0f, dt * 6f);
         float duty = _six ? Mathf.Lerp(Mathf.Lerp(0.72f, 0.60f, trot), 0.40f, run) : Mathf.Lerp(Mathf.Lerp(0.66f, 0.54f, trot), 0.32f, run);   // part du cycle au sol
         float half = leg * Mathf.Min(0.52f, 0.20f + 0.20f * gait) * (1f - _slant);             // demi-longueur d'appui
+        // En côte, la foulée raccourcit et les pieds s'engagent plus haut : derrière, le sol se dérobe et la patte manquerait de longueur.
+        _cote.Step(moving ? Mathf.Clamp(Velocity.Y / Mathf.Max(0.5f, new Vector2(Velocity.X, Velocity.Z).Length()), -0.6f, 0.6f) : 0f, 6f, dt);
+        float cote = Mathf.Max(_cote.X, -0.4f * _cote.X);
+        half *= 1f - 0.7f * cote;
+        var engage = new Vector3(Velocity.X, 0, Velocity.Z).LimitLength(1f) * (Mathf.Max(0f, _cote.X) * 0.28f * leg);
         if (_six) half = Mathf.Clamp(0.62f * _entraxe, Mathf.Lerp(0.65f, 0.85f, run) * half, half);     // les pattes d'un même flanc ne se marchent pas dessus
         float period = Mathf.Clamp(2f * half / (Mathf.Max(pace, 0.12f) * duty), 0.16f, 1.6f);
         float swing = 1f - duty, stance = duty * period;
@@ -385,7 +390,7 @@ public partial class ProceduralWalker : Node
                 f.T += dt / f.Duration;
                 float left = Mathf.Max(0f, 1f - f.T) * f.Duration;
                 var reach = f.HomeVel * (stance * 0.5f);
-                f.To = Ground(home + f.HomeVel * left + (moving ? reach.LimitLength(half * 1.1f) : Vector3.Zero), xf.Origin.Y);
+                f.To = Ground(home + f.HomeVel * left + (moving ? reach.LimitLength(half * 1.1f) + engage : Vector3.Zero), xf.Origin.Y);
                 float t = Mathf.Clamp(f.T, 0, 1);
                 float e = t * t * (3 - 2 * t);
                 var p = f.From.Lerp(f.To, e);
