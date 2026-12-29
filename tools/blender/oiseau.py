@@ -8,6 +8,7 @@ import math
 import numpy as np
 
 from atelier import *
+from atelier import _alea
 
 NOIR = srgb("#0e0c0c")
 DEVANT = (0.10, 1.0, 0.18)      # le dessous de l'aile, à demi ouverte, regarde devant
@@ -360,6 +361,55 @@ def pied(cx, cy, haut, peau, col, clair, k=1.0, doigts=((4, 0.082, 0.0165), (52,
         g.add(boudin([q(0.008 * k, 0.029) + (r * 1.05,), q(0.36 * L, 0.026) + (r * 0.92,), q(0.52 * L, 0.022) + (r * 0.80,), q(0.74 * L, 0.024) + (r * 1.02,), q(L, 0.024) + (r * 0.98,), q(L * 1.16, 0.020) + (r * 0.35,)],
                      peau, n=6, plat=0.95, axe=(0, 0, 1), nuance=0.06))
         g.add(serre(q(L * 1.02, 0.026), q(L + griffe_ * k, 0.0), r * 0.80, col, clair))
+    return g
+
+
+def palmes(cx, cy, haut, peau, ton, ombre, col, clair, k=1.0, doigts=((2, 0.190, 0.0150), (40, 0.170, 0.0140), (-38, 0.170, 0.0140), (168, 0.055, 0.0125)), griffe_=0.026, creux=0.88):
+    """Pied palmé : trois doigts (angle, longueur, rayon) tendus de peau, le premier au milieu, un pouce derrière. creux : bord de la palme, en part des doigts."""
+    g = pied(cx, cy, haut, peau, col, clair, k=k, doigts=doigts, griffe_=griffe_)
+    m = Maille()
+    o = np.array((cx, cy + 0.004 * k, 0))
+    d = lambda a, L, z: o + np.array((math.sin(math.radians(a)) * L, math.cos(math.radians(a)) * L, z)) * k
+    (am, Lm, _), (ae, Le, _), (ai, Li, _) = doigts[:3]
+    for a, b, La, Lb in ((ai, am, Li, Lm), (am, ae, Lm, Le)):
+        c = 0.5 * (a + b)
+        haut_ = [d(c, 0.010, 0.024), d(a, 0.55 * La, 0.020), d(c, 0.55 * La, 0.013), d(b, 0.55 * Lb, 0.020), d(a, 0.98 * La, 0.016), d(c, creux * min(La, Lb), 0.009), d(b, 0.98 * Lb, 0.016)]
+        H = [m.vert(tuple(p), ton) for p in haut_]
+        B = [m.vert(tuple(p - np.array((0, 0, 0.005 * k))), ombre) for p in haut_]
+        for q, tri in enumerate([(0, 2, 1), (0, 3, 2), (1, 2, 5), (1, 5, 4), (2, 3, 5), (3, 6, 5)]):
+            m.fc[len(m.f)] = mix(ton, ombre, 0.25 + 0.14 * (q % 3))
+            m.face(tuple(H[i] for i in tri), DUR)
+            m.fc[len(m.f)] = ombre
+            m.face(tuple(B[i] for i in tri[::-1]), DUR)
+        for i, j in ((4, 5), (5, 6)):
+            for tri in ((H[i], H[j], B[j]), (H[i], B[j], B[i])):
+                m.fc[len(m.f)] = ombre
+                m.face(tri, DUR)
+    g.add(m)
+    return g
+
+
+BEC_HAUT = ((1.0, 0.0), (0.55, 0.62), (-0.25, 1.0), (-1.0, 0.72), (-1.0, -0.72), (-0.25, -1.0), (0.55, -0.62))       # arête vive dessus, dessous plat
+BEC_BAS = ((1.0, 0.72), (0.25, 1.0), (-0.55, 0.66), (-1.0, 0.0), (-0.55, -0.66), (0.25, -1.0), (1.0, -0.72))
+
+
+def lame(stations, couleur, section=BEC_HAUT, nuance=0.06, graine=3, mat=DUR):
+    """Moitié de bec dessinée de profil : stations (y, z du bord du dessus, y, z du bord du dessous, demi-largeur), de la base à la pointe.
+
+    section : tour en (hauteur de 1, dessus, à -1, dessous ; part de la demi-largeur). couleur(t, j, p) comme boudin."""
+    g = Maille()
+    rows = []
+    for ya, za, yb, zb, w in stations:
+        rows.append([g.vert((w * x, (ya + yb) / 2 + v * (ya - yb) / 2, (za + zb) / 2 + v * (za - zb) / 2), (1, 1, 1)) for v, x in section])
+    n, m = len(section), len(rows) - 1
+    tri = [(t, i, j) for i, (a, b) in enumerate(zip(rows, rows[1:])) for j in range(n) for k in ((j + 1) % n,) for t in ((a[j], a[k], b[k]), (a[j], b[k], b[j]))]
+    tri += [((rows[0][0], rows[0][j + 1], rows[0][j]), 0, j) for j in range(1, n - 1)] + [((rows[-1][0], rows[-1][j], rows[-1][j + 1]), m - 1, j) for j in range(1, n - 1)]
+    P = lambda i: np.asarray(g.v[i], float)
+    vol = sum(float(np.dot(P(a), np.cross(P(b), P(c)))) for (a, b, c), _, _ in tri)
+    for t, i, j in tri:
+        ce = sum((g.v[k] for k in t), Vector((0, 0, 0))) / 3
+        g.fc[len(g.f)] = tuple(min(1.0, x * (1 + nuance * _alea(ce, graine))) for x in couleur((i + 0.5) / m, j, ce)[:3])
+        g.face(t if vol > 0 else t[::-1], mat)
     return g
 
 
