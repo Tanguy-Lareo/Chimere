@@ -19,6 +19,9 @@ public sealed class Carapace
     /// <summary>Sur le dos d'origine, colonne droite : les tuiles restent à leur place, seule leur taille change.</summary>
     public bool Chez;
 
+    /// <summary>Dos d'anneaux : le corps qui les portait (chair, racines de queue et de cou, dans l'espace du modèle). Nul pour des tuiles.</summary>
+    public (Vector3[] chair, Vector3 queue, Vector3 cou)? Anneaux;
+
     const int Pas = 9;
     const float Arriere = 0.19f, Avant = 0.98f, Tombe = 1.3f, GrandeLong = 0.36f, GrandeHaut = 1.15f;   // le blindé est bas et large : ailleurs, le flanc est plus haut et la carapace y descend davantage
 
@@ -28,6 +31,7 @@ public sealed class Carapace
     public void Pose(Vector3[] tuiles, Vector3[] corps, Vector3[] dessus)
     {
         if (tuiles.Length == 0 || Chez && Mathf.IsEqualApprox(Taille, 1f)) return;
+        if (Anneaux is { } natif) { Drape(tuiles, natif, corps, dessus); return; }
         var p = tuiles.Select(v => VersModele * v).ToArray(); var retour = VersModele.AffineInverse().ScaledLocal(Vector3.One / Taille);
         var brins = LivingSkin.Pieces(p);
         // Racine : le bord avant de la tuile, celui qui tient à la peau.
@@ -110,6 +114,75 @@ public sealed class Carapace
             }
             leve = Mathf.Min(leve, 0.6f * bout);
             foreach (int t in brins[i]) for (int j = 0; j < 3; j++) { var v = Va(p[3 * t + j]); tuiles[3 * t + j] = v + a.Z * leve * Mathf.Max(0, (v - ou).Dot(a.X) / bout); }
+        }
+    }
+
+    /// <summary>Un tronc vu de son axe, de la queue (0) au cou (1) : où passe le milieu de la chair, et à quelle distance est la peau dans chaque direction.</summary>
+    sealed class Tronc
+    {
+        const int Tranches = 40;
+        readonly Vector3[][] _chair, _dessus; readonly bool _nu; readonly Vector3 _q, _axe, _dos; readonly float _l; readonly float[] _haut = new float[Pas];
+        public bool Bon { get; }
+        public Tronc(Vector3[] chair, Vector3[] dessus, Vector3 queue, Vector3 cou)
+        {
+            _q = queue; _nu = dessus.Length == 0; var a = cou - queue; _l = a.Length(); if (chair.Length == 0 || _l < 0.05f || _l < 0.4f * (chair.Max(v => v.Z) - chair.Min(v => v.Z))) return;
+            _axe = a / _l; _dos = _axe.Cross(Vector3.Right).Normalized(); var vu = new bool[Pas];
+            for (int i = 0; i < Pas; i++)
+            {
+                var o = _q + a * (i / (Pas - 1f)); float h = Loin(chair, o - _dos * 5f, _dos), b = Loin(chair, o + _dos * 5f, -_dos); vu[i] = h > 0 && b > 0; _haut[i] = (h - b) * 0.5f;
+            }
+            _chair = Range(chair); _dessus = Range(dessus); Bon = vu.Any(v => v); if (Bon) for (int i = 0; i < Pas; i++) if (!vu[i]) _haut[i] = _haut[Enumerable.Range(0, Pas).Where(j => vu[j]).MinBy(j => Mathf.Abs(j - i))];
+        }
+        /// <summary>Triangles rangés par tranche de l'axe (−0,25 à 1,25) : une visée en travers n'en croise que quelques-uns.</summary>
+        Vector3[][] Range(Vector3[] tri)
+        {
+            var l = Enumerable.Range(0, Tranches).Select(_ => new List<Vector3>()).ToArray();
+            for (int t = 0; t + 2 < tri.Length; t += 3)
+            {
+                float a = Rang(tri[t]), b = Rang(tri[t + 1]), c = Rang(tri[t + 2]); int i0 = Case(Mathf.Min(a, Mathf.Min(b, c)) - 1e-4f), i1 = Case(Mathf.Max(a, Mathf.Max(b, c)) + 1e-4f);
+                for (int i = i0; i <= i1; i++) { l[i].Add(tri[t]); l[i].Add(tri[t + 1]); l[i].Add(tri[t + 2]); }
+            }
+            return l.Select(x => x.ToArray()).ToArray();
+        }
+        static int Case(float s) => (int)Mathf.Clamp((s + 0.25f) / 1.5f * Tranches, 0f, Tranches - 1f);
+        public float Rang(Vector3 v) => (v - _q).Dot(_axe) / _l;
+        public Vector3 Centre(float s) { float k = Mathf.Clamp(s, 0f, 1f) * (Pas - 1); int a = Mathf.Min((int)k, Pas - 2); return _q + _axe * (_l * s) + _dos * Mathf.Lerp(_haut[a], _haut[a + 1], k - a); }
+        public Vector3 Dir(float angle) => Vector3.Right * Mathf.Sin(angle) + _dos * Mathf.Cos(angle);
+        public float Angle(Vector3 d) => Mathf.Atan2(d.X, d.Dot(_dos));
+        /// <summary>Rayon de la peau, adouci sur ses voisins ; ce qui la couvre (pelage, cuisse) compte un peu.</summary>
+        public float Rayon(float s, float angle)
+        {
+            float t = 0, n = 0;
+            foreach (var (ds, da, w) in new[] { (0f, 0f, 2f), (0.05f, 0f, 1f), (-0.05f, 0f, 1f), (0f, 0.18f, 1f), (0f, -0.18f, 1f) })
+            {
+                var o = Centre(s + ds); var dir = Dir(angle + da); int i = Case(s + ds); float d = Loin(_chair[i], o, dir); if (d <= 0) continue;
+                t += w * (_nu ? d : Mathf.Clamp(Loin(_dessus[i], o, dir), d, d + 0.06f)); n += w;
+            }
+            return n > 0 ? t / n : 0;
+        }
+    }
+
+    /// <summary>Des anneaux font le tour du corps : déplacés d'un bloc, ils se disloqueraient. Chaque point garde sa place le long de l'échine, son angle autour d'elle et sa hauteur au-dessus de la peau, sur le nouveau tronc.</summary>
+    void Drape(Vector3[] tuiles, (Vector3[] chair, Vector3 queue, Vector3 cou) natif, Vector3[] corps, Vector3[] dessus)
+    {
+        var retour = VersModele.AffineInverse().ScaledLocal(Vector3.One / Taille);
+        var de = new Tronc(natif.chair, System.Array.Empty<Vector3>(), natif.queue, natif.cou); var p = tuiles.Select(v => VersModele * v).ToArray();
+        // Le même tronc, à la mesure du modèle : tout se calcule dans cet espace.
+        var vers = Chez ? de : new Tronc(corps.Select(v => VersModele * v * Taille).ToArray(), dessus.Select(v => VersModele * v * Taille).ToArray(), VersModele * Queue * Taille, VersModele * Cou * Taille);
+        if (!de.Bon || !vers.Bon) return;
+        // Petits : les anneaux se resserrent sur le haut du dos ; grands : ils s'épaississent et se soulèvent.
+        float petit = Mathf.Min(1f, Taille), le_long = Mathf.Lerp(0.55f, 1f, petit), autour = Mathf.Lerp(0.40f, 1f, petit) * (Chez ? 1f : 0.90f), relief = Taille <= 1f ? Mathf.Lerp(0.5f, 1f, petit) : 1f + 0.9f * (Taille - 1f);
+        var vus = new Dictionary<Vector3I, Vector3>();
+        for (int i = 0; i < p.Length; i++)
+        {
+            var v = p[i]; var cle = new Vector3I(Mathf.RoundToInt(v.X * 20000), Mathf.RoundToInt(v.Y * 20000), Mathf.RoundToInt(v.Z * 20000));
+            if (!vus.TryGetValue(cle, out var q))
+            {
+                float s = de.Rang(v); var d = v - de.Centre(s); float a = de.Angle(d), h = d.Length() - de.Rayon(s, a), s2 = 0.52f + (s - 0.52f) * le_long, a2 = a * autour, r = vers.Rayon(Mathf.Clamp(s2, 0.03f, 0.97f), a2);
+                q = r <= 0 ? v : vers.Centre(s2) + vers.Dir(a2) * (r + (h > 0 ? h * relief : h) + (Chez ? 0f : 0.008f));
+                vus[cle] = q;
+            }
+            tuiles[i] = retour * q;
         }
     }
 

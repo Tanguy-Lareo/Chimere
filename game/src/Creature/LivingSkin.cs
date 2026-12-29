@@ -529,7 +529,7 @@ public partial class LivingSkin
             && _c.Anchors.FirstOrDefault(a => a.Slot == Slots.Queue)?.Node is { } q && _c.Anchors.FirstOrDefault(a => a.Slot == Slots.Cou)?.Node is { } n)
         {
             float taille = _c.Blueprint.ScaleOf(Slots.Dos);
-            _carapace = new Carapace { Taille = taille, VersModele = Rel(tuiles).AffineInverse(), Queue = Rel(q).Origin, Cou = Rel(n).Origin,
+            _carapace = new Carapace { Anneaux = tuiles.FindChild("Anneaux", true, false) != null ? CreatureAssembler.CorpsNatif(_c.Blueprint.Def(Slots.Dos).Animal) : null, Taille = taille, VersModele = Rel(tuiles).AffineInverse(), Queue = Rel(q).Origin, Cou = Rel(n).Origin,
                 Chez = _animaux.GetValueOrDefault(Slots.Dos) == _animaux.GetValueOrDefault(Slots.Corps) && (_c.Spine == null || _c.Spine.Straight) };
         }
         // Tête coiffée sur un cou étranger : le congé, large, raserait la tourelle de ses yeux.
@@ -881,6 +881,9 @@ public partial class LivingSkin
     /// <summary>Élan du vol (0 à 1) : le tronc d'un oiseau s'allonge dans son axe et s'affine.</summary>
     public float Elan;
 
+    /// <summary>Onde de reptation : phase (radians) et course (m). Le tronc se tasse et s'étire de proche en proche, les anneaux qu'il porte coulissent.</summary>
+    public float Onde, Reptation;
+
     /// <summary>
     /// Courbe le dos : angles (tangage, lacet, roulis) entre le bassin et les épaules, répartis de part et d'autre
     /// du milieu du corps. « breath » gonfle la cage thoracique (0 = vide, 1 = pleine). Déplace les ancres.
@@ -895,6 +898,11 @@ public partial class LivingSkin
         _spine[2] = About(_spineJoint[1], half);
         _spine[0] = _spine[1] * About(_spineJoint[0], step.Inverse());
         _spine[3] = _spine[2] * About(_spineJoint[2], step);
+        if (Reptation > 0.0005f)
+        {
+            var file = (_front - _hind).Normalized() * Reptation;
+            for (int i = 0; i < Spine; i++) _spine[i] = new Transform3D(Basis.Identity, file * Mathf.Sin(Onde + 1.45f * i)) * _spine[i];
+        }
         var etire = Transform3D.Identity;
         if (Elan > 0.01f)
         {

@@ -126,6 +126,13 @@ Singes (chimpanzé, gorille) :
 - Le corps, dessous, est complet et peint : la carapace s'enlève.
 - `blinde.PROFIL` décrit cou, tronc et queue d'un seul trait ; `peau(y, u)` en donne un point, `tuile` y pose une tuile.
 
+### Anneaux et gueule en pétales (corolle)
+
+- Dos d'anneaux : même recette que la carapace, mais le maillage s'appelle « Anneaux ». Des cerceaux déplacés d'un bloc se disloqueraient :
+  sur un autre corps, `Carapace.Drape` garde à chaque point sa place le long de l'échine, son angle et sa hauteur au-dessus de la peau. Chaque lame passe sous la suivante d'au moins un tiers : elles coulissent à la marche.
+- Gueule en pétales : pièce `bouche` avec `Volet1..n`, `Ferme1`/`Ouvert1` et un nœud `Jaw` (le gosier, qui avance quand la fleur s'ouvre). Fermée, elle doit être un bouton plein :
+  sur une autre tête, il grossit pour enfermer tout le museau. Gestes : `ProceduralWalker.Petales.cs`.
+
 ### Volets et antennes (veilleur)
 
 - Volet mobile : un maillage `Volet1`, `Volet2`… posé sur sa charnière, et sous lui deux nœuds vides, `Ferme1` et `Ouvert1`. Le jeu le tourne de la première
