@@ -153,10 +153,12 @@ public class EssaisCellule
         // Quitter depuis la pause et revenir : la même lignée, au même endroit de sa croissance.
         e.Palier = 2; e.Croissance = 0.4f; e.Morts = 2; e.Connus.Add(Organite.Piquant); await Touche(Key.Escape); var lu = Gardee.Lit(); string corps = string.Join(",", e.Plan.Poses); await Touche(Key.Escape); var neuf = new Ecosysteme(1, null); lu?.Rend(neuf);
         Controle("la pause garde la cellule", lu != null && neuf.Palier == 2 && Mathf.Abs(neuf.Croissance - 0.4f) < 0.05f && neuf.Morts == 2 && Mathf.Abs(neuf.Adn - e.Adn) < 1.5f && neuf.Connus.SetEquals(e.Connus) && string.Join(",", neuf.Plan.Poses) == corps && neuf.Vivant, lu?.Dit ?? "rien de gardé");
-        e.Joueur.Vie = -5; for (int i = 0; i < 1500 && !ui.Ecran; i++) await Attends(1); bool mort = ui.Ecran && !e.Vivant; await Clic(Milieu(ui.PremierBouton())); await Attends(2); Controle("mort puis renaissance par le bouton", mort && e.Vivant && !ui.Ecran);
+        e.Joueur.Vie = -5; for (int i = 0; i < 1500 && !ui.Ecran; i++) await Attends(1); bool mort = ui.Ecran && !e.Vivant; await Attends(60); await Clic(Milieu(ui.PremierBouton())); await Attends(2); Controle("mort puis renaissance par le bouton", mort && e.Vivant && !ui.Ecran);
         // Un coup mortel à l'instant même où la lignée s'accomplit : l'écran de mort ne doit pas remplacer celui de la fin.
         e.Termine += () => e.Joueur.Vie = -5;
-        e.Palier = 4; e.Croissance = 1.1f; await Attends(90); bool fin = ui.Ecran && e.Fini && e.Vivant; await Clic(Milieu(ui.PremierBouton())); await Attends(2); Controle("fin de phase et choix du milieu", fin && Heritage.Lit()?.Milieu == "eau");
+        e.Palier = 4; e.Croissance = 1.1f; for (int i = 0; i < 90 && !ui.Ecran; i++) await Attends(1);
+        // Un élan lancé à cet instant tombe sur l'écran de fin : il ne doit pas choisir le milieu.
+        var premier = ui.PremierBouton(); await Clic(Milieu(premier)); await Attends(3); Controle("un élan ne choisit pas le milieu", GodotObject.IsInstanceValid(premier) && ui.PremierBouton() == premier); await Attends(90); bool fin = ui.Ecran && e.Fini && e.Vivant; await Clic(Milieu(ui.PremierBouton())); await Attends(2); Controle("fin de phase et choix du milieu", fin && Heritage.Lit()?.Milieu == "eau");
     }
 
     public async Task Lance()

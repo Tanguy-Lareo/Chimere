@@ -234,6 +234,10 @@ public partial class Hud : CanvasLayer
         _mort = true; _son.Visible = false;
         _titre.Text = "TA CHIMÈRE EST MORTE"; _soustitre.Text = cause; _btnPrincipal.Text = "Renaître";
         _voile.Visible = true; _btnPrincipal.GrabFocus();
+        // Un saut ou un coup lancé à l'instant de la mort ne doit pas faire renaître avant qu'on ait lu pourquoi.
+        var l = new System.Collections.Generic.List<Button>(); foreach (var n in _menu.GetChildren()) if (n is Button { Disabled: false } b) l.Add(b);
+        foreach (var b in l) { b.AddThemeStyleboxOverride("disabled", b.GetThemeStylebox("normal")); b.AddThemeColorOverride("font_disabled_color", b.GetThemeColor("font_color")); b.Disabled = true; }
+        GetTree().CreateTimer(0.6f).Timeout += () => { foreach (var b in l) if (IsInstanceValid(b)) b.Disabled = false; };
     }
 
     /// <summary>Simule le bouton « Renaître » (essais automatiques).</summary>
