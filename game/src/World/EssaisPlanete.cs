@@ -216,7 +216,7 @@ public class EssaisPlanete
         Controle("eau libre", p.Altitude(large) < -7f, $"{-p.Altitude(large):0.0} m de fond, à {large.DistanceTo(p.Depart) * p.Rayon:0} m du départ");
         g.Rejoint(large); j.Place(Vector3.Zero, 0); j.ToucheSaut = marcheur; await Images(90); j.ToucheSaut = false;   // une bête de fond coule dès qu'on cesse de la retenir
         Controle("flotte", j.Nage && !j.Plonge && Mathf.Abs(j.GlobalPosition.Y + j.Flottaison) < 0.25f, $"{j.GlobalPosition.Y:0.00} m, corps à {j.HauteurCorps:0.00} m, posée {j.IsOnFloor()} {(j.GetSlideCollisionCount() > 0 ? j.GetSlideCollision(0).GetCollider() : null)}");
-        if (j.Bete?.Stats.Diet.Contains("vase") == true)
+        if (j.Bete?.Stats.Diet.Contains("vase") == true && !eau)   // il faut des pattes pour filtrer debout
         {
             g.Rejoint(p.HautFond(p.Depart)); j.Place(Vector3.Zero, 0); s.Insensible = true; await Images(60); float fond = j.ProfondeurEau; bool debout = !j.Nage; s.Insensible = false; s.Faim = 40; s.Soif = s.SoifMax; float f0 = s.Bouchees;
             s.Agit = true; await Images(360); s.Agit = false; Controle("filtre la vase", debout && s.Faim > 46f && s.Bouchees - f0 > 2.5f, $"debout dans {fond:0.00} m d'eau, faim 40 → {s.Faim:0}, « {s.Invite} »"); s.Insensible = true;
@@ -261,7 +261,7 @@ public class EssaisPlanete
         }
         j.Voulu = Vector3.Zero; g.Rejoint(p.Depart); j.Place(Vector3.Zero, 0); await Images(60);
         j.Voulu = Vector3.Forward; s.Souffle = s.SouffleMax; await Images(120); j.Voulu = Vector3.Zero;
-        Controle(eau ? "échouée" : "à pied", j.Echouee == eau && (eau ? (j.Rampe ? j.VitesseSol > 0.4f : j.VitesseSol < 1f) && s.Souffle < s.SouffleMax : j.VitesseSol > 1f), $"{j.VitesseSol:0.0} m/s, souffle {s.Souffle:0}/{s.SouffleMax:0}");
+        Controle(eau ? "échouée" : "à pied", j.Echouee == eau && (eau ? (j.Rampe ? j.VitesseSol > 0.4f : j.VitesseSol < 1f) && (s.Souffle < s.SouffleMax || j.SurRive && !ouies) : j.VitesseSol > 1f), $"{j.VitesseSol:0.0} m/s, souffle {s.Souffle:0}/{s.SouffleMax:0}");
     }
 
     /// <summary>« --vie » : la vie sauvage. Régimes, naissance, fuite, chasse, défense, combat, charogne, alliance, coût.</summary>
@@ -313,8 +313,12 @@ public class EssaisPlanete
             var b0 = Planete.Base(nid.Dir); g.Rejoint(g.P.EauLibre((nid.Dir + b0.Z * 45f / g.P.Rayon).Normalized(), 3f), nid.Dir); j.Place(Vector3.Zero, 0); await Images(200); if (nid.Membres.Count == 0) { Controle("naissance en mer", false, $"{nid.E.Nom}"); return; }
             var a = nid.Membres[0]; float basse = 99, haute = 99, sec = 0, loin = 0, vmax = 0, arret = 0; float Sol() => g.HeightAt(a.Pos.X, a.Pos.Z); float Eau() => g.Eau(a.Pos.X, a.Pos.Z);
             for (int i = 0; i < 1500; i++) { a.Faim = 0; await Images(1); basse = Mathf.Min(basse, a.Pos.Y - Sol()); haute = Mathf.Min(haute, Eau() - a.Pos.Y); if (Eau() - Sol() < 1f) sec++; loin = Mathf.Max(loin, a.Pos.DistanceTo(v.Place(nid))); vmax = Mathf.Max(vmax, a.Vitesse); if (a.Vitesse < 0.15f) arret++; }
-            Controle("croisière", basse > 0.1f && haute > 0.1f && sec == 0 && loin < 75f && arret < 200, $"{a.E.Nom} : au plus près {basse:0.0} m du fond et {haute:0.0} m de la surface, {loin:0} m du nid, {vmax:0.0} m/s, {arret / 60f:0.0} s à l'arrêt");
-            Controle("nage animée", a.C.Walker.Swimming && !a.C.Walker.Airborne && Mathf.Abs(a.Tangage) < 1f, $"tangage {a.Tangage:0.00}");
+            Controle("croisière", (basse > 0.1f || a.DeFond) && haute > 0.1f && sec == 0 && loin < 75f && arret < 200, $"{a.E.Nom} : au plus près {basse:0.0} m du fond et {haute:0.0} m de la surface, {loin:0} m du nid, {vmax:0.0} m/s, {arret / 60f:0.0} s à l'arrêt");
+            Controle("nage animée", (a.C.Walker.Swimming || a.DeFond) && !a.C.Walker.Airborne && Mathf.Abs(a.Tangage) < 1f, $"tangage {a.Tangage:0.00}");
+            // Un homard sauvage arpente le fond, pattes posées, sans jamais flotter au-dessus.
+            var large = g.Ici(a.Pos); var arpente = v.FondeFoyer(large, Core.CreatureBlueprint.Pure("homard"), 0).E; v.Liens.Remove(arpente.Id); var h = v.Nait(new Nid { Id = 99998, Dir = large, E = arpente, Effectif = 0 }, a.Pos + new Vector3(6f, 0, 0)); float flotte = 0, fait = 0; int nage = 0; var ici = h.Pos;
+            for (int i = 0; i < 900; i++) { h.Faim = 0; await Images(1); flotte = Mathf.Max(flotte, Mathf.Abs(h.Pos.Y - g.HeightAt(h.Pos.X, h.Pos.Z))); if (h.C.Walker.Swimming) nage++; fait += h.Pos.DistanceTo(ici); ici = h.Pos; }
+            Controle("bête de fond", flotte < 0.12f && nage == 0 && fait > 1f, $"au plus loin à {flotte:0.00} m du fond, {fait:0} m parcourus, {nage} images à la nage, par {Eau() - Sol():0} m d'eau");
             // Un baigneur à portée.
             var but = a.Pos; j.Place(new Vector3(but.X, 0, but.Z) + new Vector3(0, 0, 14f), Mathf.Pi); await Images(30); float vie = s.Vie; s.Insensible = false; a.Faim = 1; a.Souffle = 1; a.Joueur = true; a.Bete = null; a.Etat = Etat.Traque; a.T = 40; bool mordu = false; int t = 0;
             for (; t < 1500 && !mordu; t++) { if (a.Etat is not (Etat.Traque or Etat.Attaque)) { a.Joueur = true; a.Etat = Etat.Traque; a.T = 40; } a.Souffle = 1; await Images(1); mordu = s.Vie < vie - 3f; if (trace && t % 30 == 0) GD.Print($"[essai]   {a.Etat} à {a.Pos.DistanceTo(j.GlobalPosition):0.0} m, prof {Eau() - a.Pos.Y:0.0}, {a.Vitesse:0.0} m/s"); }

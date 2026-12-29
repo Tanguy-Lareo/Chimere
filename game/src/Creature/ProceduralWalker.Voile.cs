@@ -31,6 +31,7 @@ public partial class ProceduralWalker
     void PrepareVoile()
     {
         _tPouls = _pouls = _planeV = 0; _etale = default; if (_c.Voile is not { } v) return;
+        foreach (var n in v.Nerfs) n.Taille = 1f;
         if (_c.Suspendue) { _etale.X = 1f; foreach (var n in v.Nerfs) System.Array.Clear(n.Suaire); }
         else Suaire(v);
         PoseVoile();
@@ -43,10 +44,10 @@ public partial class ProceduralWalker
     void Suaire(Voile v)
     {
         const int N = 72; float ech = v.Echelle, demi = v.Nerfs.Max(n => n.L.Sum()) + 0.25f * ech, pas = 2f * demi / N; var o = PartValidator.RelativeTransform(v.Piece, _c).Origin;
-        var h = new float[N * N]; System.Array.Fill(h, float.MinValue);
+        var h = new float[N * N]; System.Array.Fill(h, float.MinValue); var crane = new bool[N * N];
         foreach (var (cle, piece) in _c.Parts)
         {
-            string slot = cle.EndsWith("_R") ? cle[..^2] : cle; if (slot == Slots.Dos || Slots.IsDetail(slot) || slot is Slots.Yeux or Slots.Oreilles) continue;
+            string slot = cle.EndsWith("_R") ? cle[..^2] : cle; if (slot == Slots.Dos || Slots.IsDetail(slot) || slot is Slots.Yeux) continue;
             foreach (var m in SeamFuser.OwnMeshes(piece))
             {
                 var t = PartValidator.RelativeTransform(m, _c); var f = Surface.Flesh(m.Mesh);
@@ -65,7 +66,7 @@ public partial class ProceduralWalker
                             e = Mathf.Min(e, 0.5f); if (u < -e || w < -e || u + w > 1 + e) continue;
                             y = Mathf.Clamp(a.Y + (b.Y - a.Y) * u + (c.Y - a.Y) * w, Mathf.Min(a.Y, Mathf.Min(b.Y, c.Y)), Mathf.Max(a.Y, Mathf.Max(b.Y, c.Y)));
                         }
-                        ref float la = ref h[x * N + z]; la = Mathf.Max(la, y);
+                        ref float la = ref h[x * N + z]; if (slot != Slots.Oreilles) la = Mathf.Max(la, y); if (slot is Slots.Tete or Slots.Bouche or Slots.Oreilles) crane[x * N + z] = true;
                     }
                 }
             }
@@ -82,9 +83,18 @@ public partial class ProceduralWalker
         foreach (var n in v.Nerfs)
         {
             var p = tour * n.Racine * ech; var u = Dir((tour * n.Vers) with { Y = 0 }, Vector3.Forward); float avant = 0f;
+            // La tête bouge, la toile non : une nervure qui l'atteindrait, couchée ou levée par la course, s'arrête à la nuque.
+            float long_ = 0.94f * n.L.Sum(), libre = long_;
+            for (float s = 0.10f * ech; s < long_ + 0.06f * ech; s += 0.5f * pas)
+            {
+                var q = p + u * s; int x = Case(q.X), z = Case(q.Z); bool touche = false;
+                for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) touche |= x + i >= 0 && z + j >= 0 && x + i < N && z + j < N && crane[(x + i) * N + z + j];
+                if (touche) { libre = Mathf.Min(long_, s - 0.06f * ech); break; }
+            }
+            n.Taille = Mathf.Clamp(libre / long_, 0.40f, 1f);
             for (int i = 0; i < 3; i++)
             {
-                float mieux = Mathf.DegToRad(50f), L = n.L[i];
+                float mieux = Mathf.DegToRad(50f), L = n.L[i] * n.Taille;
                 for (float e = -82f; e < 50f; e += 4f)
                 {
                     float r = Mathf.DegToRad(e); var d = u * Mathf.Cos(r) + Vector3.Up * Mathf.Sin(r); bool ok = true;
@@ -97,10 +107,12 @@ public partial class ProceduralWalker
         }
     }
 
+    static Basis Pli(Voile.Nerf n, int i, float a) => i > 0 || n.Taille > 0.999f ? new Basis(n.Axe, a) : new Basis(n.Axe, a) * Basis.FromScale(Vector3.One * n.Taille);
+
     void PoseVoile()
     {
         if (_c.Voile is not { } v) return;
-        foreach (var n in v.Nerfs) for (int i = 0; i < 3; i++) { n.S[i] = default; n.S[i].X = n.Suaire[i]; n.Os[i].Basis = new Basis(n.Axe, n.Suaire[i]); }
+        foreach (var n in v.Nerfs) for (int i = 0; i < 3; i++) { n.S[i] = default; n.S[i].X = n.Suaire[i]; n.Os[i].Basis = Pli(n, i, n.Suaire[i]); }
     }
 
     void UpdateVoile(float dt, float speed)
@@ -128,7 +140,7 @@ public partial class ProceduralWalker
                 but += _etale.X * (0.035f + 0.05f * i) * Mathf.Sin(_time * (1.3f + 0.21f * (k % 3)) + ph - 0.9f * i) * (1f - garde);  // la toile ne se tient jamais tout à fait
                 but += face * (i == 0 ? 0.25f : 0.45f) * _etale.X + (1f - _etale.X) * allure * -(0.10f + 0.10f * i) * (1f + 0.5f * Mathf.Sin(_time * 9f + ph - i));
                 float x = n.S[i].Step(but, garde > 0.3f || frappe > 0f ? 17f : 9.5f - 2f * i, dt);
-                n.Os[i].Basis = new Basis(n.Axe, Mathf.Clamp(x, -1.5f, 2.6f));
+                n.Os[i].Basis = Pli(n, i, Mathf.Clamp(x, -1.5f, 2.6f));
             }
         }
     }

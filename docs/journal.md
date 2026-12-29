@@ -561,7 +561,7 @@ tirées au hasard, pièces de 40 à 250 % et parfois mélangées, avaient une d�
 
 - Les règles visent les membres gonflés, dépareillés ou manquants, jamais un animal précis (`ProceduralWalker.Extremes.cs`).
 - Pied géant posé à plat, patte repliée qui glisse vers l'extérieur, tronc et cou retenus, cuisses énormes écartées avant la soudure.
-- **Reste** : le gorille aux bras doublés rentre la tête dans les épaules quand il attaque ou mange ; une tête de crocodile géante oscille à l'arrêt.
+- **Reste** : corrigé depuis pour le gorille aux bras doublés, voir § 48 ; sa bouche n'atteint pas le sol quand il mange.
 
 ![](captures/69-extremes.jpg)
 
@@ -649,4 +649,36 @@ Mesuré sans affichage, sur une machine très chargée ; rien n'est encore mesur
 - Le pilote de la balade contourne le lieu qu'il quitte : il ne s'enferme plus dans le fer à cheval des Orgues.
 - Essai : `--essai --volet=galeries`. Captures : `creux-atelier`, `-table`, `-lac`, `-taniere`, `-chasse`, `-chose`, `-oeil`, `-nuit`.
 
-![](captures/90-galeries-vivantes.jpg)
+![](captures/93-galeries-vivantes.jpg)
+
+## 46. Les derniers aliens de la planche 15
+
+- **Avaleur** : collerettes ouvertes à la menace, plaquées à la nage ; gueule à fanons qui s'ouvre à 50°, même sur un loup.
+- **Cisaille** : planeur à membranes, deux lames de queue qui s'ouvrent en ciseaux.
+- **Cimier** : herbivore à crête. Pattes affinées et cou allongé ensuite (§ 48).
+- **Enlaceur** repris : posture de gecko, membres charnus. Éclairci, queue allongée ensuite (§ 48).
+- **Griffes** : les longs orteils ne suivent plus le tibia, les griffes ne s'étirent plus à la marche.
+- Noms provisoires. Voix réglées, jamais écoutées.
+
+![](captures/92-avaleur-cisaille-cimier.jpg)
+
+## 47. Phoque, rascasse volante, narval : bestiaire des planches complet
+
+- **Phoque** : se hisse à coups de reins hors de l'eau. **Rascasse** : éventails libres, épines qui engourdissent qui les mord.
+  **Narval** : dent montable sur tous les fronts, il frappe d'estoc.
+- Les 50 animaux et aliens des planches 09 à 16 et 18 sont modélisés.
+- **Bipèdes** : posture dressée et pente du sol s'additionnaient sans limite ; le total est borné. Deux bêtes extrêmes ne basculent plus.
+- **Pièces de dos agrandies** : leur pied s'arrête aux bouts du tronc.
+- **Banc** : le vol n'est plus compté tant que la bête freine en sortie de course.
+- **Reste** : taches du phoque trop régulières, narval droit et non cambré.
+
+![](captures/91-phoque-rascasse-narval.jpg)
+
+## 48. Retouches et défauts d'animation
+
+- **Tête** (`ProceduralWalker.Museau.cs`) : dégagée des épaules en attaque, bec orienté vers la cible, souffle réduit sur les longs cous.
+- **Dragon à ailes de 250 %** : frappe ailes pliées ; les griffes passent encore un instant devant le museau à la menace.
+- **Linceul** : filaments en éventail, voile arrêtée à la nuque.
+- **Reste** : l'ara mange le bec un peu tourné vers l'arrière ; tête secouée en pente sur un cou de flamant à 225 %.
+
+![](captures/94-retouches-aliens-animations.jpg)

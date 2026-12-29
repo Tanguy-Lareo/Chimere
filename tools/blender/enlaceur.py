@@ -19,26 +19,47 @@ from souffleur import en_place
 A = "enlaceur"
 
 NOIR = srgb("#0d0c0b")
-VERT_C, VERT, VERT_S = srgb("#757862"), srgb("#535845"), srgb("#30332a")
-CREME_C, CREME, CREME_S = srgb("#a69a83"), srgb("#7d725e"), srgb("#423b31")
-ROUILLE_C, ROUILLE, ROUILLE_S = srgb("#8c6757"), srgb("#6b493b"), srgb("#3c271f")
-MAIN_C, MAIN, MAIN_S = srgb("#96987e"), srgb("#676b56"), srgb("#383c30")
+
+
+def lum(h, k):
+    """Teinte de l'artwork ramenée au soleil du jeu, k fois plus claire que le premier jet."""
+    return tuple(min(1.0, c * k) for c in srgb(h)[:3])
+
+
+VERT_C, VERT, VERT_S = lum("#757862", 1.55), lum("#535845", 1.55), lum("#30332a", 1.63)
+CREME_C, CREME, CREME_S = lum("#a69a83", 1.50), lum("#7d725e", 1.50), lum("#423b31", 1.58)
+ROUILLE_C, ROUILLE, ROUILLE_S = lum("#8c6757", 1.45), lum("#6b493b", 1.45), lum("#3c271f", 1.52)
+MAIN_C, MAIN, MAIN_S = lum("#96987e", 1.30), lum("#676b56", 1.30), lum("#383c30", 1.37)
 CHAIR, CHAIR_S = srgb("#4a2420"), srgb("#1a0c0b")
 DENT, DENT_P = srgb("#9c9276"), srgb("#d8d0b4")
 
 # y, dessus, dessous, demi-largeur, hauteur du plus large
-PROFIL = [(-0.580, 0.492, 0.386, 0.050, 0.438), (-0.520, 0.500, 0.380, 0.058, 0.438), (-0.400, 0.534, 0.386, 0.078, 0.452), (-0.250, 0.584, 0.376, 0.094, 0.470), (-0.080, 0.622, 0.386, 0.100, 0.498), (0.100, 0.626, 0.406, 0.097, 0.512),
-          (0.250, 0.602, 0.424, 0.088, 0.512), (0.370, 0.592, 0.456, 0.069, 0.522), (0.470, 0.602, 0.496, 0.053, 0.548), (0.550, 0.634, 0.538, 0.048, 0.586), (0.600, 0.660, 0.560, 0.046, 0.610)]
+PROFIL = [(-0.580, 0.336, 0.234, 0.050, 0.284), (-0.520, 0.348, 0.226, 0.060, 0.286), (-0.400, 0.390, 0.220, 0.088, 0.300), (-0.250, 0.434, 0.204, 0.108, 0.312), (-0.080, 0.462, 0.206, 0.115, 0.330), (0.100, 0.468, 0.220, 0.113, 0.342),
+          (0.250, 0.466, 0.244, 0.105, 0.352), (0.370, 0.490, 0.300, 0.082, 0.392), (0.470, 0.548, 0.385, 0.064, 0.462), (0.550, 0.606, 0.474, 0.057, 0.540), (0.600, 0.636, 0.504, 0.055, 0.572)]
 DEMI = [(0.0, 1.0), (0.46, 0.80), (0.94, 0.26), (0.92, -0.34), (0.50, -0.88), (0.0, -1.0)]
 
-CORPS, COU, TETE, QUEUE = (0, 0, 0.480), (0, 0.360, 0.525), (0, 0.555, 0.610), (0, -0.500, 0.438)
-DOS = (0, 0.020, 0.616)
-EPAULE, COUDE, POIGNET = (0.072, 0.265, 0.500), (0.072, 0.175, 0.352), (0.072, 0.340, 0.105)
-HANCHE, GENOU, CHEVILLE = (0.070, -0.370, 0.462), (0.070, -0.235, 0.350), (0.070, -0.375, 0.105)
+CORPS, COU, TETE, QUEUE = (0, 0, 0.330), (0, 0.360, 0.392), (0, 0.555, 0.560), (0, -0.500, 0.288)
+DOS = (0, 0.020, 0.460)
+# Posture de gecko : coudes et genoux largement de côté, à hauteur du flanc, ventre près du sol. Le jeu plie la patte dans ce plan-là.
+EPAULE, COUDE, POIGNET = (0.080, 0.255, 0.345), (0.248, 0.150, 0.285), (0.292, 0.345, 0.085)
+HANCHE, GENOU, CHEVILLE = (0.078, -0.360, 0.322), (0.300, -0.225, 0.316), (0.322, -0.385, 0.085)
+# La tête est dessinée au repère de l'artwork (TETE0), puis portée au bout du cou, un cinquième plus forte.
+TETE0, FORT = (0, 0.555, 0.610), 1.20
+
+
+def en_tete(p):
+    return tuple(t + (a - o) * FORT for a, o, t in zip(p, TETE0, TETE))
+
+
+def porte(g):
+    g.v = [Vector(en_tete(v)) for v in g.v]
+    return g
+
+
 MACHOIRE = (0, 0.655, 0.588)
 OEIL = (0.0588, 0.684, 0.648)
 NUQUE = (0.040, 0.590, 0.678)
-NQ, PAS = 16, 0.130                    # os de la queue et leur longueur
+NQ, PAS = 16, 0.144                    # os de la queue et leur longueur (le jeu refuse une queue de plus de 2,40 m)
 
 
 # ----------------------------------------------------------------------------- tronc
@@ -88,7 +109,7 @@ def cou():
     return chair([0.300, 0.370, 0.450, 0.530, 0.600], 0.090, k0=(-0.030, 0.75), de=9)
 
 
-BAGUES = "CVCRCRrCRRrCRCRRr" + "R" * 8
+BAGUES = "VCRCRrCRRCRrCRRrR" + "R" * 8
 
 
 def queue():
@@ -97,7 +118,7 @@ def queue():
     n = NQ * 2 + 1
 
     def rayon(t):
-        return float(np.interp(t, [0, 0.10, 0.30, 0.55, 0.80, 0.95, 1.0], [1.0, 0.93, 0.76, 0.58, 0.38, 0.22, 0.05]))
+        return float(np.interp(t, [0, 0.10, 0.30, 0.55, 0.80, 0.95, 1.0], [1.0, 0.95, 0.84, 0.69, 0.47, 0.27, 0.05]))
     s = []
     for i in range(-1, n):
         y = QUEUE[1] - max(i, 0) * PAS / 2 if i >= 0 else y0
@@ -194,7 +215,8 @@ def yeux():
     """Œil d'encre dans une fente cernée de rouille."""
     dehors_ = [(0.0400, -0.0075), (0.0240, 0.0090), (0.0000, 0.0185), (-0.0230, 0.0165), (-0.0380, 0.0040), (-0.0230, -0.0120), (0.0000, -0.0180), (0.0240, -0.0165)]
     dedans = [(0.0310, -0.0060), (0.0190, 0.0058), (0.0000, 0.0128), (-0.0175, 0.0110), (-0.0290, 0.0026), (-0.0175, -0.0086), (0.0000, -0.0130), (0.0185, -0.0120)]
-    return oeil_amande(0.0255, srgb("#33291d"), srgb("#0f0d0b"), dehors_, dedans, mix(ROUILLE_S, ROUILLE, 0.5), reflet=0.22, pupille=0.74, galbe=8.0)
+    gros = lambda l: [(a * FORT, b * FORT) for a, b in l]
+    return oeil_amande(0.0255 * FORT, srgb("#33291d"), srgb("#0f0d0b"), gros(dehors_), gros(dedans), mix(ROUILLE_S, ROUILLE, 0.5), reflet=0.22, pupille=0.74, galbe=8.0 / FORT)
 
 
 # Trois antennes par côté : la basse, très longue et onduleuse, celle du milieu, et la haute qui rebique.
@@ -223,45 +245,44 @@ def ergot():
 PANS = [(0.95, 0.30), (0.24, 1.0), (-0.76, 0.78), (-1.0, -0.10), (-0.50, -0.88), (0.60, -0.80)]
 
 
-def patte(H, K, C, gros, dx1, dx2, avant):
+def patte(H, K, C, avant):
+    """Bras et cuisse charnus : gros à la racine, le muscle bombe puis fond au coude ; l'avant-bras et le mollet renflent à leur tour."""
     H, K, C = (np.array(p, float) for p in (H, K, C))
-    k_, c_ = np.array((H[0] + dx1, K[1], K[2])), np.array((H[0] + dx2, C[1], C[2]))
-    h_ = H + np.array((-0.030, 0.0, 0.004))
+    h_ = H + np.array((-0.050, 0.0, 0.0))
     sur = lambda a, b, t: tuple(a + (b - a) * t)
-    dessus = (0, -0.4, 1) if avant else (0, 0.5, 1)
+    k = 1.14 if avant else 1.28
+    T = lambda *l: [(a * k, b * k) for a, b in l]
 
     def col(lettres):
         return lambda i, j, n, c: ton(lettres[max(0, min(i, len(lettres) - 1))], j, n, c)
-    # un pan par couleur : carreaux du haut, coude rouille, avant-bras crème puis vert (rouille puis crème derrière)
-    haut = filets(fend(colore(fut([sur(h_, k_, 0.0), sur(h_, k_, 0.30), sur(h_, k_, 0.64), sur(h_, k_, 0.95), sur(h_, k_, 1.07)], PANS,
-                                  [(0.044 * gros, 0.040 * gros), (0.046 * gros, 0.039 * gros), (0.037 * gros, 0.032 * gros), (0.032 * gros, 0.029 * gros), (0.018 * gros, 0.017 * gros)], dessus), 6, col("VCrR" if avant else "VRCR"), 0.06), 0.110))
-    bas_ = filets(fend(colore(fut([sur(k_, c_, -0.09), sur(k_, c_, 0.06), sur(k_, c_, 0.36), sur(k_, c_, 0.68), sur(k_, c_, 0.92), sur(k_, c_, 1.05)], PANS,
-                                  [(0.018 * gros, 0.017 * gros), (0.032 * gros, 0.029 * gros), (0.030 * gros, 0.027 * gros), (0.025 * gros, 0.023 * gros), (0.022 * gros, 0.021 * gros), (0.017 * gros, 0.017 * gros)], (0, 1, 0.6)), 6,
-                              col("RCCVV" if avant else "CrRCC"), 0.06), 0.110))
-    return haut, bas_, main(c_, avant)
+    haut = filets(fend(colore(fut([sur(h_, K, 0.0), sur(h_, K, 0.22), sur(h_, K, 0.48), sur(h_, K, 0.76), sur(h_, K, 0.97), sur(h_, K, 1.10)], PANS,
+                                  T((0.052, 0.054), (0.060, 0.058), (0.056, 0.053), (0.045, 0.043), (0.039, 0.037), (0.021, 0.020)), (0, 0, 1)), 6, col("VVCrR" if avant else "VRRCC"), 0.06), 0.100))
+    bas_ = filets(fend(colore(fut([sur(K, C, -0.12), sur(K, C, 0.03), sur(K, C, 0.26), sur(K, C, 0.55), sur(K, C, 0.84), sur(K, C, 1.05)], PANS,
+                                  T((0.021, 0.020), (0.038, 0.037), (0.046, 0.043), (0.037, 0.035), (0.029, 0.029), (0.022, 0.023)), (0.6, 0, 1)), 6, col("RCCVV" if avant else "CCRCC"), 0.06), 0.100))
+    return haut, bas_, main(C, avant)
 
 
 def main(c, avant):
     """Cinq doigts en étoile, chacun fini par un gros disque : ils se posent à plat et ne lâchent plus."""
     v = Volume(sym=False)
     x, y, z = c; k = 1.0 if avant else 1.12
-    v.chain([((x, y - 0.002, z + 0.012), 0.0225), ((x, y + 0.010, z * 0.62), 0.0205), ((x, y + 0.028, 0.034), 0.0215)], k=0.008)
-    v.chain([((x, y + 0.020, 0.036), 0.021), ((x, y + 0.062 * k, 0.026), 0.0215)], k=0.010)
+    v.chain([((x, y - 0.004, z + 0.014), 0.0290 * k), ((x, y + 0.010, z * 0.62), 0.0270 * k), ((x, y + 0.028, 0.036), 0.0280 * k)], k=0.010)
+    v.chain([((x, y + 0.020, 0.038), 0.027 * k), ((x, y + 0.066 * k, 0.029), 0.0275 * k)], k=0.012)
     bouts = []
-    for a, L in ((-88, 0.092), (-42, 0.118), (0, 0.130), (42, 0.118), (88, 0.092)):
+    for a, L in ((-92, 0.094), (-45, 0.122), (0, 0.134), (45, 0.122), (92, 0.094)):
         d = np.array((math.sin(math.radians(a)), math.cos(math.radians(a)), 0)); L *= k; o0 = np.array((x, y + 0.052 * k, 0))
         P = [o0 + d * s * L + np.array((0, 0, h)) for s, h in ((0.10, 0.026), (0.50, 0.027), (0.92, 0.016))]
-        v.chain([(tuple(p), r) for p, r in zip(P, (0.0135, 0.0098, 0.0092))], k=0.006)
-        o = o0 + d * (L + 0.026)
-        v.ell(tuple(o + (0, 0, 0.0085)), (0.0345, 0.0345, 0.0130), k=0.004)
-        v.ell(tuple(o + (0, 0, 0.0170)), (0.0150, 0.0150, 0.0085), k=0.006)
+        v.chain([(tuple(p), r) for p, r in zip(P, (0.0180, 0.0135, 0.0125))], k=0.006)
+        o = o0 + d * (L + 0.030)
+        v.ell(tuple(o + (0, 0, 0.0115)), (0.0425, 0.0425, 0.0175), k=0.004)
+        v.ell(tuple(o + (0, 0, 0.0240)), (0.0190, 0.0190, 0.0125), k=0.006)
         bouts.append(o)
     v.plane((0, 0, 0.002), (0, 0, -1), k=0.002)
 
     def robe(p, n):
         q = min(math.hypot(p.x - o[0], p.y - o[1]) for o in bouts)
         r = mix(mix(MAIN, MAIN_C, 0.55), mix(CREME, CREME_C, 0.6), 0.55 * pas(0.050, 0.100, p.z))
-        r = mix(r, MAIN_C, 0.45 * pas(0.040, 0.028, q))
+        r = mix(r, MAIN_C, 0.45 * pas(0.050, 0.034, q))
         return mix(r, MAIN_S, 0.55 * pas(0.10, -0.9, n.z))
     return filets(fini(v, 470, 0.0048, robe, doux=0.10, regul=0.2, nuance=0.07))
 
@@ -269,10 +290,10 @@ def main(c, avant):
 # ----------------------------------------------------------------------------- pièces
 def animal(seulement=None):
     a = Animal(A)
-    regard = a.pose("yeux", OEIL, yaw=12, roll=-4)
+    regard = a.pose("yeux", en_tete(OEIL), yaw=12, roll=-4)
     veut = lambda t: not seulement or t in seulement
     if veut("corps"):
-        a.piece("corps", CORPS, [("Corps", corps(), CORPS, None)], [("Anchor_cou", COU), ("Anchor_queue", QUEUE), ("Anchor_dos", DOS), ("Anchor_avant_L", EPAULE), ("Anchor_arriere_L", HANCHE)])
+        a.piece("corps", CORPS, [("Corps", corps(), CORPS, None)], [("Anchor_cou", COU), ("Anchor_queue", QUEUE), ("Anchor_dos", DOS), ("Anchor_avant_L", EPAULE), ("Anchor_arriere_L", HANCHE), ("Sinue", CORPS)])
     if veut("dos"):
         a.piece("dos", DOS, [("Epines", epines(), DOS, None)])
     if veut("cou"):
@@ -281,21 +302,21 @@ def animal(seulement=None):
         J = [(0, QUEUE[1] - i * PAS, QUEUE[2]) for i in range(NQ + 1)]
         a.piece("queue", QUEUE, [("Seg1", queue(), J[0], None)], [("Seg%d" % (i + 1), J[i], "Seg%d" % i) for i in range(1, NQ + 1)] + [("Spire", QUEUE)])
     if veut("tete"):
-        a.piece("tete", TETE, [("Tete", tete(), TETE, None)], [("Anchor_bouche", MACHOIRE), ("Anchor_yeux_L", OEIL, None, regard), ("Anchor_oreilles_L", (0.044, 0.580, 0.672))])
+        a.piece("tete", TETE, [("Tete", porte(tete()), TETE, None)], [("Anchor_bouche", en_tete(MACHOIRE)), ("Anchor_yeux_L", en_tete(OEIL), None, regard), ("Anchor_oreilles_L", en_tete((0.044, 0.580, 0.672)))])
     if veut("cornes"):
-        n, vides = [("Corne", ergot(), NUQUE, None)], []
+        n, vides = [("Corne", porte(ergot()), en_tete(NUQUE), None)], []
         for k, J in enumerate(TIGES):
-            n.append(("Bras%d" % (k + 1), tige(k), J[0], None))
-            vides += [("Os%d_%d" % (k + 1, i), p, "Os%d_%d" % (k + 1, i - 1) if i else None) for i, p in enumerate(J)]
-        en_place(a, "cornes", n, vides, tete(), NUQUE)
+            n.append(("Bras%d" % (k + 1), porte(tige(k)), en_tete(J[0]), None))
+            vides += [("Os%d_%d" % (k + 1, i), en_tete(p), "Os%d_%d" % (k + 1, i - 1) if i else None) for i, p in enumerate(J)]
+        en_place(a, "cornes", n, vides, porte(tete()), en_tete(NUQUE))
     if veut("bouche"):
-        a.piece("bouche", MACHOIRE, [("Jaw", bouche(), MACHOIRE, None)])
+        a.piece("bouche", en_tete(MACHOIRE), [("Jaw", porte(bouche()), en_tete(MACHOIRE), None)])
     if veut("yeux"):
         a.piece("yeux", (0, 0, 0), [("Oeil", yeux(), (0, 0, 0), None)])
-    for typ, H, K, C, gros, d1, d2 in (("avant", EPAULE, COUDE, POIGNET, 0.98, 0.105, 0.150), ("arriere", HANCHE, GENOU, CHEVILLE, 1.10, 0.140, 0.165)):
+    for typ, H, K, C in (("avant", EPAULE, COUDE, POIGNET), ("arriere", HANCHE, GENOU, CHEVILLE)):
         if veut(typ):
-            h, b, p = patte(H, K, C, gros, d1, d2, typ == "avant")
-            a.piece(typ, H, [("Upper", h, H, None), ("Lower", b, K, "Upper"), ("Foot", p, C, "Lower")], [("FootTip", (H[0], C[1] + 0.070, 0.0), "Foot")])
+            h, b, p = patte(H, K, C, typ == "avant")
+            a.piece(typ, H, [("Upper", h, H, None), ("Lower", b, K, "Upper"), ("Foot", p, C, "Lower")], [("FootTip", (C[0], C[1] + 0.070, 0.0), "Foot")])
     return a
 
 

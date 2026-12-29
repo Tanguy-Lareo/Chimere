@@ -287,7 +287,7 @@ public partial class Builder
         var missing = Blueprint.Missing(); _missing.Visible = missing.Count > 0 || c.Aquatique || c.Affalee;
         if (missing.Count == 0)
         {
-            _missing.Text = c.Aquatique ? "Créature viable, mais seulement dans l'eau : à terre, elle s'échoue et rampe." : c.Affalee ? "Créature viable. À terre, elle se hisse sur ses nageoires : deux fois plus lente." : "Créature viable. Elle peut explorer.";
+            _missing.Text = c.Aquatique && c.Legs.Count == 0 && c.Stats.Has("rive") ? "Créature viable. Chez elle dans l'eau ; à terre, elle se hisse à coups de reins." : c.Aquatique ? "Créature viable, mais seulement dans l'eau : à terre, elle s'échoue et rampe." : c.Affalee ? "Créature viable. À terre, elle se hisse sur ses nageoires : deux fois plus lente." : "Créature viable. Elle peut explorer.";
             _missing.AddThemeColorOverride("font_color", Ui.Vert);
         }
         else

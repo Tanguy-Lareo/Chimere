@@ -32,6 +32,24 @@ public partial class ProceduralWalker
             for (int i = 0; i < t.N; i++) b.U[i] /= b.L;
             _guets.Add(b);
         }
+        Evase(_guets.Where(b => b.T.Pend).ToList());
+    }
+
+    /// <summary>
+    /// Filaments plantés trop près les uns des autres (museau étroit) : chacun reçoit son côté, dans l'ordre où ils sont nés autour de la gueule.
+    /// Ils s'ouvrent en éventail et ondulent ensemble, sinon ils se croiseraient.
+    /// </summary>
+    void Evase(List<Brin> l)
+    {
+        foreach (var b in l) { b.Serre = 0f; b.Eventail = Vector3.Zero; } if (l.Count < 2) return;
+        var o = l.Select(b => { var t = PartValidator.RelativeTransform(b.T.Membre.Root, _c); return t * b.T.Os[0].Position; }).ToList(); var c = o.Aggregate(Vector3.Zero, (x, y) => x + y) / l.Count;
+        float serre = 1f - Mathf.SmoothStep(0.10f, 0.26f, o.Average(p => new Vector2(p.X - c.X, p.Z - c.Z).Length()) / l.Average(b => b.L)); if (serre <= 0f) return;
+        var ordre = Enumerable.Range(0, l.Count).OrderBy(i => Mathf.Atan2(o[i].X - c.X, o[i].Z - c.Z)).ToList();
+        // Les rangs se partagent le tour, calés sur la direction moyenne d'où ils sortent.
+        float cale = 0f; Vector2 m = Vector2.Zero;
+        for (int r = 0; r < ordre.Count; r++) { float a = Mathf.Atan2(o[ordre[r]].X - c.X, o[ordre[r]].Z - c.Z) - Mathf.Tau * r / ordre.Count; m += new Vector2(Mathf.Cos(a), Mathf.Sin(a)); }
+        if (m.LengthSquared() > 1e-6f) cale = Mathf.Atan2(m.Y, m.X);
+        for (int r = 0; r < ordre.Count; r++) { float a = cale + Mathf.Tau * r / ordre.Count; var b = l[ordre[r]]; b.Serre = serre; b.Eventail = new Vector3(Mathf.Sin(a), 0, 0.75f * Mathf.Cos(a) + 0.20f).Normalized(); }
     }
 
     /// <summary>Pose figée : antennes telles que modelées, volets clos.</summary>
@@ -49,22 +67,37 @@ public partial class ProceduralWalker
     Vector3 Tombe(Brin b, Transform3D racine, float u, Vector3 vent, Vector3 sortie)
     {
         var o = b.T.Os[b.T.N].Position; for (int i = b.T.N - 1; i > 0; i--) o = b.T.Os[i].Position + o;
-        var dehors = Dir((racine.Basis * o) with { Y = 0 }, new Vector3(b.Sens, 0, 0)); dehors = Dir(dehors * 0.5f + new Vector3(Mathf.Cos(b.Phase * 6.28f) * 0.55f * b.Sens, 0, Mathf.Sin(b.Phase * 6.28f) * 0.8f), dehors); var cote = dehors.Cross(Vector3.Up);
-        float t = _time * 0.85f + b.Phase * 6.28f, ample = 0.42f * (0.30f + u);
+        var dehors = Dir((racine.Basis * o) with { Y = 0 }, new Vector3(b.Sens, 0, 0)); dehors = Dir(dehors * 0.5f + new Vector3(Mathf.Cos(b.Phase * 6.28f) * 0.55f * b.Sens, 0, Mathf.Sin(b.Phase * 6.28f) * 0.8f), dehors);
+        if (b.Serre > 0f) dehors = Dir(dehors.Lerp(b.Eventail, b.Serre), b.Eventail); var cote = dehors.Cross(Vector3.Up);
+        float t = _time * 0.85f + b.Phase * 6.28f * (1f - 0.9f * b.Serre), ample = 0.42f * (0.30f + u) * (1f - 0.45f * b.Serre);
         var veut = Vector3.Down + dehors * (0.95f * (1f - u) * (1f - u) - 0.05f * u + 0.30f * _pouls * (1f - 0.6f * u)) + (vent * 2.6f).LimitLength(1.5f) * (0.35f + 0.65f * u)
                  + cote * ample * Mathf.Sin(t - 4.2f * u) + dehors * ample * 0.9f * Mathf.Sin(t * 0.71f - 3.6f * u + 1.3f) + sortie * 0.5f;
         if (_dresse.X > 0.01f) veut = veut.Lerp(dehors * (1.25f - 0.35f * u) + Vector3.Down * (0.80f - 1.25f * u) + Vector3.Back * 0.25f + cote * 0.12f * u * Mathf.Sin(_time * 25f + b.Phase * 6.28f), 0.9f * _dresse.X);
         return veut;
     }
 
+    /// <summary>
+    /// Un filament qui arrive au sol s'y couche en courbe : plus il en est près, moins il descend. « haut » : hauteur de l'os au-dessus du sol ;
+    /// « plat » : sens où il s'allonge, gardé d'un os au suivant pour qu'il ne parte pas en zigzag.
+    /// </summary>
+    static Vector3 AuSol(Vector3 d, float haut, float pas, ref Vector3 plat, Transform3D racine, Brin b)
+    {
+        float rayon = 2.4f * Mathf.Max(pas, b.L / b.T.N), h = haut - 0.45f * pas; if (h >= rayon) { plat = new Vector3(d.X, 0, d.Z); return d; }
+        float creux = -Mathf.Sqrt(Mathf.Max(0f, 1f - Mathf.Pow(1f - Mathf.Max(0f, h) / rayon, 2f))), dy = Mathf.Max(Mathf.Max(d.Y, creux), -haut / pas);
+        if (haut <= 0) dy = Mathf.Min(0.9f, -haut / pas);
+        var dehors = Dir((racine.Basis * b.T.Os[b.T.N].Position) with { Y = 0 }, new Vector3(b.Sens, 0, 0));
+        plat = Dir(plat * 1.6f + new Vector3(d.X, 0, d.Z) + dehors * 0.15f, dehors); dy = Mathf.Clamp(dy, -0.98f, 0.95f);
+        return plat * Mathf.Sqrt(1f - dy * dy) + Vector3.Up * dy;
+    }
+
     /// <summary>Pose figée d'un filament : il tombe droit, quelle que soit la tête qui le porte, et se couche s'il touche terre.</summary>
     void PosePendante(Brin b)
     {
-        var racine = PartValidator.RelativeTransform(b.T.Membre.Root, _c); var p = racine * b.T.Os[0].Position; var avant = Quaternion.Identity; var miroir = racine.Basis.Inverse();
+        var racine = PartValidator.RelativeTransform(b.T.Membre.Root, _c); var p = racine * b.T.Os[0].Position; var avant = Quaternion.Identity; var miroir = racine.Basis.Inverse(); var plat = Vector3.Zero;
         for (int i = 0; i < b.T.N; i++)
         {
             var d = Dir(Tombe(b, racine, b.U[i], Vector3.Zero, i == 0 ? (racine.Basis * b.T.Pas[i]).Normalized() : Vector3.Zero), Vector3.Down); float r = b.T.Rayon[i + 1] * b.T.Membre.Scale;
-            if (p.Y + d.Y * b.Long[i] < r) { float dy = Mathf.Clamp((r - p.Y) / b.Long[i], -1, 1); d = Dir(new Vector3(d.X, 0, d.Z), Vector3.Back) * Mathf.Sqrt(1 - dy * dy) + Vector3.Up * dy; }
+            d = AuSol(d, p.Y - r, b.Long[i], ref plat, racine, b);
             Plie(b, i, miroir, d, ref avant); p += d * b.Long[i];
         }
     }
@@ -78,10 +111,13 @@ public partial class ProceduralWalker
         _dresse.Step(garde && !frappe ? 1f : 0f, 8f, dt);
         // Grande ouverte, la collerette tremble ; au repos, elle suit le souffle.
         float tremble = 0.035f * _ouvre.X * Mathf.Sin(_time * 34f), souffle = 0.02f * (1f + Mathf.Sin(_breath));
+        float vite = Mathf.SmoothStep(0.6f, 3.2f, Velocity.Length());
         for (int i = 0; i < _c.Volets.Count; i++)
         {
             var v = _c.Volets[i]; if (v.Petale || v.Pince) continue; float o = v.Porte ? _porte.X : _ouvre.X + souffle * (1 - _ouvre.X) + tremble * (i % 2 == 0 ? 1 : -1);
-            v.Node.Basis = new Basis(v.Axe, v.Angle * Mathf.Clamp(o, 0f, 1.08f)) * v.Repos;
+            // Une lame de nageoire respire en vague d'une lame à l'autre ; à pleine allure elle se couche le long du corps.
+            if (v.Couche > 0) o += (1 - _ouvre.X) * (0.13f * Mathf.Sin(_time * 1.7f - (i % 3) * 0.8f) * (1 - vite) - v.Couche * vite);
+            v.Node.Basis = new Basis(v.Axe, v.Angle * Mathf.Clamp(o, -v.Couche, 1.08f)) * v.Repos;
         }
         if (_guets.Count == 0) return;
 
@@ -101,7 +137,7 @@ public partial class ProceduralWalker
             // Sol : seulement s'il est à portée du bras.
             float? bas = p.Y < b.L + 0.05f && !Swimming && !Airborne ? Ground(xf * p, xf.Origin.Y).Y - xf.Origin.Y : null;
             float t0 = _time * 1.1f + b.Phase * 6.28f, tend = mange ? 0.55f * Mathf.Clamp(1.4f - (proie - p).Length() / b.L, 0, 1) : 0f;
-            var avant = Quaternion.Identity; var miroir = racine.Basis.Inverse();
+            var avant = Quaternion.Identity; var miroir = racine.Basis.Inverse(); var plat = Vector3.Zero;
             for (int i = 0; i < n; i++)
             {
                 float u = b.U[i];
@@ -116,7 +152,8 @@ public partial class ProceduralWalker
                 veut = Dir(veut, repos);
                 Suit(b, i, tourne * veut, Mathf.Lerp(Mathf.Lerp(17f, 7.5f, u), Mathf.Lerp(42f, 24f, u), Mathf.Max(fouet, elan)), dt);
                 var d = detourne * b.D[i]; var q = p + d * b.Long[i]; float r = b.T.Rayon[i + 1] * b.T.Membre.Scale;
-                if (bas is { } y && q.Y < y + r)
+                if (b.T.Pend && bas is { } sol) { d = AuSol(d, p.Y - sol - r, b.Long[i], ref plat, racine, b); q = p + d * b.Long[i]; }
+                else if (bas is { } y && q.Y < y + r)
                 {
                     float dy = Mathf.Clamp((y + r - p.Y) / b.Long[i], -1, 1);
                     d = Dir(new Vector3(d.X, 0, d.Z), Vector3.Back) * Mathf.Sqrt(1 - dy * dy) + Vector3.Up * dy; q = p + d * b.Long[i];

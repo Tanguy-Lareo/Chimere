@@ -143,7 +143,7 @@ def crane():
                _c((0.1, 1.0), (0.93, 1.0), (0.98, 0.86), (1.005, 0.62), (1.2, 0.6)), carre=2.1)
     v.ajoute(marteau(), k=0.055)
     sup = np.vectorize(_sup)
-    v.tranche(lambda p: p[..., 2] - sup(np.clip(p[..., 1], 0.5, 1.09)) + 1e3 * (np.abs(p[..., 0]) > 0.30), k=0.004)
+    v.tranche(lambda p: p[..., 2] - sup(np.clip(p[..., 1], 0.5, 1.09)) + 1.1 * np.maximum(0, np.abs(p[..., 0]) - 0.205), k=0.012)
     v.cut_ell((0.0, 0.855, 0.662), (0.095, 0.095, 0.032), k=0.012)                                          # voûte de la gueule
     return v
 

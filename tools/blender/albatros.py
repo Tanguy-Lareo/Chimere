@@ -114,8 +114,8 @@ def tete():
     for s in (1, -1):
         # narine en tube, le long du sillon
         m.add(boudin([(0.0150 * s, 0.255, 0.8580, 0.0020), (0.0165 * s, 0.278, 0.8545, 0.0060), (0.0155 * s, 0.303, 0.8480, 0.0054), (0.0155 * s, 0.307, 0.8465, 0.0010)], lambda t, j, p: mix(ROSE_C, ROSE_S, 0.95 if t > 0.75 else 0.25), n=6, axe=(0, 0, 1), nuance=0.05))
-        # sillon sombre entre les plaques de corne
-        m.add(boudin([(0.0235 * s, 0.237, 0.8430, 0.0004), (0.0215 * s, 0.298, 0.8300, 0.0020), (0.0175 * s, 0.361, 0.8190, 0.0020), (0.0165 * s, 0.393, 0.8140, 0.0004)], lambda t, j, p: mix(ROSE_S, SUIE, 0.35), n=4, axe=(1, 0, 0), nuance=0.0))
+        # sillon entre les plaques de corne : à peine plus sombre qu'elles, sinon il passe de loin pour un bec entrouvert
+        m.add(boudin([(0.0235 * s, 0.237, 0.8430, 0.0004), (0.0215 * s, 0.298, 0.8300, 0.0020), (0.0175 * s, 0.361, 0.8190, 0.0020), (0.0165 * s, 0.393, 0.8140, 0.0004)], lambda t, j, p: mix(ROSE, ROSE_S, 0.70), n=4, axe=(1, 0, 0), nuance=0.0))
     return m
 
 

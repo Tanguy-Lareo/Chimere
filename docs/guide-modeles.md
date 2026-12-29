@@ -148,6 +148,7 @@ Singes (chimpanzé, gorille) :
   chaque nervure descend autant que le permet la silhouette de la bête, vue de dessus. Aucun angle à écrire, quel que soit le corps ou la taille.
 - Filaments : des antennes (`Bras1`, `Os1_0`…) avec, à côté, un nœud vide `Pend` : ils tombent, traînent au sol et s'écartent en filet à la menace. Deux sections de maille par os au moins.
 - `"levre": True` dans la fiche : posée sur une autre tête, la pièce va à la babine (barbillons, filaments) au lieu du front.
+- Nés d'un museau étroit, les filaments s'ouvrent en éventail, dans l'ordre où ils sont plantés. Une nervure de voile qui atteindrait la tête est réduite pour s'arrêter à la nuque.
 
 ### Volets et antennes (veilleur)
 
@@ -156,6 +157,16 @@ Singes (chimpanzé, gorille) :
 - Antenne : un bras souple comme celui du poulpe (`Bras1` et sa chaîne `Os1_0`…), sur une pièce posée (`cornes`). Elle garde sa pose modelée et ondule.
 - Une pièce à plusieurs nœuds posée sur une tête passe par `veilleur.en_place`, qui affiche aussi son `siege`.
 - Ouvert, un volet montre la même face que fermé. Ce qui doit surprendre se cache dessous : des lames de chair, qui paraissent entre les volets.
+
+### Lames couchées, gueule en gouffre, coudes écartés (avaleur, cisaille, enlaceur, cimier)
+
+- Vide `Couche1` près de `Volet1` : la lame est une nageoire ou une queue. Elle bat lentement au repos, se plaque à la vitesse, s'ouvre à la menace et au coup. Posé sur la pointe au repos, il vaut « presque fermée ».
+  Sur une queue, ces lames ne comptent pas comme une collerette (`Volet.Queue`) : la bête garde sa propre menace.
+- Vide `Gouffre` dans la mâchoire : la gueule s'ouvre à 50° au lieu de 28°. Modeler le gosier et l'attache des bajoues en conséquence.
+- `COUDES_ECARTES` : coudes et genoux hors du plan de la patte (posture de gecko). Partout ailleurs, hanche, genou et cheville gardent le même x.
+- Pièce de tête à plusieurs nœuds (éventail, crête) : `avaleur.en_place` la pose comme le jeu et affiche le siège à recopier dans `gen_fiches.py`. À x = 0, garder la pièce unique et le siège loin des plaques d'arcade,
+  qui faussent la normale : une crête couchée se retrouverait dressée.
+- Hautes pattes sans air grêle (cimier) : la masse va dans l'épaule et la cuisse, deux fois plus larges que le genou ; le bas s'affine seul. Tibia couché vers l'arrière et longs orteils : `LivingSkin.Orteils` les laisse au pied.
 
 ### Se hérisser (menace)
 
@@ -212,6 +223,8 @@ Singes (chimpanzé, gorille) :
 - Cou en S (flamant) : poser dans la pièce « cou » des ancres vides `Vert1`, `Vert2`… le long de la courbe, de la base à la tête. Le jeu en fait un os par vertèbre (`SCou.cs`) : courbe au repos,
   tendu en vol, déplié d'autant qu'il faut pour toucher le sol ou l'eau. Le maillage suit la ligne : un tube régulier, des plans courts dans les virages.
 - Bec dessiné de profil : `lame(stations, couleur, section=BEC_HAUT|BEC_BAS)`, une station par tranche (bord du dessus, bord du dessous, demi-largeur). Crochu, coudé ou droit, la couleur suit les arêtes. Pied palmé : `palmes`.
+- Bec crochu (ara, flamant) : sa courbure est mesurée sur la bête montée (`ProceduralWalker.Museau.cs`). Il frappe et mange devant lui, jamais replié sur le poitrail.
+- Pas de trait sombre le long d'un bec ailleurs qu'à la commissure : de loin, il passe pour un bec entrouvert.
 - Aile à trois segments (albatros) : une sous-classe de `Bouclier` fait passer la plaque de l'humérus par-dessus l'avant-bras. Une pièce de plus de 2 m est refusée : ramener l'animal entier par `ECHELLE`.
 - Régime « vase » : la bête filtre debout dans moins de 1,10 m d'eau, douce ou salée (`Survie.Tamise`).
 - Aile lisse, à grands plans (toucan, pélican) : `nappe` pose sur le dos de l'aile une seule feuille facettée. Repliées, des couvertures séparées font des rayures ; la nappe reste unie.
@@ -295,6 +308,18 @@ Singes (chimpanzé, gorille) :
 ### Tête en travers (requin-marteau)
 
 - L'aile du marteau est un `fuseau` dont on échange les axes, fondu dans le crâne par `ajoute`. L'ancre des yeux est au bout de l'aile : tout œil s'y pose.
+
+### Phoque, rascasse, narval
+
+- Taches : semées sans symétrie, en éventails de facettes posés à fleur de peau (`_taches`), bien moins chers qu'une peau découpée. Un bord de manteau ou une rayure, au contraire, se découpe dans la peau avec `atelier.coupe(m, fn, colle)` : sans cela il part en marches d'escalier.
+- Grande nageoire à rayons (`rascasse.py`, `lame`, `nappe`, `molle`) : des rayons libres, chacun sa lame, et la toile en panneaux clos et disjoints. D'un seul tenant, la toile devient le plus grand morceau de la pièce, le jeu la prend pour la chair et la soude au corps.
+- Toujours partager les sommets : l'export retourne les faces morceau par morceau, et des triangles isolés tirent leur sens au sort (dent trouée du narval). La couleur se donne par face, `g.fc[index]`.
+- Alpha 0,8 sur le corps, le cou, la tête et la queue : congé étroit entre pièces d'une même bête, les rayures passent la jonction.
+- L'œil se place avec `crane().poser` puis 3 mm le long de la normale ; à la main il finit enfoui.
+- « rive » (palmes du phoque) : hors de l'eau la bête se hisse à coups de reins au lieu de s'échouer. « venin » (épines de la rascasse) : qui mord le porteur est engourdi cinq secondes.
+- Une corne qui pointe déjà droit devant frappe d'estoc (`ProceduralWalker.Lance`), tête droite ; plantée debout, elle donne le coup de bas en haut des autres cornes.
+- Une pièce de dos agrandie garde sa hauteur, mais son pied s'arrête aux bouts du tronc (`AssoitDos`) : le pied est le tiers bas de la pièce, ne rien y mettre qui dépasse.
+- Essayer une corne sur une autre tête sans ôter les oreilles : `loup+cornes@2:narval`.
 
 ### Tête à grandes mèches (dromadaire)
 

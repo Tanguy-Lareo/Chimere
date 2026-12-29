@@ -118,6 +118,7 @@ public partial class ProceduralWalker : Node
             foreach (var f in _feet) f.HomeLocal.Z += shift;
             _slant = Mathf.Abs(shift) / drop;   // pattes déjà obliques : les enjambées raccourcissent
             RestHeight -= drop - Mathf.Sqrt(drop * drop - shift * shift);
+            _libre |= _slant > 0.3f;   // une tête énorme a déjà mis les pattes à l’oblique : elles ont droit aux règles des bêtes délirantes
             _bodyY = RestHeight;
             _bodyZ = -(feet + shift);
             foreach (var f in _feet) f.HomeLocal.Z += _bodyZ;
@@ -132,7 +133,7 @@ public partial class ProceduralWalker : Node
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
         SetupLife(); BorneFlexion(); BorneCou();
-        PrepareTentacules(); PrepareAntennes(); PreparePetales(); PreparePatins(); PrepareFile(); PrepareVoile();
+        PrepareTentacules(); PrepareAntennes(); PreparePetales(); PreparePatins(); PrepareFile(); PrepareVoile(); PrepareRive(); PrepareMuseau();
         if (_soudee) _flexionMax = Mathf.Min(_flexionMax, 0.32f);   // ses pinces portent la nourriture à la bouche : elle ne bascule pas dessus
     }
 
@@ -511,7 +512,10 @@ public partial class ProceduralWalker : Node
                     : _feet.Sum(f => (f.Leg.Left ? 1f : -1f) * Ground(xf * f.HomeLocal, oy).Y);
                 roll = Mathf.Clamp(Mathf.Atan(side / w), -0.35f, 0.35f) * 0.8f;
             }
-            pitch += PenteAffalee(xf, all) + (Grappe ? PentePatins(xf) : PenteVentre(xf, pair));
+            // La pente du sol ne se lit qu'une fois : portée aussi par ses nageoires, elle la lit entre elles et ses pattes. Au bout du compte,
+            // posture et pente réunies ne dressent jamais le tronc au-delà de 52°, sauf si sa posture de repos l'est déjà davantage.
+            pitch += _affale ? PenteAffalee(xf, all) : Grappe ? PentePatins(xf) : PenteVentre(xf, pair);
+            float dresse = Mathf.Max(0.90f, Mathf.Abs(PosturePitch)); pitch = Mathf.Clamp(pitch, -dresse, dresse);
             if (_libre) pitch = Mathf.Clamp(pitch, _pitch - 0.2f, _pitch + 0.2f);
             _pitchS.X = _pitch; _pitch = _pitchS.Step(pitch, (_feet.Count > 2 ? 10f : 8f) * Bascule(), dt); leaned = true;
             // Ventre au ras du sol : il se soulève par-dessus marches et bosses au lieu de les traverser.
@@ -725,7 +729,7 @@ public partial class ProceduralWalker : Node
         leg.Opening = _dt > 0 ? open : 0f;
         var dhat = d.LengthSquared() > 1e-8f ? d.Normalized() : Vector3.Down;
         // Le genou plie dans le plan de la patte, toujours du même côté, même quand le pied remonte sous le ventre.
-        var perp = -leg.BendSign * Vector3.Right.Cross(dhat);
+        var perp = leg.Pole != Vector3.Zero ? leg.Pole - dhat * dhat.Dot(leg.Pole) : -leg.BendSign * Vector3.Right.Cross(dhat);   // coudes de gecko : dans leur plan
         perp = perp.LengthSquared() > 1e-6f ? perp.Normalized() : Vector3.Up;
         float a1 = (l1 * l1 - l2 * l2 + dist * dist) / (2f * dist);
         float hgt = Mathf.Sqrt(Mathf.Max(0f, l1 * l1 - a1 * a1));
@@ -734,10 +738,10 @@ public partial class ProceduralWalker : Node
         // Patte écartée : le genou monte au-dessus de la hanche. On tourne d'abord dans le plan de la patte, sans quoi l'arc le plus court
         // change de côté d'une image à l'autre quand le membre se retrouve à l'opposé de sa pose d'origine.
         var haut = leg.Knee.Normalized(); var plan = Basis.Identity;
-        if (leg.Ecartee || _libre) { plan = new Basis(Vector3.Right, Mathf.Atan2(knee.Z, knee.Y) - Mathf.Atan2(haut.Z, haut.Y)); haut = plan * haut; }
+        if ((leg.Ecartee || _libre) && leg.Pole == Vector3.Zero) { plan = new Basis(Vector3.Right, Mathf.Atan2(knee.Z, knee.Y) - Mathf.Atan2(haut.Z, haut.Y)); haut = plan * haut; }
         var q1 = new Basis(Arc(haut, knee.Normalized())) * plan;
         var tibia = leg.Ankle.Normalized(); var plan2 = Basis.Identity;
-        if (_libre) { plan2 = new Basis(Vector3.Right, Mathf.Atan2(lowerDir.Z, lowerDir.Y) - Mathf.Atan2(tibia.Z, tibia.Y)); tibia = plan2 * tibia; }
+        if (_libre && leg.Pole == Vector3.Zero) { plan2 = new Basis(Vector3.Right, Mathf.Atan2(lowerDir.Z, lowerDir.Y) - Mathf.Atan2(tibia.Z, tibia.Y)); tibia = plan2 * tibia; }
         var q2 = new Basis(Arc(tibia, lowerDir.Normalized())) * plan2;
         var pli = q1.Inverse() * q2; if (_libre) pli = new Basis(Retient(leg, pli));
         leg.Upper.Basis = (rootT.Basis.Inverse() * level * q1).Orthonormalized();

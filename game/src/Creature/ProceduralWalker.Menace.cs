@@ -34,7 +34,7 @@ public partial class ProceduralWalker
         get
         {
             var p = Parade.Aucune;
-            if (_c.Volets.Any(v => !v.Porte && !v.Pince)) p |= Parade.Collerette;
+            if (_c.Volets.Any(v => !v.Porte && !v.Pince && !v.Queue)) p |= Parade.Collerette;
             if (_c.Volets.Any(v => v.Pince)) p |= Parade.Pinces;
             if (_c.Blueprint.Def(Slots.Dos)?.Category == "carapace") p |= Parade.Tuiles;
             else if (_c.Living.Relief > 0.045f) p |= Parade.Crins;
@@ -84,8 +84,9 @@ public partial class ProceduralWalker
         {
             // Front bas, cornes en avant, de petits coups de tête.
             float coup = Mathf.Max(0f, Mathf.Sin(_time * 5.5f)); n = 0.50f - 0.14f * coup; h = 0.55f - 0.20f * coup; b = 0.35f; y = 0.13f * Mathf.Sin(_time * 2.1f);
+            n = Mathf.Lerp(n, 0.04f - 0.08f * coup, _estoc); h = Mathf.Lerp(h, 0.08f, _estoc); b *= 1f - 0.7f * _estoc;   // la lance reste pointée sur l'intrus
         }
-        else if (_c.Volets.Any(v => !v.Porte && !v.Pince)) { n = -0.06f; h = -0.06f; b = 0.08f; y = 0.05f * Mathf.Sin(_time * 17f) + 0.08f * Mathf.Sin(_time * 1.5f); }   // la couronne se montre de face : tête haute
+        else if (_c.Volets.Any(v => !v.Porte && !v.Pince && !v.Queue)) { n = -0.06f; h = -0.06f; b = 0.08f; y = 0.05f * Mathf.Sin(_time * 17f) + 0.08f * Mathf.Sin(_time * 1.5f); }   // la couronne se montre de face : tête haute
         else if (Fleurit) { n = -0.34f; h = -0.16f + 0.05f * Mathf.Sin(_time * 1.9f); b = -0.22f; l = 0.05f; y = 0.20f * Mathf.Sin(_time * 1.1f); }   // elle se dresse et promène sa fleur ouverte
         else if (_c.Living.Vessie) { n = 0.16f; h = -0.12f + 0.04f * Mathf.Sin(_time * 2.3f); b = bipede ? 0.12f : 0.34f; y = 0.09f * Mathf.Sin(_time * 1.3f); }   // elle baisse l'avant-train et montre l'outre qui s'enfle
         else if (_c.Wings.Count > 0 || Echassier > 0f)
