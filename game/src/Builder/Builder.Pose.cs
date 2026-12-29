@@ -254,7 +254,7 @@ public partial class Builder
         bool natural = key != Slots.Accessoires && key == slot && def.Category != "corne" && Blueprint.Def(Slots.Tete) != null;
         // La première paire de cornes va à sa place sur le crâne : celle de son animal, ou en dedans des oreilles de celui-ci.
         if (spot == null && def.Category == "corne" && Blueprint.Def(Slots.Tete) is { Model: not null } tete && Blueprint.DetailKeys(Slots.Oreilles).All(k => Blueprint.Def(k)?.Category != "corne"))
-            spot = (Slots.Tete, tete.Animal == def.Animal && def.Siege != Vector3.Zero ? def.Siege : CreatureAssembler.SiegeCorne(tete));
+            spot = (Slots.Tete, tete.Animal == def.Animal && def.Siege != Vector3.Zero ? def.Siege : def.Levre ? CreatureAssembler.SiegeSur(def, tete) : CreatureAssembler.SiegeCorne(tete));
         if (spot == null && !natural) spot = FreeSpot(slot);
         if (spot is { } s) { entry.Host = s.host; entry.Pos = s.pos; }
         Selected = key;

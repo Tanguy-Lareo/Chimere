@@ -20,3 +20,4 @@ Diet = PackedStringArray()
 Posture = 0
 Category = "corne"
 Siege = Vector3(0.0957, 0.06, 0.2441)
+Levre = true

@@ -37,8 +37,36 @@ public partial class ProceduralWalker
     /// <summary>Pose figée : antennes telles que modelées, volets clos.</summary>
     void PoseAntennes()
     {
-        foreach (var b in _guets) { foreach (var o in b.T.Os) o.Basis = Basis.Identity; System.Array.Clear(b.D); }
+        foreach (var b in _guets) { foreach (var o in b.T.Os) o.Basis = Basis.Identity; System.Array.Clear(b.D); if (b.T.Pend) PosePendante(b); }
         foreach (var v in _c.Volets) v.Node.Basis = v.Repos; PosePetales();
+        for (int i = 0; i < _doigts.Length; i++) { _doigts[i] = default; _clos[i] = true; }
+    }
+
+    /// <summary>
+    /// Filament : il sort évasé, tombe, ondule de haut en bas et traîne loin derrière à la course. À la menace, tous s'écartent en filet, bourgeons
+    /// relevés et frémissants ; quand la cloche se contracte, ils s'ouvrent un peu.
+    /// </summary>
+    Vector3 Tombe(Brin b, Transform3D racine, float u, Vector3 vent, Vector3 sortie)
+    {
+        var o = b.T.Os[b.T.N].Position; for (int i = b.T.N - 1; i > 0; i--) o = b.T.Os[i].Position + o;
+        var dehors = Dir((racine.Basis * o) with { Y = 0 }, new Vector3(b.Sens, 0, 0)); dehors = Dir(dehors * 0.5f + new Vector3(Mathf.Cos(b.Phase * 6.28f) * 0.55f * b.Sens, 0, Mathf.Sin(b.Phase * 6.28f) * 0.8f), dehors); var cote = dehors.Cross(Vector3.Up);
+        float t = _time * 0.85f + b.Phase * 6.28f, ample = 0.42f * (0.30f + u);
+        var veut = Vector3.Down + dehors * (0.95f * (1f - u) * (1f - u) - 0.05f * u + 0.30f * _pouls * (1f - 0.6f * u)) + (vent * 2.6f).LimitLength(1.5f) * (0.35f + 0.65f * u)
+                 + cote * ample * Mathf.Sin(t - 4.2f * u) + dehors * ample * 0.9f * Mathf.Sin(t * 0.71f - 3.6f * u + 1.3f) + sortie * 0.5f;
+        if (_dresse.X > 0.01f) veut = veut.Lerp(dehors * (1.25f - 0.35f * u) + Vector3.Down * (0.80f - 1.25f * u) + Vector3.Back * 0.25f + cote * 0.12f * u * Mathf.Sin(_time * 25f + b.Phase * 6.28f), 0.9f * _dresse.X);
+        return veut;
+    }
+
+    /// <summary>Pose figée d'un filament : il tombe droit, quelle que soit la tête qui le porte, et se couche s'il touche terre.</summary>
+    void PosePendante(Brin b)
+    {
+        var racine = PartValidator.RelativeTransform(b.T.Membre.Root, _c); var p = racine * b.T.Os[0].Position; var avant = Quaternion.Identity; var miroir = racine.Basis.Inverse();
+        for (int i = 0; i < b.T.N; i++)
+        {
+            var d = Dir(Tombe(b, racine, b.U[i], Vector3.Zero, i == 0 ? (racine.Basis * b.T.Pas[i]).Normalized() : Vector3.Zero), Vector3.Down); float r = b.T.Rayon[i + 1] * b.T.Membre.Scale;
+            if (p.Y + d.Y * b.Long[i] < r) { float dy = Mathf.Clamp((r - p.Y) / b.Long[i], -1, 1); d = Dir(new Vector3(d.X, 0, d.Z), Vector3.Back) * Mathf.Sqrt(1 - dy * dy) + Vector3.Up * dy; }
+            Plie(b, i, miroir, d, ref avant); p += d * b.Long[i];
+        }
     }
 
     void UpdateAntennes(Transform3D xf, float dt)
@@ -52,7 +80,7 @@ public partial class ProceduralWalker
         float tremble = 0.035f * _ouvre.X * Mathf.Sin(_time * 34f), souffle = 0.02f * (1f + Mathf.Sin(_breath));
         for (int i = 0; i < _c.Volets.Count; i++)
         {
-            var v = _c.Volets[i]; if (v.Petale) continue; float o = v.Porte ? _porte.X : _ouvre.X + souffle * (1 - _ouvre.X) + tremble * (i % 2 == 0 ? 1 : -1);
+            var v = _c.Volets[i]; if (v.Petale || v.Pince) continue; float o = v.Porte ? _porte.X : _ouvre.X + souffle * (1 - _ouvre.X) + tremble * (i % 2 == 0 ? 1 : -1);
             v.Node.Basis = new Basis(v.Axe, v.Angle * Mathf.Clamp(o, 0f, 1.08f)) * v.Repos;
         }
         if (_guets.Count == 0) return;
@@ -79,7 +107,8 @@ public partial class ProceduralWalker
                 float u = b.U[i];
                 var repos = (racine.Basis * b.T.Pas[i]).Normalized(); var cote = Dir(repos.Cross(Vector3.Up), Vector3.Right); var dessus = cote.Cross(repos);
                 var veut = repos + (cote * 0.20f * Mathf.Sin(t0 - 2.6f * u) + dessus * 0.16f * Mathf.Sin(t0 * 0.73f - 2.2f * u + 1f)) * (0.2f + u) + vent * (0.3f + u) + _curieux * 0.24f * u * _calme;
-                if (_dresse.X > 0.01f)   // menace : dressées en éventail, bourgeons vers l'avant, elles vibrent
+                if (b.T.Pend) veut = Tombe(b, racine, u, vent, i == 0 ? repos : Vector3.Zero);
+                else if (_dresse.X > 0.01f)   // menace : dressées en éventail, bourgeons vers l'avant, elles vibrent
                     veut = veut.Lerp(Vector3.Up * (1.05f - 0.75f * u) + loin * (0.75f - 0.5f * u) + Vector3.Back * (1.35f * u * u) + cote * 0.10f * u * Mathf.Sin(_time * 27f + b.Phase * 6.28f), 0.85f * _dresse.X);
                 if (elan > 0.01f) veut = veut.Lerp(Vector3.Forward * 0.8f + Vector3.Up * 0.7f + loin * 0.5f, 0.8f * elan);
                 if (fouet > 0.01f) veut = veut.Lerp(axe * (0.6f + 0.6f * u) + loin * (0.7f - 0.9f * u) + Vector3.Up * (0.35f - 0.5f * u), 0.92f * fouet);

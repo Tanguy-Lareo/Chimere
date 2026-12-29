@@ -30,7 +30,7 @@ public partial class ProceduralWalker
     {
         _file = _c.QueueSouple ? _c.TailSegments.ToArray() : System.Array.Empty<Node3D>();
         _serpent = _file.Length > 0 && _c.Legs.Count == 0;
-        _trace.Clear(); _capVu = float.NaN; _ressort = default; _love = 1; _onde = 0; _eau = 0; _allant = 0;
+        PrepareSpire(); _trace.Clear(); _capVu = float.NaN; _ressort = default; _love = 1; _onde = 0; _eau = 0; _allant = 0;
         if (_file.Length == 0) return;
         int n = _file.Length - 1;
         var racine = PartValidator.RelativeTransform((Node3D)_file[0].GetParent(), _c);
@@ -79,6 +79,7 @@ public partial class ProceduralWalker
         float k = Mathf.Tau / (LongueurOnde * Mathf.Lerp(0.62f, 0.85f, _eau));
         // À terre l'onde avance juste autant que le corps ; dans l'eau elle glisse d'un bon tiers, et ne s'éteint jamais.
         _onde = Mathf.PosMod(_onde + dt * Mathf.Lerp(k * devant, k * Mathf.Max(0, devant) * 1.35f + 1.5f / Mathf.Sqrt(Mathf.Max(0.4f, LongueurOnde * 0.5f)), _eau), Mathf.Tau);
+        AvanceSpire(dt);
         if (!_serpent) return;
         float love = Mathf.SmoothStep(0, 1, _love), calmeOnde = 1f - 0.45f * love;
         _hipYaw = new Spring { X = Onde(_fileDemi) * calmeOnde + love * BoucleTronc * 0.5f }; _chestYaw = new Spring { X = Onde(-_fileDemi) * calmeOnde - love * BoucleTronc * 0.5f };
@@ -135,6 +136,13 @@ public partial class ProceduralWalker
             e = pente + Mathf.Clamp(e - pente, -Pli, Pli);
             _filePente[i] = dt > 0 ? Mathf.Lerp(_filePente[i], e, 1f - Mathf.Exp(-14f * dt)) : e; pente = _filePente[i];
             var q = new Quaternion(Vector3.Up, cap) * new Quaternion(Vector3.Right, pente) * Quaternion.Identity.Slerp(_c.TailBase, (1f - u) * (1f - u));
+            if (_spire)
+            {
+                q = (porte * PlieSpire(i, n, (porte.Inverse() * q).Normalized())).Normalized();
+                // Jamais sous terre : l'os qui y entrerait se relève juste assez.
+                var d = q * _filePas[i]; float bas = (float.IsNaN(_fileSol[i + 1]) ? 0 : _fileSol[i + 1] - oy) + _fileBas[i + 1] - at.Y, plat = new Vector2(d.X, d.Z).Length();
+                if (sol > 0 && d.Y < bas && plat > 1e-4f) q = (new Quaternion(new Vector3(-d.Z, 0, d.X) / plat, Mathf.Asin(Mathf.Clamp(bas / l, -1, 0.95f)) - Mathf.Atan2(d.Y, plat)) * q).Normalized();
+            }
             _file[i].Quaternion = (porte.Inverse() * q).Normalized(); porte = q;
             at += q * _filePas[i]; _fileAt[i + 1] = at;
         }

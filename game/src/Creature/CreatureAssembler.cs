@@ -125,16 +125,17 @@ public static partial class CreatureAssembler
         var ferme = f is { Souple: false } ? f : h is { Souple: false } ? h : null;
         foreach (var l in c.Legs.Where(l => l.Souple))
         {
-            float s = Mathf.Abs(Rel(l).Basis.Scale.Y), haut = 0.23f * l.Bras.Max(b => b.Pas.Sum(p => p.Length()));
+            float s = Mathf.Abs(Rel(l).Basis.Scale.Y), haut = 0.23f * l.Bras.Max(b => b.Pas.Sum(p => p.Length())); bool raide = l.Raide;
+            if (raide) haut = l.Bras.Average(b => -b.Pas.Sum(p => p.Y));   // des pattes raides se tiennent comme elles sont modelées
             // Corps long porté par ses seuls bras : plus haut, pour garder de la marge dans les côtes.
-            if (ferme == null && f != null && h != null) haut = Mathf.Max(haut, Mathf.Min(1.6f * haut, 0.62f * Mathf.Abs(Rel(f).Origin.Z - Rel(h).Origin.Z) / s));
+            if (!raide && ferme == null && f != null && h != null) haut = Mathf.Max(haut, Mathf.Min(1.6f * haut, 0.62f * Mathf.Abs(Rel(f).Origin.Z - Rel(h).Origin.Z) / s));
             if (ferme != null)
             {
                 var r = Rel(ferme);
                 float sol = (r * ferme.Upper.Position).Y - Mathf.Max(0.05f, -(ferme.Knee + ferme.Ankle + ferme.TipOffset).Y) * Mathf.Abs(r.Basis.Scale.Y);
-                float epaule = ((Rel(l) * l.Upper.Position).Y - sol) / s, plus = Mathf.Clamp(Mathf.Snapped(0.23f * 2.4f * epaule / haut, 0.05f), 1f, 2.4f);
+                float epaule = ((Rel(l) * l.Upper.Position).Y - sol) / s, plus = Mathf.Clamp(Mathf.Snapped((raide ? 0.85f : 0.23f * 2.4f) * epaule / haut, 0.05f), 1f, 2.4f);
                 if (plus > 1f) { foreach (var b in l.Bras) Etire(c.Blueprint.Def(Slots.Membres[l.Rang]).Id, b, plus); haut *= plus; }
-                haut = Mathf.Clamp(epaule, 0.6f * haut, 3.1f * haut);
+                haut = raide ? Mathf.Clamp(epaule, 0.5f * haut, 1.25f * haut) : Mathf.Clamp(epaule, 0.6f * haut, 3.1f * haut);
             }
             // Genou imaginaire bien plié : un bras a de la réserve, le corps passe marches et côtes sans décoller ses appuis.
             float vers = l.Front ? 1f : -1f, pli = 0.65f * haut * vers;
@@ -560,6 +561,8 @@ public static partial class CreatureAssembler
                 bool limb = Slots.IsLeg(hostSlot) || Slots.IsFoot(hostSlot), single = bp.IsSingle(key);
                 if (single) { at.X = 0; n = new Vector3(0, n.Y, n.Z).Normalized(); }
                 var basis = slot == Slots.Yeux ? EyeMount(n) : GrowMount(n) * Straighten(def);
+                // Des barbillons pendent de la lèvre comme chez leur porteur, plus courts sur un museau étroit ; jamais dressés avec la pente du museau.
+                if (def.Levre && hostSlot == Slots.Tete && !single && bp.Def(Slots.Tete).Animal != def.Animal) basis = (GrowMount(NormaleNative(def)) * Straighten(def)).Scaled(Vector3.One * Mathf.Clamp(at.X / def.Siege.X, 0.5f, 1.5f));
                 var pose = new Transform3D(basis, at);
                 var info = new AnchorInfo { Slot = key, Occupied = true, Node = Mount(host, mesh, pose, key) };
                 Place(c, def, entry.Scale, info.Node, key);
@@ -578,6 +581,16 @@ public static partial class CreatureAssembler
                 }
                 c.Anchors.Add(info);
             }
+    }
+
+    static readonly Dictionary<string, Vector3> _normales = new();
+    /// <summary>Direction de la peau sous une pièce de tête, sur la tête de son propre animal.</summary>
+    static Vector3 NormaleNative(PartDef def)
+    {
+        if (_normales.TryGetValue(def.Id, out var n)) return n;
+        var tete = PartRegistry.All.FirstOrDefault(d => d.Animal == def.Animal && Slots.Natural(d.Type) == Slots.Tete && d.Model != null); if (tete == null) return Vector3.Up;
+        var t = tete.Model.Instantiate<Node3D>(); n = Surface.Closest(Surface.Triangles(t), def.Siege).Item2; t.Free();
+        return _normales[def.Id] = n;
     }
 
     static Node3D Mount(Node3D host, MeshInstance3D mesh, Transform3D pose, string name)
@@ -602,6 +615,20 @@ public static partial class CreatureAssembler
         var n = tete.Model.Instantiate<Node3D>(); var o = OwnAnchors(n).FirstOrDefault(a => a.Name == "Anchor_oreilles_L");
         v = o != null ? PartValidator.RelativeTransform(o, n).Origin : new Vector3(0.08f, 0.12f, 0.05f); n.Free();
         return _front[tete.Id] = new Vector3(v.X * 0.68f, v.Y + 0.04f, v.Z + 0.05f);
+    }
+
+    /// <summary>Où poser une pièce de tête d'un animal sur la tête d'un autre : des barbillons gardent la lèvre, le reste garde sa place d'origine.</summary>
+    public static Vector3 SiegeSur(PartDef piece, PartDef tete)
+    {
+        if (!piece.Levre || tete?.Model == null || tete.Animal == piece.Animal) return piece.Siege;
+        string cle = "levre " + tete.Id; if (_front.TryGetValue(cle, out var v)) return v;
+        var n = tete.Model.Instantiate<Node3D>(); var gueule = OwnAnchors(n).FirstOrDefault(a => a.Name == "Anchor_" + Slots.Bouche); var o = gueule != null ? PartValidator.RelativeTransform(gueule, n).Origin : Vector3.Zero;
+        var tri = SeamFuser.OwnMeshes(n).SelectMany(m => { var xf = PartValidator.RelativeTransform(m, n); return Surface.Flesh(m.Mesh).Select(p => xf * p); }).ToArray(); n.Free();
+        if (tri.Length == 0) return piece.Siege;
+        // Aux deux tiers du museau, juste au-dessus du bord de la babine.
+        float nez = tri.Max(p => p.Z), z = Mathf.Lerp(o.Z, nez, 0.74f), l = tri.Where(p => Mathf.Abs(p.Z - z) < 0.25f * (nez - o.Z)).Select(p => p.X).DefaultIfEmpty(0.04f).Max();
+        float bas = 5f - Vise(tri, new Vector3(0.55f * l, 5f, z), Vector3.Down), y = (bas is > -4f and < 4.9f ? bas : o.Y) + 0.016f, x = Vise(tri, new Vector3(0, y, z), Vector3.Right);
+        return _front[cle] = new Vector3(x > 0.01f ? x : l, y, z);
     }
 
     static void AttachChildren(Creature c, CreatureBlueprint bp, Node3D parent)
@@ -652,7 +679,8 @@ public static partial class CreatureAssembler
             if (slot == Slots.Dos)
             {
                 if (def.Category == "vessie") { float k = MatchWings(def, bp.Def(Slots.Corps)); inst.Scale *= k; AssoitVessie(inst, def, bp.Def(Slots.Corps), scale * k); }
-                if (def.Category != "carapace") BendBack(c, anchor, inst);   // ses tuiles se replantent une à une (Carapace)
+                if (def.Category == "voile") inst.Scale *= Mathf.Min(1.7f, MatchWings(PartRegistry.Get("loup_corps"), bp.Def(Slots.Corps)));
+                if (def.Category is not ("carapace" or "voile")) BendBack(c, anchor, inst);   // ses tuiles se replantent une à une (Carapace)
                 Ailes.Declare(c, def, inst);
                 if (c.Wings.Count > 0) inst.Scale *= MatchWings(def, bp.Def(Slots.Corps));
             }
@@ -784,7 +812,7 @@ public static partial class CreatureAssembler
             {
                 var src = m.Mesh.SurfaceGetMaterial(i);
                 string n = src?.ResourceName ?? "";
-                m.SetSurfaceOverrideMaterial(i, m.Name.ToString().StartsWith("Vessie") ? Membrane : n.StartsWith("Dur") ? HardMaterial() : c.SkinMaterial);
+                m.SetSurfaceOverrideMaterial(i, m.Name.ToString() is var nom && (nom.StartsWith("Vessie") || nom == "Voile") ? Membrane : n.StartsWith("Dur") ? HardMaterial() : c.SkinMaterial);
             }
         }
     }
@@ -794,10 +822,11 @@ public static partial class CreatureAssembler
     {
         if (foot is MeshInstance3D mi) mi.Mesh = null;
         foreach (var ch in foot.GetChildren().OfType<MeshInstance3D>().ToList()) { foot.RemoveChild(ch); ch.Free(); }
+        if (foot.GetParent()?.GetNodeOrNull("FootD") is { } autre) { autre.GetParent().RemoveChild(autre); autre.Free(); }
     }
 
-    /// <summary>Extrémité (pied ou main) taillée dans le modèle de membre de sa fiche : le nœud « Foot ».</summary>
-    static Node3D FootVisual(PartDef def, out Vector3 tip)
+    /// <summary>Extrémité (pied ou main) taillée dans le modèle de membre de sa fiche : le nœud « Foot » ; à droite « FootD », si la bête n'a pas deux mains pareilles.</summary>
+    static Node3D FootVisual(PartDef def, out Vector3 tip, bool droite = false)
     {
         tip = Vector3.Zero;
         var holder = new Node3D();
@@ -805,6 +834,7 @@ public static partial class CreatureAssembler
         if (src.FindChild("Foot", true, false) is Node3D foot)
         {
             if (foot.FindChild("FootTip", false, false) is Node3D t) tip = t.Position;
+            if (droite && src.FindChild("FootD", true, false) is Node3D autre) foot = autre;
             if (foot is MeshInstance3D mi && mi.Mesh != null) holder.AddChild(new MeshInstance3D { Name = "Pied", Mesh = mi.Mesh });
             foreach (var ch in foot.GetChildren().OfType<MeshInstance3D>().ToList()) { foot.RemoveChild(ch); holder.AddChild(ch); }
         }
@@ -860,16 +890,18 @@ public static partial class CreatureAssembler
             var foot = leg.FindChild("Foot", true, false) as Node3D;
             var tip = foot?.FindChild("FootTip", false, false) as Node3D;
             if (tip == null) continue;
-            StripFoot(foot);
-            if (souple) { AddLeg(c, leg, legSlot == Slots.Avant, left, grounded, bp.Parts[legSlot].Rot); Enfile((grounded ? c.Legs : c.Arms)[^1]); continue; }
+            StripFoot(foot); bool pince = false;
+            if (souple) { AddLeg(c, leg, legSlot == Slots.Avant, left, grounded, bp.Parts[legSlot].Rot); var faisceau = (grounded ? c.Legs : c.Arms)[^1]; Enfile(faisceau); faisceau.Raide = bp.Def(legSlot).Raide; continue; }
             if (left) info.Node = foot; else info.MirrorNode = foot;
             tip.Position = Vector3.Zero;
             if (has)
             {
-                var piece = FootVisual(def, out var tipOffset);
+                var piece = FootVisual(def, out var tipOffset, !left);
                 piece.Name = left ? slot : slot + "_R";
                 var turn = bp.RotOf(slot);
-                piece.Basis = new Basis(turn) * Basis.FromScale(Vector3.One * scale);
+                // Une pince qui sert de pied se couche à plat, doigts devant, et porte sur sa paume : dressée, elle ferait une échasse.
+                bool couche = pince = grounded && piece.FindChild("Volet*", true, false) != null; float pique = couche ? 0.9f * Mathf.Atan2(-tipOffset.Y, tipOffset.Z) : 0f;
+                piece.Basis = new Basis(turn) * (couche ? new Basis(Vector3.Up, 0.15f - Mathf.Atan2(tipOffset.X, tipOffset.Z)) * new Basis(Vector3.Right, -pique) : Basis.Identity) * Basis.FromScale(Vector3.One * scale);
                 piece.SetMeta("part_id", def.Id);
                 ApplyMaterials(piece, c);
                 // Cheville contre cheville : la patte écartée d'un crocodile ne finit pas sur l'axe de son articulation.
@@ -878,11 +910,13 @@ public static partial class CreatureAssembler
                 foot.AddChild(piece);
                 c.Parts[piece.Name] = piece;
                 tip.Position = turn * tipOffset * scale + new Vector3(0, ankle.Y, ankle.Z);
+                if (couche) tip.Position = new Vector3(0, Lowest(piece), ankle.Z + 0.25f * tipOffset.Z * scale);
                 // Pied tourné : le contact passe à son point le plus bas.
                 if (bp.Parts[slot].Rot != Vector3.Zero)
                     tip.Position = new Vector3(tip.Position.X, Lowest(piece), tip.Position.Z);
             }
             AddLeg(c, leg, legSlot == Slots.Avant, left, grounded, bp.Parts[legSlot].Rot);
+            if (pince && c.Legs.Count > 0 && c.Legs[^1].Root == leg) c.Legs[^1].Pince = true;
             if (!grounded && bp.Def(legSlot).Atrophie && c.Arms.Count > 0 && c.Arms[^1].Root == leg) c.Arms[^1].Replie = true;
             if (bp.Def(legSlot).Nageoire && c.Arms.Count > 0 && c.Arms[^1].Root == leg) { c.Fins.Add(c.Arms[^1]); c.Arms.RemoveAt(c.Arms.Count - 1); }
         }
@@ -1007,6 +1041,10 @@ public static partial class CreatureAssembler
     {
         Shader = GD.Load<Shader>("res://shaders/vessie_fond.gdshader"), NextPass = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/vessie.gdshader"), RenderPriority = 1 },
     };
+
+    /// <summary>Lecture seule : possible hors du fil du jeu.</summary>
+    internal static Material MembraneFaite => _membrane;
+    internal static bool EstMembrane(Material m) => m != null && m == _membrane;
 
     static StandardMaterial3D HardMaterial() => _hardMaterial ??= new StandardMaterial3D
     {

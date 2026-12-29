@@ -32,11 +32,17 @@ public partial class PartDef : Resource
     /// <summary>L'animal d'origine a six pattes : il porte cette patte (ou ce pied) au milieu aussi.</summary>
     [Export] public bool AuMilieu { get; set; }
 
+    /// <summary>Pièce de tête qui pousse sur la lèvre (barbillons) : sur une autre tête, elle retrouve la lèvre et non le front.</summary>
+    [Export] public bool Levre { get; set; }
+
     /// <summary>Membre qui nage au lieu de marcher : jamais posé au sol, sans extrémité.</summary>
     public bool Nageoire => Category == "nageoire";
 
     /// <summary>Faisceau de bras souples : il se pose au sol, rampe et saisit, sans genou ni extrémité à greffer.</summary>
-    public bool Tentacule => Category == "tentacule";
+    public bool Tentacule => Category is "tentacule" or "pattes";
+
+    /// <summary>Grappe de pattes raides (homard) : assemblée comme un faisceau de bras, elle marche au lieu de ramper.</summary>
+    public bool Raide => Category == "pattes";
 
     /// <summary>Petit bras qui ne porte rien (« bras » sans portance) : replié contre le corps, jamais posé au sol sur l'animal pur.</summary>
     public bool Atrophie => Category == "bras" && (!Stats.TryGetValue(StatKeys.Portance, out float p) || p <= 0);

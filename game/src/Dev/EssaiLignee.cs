@@ -86,7 +86,11 @@ public static class EssaiLignee
             V("alliance payée", L.F.Alliees.Count == 1 && L.Adn >= d0 + 25, $"+{L.Adn - d0} ADN"); int age = L.Age; L.Gagne(400); await Images(m, 2);
             // Loin du nid, N indique le chemin ; mourir coûte.
             a.Nid(); V("le nid se retrouve", m.Hud.DerniereNote.StartsWith("Ton nid est"), m.Hud.DerniereNote);
-            int r = L.Reste(Session.Current); s.Insensible = false; s.Blesse(99999, (Sauvage)null); await Images(m, 3); V("mourir coûte", s.Mort && L.Reste(Session.Current) is var rr && rr >= r - r / 5 && rr <= r - r / 5 + 5, $"{r} -> {L.Reste(Session.Current)}"); m.Hud.Emet(); await Images(m, 10); s.Insensible = true;
+            // La règle : un cinquième de l'ADN non dépensé. On se place assez loin du dernier seuil pour que le cinquième tienne en entier.
+            while (L.Adn - Lignee.Seuils[L.Age] < L.Reste(Session.Current) / 5 + 10) L.Gagne(5); int ageMort = L.Age;
+            int r = L.Reste(Session.Current); s.Insensible = false; s.Blesse(99999, (Sauvage)null); await Images(m, 3); V("mourir coûte", s.Mort && L.Reste(Session.Current) is var rr && rr >= r - r / 5 && rr <= r - r / 5 + 5 && L.Age == ageMort, $"{r} -> {L.Reste(Session.Current)}, un cinquième = {r / 5}");
+            // L'autre moitié de la règle : à peine passé un âge, la mort ne le reprend pas.
+            { int garde = L.F.Adn, morts = L.F.Morts; L.F.Adn = Lignee.Seuils[ageMort] + 3; int perte = L.Meurt(Session.Current); V("mourir ne reprend pas un âge", L.Reste(Session.Current) + perte >= 20 && perte == 3 && L.Age == ageMort, $"perte {perte}, âge {L.Age}, reste {L.Reste(Session.Current)}"); L.F.Adn = garde; L.F.Morts = morts; } m.Hud.Emet(); await Images(m, 10); s.Insensible = true;
             V("renaître au nid", !s.Mort && a.Distance < 14f, $"à {a.Distance:0.0} m"); j.Place(m.Sauvages.Place(a.Foyer), 0); await Images(m, 20); int adn = L.Adn; a.Nid();
             var retrouvee = Lignee.Toutes().FirstOrDefault(); V("partie retrouvée au titre", retrouvee?.Planete.Cle == _p.Cle && retrouvee.Creature?.Name == "Vasard", retrouvee?.Planete.Nom);
             var relu = Lignee.Ouvre(_p); V("partie sauvegardée", relu.Adn == adn && relu.F.Alliees.Count == 1 && relu.F.Lieux.Count >= 1 && relu.F.Liens.Count >= 1, $"{relu.Adn} ADN, âge {relu.NomAge}"); return;

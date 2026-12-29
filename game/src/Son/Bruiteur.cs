@@ -33,10 +33,10 @@ public class Bruiteur
         _avant = Semelle(Slots.PiedAvant, Slots.Avant); _arriere = Semelle(Slots.PiedArriere, Slots.Arriere); _peau = c.Blueprint.Def(Slots.Dos)?.Animal is { } a && Peaux.Contains(a);
         _souple = _avant == "ventouse" || _arriere == "ventouse"; _ton = Mathf.Clamp(Mathf.Pow(110f / Poids, 0.13f), 0.72f, 1.45f); _force = Mathf.Clamp(Mathf.Log(Poids / 110f) * 3.2f, -9f, 5f);
         _regime = c.Stats.Diet.Contains("herbe") || !c.Stats.Diet.Contains("proie") ? "herbe" : "chair";
-        _w.PiedPose += Pas; _yAvant = c.GlobalPosition.Y;
+        _w.PiedPose += Pas; _w.Claque += Claque; _yAvant = c.GlobalPosition.Y;
     }
 
-    public void Detache() { if (GodotObject.IsInstanceValid(_w)) _w.PiedPose -= Pas; }
+    public void Detache() { if (GodotObject.IsInstanceValid(_w)) { _w.PiedPose -= Pas; _w.Claque -= Claque; } }
 
     string Semelle(string pied, string patte)
     {
@@ -48,7 +48,7 @@ public class Bruiteur
     /// <summary>Ce que le pied foule.</summary>
     public string Sol(Vector3 p)
     {
-        float h = _sol.Emerge(p.X, p.Z); if (h < -0.04f) return "eau";
+        float h = _sol.Emerge(p.X, p.Z); if (h < -0.04f && !Dessous) return "eau";
         if (_sol.NormalAt(p.X, p.Z).Y < 0.80f) return "roche";
         var z = _sol.ZoneAt(p.X, p.Z);
         if (h < 0.9f && z is not (Zone.Marais or Zone.Neige) && _sol.Salee(p.X, p.Z)) return "sable";
@@ -58,14 +58,24 @@ public class Bruiteur
     float R(float a, float b) => a + (float)_r.NextDouble() * (b - a);
     static float Loin(Vector3 p) => Sons.Moi?.GetViewport()?.GetCamera3D() is { } c ? c.GlobalPosition.DistanceTo(p) : 0;
 
+    /// <summary>Le corps entier est sous l'eau : le pied racle le fond, sans éclabousser.</summary>
+    bool Dessous => C.GlobalPosition.Y + C.StandHeight < _sol.Eau(C.GlobalPosition.X, C.GlobalPosition.Z);
+
+    /// <summary>Une pince se referme : un choc sec de corne, et le raclement des deux doigts. Plus la pince est lourde, plus c'est grave.</summary>
+    void Claque(Vector3 p, float force)
+    {
+        if (Muet || Sons.Moi is not { } s || Loin(p) > 40f) return; float db = Gain + 0.5f * _force - 5f + Mathf.LinearToDb(Mathf.Clamp(force, 0.2f, 1.2f)) - (Dessous ? 5f : 0f), ton = _ton * (Dessous ? 1.15f : 1.5f);
+        s.Joue("corps/cornes", p, db, ton, 6f, 2, null, 0.1f); s.Joue("pas/griffe_roche", p, db + 2f, 0.85f * ton, 5f, 1, null, 0.1f);
+    }
+
     /// <param name="elan">Vitesse du pied pendant le pas (m/s).</param>
     void Pas(Vector3 p, bool avant, float elan)
     {
         if (Muet || Sons.Moi is not { } s || _w.Swimming) return; float l = Loin(p); if (l > 20f + Poids * 0.05f && l > 28f) return;
         string sol = Sol(p), sem = avant ? _avant : _arriere;
         // Un pas posé en marchant s'entend à peine ; au galop, il frappe.
-        float vif = Mathf.Clamp(Mathf.Sqrt(elan / 5f), 0.28f, 1.35f), db = Gain + _force + Mathf.LinearToDb(vif);
-        s.Joue($"pas/{sem}_{sol}", p, db, _ton * (0.97f + 0.05f * vif), 4.5f, 0, null, 0.07f);
+        float vif = Mathf.Clamp(Mathf.Sqrt(elan / 5f), 0.28f, 1.35f), db = Gain + _force + Mathf.LinearToDb(vif); bool sous = Dessous; if (sous) db -= 7f;
+        s.Joue($"pas/{sem}_{sol}", p, db, _ton * (0.97f + 0.05f * vif) * (sous ? 0.8f : 1f), 4.5f, 0, null, 0.07f);
         if (Poids > 170f && sol != "eau" && sem != "ventouse") s.Joue("corps/lourd", p, Gain + Mathf.Clamp(Mathf.Log(Poids / 170f) * 5f - 13f, -13f, 0f) + Mathf.LinearToDb(vif), Mathf.Clamp(Mathf.Pow(320f / Poids, 0.12f), 0.75f, 1.2f), 7f, 0, null, 0.06f);
     }
 
@@ -101,7 +111,7 @@ public class Bruiteur
         // Nage : une brassée de temps en temps, plus pressée quand elle force.
         if (_w.Swimming)
         {
-            if (!_nageait) { float k = Mathf.Clamp(-vy / 8f, 0f, 1f); s.Joue(k > 0.45f ? "corps/retombe" : "corps/plonge", p, Gain + _force - 8f + 9f * k, _ton, 7f, 3, null, 0.08f); _tNage = 0.5f; }
+            if (!_nageait && p.Y + 1.5f * C.StandHeight > _sol.Eau(p.X, p.Z) - 0.8f) { float k = Mathf.Clamp(-vy / 8f, 0f, 1f); s.Joue(k > 0.45f ? "corps/retombe" : "corps/plonge", p, Gain + _force - 8f + 9f * k, _ton, 7f, 3, null, 0.08f); _tNage = 0.5f; }
             _tNage -= dt * (0.45f + v * 0.35f);
             if (_tNage <= 0 && v > 0.35f) { _tNage = 0.95f * (0.85f + 0.3f * (float)_r.NextDouble()) * Mathf.Clamp(C.BodyLength * 0.55f, 0.8f, 1.8f); s.Joue(_souple ? "corps/jet" : sousEau ? "corps/ondule" : "corps/brasse", dos, Gain + _force - 3f + Mathf.Clamp(v, 0, 5), _ton, 5f, 1, C, 0.1f); if (sousEau && _r.NextDouble() < 0.25) s.Joue("corps/bulles", _w.Mouth, Gain - 4f, 1f, 4f, 0, C, 0.2f); }
         }

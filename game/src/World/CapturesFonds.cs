@@ -31,7 +31,7 @@ public static class CapturesFonds
             if (!voulue(nom)) return; if (ou is not { } d) { GD.Print($"[capture] {nom} : aucun endroit"); return; }
             var j = m.Joueur; m.Hud.EffaceDecouverte(); g.Rejoint(d, vers); j.Place(Vector3.Zero, Mathf.Pi); RenderingServer.RenderLoopEnabled = false; m.Survie.Insensible = true; m.Cam.Cadre(j, g); m.Cam.Suit = true; m.Cam.Lacet = cam; m.Cam.Tangage = tangage; if (dist > 0) m.Cam.Distance = dist;
             m.Ambiance.Suit(g, Vector3.Zero, 0, true); await images(8); j.Pique = true; for (int i = 0; i < 300 && !j.Plonge; i++) await images(1); await images(12); j.Pique = false;
-            float but = Mathf.Min(-0.8f - j.HauteurCorps, g.HeightAt(0, 0) + haut); j.GlobalPosition = j.GlobalPosition with { Y = but }; j.Voulu = Vector3.Forward * 0.4f; avant?.Invoke(); await images(50);
+            float but = Mathf.Min(-0.8f - j.HauteurCorps, g.HeightAt(0, 0) + (j.Bete?.Stats.Has("fond") == true ? 0.05f : haut)); j.GlobalPosition = j.GlobalPosition with { Y = but }; j.Voulu = Vector3.Forward * 0.4f; avant?.Invoke(); await images(50);
             RenderingServer.RenderLoopEnabled = true; await images(attente); enregistre(nom); j.Voulu = Vector3.Zero;
             GD.Print($"[capture] {nom} : {-p.Altitude(d):0} m de fond, caméra à {-m.Cam.GlobalPosition.Y:0} m, {Planete.NomMilieu(p.MilieuAt(d, out var q))} {q}");
         }
