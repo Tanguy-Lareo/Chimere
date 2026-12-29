@@ -13,8 +13,8 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "blinde": "blindé", "veilleur": "veilleur", "corolle": "corolle", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène", "casoar": "casoar", "pelican": "pélican"}
-ANIMAL_DE = {"ours": "d’ours", "corolle": "de la corolle", "blinde": "du blindé", "veilleur": "du veilleur", "hippocampe": "d’hippocampe"}      # élision
+ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "blinde": "blindé", "veilleur": "veilleur", "corolle": "corolle", "souffleur": "souffleur", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène", "casoar": "casoar", "pelican": "pélican"}
+ANIMAL_DE = {"ours": "d’ours", "corolle": "de la corolle", "souffleur": "du souffleur", "blinde": "du blindé", "veilleur": "du veilleur", "hippocampe": "d’hippocampe"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
 # Les extrémités (pieds, mains) sont taillées dans le modèle du membre : nœud « Foot ».
@@ -64,6 +64,9 @@ NAMES = {
     ("blinde", "avant"): ("jambe", "Patte fouisseuse du blindé"), ("blinde", "arriere"): ("jambe", "Patte arrière du blindé"), ("blinde", "pied_avant"): ("pied", "Griffes avant du blindé"), ("blinde", "pied_arriere"): ("pied", "Griffes arrière du blindé"),
     ("blinde", "corps"): ("", "Corps du blindé"), ("blinde", "cou"): ("", "Cou du blindé"), ("blinde", "tete"): ("", "Tête du blindé"), ("blinde", "bouche"): ("", "Mâchoire du blindé"), ("blinde", "queue"): ("", "Queue à tuiles du blindé"),
     ("blinde", "yeux"): ("", "Œil de braise du blindé"), ("blinde", "dos"): ("carapace", "Carapace de tuiles"), ("blinde", "cornes"): ("corne", "Casque du blindé"), ("blinde", "plaque"): ("corne", "Tuile du blindé"),
+    ("souffleur", "avant"): ("jambe", "Patte grêle du souffleur"), ("souffleur", "arriere"): ("jambe", "Patte arrière du souffleur"), ("souffleur", "pied_avant"): ("pied", "Doigts à ventouses"), ("souffleur", "pied_arriere"): ("pied", "Pied à ventouses"),
+    ("souffleur", "corps"): ("", "Corps de souffleur"), ("souffleur", "cou"): ("", "Nuque du souffleur"), ("souffleur", "tete"): ("", "Tête plate du souffleur"), ("souffleur", "bouche"): ("", "Gueule fendue du souffleur"),
+    ("souffleur", "yeux"): ("", "Œil noir du souffleur"), ("souffleur", "dos"): ("vessie", "Vessie nervurée"), ("souffleur", "cornes"): ("corne", "Barbillons du souffleur"),
     ("corolle", "avant"): ("jambe", "Patte-pieu de la corolle"), ("corolle", "arriere"): ("jambe", "Patte arrière de la corolle"), ("corolle", "pied_avant"): ("pied", "Pointe avant de la corolle"), ("corolle", "pied_arriere"): ("pied", "Pointe arrière de la corolle"),
     ("corolle", "corps"): ("", "Corps de larve"), ("corolle", "cou"): ("", "Cou annelé de la corolle"), ("corolle", "tete"): ("", "Tête creuse de la corolle"), ("corolle", "bouche"): ("", "Gueule en pétales"), ("corolle", "queue"): ("", "Queue annelée de la corolle"),
     ("corolle", "yeux"): ("", "Ocelles de la corolle"), ("corolle", "dos"): ("carapace", "Anneaux cuirassés"),
@@ -499,6 +502,21 @@ P["corolle"] = {
     "pied_arriere": (0.8, {"resistance": 0.5}, [], {}),
     "queue": (16, {"resistance": 1.5, "endurance": 0.5}, [], {}),
     "dos": (38, {"resistance": 4.5}, [], {}),
+}
+
+# Souffleur d'ailleurs (artwork 15) : six pattes à ventouses, une outre de gaz sur le dos qui l'allège et l'étouffe d'air. Grimpeur, peu résistant.
+P["souffleur"] = {
+    "corps": (52, {"endurance": 4, "resistance": 1}, [], {}),
+    "cou": (6, {"resistance": 0.5}, [], {}),
+    "tete": (6, {"resistance": 0.5}, [], {}),
+    "bouche": (1.8, {"resistance": 0.5}, [], {"diet": ["proie", "charogne"]}),
+    "yeux": (0.1, {}, ["vision_nocturne"], {}),
+    "cornes": (0.4, {}, ["alerte"], {"siege": (0.0957, 0.0600, 0.2441)}),
+    "avant": (3.2, {"vitesse": 1.5, "saut": 1, "portance": 90}, [], {"milieu": True}),
+    "arriere": (3.6, {"vitesse": 1.5, "saut": 2, "portance": 90}, [], {}),
+    "pied_avant": (0.6, {"resistance": 0.5}, ["grimpe"], {"milieu": True}),
+    "pied_arriere": (0.6, {"saut": 0.5}, [], {}),
+    "dos": (7, {"endurance": 3.5, "saut": 1}, [], {}),
 }
 
 # Coureur d'ailleurs (artwork 15) : bipède de course qui voit partout à la fois. Fragile ; ses bras ne portent rien (portance 0).

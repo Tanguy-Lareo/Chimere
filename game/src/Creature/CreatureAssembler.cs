@@ -644,6 +644,7 @@ public static partial class CreatureAssembler
             var inst = Place(c, def, scale, anchor, slot);
             if (slot == Slots.Dos)
             {
+                if (def.Category == "vessie") { float k = MatchWings(def, bp.Def(Slots.Corps)); inst.Scale *= k; AssoitVessie(inst, def, bp.Def(Slots.Corps), scale * k); }
                 if (def.Category != "carapace") BendBack(c, anchor, inst);   // ses tuiles se replantent une à une (Carapace)
                 Ailes.Declare(c, def, inst);
                 if (c.Wings.Count > 0) inst.Scale *= MatchWings(def, bp.Def(Slots.Corps));
@@ -776,7 +777,7 @@ public static partial class CreatureAssembler
             {
                 var src = m.Mesh.SurfaceGetMaterial(i);
                 string n = src?.ResourceName ?? "";
-                m.SetSurfaceOverrideMaterial(i, n.StartsWith("Dur") ? HardMaterial() : c.SkinMaterial);
+                m.SetSurfaceOverrideMaterial(i, m.Name.ToString().StartsWith("Vessie") ? Membrane : n.StartsWith("Dur") ? HardMaterial() : c.SkinMaterial);
             }
         }
     }
@@ -992,6 +993,13 @@ public static partial class CreatureAssembler
         mat.SetShaderParameter("tint_crins", tint.Darkened(skin == "chimpanze" ? 0.2f : skin == "cheval" ? 0.55f : 0.42f));
         mat.SetShaderParameter("pattern", System.Math.Max(0, System.Array.IndexOf(Patterns, skin)));
     }
+
+    static ShaderMaterial _membrane;
+    /// <summary>Peau translucide d'une vessie, la même pour toutes : la paroi du fond, puis celle de devant.</summary>
+    internal static ShaderMaterial Membrane => _membrane ??= new ShaderMaterial
+    {
+        Shader = GD.Load<Shader>("res://shaders/vessie_fond.gdshader"), NextPass = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/vessie.gdshader"), RenderPriority = 1 },
+    };
 
     static StandardMaterial3D HardMaterial() => _hardMaterial ??= new StandardMaterial3D
     {

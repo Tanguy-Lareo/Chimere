@@ -156,7 +156,7 @@ public sealed class Carapace
             foreach (var (ds, da, w) in new[] { (0f, 0f, 2f), (0.05f, 0f, 1f), (-0.05f, 0f, 1f), (0f, 0.18f, 1f), (0f, -0.18f, 1f) })
             {
                 var o = Centre(s + ds); var dir = Dir(angle + da); int i = Case(s + ds); float d = Loin(_chair[i], o, dir); if (d <= 0) continue;
-                t += w * (_nu ? d : Mathf.Clamp(Loin(_dessus[i], o, dir), d, d + 0.06f)); n += w;
+                t += w * (_nu ? d : Mathf.Clamp(Loin(_dessus[i], o, dir), d, d + 0.09f)); n += w;
             }
             return n > 0 ? t / n : 0;
         }

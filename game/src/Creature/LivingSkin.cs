@@ -305,7 +305,7 @@ public partial class LivingSkin
         if (corne && _corne == null && Mesh != null)
         {
             _corne = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/dur.gdshader") };
-            for (int i = 0; i < Surfaces.Count; i++) if (Surfaces[i].hard) Mesh.SetSurfaceOverrideMaterial(i, _corne);
+            for (int i = 0; i < Surfaces.Count; i++) if (Surfaces[i].hard && Mesh.Mesh.SurfaceGetMaterial(i) != CreatureAssembler.Membrane) Mesh.SetSurfaceOverrideMaterial(i, _corne);   // une membrane reste translucide
         }
         foreach (var m in Peintes) Colle(m);
     }
