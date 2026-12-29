@@ -91,10 +91,13 @@ public partial class ProceduralWalker
         _dresse.Step(garde && !frappe ? 1f : 0f, 8f, dt);
         // Grande ouverte, la collerette tremble ; au repos, elle suit le souffle.
         float tremble = 0.035f * _ouvre.X * Mathf.Sin(_time * 34f), souffle = 0.02f * (1f + Mathf.Sin(_breath));
+        float vite = Mathf.SmoothStep(0.6f, 3.2f, Velocity.Length());
         for (int i = 0; i < _c.Volets.Count; i++)
         {
             var v = _c.Volets[i]; if (v.Petale) continue; float o = v.Porte ? _porte.X : _ouvre.X + souffle * (1 - _ouvre.X) + tremble * (i % 2 == 0 ? 1 : -1);
-            v.Node.Basis = new Basis(v.Axe, v.Angle * Mathf.Clamp(o, 0f, 1.08f)) * v.Repos;
+            // Une lame de nageoire respire en vague d'une lame à l'autre ; à pleine allure elle se couche le long du corps.
+            if (v.Couche) o += (1 - _ouvre.X) * (0.13f * Mathf.Sin(_time * 1.7f - (i % 3) * 0.8f) * (1 - vite) - 0.9f * vite);
+            v.Node.Basis = new Basis(v.Axe, v.Angle * Mathf.Clamp(o, v.Couche ? -1f : 0f, 1.08f)) * v.Repos;
         }
         if (_guets.Count == 0) return;
 

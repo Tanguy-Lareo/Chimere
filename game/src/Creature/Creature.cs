@@ -93,6 +93,8 @@ public class Volet
     public Node3D Node; public Basis Repos; public Vector3 Axe; public float Angle;
     /// <summary>Porte de la gueule : elle s'écarte aussi dès que la mâchoire s'ouvre.</summary>
     public bool Porte;
+    /// <summary>Lame de nageoire (vide « Couche ») : elle bat lentement au repos et se plaque quand la bête file.</summary>
+    public bool Couche;
     /// <summary>Pétale d'une gueule en fleur (ProceduralWalker.Petales.cs).</summary>
     public bool Petale;
 }
@@ -221,6 +223,9 @@ public partial class Creature : Node3D
 
     bool? _poche;
     /// <summary>Une poche pend sous la mandibule : elle buterait contre le cou. La mandibule s'ouvre moins et la tête se relève d'autant.</summary>
+    /// <summary>Gueule démesurée (vide « Gouffre » de la mâchoire) : elle bâille presque à angle droit.</summary>
+    public bool Gouffre => _gouffre ??= Jaw?.FindChild("Gouffre*", true, false) != null;
+    bool? _gouffre;
     public bool Poche => _poche ??= Jaw?.FindChild("Poche*", true, false) != null;
 
     /// <summary>La gueule est une fleur de pétales : pas de mâchoire à baisser.</summary>
@@ -233,6 +238,6 @@ public partial class Creature : Node3D
     public void SetJaw(float open)
     {
         if (Fleur) return;   // un gosier ne bascule pas : il avance (AvanceGosier)
-        if (Jaw != null) Jaw.Rotation = new Vector3(Mathf.DegToRad(Poche ? 15f : 28f) * Mathf.Clamp(open, 0, 1.2f), 0, 0);
+        if (Jaw != null) Jaw.Rotation = new Vector3(Mathf.DegToRad(Poche ? 15f : Gouffre ? 50f : 28f) * Mathf.Clamp(open, 0, 1.2f), 0, 0);
     }
 }

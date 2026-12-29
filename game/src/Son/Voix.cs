@@ -21,12 +21,12 @@ public class Voix
         ["rhinoceros"] = "rhinoceros", ["gorille"] = "gorille", ["chimpanze"] = "chimpanze", ["crocodile"] = "crocodile", ["varan"] = "varan", ["dragon"] = "dragon",
         ["aigle"] = "aigle", ["faucon"] = "aigle", ["corbeau"] = "corbeau", ["toucan"] = "corbeau", ["ara"] = "corbeau", ["perroquet"] = "corbeau", ["albatros"] = "aigle", ["pelican"] = "vautour", ["flamant"] = "corbeau",
         ["serpentaire"] = "vautour", ["casoar"] = "crocodile", ["vautour"] = "vautour", ["effraie"] = "effraie", ["chouette"] = "effraie", ["roussette"] = "roussette",
-        ["orque"] = "orque", ["narval"] = "orque", ["phoque"] = "phoque", ["tortue"] = "phoque", ["requin"] = "abysse", ["requin_marteau"] = "abysse", ["raie"] = "abysse", ["poulpe"] = "poulpe", ["coureur"] = "coureur", ["blinde"] = "blinde", ["veilleur"] = "blinde", ["murene"] = "abysse", ["corolle"] = "poulpe", ["souffleur"] = "phoque", ["enlaceur"] = "varan", ["linceul"] = "abysse",
+        ["orque"] = "orque", ["narval"] = "orque", ["phoque"] = "phoque", ["tortue"] = "phoque", ["requin"] = "abysse", ["requin_marteau"] = "abysse", ["raie"] = "abysse", ["poulpe"] = "poulpe", ["coureur"] = "coureur", ["blinde"] = "blinde", ["veilleur"] = "blinde", ["murene"] = "abysse", ["corolle"] = "poulpe", ["souffleur"] = "phoque", ["enlaceur"] = "varan", ["linceul"] = "abysse", ["avaleur"] = "orque",
         ["hippocampe"] = "abysse", ["homard"] = "abysse", ["rascasse"] = "abysse",
     };
 
     /// <summary>Bêtes dont la voix pure est déjà une greffe : leur gorge n'est pas celle de leur tête (râle humide sous une carapace, souffle creux d'une outre).</summary>
-    static readonly Dictionary<string, string> Gorges = new() { ["corolle"] = "blinde", ["souffleur"] = "crocodile", ["enlaceur"] = "effraie", ["linceul"] = "roussette" };
+    static readonly Dictionary<string, string> Gorges = new() { ["corolle"] = "blinde", ["souffleur"] = "crocodile", ["enlaceur"] = "effraie", ["linceul"] = "roussette", ["avaleur"] = "abysse" };
 
     public readonly string Tete, Gorge; public readonly float Ton, Poids;
     /// <summary>Longueur de l'instrument (tête, cou, coffre) par rapport à celle du modèle, et ce que la taille de la tête ajoute à la force (dB).</summary>
