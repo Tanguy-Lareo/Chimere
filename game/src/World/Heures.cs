@@ -5,8 +5,8 @@ using Godot;
 namespace Chimere.World;
 
 /// <summary>
-/// Le jour et la nuit. Le soleil tourne autour de la planète et non du joueur : l'autre face est dans la nuit, marcher vers le couchant
-/// retient le jour, et aux pôles il ne se couche pas. Rien d'autre qu'une lumière, un ciel et une brume qui changent : aucun maillage.
+/// Le jour et la nuit. La planète est petite : un vrai soleil, on le dépasserait en courant. Il est donc la même heure partout, à un léger
+/// décalage près selon la longitude ; le soleil se lève à l'est du lieu où l'on est. Rien d'autre qu'une lumière, un ciel et une brume qui changent : aucun maillage.
 /// </summary>
 public class Heures
 {
@@ -14,14 +14,18 @@ public class Heures
     public const float Tour = 34f * 60f;
     /// <summary>Le soleil passe l'horizon un peu tard : le jour gagne sur la nuit.</summary>
     const float Report = 0.30f;
-    /// <summary>Vrai : il est la même heure partout. Faux : l'heure dépend de l'endroit, l'autre face est dans la nuit.</summary>
-    public static bool Commune;
+    /// <summary>Hauteur du soleil à midi (sinus) et sa part vers le nord : partout celles de 30° de latitude.</summary>
+    const float Midi = 0.866f, Nord = 0.5f;
+    /// <summary>L'allure (m/s) la plus vive qu'une bête tienne, en vol : lancée vers l'est ou l'ouest, elle presse ou retient le temps de moitié, jamais plus.</summary>
+    public const float Allure = 20.4f;
+    /// <summary>Phase de la première arrivée : le soleil vient de se lever.</summary>
+    public const float Naissance = 0.80f;
 
     /// <summary>Heure et temps imposés (essais, captures) : « --heure=aube|midi|crepuscule|nuit|0 à 24 », « --cycle » pour laisser tourner.</summary>
     public static float? Imposee; public static bool Tourne;
 
     readonly Globe _g;
-    /// <summary>Tour du soleil accompli, de 0 à 1 ; repère de la planète.</summary>
+    /// <summary>Tour du soleil accompli au méridien du lieu de naissance, de 0 à 1 ; 0 à midi.</summary>
     public float Phase; public int Tours;
     /// <summary>Vrai : l'heure compte. Faux : lumière fixe des biomes, celle des essais et des captures.</summary>
     public bool Active;
@@ -39,17 +43,26 @@ public class Heures
     public float Eclat { get; private set; } = 1f;
     /// <summary>D'où la lune est éclairée la nuit : presque pleine, plus ou moins mordue d'une nuit à l'autre.</summary>
     public Vector3 Phases => (-Lune + (0.75f + 0.45f * Mathf.Sin(Tours * 1.9f + 0.6f)) * Lune.Cross(Vector3.Up).Normalized()).Normalized();
-    Vector2 _az, _azLune; bool _pose;
+    Vector2 _az, _azLune; bool _pose; readonly Vector3 _est; readonly float _ecart;
 
-    public Heures(Globe g) { _g = g; g.Rejoints += () => _pose = false; }
+    public Heures(Globe g)
+    {
+        _g = g; g.Rejoints += () => _pose = false; var e = Vector3.Up.Cross(g.P.Depart); _est = e.Length() > 0.05f ? e.Normalized() : Vector3.Right; _ecart = 0.5f * g.P.Rayon / (Allure * Tour);
+    }
 
-    /// <summary>L'heure de la première arrivée : le soleil vient de se lever sur le lieu de naissance.</summary>
-    public static float Naissance(Vector3 depart) => Mathf.PosMod(Mathf.Atan2(depart.Z, depart.X) / Mathf.Tau - 0.20f, 1f);
+    /// <summary>Phase du soleil en un lieu. Le décalage vaut écart × sin(longitude) × cos(latitude) : sans couture à l'antiméridien ni aux pôles, plus tard à l'est.</summary>
+    public float PhaseA(Vector3 dir) => Phase + _ecart * dir.Dot(_est);
 
-    static Vector3 Astre(float phase) => new(Mathf.Cos(phase * Mathf.Tau), 0, Mathf.Sin(phase * Mathf.Tau));
+    /// <summary>Le soleil (décalage 0) ou la lune, dans le repère du lieu : est, haut, nord.</summary>
+    static Vector3 Astre(float phase) => new(-Mathf.Sin(phase * Mathf.Tau), Midi * Mathf.Cos(phase * Mathf.Tau), Nord * Mathf.Cos(phase * Mathf.Tau));
+    float Lunaison => 0.555f + 0.05f * Mathf.Sin(Tours * 1.9f);
 
-    /// <summary>Point de la planète où le soleil est au plus haut (repère de la planète), relevé du jour compris.</summary>
-    public Vector3 Zenith => Astre(Phase);
+    /// <summary>D'où vient le jour, ou la lune, en un lieu regardé d'en haut (est, nord, vers l'œil), et la part de nuit : la carte.</summary>
+    public (Vector3 vers, float nuit) Carte(Vector3 dir)
+    {
+        float f = PhaseA(dir); var s = Astre(f); float haut = s.Y + Report; if (haut <= -0.07f) s = Astre(f + Lunaison);
+        return (new Vector3(s.X, s.Z, Mathf.Max(0.35f, s.Y + Report)).Normalized(), Bruit.Lisse(0.02f, -0.24f, haut));
+    }
 
     /// <summary>L'heure et le temps, en quelques mots (carte).</summary>
     public static string Dit(Ambiance a)
@@ -76,9 +89,10 @@ public class Heures
         else
         {
             Phase += dt / Tour; if (Phase >= 1f) { Phase -= 1f; Tours++; }
-            var o = _g.VersScene(Vector3.Zero); Func<Vector3, Vector3> S = d => (_g.VersScene(d * 1000f) - o) / 1000f;
-            if (Commune) { var b = Planete.Base(_g.P.Depart); S = d => new Vector3(b.X.Dot(d), b.Y.Dot(d), b.Z.Dot(d)); }
-            s = S(Astre(Phase)); monte = S(Astre(Phase + 0.25f)); l = S(Astre(Phase + 0.5f + 0.055f + 0.05f * Mathf.Sin(Tours * 1.9f)));
+            // L'est et le nord du terrain : les ombres ne tournent ni avec la caméra ni avec la course. Au pôle il n'y en a pas, l'azimut y attend.
+            var ici = _g.Ici(Vector3.Zero); var o = _g.VersScene(Vector3.Zero); Vector3 S(Vector3 d) => (_g.VersScene(d * 1000f) - o) / 1000f;
+            var est = Vector3.Up.Cross(ici); est = est.Length() > 0.004f ? est.Normalized() : Vector3.Zero; Vector3 x = S(est), z = S(ici.Cross(est)); Vector3 En(Vector3 a) => x * a.X + Vector3.Up * a.Y + z * a.Z;
+            float f = PhaseA(ici); s = En(Astre(f)); monte = En(Astre(f + 0.25f)); l = En(Astre(f + Lunaison));
         }
         Haut = s.Y + Report; Matin = Mathf.Clamp(0.5f + 2.5f * monte.Y, 0, 1); Heure = Mathf.PosMod(12f + Mathf.Atan2(-monte.Y, s.Y) * 12f / Mathf.Pi, 24f);
         Nuit = Bruit.Lisse(0.02f, -0.24f, Haut); Creux = Bruit.Lisse(-0.30f, -0.52f, Haut);

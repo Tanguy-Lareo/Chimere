@@ -164,7 +164,7 @@ public partial class Monde : Node3D
         AddChild(g);
         // Essais, captures et mesures gardent la lumière fixe de chaque biome, sauf demande contraire.
         bool vivant = Heures.Tourne || _dossierCaptures == null && !_essai && !_auto && !Chrono.Actif && Dev.CoutQualites.Dossier == null;
-        g.Charge(true); Chrono.Marque("globe : parcelles"); Ambiance.Heures = new Heures(g) { Phase = Heures.Naissance(p.Depart), Active = vivant || Heures.Imposee != null }; Ambiance.Meteo = new Meteo(p) { Active = vivant || Meteo.Impose != null };
+        g.Charge(true); Chrono.Marque("globe : parcelles"); Ambiance.Heures = new Heures(g) { Phase = Heures.Naissance, Active = vivant || Heures.Imposee != null }; Ambiance.Meteo = new Meteo(p) { Active = vivant || Meteo.Impose != null };
     }
 
     /// <summary>La planète roule pour garder la bête au sommet ; tout ce qui vit dans la scène suit le même mouvement.</summary>

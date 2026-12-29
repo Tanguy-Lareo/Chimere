@@ -17,6 +17,13 @@ public partial class Sauvages
     /// <summary>Un carnivore du dehors, la nuit : la faim le prend plus tôt, il cherche plus loin et rôde plus large.</summary>
     float Rode(Sauvage s) => s.E.Chasse && !s.Dessous && !s.Marine ? Nuit : 0;
 
+    /// <summary>La nuit, une gueule qui rôde sent la bête du joueur de loin : une fois sur deux, ses pas la rapprochent, de biais, sans la charger encore.</summary>
+    void Flaire(Sauvage s, float dj, ref Vector3 q)
+    {
+        if (Treve || s.Craint > 0 || Lien(s.E) >= 0.45f || dj > 70f * Odeur || dj < 12f || s.E.Regime != Regime.Carnivore || R(0, 1) < 0.5f) return;
+        var d = _j.GlobalPosition - s.Pos; d.Y = 0; q = s.Pos + d.Normalized().Rotated(Vector3.Up, R(-0.6f, 0.6f)) * Mathf.Min(R(9f, 18f), dj - 8f);
+    }
+
     /// <summary>La nuit, un troupeau se serre autour du nid. Rend vrai si la bête sait quoi faire.</summary>
     bool Serre(Sauvage s, Vector3 nid)
     {

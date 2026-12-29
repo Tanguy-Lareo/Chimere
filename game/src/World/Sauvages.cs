@@ -437,7 +437,7 @@ public partial class Sauvages : Node3D
             if (e.Regime == Regime.Carnivore)
             {
                 foreach (var o in Betes) if (o.Vivante && o.E != e && o.E.Regime == Regime.Herbivore && o.E.Vie < e.Vie * 1.8f && !TropHaut(s, o) && Mathf.Lerp(0.12f, 0.75f, o.Vie / o.E.Vie) is var k && Plat(o.Pos, s.Pos) * k < mieux && s.Dessous == o.Dessous && Marche(s, o.Pos) * k is var d && d < mieux) { mieux = d; b = o; a = null; }   // la blessée d'abord
-                if (joueur && !Treve && s.Craint <= 0 && Lien(e) < 0.45f && dj * (Lien(e) < -0.2f ? 0.7f : 1f) * (e.Aveugle ? 1f - 0.65f * Mathf.Min(1, _j.Tapage) : 1f) < Mathf.Min(mieux, 26f * vue * (1f + 0.2f * rode))) { moi = true; b = null; a = null; }
+                if (joueur && !Treve && s.Craint <= 0 && Lien(e) < 0.45f && dj * (Lien(e) < -0.2f ? 0.7f : 1f) * (e.Aveugle ? 1f - 0.65f * Mathf.Min(1, _j.Tapage) : 1f) < Mathf.Min(mieux, 26f * vue * (1f + 0.4f * rode))) { moi = true; b = null; a = null; }
             }
             if (moi || b != null || a != null) { s.Joueur = moi; s.Bete = b; s.Proie = a; Passe(s, Etat.Traque, 16f); return; }
         }
@@ -453,6 +453,7 @@ public partial class Sauvages : Node3D
         {
             float a = R(0, Mathf.Tau), l = R(4, 17) * (1f + 0.6f * rode); var q = s.Pos + new Vector3(Mathf.Cos(a) * l, 0, Mathf.Sin(a) * l);
             if (loin > 24f + 14f * rode) q = q.Lerp(nid, 0.6f);
+            if (joueur && rode > 0.5f) Flaire(s, dj, ref q);
             s.But = Passe(s, q) ? q : nid; Passe(s, Etat.Erre, l / 1.2f + 3f);
         }
         else Passe(s, Etat.Repos, R(2, 6));

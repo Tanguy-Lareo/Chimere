@@ -189,8 +189,8 @@ public partial class Secrets : Node
         if (!Passent)
         {
             if (!Porte(Secret.Cortege) || (_creuse -= dt) > 0) return;
-            // Quand les heures tournent, l'heure creuse est celle de la nuit la plus profonde ; là où il ne fait jamais nuit, elle finit par passer quand même.
-            if (_m.Ambiance.Heures is { Active: true } h && h.Creux < 0.6f && _creuse > -Heures.Tour * 1.5f) return;
+            // Quand les heures tournent, l'heure creuse est celle de la nuit la plus profonde.
+            if (_m.Ambiance.Heures is { Active: true } h && h.Creux < 0.6f) return;
             // Ni sous une montagne, ni à la nage en surface : l'heure attend qu'on soit quelque part d'où l'on voit.
             if (!AuJour || _m.Survie?.Mort == true || _m.Visiteurs != null && _m.Visiteurs.Ou != Visiteurs.Phase.Loin) { _creuse = 12f; _rang = 0; } else if (Part() == false) _creuse = 12f; return;
         }

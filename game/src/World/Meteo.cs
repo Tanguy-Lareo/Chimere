@@ -68,7 +68,7 @@ public class Meteo
     {
         for (int i = 1; i < 6; i++) if (Force[i] > 0.002f) c = Climat.Fondu(c, Sous((Temps)i, c), Force[i]);
         // La nuit, un orage n'éteint pas le sol sous les pattes.
-        float k = nuit * Mathf.Max(Eau, De(Temps.Neige)); c.ForceAmbiante *= 1f + 0.45f * k; c.ForceSoleil *= 1f + 0.5f * k;
+        float k = nuit * Mathf.Max(Eau, De(Temps.Neige)), o = nuit * De(Temps.Orage); c.ForceAmbiante *= 1f + 0.45f * k + 0.45f * o; c.ForceSoleil *= 1f + 0.5f * k + 0.9f * o;
         return c;
     }
 
