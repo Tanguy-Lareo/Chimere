@@ -2,6 +2,9 @@ using Godot;
 
 namespace Chimere.Core;
 
+/// <summary>Où vit la bête jouée ; l'ordre est celui des lignes de <see cref="Rythme.Elan"/>.</summary>
+public enum Vie { Terre, Eau, Air }
+
 /// <summary>
 /// Le rythme d'une partie sur une planète : tout ce qui décide de la durée des âges et du secours apporté à une bête en détresse.
 /// Un seul endroit, exprès : changer un nombre ici suffit. Pour en voir l'effet : « tools/ages.sh » (voir docs/spec-poc.md, 7.2).
@@ -12,9 +15,15 @@ public static class Rythme
 
     /// <summary>Capital d'ADN qui ouvre chaque âge, du premier au sixième.</summary>
     public static readonly int[] Seuils = { 0, 220, 360, 560, 840, 1200 };
-    /// <summary>Tout gain d'ADN est multiplié par ce nombre, selon l'âge où l'on est : les âges coûtent de plus en plus, une lignée ancienne apprend plus vite.</summary>
-    public static readonly float[] Elan = { 1f, 1f, 1.3f, 1.5f, 1.8f, 1.8f };
-    public static int Gain(int adn, int age) => adn <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(adn * Elan[Mathf.Clamp(age, 0, Elan.Length - 1)]));
+    /// <summary>Tout gain d'ADN est multiplié par ce nombre, selon le milieu de la bête et l'âge où elle en est (du premier au sixième). Les âges coûtent de plus en plus : une lignée ancienne apprend plus vite.
+    /// À terre, la soif et les falaises rallongent chaque trajet ; en vol, un lieu n'est jamais loin.</summary>
+    public static readonly float[][] Elan =
+    {
+        new[] { 1f, 1f, 1.6f, 1.7f, 1.9f, 1.9f },   // terre
+        new[] { 1f, 1f, 1.3f, 1.3f, 1.6f, 1.6f },   // eau
+        new[] { 1f, 1f, 1.0f, 1.1f, 1.3f, 1.3f },   // air
+    };
+    public static int Gain(int adn, int age, Vie vie = Vie.Terre) { var e = Elan[(int)vie]; return adn <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(adn * e[Mathf.Clamp(age, 0, e.Length - 1)])); }
 
     // ---------- Gains ----------
 

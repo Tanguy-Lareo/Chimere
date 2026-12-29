@@ -159,6 +159,7 @@ public partial class Testeur
             if (Mathf.Min(df, Mathf.Min(db, dc)) > 400)
             {
                 if (!Mangeable("herbe")) { Dit("rien à manger en vue, je marche"); await Va(() => Moi + M.Joueur.Avant * 30, 1, 8, true); continue; }
+                if (_souple && !M.Survie.Invite.Contains("brouter") && Herbage() is { } pre) { Dit($"rien à brouter ici, l'herbe est à {pre.AngleTo(Ici) * M.Globe.P.Rayon:0} m"); if (Route(pre) is { } che) await Suis(che, () => M.Survie.Invite.Contains("brouter")); else await Va(() => M.Globe.VersScene(pre * M.Globe.P.Rayon), 3, 60, true, () => M.Survie.Invite.Contains("brouter")); if (Mort) return false; }
                 if (!M.Survie.Invite.Contains("brouter")) { await Va(() => Moi + M.Joueur.Avant * 30, 1, 4, false, () => M.Survie.Invite.Contains("brouter")); if (M.Survie.Faim > M.Survie.FaimMax * 0.9f) return true; }
                 float f0 = M.Survie.Faim; Lettre(Key.E, true); await Temps(4); Lettre(Key.E, false); await Images(2); if (M.Survie.Faim > f0) return true; continue;
             }
@@ -180,6 +181,14 @@ public partial class Testeur
         return false;
     }
     readonly HashSet<PointRessource> _boudes = new(); readonly HashSet<Animal> _boudees = new();   // une proie qu'on a manquée deux fois : on change de chasse
+
+    /// <summary>Le pays à herbe le plus proche, comme on le voit de loin à sa couleur.</summary>
+    Vector3? Herbage()
+    {
+        var p = M.Globe.P; var pl = new Plan(Ici, p.Rayon);
+        for (float r = 12; r < 700; r += 12) for (int k = 0; k < 24; k++) { float a = Mathf.Tau * k / 24 + r; var d = pl.De(new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * r); if (p.Altitude(d) > 0.6f && Biomes.De(p.ZoneAt(d))?.Broute == true) return d; }
+        return null;
+    }
 
     /// <summary>Un point d'eau douce alentour, cherché en cercles comme on balaie l'horizon.</summary>
     Vector3? Eau(bool profonde = false, float max = 260)
@@ -221,10 +230,12 @@ public partial class Testeur
     /// <summary>Suit les traces des bêtes qui vont boire, comme un joueur : le regard une dizaine de mètres devant.</summary>
     async Task Suis(List<Vector3> pts, Func<bool> fini)
     {
-        var g = M.Globe; int k = 0; float t0 = Seconde, long0 = Longueur(pts);
+        var g = M.Globe; int k = 0, refaits = 0; float t0 = Seconde, long0 = Longueur(pts);
         while (!Mort && !fini() && k < pts.Count - 1 && Seconde - t0 < long0 / 1.5f + 30)
         {
-            int m = k; float mieux = 9f; for (int i = k; i < pts.Count; i++) if (pts[i].DistanceTo(Ici) is var d && d < mieux) { mieux = d; m = i; } k = m; while (k < pts.Count - 1 && pts[k].DistanceTo(Ici) * g.P.Rayon < 9f) k++;
+            int m = k; float mieux = 9f; for (int i = k; i < pts.Count; i++) if (pts[i].DistanceTo(Ici) is var d && d < mieux) { mieux = d; m = i; } k = m;
+            if (mieux * g.P.Rayon > 45 && refaits < 5 && Route(pts[^1]) is { } neuf) { refaits++; k = 0; pts = neuf; Suit($"  écartée de {mieux * g.P.Rayon:0} m, autre chemin : {Longueur(neuf):0} m"); }   // boire, manger ou fuir l'a menée ailleurs
+            while (k < pts.Count - 1 && pts[k].DistanceTo(Ici) * g.P.Rayon < 9f) k++;
             var but = pts[k] * g.P.Rayon; if (!await Va(() => g.VersScene(but), 3f, 12, true, fini) && !fini()) k = Mathf.Min(k + 3, pts.Count - 1);
         }
         Suit($"  chemin de {long0:0} m suivi en {Seconde - t0:0} s, {(fini() ? "but atteint" : k >= pts.Count - 1 ? "jusqu'au bout" : "abandonné")}");
@@ -415,7 +426,7 @@ public partial class Testeur
         Exige("N au nid ouvre l'atelier", await Attend(() => Atelier?.Creature != null, 20)); await AttendVrai(() => false, 1); await Temps(1); var b = Atelier; var l = Session.Lignee; await Regarde("atelier-nid");
         // Acheter : la pièce connue la plus chère que l'on puisse payer, sur la queue, puis la gonfler.
         await Choisit(Slots.Queue); int reste = l.Reste(b.Blueprint); var actuelle = b.Blueprint.Def(Slots.Queue);
-        var piece = PartRegistry.All.Where(d => d.Accepts(Slots.Queue) && d.Model != null && l.Connait(d) && d != actuelle && Lignee.Prix(d) - Lignee.Prix(actuelle) + 6 <= reste).OrderByDescending(Lignee.Prix).ThenBy(d => d.Id, StringComparer.Ordinal).FirstOrDefault(); if (piece == null) { Controle("une pièce à acheter", false, $"{reste} ADN libres"); }
+        var piece = PartRegistry.All.Where(d => d.Accepts(Slots.Queue) && d.Model != null && l.Connait(d) && d != actuelle && Lignee.Prix(d) - Lignee.Prix(actuelle) + 6 <= reste && (!_vol || Porte(b.Blueprint, d))).OrderByDescending(Lignee.Prix).ThenBy(d => d.Id, StringComparer.Ordinal).FirstOrDefault(); if (piece == null) { Controle("une pièce à acheter", false, $"{reste} ADN libres"); }
         else
         {
             if (await Vignette(piece.Id) is { } r) { await Vers(r); await Images(3); await Clic(); await Images(6); } Controle("acheter une pièce", b.Blueprint.Def(Slots.Queue) == piece, $"{piece.DisplayName}, {reste} puis {l.Reste(b.Blueprint)} ADN libres"); Repere("première pièce achetée");
@@ -428,6 +439,9 @@ public partial class Testeur
         int gen = l.F.Generation; await Clique("RENAÎTRE"); await Arrive(); Controle("une nouvelle génération naît", M.Aventure.L.F.Generation == gen + 1 && Session.Current.Peinture.Couches.Count > c0, $"génération {M.Aventure.L.F.Generation}"); await Regarde("renaissance"); Repere("première évolution");
         _vol = M.Joueur.Aisance >= 1f;
     }
+
+    /// <summary>Avec cette queue, un peu gonflée, la volante s'élève-t-elle encore ? L'atelier le dit au joueur, l'automate doit le lire aussi.</summary>
+    static bool Porte(CreatureBlueprint b, PartDef d) { var c = b.Clone(); c.Parts[Slots.Queue].Id = d.Id; c.Parts[Slots.Queue].Scale = Mathf.Clamp(1.2f, d.MinScale, d.MaxScale); return CreatureStats.Compute(c).Aisance >= 1.03f; }
 
     /// <summary>Place d'une vignette, après avoir fait défiler la liste à la molette.</summary>
     async Task<Vector2?> Vignette(string id)
