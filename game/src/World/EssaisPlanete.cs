@@ -412,7 +412,7 @@ public class EssaisPlanete
         if (_m.Faune == null) return;
         await Images(60);
         var pres = _m.Faune.Betes.Where(b => b.Absent <= 0 && b.Pos.DistanceTo(_m.Joueur.GlobalPosition) < 130f).ToList(); float pire = 0;
-        foreach (var b in pres.Where(b => b.Aliment == "proie" && b.Carcasse <= 0)) pire = Mathf.Max(pire, Mathf.Abs(b.Pos.Y - _m.Sol.HeightAt(b.Pos.X, b.Pos.Z)));
+        foreach (var b in pres.Where(b => b.Aliment == "proie" && b.Carcasse <= 0)) pire = Mathf.Max(pire, Mathf.Abs(b.Pos.Y - _m.Sol.HeightAt(b.Pos.X, b.Pos.Z, b.Pos.Y + 0.5f)));
         Controle("faune autour du joueur", pres.Count >= 3 && pire < 0.8f, $"{pres.Count} bêtes à moins de 130 m, écart au sol {pire:0.00} m");
     }
 
