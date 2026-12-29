@@ -33,7 +33,7 @@ public static class Recette
                 var secs = Enumerable.Range(0, 6000).Select(i => Planete.Fibonacci(i, 6000)).Where(d => p.Mer(d) < 0.02f && (Biomes.De(ZoneBrute(p, d))?.Soif ?? 1f) > 1.3f).ToList();
                 string Etat(bool avec)
                 {
-                    var l = p.Lieux.Where(x => !x.Marin && x.Fond == null && (avec || x.Id < p.Lieux.Count - p.Etapes)).Select(x => x.Dir.AngleTo(p.Depart) * p.Rayon).OrderBy(x => x).ToList(); var eaux = Enumerable.Range(0, 9000).Select(i => Planete.Fibonacci(i, 9000)).Where(d => p.Hauteur(d) < -0.3f && p.Mer(d) < 0.02f && !p.Suintements.Any(x => x.Dir.DistanceTo(d) * p.Rayon < x.Bord)).Concat(avec ? p.Suintements.Select(x => x.Dir) : new List<Vector3>()).ToList();
+                    var l = p.Lieux.Where(x => !x.Marin && x.Fond == null && (avec || x.Id < p.PremiereEtape)).Select(x => x.Dir.AngleTo(p.Depart) * p.Rayon).OrderBy(x => x).ToList(); var eaux = Enumerable.Range(0, 9000).Select(i => Planete.Fibonacci(i, 9000)).Where(d => p.Hauteur(d) < -0.3f && p.Mer(d) < 0.02f && !p.Suintements.Any(x => x.Dir.DistanceTo(d) * p.Rayon < x.Bord)).Concat(avec ? p.Suintements.Select(x => x.Dir) : new List<Vector3>()).ToList();
                     var e = secs.Select(d => eaux.Count == 0 ? 9999f : eaux.Min(x => x.DistanceTo(d)) * p.Rayon).OrderBy(x => x).ToList(); string E(float q) => e.Count == 0 ? "-" : $"{e[(int)((e.Count - 1) * q)]:0}";
                     return $"lieux à moins de 300/500/700 m {l.Count(x => x < 300)}/{l.Count(x => x < 500)}/{l.Count(x => x < 700)} sur {l.Count}, neuvième à {(l.Count > 8 ? l[8] : 0):0} m ; eau des pays secs {E(0.5f)}/{E(0.9f)}/{E(1)} m";
                 }

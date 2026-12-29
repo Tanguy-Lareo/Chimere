@@ -15,7 +15,7 @@ namespace Chimere.Dev;
 /// contrôle aussi que les textes tiennent dans la fenêtre et ne se recouvrent pas.
 ///
 ///   godot --headless --path game --fixed-fps 30 res://scenes/Partie.tscn -- [--milieu=terre|eau|air] [--bouche=algues|chair|deux]
-///         [--clavier=azerty|qwerty] [--out=dossier] [--vues=nom,nom] [--reprise] [--sans-cellule] [--quitte-cellule] [--ages=60] [--depuis=4] [--un-age] [--graine=7]
+///         [--clavier=azerty|qwerty] [--out=dossier] [--vues=nom,nom] [--reprise] [--sans-cellule] [--quitte-cellule] [--ages=60] [--depuis=4] [--un-age] [--graine=7] [--vers=Voûte]
 ///
 /// « --out » demande un affichage (xvfb) et garde une image par étape, ou seulement celles que « --vues » nomme. « --reprise » relance le jeu et reprend la partie quittée ; « --ages » et « --depuis » : voir Testeur.Ages.cs ; « --quitte-cellule » s'arrête en pleine cellule, et avec « --reprise » la retrouve.
 /// Tout ce qui se passe est écrit dans un journal, qu'on l'ait demandé ou non (« --journal=fichier », sinon user://partie-essai/journaux, les vingt derniers) :
@@ -34,7 +34,7 @@ public partial class Testeur : Node
         ProcessMode = ProcessModeEnum.Always; bool azerty = true;
         foreach (var a in OS.GetCmdlineUserArgs())
         {
-            if (a == "--trace") _trace = true; if (a.StartsWith("--out=")) _out = a[6..]; if (a.StartsWith("--milieu=")) _milieu = a[9..]; if (a.StartsWith("--bouche=")) _regime = a[9..]; if (a.StartsWith("--graine=")) _graine = int.Parse(a[9..]);
+            if (a == "--trace") _trace = true; if (a.StartsWith("--vers=")) _vers = a[7..]; if (a.StartsWith("--out=")) _out = a[6..]; if (a.StartsWith("--milieu=")) _milieu = a[9..]; if (a.StartsWith("--bouche=")) _regime = a[9..]; if (a.StartsWith("--graine=")) _graine = int.Parse(a[9..]);
             if (a.StartsWith("--vues=")) _vues = a[7..].Split(',').ToHashSet(); if (a == "--clavier=qwerty") azerty = false; if (a == "--reprise") _reprise = true; if (a == "--sans-cellule") _sansCellule = true; if (a.StartsWith("--ages=")) _ages = float.Parse(a[7..], System.Globalization.CultureInfo.InvariantCulture); if (a == "--quitte-cellule") _quitteCellule = true; if (a == "--un-age") _unAge = true; if (a.StartsWith("--depuis=")) _depuis = int.Parse(a[9..]);
         }
         Clavier.Impose(azerty); var dossier = ProjectSettings.GlobalizePath($"user://partie-essai/{_milieu}");

@@ -17,12 +17,13 @@ public partial class Planete
 {
     public readonly List<Suintement> Suintements = new();
     const float FondSuintement = -1.0f;
-    /// <summary>Lieux ajoutés autour du nid : les derniers de la liste.</summary>
-    public int Etapes { get; private set; }
+    /// <summary>Rang du premier lieu ajouté autour du nid : eux seuls le suivent dans la liste.</summary>
+    public int PremiereEtape { get; private set; }
 
     /// <summary>Des lieux de plus entre le nid et le large : sans eux, les deux tiers des lieux demandés sont à plus de six cents mètres.</summary>
     void PlaceEtapes()
     {
+        PremiereEtape = Lieux.Count;
         var r = new Random(_g * 13 + 907); var compte = new int[Enum.GetValues<GenreMystere>().Length]; foreach (var l in Lieux) if (l.Merveille == null && !l.Marin) compte[(int)l.Genre]++;
         var b = Base(Depart); int pose = 0;
         for (int e = 0; e < 700 && pose < Rythme.LieuxProches; e++)
@@ -34,7 +35,7 @@ public partial class Planete
             var genres = Enum.GetValues<GenreMystere>().Where(g => Mysteres.Biomes(g).Contains(z) || Mysteres.Biomes(g).Contains(Parent(z))).OrderBy(g => compte[(int)g] + r.NextDouble() * 0.9).ToArray(); if (genres.Length == 0) continue;
             float emprise = Emprises[(int)genres[0]]; if (Danger(d) < emprise * 1.9f + 2f || Lieux.Any(o => o.Dir.DistanceTo(d) * Rayon < Mathf.Max(Rythme.ProcheEcart, (o.Emprise + emprise) * 1.9f + 1f))) continue;
             float pente = 0; for (int c = 0; c < 6; c++) pente = Mathf.Max(pente, Mathf.Abs(Brute((d + (b.X * Mathf.Cos(c * 1.047f) + b.Z * Mathf.Sin(c * 1.047f)) * 12f / Rayon).Normalized()) - h)); if (pente > 4f) continue;
-            compte[(int)genres[0]]++; pose++; Etapes++; int graine = r.Next(); var rn = new Random(graine); string nom = Mysteres.Nom(genres[0], rn); for (int t = 0; t < 30 && Lieux.Any(l => l.Nom == nom); t++) nom = Mysteres.Nom(genres[0], rn);
+            compte[(int)genres[0]]++; pose++; int graine = r.Next(); var rn = new Random(graine); string nom = Mysteres.Nom(genres[0], rn); for (int t = 0; t < 30 && Lieux.Any(l => l.Nom == nom); t++) nom = Mysteres.Nom(genres[0], rn);
             Lieux.Add(new Lieu { Id = Lieux.Count, Graine = graine, Genre = genres[0], Dir = d, Altitude = h, Emprise = emprise, Region = ir, Nom = nom, Recit = Mysteres.Recit(genres[0], rn) });
         }
     }

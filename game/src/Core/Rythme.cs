@@ -15,13 +15,13 @@ public static class Rythme
 
     /// <summary>Capital d'ADN qui ouvre chaque âge, du premier au sixième.</summary>
     public static readonly int[] Seuils = { 0, 220, 360, 560, 840, 1200 };
-    /// <summary>Tout gain d'ADN est multiplié par ce nombre, selon le milieu de la bête et l'âge où elle en est (du premier au sixième). Les âges coûtent de plus en plus : une lignée ancienne apprend plus vite.
-    /// À terre, la soif et les falaises rallongent chaque trajet ; en vol, un lieu n'est jamais loin.</summary>
+    /// <summary>Tout gain d'ADN est multiplié par ce nombre, selon le milieu de la bête et l'âge où elle en est (du premier au sixième). Les derniers âges coûtent davantage : une lignée ancienne apprend plus vite.
+    /// En vol, un lieu n'est jamais loin : chacun apprend moins.</summary>
     public static readonly float[][] Elan =
     {
-        new[] { 1f, 1f, 1.3f, 1.5f, 1.8f, 1.8f },   // terre
-        new[] { 1f, 1f, 1.2f, 1.2f, 1.5f, 1.5f },   // eau
-        new[] { 1f, 1f, 1.0f, 1.1f, 1.3f, 1.3f },   // air
+        new[] { 1f, 1f, 1.0f, 1.2f, 1.4f, 1.4f },   // terre
+        new[] { 1f, 1f, 1.0f, 1.1f, 1.3f, 1.3f },   // eau
+        new[] { 1f, 0.8f, 0.5f, 0.6f, 0.75f, 0.75f },   // air
     };
     public static int Gain(int adn, int age, Vie vie = Vie.Terre) { var e = Elan[(int)vie]; return adn <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(adn * e[Mathf.Clamp(age, 0, e.Length - 1)])); }
 
@@ -37,7 +37,7 @@ public static class Rythme
     public const int Terre = 5;
     /// <summary>Un lieu loin du nid apprend davantage, car il faut y aller et en revenir : au-delà de LoinDe mètres, un ADN de plus tous les LoinPas mètres (terre, eau, air), LoinMax au plus.
     /// Sans cela, un monde aux lieux écartés demande trois fois plus de temps qu'un autre.</summary>
-    public const float LoinDe = 250f; public static readonly float[] LoinPas = { 18f, 18f, 45f }; public const int LoinMax = 30;
+    public const float LoinDe = 250f; public static readonly float[] LoinPas = { 40f, 40f, 80f }; public const int LoinMax = 20;
     public static int Loin(float metres, Vie vie) => Mathf.Clamp(Mathf.FloorToInt((metres - LoinDe) / LoinPas[(int)vie]), 0, LoinMax);
 
     // ---------- Le monde autour du nid (World/Etapes.cs) : ces nombres changent les planètes ----------

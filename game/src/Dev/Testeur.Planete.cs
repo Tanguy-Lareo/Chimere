@@ -375,6 +375,7 @@ public partial class Testeur
         bool ok = M.Aventure.L.F.Alliees.Count > a0; if (Mort && !ok) return; Controle("s'allier en appelant (C)", ok, $"{cris} cris, {Seconde - t0:0} s, lien {M.Sauvages.Lien(e):0.00}"); if (ok) { Repere("première alliance"); await Regarde("alliance"); }
     }
 
+    string _vers;   // « --vers=Voûte » : le plus proche des lieux dont le nom contient ce mot passe avant tous les autres
     readonly HashSet<int> _introuvables = new();   // un lieu qu'on n'a pas su rejoindre : on en cherche un autre
     async Task Découverte()
     {
@@ -386,7 +387,9 @@ public partial class Testeur
                 // Trop loin pour une gourde pleine, l'eau d'après et les imprévus compris : on en cherche un autre ; à défaut, celui qui assoiffe le moins.
                 float apres = eau || Pistes.Trouve(g.P, x.Dir, false, 3) is not { } w ? 0 : Besoin(w.Pts); float faut = eau ? 0 : Besoin(c) + apres; bool tient = eau || faut < M.Survie.SoifMax * 0.78f; if (!tient && faut >= moindre) continue; moindre = faut; route = c; l = x; _eauBut = apres; if (tient) break;
             }
+        if (_vers != null && g.P.Lieux.Where(x => !a.Lieux.Contains(x.Id) && !_introuvables.Contains(x.Id) && x.Nom.Contains(_vers, StringComparison.OrdinalIgnoreCase)).OrderBy(x => g.Ici(Moi).AngleTo(x.Dir)).FirstOrDefault() is { } voulu) { l = voulu; if (!_vol) { route = Route(Acces.Buts(l)[0]); _eauBut = eau || Pistes.Trouve(g.P, l.Dir, false, 3) is not { } w ? 0 : Besoin(w.Pts); } }
         if (l == null) { Controle("un lieu à découvrir", false); return; }
+        if (eau && _souple && route == null) { Dit("plus aucun lieu à la nage"); await Temps(2); return; }
         float dist = g.Ici(Moi).AngleTo(l.Dir) * g.P.Rayon, t0 = Seconde;
         if (n0 > 0 && dist > 300 && !_souple) { Controle("découvrir un lieu", true, $"« {g.P.Lieux[a.Lieux.First()].Nom} » trouvé en chemin ; le suivant est à {dist:0} m"); return; }
         Dit($"vers « {l.Nom} », à {dist:0} m ({g.P.Lieux.Count(x => x.Marin == eau)} lieux {(eau ? "en mer" : "à terre")}) ; conseil : « {a.Guide.Conseil} »{(!_vol ? route != null ? $" ; route de {Longueur(route):0} m" : " ; pas de route" : "")}"); if (route != null)

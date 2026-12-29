@@ -47,11 +47,17 @@ public static class Acces
             while (q.TryDequeue(out int i, out float e)) { if (e > _long[i]) continue; foreach (int j in Autour(_pts[i])) { float x = e + _pts[i].DistanceTo(_pts[j]) * _p.Rayon; if (x < _long[j]) { _long[j] = x; _vient[j] = i; q.Enqueue(j, x); } } }
             return this;
         }
-        /// <summary>Le plus près possible de ce point, une eau libre qui communique avec le large : dans un étang, une bête de mer passerait sa vie en prison. Sans mer digne de ce nom, la plus vaste des eaux.</summary>
-        public Vector3 Ouverte(Vector3 pres, float fond)
+        /// <summary>À quelle eau d'un seul tenant appartient chaque point, et combien elle en compte.</summary>
+        (int[] bassin, List<int> tailles) Bassins()
         {
             var bassin = new int[_pts.Count]; var tailles = new List<int> { 0 }; var pile = new Stack<int>();
             for (int i = 0; i < _pts.Count; i++) { if (bassin[i] > 0) continue; int b = tailles.Count, n = 0; bassin[i] = b; pile.Push(i); while (pile.TryPop(out int k)) { n++; foreach (int j in Autour(_pts[k])) if (bassin[j] == 0) { bassin[j] = b; pile.Push(j); } } tailles.Add(n); }
+            return (bassin, tailles);
+        }
+        /// <summary>Le plus près possible de ce point, une eau libre qui communique avec le large : dans un étang, une bête de mer passerait sa vie en prison. Sans mer digne de ce nom, la plus vaste des eaux.</summary>
+        public Vector3 Ouverte(Vector3 pres, float fond)
+        {
+            var (bassin, tailles) = Bassins();
             int grand = tailles.Max(); foreach (int i in Enumerable.Range(0, _pts.Count).Where(i => tailles[bassin[i]] > grand / 3).OrderBy(i => _pts[i].DistanceTo(pres)))
             {
                 var d = _pts[i]; if (_p.Altitude(d) > -fond || _p.Merveilles?.Pres(d, 10f) == true) continue; var b = Planete.Base(d); bool libre = true;
