@@ -223,7 +223,7 @@ void sky(){
         {
             _sous.Text = $"{p.Regions.Count} régions, {p.Lieux.Count} lieux à découvrir";
             _bilan.Text = $"Tour du monde : {p.Rayon * Mathf.Tau / 1000:0.0} km, environ {p.Rayon * Mathf.Tau / 6.5f / 60:0} min de course\nSommet le plus haut : {Sommet(p):0} m";
-            _etat.Text = "Glisser : tourner     Molette : approcher     Clic : choisir où arriver";
+            _etat.Text = "Glisser : tourner     Molette : approcher     Clic : " + (Session.Heritage?.Milieu == "eau" ? "choisir une rive où naître" : "choisir où arriver");
             if (_versArrivee) _versArrivee = false; else Tourne(p.Depart);
         }
     }
@@ -285,7 +285,7 @@ void sky(){
     {
         var p = _globe.P; if (p == null || _globe.Vise(_cam, ecran) is not { } d) return false;
         float h = p.Hauteur(d);
-        if (h < 0.6f) { _etat.Text = "On n’arrive pas dans l’eau."; return false; }
+        if (h < 0.6f) { _etat.Text = Session.Heritage?.Milieu == "eau" ? "Vise une rive : tu naîtras dans l’eau, au plus près." : "On n’arrive pas dans l’eau."; return false; }
         if (h > 30f || p.Aplomb(d) < 0.8f) { _etat.Text = "Trop escarpé pour arriver là."; return false; }
         _p.Arrivee = d; _tCalme = 0; Survole(ecran); _etat.Text = "Arrivée ici : " + _survol.Text;
         return true;

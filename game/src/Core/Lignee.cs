@@ -130,8 +130,8 @@ public class Lignee
         F.Apprises.AddRange(l.Select(d => d.Id)); return l;
     }
 
-    /// <summary>Mourir coûte un cinquième de l'ADN que la créature n'a pas encore dépensé.</summary>
-    public int Meurt(CreatureBlueprint b) { int perte = Mathf.Max(0, Reste(b)) / 5; F.Adn -= perte; F.Morts++; Enregistre(); return perte; }
+    /// <summary>Mourir coûte un cinquième de l'ADN que la créature n'a pas encore dépensé, sans jamais faire perdre un âge atteint.</summary>
+    public int Meurt(CreatureBlueprint b) { int perte = Mathf.Clamp(Mathf.Max(0, Reste(b)) / 5, 0, Mathf.Max(0, F.Adn - Seuils[Age])); F.Adn -= perte; F.Morts++; Enregistre(); return perte; }
 
     /// <summary>Une nouvelle génération naît avec ce corps.</summary>
     public bool Evolue(CreatureBlueprint b)

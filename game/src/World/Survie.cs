@@ -140,7 +140,7 @@ public partial class Survie : Node
         var pays = Biomes.De(zone);
         bool effort = _j.EnSprint && _j.VitesseSol > 1f;
         Faim -= dt * 100f / 480f * (effort ? 1.9f : 1f) * (pays?.Faim ?? 1f) * (Trait("Solaire") ? 0.8f : 1f) / (1f + 0.07f * _resistance);
-        Soif -= dt * 100f / 380f * (effort ? 1.7f : 1f) * (_sobre ? 1f : pays?.Soif ?? 1f);
+        Soif -= dt * 100f / 500f * (effort ? 1.7f : 1f) * (_sobre ? 1f : pays?.Soif ?? 1f);
 
         if (_j.Aquatique && _j.Nage) Soif = SoifMax;
         // Souffle : à bout, la vie s'en va vite.

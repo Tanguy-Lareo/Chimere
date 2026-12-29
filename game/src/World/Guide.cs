@@ -25,8 +25,8 @@ public partial class Guide : Node
         var s = _m.Survie; var j = _m.Joueur;
         if (s.Souffle < s.SouffleMax * 0.45f) return j.Echouee ? "Tu sèches : retourne à l’eau" : j.Plonge ? "Tu étouffes : remonte respirer   (Espace)" : "";
         if (j.Nage && !j.Aquatique && s.Endurance < s.EnduranceMax * 0.45f) return "Tu t’épuises : regagne la rive, vite";
-        if (s.Soif < s.SoifMax * 0.18f) return "Tu meurs de soif : cherche une eau douce";
-        if (s.Faim < s.FaimMax * 0.18f) return "Tu meurs de faim : mange";
+        if (s.Soif < s.SoifMax * 0.30f) return s.Soif < s.SoifMax * 0.12f ? "Tu meurs de soif : cherche une eau douce" : "Tu as soif : cherche une eau douce";
+        if (s.Faim < s.FaimMax * 0.25f) return s.Faim < s.FaimMax * 0.12f ? "Tu meurs de faim : mange" : "Tu as faim : mange";
         return "";
     }
 

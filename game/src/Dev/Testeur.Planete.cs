@@ -48,20 +48,25 @@ public partial class Testeur
                 // Comme le dit le conseil : au plus court vers la terre, et l'on se repose.
                 _versRive = true; var bord = M.Globe.VersPlanete(rive); await Va(() => M.Globe.VersScene(bord), 0.8f, 30, false, () => !M.Joueur.Nage, false); await Temps(0.6f); _versRive = false; await Attend(() => Mort || M.Joueur.Nage || M.Survie.Endurance > M.Survie.EnduranceMax * 0.95f, 15); continue;
             }
+            if (respire && !_soin && k % 30 == 0 && !j.Nage)
+            {
+                // Soif ou faim : on s'en occupe en chemin, avant le rouge.
+                _soin = true; if (M.Survie.Soif < M.Survie.SoifMax * 0.4f && Eau() != null) await Boit(); if (!Mort && M.Survie.Faim < M.Survie.FaimMax * 0.3f) await Mange(60); _soin = false; if (Mort) break;
+            }
             if (respire && M.Survie.Souffle < M.Survie.SouffleMax * 0.4f && !j.Bete.Branchies && j.Plonge) { await Respire(); continue; }
-            if (d < arret && (!sousEau || Mathf.Abs(dh) < Mathf.Max(1.5f, arret))) { ok = true; break; }
+            if (d < arret && (sousEau ? Mathf.Abs(dh) < Mathf.Max(1.5f, arret) : !_vol || !j.EnVol || Mathf.Abs(dh) < Mathf.Max(2.5f, arret))) { ok = true; break; }
             float ecart = Oriente(p, 0.22f, sousEau ? Mathf.Atan2(-dh, Mathf.Max(d, 1f)) + 0.14f : 0.18f); Place(Key.W, ecart < 1.2f || k > 20 && d > 6);
             Place(Key.Shift, vite && M.Survie.Endurance > 25);
             if (sousEau) { Place(Key.Ctrl, dh < -1.2f); Place(Key.Space, dh > 1.2f); }
             else if (_vol && d > 25) { Place(Key.Ctrl, false); if (!j.EnVol) { if (_i % 12 == 0) Place(Key.Space, true); if (_i % 12 == 4) Place(Key.Space, false); } else Place(Key.Space, j.Altitude < 14 && M.Survie.Endurance > 15); }
-            else if (_vol && j.EnVol) { Place(Key.Space, false); Place(Key.Ctrl, j.Altitude > 6 && d < 12); }
+            else if (_vol && j.EnVol) { Place(Key.Space, dh > 3 && M.Survie.Endurance > 15); Place(Key.Ctrl, dh < -3 && d < 14); }
             // Bloquée : un saut, puis un détour.
             if (k % 45 == 44) { if (Depuis(temoin) < 1.2f && !j.EnVol) { cale++; if (!sousEau) { Place(Key.Space, true); await Images(4); Place(Key.Space, false); } if (cale % 3 == 0) await Detour(cale); } temoin = Ici; }
             if (defend && M.Sauvages != null && _i % 10 == 0) await SeDefend(() => menaces++); tSaut += 1 / Ips; await Images(1);
         }
         foreach (var t in new[] { Key.W, Key.Shift, Key.Space, Key.Ctrl }) Place(t, false); if (_trace && M != null && but() is { } z) Dit($"  trajet {(ok ? "fait" : "raté")} : reste {Plat(z, Moi):0.0} m ({z.Y - Moi.Y:0.0} de haut), vol {M.Joueur.EnVol}, nage {M.Joueur.Nage}, plonge {M.Joueur.Plonge}, vie {M.Survie.Vie:0}, endurance {M.Survie.Endurance:0}, calée {cale}, menaces {menaces}, « {M.Aventure.Guide.Conseil} »"); return ok;
     }
-    bool _vol, _versRive;
+    bool _vol, _versRive, _soin;
 
     /// <summary>Une tortue ou une orque remonte prendre de l'air quand la jauge le dit.</summary>
     async Task Respire()
@@ -170,7 +175,7 @@ public partial class Testeur
     {
         var m = M; var s = await Cherche(x => m.Sauvages.Lien(x.E) < 0.9f && x.E.Vie < m.Survie.VieMax * 1.4f && x.E.Degats < m.Survie.Degats * 1.8f, 180); if (s == null) { Controle("trouver une bête à combattre", false); return; }
         int v0 = M.Aventure.L.F.Victoires; float vie = s.Vie, t0 = Seconde; bool vu = false; Dit($"combat contre un {s.E.Nom} ({s.E.Humeur}, vie {s.E.Vie:0}, dégâts {s.E.Degats:0}) avec {M.Survie.Vie:0} de vie et {M.Survie.Degats:0} de dégâts");
-        while (s.Vivante && !Mort && Seconde - t0 < 90)
+        while (s.Vivante && !Mort && Seconde - t0 < 200)
         {
             await Va(() => GodotObject.IsInstanceValid(s.C) && s.Vivante ? s.Pos : null, M.Survie.Elan * 0.8f + s.Rayon, 20, true, null, false); if (!s.Vivante || Mort) break;
             Oriente(s.Pos, 0.7f); await Images(2); await Clic(); await Temps(0.45f); if (!vu && s.Vie < vie) { vu = true; Repere("premier coup porté"); await Regarde("combat"); } await Temps(0.4f); if (!M.Sauvages.Betes.Contains(s)) break;

@@ -159,7 +159,7 @@ public partial class InterfaceCellule : CanvasLayer
     public void Epilogue(string milieu, Heritage h, Action builder, Action recommencer, Action quitter)
     {
         var v = Voile(out var col, 0.78f, 640); col.AddChild(Ligne(milieu switch { "eau" => "TU RESTES DANS L’EAU", "air" => "TU PRENDS L’AIR", _ => "TU GAGNES LA TERRE" }, 42, 9, Ivoire));
-        col.AddChild(Ligne($"Lignée enregistrée : {h.Adn} points d’ADN, régime {h.NomRegime}, {h.Trait.ToLowerInvariant()}. {h.Morts} mort(s), {Mathf.FloorToInt(h.Duree / 60)} min {(int)h.Duree % 60:00}.", 18, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
+        col.AddChild(Ligne($"Lignée enregistrée : {h.Adn} points d’ADN, régime {h.NomRegime}, {h.Trait.ToLowerInvariant()}. {(h.Morts == 0 ? "Aucune mort" : h.Morts == 1 ? "1 mort" : $"{h.Morts} morts")}, {Mathf.FloorToInt(h.Duree / 60)} min {(int)h.Duree % 60:00}.", 18, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
         if (milieu != "terre") col.AddChild(Ligne(milieu == "eau" ? "Des nageoires, des ouïes, et le large. Tu pourras gagner la terre plus tard." : "Des ailes, et le vide sous toi. Tu pourras te poser pour de bon plus tard.", 16, 0, new Color(0.66f, 0.90f, 0.86f)));
         Bouton(col, "Choisir un monde", builder).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Recommencer", recommencer); Bouton(col, "Écran titre", quitter); Ouvre(v);
     }
