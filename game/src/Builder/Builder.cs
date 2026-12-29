@@ -56,6 +56,7 @@ public partial class Builder : Node3D
 
         if (OS.GetCmdlineUserArgs().Contains("--essai-lignee")) { _ = EssaiLignee.Atelier(this); return; }
         if (OS.GetCmdlineUserArgs().Contains("--essai-pieces")) { _ = EssaiPieces.Atelier(this); return; }
+        if (OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--essai-atelier"))) { _ = Dev.EssaiAtelier.Joue(this); return; }
         if (OS.GetCmdlineUserArgs().Contains("--essai-peinture")) { _ = EssaiPeinture.Atelier(this); return; }
         var shot = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shot="));
         var gestes = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--gestes="));
@@ -66,7 +67,7 @@ public partial class Builder : Node3D
         if (shot != null) AddChild(new BuilderShot { Builder = this, OutDir = shot["--shot=".Length..] });
     }
 
-    public override void _ExitTree() { LivingSkin.GardeToile = false; Apercu.Modele = null; }
+    public override void _ExitTree() { AbandonneSoudure(); VideRebut(true); LivingSkin.GardeToile = false; Apercu.Modele = null; }
 
     static CreatureBlueprint DefaultBlueprint()
     {
@@ -312,17 +313,10 @@ public partial class Builder : Node3D
 
     void Rebuild(bool snap)
     {
-        if (Creature != null)
-        {
-            Stage.RemoveChild(Creature);
-            Creature.QueueFree();
-        }
-        bool geste = EnCours != Geste.Aucun;
-        Creature = CreatureAssembler.Build(Blueprint, true, !geste);
-        Stage.SetCreature(Creature, snap, geste);
-        _highlight = (ShaderMaterial)Creature.SkinMaterial.Duplicate();
-        ApplyHighlight();
-        _pose = null; _aRepeindre = false; _apercu = null; if (ModePeinture) Fige();
+        // Pendant un geste, un aperçu ; ensuite, un aperçu que la peau soudée remplace dès qu'elle est prête. Le peintre a besoin de la vraie.
+        bool geste = EnCours != Geste.Aucun, directe = !geste && (snap || ModePeinture || Directe);
+        AbandonneSoudure(); Montre(CreatureAssembler.Build(Blueprint, true, directe), snap, geste);
+        if (!geste && !directe) DemandeSoudure();
     }
 
     /// <summary>Maillages propres à une pièce (sans ceux des pièces qu'elle porte).</summary>
@@ -442,7 +436,7 @@ public partial class Builder : Node3D
     {
         _time += delta;
         _highlight?.SetShaderParameter("highlight", 0.14f + 0.07f * Mathf.Sin((float)_time * 3.2f));
-        ApplyDrag();
+        ApplyDrag(); AvanceSoudure(delta);
         SuitPinceau();
         UpdateLayout();
         UpdateToast(delta);

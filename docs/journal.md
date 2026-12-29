@@ -573,3 +573,24 @@ tirées au hasard, pièces de 40 à 250 % et parfois mélangées, avaient une d�
 - Les oiseaux à pattes agrandies, défectueux avant les règles du §38, marchent tous correctement : onze cas sur onze au banc.
 
 ![](captures/85-flamant-ara-albatros.jpg)
+
+## 40. Corolle et souffleur
+
+Deux bêtes de la planche d'aliens, apportées par le Moissonneur comme les précédentes.
+
+- **Corolle** : larve cuirassée à six pattes. Au repos, un bourgeon fermé ; en menace ou à l'attaque, il éclôt sur deux couronnes de crocs.
+  Sa gueule enferme le museau de toute autre bête, et certains grands prédateurs la portent.
+- **Souffleur** : une vessie translucide sur le dos, où l'on devine une ponte noire. Elle respire, enfle à la menace et se vide au coup.
+- **Reste** : robe du souffleur plus tachetée que sur l'artwork, quelques mèches de l'ours à travers le premier anneau.
+
+![](captures/86-corolle-souffleur.jpg)
+
+## 41. Chargement et fluidité
+
+Mesuré sans affichage, sur une machine très chargée ; rien n'est encore mesuré sur une vraie carte graphique.
+
+- **Revenir sur une planète** : 11 à 12 s au lieu de 30 à 35. Les peaux finies sont gardées dans `user://peaux` (600 Mo au plus), les calculs du
+  grand prédateur dans `user://memoire`. La première visite reste longue (22 à 32 s).
+- **À-coups en marchant** : pire image 25 ms au lieu de 110 à 163 sur une planète déjà visitée. Le ramasse-miettes attendait trop.
+- **Atelier** : un cran de molette fige 12 à 23 ms au lieu de 180 à 375. L'aperçu s'affiche aussitôt, la peau soudée le remplace.
+- Outils : `World.tscn -- --chrono`, `Builder.tscn -- --essai-atelier`, `E2E.tscn -- --garde`, `--sans-peaux`, `--soudure-directe`.

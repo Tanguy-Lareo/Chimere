@@ -129,7 +129,7 @@ public partial class LivingSkin
     {
         // Une pièce écartée en découvre parfois une autre : deux reprises au plus.
         for (int tour = 0; tour < 2 && Defait(); tour++) { Trie(); Unit(); Soude(); Finit(); Commit(); }
-        _contacts.Clear(); _relus = null;
+        _contacts.Clear(); _relus = null; Garde();
     }
 
     /// <summary>Cherche les contacts qui s'ouvrent ; s'il y en a, retire la peau, qui est alors à recalculer.</summary>
@@ -138,7 +138,8 @@ public partial class LivingSkin
         var lus = _relus; _relus = null; if (lus == null || Mesh == null) return false;
         int avant = _separes.Count;
         foreach (var (a, b, repos, pas) in Ouvertures().ToList()) if (repos > Ouverture || pas > OuvertureAuPas) Desunit(a, b);
-        _contacts.Clear(); if (_separes.Count == avant) return false;
+        _contacts.Clear(); if (_separes.Count == avant) { Garde(); return false; }
+        _aGarder = null; _teinteAGarder = null;
         _c.RemoveChild(_skeleton); _skeleton.Free(); _skeleton = null; Mesh = null; _corne = null; _toile = null; _teinte = _enduit = null; Surfaces.Clear(); Repliees.Clear();
         foreach (var b in _bones) b.Tendeur = -1;
         _lus = lus; return true;

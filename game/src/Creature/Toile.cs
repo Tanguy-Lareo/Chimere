@@ -346,6 +346,18 @@ public sealed class Toile
     }
     byte[] _a, _b;
 
+    /// <summary>Les deux images telles que le shader les lit, pour les garder sur le disque.</summary>
+    internal (byte[] teinte, byte[] enduit) Octets()
+    {
+        int n = Large * Haut * 4; var a = new byte[n]; var b = new byte[n]; Buffer.BlockCopy(_teinte, 0, a, 0, _teinte.Length); Buffer.BlockCopy(_enduit, 0, b, 0, _enduit.Length); return (a, b);
+    }
+
+    /// <summary>Images d'une peinture relue sur le disque. Fil du jeu seulement.</summary>
+    internal static (ImageTexture, ImageTexture) Images((byte[] teinte, byte[] enduit) o)
+    {
+        ImageTexture Une(byte[] v) => ImageTexture.CreateFromImage(Image.CreateFromData(Large, v.Length / (4 * Large), false, Image.Format.Rgba8, v)); return (Une(o.teinte), Une(o.enduit));
+    }
+
     public bool CorneTouchee(Peinture p) => p.Couches.Any(c => (c.Sur & Matieres.Corne) != 0);
 
     public string SlotDe(int facette) => _pieces[F[facette].Piece].Slot;

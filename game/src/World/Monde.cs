@@ -65,10 +65,15 @@ public partial class Monde : Node3D
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInsideTree()) return;
-        Construit();
-        Hud.LeveNoir();
+        Chrono.Debut(); Construit();
+        // Tout ce que la génération a laissé se ramasse ici, sous le noir ; en jeu, les grandes passes travaillent sur leur propre fil.
+        System.GC.Collect(); System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; Chrono.Marque("ramasse-miettes"); Chrono.Publie();
+        // Les premières images de jeu, plus longues, passent encore sous l'écran noir.
         _pret = true;
+        for (int i = 0; i < 3; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInsideTree()) return; }
+        Hud.LeveNoir();
         if (_dossierCaptures != null) { _ = new Captures(this, _dossierCaptures).Lance(); return; }
+        if (Chrono.Actif) { _ = Chrono.Marche(this); return; }
         if (_essai) { Surveille(Globe != null ? new EssaisPlanete(this).Lance() : new Essais(this).Lance()); return; }
         if (!_auto) Input.MouseMode = Input.MouseModeEnum.Captured;
     }
@@ -79,7 +84,7 @@ public partial class Monde : Node3D
         Ambiance = new Ambiance { Name = "Ambiance" };
         AddChild(Ambiance);
         if (Session.Planete != null) ConstruitPlanete(); else ConstruitIle();
-        ulong t1 = Time.GetTicksMsec();
+        ulong t1 = Time.GetTicksMsec(); Chrono.Marque("décor : reste");
 
         Joueur = new Joueur();
         AddChild(Joueur);
@@ -92,20 +97,21 @@ public partial class Monde : Node3D
         AddChild(Cam);
         Cam.Cadre(Joueur, Sol);
         Cam.MakeCurrent();
-        Ambiance.Suit(Sol, Joueur.GlobalPosition, 0, true);
+        Ambiance.Suit(Sol, Joueur.GlobalPosition, 0, true); Chrono.Marque("bête du joueur");
 
         if (_survie)
         {
             Faune = new Faune { Name = "Faune" };
             AddChild(Faune);
-            Faune.Peuple(this);
-            if (Globe != null) { Sauvages = new Sauvages { Name = "Sauvages" }; AddChild(Sauvages); Sauvages.Peuple(this); }
+            Faune.Peuple(this); Chrono.Marque("petite faune");
+            if (Globe != null) { Sauvages = new Sauvages { Name = "Sauvages" }; AddChild(Sauvages); Sauvages.Peuple(this); Chrono.Marque("espèces : reste"); }
             Survie = new Survie { Name = "Survie" };
             AddChild(Survie);
             Survie.Prepare(this);
         }
 
         if (Globe != null) { Bancs = new Bancs(); AddChild(Bancs); Bancs.Peuple(this); }
+        Chrono.Marque("bancs, survie");
         if (Globe != null) { Dangers = new Dangers { Name = "Dangers" }; AddChild(Dangers); Dangers.Prepare(this); }
         if (Sauvages != null) { Visiteurs = new Visiteurs { Name = "Visiteurs" }; AddChild(Visiteurs); Visiteurs.Prepare(this); }
         if (Globe != null) { Exploration = new Exploration { Name = "Exploration" }; AddChild(Exploration); Exploration.Prepare(this); }
@@ -119,6 +125,7 @@ public partial class Monde : Node3D
         Hud.Quitter += () => GetTree().Quit();
         Hud.RetourBuilder += () => { Session.Lignee = null; VersBuilder(); };
         if (Aventure != null) Hud.EnPartie();
+        Chrono.Marque("visiteurs, carte, sons");
         GD.Print($"[monde] {(Globe == null ? "île" : "planète " + Globe.P.Param.Nom)} {t1 - t0} ms, créature et faune {Time.GetTicksMsec() - t1} ms, {Sol.Ressources.Count} ressources fixes");
     }
 
@@ -144,9 +151,9 @@ public partial class Monde : Node3D
 
     void ConstruitPlanete()
     {
-        var g = new Globe(new Planete(Session.Planete)); Sol = g;
+        Chrono.Marque("ambiance"); var p = new Planete(Session.Planete); Chrono.Marque("planète : calcul"); var g = new Globe(p); Sol = g; Chrono.Marque("globe : catalogue et modèles");
         AddChild(g);
-        g.Charge(true);
+        g.Charge(true); Chrono.Marque("globe : parcelles");
     }
 
     /// <summary>La planète roule pour garder la bête au sommet ; tout ce qui vit dans la scène suit le même mouvement.</summary>
@@ -243,7 +250,7 @@ public partial class Monde : Node3D
     {
         if (!_pret) return;
         float dt = (float)delta;
-        Roule(dt);
+        Ramasse(); Roule(dt);
         if (_dossierCaptures == null && !_essai)
         {
             if (_auto) MarcheAuto();
@@ -277,6 +284,19 @@ public partial class Monde : Node3D
         if (z != _zoneCandidate) { _zoneCandidate = z; _tZone = 0; }
         _tZone += dt;
         if (_zoneCandidate != _zone && (_tZone > 0.8f || (int)_zone < 0)) { _zone = _zoneCandidate; Hud.AnnonceZone(Biomes.Nom(_zone)); }
+    }
+
+    int _passes; long _alloue;
+
+    /// <summary>
+    /// Le ramasse-miettes attend, pour passer, d'avoir rempli le cache du processeur : 130 Mo d'un coup et 140 ms d'arrêt sur une machine de
+    /// calcul. Une petite passe tous les 16 Mo coûte dix fois moins ; sur un ordinateur courant il passe déjà de lui-même à ce rythme.
+    /// </summary>
+    void Ramasse()
+    {
+        int n = System.GC.CollectionCount(0); long a = System.GC.GetTotalAllocatedBytes();
+        if (n == _passes && a - _alloue > 16 << 20) { System.GC.Collect(0); n = System.GC.CollectionCount(0); }
+        if (n != _passes) (_passes, _alloue) = (n, a);
     }
 
     /// <summary>L'herbe s'écarte et l'eau se ride autour de la créature.</summary>

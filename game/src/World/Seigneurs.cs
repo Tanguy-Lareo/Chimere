@@ -19,8 +19,8 @@ public static class Seigneurs
     {
         new("dragon", new[] { "dragon", "coureur", "veilleur", "crocodile" }, new[] { "dragon", "dragon", "blinde" }, new[] { "dragon" }, Tete: 1.1f, Taille: 2.2f),
         new("crocodile", new[] { "crocodile", "dragon", "coureur" }, new[] { "blinde", "veilleur", "crocodile" }, new[] { "dragon", "crocodile" }, "dragon"),
-        new("varan", new[] { "dragon", "crocodile", "coureur" }, new[] { "crocodile", "blinde", "veilleur" }, new[] { "dragon", "varan" }, Double: true),
-        new("ours", new[] { "coureur", "crocodile", "dragon" }, new[] { "blinde", "veilleur" }, new[] { "dragon", "blinde" }, Bras: "gorille", Tete: 1.25f, Taille: 2.2f),
+        new("varan", new[] { "dragon", "crocodile", "coureur" }, new[] { "crocodile", "blinde", "veilleur", "corolle" }, new[] { "dragon", "varan" }, Double: true),
+        new("ours", new[] { "coureur", "crocodile", "dragon" }, new[] { "blinde", "veilleur", "corolle" }, new[] { "dragon", "blinde" }, Bras: "gorille", Tete: 1.25f, Taille: 2.2f),
         new("gorille", new[] { "crocodile", "coureur", "dragon" }, new[] { "", "blinde" }, new[] { "blinde", "dragon" }, Taille: 2.1f),
         new("blinde", new[] { "crocodile", "dragon", "coureur" }, new[] { "blinde", "dragon" }, new[] { "blinde" }, Tete: 1.15f),
     };
@@ -34,6 +34,8 @@ public static class Seigneurs
         string tete = Un(ch.Tetes), dos = Un(ch.Dos), queue = Un(ch.Queues); var dit = ch.Corps;
         if (tete != ch.Corps && tete != "") dit += $"+tete:{tete}"; if (ch.Pattes != "") dit += $"+pattes:{ch.Pattes}"; if (ch.Bras != "") dit += $"+avant:{ch.Bras}"; if (ch.Double) dit += $"+milieu:{ch.Corps}";
         if (dos != "") dit += $"+dos:{dos}"; if (queue != "" && queue != ch.Corps) dit += $"+queue:{queue}";
+        // Parfois, ce qui devrait être une gueule s'ouvre en fleur.
+        if (tete is "dragon" or "crocodile" && La("corolle") && r.NextDouble() < 0.24) dit += "+bouche:corolle";
         // Une bête d'ailleurs garde ses pièces ; « dos » vide enlève l'échine.
         var b = dit.Contains('+') ? Exemples.Melange(dit) : CreatureBlueprint.Pure(dit); if (dos == "") b.Parts.Remove(Slots.Dos);
         // Le corps donne sa taille à tout ce qu'il porte ; les autres pièces ne reçoivent qu'un accent.
@@ -109,7 +111,14 @@ public static class Seigneurs
 
     const int Tirages = 6;
     /// <summary>À augmenter quand les charpentes, les pièces ou le tirage changent : les choix gardés au carnet sont alors refaits.</summary>
-    public const int Version = 2;
+    public const int Version = 3;
+    /// <summary>Le choix déjà fait à une visite précédente, ou un nouveau.</summary>
+    public static (CreatureBlueprint plan, int essai, List<string> defauts) Retrouve(Node hote, ParamPlanete p, Zone pays, float etrangete)
+    {
+        var defauts = new List<string>(); var essai = Memoire.Garde(p, "seigneur", () => { var c = Choisit(hote, p.Graine, pays, etrangete); defauts = c.defauts; return new[] { c.essai }; })[0];
+        return (Tire(p.Graine, essai, pays, etrangete), essai, defauts);
+    }
+
     /// <summary>Le premier tirage sans défaut ; à défaut, le moins mauvais.</summary>
     public static (CreatureBlueprint plan, int essai, List<string> defauts) Choisit(Node hote, int graine, Zone pays, float etrangete)
     {
