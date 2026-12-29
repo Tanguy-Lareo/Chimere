@@ -362,14 +362,14 @@ public partial class Entrailles
     void Fils(Facettes f, Random r, Vector3 o, float rayon, Color teinte, float force, bool os)
     {
         // Une teinte chaude vire vite à la paille : elle brunit, et n'éclaire presque plus qu'au cœur.
-        float chaud = Mathf.Clamp((teinte.R - teinte.B) * 6f, 0, 1); var terni = teinte.Lerp(new Color(0.21f, 0.165f, 0.07f), 0.72f * chaud); float vif = Mathf.Lerp(1.35f, 1f, chaud), braise = 1f - 0.45f * chaud;
+        float chaud = Mathf.Clamp((teinte.R - teinte.B) * 6f, 0, 1); var terni = teinte.Lerp(new Color(0.105f, 0.085f, 0.055f), 0.86f * chaud); float vif = Mathf.Lerp(1.35f, 1f, chaud), braise = 1f - 0.62f * chaud, fin = 1f - 0.45f * chaud;
         void Veine(Vector2 q, float a, float s, float t, int gen)
         {
             const int n = 6; float pas = (rayon - s) / n * R(r, 0.55f, 1f); if (pas < 0.07f) return; Vector3 c0 = default, g0 = default, d0 = default; Color k0 = default;
             for (int i = 0; i <= n; i++)
             {
-                float y = Sol(q, -1e6f); if (y < -1e5f) return; float x = Mathf.Clamp(s / rayon, 0, 1), l = t * Mathf.Sqrt(1f - x) * (1f - 0.7f * i / n) + 0.003f; var c = new Vector3(q.X, y + 0.025f, q.Y); var v = new Vector3(-Mathf.Sin(a), 0, Mathf.Cos(a));
-                var k = Vif(terni, vif, 1f).Lerp(new Color(0.30f, 0.27f, 0.24f) * (1f - 0.5f * chaud), Bruit.Lisse(0.35f, 1f, x)) with { A = 1f - braise * force * 0.72f * (1f - x) * (0.35f + 0.65f * (1f - x)) }; var g = c + v * l + Vector3.Down * 0.035f; var d = c - v * l + Vector3.Down * 0.035f; c += Vector3.Up * l * 0.3f;
+                float y = Sol(q, -1e6f); if (y < -1e5f) return; float x = Mathf.Clamp(s / rayon, 0, 1), l = t * Mathf.Sqrt(1f - x) * (1f - 0.7f * i / n) + 0.003f; l *= fin; var c = new Vector3(q.X, y + 0.025f - 0.010f * chaud, q.Y); var v = new Vector3(-Mathf.Sin(a), 0, Mathf.Cos(a));
+                var k = Vif(terni, vif, 1f).Lerp(new Color(0.30f, 0.27f, 0.24f) * (1f - 0.68f * chaud), Bruit.Lisse(0.35f, 1f, x)) with { A = 1f - braise * force * 0.72f * (1f - x) * (0.35f + 0.65f * (1f - x)) }; var g = c + v * l + Vector3.Down * 0.035f; var d = c - v * l + Vector3.Down * 0.035f; c += Vector3.Up * l * 0.3f;
                 if (i > 0) { var kb = Facettes.Nuance(k, 0.8f); var b0 = Facettes.Nuance(k0, 0.8f); f.Tri(c0, c, g0, k0, k, b0); f.Tri(g0, c, g, b0, k, kb); f.Tri(c0, d0, c, k0, b0, k); f.Tri(d0, d, c, b0, kb, k); }
                 if (gen < 2 && i > 0 && i < n && r.NextDouble() < 0.72) Veine(q, a + (r.NextDouble() < 0.5 ? 1 : -1) * R(r, 0.4f, 1.3f), s, t * 0.72f, gen + 1);
                 c0 = c; g0 = g; d0 = d; k0 = k; a += R(r, -0.55f, 0.55f); q += new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * pas; s += pas;
