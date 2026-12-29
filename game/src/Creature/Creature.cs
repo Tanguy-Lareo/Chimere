@@ -22,6 +22,8 @@ public class LegRig
     public float Scale = 1f;                 // échelle monde de la pièce
     public float Mirror = 1f;                // -1 pour le côté droit
     public float BendSign;                   // +1 : genou vers l'avant, -1 : vers l'arrière
+    /// <summary>Genou modelé de côté (gecko) : direction où il pointe, en travers de la droite hanche-cheville. Nul : il plie droit devant ou derrière.</summary>
+    public Vector3 Pole;
     /// <summary>Orientation choisie par le joueur : écarte ou avance le membre, tourne le pied.</summary>
     public Quaternion Aim = Quaternion.Identity;
     public float Yaw;

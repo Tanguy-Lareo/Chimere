@@ -31,6 +31,7 @@ NAGEOIRE = ["Upper", "Lower"]
 TENTACULES = {"poulpe"}
 BRAS = ["Bras1", "Os1_0", "Os1_1", "Os1_2", "Os1_3"]
 # Queues souples : un seul maillage (Seg1) et une file de nœuds vides emboîtés (Seg2 à SegN), le dernier à la pointe
+COUDES_ECARTES = {"enlaceur"}      # coudes et genoux de gecko, de côté : le jeu plie la patte dans leur plan (LegRig.Pole)
 QUEUES_SOUPLES = {"murene", "enlaceur"}
 REQUIRED = {
     "corps": ["Anchor_cou", "Anchor_queue", "Anchor_dos", "Anchor_avant_L", "Anchor_arriere_L"],
@@ -77,7 +78,7 @@ def check(path, typ, report, budgets=BUDGET):
             errs.append("matrice sur « %s »" % nm)
         if "mesh" in n and ("rotation" in n or "scale" in n):
             errs.append("rotation/échelle sur le mesh « %s »" % nm)
-        if "mesh" not in n and not nm.startswith("Anchor_") and nm != "FootTip" and not nm.startswith(("Ferme", "Ouvert")) and not ((souple or typ == "cornes") and nm.startswith("Os")) and not (file_ and nm.startswith("Seg")) and not (typ == "cou" and nm.startswith("Vert")) and not nm.startswith({"queue": "Spire", "cornes": "Pend", "dos": "Nerf"}.get(typ, "!")):
+        if "mesh" not in n and not nm.startswith("Anchor_") and nm != "FootTip" and not nm.startswith(("Ferme", "Ouvert")) and not ((souple or typ == "cornes") and nm.startswith("Os")) and not (file_ and nm.startswith("Seg")) and not (typ == "cou" and nm.startswith("Vert")) and not nm.startswith({"queue": "Spire", "cornes": "Pend", "dos": "Nerf", "corps": "Sinue"}.get(typ, "!")):
             errs.append("nœud vide inattendu « %s »" % nm)
         if nm == "FootTip" and ("rotation" in n or "scale" in n):
             errs.append("rotation/échelle sur FootTip")
@@ -112,7 +113,7 @@ def check(path, typ, report, budgets=BUDGET):
         for a, b in zip(ch, ch[1:]):
             if parent.get(names.index(b)) != names.index(a):
                 errs.append("« %s » n'est pas enfant de « %s »" % (b, a))
-        if typ != "queue" and not nageoire:
+        if typ != "queue" and not nageoire and os.path.basename(path).split("_")[0] not in COUDES_ECARTES:
             xs = [nodes[names.index(k)].get("translation", [0, 0, 0])[0] for k in ch[1:]]
             if any(abs(x) > 1e-5 for x in xs):
                 errs.append("articulations hors du plan YZ")

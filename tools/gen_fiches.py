@@ -573,7 +573,7 @@ P["enlaceur"] = {
     "tete": (2.2, {"resistance": 0.5}, [], {}),
     "bouche": (0.7, {"resistance": 0.5}, [], {"diet": ["proie"]}),
     "yeux": (0.1, {}, ["vision_nocturne"], {}),
-    "cornes": (0.3, {}, ["alerte"], {"siege": (0.0386, 0.0669, 0.0357)}),
+    "cornes": (0.3, {}, ["alerte"], {"siege": (0.0463, 0.0803, 0.0428)}),
     "avant": (1.6, {"vitesse": 2, "saut": 1.5, "portance": 60}, [], {}),
     "arriere": (2.2, {"vitesse": 2, "saut": 3, "portance": 60}, [], {}),
     "pied_avant": (0.3, {"resistance": 0.5}, ["grimpe", "saisie"], {}),

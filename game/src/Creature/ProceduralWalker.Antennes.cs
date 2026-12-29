@@ -56,14 +56,28 @@ public partial class ProceduralWalker
         return veut;
     }
 
+    /// <summary>
+    /// Un filament qui arrive au sol s'y couche en courbe : plus il en est près, moins il descend. « haut » : hauteur de l'os au-dessus du sol ;
+    /// « plat » : sens où il s'allonge, gardé d'un os au suivant pour qu'il ne parte pas en zigzag.
+    /// </summary>
+    static Vector3 AuSol(Vector3 d, float haut, float pas, ref Vector3 plat, Transform3D racine, Brin b)
+    {
+        float rayon = 2.4f * Mathf.Max(pas, b.L / b.T.N), h = haut - 0.45f * pas; if (h >= rayon) { plat = new Vector3(d.X, 0, d.Z); return d; }
+        float creux = -Mathf.Sqrt(Mathf.Max(0f, 1f - Mathf.Pow(1f - Mathf.Max(0f, h) / rayon, 2f))), dy = Mathf.Max(Mathf.Max(d.Y, creux), -haut / pas);
+        if (haut <= 0) dy = Mathf.Min(0.9f, -haut / pas);
+        var dehors = Dir((racine.Basis * b.T.Os[b.T.N].Position) with { Y = 0 }, new Vector3(b.Sens, 0, 0));
+        plat = Dir(plat * 1.6f + new Vector3(d.X, 0, d.Z) + dehors * 0.15f, dehors); dy = Mathf.Clamp(dy, -0.98f, 0.95f);
+        return plat * Mathf.Sqrt(1f - dy * dy) + Vector3.Up * dy;
+    }
+
     /// <summary>Pose figée d'un filament : il tombe droit, quelle que soit la tête qui le porte, et se couche s'il touche terre.</summary>
     void PosePendante(Brin b)
     {
-        var racine = PartValidator.RelativeTransform(b.T.Membre.Root, _c); var p = racine * b.T.Os[0].Position; var avant = Quaternion.Identity; var miroir = racine.Basis.Inverse();
+        var racine = PartValidator.RelativeTransform(b.T.Membre.Root, _c); var p = racine * b.T.Os[0].Position; var avant = Quaternion.Identity; var miroir = racine.Basis.Inverse(); var plat = Vector3.Zero;
         for (int i = 0; i < b.T.N; i++)
         {
             var d = Dir(Tombe(b, racine, b.U[i], Vector3.Zero, i == 0 ? (racine.Basis * b.T.Pas[i]).Normalized() : Vector3.Zero), Vector3.Down); float r = b.T.Rayon[i + 1] * b.T.Membre.Scale;
-            if (p.Y + d.Y * b.Long[i] < r) { float dy = Mathf.Clamp((r - p.Y) / b.Long[i], -1, 1); d = Dir(new Vector3(d.X, 0, d.Z), Vector3.Back) * Mathf.Sqrt(1 - dy * dy) + Vector3.Up * dy; }
+            d = AuSol(d, p.Y - r, b.Long[i], ref plat, racine, b);
             Plie(b, i, miroir, d, ref avant); p += d * b.Long[i];
         }
     }
@@ -100,7 +114,7 @@ public partial class ProceduralWalker
             // Sol : seulement s'il est à portée du bras.
             float? bas = p.Y < b.L + 0.05f && !Swimming && !Airborne ? Ground(xf * p, xf.Origin.Y).Y - xf.Origin.Y : null;
             float t0 = _time * 1.1f + b.Phase * 6.28f, tend = mange ? 0.55f * Mathf.Clamp(1.4f - (proie - p).Length() / b.L, 0, 1) : 0f;
-            var avant = Quaternion.Identity; var miroir = racine.Basis.Inverse();
+            var avant = Quaternion.Identity; var miroir = racine.Basis.Inverse(); var plat = Vector3.Zero;
             for (int i = 0; i < n; i++)
             {
                 float u = b.U[i];
@@ -115,7 +129,8 @@ public partial class ProceduralWalker
                 veut = Dir(veut, repos);
                 Suit(b, i, tourne * veut, Mathf.Lerp(Mathf.Lerp(17f, 7.5f, u), Mathf.Lerp(42f, 24f, u), Mathf.Max(fouet, elan)), dt);
                 var d = detourne * b.D[i]; var q = p + d * b.Long[i]; float r = b.T.Rayon[i + 1] * b.T.Membre.Scale;
-                if (bas is { } y && q.Y < y + r)
+                if (b.T.Pend && bas is { } sol) { d = AuSol(d, p.Y - sol - r, b.Long[i], ref plat, racine, b); q = p + d * b.Long[i]; }
+                else if (bas is { } y && q.Y < y + r)
                 {
                     float dy = Mathf.Clamp((y + r - p.Y) / b.Long[i], -1, 1);
                     d = Dir(new Vector3(d.X, 0, d.Z), Vector3.Back) * Mathf.Sqrt(1 - dy * dy) + Vector3.Up * dy; q = p + d * b.Long[i];

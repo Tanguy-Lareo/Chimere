@@ -721,7 +721,7 @@ public partial class ProceduralWalker : Node
         leg.Opening = _dt > 0 ? open : 0f;
         var dhat = d.LengthSquared() > 1e-8f ? d.Normalized() : Vector3.Down;
         // Le genou plie dans le plan de la patte, toujours du même côté, même quand le pied remonte sous le ventre.
-        var perp = -leg.BendSign * Vector3.Right.Cross(dhat);
+        var perp = leg.Pole != Vector3.Zero ? leg.Pole - dhat * dhat.Dot(leg.Pole) : -leg.BendSign * Vector3.Right.Cross(dhat);   // coudes de gecko : dans leur plan
         perp = perp.LengthSquared() > 1e-6f ? perp.Normalized() : Vector3.Up;
         float a1 = (l1 * l1 - l2 * l2 + dist * dist) / (2f * dist);
         float hgt = Mathf.Sqrt(Mathf.Max(0f, l1 * l1 - a1 * a1));
@@ -730,10 +730,10 @@ public partial class ProceduralWalker : Node
         // Patte écartée : le genou monte au-dessus de la hanche. On tourne d'abord dans le plan de la patte, sans quoi l'arc le plus court
         // change de côté d'une image à l'autre quand le membre se retrouve à l'opposé de sa pose d'origine.
         var haut = leg.Knee.Normalized(); var plan = Basis.Identity;
-        if (leg.Ecartee || _libre) { plan = new Basis(Vector3.Right, Mathf.Atan2(knee.Z, knee.Y) - Mathf.Atan2(haut.Z, haut.Y)); haut = plan * haut; }
+        if ((leg.Ecartee || _libre) && leg.Pole == Vector3.Zero) { plan = new Basis(Vector3.Right, Mathf.Atan2(knee.Z, knee.Y) - Mathf.Atan2(haut.Z, haut.Y)); haut = plan * haut; }
         var q1 = new Basis(Arc(haut, knee.Normalized())) * plan;
         var tibia = leg.Ankle.Normalized(); var plan2 = Basis.Identity;
-        if (_libre) { plan2 = new Basis(Vector3.Right, Mathf.Atan2(lowerDir.Z, lowerDir.Y) - Mathf.Atan2(tibia.Z, tibia.Y)); tibia = plan2 * tibia; }
+        if (_libre && leg.Pole == Vector3.Zero) { plan2 = new Basis(Vector3.Right, Mathf.Atan2(lowerDir.Z, lowerDir.Y) - Mathf.Atan2(tibia.Z, tibia.Y)); tibia = plan2 * tibia; }
         var q2 = new Basis(Arc(tibia, lowerDir.Normalized())) * plan2;
         var pli = q1.Inverse() * q2; if (_libre) pli = new Basis(Retient(leg, pli));
         leg.Upper.Basis = (rootT.Basis.Inverse() * level * q1).Orthonormalized();
