@@ -18,7 +18,7 @@ public partial class Survie : Node
     bool Guee => _j.ProfondeurEau < _j.HauteurCorps * 1.8f;
     /// <summary>Souffle (s) : sous l'eau pour qui respire l'air, à l'air libre pour qui a des branchies et pas de pattes.</summary>
     public float Souffle, SouffleMax = 20f;
-    bool Etouffe => _j.Nage ? _j.Plonge && !(_j.Bete?.Branchies ?? false) : _j.Echouee;
+    bool Etouffe => _j.Nage ? _j.Plonge && !(_j.Bete?.Branchies ?? false) : _j.Echouee && !(_j.SurRive && !_j.Bete.Branchies);
     public float FaimMax = 100f, SoifMax = 100f, EnduranceMax = 100f;
     /// <summary>Touche d'action maintenue.</summary>
     public bool Agit;

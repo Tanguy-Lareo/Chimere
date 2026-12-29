@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"avaleur": "avaleur", "cisaille": "cisaille", "cimier": "cimier", "requin_marteau": "requin-marteau", "homard": "homard", "poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "blinde": "blindé", "veilleur": "veilleur", "corolle": "corolle", "souffleur": "souffleur", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène", "casoar": "casoar", "albatros": "albatros", "ara": "ara", "flamant": "flamant", "pelican": "pélican", "enlaceur": "enlaceur", "linceul": "linceul"}
+ANIMAL_LABEL = {"phoque": "phoque", "rascasse": "rascasse", "narval": "narval", "avaleur": "avaleur", "cisaille": "cisaille", "cimier": "cimier", "requin_marteau": "requin-marteau", "homard": "homard", "poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "blinde": "blindé", "veilleur": "veilleur", "corolle": "corolle", "souffleur": "souffleur", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène", "casoar": "casoar", "albatros": "albatros", "ara": "ara", "flamant": "flamant", "pelican": "pélican", "enlaceur": "enlaceur", "linceul": "linceul"}
 ANIMAL_DE = {"avaleur": "de l’avaleur", "cisaille": "de la cisaille", "cimier": "du cimier", "albatros": "d’albatros", "ara": "d’ara", "ours": "d’ours", "corolle": "de la corolle", "souffleur": "du souffleur", "enlaceur": "de l’enlaceur", "linceul": "du linceul", "blinde": "du blindé", "veilleur": "du veilleur", "hippocampe": "d’hippocampe"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
@@ -95,6 +95,9 @@ NAMES = {
     ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
     ("requin_marteau", "avant"): ("nageoire", "Nageoire pectorale de requin-marteau"), ("requin_marteau", "arriere"): ("nageoire", "Nageoire pelvienne de requin-marteau"),
     ("requin_marteau", "tete"): ("", "Marteau de requin"), ("requin_marteau", "dos"): ("", "Faux dorsale de requin-marteau"),
+    ("narval", "avant"): ("nageoire", "Rame de narval"), ("narval", "cornes"): ("corne", "Dent torsadée de narval"),
+    ("rascasse", "avant"): ("nageoire", "Éventail à rayons de rascasse"), ("rascasse", "arriere"): ("nageoire", "Petit éventail de rascasse"), ("rascasse", "dos"): ("", "Épines venimeuses de rascasse"), ("rascasse", "oreilles"): ("", "Tentacules de rascasse"),
+    ("phoque", "avant"): ("nageoire", "Palme griffue de phoque"), ("phoque", "queue"): ("", "Croupe palmée de phoque"),
     ("orque", "avant"): ("nageoire", "Nageoire pectorale d’orque"),
     ("tortue", "avant"): ("nageoire", "Battoir avant de tortue"), ("tortue", "arriere"): ("nageoire", "Battoir arrière de tortue"),
     ("corbeau", "arriere"): ("jambe", "Patte de corbeau"), ("corbeau", "pied_arriere"): ("pied", "Griffes de corbeau"), ("corbeau", "dos"): ("", "Ailes de corbeau"), ("corbeau", "bouche"): ("", "Bec de corbeau"),
@@ -756,6 +759,43 @@ P["orque"] = {
     "avant": (9, {"nage": 1, "resistance": 0.5, "portance": 0}, [], {}),
     "queue": (28, {"nage": 3, "vitesse": 1, "resistance": 1}, ["nage"], {}),
     "dos": (6, {"nage": 0.5, "resistance": 1}, [], {}),
+}
+
+# Phoque : souple et gras, il plonge longtemps et se hisse sur la rive à grands coups de reins (« rive »). Il respire à la surface.
+P["phoque"] = {
+    "corps": (95, {"nage": 1.5, "resistance": 3.5, "endurance": 3}, [], {}),
+    "cou": (16, {"nage": 0.5, "portee": 0.5, "resistance": 1}, [], {}),
+    "tete": (9, {"nage": 0.5, "resistance": 1.5}, ["alerte"], {}),
+    "bouche": (2, {"resistance": 0.5}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble"], {}),
+    "avant": (4, {"nage": 1, "resistance": 0.5, "portance": 0}, ["rive"], {}),
+    "queue": (14, {"nage": 3, "vitesse": 0.5, "resistance": 0.5}, ["nage"], {}),
+}
+
+# Rascasse volante : petite, lente, sûre d'elle. Elle ne fuit pas : ses épines dorsales sont venimeuses (« venin »).
+P["rascasse"] = {
+    "corps": (15, {"nage": 0.5, "resistance": 3.5, "endurance": 2}, ["branchies"], {}),
+    "cou": (4, {"resistance": 1.5}, [], {}),
+    "tete": (5, {"resistance": 2}, ["alerte"], {}),
+    "bouche": (1, {"resistance": 0.5}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble"], {}),
+    "oreilles": (0.1, {"portee": 0.5}, [], {}),
+    "avant": (1.5, {"nage": 0.5, "resistance": 1.5, "portance": 0}, [], {}),
+    "arriere": (0.5, {"nage": 0.5, "portance": 0}, [], {}),
+    "queue": (3, {"nage": 1.5, "resistance": 0.5}, ["nage"], {}),
+    "dos": (1.5, {"resistance": 2.5}, ["venin"], {}),
+}
+
+# Narval : gros souffleur des eaux froides, sans dorsale. Sa dent est une lance : elle allonge le coup.
+P["narval"] = {
+    "corps": (120, {"nage": 1, "resistance": 4, "endurance": 3.5}, [], {}),
+    "cou": (28, {"nage": 0.5, "resistance": 1}, [], {}),
+    "tete": (24, {"nage": 0.5, "resistance": 1.5}, ["alerte"], {}),
+    "bouche": (4, {"resistance": 0.5}, [], {"diet": ["poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble"], {}),
+    "avant": (6, {"nage": 0.5, "resistance": 0.5, "portance": 0}, [], {}),
+    "queue": (26, {"nage": 3, "vitesse": 0.5, "resistance": 0.5}, ["nage"], {}),
+    "cornes": (4, {"portee": 1.5, "resistance": 1}, [], {"siege": (0.0, 0.0429, 0.4016)}),
 }
 
 # Tortue marine : lente, cuirassée, endurante ; elle broute, happe un poisson, et remonte respirer.

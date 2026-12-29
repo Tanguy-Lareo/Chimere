@@ -190,7 +190,8 @@ public partial class Coureur : Node3D
         var r = Releves[Epreuve];
         Fluidite(r, dt);
         r.Temps += dt; r.Images++; Raconte(r);
-        if (Bete.Walker.Feet.Any() && Bete.Walker.Feet.All(f => f.stepping)) r.EnVol++;
+        // Au sortir de l'épreuve de course, elle court encore le temps de freiner : seules comptent les images où elle marche vraiment.
+        if ((r.Course || _elan < 1.2f * Bete.WalkSpeed) && Bete.Walker.Feet.Any() && Bete.Walker.Feet.All(f => f.stepping)) r.EnVol++;
         foreach (var (leg, pas, _) in Bete.Walker.Feet)
         {
             var bout = ToLocal(leg.Tip.GlobalPosition);
