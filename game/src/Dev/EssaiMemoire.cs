@@ -76,7 +76,10 @@ public partial class EssaiMemoire : Node
                 {
                     await Va("World"); var m = (World.Monde)GetTree().CurrentScene; for (int i = 0; i < 4000 && (i < 200 || m.Globe == null || m.Globe.EnAttente > 0 || m.Sauvages is not { EnChantier: 0 }); i++) { await Images(1); RenderingServer.RenderLoopEnabled = false; }
                     if (m.Survie != null) m.Survie.Insensible = true; if (m.Globe != null) { _quittes.Add(("Globe", new(m.Globe))); _quittes.Add(("Planete", new(m.Globe.P))); }
-                    m.Joueur.Voulu = Vector3.Forward; await Images(marche); Dit($"{t + 1}. planète", Releve());
+                    m.Joueur.Voulu = Vector3.Forward; var arret = GC.GetTotalPauseDuration(); int grandes = GC.CollectionCount(2); double pire = 0;
+                    for (int i = 0; i < marche; i += 60) { var a = GC.GetTotalPauseDuration(); int c = GC.CollectionCount(0); await Images(60); if (GC.CollectionCount(0) > c) pire = Math.Max(pire, (GC.GetTotalPauseDuration() - a).TotalMilliseconds / (GC.CollectionCount(0) - c)); }
+                    GD.Print($"[mémoire] {t + 1}. marche : {marche / 60} s de jeu, {(GC.GetTotalPauseDuration() - arret).TotalMilliseconds:0} ms d'arrêt en tout, {pire:0.0} ms par passe dans la pire seconde, {GC.CollectionCount(2) - grandes} passe(s) complète(s)");
+                    Dit($"{t + 1}. planète", Releve());
                 }
                 Session.Planete = null; Session.Current = null; await Va("Titre"); await Images(120); await Titre($"{t + 1}. titre");
             }

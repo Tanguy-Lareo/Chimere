@@ -114,7 +114,9 @@ def main():
         nom, fichier, _ = CIBLES[c]; d = o.sortie / f"Chimere-{c}"; shutil.rmtree(d, ignore_errors=True); d.mkdir()
         quoi = ["--path", JEU, "--export-release", nom, d / fichier]; prets = False
         if avec and c != "macos":
-            code, dit = lance(*avec, *quoi); prets = not code and contient(d / "Chimere.pck", b".vulkan.cache")
+            projet = (JEU / "project.godot").read_bytes(); code, dit = lance(*avec, *quoi)
+            if (JEU / "project.godot").read_bytes() != projet: (JEU / "project.godot").write_bytes(projet)   # l'éditeur le réordonne en l'ouvrant
+            prets = not code and contient(d / "Chimere.pck", b".vulkan.cache")
         if not prets:
             if c != "macos": print("  shaders non préparés : le premier lancement du jeu sera plus long", flush=True)
             shutil.rmtree(d); d.mkdir(); code, dit = lance(o.godot, "--headless", *quoi)
