@@ -14,7 +14,7 @@ void fragment() {
 	float coule = bruit3(ici * vec3(5.0, 0.7, 5.0));
 	float fente = smoothstep(0.022, 0.0, abs(bruit3(ici * 1.35 + 7.0) - 0.5));
 	float lichen = smoothstep(0.52, 0.66, bruit3(ici * 2.2 + 19.0)) * smoothstep(0.0, 0.7, n.y);
-	vec3 c = mix(vec3(0.070, 0.068, 0.066), vec3(0.155, 0.150, 0.140), g) * mix(0.62, 1.0, smoothstep(0.35, 0.6, coule));
+	vec3 c = mix(vec3(0.115, 0.111, 0.106), vec3(0.235, 0.226, 0.208), g) * mix(0.62, 1.0, smoothstep(0.35, 0.6, coule));
 	c = mix(c, vec3(0.17, 0.165, 0.10), lichen * 0.6);
 	c *= 1.0 - 0.75 * fente;
 	ALBEDO = c;

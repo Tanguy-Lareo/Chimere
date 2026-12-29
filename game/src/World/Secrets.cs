@@ -46,17 +46,20 @@ public partial class Secrets : Node
 
     public override void _PhysicsProcess(double delta)
     {
-        if (_g == null) return; float dt = (float)delta; _t += dt; _ici = _g.VersPlanete(_j.GlobalPosition); _dir = _ici.Normalized(); _ombre = 0;
-        if (_aplomb == null && _t > 0.8f && _j.VitesseSol < 0.05f && !_j.Nage && !_j.EnVol && _m.Survie?.Mort != true && _j.Bete?.Living?.Mesh != null) _aplomb = new SecretsFormes.Aplomb(_j.Bete);
+        if (_g == null) return; long debut = System.Diagnostics.Stopwatch.GetTimestamp(); float dt = (float)delta; _t += dt; _ici = _g.VersPlanete(_j.GlobalPosition); _dir = _ici.Normalized(); _ombre = 0; if (_couture?.N == null) _couture?.Pose(); if (_coutures?.Pose() == true) _coutures = null;
+        if (_aplomb == null) { _tPose = _j.VitesseSol < 0.05f && !_j.Nage && !_j.EnVol && _m.Survie?.Mort != true && _p.Aplomb(_dir) > 0.985f ? _tPose + dt : 0; } if (_aplomb == null && _tPose > 1.2f && _j.Bete?.Living?.Mesh != null) _aplomb = new SecretsFormes.Aplomb(_j.Bete);
         SuitEclair(); if (Porte(Secret.Dormeur)) SuitDormeur(dt); if (Porte(Secret.Fil)) SuitFil(dt); if (Porte(Secret.Portrait)) SuitPortrait(); SuitCortege(dt); SuitMort(dt);
         // Le ciel ne nous appartient que si le visiteur n'y est pas.
         if (_m.Visiteurs == null || _m.Visiteurs.Ou == Visiteurs.Phase.Loin) { if (_ombre > 0) _sombre = true; if (_sombre) { _m.Ambiance.Ombre = Mathf.MoveToward(_m.Ambiance.Ombre, _ombre, dt / 2.6f); if (_ombre <= 0 && _m.Ambiance.Ombre <= 0) _sombre = false; } }
         else _sombre = false;
+        double ms = System.Diagnostics.Stopwatch.GetElapsedTime(debut).TotalMilliseconds; Images++; Total += ms; Pire = Math.Max(Pire, ms);
     }
+    /// <summary>Coût du module (essais) : images, total et pire image, en millisecondes.</summary>
+    public int Images; public double Total, Pire;
 
     public override void _ExitTree() { if (_m?.Dangers != null) _m.Dangers.Foudroie -= Foudre; }
 
-    SecretsFormes.Aplomb _aplomb; SecretsFormes.Aplomb Debout_ => _aplomb ??= new SecretsFormes.Aplomb(_j.Bete);
+    SecretsFormes.Aplomb _aplomb; float _tPose; SecretsFormes.Aplomb Debout_ => _aplomb ??= new SecretsFormes.Aplomb(_j.Bete);
     float Loin(Vector3 d) => d.DistanceTo(_dir) * _p.Rayon;
     Transform3D Au(Vector3 d, float cap, float monte = 0) => new(Planete.Base(d) * new Basis(Vector3.Up, cap), d * (_p.Rayon + _p.Altitude(d) + monte));
     static void Son_(string nom, Vector3 ou, float db, float ton, float portee, int poids = 2) => Son.Sons.Moi?.Joue(nom, ou, db, ton, portee, poids);
@@ -126,7 +129,7 @@ public partial class Secrets : Node
 
     // ---------- Le fil : au plus haut, quelqu'un tient l'autre bout ----------
 
-    MeshInstance3D _fil; ShaderMaterial _matFil; float _tFil = -1; public bool Cousue => _couture != null; MeshInstance3D _couture; public MeshInstance3D Points => _couture;
+    MeshInstance3D _fil; ShaderMaterial _matFil; float _tFil = -1; public bool Cousue => _couture != null; SecretsFormes.Couture _couture, _coutures; public MeshInstance3D Points => _couture?.N;
 
     void SuitFil(float dt)
     {
@@ -150,7 +153,7 @@ public partial class Secrets : Node
     }
 
     /// <summary>La balafre recousue, portée par la peau ; elle reste à la lignée sur cette planète.</summary>
-    void Coud(int graine) { if (_couture == null && _j.Bete?.Living?.Mesh is { } v) _couture = SecretsFormes.Couture(_j.Bete, v.GetParent<Skeleton3D>(), v.Skin, graine, false); }
+    void Coud(int graine) { if (_couture == null && _j.Bete?.Living?.Mesh is { } v) _couture = new SecretsFormes.Couture(_j.Bete, v.GetParent<Skeleton3D>(), v.Skin, graine, false); }
 
     // ---------- Le portrait ----------
 
@@ -177,7 +180,7 @@ public partial class Secrets : Node
 
     // ---------- Le cortège : une heure creuse, et ceux qui la suivent ----------
 
-    const int File = 9; const float Pas = SecretsFormes.PasCortege, Allure = 1.15f; float _creuse, _tFile, _s, _vit, _part, _pas; MultiMeshInstance3D _file; ShaderMaterial _matFile; Vector3 _axe; Vector2 _de, _sens; bool _fond, _montre;
+    const int File = 7; const float Pas = SecretsFormes.PasCortege, Allure = 1.45f; float _ech = 1f, _creuse, _tFile, _s, _vit, _part, _pas; MultiMeshInstance3D _file; ShaderMaterial _matFile; Vector3 _axe; Vector2 _de, _sens; bool _fond, _montre;
     /// <summary>Secondes avant la prochaine heure creuse ; vrai quand ils passent ; distance du plus proche.</summary>
     public float Creuse { get => _creuse; set => _creuse = value; } public bool Passent => _file?.Visible == true; public float Proche { get; private set; } = 999f; public float VitesseFile => _vit; public float PartFile => _part; public Vector3? CentreFile { get; private set; }
 
@@ -187,37 +190,47 @@ public partial class Secrets : Node
         {
             if (!Porte(Secret.Cortege) || (_creuse -= dt) > 0) return;
             // Ni sous une montagne, ni à la nage en surface : l'heure attend qu'on soit quelque part d'où l'on voit.
-            if (!AuJour || _m.Survie?.Mort == true || _m.Visiteurs != null && _m.Visiteurs.Ou != Visiteurs.Phase.Loin || !Part()) _creuse = 12f; return;
+            if (!AuJour || _m.Survie?.Mort == true || _m.Visiteurs != null && _m.Visiteurs.Ou != Visiteurs.Phase.Loin) { _creuse = 12f; _rang = 0; } else if (Part() == false) _creuse = 12f; return;
         }
         _tFile += dt; if (_tFile > 78f || _part < 1f) _part = Mathf.MoveToward(_part, 0, dt / 2.2f); else if (!_fond) _ombre = 0.86f;
         // Ils s'arrêtent ensemble quand on les regarde de trop près. Puis il n'y a plus que de la poussière.
-        _vit = Mathf.MoveToward(_vit, Proche < (_fond ? 13f : 38f) ? 0 : Allure, dt * 0.8f); _s += _vit * dt; _pas += _vit * dt / 2.5f; if (Proche < (_fond ? 7f : 17f)) _part = Mathf.Min(_part, 0.98f);
+        _vit = Mathf.MoveToward(_vit, Proche < (_fond ? 13f : 34f) ? 0 : Allure, dt * 0.8f); _s += _vit * dt; _pas += _vit * dt / (2.5f * _ech); if (Proche < (_fond ? 7f : 17f)) _part = Mathf.Min(_part, 0.98f);
         Pose(); _matFile.SetShaderParameter("phase", _pas); _matFile.SetShaderParameter("marche", _vit / Allure); _matFile.SetShaderParameter("part", _part);
-        if (Proche < (_fond ? 40f : 120f) && _tFile > 9f && !_montre) { _montre = true; Garde(Secret.Cortege); }
+        if (Proche < (_fond ? 40f : 90f) && _tFile > 9f && !_montre) { _montre = true; Garde(Secret.Cortege); }
         if (_part <= 0 || Proche > 320f) { _file.Visible = false; Proche = 999f; _creuse = 60f * R(22f, 34f); }
     }
 
-    /// <summary>Cherche une ligne de crête ou de plaine à bonne distance, devant la bête d'abord. Faux : rien de convenable ici.</summary>
-    bool Part()
+    int _rang; float _mieux; Vector3 _dep; Vector2 _vue;
+
+    /// <summary>
+    /// Cherche une ligne de crête ou de plaine à bonne distance, devant la bête d'abord : une piste par image, pour ne rien coûter.
+    /// Rend vrai quand ils partent, faux s'il n'y a rien de convenable ici, nul tant que la recherche dure.
+    /// </summary>
+    bool? Part()
     {
-        _fond = _j.Nage && _j.Fond > 20f; if (_j.Nage && !_fond) return false;
-        var pl = new Plan(_dir, _p.Rayon); var av = _m.Cam.Plan().avant; var v = pl.Vers((_dir + (_g.VersPlanete(_j.GlobalPosition + av) - _ici) / _p.Rayon).Normalized()).Normalized(); float mieux = 1e9f;
-        for (int i = 0; i < 26; i++)
+        if (_rang == 0)
         {
-            float a = (i % 2 == 0 ? 1 : -1) * (i / 2) * 0.24f, l = _fond ? 24f + 3f * (i % 3) : 84f + 16f * (i % 3); var u = v.Rotated(a); var t = u.Orthogonal() * (i % 4 < 2 ? 1 : -1); float bas = 1e9f, haut = -1e9f, saut = 0, h0 = 0; bool bon = true;
-            for (float s = _fond ? -40f : -96f; s <= (_fond ? 40f : 74f) && bon; s += 8f) { var d = pl.De(u * l + t * s); float h = _p.Hauteur(d); if (_fond ? h > -11f : h < 0.4f) bon = false; if (s > (_fond ? -40f : -96f)) saut = Mathf.Max(saut, Mathf.Abs(h - h0)); h0 = h; bas = Mathf.Min(bas, h); haut = Mathf.Max(haut, h); if (!_fond && _p.Lieux.Any(x => x.Dir.DistanceTo(d) * _p.Rayon < x.Emprise + 3f)) bon = false; }
-            if (!bon || saut > 5.2f) continue;
-            // Rien ne doit les cacher : ni butte entre eux et nous, ni creux.
-            float moi = _p.Hauteur(_dir) + 2.5f, cache = 0; if (!_fond) for (float k = 0.25f; k < 0.95f; k += 0.14f) for (float s = -20f; s <= 20f; s += 20f) cache = Mathf.Max(cache, _p.Hauteur(pl.De((u * l + t * s) * k)) - Mathf.Lerp(moi, _p.Hauteur(pl.De(u * l + t * s)) + 1.6f, k));
-            float n = Mathf.Abs(a) * 1.5f + cache * 3f + saut * 0.4f; if (n < mieux) { mieux = n; _axe = _dir; _de = u * l; _sens = t; }
+            _fond = _j.Nage && _j.Fond > 20f; if (_j.Nage && !_fond) return false; _dep = _dir; _mieux = 1e9f;
+            var av = _m.Cam.Plan().avant; _vue = new Plan(_dep, _p.Rayon).Vers((_dep + (_g.VersPlanete(_j.GlobalPosition + av) - _ici) / _p.Rayon).Normalized()).Normalized();
         }
-        if (mieux > 6f) return false;
+        if (_rang < 26) { Piste(_rang++); return null; }
+        _rang = 0; if (_mieux > 4.5f) return false;
         if (_file == null)
         {
             _matFile = SecretsFormes.Mat("apparition"); var f = SecretsFormes.Marcheur(9); var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = f.Maillage(), InstanceCount = File };
             for (int i = 0; i < File; i++) mm.SetInstanceCustomData(i, new Color(i == File - 1 ? 1 : 0, i == 0 ? 1 : 0, i * 0.37f % 1f, 0)); _file = new MultiMeshInstance3D { Name = "Cortege", Multimesh = mm, MaterialOverride = _matFile, ExtraCullMargin = 6f, CustomAabb = new Aabb(new Vector3(-90, -40, -90), new Vector3(180, 100, 180)) }; _g.AddChild(_file);
         }
-        _file.Position = _axe * _p.Rayon; _tFile = 0; _s = -18f; _vit = Allure; _part = 1f; _montre = false; _file.Visible = true; Proche = 200f; Pose(); _matFile.SetShaderParameter("part", 1f); Son_("loin/creux", _j.GlobalPosition + Vector3.Up * 3f, 0f, 0.5f, 40f, 3); return true;
+        _axe = _dep; _file.Position = _axe * _p.Rayon; _tFile = 0; _ech = _fond ? 1.1f : 1.65f; _s = _fond ? -16f : -12f; _vit = Allure; _part = 1f; _montre = false; _file.Visible = true; Proche = 200f; Pose(); _matFile.SetShaderParameter("part", 1f); Son_("loin/creux", _j.GlobalPosition + Vector3.Up * 3f, 0f, 0.5f, 40f, 3); return true;
+    }
+
+    void Piste(int i)
+    {
+        var pl = new Plan(_dep, _p.Rayon); float a = (i % 2 == 0 ? 1 : -1) * (i / 2) * 0.24f, l = _fond ? 24f + 3f * (i % 3) : 56f + 10f * (i % 3), de = _fond ? -40f : -60f, fin = _fond ? 40f : 100f; var u = _vue.Rotated(a); var t = u.Orthogonal() * (i % 4 < 2 ? 1 : -1);
+        float saut = 0, h0 = 0;
+        for (float s = de; s <= fin; s += 10f) { var d = pl.De(u * l + t * s); float h = _p.Hauteur(d); if (_fond ? h > -11f : h < 0.4f || _p.Lieux.Any(x => x.Dir.DistanceTo(d) * _p.Rayon < x.Emprise + 3f)) return; if (s > de) saut = Mathf.Max(saut, Mathf.Abs(h - h0)); h0 = h; if (saut > 6f) return; }
+        // Rien ne doit les cacher : ni butte entre eux et nous, ni creux.
+        float cache = 0; if (!_fond) { float moi = _p.Hauteur(_dep) + 2.2f; foreach (float s in new[] { -22f, 6f, 30f }) { float la = _p.Hauteur(pl.De(u * l + t * s)) + 1.0f; for (float k = 0.12f; k < 0.95f; k += 0.16f) cache = Mathf.Max(cache, _p.Hauteur(pl.De((u * l + t * s) * k)) - Mathf.Lerp(moi, la, k)); } }
+        float n = Mathf.Abs(a) * 1.3f + cache * 6f + saut * 0.25f; if (n < _mieux) { _mieux = n; _de = u * l; _sens = t; }
     }
 
     void Pose()
@@ -225,8 +238,8 @@ public partial class Secrets : Node
         var pl = new Plan(_axe, _p.Rayon); var o = _file.Position; Proche = 999f;
         for (int i = 0; i < File; i++)
         {
-            float s = _s + (File / 2 - i) * Pas; var d = pl.De(_de + _sens * s); var v = pl.De(_de + _sens * (s + 1f)); var q = d * (_p.Rayon + _p.Altitude(d) - 0.05f); var x = v * (_p.Rayon + _p.Altitude(v) - 0.05f) - q; var z = (x - d * x.Dot(d) * 0.6f).Normalized(); var dr = d.Cross(z).Normalized();
-            _file.Multimesh.SetInstanceTransform(i, new Transform3D(new Basis(dr, z.Cross(dr), z), q - o)); if (q.DistanceTo(_ici) is var l && l < Proche) { Proche = l; CentreFile = q; }
+            float s = _s + (File / 2 - i) * Pas * _ech; var d = pl.De(_de + _sens * s); var v = pl.De(_de + _sens * (s + 1f)); var q = d * (_p.Rayon + _p.Altitude(d) - 0.05f); var x = v * (_p.Rayon + _p.Altitude(v) - 0.05f) - q; var z = (x - d * x.Dot(d) * 0.6f).Normalized(); var dr = d.Cross(z).Normalized();
+            _file.Multimesh.SetInstanceTransform(i, new Transform3D(new Basis(dr, z.Cross(dr), z).Scaled(Vector3.One * _ech), q - o)); if (q.DistanceTo(_ici) is var l && l < Proche) { Proche = l; CentreFile = q; }
         }
     }
 
@@ -236,7 +249,7 @@ public partial class Secrets : Node
     class Tombe { public Vector3 Dir; public float Cap; public int Adn; public ulong Quand; public bool Quittee; }
     static readonly Dictionary<string, Tombe> Tombes = new(); int _adn; bool _morte; SecretsFormes.Copie _corps; float _regard, _tHisse = -1; MeshInstance3D _lien; ShaderMaterial _matLien, _terne; float _capCorps;
     /// <summary>Vrai quand l'ancien corps est debout ; et depuis combien de temps il monte.</summary>
-    public bool Debout => _corps != null; public float Hisse => _tHisse; public float Regard => _regard; public Vector3? LieuMort => Tombes.TryGetValue(_p.Param.Cle, out var t) ? t.Dir : null;
+    public bool Debout => _corps != null; public Node3D Corps => _corps?.N; public float Hisse => _tHisse; public float Regard => _regard; public Vector3? LieuMort => Tombes.TryGetValue(_p.Param.Cle, out var t) ? t.Dir : null;
     /// <summary>Essais : secondes à passer loin d'elle avant qu'on la recouse.</summary>
     public float Delai = 90f;
 
@@ -262,7 +275,7 @@ public partial class Secrets : Node
     void Dresse(Tombe t)
     {
         _corps = new SecretsFormes.Copie(_j.Bete, Debout_); _capCorps = CapVers(t.Dir, _dir) + Mathf.Pi; _corps.N.Transform = Au(t.Dir, _capCorps); _terne = SecretsFormes.Mat("exsangue"); _corps.Peau.MaterialOverlay = _terne; _g.AddChild(_corps.N); _corps.Tete(0, 0.75f); _regard = 0; _tHisse = -1;
-        SecretsFormes.Couture(_j.Bete, _corps.Os, _corps.Peau.Skin, _p.Param.Graine, true);
+        _coutures = new SecretsFormes.Couture(_j.Bete, _corps.Os, _corps.Peau.Skin, _p.Param.Graine, true);
         var f = new Facettes(); f.Tube(Enumerable.Range(0, 14).Select(i => new Vector3(0, i * i * 0.9f, 0)).ToArray(), Enumerable.Repeat(0.014f, 14).ToArray(), 4, SecretsFormes.Fil, new Random(2), 0f, 0f); _matLien = SecretsFormes.Mat("fil"); _matLien.SetShaderParameter("portee", 26f); _lien = Maille(f, _matLien, false); _lien.Position = new Vector3(0, _j.HauteurCorps, 0); _lien.ExtraCullMargin = 4f; _corps.N.AddChild(_lien);
     }
 

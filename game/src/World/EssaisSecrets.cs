@@ -29,6 +29,8 @@ static class EssaisSecrets
         }
         string volet = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--part="))?[7..]; bool V(string n) => volet == null || volet.Split(',').Contains(n);
 
+        void Cout(string quoi) { controle($"coût : {quoi}", x.Total / Math.Max(1, x.Images) < 0.25, $"{x.Total / Math.Max(1, x.Images):0.000} ms par image, pire {x.Pire:0.0} ms"); x.Images = 0; x.Total = x.Pire = 0; }
+        await images(40); x.Images = 0; x.Total = x.Pire = 0; await images(120); Cout("rien en vue");
         // 1. L'éclair. Trois coups pour rien, puis quatre apparitions, de plus en plus près, visibles le temps du flash seulement.
         if (V("eclair") && m.Dangers != null)
         {
@@ -42,6 +44,7 @@ static class EssaisSecrets
             controle("secret de l’éclair", vus.Contains(Secret.Eclair) && avant == 3 && dist.Count == 4 && dist.Zip(dist.Skip(1)).All(q => q.Second < q.First) && !noir, $"{avant} éclairs muets, puis {string.Join(", ", dist.Select(q => $"{q:0} m"))}{(noir ? " ; vue hors du flash" : "")}");
         }
 
+        Cout("éclair");
         // 2. Le dormeur. Bouger suffit à l'éteindre ; seul le silence l'éveille.
         if (V("dormeur") && l.Dormeur is { } o)
         {
@@ -51,29 +54,32 @@ static class EssaisSecrets
             controle("secret du dormeur", vus.Contains(Secret.Dormeur) && rien <= 0 && eveil > 9f && tenu > 0.9f && apres <= 0, $"à {reste:0.0} m près ; en marchant : souffle {rien:0.00} ; silence tenu {eveil:0.0} s puis il respire ({tenu:0.0}), et se fige au premier pas ({apres:0.0})");
         }
 
+        Cout("dormeur");
         // 3. Le fil : gravir la cime, le toucher.
         if (V("fil") && l.Fil is { } f)
         {
             Vector3 pied = f; float bas = 1e9f; for (int k = 0; k < 16; k++) { var d = l.Vers(f, k * Mathf.Tau / 16, 30f); bool ok = true; float h = p.Altitude(d); for (float s = 28f; s >= 0; s -= 2f) { float n = p.Altitude(l.Vers(f, k * Mathf.Tau / 16, s)); if (n - h > 1.7f) ok = false; h = n; } float a = p.Altitude(d); if (ok && a > 0.5f && a < bas) { bas = a; pied = d; } }
             await Va(pied, f); bool avant = x.Cousue; var t = Stopwatch.StartNew(); float reste = await Marche(f, 1.5f, false, 2600); await images(420);
-            controle("secret du fil", vus.Contains(Secret.Fil) && !avant && x.Cousue && m.Exploration.Carnet.F.Couture != 0, $"monté de {bas:0} à {p.Altitude(f):0} m, arrivé à {reste:0.0} m ; {((x.Points?.Mesh as ArrayMesh)?.SurfaceGetArrayLen(0) ?? 0) / 3} triangles de couture");
+            controle("secret du fil", vus.Contains(Secret.Fil) && !avant && x.Points != null && m.Exploration.Carnet.F.Couture != 0, $"monté de {bas:0} à {p.Altitude(f):0} m, arrivé à {reste:0.0} m ; {((x.Points?.Mesh as ArrayMesh)?.SurfaceGetArrayLen(0) ?? 0) / 3} triangles de couture");
             await images(200); controle("le jour revient", m.Ambiance.Ombre < 0.02f, $"ombre {m.Ambiance.Ombre:0.00}");
         }
 
+        Cout("fil");
         // 4. Le cortège : l'heure creuse, à terre puis au fond de la mer. S'approcher l'arrête, puis le défait.
         if (V("cortege"))
         {
-            await Va(p.Depart); bool passe = false; for (int e = 0; e < 8 && !passe; e++) { x.Creuse = 0.2f; await images(30); passe = x.Passent; if (!passe) await Va(Zone_(p, new[] { Zone.Prairie, Zone.Savane, Zone.Desert, Zone.Neige }[e % 4], e / 4)); }
+            await Va(p.Depart); bool passe = false; for (int e = 0; e < 8 && !passe; e++) { x.Creuse = 0.2f; await images(60); passe = x.Passent; if (!passe) await Va(Zone_(p, new[] { Zone.Prairie, Zone.Savane, Zone.Desert, Zone.Neige }[e % 4], e / 4)); }
             float d0 = x.Proche, v0 = x.VitesseFile, arret = -1, fin = -1; await images(60 * 11); bool note = vus.Contains(Secret.Cortege);
             for (int i = 0; i < 60 * 45 && x.Passent; i++) { if (x.Proche < 37f && x.VitesseFile <= 0 && arret < 0) arret = x.Proche; if (x.PartFile < 1f && fin < 0) fin = x.Proche; j.Voulu = Vers(x, j, g); j.Sprint = true; await images(1); }
             j.Voulu = Vector3.Zero; j.Sprint = false; controle("secret du cortège", passe && note && !x.Passent && arret > 0 && x.Creuse > 1000f, $"à {d0:0} m, {v0:0.0} m/s ; s’arrête à {arret:0} m, se défait à {fin:0} m ; prochaine heure dans {x.Creuse / 60f:0} min");
         }
         if (V("cortege") && j.Bete != null && CapturesFonds.Endroit(p, p.Depart, (q, h, _) => h < -27f && h > -48f) is { } fond)
         {
-            j.Voulu = Vector3.Zero; g.Rejoint(fond); j.Place(Vector3.Zero, Mathf.Pi); m.Cam.Cadre(j, g); await images(20); j.Pique = true; for (int i = 0; i < 1500 && j.Fond < 22f; i++) await images(1); bool la = false; for (int e = 0; e < 5 && !la; e++) { x.Creuse = 0.05f; await images(12); la = x.Passent; }
+            j.Voulu = Vector3.Zero; g.Rejoint(fond); j.Place(Vector3.Zero, Mathf.Pi); m.Cam.Cadre(j, g); await images(20); j.Pique = true; for (int i = 0; i < 1500 && j.Fond < 22f; i++) await images(1); bool la = false; for (int e = 0; e < 5 && !la; e++) { x.Creuse = 0.05f; await images(45); la = x.Passent; }
             controle("cortège au fond de la mer", la || j.Fond < 20f, la ? $"à {j.Fond:0} m de fond, à {x.Proche:0} m" : $"bête à {j.Fond:0} m de fond : aucun passage convenable"); j.Pique = false; m.Survie.Souffle = m.Survie.SouffleMax;
         }
 
+        Cout("cortège");
         // 5. Mourir, partir, revenir.
         if (V("morte") && m.Survie != null)
         {
@@ -83,12 +89,14 @@ static class EssaisSecrets
             controle("secret de la recousue", vus.Contains(Secret.Recousue) && notee && !tot && debout && dos <= 0 && regard >= 1f && !x.Debout, $"mort notée : {notee} ; revenue trop tôt : {tot} ; debout au retour : {debout} ; tête tournée à 22 m : {regard:0.0} ; hissée, place vide : {!x.Debout}");
         }
 
+        Cout("recousue");
         // 6. Le portrait : il change avec le corps qu'on porte.
         if (V("portrait") && l.Portrait is { } q0)
         {
             await Va(l.Vers(q0, 0.8f, 40f), q0); await images(20); bool chimere = Secrets.Melange(j.Bete.Blueprint) >= 3; bool socle = x.Socle != null, statue = x.Statue; float reste = await Marche(q0, 7f); await images(20);
             controle("secret du portrait", socle && statue == chimere && vus.Contains(Secret.Portrait) == chimere, $"corps fait de {Secrets.Melange(j.Bete.Blueprint)} animaux : {(statue ? "statue" : "socle vide")} ; vu à {reste:0} m : {vus.Contains(Secret.Portrait)}");
         }
+        Cout("portrait");
         controle("carnet des secrets", vus.All(s => x.Vu(s)) && Secrets.Bilan(m.Exploration.Carnet.F).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length == vus.Count, $"« {string.Join(" / ", Secrets.Bilan(m.Exploration.Carnet.F).Trim().Split('\n'))} »");
         if (V("cristal") && m.Dangers != null) await Cristal(m, controle, images, Va);
         j.Voulu = Vector3.Zero; j.Sprint = false; if (m.Survie != null) { m.Survie.Insensible = true; m.Survie.Vie = m.Survie.VieMax; }
@@ -97,10 +105,10 @@ static class EssaisSecrets
     static Vector3 Vers(Secrets x, Joueur j, Globe g) { var v = x.CentreFile is { } c ? g.VersScene(c) - j.GlobalPosition : Vector3.Forward; v.Y = 0; return v.Normalized(); }
 
     /// <summary>Au cœur d'une région de ce biome, sur un sol plat.</summary>
-    public static Vector3 Zone_(Planete p, Zone z, int rang = 0)
+    public static Vector3 Zone_(Planete p, Zone z, int rang = 0, float plat = 0.94f)
     {
         var l = p.Regions.Where(r => r.Zone == z).OrderBy(r => r.Mer).ThenBy(r => r.Dir.DistanceTo(p.Depart)).ToList(); var q = l[rang % l.Count]; var pl = new Plan(q.Dir, p.Rayon);
-        for (int i = 0; i < 400; i++) { var d = pl.De(new Vector2(Mathf.Cos(i * 2.4f), Mathf.Sin(i * 2.4f)) * 5f * Mathf.Sqrt(i)); if (p.ZoneAt(d) == z && p.Altitude(d) > 1f && p.Aplomb(d) > 0.94f && p.Lieux.All(o => o.Dir.DistanceTo(d) * p.Rayon > o.Emprise + 12f)) return d; }
+        for (int i = 0; i < 400; i++) { var d = pl.De(new Vector2(Mathf.Cos(i * 2.4f), Mathf.Sin(i * 2.4f)) * 5f * Mathf.Sqrt(i)); if (p.ZoneAt(d) == z && p.Altitude(d) > 1f && p.Aplomb(d) > plat && p.Lieux.All(o => o.Dir.DistanceTo(d) * p.Rayon > o.Emprise + 12f)) return d; }
         return q.Dir;
     }
 

@@ -120,7 +120,7 @@ static class SecretsFormes
     /// <summary>Bloc ancien, à demi enfoncé, aux degrés usés ; le dessus est à « haut ».</summary>
     public static Facettes Socle(float rayon, float haut, int graine, bool traces)
     {
-        var f = new Facettes(); var r = Rng(graine); var pierre = new Color(0.27f, 0.265f, 0.26f); const int k = 7; float tour = R(r, 0, 1);
+        var f = new Facettes(); var r = Rng(graine); var pierre = new Color(0.40f, 0.39f, 0.375f); const int k = 7; float tour = R(r, 0, 1);
         Vector3[] Anneau(float ra, float y) => Enumerable.Range(0, k).Select(i => { float a = tour + i * Mathf.Tau / k; return new Vector3(Mathf.Cos(a) * ra * R(r, 0.96f, 1.04f), y + R(r, -0.03f, 0.03f), Mathf.Sin(a) * ra * R(r, 0.96f, 1.04f)); }).ToArray();
         var l = new[] { Anneau(rayon * 1.42f, -1.6f), Anneau(rayon * 1.38f, haut * 0.32f), Anneau(rayon * 1.17f, haut * 0.36f), Anneau(rayon * 1.10f, haut * 0.92f), Anneau(rayon * 1.0f, haut) };
         for (int j = 0; j + 1 < l.Length; j++) for (int i = 0; i < k; i++)
@@ -173,16 +173,34 @@ static class SecretsFormes
     /// Des points de fil posés sur la peau d'une bête, à même ses os : ils bougent avec elle sans rien coûter. « corps » : une seule balafre
     /// sur le flanc ; sinon toute la bête est recousue, du col à la croupe.
     /// </summary>
-    public static MeshInstance3D Couture(Creature c, Skeleton3D os, Skin skin, int graine, bool entiere)
+    /// La peau se relit sur le fil du jeu, le calcul se fait à côté ; « Pose » rend vrai quand elle est en place.
+    public class Couture
     {
-        var v = c.Living?.Mesh; if (v == null) return null; var r = Rng(graine); var pts = new List<Vector3>(); var ob = new List<int[]>(); var ow = new List<float[]>(); int nb = 0;
-        for (int s = 0; s < c.Living.Surfaces.Count; s++)
+        readonly System.Threading.Tasks.Task<(Facettes f, int[] os, float[] poids, int nb)?> _calcul; readonly Skeleton3D _os; readonly Skin _skin; readonly float _force; public MeshInstance3D N { get; private set; }
+        public Couture(Creature c, Skeleton3D os, Skin skin, int graine, bool entiere) { _os = os; _skin = skin; _force = entiere ? 0.45f : 0.22f; var l = Lit(c); var g = c.Living.Reperes; _calcul = System.Threading.Tasks.Task.Run(() => Coud(l, g, graine, entiere)); }
+        public bool Pose()
         {
-            if (c.Living.Surfaces[s].hard) continue; var a = v.Mesh.SurfaceGetArrays(s); var p = a[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var b = a[(int)Mesh.ArrayType.Bones].AsInt32Array(); var w = a[(int)Mesh.ArrayType.Weights].AsFloat32Array(); if (p.Length == 0) continue;
-            nb = b.Length / p.Length; for (int i = 0; i < p.Length; i++) { pts.Add(p[i]); ob.Add(b[(i * nb)..(i * nb + nb)]); ow.Add(w[(i * nb)..(i * nb + nb)]); }
+            if (N != null) return true; if (!_calcul.IsCompleted || !GodotObject.IsInstanceValid(_os)) return false; if (_calcul.IsFaulted || _calcul.Result is not { } q) return false;
+            var (f, ob, ow, nb) = q; var arr = new Godot.Collections.Array(); arr.Resize((int)Mesh.ArrayType.Max); arr[(int)Mesh.ArrayType.Vertex] = f.V.ToArray(); arr[(int)Mesh.ArrayType.Normal] = f.N.ToArray(); arr[(int)Mesh.ArrayType.Color] = f.C.ToArray(); arr[(int)Mesh.ArrayType.Bones] = ob; arr[(int)Mesh.ArrayType.Weights] = ow;
+            var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr, null, null, nb == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0); var mat = Mat("lueur"); mat.SetShaderParameter("force", _force);
+            N = new MeshInstance3D { Name = "Couture", Mesh = mesh, Skin = _skin, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 1.5f }; _os.AddChild(N); N.Skeleton = new NodePath(".."); return true;
+        }
+    }
+
+    static List<(Vector3[] p, int[] os, float[] poids)> Lit(Creature c)
+    {
+        var v = c.Living.Mesh; var l = new List<(Vector3[], int[], float[])>(); for (int s = 0; s < c.Living.Surfaces.Count; s++) if (!c.Living.Surfaces[s].hard) { var a = v.Mesh.SurfaceGetArrays(s); l.Add((a[(int)Mesh.ArrayType.Vertex].AsVector3Array(), a[(int)Mesh.ArrayType.Bones].AsInt32Array(), a[(int)Mesh.ArrayType.Weights].AsFloat32Array())); } return l;
+    }
+
+    static (Facettes f, int[] os, float[] poids, int nb)? Coud(List<(Vector3[] p, int[] os, float[] poids)> peau, Gabarit g, int graine, bool entiere)
+    {
+        var r = Rng(graine); var pts = new List<Vector3>(); var ob = new List<int[]>(); var ow = new List<float[]>(); int nb = 0;
+        foreach (var (p, b, w) in peau)
+        {
+            if (p.Length == 0) continue; nb = b.Length / p.Length; for (int i = 0; i < p.Length; i++) { pts.Add(p[i]); ob.Add(b[(i * nb)..(i * nb + nb)]); ow.Add(w[(i * nb)..(i * nb + nb)]); }
         }
         if (pts.Count < 9) return null;
-        var g = c.Living.Reperes; Vector3 Axe(float s) { int i = 0; while (i < g.S.Length - 2 && g.S[i + 1] < s) i++; float t = Mathf.Clamp((s - g.S[i]) / Mathf.Max(1e-4f, g.S[i + 1] - g.S[i]), 0, 1); return g.Axe[i].Lerp(g.Axe[i + 1], t); }
+        Vector3 Axe(float s) { int i = 0; while (i < g.S.Length - 2 && g.S[i + 1] < s) i++; float t = Mathf.Clamp((s - g.S[i]) / Mathf.Max(1e-4f, g.S[i + 1] - g.S[i]), 0, 1); return g.Axe[i].Lerp(g.Axe[i + 1], t); }
         float dos = g.Dos; var vs = pts; float debut = g.S[0], fin = g.S[^1];
         // Sort de la peau dans cette direction : le dernier triangle franchi, sans aller chercher une aile ou une corne.
         (Vector3 p, Vector3 n, int v)? Sort(Vector3 o, Vector3 d, float max)
@@ -214,9 +232,6 @@ static class SecretsFormes
         Balafre(-0.06f, 1.10f, cote * 0.62f, cote * 1.20f, 12);
         if (entiere) { Balafre(0.80f, 0.20f, -cote * 0.9f, -cote * 1.5f, 10); Collier(dos * 0.52f, 18); if (fin > dos * 1.15f) Collier(Mathf.Lerp(dos, fin, 0.45f), 14); if (debut < -dos * 0.2f) Collier(debut * 0.22f, 10); }
         if (f.V.Count == 0) return null;
-        var arr = new Godot.Collections.Array(); arr.Resize((int)Mesh.ArrayType.Max); arr[(int)Mesh.ArrayType.Vertex] = f.V.ToArray(); arr[(int)Mesh.ArrayType.Normal] = f.N.ToArray(); arr[(int)Mesh.ArrayType.Color] = f.C.ToArray(); arr[(int)Mesh.ArrayType.Bones] = pv.SelectMany(i => ob[i]).ToArray(); arr[(int)Mesh.ArrayType.Weights] = pv.SelectMany(i => ow[i]).ToArray();
-        var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr, null, null, nb == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0);
-        var mat = Mat("lueur"); mat.SetShaderParameter("force", entiere ? 0.45f : 0.22f);
-        var m2 = new MeshInstance3D { Name = "Couture", Mesh = mesh, Skin = skin, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 1.5f }; os.AddChild(m2); m2.Skeleton = new NodePath(".."); return m2;
+        return (f, pv.SelectMany(i => ob[i]).ToArray(), pv.SelectMany(i => ow[i]).ToArray(), nb);
     }
 }

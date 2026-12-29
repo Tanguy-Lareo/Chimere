@@ -24,6 +24,7 @@ public static class CapturesSecrets
         async Task Passe(int n, Func<bool> fin = null) { Muet(true); for (int i = 0; i < n && fin?.Invoke() != true; i++) { await Saute(1); m.Ambiance.Suit(g, Vector3.Zero, 1f / 20); } Muet(false); }
         async Task Prend(string nom) { m.Ambiance.Suit(g, j.GlobalPosition, 0, true); await images(4); enregistre(nom); }
 
+        if (voulue("sec-portrait") || voulue("sec-morte") || voulue("sec-morte-tete") || voulue("sec-morte-hisse")) { await Pose(EssaisSecrets.Zone_(p, Zone.Neige, 0, 0.99f), null, 0, 0.1f, 5f); await Passe(90); }
         if (voulue("sec-eclair") || voulue("sec-eclair-pres"))
         {
             m.Dangers.FoudreSurOrdre = true; await Pose(EssaisSecrets.Zone_(p, Zone.Foudre), null, 0f, 0.0f, 6f); int palier = 0;
@@ -47,16 +48,17 @@ public static class CapturesSecrets
         }
         if (voulue("sec-cortege") || voulue("sec-cortege-pres"))
         {
-            for (int e = 0; e < 12 && !x.Passent; e++) { await Pose(EssaisSecrets.Zone_(p, new[] { Zone.Neige, Zone.Desert, Zone.Prairie, Zone.Savane }[e % 4], e / 4), null, 0, 0.02f, 7f); x.Creuse = 0.01f; await images(4); }
+            for (int e = 0; e < 12 && !x.Passent; e++) { await Pose(EssaisSecrets.Zone_(p, new[] { Zone.Neige, Zone.Desert, Zone.Prairie, Zone.Savane }[e % 4], e / 4, 0.985f), null, 0, 0.02f, 7f); x.Creuse = 0.01f; await Saute(34); Muet(false); }
             await Passe(330); void Vise() { if (x.CentreFile is { } c) { var v = g.VersScene(c) - j.GlobalPosition; m.Cam.Lacet = Mathf.Atan2(v.X, v.Z) + Mathf.Pi; } } Vise(); GD.Print($"[capture] cortège à {x.Proche:0} m"); await images(8); if (voulue("sec-cortege")) await Prend("sec-cortege");
             if (voulue("sec-cortege-pres")) { Muet(true); for (int i = 0; i < 900 && x.Passent && x.Proche > 24f; i++) { var v = g.VersScene(x.CentreFile.Value) - j.GlobalPosition; v.Y = 0; j.Voulu = v.Normalized(); j.Sprint = true; await Saute(1); m.Ambiance.Suit(g, j.GlobalPosition, 1f / 20); } j.Voulu = Vector3.Zero; j.Sprint = false; Vise(); m.Cam.Lacet += 0.25f; m.Cam.Tangage = 0.05f; Muet(false); await images(6); GD.Print($"[capture] cortège à {x.Proche:0} m"); await Prend("sec-cortege-pres"); }
             x.Creuse = 9999;
         }
-        if (voulue("sec-morte") || voulue("sec-morte-tete") || voulue("sec-morte-hisse"))
+        if (voulue("sec-morte") || voulue("sec-morte-tete") || voulue("sec-morte-hisse") || voulue("sec-morte-face"))
         {
-            await Pose(EssaisSecrets.Zone_(p, Zone.Neige), null, 0, 0.1f, 6f); await Passe(40); m.Survie.Insensible = false; m.Survie.Blesse(99999f, ""); await images(4); m.Hud.Emet(); m.Hud.Visible = false; x.Delai = 0.2f; await images(4); var lieu = x.LieuMort ?? p.Depart; await Pose(l.Vers(lieu, 2.2f, 160f), null, 0, 0.1f, 6f); await Passe(20);
-            await Pose(l.Vers(lieu, 2.2f, 80f), lieu, 0, 0.1f, 6f); await Passe(12); if (voulue("sec-morte")) { await Pose(l.Vers(lieu, 2.2f, 29f), lieu, 0.16f, 0.02f, 4f); await Passe(4); GD.Print($"[capture] debout {x.Debout}"); await Prend("sec-morte"); }
-            await Pose(l.Vers(lieu, 2.2f, 11.5f), lieu, 0.36f, 0.04f, 3.4f); await Passe(90); if (voulue("sec-morte-tete")) await Prend("sec-morte-tete");
+            await Pose(EssaisSecrets.Zone_(p, Zone.Desert, 0, 0.985f), null, 0, 0.1f, 6f); await Passe(40); m.Survie.Insensible = false; m.Survie.Blesse(99999f, ""); await images(4); m.Hud.Emet(); m.Hud.Visible = false; x.Delai = 0.2f; await images(4); var lieu = x.LieuMort ?? p.Depart; await Pose(l.Vers(lieu, 2.2f, 160f), null, 0, 0.1f, 6f); await Passe(20);
+            await Pose(l.Vers(lieu, 2.2f, 80f), lieu, 0, 0.1f, 6f); await Passe(12); if (voulue("sec-morte")) { await Pose(l.Vers(lieu, 2.2f, 27.5f), lieu, 0.14f, 0.02f, 4f); await Passe(4); GD.Print($"[capture] debout {x.Debout}"); await Prend("sec-morte"); }
+            await Pose(l.Vers(lieu, 2.2f, 11.2f), lieu, 0.40f, 0.04f, 3.0f); await Passe(90); if (voulue("sec-morte-tete")) await Prend("sec-morte-tete");
+            if (voulue("sec-morte-face") && x.Corps is { } mo) { var v = j.GlobalPosition - mo.GlobalPosition; v.Y = 0; v = v.Normalized(); m.Cam.Suit = false; j.Visible = false; m.Cam.GlobalPosition = mo.GlobalPosition + v.Rotated(Vector3.Up, 0.75f) * (j.Longueur * 0.9f + 1.9f) + Vector3.Up * j.Sommet * 0.95f; m.Cam.LookAt(mo.GlobalPosition + Vector3.Up * j.Sommet * 0.62f); await Prend("sec-morte-face"); j.Visible = true; m.Cam.Suit = true; }
             Muet(true); j.Voulu = Vector3.Forward; for (int i = 0; i < 200 && x.Hisse < 0; i++) await Saute(1); j.Voulu = Vector3.Zero; for (int i = 0; i < 200 && x.Hisse < 1.75f && x.Hisse >= 0; i++) { await Saute(1); m.Ambiance.Suit(g, Vector3.Zero, 1f / 20); } m.Cam.Tangage = -0.12f; Muet(false); if (voulue("sec-morte-hisse")) await Prend("sec-morte-hisse");
         }
         if (voulue("sec-portrait") && l.Portrait is { } q) { await Passe(200, () => m.Ambiance.Ombre < 0.02f); await Pose(l.Vers(q, l.CapPortrait + 0.65f, 7.5f), q, 0.55f, -0.04f, 5f); await Passe(10); GD.Print($"[capture] statue {x.Statue}"); await Prend("sec-portrait"); }

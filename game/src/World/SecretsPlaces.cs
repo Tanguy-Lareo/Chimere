@@ -31,13 +31,13 @@ public class PlacesSecrets
     /// <summary>Ce que le semis laisse libre : point et rayon.</summary>
     public readonly List<(Vector3 dir, float r)> Vides = new();
 
-    readonly Planete _p;
+    readonly Planete _p; public double T1, T2, T3;
 
     public PlacesSecrets(Planete p)
     {
         _p = p; var r = new Random(unchecked(p.Param.Graine * 7919 + 4177));
         var ordre = Enum.GetValues<Secret>().OrderBy(_ => r.Next()).ToArray(); for (int i = 0; i < ordre.Length; i++) if (Tous || i < ParMonde) Portes.Add(ordre[i]);
-        (Dormeur, CapDormeur) = Plaine(r.Next(1 << 20)); Fil = Sommet(); Portrait = Loin(r.Next(1 << 20)); CapPortrait = (float)r.NextDouble() * Mathf.Tau;
+        var t = System.Diagnostics.Stopwatch.StartNew(); (Dormeur, CapDormeur) = Plaine(r.Next(1 << 20)); T1 = t.Elapsed.TotalMilliseconds; Fil = Sommet(); T2 = t.Elapsed.TotalMilliseconds; Portrait = Loin(r.Next(1 << 20)); T3 = t.Elapsed.TotalMilliseconds; CapPortrait = (float)r.NextDouble() * Mathf.Tau;
         if (Dormeur is { } d) { if (Portes.Contains(Secret.Dormeur)) foreach (float s in new[] { -10f, -5f, 0f, 5f, 10f }) Vides.Add((Vers(d, CapDormeur, s), 6.5f)); } else Portes.Remove(Secret.Dormeur);
         if (Fil is { } f) { if (Portes.Contains(Secret.Fil)) Vides.Add((f, EmpriseFil)); } else Portes.Remove(Secret.Fil);
         if (Portrait is { } q) { if (Portes.Contains(Secret.Portrait)) Vides.Add((q, EmprisePortrait)); } else Portes.Remove(Secret.Portrait);
