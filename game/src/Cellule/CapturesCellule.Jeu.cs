@@ -27,6 +27,7 @@ public partial class CapturesCellule
         if (Voulue("organites")) { await Joue("organites", Regime.Deux, 2, 6, null); _m.Bascule(); for (int i = 0; i < 40; i++) { _m.Tic(1 / 30f); _m.Cadre(1 / 30f); } await Rend("organites"); _m.Bascule(); }
         if (Voulue("mort")) { await Joue("mort", Regime.Algues, 1, 5, null); _m.Ui.Mort("Avalée par une chasseresse.", 7, true, () => { }, () => { }); await Rend("mort"); }
         if (Voulue("fin")) { await Joue("fin", Regime.Deux, 4, 5, null); _m.Ui.Fin(Heritage.De(_m.Eco), _ => { }); await Rend("fin"); }
+        if (Voulue("lambeaux")) await Joue("lambeaux", Regime.Chair, 0, 5, null);
         if (Voulue("mouvement")) await Mouvement();
         if (Voulue("bestiaire")) await Galerie();
     }

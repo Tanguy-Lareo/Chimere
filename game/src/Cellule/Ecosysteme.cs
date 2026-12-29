@@ -95,6 +95,7 @@ public class Ecosysteme
         return new Vector2(c.X + (Rng.Next(2) == 0 ? -x : x), Mathf.Clamp(c.Y + R(-24, 24), Eau.Sol + 2.5f, Eau.Surface - 2.5f));
     }
 
+    static readonly int[] Lambeaux = { 12, 8, 6, 5, 4 };
     static bool Menace(Espece e) => e.Conduite is Conduite.Chasse or Conduite.Guette;
 
     void Peuple(bool debut)
@@ -108,6 +109,11 @@ public class Ecosysteme
                 float u = R(0, 1); bool doree = R(0, 1) < 0.045f; int n = u < 0.35f ? 4 : 1;
                 for (int i = 0; i < n; i++) Ajoute(doree ? GenreVivre.Doree : GenreVivre.Algue, n > 1 ? R(0.18f, 0.34f) : Mathf.Lerp(0.30f, 1.15f, u * u), p + new Vector2(R(-1, 1), R(-1, 1)) * (n > 1 ? 1.4f : 0));
             }
+        }
+        // Une chasseresse n'a pas d'algues pour patienter entre deux prises : des lambeaux dérivent, restes d'autres repas. Beaucoup au début, puis elle se débrouille.
+        if (Plan.Regime == Regime.Chair && Vivres.Count(v => v.Genre == GenreVivre.Chair) < Lambeaux[Palier])
+        {
+            var p = Bord(debut); int n = R(0, 1) < 0.4f ? 3 : 1; for (int i = 0; i < n; i++) Ajoute(GenreVivre.Chair, n > 1 ? R(0.20f, 0.34f) : R(0.32f, 0.62f), p + new Vector2(R(-1, 1), R(-1, 1)) * (n > 1 ? 1.3f : 0));
         }
         if (Vivres.Count(v => v.Genre == GenreVivre.Perle) < 5) Ajoute(GenreVivre.Perle, 0.16f, Bord(debut), 1);
         if (!debut && Vivres.All(v => v.Genre != GenreVivre.Capsule) && R(0, 1) < 0.012f)
