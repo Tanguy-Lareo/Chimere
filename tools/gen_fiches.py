@@ -385,15 +385,15 @@ P["serpentaire"] = {
 
 # Flamant : haut perché, frugal, infatigable. Il marche dans l'eau et tamise la vase ; il vole tendu, cou et pattes à l'horizontale.
 P["flamant"] = {
-    "corps": (2.2, {"endurance": 3}, ["flotte"], {}),
+    "corps": (2.2, {"endurance": 4}, ["flotte"], {}),
     "cou": (0.5, {"portee": 3}, [], {}),
     "tete": (0.25, {"portee": 0.5}, [], {}),
     "bouche": (0.1, {"endurance": 1}, [], {"diet": ["vase"]}),
     "yeux": (0.05, {}, ["vision_large"], {}),
     "arriere": (0.5, {"vitesse": 2, "saut": 3, "endurance": 1, "portance": 10}, [], {}),
-    "pied_arriere": (0.15, {"nage": 1.5}, [], {}),
+    "pied_arriere": (0.15, {"nage": 2}, [], {}),
     "queue": (0.1, {"endurance": 0.5}, [], {}),
-    "dos": (1.1, {"saut": 2.5, "endurance": 2, "vitesse": 0.5}, ["vole"], {"voilure": 62}),
+    "dos": (1.1, {"saut": 2.5, "endurance": 3.5, "vitesse": 1}, ["vole"], {"voilure": 62}),
 }
 
 # Pélican : lourd et creux. Il plane longtemps, lentement, se pose sur l'eau, y flotte et pêche ; à terre, il se dandine.
