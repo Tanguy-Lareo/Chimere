@@ -573,3 +573,14 @@ tirées au hasard, pièces de 40 à 250 % et parfois mélangées, avaient une d�
 - Les oiseaux à pattes agrandies, défectueux avant les règles du §38, marchent tous correctement : onze cas sur onze au banc.
 
 ![](captures/85-flamant-ara-albatros.jpg)
+
+## 40. Corolle et souffleur
+
+Deux bêtes de la planche d'aliens, apportées par le Moissonneur comme les précédentes.
+
+- **Corolle** : larve cuirassée à six pattes. Au repos, un bourgeon fermé ; en menace ou à l'attaque, il éclôt sur deux couronnes de crocs.
+  Sa gueule enferme le museau de toute autre bête, et certains grands prédateurs la portent.
+- **Souffleur** : une vessie translucide sur le dos, où l'on devine une ponte noire. Elle respire, enfle à la menace et se vide au coup.
+- **Reste** : robe du souffleur plus tachetée que sur l'artwork, quelques mèches de l'ours à travers le premier anneau.
+
+![](captures/86-corolle-souffleur.jpg)

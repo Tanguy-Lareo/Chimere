@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/corolle/corolle_bouche.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "corolle_bouche"
+DisplayName = "Gueule en pétales"
+Animal = "corolle"
+Type = 3
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("bouche")
+MinScale = 0.5
+MaxScale = 2.0
+Weight = 6.0
+Stats = {"resistance": 1.0}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray("proie", "charogne")
+Posture = 0
