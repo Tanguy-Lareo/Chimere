@@ -15,7 +15,7 @@ public static class Exemples
         "roussette", "toucan", "requin", "raie", "hippocampe", "orque", "tortue",
         "coureur", "poulpe",
         "loup+milieu:loup", "crocodile+milieu:crocodile", "centaure",   // six pattes, puis quatre et deux bras
-        "murene", "homard", "requin_marteau", "phoque", "rascasse", "blinde", "veilleur", "corolle", "souffleur", "enlaceur", "linceul",
+        "murene", "homard", "requin_marteau", "phoque", "rascasse", "narval", "blinde", "veilleur", "corolle", "souffleur", "enlaceur", "linceul",
     };
 
     /// <summary>Un mélange dit en une ligne : « cerf+tete:bison+pattes:lion ». « tete » emmène gueule, yeux, oreilles et cornes ;
@@ -41,6 +41,16 @@ public static class Exemples
             if (quoi == Slots.Milieu)   // « loup+milieu:ours » : ses pattes arrière, et leurs pieds, en plus au milieu
             {
                 foreach (var (k, s) in new[] { (Slots.Milieu, Slots.Arriere), (Slots.PiedMilieu, Slots.PiedArriere) }) if (q.Parts.TryGetValue(s, out var p)) b.Parts[k] = p.Clone();
+                continue;
+            }
+            if (quoi == "cornes")   // « loup+cornes@2:narval » : ses cornes en plus, plantées sur le front ; une corne unique reste au milieu
+            {
+                foreach (var e in q.Parts.Values.Where(e => PartRegistry.Get(e.Id)?.Category == "corne").Select(e => e.Clone()))
+                {
+                    int n = 2; while (b.Parts.ContainsKey($"{Slots.Oreilles}#{n}")) n++;
+                    var front = Chimere.Creatures.CreatureAssembler.SiegeCorne(b.Def(Slots.Tete)); if (Mathf.Abs(PartRegistry.Get(e.Id).Siege.X) < 0.01f) front.X = 0;
+                    e.Host = Slots.Tete; e.Pos = front; b.Parts[$"{Slots.Oreilles}#{n}"] = e; Gonfle($"{Slots.Oreilles}#{n}");
+                }
                 continue;
             }
             bool Vise(string k) => slots.Contains(Slots.Base(k));   // cornes et yeux de plus suivent la tête

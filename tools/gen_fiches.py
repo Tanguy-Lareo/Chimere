@@ -86,6 +86,7 @@ NAMES = {
     ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
     ("requin_marteau", "avant"): ("nageoire", "Nageoire pectorale de requin-marteau"), ("requin_marteau", "arriere"): ("nageoire", "Nageoire pelvienne de requin-marteau"),
     ("requin_marteau", "tete"): ("", "Marteau de requin"), ("requin_marteau", "dos"): ("", "Faux dorsale de requin-marteau"),
+    ("narval", "avant"): ("nageoire", "Rame de narval"), ("narval", "cornes"): ("corne", "Dent torsadée de narval"),
     ("rascasse", "avant"): ("nageoire", "Éventail à rayons de rascasse"), ("rascasse", "arriere"): ("nageoire", "Petit éventail de rascasse"), ("rascasse", "dos"): ("", "Épines venimeuses de rascasse"), ("rascasse", "oreilles"): ("", "Tentacules de rascasse"),
     ("phoque", "avant"): ("nageoire", "Palme griffue de phoque"), ("phoque", "queue"): ("", "Croupe palmée de phoque"),
     ("orque", "avant"): ("nageoire", "Nageoire pectorale d’orque"),
@@ -734,6 +735,18 @@ P["rascasse"] = {
     "arriere": (0.5, {"nage": 0.5, "portance": 0}, [], {}),
     "queue": (3, {"nage": 1.5, "resistance": 0.5}, ["nage"], {}),
     "dos": (1.5, {"resistance": 2.5}, ["venin"], {}),
+}
+
+# Narval : gros souffleur des eaux froides, sans dorsale. Sa dent est une lance : elle allonge le coup.
+P["narval"] = {
+    "corps": (120, {"nage": 1, "resistance": 4, "endurance": 3.5}, [], {}),
+    "cou": (28, {"nage": 0.5, "resistance": 1}, [], {}),
+    "tete": (24, {"nage": 0.5, "resistance": 1.5}, ["alerte"], {}),
+    "bouche": (4, {"resistance": 0.5}, [], {"diet": ["poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble"], {}),
+    "avant": (6, {"nage": 0.5, "resistance": 0.5, "portance": 0}, [], {}),
+    "queue": (26, {"nage": 3, "vitesse": 0.5, "resistance": 0.5}, ["nage"], {}),
+    "cornes": (4, {"portee": 1.5, "resistance": 1}, [], {"siege": (0.0, 0.0429, 0.4016)}),
 }
 
 # Tortue marine : lente, cuirassée, endurante ; elle broute, happe un poisson, et remonte respirer.

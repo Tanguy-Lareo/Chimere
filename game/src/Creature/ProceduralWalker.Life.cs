@@ -129,12 +129,12 @@ public partial class ProceduralWalker
             _mouthBind = head * _mouthLocal;
         }
         _ears.Clear();
-        bool horns = false; var cornes = new HashSet<string>();
+        bool horns = false; var cornes = new HashSet<string>(); _estoc = 0f;
         foreach (var (key, node) in c.Parts)
         {
             string slot = key.EndsWith("_R") ? key[..^2] : key;
             if (Slots.Base(slot) != Slots.Oreilles || c.Blueprint.Def(slot) is not { } def) continue;
-            if (def.Category == "corne") { if (Inerte(node)) continue; if (c.Blueprint.HostOf(slot) is null or Slots.Tete or Slots.Bouche) { horns = true; cornes.Add(def.Animal); } }
+            if (def.Category == "corne") { if (Inerte(node)) continue; if (c.Blueprint.HostOf(slot) is null or Slots.Tete or Slots.Bouche) { horns = true; cornes.Add(def.Animal); _estoc = Mathf.Max(_estoc, Lance(node)); } }
             else _ears.Add((node, node.Basis, !key.EndsWith("_R")));
         }
         // Une bête de proie cornue (dragon) mord d'abord ; ses cornes ne servent d'arme que sur une autre gueule.
@@ -143,6 +143,15 @@ public partial class ProceduralWalker
         foreach (var f in _feet) f.Toe = ToeLength(f.Leg);
         PreparePinces();
         MesureDessous();
+    }
+
+    float _estoc;   // 1 : ses cornes sont des lances couchées vers l'avant, comme la dent du narval
+
+    /// <summary>De 0 à 1 : combien une corne, telle qu'elle est plantée, pointe déjà droit devant.</summary>
+    float Lance(Node3D corne)
+    {
+        var bout = SeamFuser.OwnMeshes(corne).SelectMany(m => { var xf = PartValidator.RelativeTransform(m, corne); return m.Mesh.GetFaces().Select(v => xf * v); }).DefaultIfEmpty().MaxBy(v => v.LengthSquared());
+        var d = PartValidator.RelativeTransform(corne, _c).Basis * bout; return d.LengthSquared() < 1e-6f ? 0f : Mathf.SmoothStep(0.80f, 0.96f, d.Normalized().Z);
     }
 
     /// <summary>Du point d'appui au bout de l'orteil ou de la pince (unités du modèle).</summary>
@@ -426,6 +435,8 @@ public partial class ProceduralWalker
                     // Menton rentré, puis coup de bas en haut.
                     neck = wind ? 0.55f : hit ? -0.30f : 0; head = wind ? 0.62f : hit ? 0.10f : 0;
                     bow = wind ? 0.5f : 0f;
+                    // Une lance déjà pointée frappe d'estoc : la tête reste droite, c'est la fente qui porte le coup.
+                    neck = Mathf.Lerp(neck, wind ? -0.12f : hit ? 0.05f : 0, _estoc); head = Mathf.Lerp(head, wind ? 0.10f : hit ? -0.03f : 0, _estoc); bow *= 1f - 0.8f * _estoc; if (hit) lunge += 0.22f * _estoc;
                     break;
                 default:
                     neck = wind ? -0.15f : hit ? 0.2f : 0; jaw = wind || hit ? 0.6f : 0;
