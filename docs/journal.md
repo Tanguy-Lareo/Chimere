@@ -793,6 +793,15 @@ Attention : cette section et sa planche dévoilent les secrets.
   environ 0,7 mort par nuit entière passée là. Peu de morts en tout : chiffre approximatif.
 - **Outils** : `--heure=aube|midi|crepuscule|nuit|0 à 24`, `--meteo=…`, `--cycle` ; `--cycle --volet=heures`, `--volet=predation`.
 - **Reste** : le grand prédateur affamé de la planète 7 ne tue souvent rien en 120 s ; aucune chasse entre bêtes n'a abouti d'elle-même pendant ces
-  mesures ; une chimère garde les pattes avant en l'air au marais (visible sur la planche). Fluidité sur une vraie carte graphique non mesurée.
+  mesures ; la chimère cabrée au marais sur la planche est corrigée depuis (§58). Fluidité sur une vraie carte graphique non mesurée.
 
 ![](captures/97-jour-nuit-meteo.jpg)
+
+## 58. Des pieds qui retrouvent le sol
+
+- **Défaut** : une bête déplacée d'un coup (retour au point de départ, captures) gardait ses pieds à la hauteur de l'ancien sol, à près d'un
+  mètre parfois. À l'arrêt, seul l'écart à plat était surveillé : elle restait cabrée pour toujours. Présent avant les raccords du §53.
+- **Correction** : `Walker.Arrive()` remet pieds et tronc sur le nouveau sol ; au repos, chaque pied relit le sol à tour de rôle et refait un
+  pas s'il le faut (`ProceduralWalker.Appuis.cs`). Des bêtes restées un pied en l'air sur une souche en profitent.
+- **Essai** : `--essai --volet=aplomb`, 14 lieux et 47 corps dont 12 chimères, tolérance de 6 cm.
+- **Reste** : 3 à 5 cm d'écart sur une pente de 28°.
