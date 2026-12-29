@@ -386,7 +386,7 @@ public partial class ProceduralWalker : Node
                 float e = t * t * (3 - 2 * t);
                 var p = f.From.Lerp(f.To, e);
                 // Le pied monte vite puis redescend en s'allongeant ; plus haut quand l'allure s'anime.
-                p.Y += Mathf.Pow(Mathf.Sin(Mathf.Pow(t, 0.85f) * Mathf.Pi), 1.4f) * Mathf.Clamp((0.09f + 0.08f * trot + 0.04f * run + LeverHaut(run)) * leg * (_elong > 1.6f ? 0.8f : 1f), 0.03f, 0.3f);
+                p.Y += Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.Pow(t, 0.85f) * Mathf.Pi)), 1.4f) * Mathf.Clamp((0.09f + 0.08f * trot + 0.04f * run + LeverHaut(run)) * leg * (_elong > 1.6f ? 0.8f : 1f), 0.03f, 0.3f);
                 f.Under = Ground(p, xf.Origin.Y).Y;
                 if (_six) f.Under = Mathf.Max(f.Under, Ground(p + f.HomeVel * 0.03f, xf.Origin.Y).Y);   // levers plus brefs : le pied voit venir la marche
                 p.Y = Mathf.Max(p.Y, f.Under);   // passe par-dessus une marche ou une bosse
@@ -730,6 +730,7 @@ public partial class ProceduralWalker : Node
             dist = Mathf.Sqrt(Mathf.Max(1e-6f, l1 * l1 + l2 * l2 - 2f * l1 * l2 * Mathf.Cos(open)));
         }
         leg.Opening = _dt > 0 ? open : 0f;
+        if (_libre || _greffe) Tasse(leg, d.Length(), ref dist, ref l1, ref l2);
         var dhat = d.LengthSquared() > 1e-8f ? d.Normalized() : Vector3.Down;
         // Le genou plie dans le plan de la patte, toujours du même côté, même quand le pied remonte sous le ventre.
         var perp = leg.Pole != Vector3.Zero ? leg.Pole - dhat * dhat.Dot(leg.Pole) : -leg.BendSign * Vector3.Right.Cross(dhat);   // coudes de gecko : dans leur plan

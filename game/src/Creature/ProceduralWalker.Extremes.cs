@@ -208,7 +208,7 @@ public partial class ProceduralWalker
     /// </summary>
     static Vector3 Replie(LegRig leg, Vector3 d)
     {
-        float min = Folded(leg) * leg.Etire, plat = new Vector2(d.X, d.Z).Length();
+        float min = 0.77f * Folded(leg) * leg.Etire, plat = new Vector2(d.X, d.Z).Length();
         if (d.Length() >= min || Mathf.Abs(d.Y) >= min || plat < 0.12f * min) return d;
         float k = Mathf.Sqrt(min * min - d.Y * d.Y) / plat;
         return new Vector3(d.X * k, d.Y, d.Z * k);
@@ -234,6 +234,14 @@ public partial class ProceduralWalker
     float Elan() => !_libre || _feet.Count == 0 ? Mathf.Max(_serpent ? 0.45f * _fileL : _legLen, 0.32f * _c.Living.BackLength)
         : Mathf.Max(0.28f, Mathf.Min(Mathf.Max(_legLen, 0.32f * _c.Living.BackLength), 0.95f * _feet.Average(f => RestHip(f.Leg))));
 
+    /// <summary>Patte trop longue pour la place qui reste, pliée à fond ou pas assez vite : elle se tasse d'un quart au plus, plutôt que d'enfoncer le pied.</summary>
+    static void Tasse(LegRig leg, float veut, ref float dist, ref float l1, ref float l2)
+    {
+        if (dist <= veut + 0.002f) return;
+        float k = Mathf.Max(0.75f, veut / dist); leg.Etire *= k; l1 *= k; l2 *= k; dist *= k;
+        leg.Lower.Position = leg.Knee * leg.Etire; leg.Foot.Position = leg.Ankle * leg.Etire;
+    }
+
     bool _greffe;   // un pied d'un autre animal au bout d'une patte : elle n'a plus tout à fait la longueur qu'il faut, elle s'étire un peu
     void PrepareGreffe()
     {
@@ -243,7 +251,8 @@ public partial class ProceduralWalker
     /// <summary>Le nez d'une marche se franchit en montant d'abord : le pied grimpe contre elle, sans sauter plus haut que la patte ne sait se plier.</summary>
     static Vector3 Contremarche(FootState f, Vector3 p, float dt)
     {
-        float max = 15f * dt * f.Leg.Length; if (f.T >= 1f || p.Y - f.Pos.Y <= max || f.Under - f.Pos.Y <= max) return p;
+        float max = 15f * dt * f.Leg.Length; if (p.Y - f.Pos.Y <= max || f.Under - f.Pos.Y <= max) return p;
+        f.T = Mathf.Min(f.T, 0.98f);   // il finit de monter avant de se poser
         return new Vector3(f.Pos.X, f.Pos.Y + max, f.Pos.Z);
     }
 
