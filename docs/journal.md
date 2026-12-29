@@ -705,3 +705,15 @@ Mesuré sans affichage, sur une machine très chargée ; rien n'est encore mesur
 - **Mycélium jaune** : filaments noirs au lieu de paille.
 - **Contrôles** : `--recette --cuvettes`, `--parts`, `--empreinte` ; capture `eboulis`.
 - **Reste** : l'éboulis n'est pas dessiné sur le sol lointain, il apparaît en approchant. Le jugement du seigneur coûte encore 1,1 à 1,5 s.
+
+## 51. Lieux noyés, cellule gardée, élans qui choisissaient à la place du joueur
+
+- **Quatre lieux marins** : la Carcasse, le Gouffre, les Enlisés, le Champ d'œufs. La planète d'essai passe de 13 à 39 lieux en mer.
+- **Cellule gardée** à chaque changement d'échelle, à la pause et en partant ; reprise depuis le titre.
+- **Bassins** : une bête de terre se hisse sur les berges raides (16 sorties sur 17, contre 2 sur 16).
+- **Combat aérien** : 77 à 121 s au lieu de 458.
+- **Écrans sourds un instant** : on s'élance d'un clic, on saute d'un coup d'espace ; lancé à l'instant où l'écran de fin de la cellule
+  paraissait, l'élan choisissait le milieu, sans retour. Même chose pour l'écran de mort. Leurs boutons attendent désormais 0,4 à 0,9 s.
+- **Reste** : l'âge III est trop long, les âges suivants ne sont pas mesurés.
+
+![](captures/90-lieux-noyes.jpg)
