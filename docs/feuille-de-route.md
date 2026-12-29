@@ -10,6 +10,24 @@ qui dévore tout le monde est une créature légitime.
 
 Le jeu s'inspire d'un genre. Nom, univers, modèles, interface et textes restent originaux.
 
+## Où en est-on (29 décembre 2026)
+
+| Chantier | État |
+| --- | --- |
+| Bestiaire des planches 09 à 16 et 18 | Fait : 50 animaux et aliens, toutes leurs pièces détachables et mélangeables |
+| Mélanges et tailles délirantes | Fait pour l'essentiel : la plupart des bêtes tirées au hasard marchent ; petits défauts connus au journal, §53 |
+| Atelier de création et de peinture | Prototype avancé |
+| Générateur de planètes | Fait ; contrôlé sans défaut sur 20 planètes, élargi en cours à 200 |
+| Vie sauvage, chasse, alliances, seigneurs | Jouable |
+| Vol, nage, fonds marins | Jouables |
+| Cellule | Jouable de bout en bout, sauvegardée |
+| Biomes spéciaux, montagnes creuses, merveilles, secrets rares | Faits |
+| Sons | En place, jamais écoutés par quelqu'un |
+| Jour, nuit, météo | En cours |
+| Rythme de la partie | À régler : l'âge III est trop long, les suivants sont en cours de mesure |
+| Essai sur un vrai ordinateur | **À faire** : tout a été contrôlé par des automates, sur Linux, sans carte graphique |
+| Civilisation, packs dinosaures et science-fiction | Plus tard |
+
 ## Merveilles naturelles
 
 Demande du 28 décembre 2026 : parmi les lieux à découvrir, inventer aussi des formations naturelles, « comme le grand canyon, des cascades ou autre ». Elles sont sculptées dans la planète elle-même (on y descend, on passe derrière), et comptent comme des lieux : nom, récit, découverte, repère sur la carte.
@@ -64,8 +82,8 @@ Demande du 28 décembre 2026 : « un biome de montagne avec des cavernes et gale
 
 | Phase | Contenu | État |
 | --- | --- | --- |
-| 1. Cellule | Petits organismes mous dans l'eau, commandes très simples : manger, fuir, grossir. Artwork : `concept-art/17`. Conception : `mode-cellule.md`. | Prototype jouable, relié à la phase créature |
-| 2. Créature | Choix du milieu (eau, air, terre), création de la bête, repas, points d'ADN, achat de pièces. | Jouable sur terre : lignée, ADN, nid, vie sauvage. Vol et nage jouables ; faune et décor marins à faire |
+| 1. Cellule | Petits organismes mous dans l'eau, commandes très simples : manger, fuir, grossir. Artwork : `concept-art/17`. Conception : `mode-cellule.md`. | Jouable de bout en bout, sauvegardée, reliée à la phase créature |
+| 2. Créature | Choix du milieu (eau, air, terre), création de la bête, repas, points d'ADN, achat de pièces. | Jouable sur terre, dans l'eau et dans l'air : lignée, ADN, nid, vie sauvage, faune et lieux marins. Rythme des âges à régler |
 | 3. Civilisation | Seulement quand la phase créature est entièrement jouable et sans bogue. | Plus tard |
 
 ### Passage de l'eau à la créature
@@ -87,12 +105,13 @@ gêne : une patte de cheval ne propulse pas sous l'eau.
 ### Points d'ADN
 
 Se nourrir rapporte des points d'ADN, qui achètent des pièces. À trancher : le barème par aliment, le prix des pièces,
-et ce que l'on perd en mourant.
+et ce que l'on perd en mourant. Un premier réglage est en jeu (cellule : la mort coûte un quart de l'ADN) ; il reste à valider
+en jouant.
 
 ## Exploration
 
 Au centre du jeu. Une planète ronde générée par le jeu, neuf biomes, des lieux mystérieux à découvrir, et des secrets
-rares : un vaisseau inconnu qui passe et enlève une bête (fait : le Moissonneur), des apparitions, des clins d’œil cachés.
+rares : un vaisseau inconnu qui passe et enlève une bête (le Moissonneur), et six secrets, quatre par monde (journal, §52).
 
 ## Bestiaire
 
@@ -110,7 +129,7 @@ rares : un vaisseau inconnu qui passe et enlève une bête (fait : le Moissonneu
 **Pack science-fiction.** Prédateurs et aliens : carapaces, mâchoires multiples, griffes, dards, silhouettes
 inquiétantes. Designs originaux, dans l'esprit du genre ; aucun personnage ni créature sous licence.
 
-**Fait :** le coureur bipède à plusieurs yeux. Ses pièces se gagnent au contact du Moissonneur.
+**Fait :** les dix aliens de la planche 15. Les pièces du coureur à plusieurs yeux se gagnent au contact du Moissonneur.
 
 **Aliens de la planche 15.** De gauche à droite, en haut : échassier à long bec et bois plats ; blindé à écailles
 et six pattes ; planeur à ailes de peau et double queue ; coureur bipède à plusieurs yeux ; poisson à fanons et
@@ -119,7 +138,9 @@ sur le dos ; grimpeur à ventouses et queue enroulée ; ver annelé à gueule en
 volante à voile et longs filaments. Ils appellent des corps à **six pattes ou plus**, des yeux multiples, des
 matières **translucides** et une créature **sans pattes ni tête distincte**.
 
-### Ce que les nouveaux lots demandent
+### Ce que les nouveaux lots demandaient
+
+Section de conception, gardée pour mémoire : ces lots sont faits.
 
 **Aviaire.** Ailes articulées (bras, avant-bras, main) qui se plient au repos et battent en vol ; rémiges et couvertures
 en couches ; ailes de peau tendues entre les doigts (roussette, dragon). Pattes fines à serres, queue en éventail.

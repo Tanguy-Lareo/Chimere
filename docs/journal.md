@@ -704,7 +704,7 @@ Mesuré sans affichage, sur une machine très chargée ; rien n'est encore mesur
   Environ un tiers de calcul en moins sur le fil du jeu.
 - **Mycélium jaune** : filaments noirs au lieu de paille.
 - **Contrôles** : `--recette --cuvettes`, `--parts`, `--empreinte` ; capture `eboulis`.
-- **Reste** : le jugement du seigneur coûte encore 1,1 à 1,5 s, une fois par planète. L'éboulis lointain est réglé (53).
+- **Reste** : le jugement du seigneur coûte encore 1,1 à 1,5 s, une fois par planète. L'éboulis lointain est réglé (54).
 
 ## 51. Lieux noyés, cellule gardée, élans qui choisissaient à la place du joueur
 
@@ -733,7 +733,19 @@ Attention : cette section et sa planche dévoilent les secrets.
 
 ![](captures/95-secrets-foret-de-cristal.jpg)
 
-## 53. Marche sans à-coups, recette juste sur toute graine
+## 53. Raccords entre pièces d'animaux différents, marche des bêtes délirantes
+
+- **Raccords** (`CreatureAssembler.Raccords.cs`) : une queue épaisse s'affine jusqu'à la croupe, un crâne garde sa robe, une tête et un cou
+  de gabarits éloignés se rejoignent, les capuchons n'avalent plus la tête, les plaques épousent le dos.
+- **Marche** : un pied finit de monter la marche avant de se poser ; une patte sans place pour se plier se tasse d'un quart au plus,
+  au lieu d'enfoncer le pied. Tirage 2301-2320 : 20 bonnes sur 20, contre 15.
+- **Découverte** : l'inclinaison du pied sur les pentes n'a jamais fonctionné. Laissée à zéro ; à reprendre avec l'inclinaison du tronc.
+- **Reste** : petites nageoires chétives sur un gros corps ; têtes d'orque, de requin et de crocodile qui surplombent un cou fin ;
+  ventre dans les marches pour un gros corps sur pattes de corbeau.
+
+![](captures/96-raccords-avant-apres.jpg)
+
+## 54. Marche sans à-coups, recette juste sur toute graine
 
 - **Naissances** : l'union des peaux se fait sur les autres fils, la bête se monte par morceaux. 9 à 13 ms au pire sur le fil du jeu, contre
   23 à 30. Peaux identiques au bit près. Attendre une peau depuis le fil du jeu passe toujours par `Sauvages.Moteur()`, sinon tout se bloque.

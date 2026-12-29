@@ -133,7 +133,7 @@ public partial class ProceduralWalker : Node
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
         SetupLife(); BorneFlexion(); BorneCou();
-        PrepareTentacules(); PrepareAntennes(); PreparePetales(); PreparePatins(); PrepareFile(); PrepareVoile(); PrepareRive(); PrepareMuseau();
+        PrepareTentacules(); PrepareAntennes(); PreparePetales(); PreparePatins(); PrepareFile(); PrepareVoile(); PrepareRive(); PrepareMuseau(); PrepareGreffe();
         if (_soudee) _flexionMax = Mathf.Min(_flexionMax, 0.32f);   // ses pinces portent la nourriture à la bouche : elle ne bascule pas dessus
     }
 
@@ -386,17 +386,18 @@ public partial class ProceduralWalker : Node
                 float e = t * t * (3 - 2 * t);
                 var p = f.From.Lerp(f.To, e);
                 // Le pied monte vite puis redescend en s'allongeant ; plus haut quand l'allure s'anime.
-                p.Y += Mathf.Pow(Mathf.Sin(Mathf.Pow(t, 0.85f) * Mathf.Pi), 1.4f) * Mathf.Clamp((0.09f + 0.08f * trot + 0.04f * run + LeverHaut(run)) * leg * (_elong > 1.6f ? 0.8f : 1f), 0.03f, 0.3f);
+                p.Y += Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.Pow(t, 0.85f) * Mathf.Pi)), 1.4f) * Mathf.Clamp((0.09f + 0.08f * trot + 0.04f * run + LeverHaut(run)) * leg * (_elong > 1.6f ? 0.8f : 1f), 0.03f, 0.3f);
                 f.Under = Ground(p, xf.Origin.Y).Y;
                 if (_six) f.Under = Mathf.Max(f.Under, Ground(p + f.HomeVel * 0.03f, xf.Origin.Y).Y);   // levers plus brefs : le pied voit venir la marche
                 p.Y = Mathf.Max(p.Y, f.Under);   // passe par-dessus une marche ou une bosse
+                if (!_six) p = Contremarche(f, p, dt, xf.Origin.Y);
                 f.Pos = p;
                 if (f.T >= 1f)
                 {
                     f.Stepping = false; f.Pos = f.To; if (!f.Leg.Raide) PiedPose?.Invoke(f.To, f.Leg.Front, Velocity.Length());
                     // Le pied épouse la pente sous lui.
                     var fwd = xf.Basis.Z * 0.09f;
-                    f.Slope = Mathf.Clamp(Mathf.Atan2(Ground(p - fwd, xf.Origin.Y).Y - Ground(p + fwd, xf.Origin.Y).Y, 0.18f), -0.45f, 0.45f);
+                    f.Slope = EpousePente * Mathf.Clamp(Mathf.Atan2(Ground(p - fwd, xf.Origin.Y).Y - Ground(p + fwd, xf.Origin.Y).Y, 0.18f), -0.45f, 0.45f);
                 }
                 continue;
             }
@@ -418,6 +419,12 @@ public partial class ProceduralWalker : Node
             }
         }
     }
+
+    /// <summary>
+    /// Part de la pente que prend le pied posé. À zéro : une valeur invalide annulait ce calcul depuis toujours, et toutes les marches sont
+    /// réglées pied à plat. À 1, les pieds longs décollent en côte (varan : 21 % du temps) ; à rouvrir avec le tronc, pas seul.
+    /// </summary>
+    const float EpousePente = 0f;
 
     static void Lift(FootState f, float duration)
     {
@@ -581,6 +588,7 @@ public partial class ProceduralWalker : Node
             f.Stretch = 0f;
             if (Swimming || Airborne) continue;
             if (_feet.Count <= 2 || _inegal || _libre || f.Leg.Mediane) fold = Mathf.Min(fold, _crouch - Squash(f, inv * new Vector3(f.Pos.X, f.Stepping ? f.Under : f.Pos.Y, f.Pos.Z)));
+            if (f.Stepping && (_libre || _greffe)) fold = Mathf.Min(fold, _crouch - Serre(f, xf, inv));
             if (f.Stepping) continue;
             f.Stretch = Stretch(f.Leg, inv * f.Pos, f.Tilt.X, f.Roll.X, f.Toe);
             need = Mathf.Max(need, f.Leg.Mediane ? Mathf.Min(f.Stretch + _crouch, 0.2f * _c.LegLength) : f.Stretch + _crouch);   // le milieu suit, il ne tire pas le tronc à terre
@@ -714,7 +722,8 @@ public partial class ProceduralWalker : Node
         var ankle = tip + level * AnkleOf(leg, slope, roll, toe, out var rolled);
         var d = levelInv * (ankle - hip);
         float l1 = leg.Knee.Length(), l2 = leg.Ankle.Length();
-        if (_libre) { Allonge(leg, d.Length(), ref l1, ref l2); d = Replie(leg, d); }
+        if (_libre || _greffe) Allonge(leg, d.Length(), ref l1, ref l2);
+        if (_libre) d = Replie(leg, d);
         // Butée souple : une patte qui s'ouvre à fond ralentit avant d'être droite, sinon le genou claque au départ.
         float full = l1 + l2, near = full * 0.955f, ease = full * 0.040f, dist = d.Length();
         if (dist > near) dist = near + ease * (1f - Mathf.Exp((near - dist) / ease));
@@ -727,6 +736,7 @@ public partial class ProceduralWalker : Node
             dist = Mathf.Sqrt(Mathf.Max(1e-6f, l1 * l1 + l2 * l2 - 2f * l1 * l2 * Mathf.Cos(open)));
         }
         leg.Opening = _dt > 0 ? open : 0f;
+        if (_libre || _greffe) Tasse(leg, d.Length(), ref dist, ref l1, ref l2);
         var dhat = d.LengthSquared() > 1e-8f ? d.Normalized() : Vector3.Down;
         // Le genou plie dans le plan de la patte, toujours du même côté, même quand le pied remonte sous le ventre.
         var perp = leg.Pole != Vector3.Zero ? leg.Pole - dhat * dhat.Dot(leg.Pole) : -leg.BendSign * Vector3.Right.Cross(dhat);   // coudes de gecko : dans leur plan
