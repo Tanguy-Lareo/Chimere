@@ -102,6 +102,18 @@ creux_sillage={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+verre_hote={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+verre_casse={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+verre_chant={
+"type": "float",
+"value": 0.0
+}
 creux_nuit={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

@@ -28,6 +28,9 @@ public class Carnet
         public int FaitSeigneur { get; set; }
         /// <summary>Tirage retenu, jugé une fois pour toutes : version × 100 + numéro.</summary>
         public int TirageSeigneur { get; set; }
+        /// <summary>Secrets vécus (World.Secret) ; graine de la balafre recousue, zéro si la lignée est intacte.</summary>
+        public List<int> Secrets { get; set; } = new();
+        public int Couture { get; set; }
         public DateTime Vue { get; set; }
 
         public ParamPlanete Param() => new() { Graine = Graine, Rayon = Rayon, Eau = Eau, Temperature = Temperature, Humidite = Humidite, Relief = Relief, Etrangete = Etrangete };
