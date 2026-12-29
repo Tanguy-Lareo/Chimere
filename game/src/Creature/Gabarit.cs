@@ -65,10 +65,11 @@ public sealed class Gabarit
             var t = Rel(c.Head); axe.Add(t.Origin); axe.Add(t * new Vector3(0, 0, 0.2f / Mathf.Max(0.05f, t.Basis.Scale.Z)));
             ATete = true; Tete = t.Origin;
         }
-        // Deux points confondus n'ont pas de direction.
+        // Deux points confondus n'ont pas de direction ; seul le profil compte, l'écart de côté est effacé d'abord.
+        axe = axe.Select(p => new Vector3(0, p.Y, p.Z)).ToList();
         for (int i = axe.Count - 1; i > 0; i--) if (axe[i].DistanceTo(axe[i - 1]) < 0.01f) { axe.RemoveAt(i); if (zero >= i) zero--; if (finQueue >= i) finQueue--; }
         if (axe.Count < 2) axe = new() { Vector3.Zero, Vector3.Back };
-        Axe = axe.Select(p => new Vector3(0, p.Y, p.Z)).ToArray(); S = new float[Axe.Length];
+        Axe = axe.ToArray(); S = new float[Axe.Length];
         for (int i = 1; i < S.Length; i++) S[i] = S[i - 1] + Axe[i].DistanceTo(Axe[i - 1]);
         float o = S[Mathf.Clamp(zero, 0, S.Length - 1)]; for (int i = 0; i < S.Length; i++) S[i] -= o;
         if (finQueue >= 0) QueueBase = S[finQueue];

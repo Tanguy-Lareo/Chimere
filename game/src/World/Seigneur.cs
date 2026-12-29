@@ -96,7 +96,7 @@ public partial class Seigneur : Node
     public override void _PhysicsProcess(double delta)
     {
         if (E == null) return; float dt = (float)delta; _temps += dt; _ignore = Mathf.Max(0, _ignore - dt); if (_tirage > 0 && _m.Exploration?.Carnet is { } carnet) { carnet.F.TirageSeigneur = _tirage; _tirage = 0; } var ici = _g.Ici(_j.GlobalPosition);
-        Signes.Suit(ici, dt); Signes.Foule(ici); if (Signes.Croise(ici) is { } trace && !Mort) Devine(trace);
+        Signes.Suit(ici, dt); Signes.Foule(ici); Detache(dt); if (Signes.Croise(ici) is { } trace && !Mort) Devine(trace);
         if (Mort || Ecarte || !_v.Actives) { Silence = Mathf.MoveToward(Silence, 0, dt / 6f); Assombrit(0, dt); if (Ecarte && Bete != null) Rentre(); return; }
         if (Bete != null && (!Bete.Vivante || !_v.Betes.Contains(Bete))) { Bete.C.Walker.Dort = false; Bete = null; Etat = Humeur.Patrouille; _t = 60; }
         if (Bete == null) Erre(dt); else { Dir = _g.Ici(Bete.Pos); _repaire.Dir = Dir; }
@@ -136,6 +136,15 @@ public partial class Seigneur : Node
         if (Mort || Bete != null) return Bete; _repaire.Dir = Dir = _g.Ici(ou); var s = Bete = _v.Nait(_repaire, ou);
         s.Rayon = Mathf.Clamp(s.C.BodyLength * 0.30f, 0.8f, 2.4f); s.Viande = 14; s.Faim = R(0.35f, 0.8f); s.Souffle = 1; s.T = 1; _fige = 0; _temoin = s.Pos; _enrage = false;
         if (Etat == Humeur.Sommeil) Couche(s, R(40, 80)); else Etat = Humeur.Patrouille; return s;
+    }
+
+    float _contour = 0.10f;
+    /// <summary>Sous un ciel de nuit, le contre-jour souligne à peine son échine : on devine une masse, pas seulement deux yeux.</summary>
+    void Detache(float dt)
+    {
+        if (Bete == null) { _contour = 0.10f; return; }
+        float but = Mathf.Lerp(1.5f, 0.10f, Mathf.SmoothStep(1.2f, 1.6f, _m.Ambiance.Soleil.LightEnergy)); if (Mathf.Abs(but - _contour) < 0.004f) return;
+        _contour = Mathf.MoveToward(_contour, but, dt * 0.8f); foreach (var m in Bete.C.Living?.Peintes ?? Array.Empty<ShaderMaterial>()) m.SetShaderParameter("lisere", _contour);
     }
 
     void Rentre() { var s = Bete; Bete = null; s.C.Walker.Dort = false; _v.Enleve(s); Etat = Humeur.Patrouille; _t = 60; }
