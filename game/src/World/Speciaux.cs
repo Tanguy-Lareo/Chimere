@@ -147,6 +147,7 @@ public partial class Planete
         {
             var p = Polaire(i * 2.4f + Entre(r, 0, 0.3f), Entre(r, 78, 122)); float n = Mathf.Min(Coeur(c.Plan, p, R * 0.85f, Zone.Feu), 0.9f) * 60f;
             for (int k = 0; k < 9; k++) n += Mathf.Min(Sentier(c.Plan.De(p + Polaire(k * 0.785f, k == 0 ? 0 : R * 0.42f))), 26f) * (k == 0 ? 1.5f : 0.5f);
+            if (Traverse(c.Plan, p, rc)) n -= 400f;   // un chemin dans le lac du cratère ne se rattrape pas
             if (n > note) { note = n; mieux = p; }
         }
         var v = new Volcan { Plan = new Plan(c.Plan.De(mieux), Rayon), R = R, H = H, Rc = rc, Plaine = 4.8f, Graine = r.Next(1000), Actif = true };
@@ -203,7 +204,14 @@ public partial class Planete
     /// <summary>La rive touche-t-elle un sentier ? Au centre d'un grand lac, « Sentier » répond « loin » alors que le chemin serpente jusqu'au bord.</summary>
     bool Mord(Nappe n)
     {
-        for (int i = 0; i < 24; i++) { float a = i * 0.2618f, c = Mathf.Cos(a), s = Mathf.Sin(a); if (Sentier(n.Plan.De(new Vector2(c, s) * (n.Rive(c, s) + 1f))) < 2.2f) return true; }
+        for (int i = 0; i < 48; i++) { float a = i * 0.1309f, c = Mathf.Cos(a), s = Mathf.Sin(a); if (Sentier(n.Plan.De(new Vector2(c, s) * (n.Rive(c, s) + 1f))) < 2.2f) return true; }
+        return false;
+    }
+
+    /// <summary>Un sentier passe-t-il dans ce disque ?</summary>
+    bool Traverse(Plan pl, Vector2 p, float rayon)
+    {
+        for (int i = 0; i < 90; i++) if (Sentier(pl.De(p + Polaire(i * 2.4f, rayon * Mathf.Sqrt(i / 90f)))) < 2.6f) return true;
         return false;
     }
 
@@ -325,11 +333,11 @@ public partial class Planete
             if (c.Nappes.Count == 0) continue;
             float sentier = c.Coulees.Count > 0 ? Sentier(d) : 99f; float bas = h;
             foreach (var n in c.Nappes) { float q = n.Ecart(n.Plan.Vers(d)); if (q < 9f) h = Mathf.Max(h, Mathf.Lerp(h, n.Niveau + (n.Lave ? 0.6f : 0.2f), Bruit.Lisse(9f, 3.4f, q))); }
-            foreach (var l in c.Coulees) { float q = l.Ecart(l.Plan.Vers(d), out float s); if (q < 8f) h = Mathf.Max(h, Mathf.Lerp(h, s + 0.6f, Bruit.Lisse(8f, 3.2f, q))); }
+            foreach (var l in c.Coulees) { float q = l.Ecart(l.Plan.Vers(d), out float s); if (q < 8f) h = Mathf.Max(h, Mathf.Lerp(h, s + 0.6f + 0.6f * Bruit.Lisse(7.8f, 4.8f, sentier), Bruit.Lisse(8f, 3.2f, q))); }
             float haut = h;
             foreach (var n in c.Nappes) { float q = n.Ecart(n.Plan.Vers(d)); if (q < 2.4f) h = Mathf.Min(h, Mathf.Lerp(haut, n.Niveau - n.Creux, Bruit.Lisse(2.4f, -1.2f, q))); }
-            // Là où un sentier traverse, la croûte refroidie fait un pont.
-            foreach (var l in c.Coulees) { float q = l.Ecart(l.Plan.Vers(d), out float s); if (q < 2.4f) h = Mathf.Min(h, Mathf.Lerp(haut, s - 0.6f, Bruit.Lisse(2.4f, -1.0f, q) * Bruit.Lisse(3.2f, 6.2f, sentier))); }
+            // Là où un sentier traverse, la croûte refroidie fait un pont, plus large que le chemin d'une facette de chaque côté.
+            foreach (var l in c.Coulees) { float q = l.Ecart(l.Plan.Vers(d), out float s); if (q < 2.4f) h = Mathf.Min(h, Mathf.Lerp(haut, s - 0.6f, Bruit.Lisse(2.4f, -1.0f, q) * Bruit.Lisse(4.8f, 7.8f, sentier))); }
         }
         return h;
     }

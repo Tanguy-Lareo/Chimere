@@ -104,7 +104,7 @@ public static class Recette
             {
                 float Ecart(float pas) => Mathf.Abs(p.Altitude((d * p.Rayon + (k == 0 ? b.X : b.Z) * pas).Normalized()) - h);
                 // Au fond de la mer, dans une merveille ou sur une montagne creuse, un tombant à pic est voulu : dix fois plus près, l'écart fond s'il s'agit d'une pente, pas d'une déchirure.
-                float e = Ecart(0.05f); if (e > 0.3f && (h < -3f || p.Merveilles.Pres(d, 0) || p.Massifs.Any(m => m.Plan.Dir.DistanceTo(d) * p.Rayon < m.Portee)) && Ecart(0.005f) < e * 0.3f) continue;
+                float e = Ecart(0.05f); if (e > 0.3f && (h < -1f || p.Merveilles.Pres(d, 0) || p.Massifs.Any(m => m.Plan.Dir.DistanceTo(d) * p.Rayon < m.Portee)) && Ecart(0.005f) < e * 0.3f) continue;
                 if (e > saut) { saut = e; ou = h; }
             }
         }
