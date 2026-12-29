@@ -142,6 +142,22 @@ public partial class DevE2E : Node
                 c.Free(); return compte && clos && ouvert && reclos && frappe;
             }
             Check("la collerette du veilleur s'ouvre à la menace et au coup, puis se replie", Eclot("veilleur", 14, 6) && Eclot("loup+oreilles:veilleur", 12, 6));
+            bool Fleur(string nom)
+            {
+                var c = Creatures.CreatureAssembler.Build(Exemples.Get(nom), fuse: false); c.Walker.GroundProbe = _ => 0f; AddChild(c); var w = c.Walker; void Passe(int n) { for (int i = 0; i < n; i++) w._Process(1 / 60.0); }
+                Passe(20); bool clos = w.Fleurit && w.Eclosion < 0.1f; w.Menace(); Passe(70); bool ouvert = w.Eclosion > 0.8f; Passe(300); bool reclos = w.Eclosion < 0.1f; w.Strike(null); float haut = 0; for (int i = 0; i < 30; i++) { Passe(1); haut = Mathf.Max(haut, w.Eclosion); }
+                c.Free(); return clos && ouvert && reclos && haut > 0.6f;
+            }
+            Check("la gueule en pétales s'ouvre à la menace et au coup, puis se referme", Fleur("corolle") && Fleur("loup+bouche:corolle"));
+            var larve = Creatures.CreatureAssembler.Build(CreatureBlueprint.Pure("corolle"), animated: false, fuse: false); Check("la corolle naît avec six pattes", larve.Legs.Count == 6 && larve.Legs.Count(l => l.Mediane) == 2); larve.Free();
+            bool Outre(string nom)
+            {
+                var c = Creatures.CreatureAssembler.Build(Exemples.Get(nom)); c.Walker.GroundProbe = _ => 0f; AddChild(c); var w = c.Walker; void Passe(int n) { for (int i = 0; i < n; i++) w._Process(1 / 60.0); }
+                Passe(20); float bas = 9, haut = -9; for (int i = 0; i < 300; i++) { Passe(1); bas = Mathf.Min(bas, w.Gonflement); haut = Mathf.Max(haut, w.Gonflement); } bool respire = haut - bas > 0.05f && haut < 0.15f;
+                w.Menace(); Passe(60); bool enfle = w.Gonflement > 0.25f; Passe(300); w.Strike(null); float vide = 0; for (int i = 0; i < 40; i++) { Passe(1); vide = Mathf.Min(vide, w.Gonflement); } bool ok = respire && enfle && vide < -0.08f && c.Living.Vessie;
+                c.Free(); return ok;
+            }
+            Check("la vessie respire, s'enfle à la menace et se vide au coup", Outre("souffleur") && Outre("loup+dos@2:souffleur"));
             string Menace(string nom, Creatures.Parade voulue, bool relief)
             {
                 var c = Creatures.CreatureAssembler.Build(Exemples.Get(nom)); c.Walker.GroundProbe = _ => 0f; AddChild(c); var w = c.Walker; void Passe(int n) { for (int i = 0; i < n; i++) w._Process(1 / 60.0); }

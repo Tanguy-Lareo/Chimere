@@ -21,9 +21,12 @@ public class Voix
         ["rhinoceros"] = "rhinoceros", ["gorille"] = "gorille", ["chimpanze"] = "chimpanze", ["crocodile"] = "crocodile", ["varan"] = "varan", ["dragon"] = "dragon",
         ["aigle"] = "aigle", ["faucon"] = "aigle", ["corbeau"] = "corbeau", ["toucan"] = "corbeau", ["ara"] = "corbeau", ["perroquet"] = "corbeau", ["albatros"] = "aigle", ["pelican"] = "vautour", ["flamant"] = "corbeau",
         ["serpentaire"] = "vautour", ["casoar"] = "crocodile", ["vautour"] = "vautour", ["effraie"] = "effraie", ["chouette"] = "effraie", ["roussette"] = "roussette",
-        ["orque"] = "orque", ["narval"] = "orque", ["phoque"] = "phoque", ["tortue"] = "phoque", ["requin"] = "abysse", ["requin_marteau"] = "abysse", ["raie"] = "abysse", ["poulpe"] = "poulpe", ["coureur"] = "coureur", ["blinde"] = "blinde", ["veilleur"] = "blinde", ["murene"] = "abysse",
+        ["orque"] = "orque", ["narval"] = "orque", ["phoque"] = "phoque", ["tortue"] = "phoque", ["requin"] = "abysse", ["requin_marteau"] = "abysse", ["raie"] = "abysse", ["poulpe"] = "poulpe", ["coureur"] = "coureur", ["blinde"] = "blinde", ["veilleur"] = "blinde", ["murene"] = "abysse", ["corolle"] = "poulpe", ["souffleur"] = "phoque",
         ["hippocampe"] = "abysse", ["homard"] = "abysse", ["rascasse"] = "abysse",
     };
+
+    /// <summary>Bêtes dont la voix pure est déjà une greffe : leur gorge n'est pas celle de leur tête (râle humide sous une carapace, souffle creux d'une outre).</summary>
+    static readonly Dictionary<string, string> Gorges = new() { ["corolle"] = "blinde", ["souffleur"] = "crocodile" };
 
     public readonly string Tete, Gorge; public readonly float Ton, Poids;
     /// <summary>Longueur de l'instrument (tête, cou, coffre) par rapport à celle du modèle, et ce que la taille de la tête ajoute à la force (dB).</summary>
@@ -35,9 +38,9 @@ public class Voix
     {
         _r = new Random(graine == 0 ? b.Name?.Length * 31 + (int)(st.Weight * 10) ?? 1 : graine); Poids = Mathf.Max(1f, st.Weight);
         string t = Animal(b, Slots.Tete) ?? Animal(b, Slots.Bouche) ?? Animal(b, Slots.Corps) ?? "loup", c = Animal(b, Slots.Corps) ?? t, g = Animal(b, Slots.Cou) ?? c;
-        Tete = Famille(t); if (Famille(g) == Tete) g = c; Gorge = Famille(g);
+        Tete = Famille(t); if (Famille(g) == Tete) g = c; Gorge = Famille(g); if (Gorge == Tete && g == t && Gorges.TryGetValue(t, out var propre)) Gorge = propre;
         // Plus lourde que l'animal dont vient la gorge : plus grave ; plus légère : plus aiguë. Chaque bête a sa propre voix, à quelques centièmes près.
-        float natif = Natif(Gorge == Tete ? t : g), mele = Mathf.Clamp(Mathf.Pow(natif / PoidsNu(b, st), 0.27f), 0.62f, 1.6f);
+        float natif = Natif(Gorge == Tete || g == t ? t : g), mele = Mathf.Clamp(Mathf.Pow(natif / PoidsNu(b, st), 0.27f), 0.62f, 1.6f);
         // Les tailles réglées par le joueur comptent à part : c'est l'instrument qui s'allonge, tête d'abord. Une patte gonflée n'y change rien.
         float kt = b.ScaleOf(Slots.Tete), kc = b.ScaleOf(Slots.Corps), kg = b.Def(Slots.Cou) != null ? b.ScaleOf(Slots.Cou) : kc; Taille = Mathf.Pow(kt, 0.50f) * Mathf.Pow(kc, 0.35f) * Mathf.Pow(kg, 0.15f);
         Force = Mathf.Clamp(Mathf.LinearToDb(Mathf.Pow(kt, 0.65f)), -5f, 4f); Ton = Mathf.Clamp(mele * Mathf.Pow(Taille, -0.75f), 0.42f, 2.2f) * (0.95f + 0.10f * (float)_r.NextDouble());
