@@ -13,7 +13,7 @@ namespace Chimere.World;
 /// </summary>
 public partial class Titre : Node3D
 {
-    ApercuGlobe _globe; Camera3D _cam; Creature _bete; Lignee _derniere; float _t, _voile = 1f; bool _pret; ColorRect _noir; Label _attente; VBoxContainer _menu; Control _ui;
+    ApercuGlobe _globe; Camera3D _cam; Creature _bete; Lignee _derniere; float _t, _voile = 1f; bool _pret; public bool Pret => _pret; ColorRect _noir; Label _attente; VBoxContainer _menu; Control _ui;
     static readonly Color Ivoire = new(0.95f, 0.93f, 0.87f), Pale = new(0.70f, 0.70f, 0.66f);
 
     public override async void _Ready()

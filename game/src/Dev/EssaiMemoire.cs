@@ -100,7 +100,9 @@ public partial class EssaiMemoire : Node
 
         async Task Titre(string nom)
         {
-            Dit(nom + ", en l'état", Releve());
+            // Le titre construit son décor derrière le menu : mesurer avant la fin compterait un chantier.
+            var t0 = Time.GetTicksMsec(); while (GetTree().CurrentScene is not World.Titre { Pret: true } && Time.GetTicksMsec() - t0 < 180000) { await Images(1); RenderingServer.RenderLoopEnabled = true; }
+            await Images(8); Dit(nom + ", en l'état", Releve());
             for (int i = 0; i < 3; i++) { GC.Collect(2, GCCollectionMode.Aggressive, true, true); GC.WaitForPendingFinalizers(); await Images(4); }
             var m = Releve(); _titres.Add(m); Dit(nom + ", ramassé", m);
         }
