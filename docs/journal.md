@@ -758,4 +758,6 @@ Attention : cette section et sa planche dévoilent les secrets.
   une chaîne de montagnes s'efface sous une cascade ; un monde de mer a toujours une merveille.
 - **Outils** : `--recette --graines=34,110`, `--vite`, `--merveilles`, `--mer` ; captures `eboulis0l` et `eboulis0m`.
 - **Reste** : une passe complète du ramasse-miettes peut encore coûter une image de 30 à 50 ms sur une machine très chargée.
+- **À recontrôler** : la pente du départ n'a jamais été vérifiée. `Planete.Aplomb` et `Normale` attendent une position ; appelés avec une direction de
+  longueur 1, ils répondent « plat » partout. La recette le faisait, et d'autres appels aussi (secrets, aventure, atterrissage, essais). Correction en cours.
 - **Écarté à la fusion** : `HighMemoryPercent=99` dans le projet. Gain en jeu non prouvé, et une petite machine y perdrait sa marge de mémoire.
