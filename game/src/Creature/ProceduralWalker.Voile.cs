@@ -47,7 +47,7 @@ public partial class ProceduralWalker
         var h = new float[N * N]; System.Array.Fill(h, float.MinValue); var crane = new bool[N * N];
         foreach (var (cle, piece) in _c.Parts)
         {
-            string slot = cle.EndsWith("_R") ? cle[..^2] : cle; if (slot == Slots.Dos || Slots.IsDetail(slot) || slot is Slots.Yeux or Slots.Oreilles) continue;
+            string slot = cle.EndsWith("_R") ? cle[..^2] : cle; if (slot == Slots.Dos || Slots.IsDetail(slot) || slot is Slots.Yeux) continue;
             foreach (var m in SeamFuser.OwnMeshes(piece))
             {
                 var t = PartValidator.RelativeTransform(m, _c); var f = Surface.Flesh(m.Mesh);
@@ -66,7 +66,7 @@ public partial class ProceduralWalker
                             e = Mathf.Min(e, 0.5f); if (u < -e || w < -e || u + w > 1 + e) continue;
                             y = Mathf.Clamp(a.Y + (b.Y - a.Y) * u + (c.Y - a.Y) * w, Mathf.Min(a.Y, Mathf.Min(b.Y, c.Y)), Mathf.Max(a.Y, Mathf.Max(b.Y, c.Y)));
                         }
-                        ref float la = ref h[x * N + z]; la = Mathf.Max(la, y); if (slot is Slots.Tete or Slots.Bouche) crane[x * N + z] = true;
+                        ref float la = ref h[x * N + z]; if (slot != Slots.Oreilles) la = Mathf.Max(la, y); if (slot is Slots.Tete or Slots.Bouche or Slots.Oreilles) crane[x * N + z] = true;
                     }
                 }
             }
@@ -85,13 +85,13 @@ public partial class ProceduralWalker
             var p = tour * n.Racine * ech; var u = Dir((tour * n.Vers) with { Y = 0 }, Vector3.Forward); float avant = 0f;
             // La tête bouge, la toile non : une nervure qui l'atteindrait, couchée ou levée par la course, s'arrête à la nuque.
             float long_ = 0.94f * n.L.Sum(), libre = long_;
-            for (float s = 0.10f * ech; s < long_ + 0.05f * ech; s += 0.5f * pas)
+            for (float s = 0.10f * ech; s < long_ + 0.06f * ech; s += 0.5f * pas)
             {
                 var q = p + u * s; int x = Case(q.X), z = Case(q.Z); bool touche = false;
-                for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) touche |= x + i >= 0 && z + j >= 0 && x + i < N && z + j < N && crane[(x + i) * N + z + j];
-                if (touche) { libre = s - 0.17f * ech; break; }
+                for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) touche |= x + i >= 0 && z + j >= 0 && x + i < N && z + j < N && crane[(x + i) * N + z + j];
+                if (touche) { libre = Mathf.Min(long_, s - 0.06f * ech); break; }
             }
-            n.Taille = Mathf.Clamp(libre / long_, 0.28f, 1f);
+            n.Taille = Mathf.Clamp(libre / long_, 0.40f, 1f);
             for (int i = 0; i < 3; i++)
             {
                 float mieux = Mathf.DegToRad(50f), L = n.L[i] * n.Taille;

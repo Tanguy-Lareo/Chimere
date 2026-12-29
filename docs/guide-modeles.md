@@ -148,6 +148,7 @@ Singes (chimpanzé, gorille) :
   chaque nervure descend autant que le permet la silhouette de la bête, vue de dessus. Aucun angle à écrire, quel que soit le corps ou la taille.
 - Filaments : des antennes (`Bras1`, `Os1_0`…) avec, à côté, un nœud vide `Pend` : ils tombent, traînent au sol et s'écartent en filet à la menace. Deux sections de maille par os au moins.
 - `"levre": True` dans la fiche : posée sur une autre tête, la pièce va à la babine (barbillons, filaments) au lieu du front.
+- Nés d'un museau étroit, les filaments s'ouvrent en éventail, dans l'ordre où ils sont plantés. Une nervure de voile qui atteindrait la tête est réduite pour s'arrêter à la nuque.
 
 ### Volets et antennes (veilleur)
 
@@ -222,6 +223,8 @@ Singes (chimpanzé, gorille) :
 - Cou en S (flamant) : poser dans la pièce « cou » des ancres vides `Vert1`, `Vert2`… le long de la courbe, de la base à la tête. Le jeu en fait un os par vertèbre (`SCou.cs`) : courbe au repos,
   tendu en vol, déplié d'autant qu'il faut pour toucher le sol ou l'eau. Le maillage suit la ligne : un tube régulier, des plans courts dans les virages.
 - Bec dessiné de profil : `lame(stations, couleur, section=BEC_HAUT|BEC_BAS)`, une station par tranche (bord du dessus, bord du dessous, demi-largeur). Crochu, coudé ou droit, la couleur suit les arêtes. Pied palmé : `palmes`.
+- Bec crochu (ara, flamant) : sa courbure est mesurée sur la bête montée (`ProceduralWalker.Museau.cs`). Il frappe et mange devant lui, jamais replié sur le poitrail.
+- Pas de trait sombre le long d'un bec ailleurs qu'à la commissure : de loin, il passe pour un bec entrouvert.
 - Aile à trois segments (albatros) : une sous-classe de `Bouclier` fait passer la plaque de l'humérus par-dessus l'avant-bras. Une pièce de plus de 2 m est refusée : ramener l'animal entier par `ECHELLE`.
 - Régime « vase » : la bête filtre debout dans moins de 1,10 m d'eau, douce ou salée (`Survie.Tamise`).
 - Aile lisse, à grands plans (toucan, pélican) : `nappe` pose sur le dos de l'aile une seule feuille facettée. Repliées, des couvertures séparées font des rayures ; la nappe reste unie.
