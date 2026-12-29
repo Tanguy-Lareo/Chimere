@@ -46,7 +46,8 @@ public partial class Testeur
             if (respire && j.Nage && !j.Aquatique && M.Survie.Endurance < M.Survie.EnduranceMax * 0.6f && !_versRive && Rive() is { } rive)
             {
                 // Comme le dit le conseil : au plus court vers la terre, et l'on se repose.
-                _versRive = true; var bord = M.Globe.VersPlanete(rive); await Va(() => M.Globe.VersScene(bord), 0.8f, 30, false, () => !M.Joueur.Nage, false); await Temps(0.6f); _versRive = false; await Attend(() => Mort || M.Joueur.Nage || M.Survie.Endurance > M.Survie.EnduranceMax * 0.95f, 15); if (++rives > 2) break; continue;   // le but est de l'autre côté de l'eau : on renonce
+                if (_trace) Dit($"  à la nage, {M.Survie.Endurance:0} d'endurance, rive à {Plat(rive, Moi):0} m");
+                _versRive = true; var bord = M.Globe.VersPlanete(rive); await Va(() => M.Globe.VersScene(bord), 0.8f, 20, false, () => !M.Joueur.Nage && M.Joueur.ProfondeurEau < 0.02f, false); await Temps(0.6f); _versRive = false; await Attend(() => Mort || M.Joueur.Nage || M.Survie.Endurance > M.Survie.EnduranceMax * 0.95f, 15); if (++rives > 2) break; continue;   // le but est de l'autre côté de l'eau : on renonce
             }
             if (respire && !_soin && k % 30 == 0 && !j.Nage)
             {
@@ -65,6 +66,7 @@ public partial class Testeur
             else if (_vol && j.EnVol) { Place(Key.Space, dh > 0.8f && M.Survie.Endurance > 15); Place(Key.Ctrl, dh < -0.6f && d < 14); }
             // Bloquée : un saut, puis un détour.
             if (k % 45 == 44) { if (Depuis(temoin) < 1.2f && !j.EnVol) { cale++; if (!sousEau) { Place(Key.Space, true); await Images(4); Place(Key.Space, false); } if (cale % 3 == 0) await Detour(cale); } temoin = Ici; }
+            if (_trace && _versRive && _i % 9 == 0) { var u = j.Avant; float S0(float x) => M.Sol.HeightAt(Moi.X + u.X * x, Moi.Z + u.Z * x); Dit($"    berge : d {d:0.0}, y {Moi.Y:0.00}, sol {S0(0):0.00} {S0(1):0.00} {S0(2):0.00} {S0(3):0.00} {S0(4):0.00}, eau {M.Sol.Eau(Moi.X, Moi.Z):0.00}, nage {j.Nage}, sol {j.IsOnFloor()}, mur {j.IsOnWall()}, v {j.VitesseSol:0.0}, vy {j.Velocity.Y:0.0}, écart {ecart:0.0}, endu {M.Survie.Endurance:0}"); }
             if (defend && M.Sauvages != null && _i % 10 == 0) await SeDefend(() => menaces++); tSaut += 1 / Ips; await Images(1);
         }
         foreach (var t in new[] { Key.W, Key.Shift, Key.Space, Key.Ctrl }) Place(t, false); if (_trace && M != null && but() is { } z) Dit($"  trajet {(ok ? "fait" : "raté")} : reste {Plat(z, Moi):0.0} m ({z.Y - Moi.Y:0.0} de haut), vol {M.Joueur.EnVol}, nage {M.Joueur.Nage}, plonge {M.Joueur.Plonge}, vie {M.Survie.Vie:0}, endurance {M.Survie.Endurance:0}, calée {cale}, menaces {menaces}, « {M.Aventure.Guide.Conseil} »"); return ok;
@@ -200,7 +202,7 @@ public partial class Testeur
             }
             bilan = $"vie de la bête {vie:0} puis {s.Vie:0}"; gagne = M.Aventure.L.F.Victoires > v0; ecartes.Add(s.E);
         }
-        if (Mort && !gagne) return; Controle("un coup porte", vu, bilan); Controle("gagner un combat", gagne, $"{Seconde - t0:0} s, il me reste {M.Survie.Vie:0} de vie"); if (gagne) { Repere("première victoire"); await Regarde("victoire"); }
+        if (Mort && !gagne) return; Controle("un coup porte", vu, bilan); Controle("gagner un combat", gagne, $"{Seconde - t0:0} s, il me reste {M.Survie.Vie:0} de vie"); if (gagne) { Repere("première victoire"); await Regarde("victoire"); if (Mangeable("proie") && !Mort) await Mange(30); }   // la carcasse est là : on se nourrit
     }
 
     async Task Menace()

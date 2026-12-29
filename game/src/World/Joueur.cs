@@ -105,7 +105,8 @@ public partial class Joueur : CharacterBody3D
         if (Bete != null)
         {
             HauteurCorps = Mathf.Max(Bete.StandHeight, 0.2f); Longueur = Mathf.Max(Bete.BodyLength, 0.6f); Largeur = Mathf.Max(Bete.BodyWidth, 0.25f);
-            float vif = Trait("Véloce") ? 1.1f : 1f; Course = Bete.RunSpeed * vif; Marche = Bete.WalkSpeed * vif; VitNage = Bete.SwimSpeed; Saut = Bete.JumpHeight; Portee = Bete.Reach; Sommet = Bete.TopHeight;
+            float vif = Trait("Véloce") ? 1.1f : 1f; Course = Bete.RunSpeed * vif; Marche = Bete.WalkSpeed * vif; VitNage = Bete.Aquatique ? Bete.SwimSpeed : Mathf.Max(1.2f, Bete.SwimSpeed);   // la plus mauvaise nageuse passe une rivière
+            Saut = Bete.JumpHeight; Portee = Bete.Reach; Sommet = Bete.TopHeight;
             Aquatique = Bete.Aquatique; _grimpe = Bete.Stats.Has("grimpe"); Aisance = Bete.Wings.Count > 0 ? Bete.Stats.Aisance : 0f;
             Flotte = Bete.Stats.Has("flotte") && !Aquatique; Flottaison = HauteurCorps * 0.86f;
             if (Flotte && Bete.Parts.TryGetValue(Slots.Corps, out var tronc))
