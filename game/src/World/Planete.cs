@@ -127,6 +127,7 @@ public partial class Planete
         for (int i = 0; i < Biomes.Nb; i++) Climats[i] = TeinteClimat(Biomes.Tous[i].Climat);
         Continents(); PlaceRegions(r); Relie(); ChoisitDepart(); PlaceSpeciaux(); PlaceMontagnes(); if (complet) { Merveilles = new Merveilles(this); PlaceLieux(); Merveilles.Inscrit(); }
         PlaceFonds(); if (complet) { PlaceLieuxMarins(); PlaceAteliers(); }
+        _lieuxPres = new Voisinages((c, r) => { var l = new List<int>(); for (int i = 0; i < Lieux.Count; i++) if (Lieux[i].Merveille == null && Lieux[i].Fond == null && Lieux[i].Dir.DistanceTo(c) <= r + (Lieux[i].Emprise * 1.9f + 1f) / Rayon) l.Add(i); return l; });
     }
 
     // ---------- Couleurs de la planète ----------
@@ -218,7 +219,13 @@ public partial class Planete
             q.Zone = (Zone)b; compte[b]++;
         }
         foreach (var q in Regions) q.Nom = Noms.Mot(r);
+        _regionsPres = new Voisinages((c, r) =>
+        {
+            var l = new List<int>(); float min = 9f; foreach (var q in Regions) min = Mathf.Min(min, q.Dir.DistanceTo(c));
+            for (int i = 0; i < Regions.Count; i++) if (Regions[i].Dir.DistanceTo(c) <= min + 2 * r + 140f / Rayon) l.Add(i); return l;
+        });
     }
+    Voisinages _regionsPres, _lieuxPres, _pistesPres;
 
     void Relie()
     {
@@ -226,6 +233,13 @@ public partial class Planete
             foreach (int j in Enumerable.Range(0, Regions.Count).Where(j => j != i).OrderBy(j => Regions[j].Dir.DistanceTo(Regions[i].Dir)).Take(3))
                 if (!Sentiers.Contains((j, i)) && !Sentiers.Contains((i, j))) Sentiers.Add((i, j));
         _pistes = Sentiers.Select(q => { var a = Regions[q.a].Dir; var b = Regions[q.b].Dir; var m = a.Cross(b).Normalized(); return (a, m, m.Cross(a), a.AngleTo(b) * Rayon, q.a, q.b); }).ToArray();
+        // Un sentier compte à 24 m de son arc : on garde ceux dont la bande touche la case.
+        _pistesPres = new Voisinages((c, r) =>
+        {
+            var l = new List<int>(); float marge = r * 1.1f + 30f / Rayon;
+            for (int i = 0; i < _pistes.Length; i++) { var q = _pistes[i]; if (Mathf.Abs(c.Dot(q.m)) > marge) continue; float s = Mathf.Atan2(c.Dot(q.t), c.Dot(q.a)); if (s > -marge && s < q.l / Rayon + marge) l.Add(i); }
+            return l;
+        });
     }
 
     void ChoisitDepart()
@@ -257,19 +271,20 @@ public partial class Planete
     {
         var p = d * Rayon; var q = p / 88f;
         var gauchi = (p + new Vector3(Bruit.Fbm(q, 2, _g + 5), Bruit.Fbm(q, 2, _g + 9), Bruit.Fbm(q, 2, _g + 13)) * 46f).Normalized();
-        Span<float> e = stackalloc float[Regions.Count];
+        // Une région plus loin de 135 m que la plus proche ne pèse rien : seules comptent celles du voisinage.
+        var pres = _regionsPres.En(gauchi); Span<float> e = stackalloc float[pres.Length];
         int mieux = 0;
-        for (int i = 0; i < e.Length; i++) { e[i] = gauchi.DistanceTo(Regions[i].Dir) * Rayon; if (e[i] < e[mieux]) mieux = i; }
+        for (int i = 0; i < e.Length; i++) { e[i] = gauchi.DistanceTo(Regions[pres[i]].Dir) * Rayon; if (e[i] < e[mieux]) mieux = i; }
         w.Clear(); float s = 0;
         for (int i = 0; i < e.Length; i++)
         {
             float x = (e[i] - e[mieux]) / 15f;
             if (x > 9f) continue;
-            float f = Mathf.Exp(-x); w[(int)Regions[i].Zone] += f; s += f;
+            float f = Mathf.Exp(-x); w[(int)Regions[pres[i]].Zone] += f; s += f;
         }
         for (int i = 0; i < w.Length; i++) w[i] /= s;
         distance = e[mieux];
-        return mieux;
+        return pres[mieux];
     }
 
     /// <summary>Altitude du lac gelé au cœur d'une région de cimes, parfaitement plat.</summary>
@@ -280,9 +295,14 @@ public partial class Planete
     {
         float h = Brute(d); if (Merveilles != null) h = Merveilles.Relief(d, h);
         // Le terrain s'aplanit autour des lieux : ils s'y posent sans flotter ni s'enfouir.
-        foreach (var l in Lieux)
+        if (_lieuxPres is { } pres) foreach (int i in pres.En(d)) h = Aplanit(Lieux[i], d, h); else foreach (var l in Lieux) h = Aplanit(l, d, h);
+        return h;
+    }
+
+    float Aplanit(Lieu l, Vector3 d, float h)
+    {
         {
-            if (d.Dot(l.Dir) < 0.99f || l.Merveille != null || l.Fond != null) continue;
+            if (d.Dot(l.Dir) < 0.99f || l.Merveille != null || l.Fond != null) return h;
             float e = d.DistanceTo(l.Dir) * Rayon;
             if (e < l.Emprise * 1.9f) h = Mathf.Lerp(l.Altitude, h, Bruit.Lisse(l.Emprise * 0.95f, l.Emprise * 1.9f, e));
         }
@@ -534,8 +554,9 @@ public partial class Planete
     public float Sentier(Vector3 d)
     {
         float mieux = 99f;
-        foreach (var (a, m, t, l, ia, ib) in _pistes)
+        foreach (int ip in _pistesPres.En(d))
         {
+            var (a, m, t, l, ia, ib) = _pistes[ip];
             float cote = d.Dot(m) * Rayon;
             if (cote is > 24f or < -24f) continue;
             float s = Mathf.Atan2(d.Dot(t), d.Dot(a)) * Rayon;

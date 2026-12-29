@@ -23,7 +23,9 @@ public static class Recette
             var par = g == 0 ? new ParamPlanete() : ParamPlanete.Hasard(g);
             // Réglages poussés à fond, une graine sur quatre.
             if (g % 4 == 1) par.Eau = 1; if (g % 4 == 2) { par.Eau = 0; par.Relief = 1; } if (g % 8 == 3) { par.Temperature = 0; par.Humidite = 0; } if (g % 8 == 7) { par.Temperature = 1; par.Humidite = 1; }
-            var t = Stopwatch.StartNew(); var p = new Planete(par); double ms = t.Elapsed.TotalMilliseconds; somme += ms;
+            var t = Stopwatch.StartNew(); ulong f0 = Sauvages.Depart(); var p = new Planete(par); ulong filAvant = (Sauvages.Depart() - f0) / 1000; double ms = t.Elapsed.TotalMilliseconds; somme += ms;
+            if (OS.GetCmdlineUserArgs().Contains("--empreinte")) { GD.Print($"[empreinte] {g} : {Empreinte.De(p)} ; planète en {ms:0} ms, {filAvant} ms de fil"); continue; }
+            if (OS.GetCmdlineUserArgs().Contains("--cuvettes")) { t.Restart(); var cu = RecetteCuvettes.Cherche(p, out int tot); GD.Print($"[cuvettes] {g} : {cu.Count} sur {tot} sommets en {t.ElapsedMilliseconds} ms : {string.Join(" ; ", cu.GroupBy(c => c.Ou).Select(q => $"{q.Key} ×{q.Count()}, dont {q.Count(c => c.Debout > 0)} où l'on tient (facettes {string.Join(",", q.Select(c => c.Facettes).OrderByDescending(x => x).Take(6))}, bas {q.Min(c => c.Bas):0.0} à {q.Max(c => c.Bas):0.0})"))}"); continue; }
             var mal = Controle(p); defauts += mal.Count;
             var parts = Parts(p, out float mer);
             GD.Print($"[recette] {(mal.Count == 0 ? "OK   " : "ÉCHEC")} graine {g} « {par.Nom} » r={par.Rayon:0} eau={par.Eau:0.00} chaud={par.Temperature:0.00} humide={par.Humidite:0.00} relief={par.Relief:0.00} : {ms:0} ms, {p.Regions.Count} régions, {p.Lieux.Count} lieux de {p.Lieux.Select(l => l.Genre).Distinct().Count()} genres, mer {mer * 100:0} %, plus rare {Biomes.Nom(Biomes.Terres.MinBy(z => parts[(int)z]))} {Biomes.Terres.Min(z => parts[(int)z]) * 100:0.0} %, spéciaux {string.Join("+", Biomes.Speciaux.Select(z => p.Contrees.Count(c => c.Zone == z)))}{string.Concat(mal.Select(m => "\n           - " + m))}");

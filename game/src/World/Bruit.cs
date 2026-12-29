@@ -1,3 +1,5 @@
+using System;
+using System.Runtime.Intrinsics;
 using Godot;
 
 namespace Chimere.World;
@@ -21,9 +23,12 @@ public static class Bruit
 
     static float Grad(int ix, int iy, float dx, float dy, int seed)
     {
-        float a = (Hash(ix, iy, seed) & 0xffff) / 65535f * Mathf.Tau;
-        return Mathf.Cos(a) * dx + Mathf.Sin(a) * dy;
+        uint a = Hash(ix, iy, seed) & 0xffff;
+        return _cos[a] * dx + _sin[a] * dy;
     }
+    // Les 65 536 directions possibles, une fois pour toutes.
+    static readonly float[] _cos = Table(Mathf.Cos), _sin = Table(Mathf.Sin);
+    static float[] Table(Func<float, float> f) { var t = new float[65536]; for (int i = 0; i < t.Length; i++) t[i] = f(i / 65535f * Mathf.Tau); return t; }
 
     /// <summary>Bruit de Perlin, environ -1 à 1.</summary>
     public static float Perlin(float x, float y, int seed)
@@ -66,8 +71,32 @@ public static class Bruit
         return ((h & 1) == 0 ? u : -u) + ((h & 2) == 0 ? v : -v);
     }
 
-    /// <summary>Bruit de Perlin 3D, environ -1 à 1.</summary>
+    // Les huit coins du cube, x puis y puis z.
+    static readonly Vector256<int> Cx = Vector256.Create(0, 1, 0, 1, 0, 1, 0, 1), Cy = Vector256.Create(0, 0, 1, 1, 0, 0, 1, 1), Cz = Vector256.Create(0, 0, 0, 0, 1, 1, 1, 1);
+
+    /// <summary>Bruit de Perlin 3D, environ -1 à 1. Huit coins d'un coup quand le processeur le permet ; mêmes opérations, même résultat au bit près.</summary>
     public static float Perlin(Vector3 p, int seed)
+    {
+        if (!Vector256.IsHardwareAccelerated) return PerlinLent(p, seed);
+        float gx = MathF.Floor(p.X), gy = MathF.Floor(p.Y), gz = MathF.Floor(p.Z); int ix = (int)gx, iy = (int)gy, iz = (int)gz;
+        float fx = p.X - ix, fy = p.Y - iy, fz = p.Z - iz;
+        float u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fy * fy * fy * (fy * (fy * 6 - 15) + 10), w = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
+        unchecked
+        {
+            var h = (Vector256.Create(ix * 374761393 + iy * 668265263 + iz * 1440662683 + seed * 974634777) + Cx * 374761393 + Cy * 668265263 + Cz * 1440662683).AsUInt32();
+            h = (h ^ Vector256.ShiftRightLogical(h, 13)) * 1274126177u; h = (h ^ Vector256.ShiftRightLogical(h, 15)) * 2246822519u; h = (h ^ Vector256.ShiftRightLogical(h, 16)) & Vector256.Create(15u);
+            var dx = Vector256.Create(fx) - Vector256.ConvertToSingle(Cx); var dy = Vector256.Create(fy) - Vector256.ConvertToSingle(Cy); var dz = Vector256.Create(fz) - Vector256.ConvertToSingle(Cz);
+            var a = Vector256.ConditionalSelect(Vector256.LessThan(h, Vector256.Create(8u)).AsSingle(), dx, dy);
+            var b = Vector256.ConditionalSelect(Vector256.LessThan(h, Vector256.Create(4u)).AsSingle(), dy, Vector256.ConditionalSelect(Vector256.Equals(h & Vector256.Create(13u), Vector256.Create(12u)).AsSingle(), dx, dz));
+            a = (a.AsUInt32() ^ Vector256.ShiftLeft(h & Vector256.Create(1u), 31)).AsSingle(); b = (b.AsUInt32() ^ Vector256.ShiftLeft(h & Vector256.Create(2u), 30)).AsSingle();
+            var g = a + b;
+            // Les quatre arêtes en x, les deux en y, puis en z.
+            float x0 = g[0] + (g[1] - g[0]) * u, x1 = g[2] + (g[3] - g[2]) * u, x2 = g[4] + (g[5] - g[4]) * u, x3 = g[6] + (g[7] - g[6]) * u;
+            float y0 = x0 + (x1 - x0) * v, y1 = x2 + (x3 - x2) * v; return (y0 + (y1 - y0) * w) * 1.15f;
+        }
+    }
+
+    static float PerlinLent(Vector3 p, int seed)
     {
         int ix = Mathf.FloorToInt(p.X), iy = Mathf.FloorToInt(p.Y), iz = Mathf.FloorToInt(p.Z);
         float fx = p.X - ix, fy = p.Y - iy, fz = p.Z - iz;
