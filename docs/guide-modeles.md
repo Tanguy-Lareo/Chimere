@@ -157,6 +157,16 @@ Singes (chimpanzé, gorille) :
 - Une pièce à plusieurs nœuds posée sur une tête passe par `veilleur.en_place`, qui affiche aussi son `siege`.
 - Ouvert, un volet montre la même face que fermé. Ce qui doit surprendre se cache dessous : des lames de chair, qui paraissent entre les volets.
 
+### Lames couchées, gueule en gouffre, coudes écartés (avaleur, cisaille, enlaceur, cimier)
+
+- Vide `Couche1` près de `Volet1` : la lame est une nageoire ou une queue. Elle bat lentement au repos, se plaque à la vitesse, s'ouvre à la menace et au coup. Posé sur la pointe au repos, il vaut « presque fermée ».
+  Sur une queue, ces lames ne comptent pas comme une collerette (`Volet.Queue`) : la bête garde sa propre menace.
+- Vide `Gouffre` dans la mâchoire : la gueule s'ouvre à 50° au lieu de 28°. Modeler le gosier et l'attache des bajoues en conséquence.
+- `COUDES_ECARTES` : coudes et genoux hors du plan de la patte (posture de gecko). Partout ailleurs, hanche, genou et cheville gardent le même x.
+- Pièce de tête à plusieurs nœuds (éventail, crête) : `avaleur.en_place` la pose comme le jeu et affiche le siège à recopier dans `gen_fiches.py`. À x = 0, garder la pièce unique et le siège loin des plaques d'arcade,
+  qui faussent la normale : une crête couchée se retrouverait dressée.
+- Hautes pattes sans air grêle (cimier) : la masse va dans l'épaule et la cuisse, deux fois plus larges que le genou ; le bas s'affine seul. Tibia couché vers l'arrière et longs orteils : `LivingSkin.Orteils` les laisse au pied.
+
 ### Se hérisser (menace)
 
 - Rien à modeler : toute mèche de `POIL` et toute tuile se dresse toute seule quand la bête menace (`LivingSkin.Herisse.cs`). La mèche pivote de sa racine (alpha 0) à sa pointe (alpha 1), la tuile tient par l'avant.

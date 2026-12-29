@@ -22,6 +22,14 @@ public static partial class CreatureAssembler
         if (l.Count > 2) c.Voile = new Voile { Piece = piece, Toile = toile, Nerfs = l.ToArray(), Echelle = e };
     }
 
+    /// <summary>Jusqu'où une lame se couche : l'angle vers son vide « Couche », en part de son ouverture ; posé sur la pointe au repos, 0,9.</summary>
+    static float Pli(Node3D couche, Vector3 repos, Vector3 axe, float ouverture)
+    {
+        if (couche == null) return 0f;
+        float angle = -repos.SignedAngleTo(couche.Position.Normalized(), axe);
+        return angle < 0.02f ? 0.9f : Mathf.Min(1f, angle / ouverture);
+    }
+
     static void Eveille(Creature c)
     {
         if (c.Parts.TryGetValue(Slots.Dos, out var dos)) Hisse(c, dos);
@@ -33,7 +41,7 @@ public static partial class CreatureAssembler
                 string nom = m.Name; if (!nom.StartsWith("Volet")) continue;
                 if (m.GetNodeOrNull<Node3D>("Ferme" + nom[5..]) is not { } de || m.GetNodeOrNull<Node3D>("Ouvert" + nom[5..]) is not { } vers) continue;
                 Vector3 a = de.Position.Normalized(), b = vers.Position.Normalized(), axe = a.Cross(b); if (axe.LengthSquared() < 1e-6f) continue;
-                c.Volets.Add(new Volet { Node = m, Repos = m.Basis, Axe = axe.Normalized(), Angle = a.AngleTo(b), Porte = slot is Slots.Tete or Slots.Bouche, Petale = slot == Slots.Bouche, Pince = Slots.IsFoot(slot), Left = slot == key, Rang = slot switch { Slots.PiedAvant => 0, Slots.PiedMilieu => 1, _ => 2 } });
+                c.Volets.Add(new Volet { Node = m, Repos = m.Basis, Axe = axe.Normalized(), Angle = a.AngleTo(b), Porte = slot is Slots.Tete or Slots.Bouche, Petale = slot == Slots.Bouche, Queue = slot == Slots.Queue, Pince = Slots.IsFoot(slot), Left = slot == key, Rang = slot switch { Slots.PiedAvant => 0, Slots.PiedMilieu => 1, _ => 2 }, Couche = Pli(m.GetNodeOrNull<Node3D>("Couche" + nom[5..]), a, axe.Normalized(), a.AngleTo(b)) });
             }
             if (!Slots.IsDetail(slot) || piece.FindChild("Bras1", true, false) == null) continue;
             var port = new LegRig { Root = piece, Left = slot == key, Front = true, Scale = Mathf.Abs(PartValidator.RelativeTransform(piece, c).Basis.Scale.Y) };

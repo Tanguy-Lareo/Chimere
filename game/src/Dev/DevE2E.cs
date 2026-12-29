@@ -179,6 +179,17 @@ public partial class DevE2E : Node
             }
             Check("la voile fait flotter ce qui n'a pas de pattes", Voile("linceul", true) && Voile("murene+dos:linceul", true));
             Check("la voile tombe en suaire et s'ouvre à la menace", Voile("loup+dos:linceul", false) && Voile("ours+dos@2:linceul", false));
+            // Lames de nageoire et de queue : presque closes au calme, ouvertes à la menace ; seules celles de la tête font une collerette.
+            bool Lames(string nom, bool collerette)
+            {
+                var c = Creatures.CreatureAssembler.Build(Exemples.Get(nom)); c.Walker.GroundProbe = _ => 0f; AddChild(c); var w = c.Walker; void Passe(int n) { for (int i = 0; i < n; i++) w._Process(1 / 60.0); }
+                var lames = c.Volets.Where(v => v.Couche > 0).ToArray(); float Part() => lames.Max(v => (v.Node.Basis * v.Repos.Inverse()).GetRotationQuaternion().GetAngle() / v.Angle);
+                Passe(60); bool ok = lames.Length >= 2 && Part() < 0.3f; w.Menace(); Passe(40); ok &= Part() > 0.8f && w.Parades.HasFlag(Creatures.Parade.Collerette) == collerette; Passe(300); ok &= Part() < 0.3f;
+                c.Free(); return ok;
+            }
+            Check("les lames de l'avaleur et de la cisaille s'ouvrent à la menace", Lames("avaleur", true) && Lames("cisaille", false) && Lames("loup+queue:cisaille", false));
+            float Bee(string nom) { var c = Creatures.CreatureAssembler.Build(Exemples.Get(nom), animated: false, fuse: false); c.SetJaw(1); float a = Mathf.RadToDeg(c.Jaw.Rotation.X); c.Free(); return a; }
+            Check("la gueule de l'avaleur est un gouffre, où qu'on la pose", Bee("loup+tete:avaleur") > 45f && Bee("loup") < 30f);
             string Menace(string nom, Creatures.Parade voulue, bool relief)
             {
                 var c = Creatures.CreatureAssembler.Build(Exemples.Get(nom)); c.Walker.GroundProbe = _ => 0f; AddChild(c); var w = c.Walker; void Passe(int n) { for (int i = 0; i < n; i++) w._Process(1 / 60.0); }
