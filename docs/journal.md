@@ -564,3 +564,12 @@ tirées au hasard, pièces de 40 à 250 % et parfois mélangées, avaient une d�
 - **Reste** : le gorille aux bras doublés rentre la tête dans les épaules quand il attaque ou mange ; une tête de crocodile géante oscille à l'arrêt.
 
 ![](captures/69-extremes.jpg)
+
+## 39. Flamant, ara, albatros
+
+- **Flamant** : un os par vertèbre du cou, en S au repos, tendu en vol, déplié pour filtrer la vase debout dans l'eau peu profonde.
+- **Ara** : grande queue en rubans, trois couleurs d'aile lisibles même repliée.
+- **Albatros** : aile immense repliée en trois segments ; il flotte, dort et pêche en mer.
+- Les oiseaux à pattes agrandies, défectueux avant les règles du §38, marchent tous correctement : onze cas sur onze au banc.
+
+![](captures/85-flamant-ara-albatros.jpg)

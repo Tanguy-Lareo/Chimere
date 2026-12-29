@@ -112,7 +112,7 @@ public class Bruiteur
 
         // Brouter et boire : tant que la bouche y est.
         if (Fige) _tBouche = 1.5f; _tBouche -= dt;
-        if (_w.Bouche is MouthUse.Brouter or MouthUse.Boire && _tBouche <= 0) { bool boit = _w.Bouche == MouthUse.Boire; _tBouche = (boit ? 0.75f : 1.15f) * (0.85f + 0.35f * (float)_r.NextDouble()); s.Joue(boit ? "corps/boit" : "corps/mache_herbe", _w.Mouth, Gain - 2f, _ton, 3.2f, 1, C, 0.08f); }
+        if (_w.Bouche is MouthUse.Brouter or MouthUse.Boire or MouthUse.Filtrer && _tBouche <= 0) { bool boit = _w.Bouche != MouthUse.Brouter; _tBouche = (boit ? 0.75f : 1.15f) * (0.85f + 0.35f * (float)_r.NextDouble()); s.Joue(boit ? "corps/boit" : "corps/mache_herbe", _w.Mouth, Gain - 2f, _ton, 3.2f, 1, C, 0.08f); }
 
         // Souffle court.
         _tSouffle -= dt;

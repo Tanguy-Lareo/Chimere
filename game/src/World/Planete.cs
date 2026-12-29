@@ -574,6 +574,13 @@ public partial class Planete
         return col;
     }
 
+    /// <summary>Eau où une bête haute sur pattes a pied : on revient du large vers la terre jusqu'au fond voulu (m).</summary>
+    public Vector3 HautFond(Vector3 pres, float fond = 0.3f)
+    {
+        var a = EauLibre(pres, 3f); for (int i = 0; i <= 4000; i++) { var d = a.Slerp(pres, i / 4000f); if (Altitude(d) is < 0 and var h && h > -fond) return d; }
+        return a;
+    }
+
     /// <summary>Eau assez profonde et assez vaste pour nager, au plus près d'un point.</summary>
     public Vector3 EauLibre(Vector3 pres, float fond = 5f)
     {
