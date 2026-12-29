@@ -23,7 +23,7 @@ public partial class Sauvages
     const float Atteinte = 2.4f;
 
     /// <summary>Le joueur est hors d'atteinte de cette bête : trop haut pour celles qui marchent, ou sous l'eau.</summary>
-    bool HorsPortee(Sauvage s) => s.Marine ? !_j.Nage : _j.Aquatique && !_j.Echouee || _j.Plonge && _j.Fond > 1f || _j.EnVol && _j.Altitude > 3.2f && !s.Ailee;
+    bool HorsPortee(Sauvage s) => _g.Separe(s.Pos + Vector3.Up * 0.5f, _j.GlobalPosition + Vector3.Up * 0.5f) || (s.Marine ? !_j.Nage : _j.Aquatique && !_j.Echouee || _j.Plonge && _j.Fond > 1f || _j.EnVol && _j.Altitude > 3.2f && !s.Ailee);
     /// <summary>Hors d'atteinte : dans les airs, sous l'eau, ou à pied sec pour une bête marine.</summary>
     bool TropHaut(Sauvage s, Sauvage proie) => s.Marine ? !proie.Marine && _g.Emerge(proie.Pos.X, proie.Pos.Z) > -1.2f : proie.Marine || proie.EnVol && !s.Ailee && proie.Pos.Y - s.Pos.Y > Atteinte;
 
@@ -31,7 +31,7 @@ public partial class Sauvages
     void Envole(Sauvage s, ref Vector3 voulu, ref float allure, float dt)
     {
         if (!s.Ailee) { s.Haut = 0; return; }
-        float sol = Mathf.Max(_g.HeightAt(s.Pos.X, s.Pos.Z), _g.Eau(s.Pos.X, s.Pos.Z)), v = s.VitVol, h = 0;
+        float sol = Mathf.Max(_g.HeightAt(s.Pos.X, s.Pos.Z, s.Pos.Y + 0.5f), _g.Eau(s.Pos.X, s.Pos.Z)), v = s.VitVol, h = 0;
         switch (s.Etat)
         {
             case Etat.Plane:
@@ -66,7 +66,7 @@ public partial class Sauvages
     void Plane(Sauvage s, Vector3 voulu, float allure, float dt)
     {
         s.TVol += dt; voulu.Y = 0; float v = s.VitVol;
-        float sol = Mathf.Max(_g.HeightAt(s.Pos.X, s.Pos.Z), _g.Eau(s.Pos.X, s.Pos.Z)), alt = s.Pos.Y - sol; bool pique = s.Etat is Etat.Traque or Etat.Attaque && s.Haut < 2f && alt > 2f;
+        float sol = Mathf.Max(_g.HeightAt(s.Pos.X, s.Pos.Z, s.Pos.Y + 0.5f), _g.Eau(s.Pos.X, s.Pos.Z)), alt = s.Pos.Y - sol; bool pique = s.Etat is Etat.Traque or Etat.Attaque && s.Haut < 2f && alt > 2f;
         // Sans but, elle descend en spirale ; près du sol, elle ralentit et se pose.
         float cap = s.Cap; if (allure > 0.05f && voulu.LengthSquared() > 1e-4f) cap = Mathf.Atan2(voulu.X, voulu.Z); else { cap += 0.55f * s.Sens; allure = Mathf.Clamp(alt * 0.9f, 0.4f, v * 0.45f); }
         // Un arbre, une paroi : elle passe par-dessus.
@@ -76,14 +76,14 @@ public partial class Sauvages
             s.TRayon = 0.2f; var o = s.Pos + Vector3.Up * s.C.StandHeight; using var q = PhysicsRayQueryParameters3D.Create(o, o + avant * (1.5f + s.Vitesse * 0.9f), 1); using var hit = GetWorld3D().DirectSpaceState.IntersectRay(q);
             if (hit.Count > 0 && hit["normal"].AsVector3().Y < 0.7f && s.Haut > 0.5f) s.TDevie = 0.9f;
         }
-        float devant = Mathf.Max(sol, Mathf.Max(_g.HeightAt(s.Pos.X + avant.X * s.Vitesse, s.Pos.Z + avant.Z * s.Vitesse), 0f + _g.Eau(s.Pos.X, s.Pos.Z)));
+        float devant = Mathf.Max(sol, Mathf.Max(_g.HeightAt(s.Pos.X + avant.X * s.Vitesse, s.Pos.Z + avant.Z * s.Vitesse, s.Pos.Y + 0.5f), 0f + _g.Eau(s.Pos.X, s.Pos.Z)));
         float but = (s.Haut > 1f ? devant : sol) + s.Haut + (s.TDevie > 0 ? 6f : 0f), e = but - s.Pos.Y;
         float vy = Mathf.Clamp(e * 1.3f, pique ? -13f : -4.2f, 4.6f * Mathf.Min(1.3f, s.E.Stats.Aisance)); if (alt < 2.5f && vy < 0 && !pique) vy = Mathf.Max(vy, -1.7f);
         s.Monte = Mathf.MoveToward(s.Monte, vy, (pique ? 22f : 10f) * dt);
         float tour = Mathf.Clamp(2.6f - s.C.BodyLength * 0.25f, 1.1f, 2.4f) * (s.Vitesse < 4f ? 1.6f : 1f), a = Mathf.AngleDifference(s.Cap, cap), vire = Mathf.Clamp(a * 2.6f, -tour, tour); s.Cap += vire * dt;
         s.Vitesse = Mathf.MoveToward(s.Vitesse, allure * Mathf.Max(0.55f, Mathf.Cos(a)), 7f * dt);
         s.Pos += new Vector3(Mathf.Sin(s.Cap), 0, Mathf.Cos(s.Cap)) * s.Vitesse * dt + Vector3.Up * s.Monte * dt + s.Recul * dt; s.Recul *= Mathf.Exp(-6f * dt);
-        sol = Mathf.Max(_g.HeightAt(s.Pos.X, s.Pos.Z), _g.Eau(s.Pos.X, s.Pos.Z)); if (s.Pos.Y < sol) { s.Pos.Y = sol; s.Monte = Mathf.Max(0, s.Monte); }
+        sol = Mathf.Max(_g.HeightAt(s.Pos.X, s.Pos.Z, s.Pos.Y + 0.5f), _g.Eau(s.Pos.X, s.Pos.Z)); if (s.Pos.Y < sol) { s.Pos.Y = sol; s.Monte = Mathf.Max(0, s.Monte); }
         if (s.Haut < 1f && s.Pos.Y - sol < 0.08f && s.TVol > 0.6f) { s.EnVol = false; s.Monte = 0; }
         float k = 1f - Mathf.Exp(-4.5f * dt); s.Tangage = Mathf.Lerp(s.Tangage, Mathf.Clamp(-s.Monte / Mathf.Max(6f, s.Vitesse), -0.5f, 0.9f) * 0.8f, k); s.Roulis = Mathf.Lerp(s.Roulis, Mathf.Clamp(-vire * s.Vitesse * 0.075f, -0.85f, 0.85f), k);
         var w = s.C.Walker; w.Animated = true; w.Every = Plat(s.Pos, _j.GlobalPosition) < 60f ? 1 : 2; w.Airborne = w.Flying = s.EnVol;

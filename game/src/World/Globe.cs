@@ -29,7 +29,7 @@ public partial class Globe : Terrain
     {
         public int F, A, B, Pas; public bool Fine; public Vector3 Dir; public float Dist = 1e9f;
         public MeshInstance3D Sol; public Node3D Grands, Petits; public StaticBody3D Corps, Obstacles;
-        public Champs Ch; public Semences Semis; public bool Occupee, OmbreVivres; public Reglage RGrands, RPetits;
+        public Champs Ch; public Semences Semis; public bool Occupee, OmbreVivres, Percee; public Reglage RGrands, RPetits;
         public readonly List<PointRessource> Vivres = new();
     }
     class LieuPose { public Node3D N; public bool EnCours; public Facettes Dur; public ModeleMystere M; public StaticBody3D Corps; public MeshInstance3D Appel; public bool Ombre; }
@@ -54,7 +54,7 @@ public partial class Globe : Terrain
         _brume = Mat("brume"); _brume.RenderPriority = 4; _quadBrume = new QuadMesh { Size = Vector2.One, Material = _brume };
         Catalogue = new Catalogue(p, (portee, vent) => { var m = Mat("herbe"); m.SetShaderParameter("portee", portee); m.SetShaderParameter("vent", vent); Herbes.Add(m); return m; }, _solide, _feuillage, _lueur, _cristal); Herbes.AddRange(Catalogue.Algues);
         _toutes = new Parcelle[6 * p.NP * p.NP];
-        for (int f = 0; f < 6; f++) for (int a = 0; a < p.NP; a++) for (int b = 0; b < p.NP; b++) _toutes[p.Cle(f, a, b)] = new Parcelle { F = f, A = a, B = b, Dir = p.Centre(f, a, b), Fine = p.Merveilles.Pres(p.Centre(f, a, b), 46f) };
+        for (int f = 0; f < 6; f++) for (int a = 0; a < p.NP; a++) for (int b = 0; b < p.NP; b++) _toutes[p.Cle(f, a, b)] = new Parcelle { F = f, A = a, B = b, Dir = p.Centre(f, a, b), Fine = p.Merveilles.Pres(p.Centre(f, a, b), 46f), Percee = p.PercePres(p.Centre(f, a, b), 64f) };
         _lieux = p.Lieux.Select(_ => new LieuPose()).ToArray();
         Oriente(Arrivee, DirectionDepart());
         PrepareMerveilles(); PoseEau(); PoseLunes();
@@ -227,7 +227,7 @@ public partial class Globe : Terrain
         _tTri -= dt;
         if (_tTri <= 0) { _tTri = 0.2f; Trie(); }
         if (_enCours < 3) Lance();
-        SuitFormes(false); SuitLieux(); SuitContrees(false); SuitSources();
+        SuitCreux(false); SuitFormes(false); SuitLieux(); SuitContrees(false); SuitSources();
     }
 
     static GeometryInstance3D.ShadowCastingSetting Ombre(bool oui) => oui ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
@@ -271,7 +271,7 @@ public partial class Globe : Terrain
         p.Sol = null; p.Grands = null; p.RGrands = null; p.Corps = null; p.Obstacles = null; p.Pas = 0; p.Semis = null; p.Ch = null;
     }
 
-    static int PasVoulu(Parcelle p) => p.Fine || p.Dist < PorteeFin || (p.Pas == 1 && p.Dist < PorteeFin * 1.12f) ? 1 : p.Dist < PorteeMoyen || (p.Pas is 1 or 2 && p.Dist < PorteeMoyen * 1.08f) ? 2 : 4;
+    static int PasVoulu(Parcelle p) => p.Fine || p.Percee && p.Dist < PorteeBouche || p.Dist < PorteeFin || (p.Pas == 1 && p.Dist < PorteeFin * 1.12f) ? 1 : p.Dist < PorteeMoyen || (p.Pas is 1 or 2 && p.Dist < PorteeMoyen * 1.08f) ? 2 : 4;
 
     /// <summary>Prochain travail à faire pour une parcelle : calcul (hors du fil principal) puis pose. Rien si elle est complète.</summary>
     (Action calcul, Action pose)? Travail(Parcelle p)
@@ -316,7 +316,7 @@ public partial class Globe : Terrain
             foreach (var x in l) x.t.Value.pose();
         }
         for (int i = 0; i < _lieux.Length; i++) if (P.Lieux[i].Merveille == null && P.Lieux[i].Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(PorteeLieu / _r) && _lieux[i].N == null) { _lieux[i].M = Modele(P.Lieux[i]); PoseLieu(i); }
-        SuitMerveilles(true); SuitFormes(true); SuitLieux(); SuitContrees(true); SuitSources();
+        SuitCreux(true); SuitMerveilles(true); SuitFormes(true); SuitLieux(); SuitContrees(true); SuitSources();
     }
 
     // ---------- Pose ----------
@@ -340,10 +340,13 @@ public partial class Globe : Terrain
         bool speciale = false; for (int k = 0; k < l * l && !speciale; k++) foreach (var z in Biomes.Speciaux) speciale |= w[k * Biomes.Nb + (int)z] > 0.03f;
         var lu = speciale ? new Vector2[l * l] : null; if (speciale) for (int k = 0; k < l * l; k++) lu[k] = P.Lueur(p[k].Normalized(), w.AsSpan(k * Biomes.Nb, Biomes.Nb));
         Vector2 U(int k) => lu[k];
+        // Près d'une montagne creuse, le sol s'ouvre devant ses entrées.
+        var perce = pas == 1 && q.Percee ? P.MassifPres(q.Dir, out _) : null;
         void Tri(int a, int b, int c, float nu)
         {
             Vector3 A = p[a], B = p[b], C = p[c]; var nr = (C - A).Cross(B - A).Normalized(); if (nr.Dot(A) < 0) { (b, c) = (c, b); (B, C) = (C, B); nr = -nr; }
             Color K(int k) => P.Couleur(p[k], w.AsSpan(k * Biomes.Nb, Biomes.Nb), mer[k], sen[k], nr, nu);
+            if (perce != null && Planete.Retire(perce, A, B, C)) return;
             int avant = f.V.Count; f.Tri(A, B, C, K(a), K(b), K(c));
             if (speciale && f.V.Count > avant) { while (f.U.Count < avant) f.U.Add(Vector2.Zero); f.U.Add(U(a)); f.U.Add(U(b)); f.U.Add(U(c)); }
         }
@@ -353,9 +356,10 @@ public partial class Globe : Terrain
             float n1 = 0.93f + 0.14f * Bruit.Alea(gi * 2 + q.F * 9973, gj, 5), n2 = 0.93f + 0.14f * Bruit.Alea(gi * 2 + 1 + q.F * 9973, gj, 5);
             if (Bruit.Alea(gi + q.F * 5000, gj, 3) < 0.5f) { Tri(a, b, c, n1); Tri(b, d, c, n2); } else { Tri(a, b, d, n1); Tri(a, d, c, n2); }
         }
-        float jupe = 1.5f + 1.6f * pas;
+        f.Plein = f.V.Count; float jupe = 1.5f + 1.6f * pas;
         void Bord(int a, int b)
         {
+            if (perce?.EntreePres(perce.Plan.Vers(((p[a] + p[b]) * 0.5f).Normalized()), 1.5f) != null) return;
             Vector3 A = p[a], B = p[b], A2 = A * (1 - jupe / _r), B2 = B * (1 - jupe / _r), m = (p[0] + p[^1]) * 0.5f, nr = A.Normalized();
             var ca = P.Couleur(A, w.AsSpan(a * Biomes.Nb, Biomes.Nb), mer[a], sen[a], nr, 0.95f); var cb = P.Couleur(B, w.AsSpan(b * Biomes.Nb, Biomes.Nb), mer[b], sen[b], nr, 0.95f);
             int i0 = f.V.Count; f.TriDehors(A, B, A2, m, ca, cb, ca); f.TriDehors(B, B2, A2, m, cb, cb, ca); if (speciale) while (f.U.Count < f.V.Count) f.U.Add(Vector2.Zero);
@@ -376,7 +380,7 @@ public partial class Globe : Terrain
     {
         p.Corps = new StaticBody3D { Name = "Sol", CollisionLayer = 1, CollisionMask = 0 }; p.Corps.AddToGroup("sol");
         p.Corps.SetMeta("sol", true);
-        p.Corps.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = f.V.Take(Planete.C * Planete.C * 6).ToArray() } });
+        p.Corps.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = f.V.Take(f.Plein).ToArray() } });
         AddChild(p.Corps);
         if (p.Pas != 1) PoseSol(p, f, 1);
     }

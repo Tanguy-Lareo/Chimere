@@ -242,7 +242,7 @@ public partial class Sauvages : Node3D
 
     AnimatableBody3D Habille(Creature c)
     {
-        c.Walker.GroundProbe = p => _g.HeightAt(p.X, p.Z); c.TopLevel = true;
+        c.Walker.GroundProbe = p => _g.HeightAt(p.X, p.Z, c.GlobalPosition.Y + 0.6f); c.TopLevel = true;
         var k = new AnimatableBody3D { CollisionLayer = 4, CollisionMask = 0, SyncToPhysics = false, TopLevel = true }; float ry = Mathf.Clamp(Mathf.Max(c.BodyWidth * 0.5f, c.BodyLength * 0.16f), 0.2f, 0.8f), h = Mathf.Max(ry * 2.05f, c.StandHeight + ry * 0.5f);
         k.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = ry, Height = h }, Position = new Vector3(0, h * 0.5f, 0) }); c.AddChild(k);
         return k;
@@ -261,7 +261,7 @@ public partial class Sauvages : Node3D
         var s = new Sauvage { E = e, Nid = n, C = c, Corps = k, Vie = e.Vie, Faim = R(0.1f, 0.75f), Cap = R(0, Mathf.Tau), Rayon = Mathf.Clamp(c.BodyLength * 0.32f, 0.3f, 1.2f), Viande = Mathf.Clamp(Mathf.RoundToInt(e.Poids / 55f), 2, 6), T = R(0.5f, 3f) };
         var centre = Place(n); s.Pos = ou ?? centre;
         if (ou == null) for (int i = 0; i < 20; i++) { float a = R(0, Mathf.Tau), l = R(2.5f, 11f); var q = centre + new Vector3(Mathf.Cos(a) * l, 0, Mathf.Sin(a) * l); if (Passe(s, q)) { s.Pos = q; break; } }
-        s.Pos.Y = _g.HeightAt(s.Pos.X, s.Pos.Z); s.But = s.Pos; c.Walker.Flying = c.Walker.Airborne = false; c.Walker.Flap = 0; c.Walker.Swimming = s.Marine;
+        s.Pos.Y = _g.HeightAt(s.Pos.X, s.Pos.Z, ou is { Y: > 1f } o ? o.Y + 0.5f : 1e4f); s.But = s.Pos; c.Walker.Flying = c.Walker.Airborne = false; c.Walker.Flap = 0; c.Walker.Swimming = s.Marine;
         if (s.Marine) s.Pos.Y = Mathf.Lerp(s.Pos.Y, _g.Eau(s.Pos.X, s.Pos.Z), 0.4f);
         c.Transform = new Transform3D(new Basis(Vector3.Up, s.Cap), s.Pos); c.Visible = true; c.ProcessMode = ProcessModeEnum.Inherit; c.Walker.Animated = true; k.CollisionLayer = 4;
         if (c.GetParent() == null) AddChild(c);
@@ -316,8 +316,10 @@ public partial class Sauvages : Node3D
     bool Passe(Sauvage s, Vector3 p)
     {
         if (s.Marine) return PasseMer(s, p);
-        float h = _g.Emerge(p.X, p.Z); if (h < -s.C.StandHeight * 0.55f) return false;
-        return _g.HeightAt(p.X, p.Z) - s.Pos.Y < 1.15f * Mathf.Max(0.6f, Plat(p, s.Pos)) + 0.1f;
+        float sol = _g.HeightAt(p.X, p.Z, s.Pos.Y + 0.5f), h = sol - _g.Eau(p.X, p.Z); if (h < -s.C.StandHeight * 0.55f) return false;
+        // Dans une galerie : ni dans la paroi, ni sous une voûte trop basse, ni du haut d'un porche.
+        if (_g.Boyau(new Vector3(p.X, s.Pos.Y + 0.5f, p.Z), out var b) && (b.Paroi < Mathf.Min(s.Rayon, b.Large * 0.7f) && b.Profond > 3f || b.Haut < s.C.StandHeight * 1.25f || s.Pos.Y - sol > 2.5f)) return false;
+        return sol - s.Pos.Y < 1.15f * Mathf.Max(0.6f, Plat(p, s.Pos)) + 0.1f;
     }
 
     // ---------- Décisions ----------
@@ -499,7 +501,7 @@ public partial class Sauvages : Node3D
     /// <summary>Alliée distancée : elle rattrape le joueur hors de sa vue.</summary>
     void Rejoint(Sauvage s)
     {
-        for (int i = 0; i < 12; i++) { float a = _j.Cap + Mathf.Pi + R(-0.7f, 0.7f), l = R(16, 26); var q = _j.GlobalPosition + new Vector3(Mathf.Sin(a) * l, 0, Mathf.Cos(a) * l); q.Y = _g.HeightAt(q.X, q.Z); if (s.Marine ? PasseMer(s, q) : _g.Emerge(q.X, q.Z) > 0.1f) { s.Pos = q; return; } }
+        for (int i = 0; i < 12; i++) { float a = _j.Cap + Mathf.Pi + R(-0.7f, 0.7f), l = R(16, 26); var q = _j.GlobalPosition + new Vector3(Mathf.Sin(a) * l, 0, Mathf.Cos(a) * l); q.Y = _g.HeightAt(q.X, q.Z, _j.GlobalPosition.Y + 0.5f); if (s.Marine ? PasseMer(s, q) : q.Y - _g.Eau(q.X, q.Z) > 0.1f && !_g.Separe(q + Vector3.Up * 0.5f, _j.GlobalPosition + Vector3.Up * 0.5f) && !(_g.Boyau(q + Vector3.Up * 0.5f, out var bo) && bo.Paroi < s.Rayon)) { s.Pos = q; return; } }
     }
 
     void Deplace(Sauvage s, Vector3 voulu, float allure, Vector3? regarde, float dt)
@@ -544,7 +546,7 @@ public partial class Sauvages : Node3D
         // Le joueur ne se laisse pas traverser.
         var pj = s.Pos + pas - _j.GlobalPosition; pj.Y = 0; float dj = pj.Length(), mini = s.Rayon + _j.Largeur * 0.5f + 0.1f; if (dj < mini && dj > 0.01f && !_j.Nage) pas += pj / dj * Mathf.Min(mini - dj, 2.5f * dt);
         var n = s.Pos + pas; if (Passe(s, n)) s.Pos = n; else s.Vitesse *= 0.6f;
-        float y = Mathf.Max(_g.HeightAt(s.Pos.X, s.Pos.Z), _g.Eau(s.Pos.X, s.Pos.Z) - s.C.StandHeight * 0.8f); s.Pos.Y = Mathf.Lerp(s.Pos.Y, y, 1f - Mathf.Exp(-14f * dt)); if (s.Pos.Y < y - 0.3f) s.Pos.Y = y - 0.3f;
+        float y = Mathf.Max(_g.HeightAt(s.Pos.X, s.Pos.Z, s.Pos.Y + 0.5f), _g.Eau(s.Pos.X, s.Pos.Z) - s.C.StandHeight * 0.8f); s.Pos.Y = Mathf.Lerp(s.Pos.Y, y, 1f - Mathf.Exp(-14f * dt)); if (s.Pos.Y < y - 0.3f) s.Pos.Y = y - 0.3f;
         // Très loin : la bête glisse sans remuer, le brouillard la couvre.
         float vu = Plat(s.Pos, _j.GlobalPosition); s.C.Walker.Animated = vu < 95f; s.C.Walker.Every = vu < 24f || s.C.Walker.Striking ? 1 : vu < 48f ? 2 : 3;
         s.C.GlobalTransform = new Transform3D(new Basis(Vector3.Up, s.Cap), s.Pos); s.Corps.GlobalTransform = s.C.GlobalTransform;
@@ -558,7 +560,7 @@ public partial class Sauvages : Node3D
         if (s.Marine || _g.Emerge(n.X, n.Z) > -0.6f) s.Pos = n;
         // Vidée de sa chair, elle s'enfonce dans le sol.
         float fond = s.Viande <= 0 || s.Age > 100f ? Mathf.Clamp((s.Viande <= 0 ? s.Age - 2.5f : s.Age - 100f) * 0.25f, 0, 1.2f) : 0; if (s.Viande <= 0 && s.Age > 6f) s.Age = Mathf.Max(s.Age, 6.01f);
-        var h = _g.NormalAt(s.Pos.X, s.Pos.Z); float sol = _g.HeightAt(s.Pos.X, s.Pos.Z);
+        var h = _g.NormalAt(s.Pos.X, s.Pos.Z); float sol = _g.HeightAt(s.Pos.X, s.Pos.Z, s.Pos.Y + 0.5f);
         // Tuée en plein ciel, elle tombe.
         if (s.EnVol) { s.Monte -= 18f * dt; s.Pos.Y += s.Monte * dt; if (s.Pos.Y <= sol) s.EnVol = false; }
         // Morte dans l'eau, elle descend lentement vers le fond.

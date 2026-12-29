@@ -266,6 +266,8 @@ public partial class Planete
             h += x * Mathf.Lerp(b, (k + Bruit.Lisse(0.42f, 0.95f, f)) * 0.95f, 0.8f);
         }
         if ((x = w[(int)Zone.Cristal]) > Min) h += x * (4.2f + 2.6f * Bruit.Fbm(p / 52f, 2, g + 151) + Dalles(p / 8.6f, g + 153));
+        // Pied de montagne : éboulis et dos de roche.
+        if ((x = w[(int)Zone.Montagne]) > Min) { float dos = 1f - Mathf.Abs(Bruit.Perlin(p / 21f, g + 183)); h += x * (5.2f + 2.6f * Bruit.Fbm(p / 47f, 3, g + 181) + 3.4f * dos * dos * dos); }
         if ((x = w[(int)Zone.Foudre]) > Min)
         {
             // Plaine rase, d'où montent des buttes : c'est là que tombe la foudre.

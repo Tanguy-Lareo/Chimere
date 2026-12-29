@@ -11,6 +11,16 @@ namespace Chimere.World;
 public abstract partial class Terrain : Node3D
 {
     public abstract float HeightAt(float x, float z);
+    /// <summary>Sol de l'étage où se trouve y : dehors, ou dans une galerie. Sans galerie, le même que ci-dessus.</summary>
+    public virtual float HeightAt(float x, float z, float y) => HeightAt(x, z);
+    /// <summary>Voûte au-dessus d'un point (selon Y) ; très haut à ciel ouvert.</summary>
+    public virtual float Plafond(float x, float z, float y) => 1e6f;
+    /// <summary>Enfoncé dans une montagne : 0 au grand jour, 1 dans le noir.</summary>
+    public virtual float Dedans(Vector3 p) => 0f;
+    /// <summary>La galerie où se trouve un point, s'il y en a une.</summary>
+    public virtual bool Boyau(Vector3 p, out Passage b) { b = default; return false; }
+    /// <summary>La roche sépare-t-elle ces deux points, l'un dedans, l'autre dehors ?</summary>
+    public virtual bool Separe(Vector3 a, Vector3 b) => false;
     public abstract Zone ZoneAt(float x, float z);
     /// <summary>Poids des biomes (somme = 1).</summary>
     public abstract void Poids(float x, float z, Span<float> w);
@@ -43,6 +53,9 @@ public abstract partial class Terrain : Node3D
     public readonly List<ShaderMaterial> Herbes = new();
     public ShaderMaterial MatEau;
 }
+
+/// <summary>Une galerie en un point : distance à la paroi, demi-largeur, hauteur sous voûte, profondeur depuis le jour ; direction qui s'éloigne de la paroi.</summary>
+public struct Passage { public float Paroi, Large, Haut, Profond; public Vector3 Dedans; }
 
 /// <summary>Un objet comestible posé par le décor (fruit, plante coriace).</summary>
 public class PointRessource

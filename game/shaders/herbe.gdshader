@@ -39,4 +39,5 @@ void fragment() {
 	// Normale tirée vers le haut : éclairage proche de celui du sol, sans scintillement.
 	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.55));
 	BACKLIGHT = ALBEDO * contre_jour;
+	EMISSION += ALBEDO * jour_dehors.rgb;
 }

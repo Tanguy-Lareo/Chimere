@@ -52,7 +52,7 @@ public static class Recette
         var mal = new List<string>(); void V(bool ok, string m) { if (!ok) mal.Add(m); }
         var parts = Parts(p, out float mer);
         foreach (var z in Biomes.Terres) V(parts[(int)z] > 0.004f, $"{Biomes.Nom(z)} presque absent ({parts[(int)z] * 100:0.0} %)");
-        Speciaux(p, V); RecetteFonds.Controle(p, V);
+        Speciaux(p, V); RecetteFonds.Controle(p, V); EssaisCreux.Recette(p, V); if (OS.GetCmdlineUserArgs().Contains("--plan-creux")) foreach (var m in p.Massifs) EssaisCreux.Dessine(p, m);
         float voulu = Mathf.Lerp(0.04f, 0.72f, p.Param.Eau);
         V(Mathf.Abs(mer - voulu) < 0.2f, $"mer {mer:0.00} pour {voulu:0.00} demandé");
 
@@ -74,8 +74,8 @@ public static class Recette
             for (int k = 0; k < 2; k++)
             {
                 float Ecart(float pas) => Mathf.Abs(p.Altitude((d * p.Rayon + (k == 0 ? b.X : b.Z) * pas).Normalized()) - h);
-                // Au fond de la mer, un tombant à pic est voulu : dix fois plus près, l'écart fond s'il s'agit d'une pente, pas d'une déchirure.
-                float e = Ecart(0.05f); if (e > 0.3f && h < -3f && Ecart(0.005f) < e * 0.3f) continue;
+                // Au fond de la mer ou dans une merveille, un tombant à pic est voulu : dix fois plus près, l'écart fond s'il s'agit d'une pente, pas d'une déchirure.
+                float e = Ecart(0.05f); if (e > 0.3f && (h < -3f || p.Merveilles.Pres(d, 0)) && Ecart(0.005f) < e * 0.3f) continue;
                 if (e > saut) { saut = e; ou = h; }
             }
         }

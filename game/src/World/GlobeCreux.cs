@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+
+namespace Chimere.World;
+
+/// <summary>
+/// Les montagnes creuses dans la scène : leurs tronçons se chargent à l'approche, comme les parcelles. Le sol a deux étages,
+/// dehors et dedans ; la hauteur d'où l'on demande dit lequel. Hors des galeries, tout répond comme avant.
+/// </summary>
+public partial class Globe
+{
+    const float PorteeCreux = 240f, PorteeBouche = 330f;
+    class Troncon { public int I, J; public bool Bouche, EnCours, Pret; public MeshInstance3D Roche, Terre; public StaticBody3D Corps; public Vector2 Milieu; }
+    class Antre { public Massif M; public Entrailles E; public bool EnCours; public List<Troncon> T = new(); public Dictionary<Entree, MeshInstance3D> Rideaux = new(); }
+    List<Antre> _antres; int _taille; Material _creux;
+    readonly OmniLight3D[] _lampes = new OmniLight3D[4];
+
+    /// <summary>Tronçons posés, tronçons en attente (essais).</summary>
+    public (int poses, int attente) Creux => _antres == null ? (0, 0) : (_antres.Sum(a => a.T.Count(t => t.Pret)), _taille);
+    public Entrailles EntraillesDe(Massif m) => _antres?.FirstOrDefault(a => a.M == m)?.E;
+
+    void PrepareAntre(Antre a, Entrailles e)
+    {
+        a.E = e; a.EnCours = false;
+        foreach (var (i, j, b) in e.Troncons) a.T.Add(new Troncon { I = i, J = j, Bouche = b, Milieu = new Vector2((i + 0.5f) * Entrailles.Cote, (j + 0.5f) * Entrailles.Cote) });
+    }
+
+    bool Voulu(Troncon t, Vector2 q, float marge = 1f) => q.DistanceTo(t.Milieu) < (t.Bouche ? PorteeBouche : PorteeCreux) * marge;
+
+    void SuitCreux(bool tout)
+    {
+        if (P.Massifs.Count == 0) return;
+        _antres ??= P.Massifs.Select(m => new Antre { M = m }).ToList(); _creux ??= Mat("creux");
+        var haut = _inv * Vector3.Up; var cam = tout ? null : GetViewport()?.GetCamera3D(); bool dessous = cam != null ? Dedans(cam.GlobalPosition) > 0.55f : Dedans(Vector3.Zero) > 0.55f;
+        foreach (var a in _antres)
+        {
+            float d = a.M.Plan.Dir.DistanceTo(haut) * _r;
+            if (d > a.M.A + PorteeBouche * 1.2f) { if (a.T.Any(t => t.Pret)) foreach (var t in a.T) Retire(t); continue; }
+            if (a.E == null)
+            {
+                if (tout) PrepareAntre(a, new Entrailles(P, a.M));
+                else if (!a.EnCours) { a.EnCours = true; Task.Run(() => { try { var e = new Entrailles(P, a.M); _faits.Enqueue(() => PrepareAntre(a, e)); } catch (Exception x) { _faits.Enqueue(() => GD.PushError($"montagne creuse : {x}")); } }); }
+                if (a.E == null) continue;
+            }
+            var q = a.M.Plan.Vers(haut);
+            // Du dehors, on voit un peu de la galerie par la bouche la plus proche ; de loin, un rideau noir suffit.
+            var pres = a.M.Entrees.MinBy(e => e.P.DistanceTo(q)); var seuil = pres.G.P[Mathf.Min(pres.Fleur + 4, pres.G.P.Count - 1)]; float porte = pres.P.DistanceTo(q);
+            foreach (var e in a.M.Entrees) { if (!a.Rideaux.TryGetValue(e, out var ri)) a.Rideaux[e] = ri = Rideau(a.M, e); ri.Visible = !dessous && (e != pres || porte > 45f); }
+            if (tout)
+            {
+                var l = a.T.Where(t => !t.Pret && !t.EnCours && Voulu(t, q)).ToArray(); var faits = new Entrailles.Piece[l.Length];
+                Parallel.For(0, l.Length, i => faits[i] = a.E.Taille(l[i].I, l[i].J)); for (int i = 0; i < l.Length; i++) Pose(a, l[i], faits[i]);
+            }
+            foreach (var t in a.T.OrderBy(t => t.Pret ? 1e9f : q.DistanceSquaredTo(t.Milieu)))
+            {
+                if (t.Pret)
+                {
+                    if (!Voulu(t, q, 1.15f)) { Retire(t); continue; }
+                    // Du dehors, on ne montre que les bouches ; du dedans, ce qui est à portée de vue.
+                    bool vu = t.Roche != null && (dessous || t.Bouche || porte < 45f || porte < 95f && seuil.DistanceTo(t.Milieu) < 64f); if (t.Roche != null && t.Roche.Visible != vu) t.Roche.Visible = vu;
+                    if (t.Terre != null) { var om = Ombre(q.DistanceTo(t.Milieu) < 130f); if (t.Terre.CastShadow != om) t.Terre.CastShadow = om; }
+                    continue;
+                }
+                if (t.EnCours || _taille >= 2 || !Voulu(t, q)) continue;
+                t.EnCours = true; _taille++;
+                Task.Run(() =>
+                {
+                    try { var p = a.E.Taille(t.I, t.J); _faits.Enqueue(() => { t.EnCours = false; _taille--; if (!_fini) Pose(a, t, p); }); }
+                    catch (Exception x) { _faits.Enqueue(() => { t.EnCours = false; _taille--; GD.PushError($"tronçon {t.I}/{t.J} : {x}"); }); }
+                });
+            }
+        }
+        Lampes(haut); Ferme(cam, tout);
+    }
+
+    /// <summary>Au fond, sans vue sur aucune bouche, le dehors n'est plus dessiné.</summary>
+    public bool Clos { get; private set; }
+    void Ferme(Camera3D cam, bool tout)
+    {
+        bool clos = false;
+        if (cam != null && Lis(cam.GlobalPosition, out var q, out var c, out _, out _) is { } m && c.W > -1f && c.S > 20f && _antres.FirstOrDefault(a => a.M == m)?.E is { } e)
+        { clos = true; foreach (var o in m.Entrees) for (int i = 1; i <= o.Fleur + 2 && clos; i += 2) if (e.EnVue(q, o.G.P[i])) clos = false; }
+        if (clos == Clos && !tout) { if (clos) foreach (var p in _actives) Cache(p, true); return; }
+        Clos = clos; foreach (var p in _actives) Cache(p, clos); if (_eau != null) _eau.Visible = !clos; foreach (var l in _lieux) if (l.N != null) l.N.Visible = !clos;
+    }
+    static void Cache(Parcelle p, bool oui) { if (p.Sol != null && p.Sol.Visible == oui) p.Sol.Visible = !oui; if (p.Grands != null && p.Grands.Visible == oui) p.Grands.Visible = !oui; if (p.Petits != null && p.Petits.Visible == oui) p.Petits.Visible = !oui; }
+
+    void Pose(Antre a, Troncon t, Entrailles.Piece p)
+    {
+        t.Pret = true;
+        if (p.V.Count > 0) { t.Roche = new MeshInstance3D { Name = "Creux", Mesh = p.Maillage(_creux), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; AddChild(t.Roche); }
+        if (p.Terre.V.Count > 0) { t.Terre = new MeshInstance3D { Name = "Porche", Mesh = p.Terre.Maillage(_solide) }; AddChild(t.Terre); }
+        if (p.Corps.Count == 0) return;
+        t.Corps = new StaticBody3D { Name = "Roche", CollisionLayer = 1, CollisionMask = 0 }; t.Corps.AddToGroup("creux");
+        t.Corps.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = p.Corps.ToArray(), BackfaceCollision = true } }); AddChild(t.Corps);
+    }
+
+    MeshInstance3D Rideau(Massif m, Entree e)
+    {
+        int i = Mathf.Min(e.Fleur + 2, e.G.P.Count - 2); var u = (e.G.P[i + 1] - e.G.P[i]).Normalized(); float h = e.G.H[i] * 1.5f, l = e.G.L[i] * 2.8f; var d = m.Plan.De(e.G.P[i]); var z = (m.Plan.X * -u.X + m.Plan.Z * -u.Y).Normalized();
+        var o = new MeshInstance3D { Name = "Rideau", Mesh = new QuadMesh { Size = new Vector2(l, h), Material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.012f, 0.016f, 0.02f) } }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = PorteeBouche };
+        z = (z - d * z.Dot(d)).Normalized(); o.Transform = new Transform3D(new Basis(d.Cross(z), d, z), d * (_r + e.G.F[i] + h * 0.42f)); AddChild(o); return o;
+    }
+
+    static void Retire(Troncon t)
+    {
+        t.Roche?.QueueFree(); t.Terre?.QueueFree(); t.Corps?.QueueFree(); t.Roche = t.Terre = null; t.Corps = null; t.Pret = false;
+    }
+
+    /// <summary>Quatre vraies lampes suivent les foyers les plus proches de la bête, pour elle seule : la roche a sa lumière cuite.</summary>
+    void Lampes(Vector3 haut)
+    {
+        var a = _antres.FirstOrDefault(a => a.E != null && a.M.Plan.Dir.DistanceTo(haut) * _r < a.M.A * 1.2f); var q = a?.M.Plan.Vers(haut) ?? Vector2.Zero;
+        var l = a == null || Dedans(Vector3.Zero) < 0.05f ? new List<(Foyer f, float d)>() : a.E.Foyers.Select(f => (f, d: new Vector2(f.P.X, f.P.Z).DistanceTo(q))).Where(x => x.d < 22f && a.E.EnVue(q, new Vector2(x.f.P.X, x.f.P.Z))).OrderBy(x => x.d).Take(5).ToList();
+        for (int i = 0; i < 4; i++)
+        {
+            if (i >= l.Count) { if (_lampes[i] != null) _lampes[i].Visible = false; continue; }
+            var o = _lampes[i]; if (o == null) { o = _lampes[i] = new OmniLight3D { ShadowEnabled = false, LightSpecular = 0.15f, OmniAttenuation = 1.1f }; AddChild(o); }
+            // La cinquième en partant dit où la dernière doit s'éteindre : aucune ne saute.
+            float borne = l.Count > 4 ? l[4].d : 22f, k = Mathf.Clamp((borne - l[i].d) / 4f, 0, 1); var (f, _) = l[i];
+            o.Visible = k > 0.01f; o.Position = a.M.Plan.De(new Vector2(f.P.X, f.P.Z)) * (_r + f.P.Y + 0.6f); o.OmniRange = f.Portee * 1.1f; o.LightColor = f.Teinte.Lerp(Colors.White, 0.15f); o.LightEnergy = 2.1f * f.Force * k;
+        }
+    }
+
+    // ---------- Le sol à deux étages ----------
+
+    /// <summary>Altitude (selon Y) du point du sol qui se trouve à la verticale, sur l'étage de y.</summary>
+    public override float HeightAt(float x, float z, float y)
+    {
+        var d0 = Dir(x, z); var m = P.MassifPres(d0, out _); if (m == null) return HeightAt(x, z);
+        float alt = new Vector3(x, y + _r, z).Length() - _r, h = 0;
+        for (int i = 0; i < 6; i++)
+        {
+            var p = new Vector3(x, h + _r, z); float l = p.Length(), e = l - _r - P.Altitude(_inv * (p / l), alt);
+            h -= e * l / p.Y; if (Mathf.Abs(e) < 5e-4f) break;
+        }
+        return h;
+    }
+
+    Massif Lis(Vector3 p, out Vector2 q, out Coupe c, out Vector3 d, out float alt)
+    {
+        q = default; c = default; d = default; alt = 0; if (P.Massifs.Count == 0) return null;
+        var v = VersPlanete(p); float l = v.Length(); d = v / l; alt = l - _r; return P.Dedans(d, alt, out q, out c);
+    }
+
+    public override float Plafond(float x, float z, float y)
+    {
+        var m = Lis(new Vector3(x, y, z), out _, out var c, out var d, out float alt); if (m == null || c.W <= 0) return base.Plafond(x, z, y);
+        return y + P.Voute(d, alt) - alt;
+    }
+
+    public override float Dedans(Vector3 p)
+    {
+        var m = Lis(p, out _, out var c, out _, out float alt); if (m == null || c.W < -1.5f || alt > c.Voute + 2f) return 0;
+        return Bruit.Lisse(1.5f, 16f, c.S);
+    }
+
+    public override bool Boyau(Vector3 p, out Passage b)
+    {
+        b = default; var m = Lis(p, out var q, out var c, out var d, out _); if (m == null) return false;
+        const float e = 0.5f; m.Lit(q + new Vector2(e, 0), out var cx); m.Lit(q - new Vector2(e, 0), out var cx2); m.Lit(q + new Vector2(0, e), out var cz); m.Lit(q - new Vector2(0, e), out var cz2);
+        var g = new Vector2(cx.W - cx2.W, cz.W - cz2.W); g = g.LengthSquared() > 1e-6f ? g.Normalized() : Vector2.Zero;
+        var v = _q * (m.Plan.X * g.X + m.Plan.Z * g.Y); v.Y = 0; b = new Passage { Paroi = c.W, Large = c.R, Haut = c.H, Profond = c.S, Dedans = v.LengthSquared() > 1e-6f ? v.Normalized() : Vector3.Zero };
+        return true;
+    }
+
+    public override bool Separe(Vector3 a, Vector3 b)
+    {
+        if (P.Massifs.Count == 0) return false; bool ia = Lis(a, out _, out var ca, out _, out _) != null && ca.W > 0, ib = Lis(b, out _, out var cb, out _, out _) != null && cb.W > 0;
+        return ia != ib && !(ia ? ca.S < 12f : cb.S < 12f);
+    }
+}
