@@ -112,7 +112,7 @@ public static class EssaisCreux
     }
 
     /// <summary>Ce que touche la bête, et de quel côté.</summary>
-    static string Choc(Joueur j) { var l = new List<string>(); for (int i = 0; i < j.GetSlideCollisionCount(); i++) { var c = j.GetSlideCollision(i); l.Add($"{(c.GetCollider() as Node)?.GetGroups().FirstOrDefault()}/{(c.GetCollider() as Node)?.Name} à {c.GetPosition() - j.GlobalPosition:0.0} normale {c.GetNormal():0.0}"); } return $"vitesse {j.VitesseSol:0.0}, touche : {string.Join(", ", l)}"; }
+    internal static string Choc(Joueur j) { var l = new List<string>(); for (int i = 0; i < j.GetSlideCollisionCount(); i++) { var c = j.GetSlideCollision(i); l.Add($"{(c.GetCollider() as Node)?.GetGroups().FirstOrDefault()}/{(c.GetCollider() as Node)?.Name} à {c.GetPosition() - j.GlobalPosition:0.0} normale {c.GetNormal():0.0}"); } return $"vitesse {j.VitesseSol:0.0}, touche : {string.Join(", ", l)}"; }
 
     static Vector3 VersScene(Globe g, Massif m, Vector2 q) { var v = g.VersScene(m.Plan.De(q) * (g.P.Rayon + 1f)); v.Y = 0; return v; }
 

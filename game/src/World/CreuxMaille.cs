@@ -28,7 +28,7 @@ public partial class Entrailles
             }
             if (vide || bouche) Troncons.Add((i, j, bouche));
         }
-        PlaceFoyers(); PoseReperes();
+        PlaceFoyers(); PlaceChose(); PoseReperes();
     }
 
     /// <summary>Distance à la paroi, lue sur la carte.</summary>

@@ -14,11 +14,12 @@ public partial class Profondeurs : Node3D
     Monde _m; Globe _g; Joueur _j; readonly Random _r = new(91); float R(float a, float b) => a + (float)_r.NextDouble() * (b - a);
 
     // Lueurs : peur (course), calme (immobile), et le sillage noir, qui se rallume derrière la bête.
-    float _peur, _calme, _arret; Vector3 _sillage;
+    float _onde, _peur, _calme, _arret; Vector3 _sillage;
     // La chose.
     public enum Phase { Dort, Retient, Regarde, Suit }
     public Phase Ou { get; private set; } public float Eveil { get; private set; } public float Silence { get; private set; }
     /// <summary>Où elle est (repère de la planète) quand elle suit, et le rayon qu'elle éteint autour d'elle.</summary>
+    public Vector3 Visage { get; private set; }
     public Vector3 Elle { get; private set; } public float Nuit { get; private set; }
     float _tNuit, _tPhase, _repos, _paix, _tSouffle, _souffle, _oeil, _tPas; Massif _chez; MeshInstance3D _masse; ShaderMaterial _mat; Vector3 _siege; readonly MeshInstance3D[] _yeux = new MeshInstance3D[2];
     class Paire { public MeshInstance3D N; public Vector3 P; public float T, TCil, Vu; }
@@ -50,7 +51,7 @@ public partial class Profondeurs : Node3D
         // La course éteint ; l'immobilité fait battre.
         float b = _j.Tapage; _peur = Mathf.MoveToward(_peur, dessous ? Bruit.Lisse(0.30f, 0.75f, b) : 0, dt * (b > 0.3f ? 2.6f : 0.45f)); _arret = _j.VitesseSol < 0.15f ? _arret + dt : 0; _calme = Mathf.MoveToward(_calme, dessous && _arret > 2.5f ? 1 : 0, dt * 0.5f);
         _sillage = _sillage == Vector3.Zero || _sillage.DistanceTo(ici) > 40f ? ici : _sillage.Lerp(ici, 1f - Mathf.Exp(-0.45f * dt)); if (_sillage.DistanceTo(ici) > 13f) _sillage = ici + (_sillage - ici).Normalized() * 13f;
-        Global("creux_bete", ici, _peur); Global("creux_sillage", _sillage, _calme); _g.Peur = _peur; _g.NuitP = Elle; _g.NuitR = Nuit;
+        Global("creux_bete", ici, _peur); Global("creux_sillage", _sillage, _calme); _onde = Mathf.MoveToward(_onde, dessous && _j.Nage ? 0.25f + 0.75f * b : 0, dt * 0.8f); if (_onde > 0) { _g.Onde = ici; } _g.OndeF = _onde; _g.Peur = _peur; _g.NuitP = Elle; _g.NuitR = Nuit;
         Guette(dt, dessous, b); Veille(dt, dessous, b, ici); Global("creux_nuit", Elle, Nuit);
     }
 
@@ -76,8 +77,9 @@ public partial class Profondeurs : Node3D
 
     void Pose(Massif m)
     {
-        _masse?.QueueFree(); _masse = null; _chez = null; if (m == null || _g.EntraillesDe(m) is not { } e) return; var p = e.Chose(out var siege, out var centre); if (p == null) return; _chez = m; _siege = siege; Elle = siege;
+        _masse?.QueueFree(); _masse = null; _chez = null; if (m == null || _g.EntraillesDe(m) is not { } e) return; var p = e.Chose(out var siege, out var centre, out var visage); _chez = m; Visage = visage; _siege = siege; Elle = siege;
         _mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/chose.gdshader") }; _mat.SetShaderParameter("centre", centre); _masse = new MeshInstance3D { Name = "Chose", Mesh = p.Maillage(_mat), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; _g.AddChild(_masse);
+        var corps = new StaticBody3D { CollisionLayer = 1, CollisionMask = 0 }; corps.AddToGroup("creux"); corps.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = p.Corps.ToArray(), BackfaceCollision = true } }); _masse.AddChild(corps);
     }
 
     void Change(Phase p) { Ou = p; _tPhase = 0; }
@@ -108,7 +110,7 @@ public partial class Profondeurs : Node3D
             {
                 var but = e.Etape(elle, q, out float reste); float v = _paix > 0.8f ? 0.5f : Mathf.Max(3.4f, _j.Course * 0.80f); if (reste > 3.2f) { var pas = (but - elle).LimitLength(v * dt); elle += pas; } _chez.Lit(elle, out var c); Elle = _chez.Plan.De(elle) * (_g.P.Rayon + c.F);
                 if ((_tPas -= dt) <= 0 && v > 1f) { _tPas = R(0.75f, 1.05f); Son.Sons.Moi?.Joue("loin/pierre", _g.VersScene(Elle), -2f, 0.45f, 22f, 5, null, 0.1f); if (reste < 16f) _m.Cam.Secoue(0.16f); }
-                if (reste < 3.4f && _paix < 0.8f) { _m.Survie?.Blesse(_m.Survie.VieMax * 0.38f, "Prise dans le noir, sous la montagne."); Prises++; _m.Cam.Secoue(1f); Rendort(75f); }
+                if (reste < 3.4f && _paix < 0.8f) { _m.Hud?.Coup(1f); _m.Survie?.Blesse(38f, "Prise dans le noir, sous la montagne."); Prises++; _m.Cam.Secoue(1f); Rendort(75f); }
             }
             // Immobile et muet, on n'est plus là ; dehors non plus.
             if (_paix > 6f || m != _chez && _tNuit > 6f || _tNuit > 80f) Rendort(35f);

@@ -147,7 +147,7 @@ public class Massif
         c.W = 1.1f * Mathf.Log(somme) + (0.75f * Bruit.Perlin(q.X / 6.5f, q.Y / 6.5f, gr + 11) + 0.35f * Bruit.Perlin(q.X / 2.8f, q.Y / 2.8f, gr + 12)) * Mathf.Clamp(c.R / 6f, 0.45f, 1f);
         c.F += dedans * (0.30f * Bruit.Perlin(q.X / 10f, q.Y / 10f, gr + 13) + 0.09f * Bruit.Perlin(q.X / 3.7f, q.Y / 3.7f, gr + 14));
         // Le lac : la roche plonge sous le niveau de la mer, l'eau y monte d'elle-même.
-        if (LacR > 0 && q.DistanceTo(Lac) is var dl && dl < LacR * 1.4f) { float av = c.F; c.F = Mathf.Lerp(-2.9f, c.F, Bruit.Lisse(LacR * 0.42f, LacR, dl * (1f + 0.16f * Bruit.Perlin(q.X / 5f, q.Y / 5f, gr + 17)))); c.H += av - c.F; }
+        if (LacR > 0 && q.DistanceTo(Lac) is var dl && dl < LacR * 1.4f) { float av = c.F; /* une grève en pente égale : qui y tombe en ressort à pied */ c.F = Mathf.Lerp(-Mathf.Min(2.6f, LacR * 0.32f), c.F, Mathf.Clamp((dl * (1f + 0.10f * Bruit.Perlin(q.X / 5f, q.Y / 5f, gr + 17)) / LacR - 0.18f) / 0.92f, 0, 1)); c.H += av - c.F; }
         c.H *= 1f + 0.15f * dedans * Bruit.Perlin(q.X / 8f, q.Y / 8f, gr + 15);
         foreach (var o in Salles) foreach (var (p, r) in o.Colonnes)
         {

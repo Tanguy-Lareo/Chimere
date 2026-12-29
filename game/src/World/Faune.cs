@@ -197,7 +197,7 @@ public partial class Faune : Node3D
             float dist = d.Length(); if (poisson && _m.Joueur.Plonge) dist = new Vector2(dist, a.Pos.Y - j.Y - _m.Joueur.HauteurCorps * 0.6f).Length();
             // La lueur traverse le décor : on ne l'allume que lorsque la bête a les pattes dans l'eau.
             if (a.Noeud.GetChildCount() > 0) ((Node3D)a.Noeud.GetChild(0)).Visible = dist < 32f && _m.Joueur.ProfondeurEau > 0.1f;
-            if (_nomade && (dist > 150f || dist > 28f && a.Aliment == "proie" && ((Globe)_ile).Separe(a.Pos + Vector3.Up * 0.4f, j + Vector3.Up * 0.5f))) { Installe(a, j); continue; }
+            if (_nomade && (dist > 150f || a.Dessous && !_ile.Boyau(a.Pos + Vector3.Up * 0.4f, out _) || dist > 28f && a.Aliment == "proie" && ((Globe)_ile).Separe(a.Pos + Vector3.Up * 0.4f, j + Vector3.Up * 0.5f))) { Installe(a, j); continue; }
             if (dist > 130f) continue;
             // Une approche lente se remarque de plus près qu'une charge.
             if (a.Dessous && dist < 40f && ((Globe)_ile).Separe(a.Pos + Vector3.Up * 0.4f, j + Vector3.Up * 0.5f)) dist = 40f;

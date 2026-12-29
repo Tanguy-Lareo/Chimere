@@ -12,11 +12,11 @@ public static class CapturesCreux
     {
         var g = m.Globe; var p = g.P; var j = m.Joueur; if (p.Massifs.Count == 0) return; var ma = p.Massifs.OrderBy(o => o.Plan.Dir.DistanceTo(p.Depart)).First(); var en = ma.Entrees[0]; var ga = en.G;
         // La bête en un point du plan, tournée vers un autre ; cam : lacet autour d'elle (0 = de dos).
-        async Task Vue(string nom, Vector2 ou, Vector2 vers, bool dedans, float cam = 0.3f, float tangage = 0.12f, float dist = 0, float marche = 0, int attente = 6)
+        async Task Vue(string nom, Vector2 ou, Vector2 vers, bool dedans, float cam = 0.3f, float tangage = 0.12f, float dist = 0, float marche = 0, int attente = 6, Profondeurs.Phase? eveil = null)
         {
             if (!voulue(nom)) return; m.Hud.EffaceDecouverte(); var d = ma.Plan.De(ou); g.Rejoint(d, ma.Plan.De(vers)); ma.Lit(ou, out var c); j.Place(new Vector3(0, dedans ? c.F + 0.3f : 200f, 0), Mathf.Pi, dedans);
             if (m.Sauvages != null) m.Sauvages.Actives = false; m.Survie.Insensible = true; m.Cam.Cadre(j, g); m.Cam.Suit = true; m.Cam.Lacet = cam; m.Cam.Tangage = tangage; if (dist > 0) m.Cam.Distance = dist;
-            RenderingServer.RenderLoopEnabled = false; m.Ambiance.Suit(g, j.GlobalPosition, 0, true); j.Voulu = Vector3.Forward * marche; await images(70); RenderingServer.RenderLoopEnabled = true; await images(attente); enregistre(nom); j.Voulu = Vector3.Zero;
+            RenderingServer.RenderLoopEnabled = false; m.Ambiance.Suit(g, j.GlobalPosition, 0, true); j.Voulu = Vector3.Forward * marche; await images(70); if (eveil is { } ev) { for (int t = 0; t < 2400 && m.Profondeurs.Ou < ev; t++) { j.Vacarme = 1; await images(1); } j.Vacarme = 0; if (ev == Profondeurs.Phase.Suit) for (int t = 0; t < 200; t++) { j.Vacarme = 0.5f; await images(1); } else await images(45); attente = 6; m.Hud.EffaceDecouverte(); } RenderingServer.RenderLoopEnabled = true; await images(attente); enregistre(nom); j.Voulu = Vector3.Zero;
             GD.Print($"[capture] {nom} : bête à {j.GlobalPosition.Y:0.0} m, sol {g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z, j.GlobalPosition.Y):0.0}, dehors {g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z):0.0}, voûte {g.Plafond(j.GlobalPosition.X, j.GlobalPosition.Z, j.GlobalPosition.Y):0.0}, noir {m.Ambiance.Noir:0.00}, {g.Creux}");
         }
         Vector2 U(Vector2 a, Vector2 b) => (b - a).Normalized();
@@ -43,6 +43,23 @@ public static class CapturesCreux
         if (ma.LacR > 0) await Vue("creux-lac", ma.Lac + U(ma.Lac, gs.P) * (ma.LacR + 3f), ma.Lac, true, 0.35f, 0.30f, 8f);
         if (ma.Tanieres.Count > 0) { var ta = ma.Tanieres[0].p; var so = ma.Salles.OrderBy(o => o.P.DistanceTo(ta)).First(); await Vue("creux-taniere", ta + U(ta, so.P) * 5.5f, ta, true, 0.3f, 0.14f, 5f); }
         if (voulue("creux-geant")) { var ge = g.EntraillesDe(ma); if (ge == null) { g.Rejoint(ma.Plan.Dir); ge = g.EntraillesDe(ma); } var f = ge.Foyers.Where(f => f.Sorte == Sorte.Geant).OrderByDescending(f => f.Taille).First(); var q = new Vector2(f.Pied.X, f.Pied.Z); await Vue("creux-geant", q + U(q, gs.P) * f.Taille * 0.55f, q, true, 0.3f, -0.06f, 6f); }
+        // La masse dans la paroi, endormie puis l'œil ouvert ; la nuit qui marche ; le chasseur sans yeux.
+        var fo = ma.Salles.FirstOrDefault(o => o.Fond) ?? ma.Salles[^1];
+        if (voulue("creux-chose") || voulue("creux-oeil") || voulue("creux-nuit"))
+        {
+            g.Rejoint(ma.Plan.De(fo.P)); j.Place(new Vector3(0, fo.F + 0.3f, 0), 0, true); await images(10); if (m.Profondeurs.Siege is { } si)
+            {
+                var qv = ma.Plan.Vers(m.Profondeurs.Visage.Normalized()); var qs = ma.Plan.Vers(g.Ici(si)); var dq = U(qs, fo.P); m.Profondeurs.Essai = true; await Vue("creux-chose", qs + dq * fo.R * 0.75f, qs, true, 0.3f, 0.04f, 6f);
+                if (voulue("creux-oeil")) { await Vue("creux-oeil", qv + U(qv, fo.P) * 7f, qv, true, 0.45f, 0.04f, 4.5f, 0, 200, Profondeurs.Phase.Regarde); }
+                if (voulue("creux-nuit")) await Vue("creux-nuit", qs + dq * 9f, qs, true, 0.2f, 0.06f, 6f, 0, 6, Profondeurs.Phase.Suit); m.Profondeurs.Essai = false;
+            }
+        }
+        if (voulue("creux-chasse") && m.Sauvages != null)
+        {
+            var v = m.Sauvages; var nid = v.Nids.Where(n => n.Sol != null && n.E.Aveugle && p.MassifPres(n.Dir, out _) == ma).First(); var qn = ma.Plan.Vers(nid.Dir); var so = ma.Salles.OrderBy(o => o.P.DistanceTo(qn)).First(); v.Actives = true; v.Presse = true; m.Survie.Insensible = true; g.Rejoint(ma.Plan.De(so.P + (so.P - qn) * 0.6f), nid.Dir); ma.Lit(so.P + (so.P - qn) * 0.6f, out var cc); j.Place(new Vector3(0, cc.F + 0.3f, 0), Mathf.Pi, true); m.Cam.Cadre(j, g); m.Cam.Suit = true; RenderingServer.RenderLoopEnabled = false;
+            for (int t = 0; t < 1200 && nid.Membres.Count == 0; t++) await images(1); if (nid.Membres.FirstOrDefault() is { } bl) { bl.Pos = v.Place(nid); bl.Etat = Etat.Repos; bl.Faim = 1; await images(40); for (int t = 0; t < 400 && bl.Pos.DistanceTo(j.GlobalPosition) > 5.5f; t++) { j.Vacarme = 0.9f; bl.Souffle = 1; await images(1); } var d = bl.Pos - j.GlobalPosition; m.Cam.Lacet = Mathf.Atan2(-d.X, -d.Z) + 0.55f; m.Cam.Tangage = 0.10f; m.Cam.Distance = 5f; m.Hud.EffaceDecouverte(); RenderingServer.RenderLoopEnabled = true; await images(14); enregistre("creux-chasse"); GD.Print($"[capture] creux-chasse : {bl.E.Nom} {bl.Etat} à {bl.Pos.DistanceTo(j.GlobalPosition):0.0} m, {string.Join(" ", bl.E.Plan.Parts.Select(k => k.Key + "=" + k.Value.Id))}"); }
+            RenderingServer.RenderLoopEnabled = true; v.Actives = false;
+        }
         await Vue("creux-cime", ma.Pic(0) + U(ma.Pic(0), ma.Pic(1)) * 9f, ma.Pic(1), false, 0.5f, 0.22f, 9f);
         if (voulue("creux-survol"))
         {

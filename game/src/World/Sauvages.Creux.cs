@@ -11,7 +11,7 @@ public partial class Sauvage
     /// <summary>Dernier bruit entendu : d'où il venait (repère de la planète), et depuis quand.</summary>
     public Vector3 Entendu; public float TEntendu = 99f;
     /// <summary>Chemin réel jusqu'au joueur, par les galeries (m).</summary>
-    public float Trajet;
+    public float Trajet, TPerdue;
     /// <summary>Sous la montagne, à la dernière réflexion.</summary>
     public bool Dessous;
 }
@@ -25,7 +25,7 @@ public partial class Sauvages
     /// <summary>Nids du dessous : quelques tanières par montagne, ajoutées après tous les autres nids.</summary>
     void PoseTanieres()
     {
-        var chasse = Especes.FirstOrDefault(e => e.Grotte && e.Chasse); var proie = Especes.FirstOrDefault(e => e.Grotte && !e.Chasse); if (chasse == null || proie == null) return;
+        var chasse = Especes.FirstOrDefault(e => e.Grotte && e.Aveugle); var proie = Especes.FirstOrDefault(e => e.Grotte && !e.Aveugle); if (chasse == null || proie == null) return;
         foreach (var m in _g.P.Massifs) foreach (var (q, ch) in m.Tanieres) { var e = ch ? chasse : proie; Nids.Add(new Nid { Id = Nids.Count, Dir = m.Plan.De(q), E = e, Effectif = ch ? 1 : 3, Sol = m.Lit(q, out var c) ? c.F : 0 }); }
     }
 

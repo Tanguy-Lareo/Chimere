@@ -73,10 +73,12 @@ public partial class Sauvages : Node3D
         return o with { Y = _g.HeightAt(o.X, o.Z, y) };
     }
 
+    void Retrouve(Sauvage b) { b.Pos = Pres(b); b.TEtape = 0; b.Dessous = SousTerre(b.Pos); var saut = new Transform3D(Basis.Identity, b.Pos - b.C.GlobalPosition); b.C.GlobalPosition = b.Pos; b.C.Walker.Rebase(saut); }
+
     void Quitte()
     {
         foreach (var b in Betes.ToList())
-            if (b.Allie && b.Vivante) { b.Pos = Pres(b); b.Etat = Etat.Suit; b.Bete = null; var saut = new Transform3D(Basis.Identity, b.Pos - b.C.GlobalPosition); b.C.GlobalPosition = b.Pos; b.C.Walker.Rebase(saut); }
+            if (b.Allie && b.Vivante) { b.Etat = Etat.Suit; b.Bete = null; Retrouve(b); }
             else Retire(b);
         _cibleJoueur = null; _tNids = 0; _tNaissance = 0; Age = 0;
     }
@@ -129,9 +131,12 @@ public partial class Sauvages : Node3D
                 if (n.Noeud == null && d < PorteeNid) LeveNid(n); else if (n.Noeud != null && d > PorteeNid * 1.15f) { n.Noeud.QueueFree(); n.Noeud = null; }
                 if (n.Morts > 0) { n.Repeuple -= 0.5f; if (n.Repeuple <= 0) { n.Morts--; n.Repeuple = 150f; } }
             }
+            bool profond = _g.P.Massifs.Count > 0 && _g.Dedans(_j.GlobalPosition + Vector3.Up * 0.5f) > 0.97f;
             for (int i = Betes.Count - 1; i >= 0; i--)
             {
                 var b = Betes[i]; float d = Plat(b.Pos, _j.GlobalPosition);
+                // Au fond d'une galerie, celles du dehors s'effacent : la place revient à ce qui vit ici.
+                if (profond && b.Nid.Sol == null && !b.Allie && !b.Dessous && b.Etat is not (Etat.Traque or Etat.Attaque)) { Retire(b); continue; }
                 if (d > Oubli && !b.Allie || !b.Vivante && (b.Viande <= 0 && b.Age > 6f || b.Age > 110f && d > 14f)) Retire(b);
             }
         }
@@ -423,6 +428,8 @@ public partial class Sauvages : Node3D
         // L'alliée se bat aux côtés du joueur.
         var ennemi = Betes.Where(o => o.Vivante && !o.Allie && o.Joueur && o.Etat is Etat.Attaque or Etat.Traque && Plat(o.Pos, _j.GlobalPosition) < 16f).OrderBy(o => Plat(o.Pos, s.Pos)).FirstOrDefault() ?? (_cibleJoueur is { Vivante: true, Allie: false } c && Plat(c.Pos, s.Pos) < 20f ? c : null);
         if (ennemi != null && s.Vie > s.E.Vie * 0.3f) { s.Bete = ennemi; Passe(s, Etat.Attaque, 12f); return; }
+        // La montagne entre elle et le joueur : elle prend par les galeries ; si elle n'y arrive pas, elle le retrouve plus loin.
+        bool lui = SousTerre(_j.GlobalPosition); if (lui || s.Dessous) { s.Trajet = Marche(s, _j.GlobalPosition); s.TPerdue = lui != s.Dessous && !_j.EnVol && Mathf.Abs(s.Pos.Y - _j.GlobalPosition.Y) > 5f || s.Trajet > 48f ? s.TPerdue + Tic : 0; if (s.TPerdue > 5f) { s.TPerdue = 0; Retrouve(s); } } else s.Trajet = s.TPerdue = 0;
         s.Etat = Etat.Suit;
     }
     Sauvage _cibleJoueur;
@@ -486,7 +493,7 @@ public partial class Sauvages : Node3D
                 if (w.Striking) { w.Aim(c + Vector3.Up * 0.3f); }
                 break;
             case Etat.Suit:
-                voulu = _j.GlobalPosition - s.Pos; voulu.Y = 0; float dj = voulu.Length(), place = 3.2f + _j.Longueur + s.Rayon + (Betes.IndexOf(s) % 3) * 1.2f; regarde = _j.GlobalPosition;
+                voulu = _j.GlobalPosition - s.Pos; voulu.Y = 0; float dj = Mathf.Max(voulu.Length(), s.Trajet), place = 3.2f + _j.Longueur + s.Rayon + (Betes.IndexOf(s) % 3) * 1.2f; regarde = _j.GlobalPosition;
                 allure = dj > place + 0.4f ? Mathf.Clamp((dj - place) * 1.6f, 0.6f, s.Course) : 0; if (dj > 70f) Rejoint(s);
                 break;
             case Etat.Mange:

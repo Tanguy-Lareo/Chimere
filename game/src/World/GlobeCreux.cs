@@ -45,10 +45,10 @@ public partial class Globe
                 else if (!a.EnCours) { a.EnCours = true; Task.Run(() => { try { var e = new Entrailles(P, a.M); _faits.Enqueue(() => PrepareAntre(a, e)); } catch (Exception x) { _faits.Enqueue(() => GD.PushError($"montagne creuse : {x}")); } }); }
                 if (a.E == null) continue;
             }
-            var q = a.M.Plan.Vers(haut); if (a.Lac == null && a.M.LacR > 0) a.Lac = Nappe(a); if (a.Lac != null) a.Lac.Visible = dessous;
-            // Du dehors, on voit un peu de la galerie par la bouche la plus proche ; de loin, un rideau noir suffit.
+            var q = a.M.Plan.Vers(haut); if (a.Lac == null && a.M.LacR > 0) a.Lac = Nappe(a); if (a.Lac != null) { a.Lac.Visible = dessous; if (dessous) ((ShaderMaterial)a.Lac.MaterialOverride).SetShaderParameter("onde", new Vector4(Onde.X, Onde.Y, Onde.Z, OndeF)); }
+            // Du dehors, on voit un peu de la galerie par la bouche la plus proche ; de loin, un rideau noir suffit. Du fond aussi : le jour ne perce qu'en approchant.
             var pres = a.M.Entrees.MinBy(e => e.P.DistanceTo(q)); var seuil = pres.G.P[Mathf.Min(pres.Fleur + 4, pres.G.P.Count - 1)]; float porte = pres.P.DistanceTo(q);
-            foreach (var e in a.M.Entrees) { if (!a.Rideaux.TryGetValue(e, out var ri)) a.Rideaux[e] = ri = Rideau(a.M, e); ri.Visible = !dessous && (e != pres || porte > 45f); }
+            foreach (var e in a.M.Entrees) { if (!a.Rideaux.TryGetValue(e, out var ri)) a.Rideaux[e] = ri = Rideau(a.M, e); ri.Visible = Clos || e.P.DistanceTo(q) > 28f; }
             if (tout)
             {
                 var l = a.T.Where(t => !t.Pret && !t.EnCours && Voulu(t, q)).ToArray(); var faits = new Entrailles.Piece[l.Length];
@@ -82,7 +82,7 @@ public partial class Globe
     {
         bool clos = false;
         if (cam != null && Lis(cam.GlobalPosition, out var q, out var c, out _, out _) is { } m && c.W > -1f && c.S > 20f && _antres.FirstOrDefault(a => a.M == m)?.E is { } e)
-        { clos = true; foreach (var o in m.Entrees) for (int i = 1; i <= o.Fleur + 2 && clos; i += 2) if (e.EnVue(q, o.G.P[i])) clos = false; }
+        { clos = true; foreach (var o in m.Entrees) if (o.P.DistanceTo(q) < 52f) for (int i = 1; i <= o.Fleur + 2 && clos; i += 2) for (int k = -1; k <= 1 && clos; k++) if (e.EnVue(q, o.G.P[i] + o.U.Orthogonal() * k * o.G.L[i] * 0.62f)) clos = false; }
         if (clos == Clos && !tout) { if (clos) foreach (var p in _actives) Cache(p, true); return; }
         Clos = clos; foreach (var p in _actives) Cache(p, clos); if (_eau != null) _eau.Visible = !clos; foreach (var l in _lieux) if (l.N != null) l.N.Visible = !clos;
     }
@@ -102,7 +102,7 @@ public partial class Globe
     MeshInstance3D Rideau(Massif m, Entree e)
     {
         int i = Mathf.Min(e.Fleur + 2, e.G.P.Count - 2); var u = (e.G.P[i + 1] - e.G.P[i]).Normalized(); float h = e.G.H[i] * 1.5f, l = e.G.L[i] * 2.8f; var d = m.Plan.De(e.G.P[i]); var z = (m.Plan.X * -u.X + m.Plan.Z * -u.Y).Normalized();
-        var o = new MeshInstance3D { Name = "Rideau", Mesh = new QuadMesh { Size = new Vector2(l, h), Material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.012f, 0.016f, 0.02f) } }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = PorteeBouche };
+        var o = new MeshInstance3D { Name = "Rideau", Mesh = new QuadMesh { Size = new Vector2(l, h), Material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.012f, 0.016f, 0.02f), CullMode = BaseMaterial3D.CullModeEnum.Disabled, DisableFog = true, DistanceFadeMode = BaseMaterial3D.DistanceFadeModeEnum.PixelAlpha, DistanceFadeMinDistance = 28f, DistanceFadeMaxDistance = 48f } }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = PorteeBouche };
         z = (z - d * z.Dot(d)).Normalized(); o.Transform = new Transform3D(new Basis(d.Cross(z), d, z), d * (_r + e.G.F[i] + h * 0.42f)); AddChild(o); return o;
     }
 
@@ -137,7 +137,7 @@ public partial class Globe
     }
 
     /// <summary>Réglés par <see cref="Profondeurs"/> : l'effroi des lueurs, et la nuit qui marche.</summary>
-    internal float Peur, NuitR; internal Vector3 NuitP;
+    internal float OndeF; internal Vector3 Onde; internal float Peur, NuitR; internal Vector3 NuitP;
     float Vie(Vector3 p, Vector3 haut) => (1f - 0.8f * Peur * Bruit.Lisse(12f, 4f, p.DistanceTo(haut * (p.Length())))) * (NuitR < 0.5f ? 1f : 0.05f + 0.95f * Bruit.Lisse(NuitR - 5f, NuitR + 2f, p.DistanceTo(NuitP)));
 
     /// <summary>Un foyer éclaire-t-il à moins de tant de mètres ? Les yeux n'aiment que le noir.</summary>
