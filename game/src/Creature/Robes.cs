@@ -27,12 +27,15 @@ public static class Robes
                 var centre = raccord.Aggregate(Vector3.Zero, (s, p) => s + p) / raccord.Length;
                 float portee = Mathf.Clamp(raccord.Average(p => p.DistanceTo(centre)) * 1.25f, 0.05f, 0.38f);
                 var chezA = Echantillon(pans, a.Cle, raccord, portee); var chezB = Echantillon(pans, b.Cle, raccord, portee); if (chezA.Count == 0 || chezB.Count == 0) continue;
-                float chezLuiA = Mathf.Min(portee, 0.42f * Etendue(pans, a.Cle, raccord)), chezLuiB = Mathf.Min(portee, 0.42f * Etendue(pans, b.Cle, raccord));
+                float chezLuiA = Mathf.Min(Portee(a.Cle, portee), 0.42f * Etendue(pans, a.Cle, raccord)), chezLuiB = Mathf.Min(Portee(b.Cle, portee), 0.42f * Etendue(pans, b.Cle, raccord));
                 foreach (var p in pans) if (p.Cle == a.Cle) Teinte(p, raccord, chezLuiA, chezB); else if (p.Cle == b.Cle) Teinte(p, raccord, chezLuiB, chezA);
             }
     }
 
     static float Loin(Vector3 p, Vector3[] l) { float d = float.MaxValue; foreach (var q in l) d = Mathf.Min(d, p.DistanceSquaredTo(q)); return Mathf.Sqrt(d); }
+
+    /// <summary>Une hanche étrangère prend la robe du flanc jusqu'au haut de la cuisse.</summary>
+    static float Portee(string cle, float portee) => Core.Slots.Membres.Any(cle.StartsWith) ? 1.5f * portee : portee;
 
     /// <summary>Jusqu'où va une pièce depuis le raccord : une petite tête sur une grosse encolure ne se laisse pas repeindre tout entière.</summary>
     static float Etendue(List<Pan> pans, string cle, Vector3[] raccord)
@@ -51,8 +54,6 @@ public static class Robes
     {
         // Un visage garde ses traits : le mélange s'arrête à la nuque et à la gorge.
         if (pan.Cle == Core.Slots.Tete) portee *= 0.6f;
-        // Une hanche étrangère prend la robe du flanc jusqu'au haut de la cuisse.
-        if (Core.Slots.Membres.Any(pan.Cle.StartsWith)) portee *= 1.5f;
         // Une mèche change de couleur d'un bloc ; la chair, facette par facette.
         var blocs = pan.Poil ? LivingSkin.Pieces(pan.P) : Enumerable.Range(0, pan.P.Length / 3).Select(t => new[] { t }).ToList();
         foreach (var b in blocs)
