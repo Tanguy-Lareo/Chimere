@@ -616,8 +616,8 @@ P["cisaille"] = {
     "cornes": (0.3, {"vitesse": 0.5}, [], {"siege": (0.0, 0.0479, -0.0287)}),
     "arriere": (1.6, {"vitesse": 1.5, "saut": 3, "portance": 30}, [], {}),
     "pied_arriere": (0.4, {}, ["saisie"], {}),
-    "queue": (1.5, {"vitesse": 1.5, "resistance": 0.5}, [], {}),
-    "dos": (4.6, {"saut": 4, "vitesse": 2.5, "endurance": 1}, ["vole"], {"voilure": 180}),
+    "queue": (1.5, {"vitesse": 0.5, "resistance": 0.5}, [], {}),
+    "dos": (4.6, {"saut": 4, "vitesse": 2, "endurance": 1}, ["vole"], {"voilure": 180}),
 }
 P["avaleur"] = {
     "corps": (80, {"nage": 1.5, "endurance": 3.5, "resistance": 1.5}, ["branchies"], {}),

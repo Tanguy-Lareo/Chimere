@@ -214,8 +214,9 @@ public partial class LivingSkin
             float rk = Radius(leg.Lower, knee, d2, -0.02f, 0.08f), ra = Mathf.Min(rk, Radius(leg.Lower, ankle, d2, -0.08f, 0.02f));
             Link(u, l, knee, (d1 + d2).Normalized(), nageoire ? 0.5f * Epaisseur(leg.Lower, knee, d2, -0.02f, 0.12f) : 0.75f * rk, -0.95f * rk, 0.95f * rk);
             Link(l, f, ankle, d2, 0.7f * ra, -0.8f * ra, 0.8f * ra);
+            // Un tibia couché vers l'arrière au-dessus de longs orteils ne les retient pas non plus.
             // Une patte démesurée se replie bien plus qu'au repos : ses orteils suivent le pied, pas le tibia.
-            if (!nageoire && libre) { f.Up.Pied = true; f.Up.Fore = Rel(leg.Foot).Basis.Z.Normalized(); f.Up.F0 = -0.3f * ra; f.Up.F1 = 0.5f * ra; }
+            if (!nageoire && (libre || Orteils(leg.Foot, ankle, d2, ra))) { f.Up.Pied = true; f.Up.Fore = Rel(leg.Foot).Basis.Z.Normalized(); f.Up.F0 = -0.3f * ra; f.Up.F1 = 0.5f * ra; }
         }
         Group prev = _body; Vector3 at0 = Vector3.Zero;
         if (c.QueueSouple) Enfile(c.TailSegments[0], c.TailSegments.ToArray(), c.Blueprint.Def(Slots.Queue)?.Animal == c.Blueprint.Def(Slots.Corps)?.Animal);
@@ -446,6 +447,13 @@ public partial class LivingSkin
         if (r.Count == 0) return 0.08f;
         r.Sort();
         return Mathf.Max(r[(int)(r.Count * 0.9f)], 0.02f);
+    }
+
+    /// <summary>Vrai si les orteils, loin devant la cheville, passeraient au tibia : ils s'étireraient à chaque pas.</summary>
+    bool Orteils(Node3D pied, Vector3 at, Vector3 axe, float rayon)
+    {
+        var avant = Rel(pied).Basis.Z.Normalized();
+        return pied.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Any(m => { var xf = Rel(m); return m.Mesh.GetFaces().Any(v => { var d = xf * v - at; return d.Dot(avant) > 2f * rayon && d.Dot(axe) < 0.3f * rayon; }); });
     }
 
     /// <summary>Demi-épaisseur d'une lame : le plus petit rayon, toutes directions confondues, dans une tranche autour d'un axe.</summary>
