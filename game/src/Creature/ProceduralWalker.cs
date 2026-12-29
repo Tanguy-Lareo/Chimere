@@ -133,7 +133,7 @@ public partial class ProceduralWalker : Node
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
         SetupLife(); BorneFlexion(); BorneCou();
-        PrepareTentacules(); PrepareAntennes(); PreparePetales(); PreparePatins(); PrepareFile(); PrepareVoile(); PrepareRive(); PrepareMuseau();
+        PrepareTentacules(); PrepareAntennes(); PreparePetales(); PreparePatins(); PrepareFile(); PrepareVoile(); PrepareRive(); PrepareMuseau(); PrepareGreffe();
         if (_soudee) _flexionMax = Mathf.Min(_flexionMax, 0.32f);   // ses pinces portent la nourriture à la bouche : elle ne bascule pas dessus
     }
 
@@ -390,7 +390,7 @@ public partial class ProceduralWalker : Node
                 f.Under = Ground(p, xf.Origin.Y).Y;
                 if (_six) f.Under = Mathf.Max(f.Under, Ground(p + f.HomeVel * 0.03f, xf.Origin.Y).Y);   // levers plus brefs : le pied voit venir la marche
                 p.Y = Mathf.Max(p.Y, f.Under);   // passe par-dessus une marche ou une bosse
-                if (_libre) p = Contremarche(f, p, dt);
+                if (!_six) p = Contremarche(f, p, dt);
                 f.Pos = p;
                 if (f.T >= 1f)
                 {
@@ -582,7 +582,7 @@ public partial class ProceduralWalker : Node
             f.Stretch = 0f;
             if (Swimming || Airborne) continue;
             if (_feet.Count <= 2 || _inegal || _libre || f.Leg.Mediane) fold = Mathf.Min(fold, _crouch - Squash(f, inv * new Vector3(f.Pos.X, f.Stepping ? f.Under : f.Pos.Y, f.Pos.Z)));
-            if (f.Stepping && _libre) fold = Mathf.Min(fold, _crouch - Serre(f, xf, inv));
+            if (f.Stepping && (_libre || _greffe)) fold = Mathf.Min(fold, _crouch - Serre(f, xf, inv));
             if (f.Stepping) continue;
             f.Stretch = Stretch(f.Leg, inv * f.Pos, f.Tilt.X, f.Roll.X, f.Toe);
             need = Mathf.Max(need, f.Leg.Mediane ? Mathf.Min(f.Stretch + _crouch, 0.2f * _c.LegLength) : f.Stretch + _crouch);   // le milieu suit, il ne tire pas le tronc à terre
@@ -716,7 +716,8 @@ public partial class ProceduralWalker : Node
         var ankle = tip + level * AnkleOf(leg, slope, roll, toe, out var rolled);
         var d = levelInv * (ankle - hip);
         float l1 = leg.Knee.Length(), l2 = leg.Ankle.Length();
-        if (_libre) { Allonge(leg, d.Length(), ref l1, ref l2); d = Replie(leg, d); }
+        if (_libre || _greffe) Allonge(leg, d.Length(), ref l1, ref l2);
+        if (_libre) d = Replie(leg, d);
         // Butée souple : une patte qui s'ouvre à fond ralentit avant d'être droite, sinon le genou claque au départ.
         float full = l1 + l2, near = full * 0.955f, ease = full * 0.040f, dist = d.Length();
         if (dist > near) dist = near + ease * (1f - Mathf.Exp((near - dist) / ease));

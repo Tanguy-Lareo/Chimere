@@ -131,7 +131,7 @@ public partial class ProceduralWalker
     /// </summary>
     void Allonge(LegRig leg, float loin, ref float l1, ref float l2)
     {
-        float veut = Mathf.Clamp(loin / ((l1 + l2) * 0.95f), 1f, 1.8f);
+        float veut = Mathf.Clamp(loin / ((l1 + l2) * 0.95f), 1f, !_libre ? 1.15f : leg.Souple ? 2.6f : 1.8f);   // un tentacule s'étire bien plus qu'une patte
         leg.Etire = _dt > 0 ? Mathf.MoveToward(leg.Etire, veut, 7f * _dt) : veut;
         leg.Lower.Position = leg.Knee * leg.Etire; leg.Foot.Position = leg.Ankle * leg.Etire;
         l1 *= leg.Etire; l2 *= leg.Etire;
@@ -233,6 +233,12 @@ public partial class ProceduralWalker
     /// <summary>Longueur de l'élan quand elle attaque : celle des pattes, mais telles qu'elles se tiennent, ouvertes ou pliées.</summary>
     float Elan() => !_libre || _feet.Count == 0 ? Mathf.Max(_serpent ? 0.45f * _fileL : _legLen, 0.32f * _c.Living.BackLength)
         : Mathf.Max(0.28f, Mathf.Min(Mathf.Max(_legLen, 0.32f * _c.Living.BackLength), 0.95f * _feet.Average(f => RestHip(f.Leg))));
+
+    bool _greffe;   // un pied d'un autre animal au bout d'une patte : elle n'a plus tout à fait la longueur qu'il faut, elle s'étire un peu
+    void PrepareGreffe()
+    {
+        _greffe = !_six && _c.Blueprint is { } bp && Slots.Membres.Any(s => bp.Def(s) is { } patte && bp.Def("pied_" + s) is { Model: not null } pied && pied.Animal != patte.Animal);
+    }
 
     /// <summary>Le nez d'une marche se franchit en montant d'abord : le pied grimpe contre elle, sans sauter plus haut que la patte ne sait se plier.</summary>
     static Vector3 Contremarche(FootState f, Vector3 p, float dt)
