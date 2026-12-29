@@ -31,13 +31,13 @@ public class PlacesSecrets
     /// <summary>Ce que le semis laisse libre : point et rayon.</summary>
     public readonly List<(Vector3 dir, float r)> Vides = new();
 
-    readonly Planete _p; public double T1, T2, T3;
+    readonly Planete _p;
 
     public PlacesSecrets(Planete p)
     {
         _p = p; var r = new Random(unchecked(p.Param.Graine * 7919 + 4177));
         var ordre = Enum.GetValues<Secret>().OrderBy(_ => r.Next()).ToArray(); for (int i = 0; i < ordre.Length; i++) if (Tous || i < ParMonde) Portes.Add(ordre[i]);
-        var t = System.Diagnostics.Stopwatch.StartNew(); (Dormeur, CapDormeur) = Plaine(r.Next(1 << 20)); T1 = t.Elapsed.TotalMilliseconds; Fil = Sommet(); T2 = t.Elapsed.TotalMilliseconds; Portrait = Loin(r.Next(1 << 20)); T3 = t.Elapsed.TotalMilliseconds; CapPortrait = (float)r.NextDouble() * Mathf.Tau;
+        (Dormeur, CapDormeur) = Plaine(r.Next(1 << 20)); Fil = Sommet(); Portrait = Loin(r.Next(1 << 20)); CapPortrait = (float)r.NextDouble() * Mathf.Tau;
         if (Dormeur is { } d) { if (Portes.Contains(Secret.Dormeur)) foreach (float s in new[] { -10f, -5f, 0f, 5f, 10f }) Vides.Add((Vers(d, CapDormeur, s), 6.5f)); } else Portes.Remove(Secret.Dormeur);
         if (Fil is { } f) { if (Portes.Contains(Secret.Fil)) Vides.Add((f, EmpriseFil)); } else Portes.Remove(Secret.Fil);
         if (Portrait is { } q) { if (Portes.Contains(Secret.Portrait)) Vides.Add((q, EmprisePortrait)); } else Portes.Remove(Secret.Portrait);
@@ -82,7 +82,7 @@ public class PlacesSecrets
             if (pris.Any(q => Ecart(q, d0) < 45f)) continue; pris.Add(d0); if (pris.Count > 60) break;
             // De proche en proche jusqu'au sommet voisin.
             var d = d0; float h = _p.Hauteur(d); for (float pas = 6f; pas > 0.8f; pas *= 0.6f) for (int e = 0; e < 12; e++) { bool monte = false; for (int k = 0; k < 8; k++) { var q = Vers(d, k * 0.785f, pas); float hq = _p.Hauteur(q); if (hq > h) { h = hq; d = q; monte = true; } } if (!monte) break; }
-            if (_p.ZoneAtBrute(d) == Zone.Feu || !Vierge(d, 12f) || _p.Aplomb(d) < 0.80f || !Gravit(d)) continue;
+            if (_p.ZoneAtBrute(d) == Zone.Feu || !Vierge(d, 12f) || Plat(d, 1.5f) > 1.1f || !Gravit(d)) continue;
             return d;
         }
         return null;
@@ -93,7 +93,7 @@ public class PlacesSecrets
     {
         for (int k = 0; k < 16; k++)
         {
-            bool ok = true; float h = _p.Altitude(d); for (float s = 2f; s <= 60f && ok; s += 2f) { float n = _p.Altitude(Vers(d, k * Mathf.Tau / 16, s)); if (h - n > 2.1f || n < 0.3f) ok = false; h = n; }
+            bool ok = true; float h = _p.Hauteur(d); for (float s = 2f; s <= 60f && ok; s += 2f) { float n = _p.Hauteur(Vers(d, k * Mathf.Tau / 16, s)); if (h - n > 2.1f || n < 0.3f) ok = false; h = n; }
             if (ok) return true;
         }
         return false;
@@ -102,15 +102,14 @@ public class PlacesSecrets
     /// <summary>Un replat à l'autre bout du monde.</summary>
     Vector3? Loin(int de)
     {
-        const int n = 2600; Vector3? mieux = null; float note = -1e9f;
-        for (int i = 0; i < n; i++)
-        {
-            var d = Point(i, n); float loin = d.DistanceTo(_p.Depart) / 2f; if (loin < 0.62f || loin * 10f + 1f < note) continue;
-            if (_p.Mer(d) > 0.05f || Biomes.Special(_p.ZoneAtBrute(d)) || _p.ZoneAtBrute(d) is Zone.Mer or Zone.Lagon or Zone.Marais || _p.Hauteur(d) is < 2f or > 45f || _p.Sentier(d) < 14f) continue;
-            float v = loin * 10f + Bruit.Alea(i, de, 5); if (v <= note || _p.Aplomb(d) < 0.95f || !Vierge(d, 20f)) continue; note = v; mieux = d;
-        }
-        return mieux;
+        const int n = 2600; var l = new List<(Vector3 d, float v)>(); for (int i = 0; i < n; i++) { var d = Point(i, n); float loin = d.DistanceTo(_p.Depart) / 2f; if (loin > 0.62f) l.Add((d, loin * 10f + Bruit.Alea(i, de, 5))); }
+        foreach (var (d, _) in l.OrderByDescending(x => x.v))
+            if (_p.Mer(d) < 0.05f && _p.ZoneAtBrute(d) is var z && !Biomes.Special(z) && z is not (Zone.Mer or Zone.Lagon or Zone.Marais) && _p.Sentier(d) > 14f && _p.Hauteur(d) is > 2f and < 45f && Vierge(d, 20f) && Plat(d, 4f) < 0.9f) return d;
+        return null;
     }
+
+    /// <summary>Dénivelé (m) sur un cercle, relevé sur le relief brut : demander l'aplomb calculerait la parcelle entière.</summary>
+    float Plat(Vector3 d, float r) { float h = _p.Hauteur(d), m = 0; for (int k = 0; k < 6; k++) m = Mathf.Max(m, Mathf.Abs(_p.Hauteur(Vers(d, k * Mathf.Tau / 6, r)) - h)); return m; }
 
     /// <summary>Recette : ce qui ne va pas dans ces places, et leur reproductibilité.</summary>
     public static void Controle(Planete p, Action<bool, string> V)
