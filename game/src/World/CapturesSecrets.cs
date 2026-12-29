@@ -74,7 +74,7 @@ public static class CapturesSecrets
             if (voulue("verre-rompt") || voulue("verre-eclats"))
             {
                 await Pose(Autour(an, 7.5f), pierre, 0.32f, 0.12f, 7f); m.Dangers.Force(1f, Autour(an + Mathf.Pi, 2.6f)); m.Dangers.Net(); Muet(true); for (int i = 0; i < 60 && !m.Dangers.VaRompre; i++) { m.Dangers.Force(1f, Autour(an + Mathf.Pi, 2.6f)); await Saute(1); } GD.Print($"[capture] va rompre {m.Dangers.VaRompre}"); await Saute(34); Muet(false); if (voulue("verre-rompt")) { await images(5); enregistre("verre-rompt"); }
-                int r = m.Dangers.Rompus; Muet(true); for (int i = 0; i < 90 && m.Dangers.Rompus == r; i++) await Saute(1); Muet(false); await images(15); if (voulue("verre-eclats")) enregistre("verre-eclats");
+                int r = m.Dangers.Rompus; Muet(true); for (int i = 0; i < 90 && m.Dangers.Rompus == r; i++) await Saute(1); Muet(false); for (int i = 0; i < 11; i++) await m.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); if (voulue("verre-eclats")) enregistre("verre-eclats");
             }
         }
         m.Hud.Visible = hud;

@@ -53,7 +53,7 @@ public partial class Dangers
             _charge -= dt; _marqueV.SetShaderParameter("avancee", Mathf.Clamp(1f - _charge / PreavisEclat, 0, 1)); if (_charge > 0) return;
             Rompus++; _mort = 1f; _repit = 5f; Chant = 0.35f; float d = p.Normalized().DistanceTo(Menace) * _g.P.Rayon; var o = _g.VersScene(_pied);
             Son.Sons.Moi?.Joue("loin/glace", o + Vector3.Up * 2f, 7f, 0.8f, 26f, 4); Son.Sons.Moi?.Joue("loin/cristal", o + Vector3.Up * 3f, 6f, 0.55f, 26f, 3);
-            _eclats.Position = _pied + Menace * 2.6f; _eclats.Restart(); _eclats.Emitting = true; _m.Cam.Secoue(Mathf.Lerp(1.1f, 0.2f, Bruit.Lisse(4f, 22f, d)));
+            _eclats.Transform = new Transform3D(Planete.Base(Menace), _pied + Menace * 2.6f); _eclats.Restart(); _eclats.Emitting = true; _m.Cam.Secoue(Mathf.Lerp(1.1f, 0.2f, Bruit.Lisse(4f, 22f, d)));
             if (d < RayonEclat && p.Length() - _pied.Length() < 9f)
             {
                 Atteint(Mathf.Lerp(38f, 24f, d / RayonEclat), 0.8f, new Color(0.62f, 0.86f, 1f), "Le cristal a rompu : tu fais trop de bruit", "Criblée d’éclats de cristal.");
@@ -75,7 +75,7 @@ public partial class Dangers
     {
         var f = new Facettes(); var r = new Random(5); var a = new Vector3(0, 0.24f, 0); var b = new Vector3(0, -0.10f, 0); for (int i = 0; i < 3; i++) { Vector3 P(int k) => new(Mathf.Cos(k * Mathf.Tau / 3) * 0.055f, 0, Mathf.Sin(k * Mathf.Tau / 3) * 0.055f); var c = new Color(0.62f, 0.84f, 0.95f, 0.45f) * (0.75f + 0.25f * (float)r.NextDouble()); f.TriDehors(P(i), P(i + 1), a, Vector3.Zero, c); f.TriDehors(P(i), P(i + 1), b, Vector3.Zero, c); }
         var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/lueur.gdshader") }; m.SetShaderParameter("force", 1.3f);
-        var q = new ParticleProcessMaterial { Direction = Vector3.Up, Spread = 85f, InitialVelocityMin = 5f, InitialVelocityMax = 17f, Gravity = new Vector3(0, -15f, 0), ScaleMin = 0.6f, ScaleMax = 3.2f, AngularVelocityMin = -540, AngularVelocityMax = 540, AngleMin = 0, AngleMax = 360, EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Sphere, EmissionSphereRadius = 1.6f, ParticleFlagRotateY = true };
+        var q = new ParticleProcessMaterial { Direction = Vector3.Up, Spread = 85f, InitialVelocityMin = 5f, InitialVelocityMax = 17f, Gravity = new Vector3(0, -15f, 0), ScaleMin = 0.6f, ScaleMax = 3.2f, EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Sphere, EmissionSphereRadius = 1.6f, ParticleFlagAlignY = true };
         var n = new GpuParticles3D { Amount = 130, OneShot = true, Explosiveness = 0.97f, Lifetime = 1.5f, Emitting = false, LocalCoords = false, ProcessMaterial = q, DrawPass1 = f.Maillage(m), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityAabb = new Aabb(new Vector3(-26, -14, -26), new Vector3(52, 44, 52)) }; _g.AddChild(n); return n;
     }
 
