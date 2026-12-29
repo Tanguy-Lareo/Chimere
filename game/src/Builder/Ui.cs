@@ -150,7 +150,7 @@ public static class Ui
 
     public static string Capacite(string c) => c switch
     {
-        "saisie" => "Saisie", "grimpe" => "Grimpe", "nage" => "Nageur endurant", "fond" => "Marche au fond de l’eau", "vole" => "Ailes", "flotte" => "Flotte sur l’eau", "rive" => "Se hisse sur la rive",
+        "saisie" => "Saisie", "grimpe" => "Grimpe", "nage" => "Nageur endurant", "fond" => "Marche au fond de l’eau", "vole" => "Ailes", "flotte" => "Flotte sur l’eau", "rive" => "Se hisse sur la rive", "suspend" => "Flotte dans l’air", "engourdit" => "Engourdit",
         "eau_trouble" => "Voit en eau trouble", "sobre" => "Sobre", "vision_large" => "Vision large",
         "vision_precise" => "Vision précise", "alerte" => "Ouïe en alerte", "anti_sable" => "Yeux anti-sable",
         _ => Majuscule(c.Replace('_', ' ')),

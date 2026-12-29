@@ -20,7 +20,7 @@ public static class EssaiGarde
         void V(string quoi, bool ok, string dit) { if (!ok) rates++; GD.Print($"[garde] {(ok ? "OK   " : "ÉCHEC")} {quoi} : {dit}"); }
         try
         {
-            foreach (var nom in noms ?? new[] { "loup", "corbeau", "loup+tete:corbeau", "cerf+dos:corbeau", "gorille+avant@2", "extreme3" })
+            foreach (var nom in noms ?? new[] { "loup", "corbeau", "loup+tete:corbeau", "cerf+dos:corbeau", "gorille+avant@2", "extreme3", "souffleur", "varan+milieu:varan+dos:linceul+queue:enlaceur" })
                 foreach (bool peinte in new[] { false, true })
                 {
                     CreatureBlueprint B() { var b = Exemples.Get(nom); if (peinte) b.Peinture.Couches.AddRange(RobesPretes.Get("Zèbre")); return b; }
@@ -32,6 +32,11 @@ public static class EssaiGarde
                     ulong t0 = Sauvages.Depart(); var vite = CreatureAssembler.Build(B(), true, false); GD.Print($"[garde]       aperçu {(Sauvages.Depart() - t0) / 1000.0:0} ms de fil"); vite.Free();
                     if (peinte)
                     {
+                        // Une peau reprise repart de zéro : la membrane doit recevoir la peinture à nouveau.
+                        var chair = reference.Living.Mesh; bool nue = Enumerable.Range(0, reference.Living.Surfaces.Count).Any(i => CreatureAssembler.EstMembrane(chair.Mesh.SurfaceGetMaterial(i)) && chair.GetSurfaceOverrideMaterial(i) == null); V($"{nom}, membrane peinte", !nue, nue ? "restée nue" : "oui");
+                        // Peau connue, peinture nouvelle : elle se calcule sur la peau relue, membranes comprises.
+                        foreach (var f in Directory.GetFiles(d, "*.teinte")) File.Delete(f);
+                        var repeinte = Une(out _, out _); V($"{nom}, repeint", Ecart(reference, repeinte) is null, Ecart(reference, repeinte) ?? "identique"); repeinte.Free(); OS.DelayMsec(200);
                         foreach (var f in Directory.GetFiles(d)) { var o = File.ReadAllBytes(f); File.WriteAllBytes(f, o[..(o.Length / 2)]); }
                         var abimee = Une(out _, out _); V($"{nom}, fichiers coupés", Ecart(reference, abimee) is null, Ecart(reference, abimee) ?? "recalculée"); abimee.Free();
                     }

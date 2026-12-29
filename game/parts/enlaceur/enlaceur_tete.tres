@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/enlaceur/enlaceur_tete.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "enlaceur_tete"
+DisplayName = "Tête effilée de l’enlaceur"
+Animal = "enlaceur"
+Type = 2
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("tete", "cou")
+MinScale = 0.4
+MaxScale = 3.0
+Weight = 2.2
+Stats = {"resistance": 0.5}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray()
+Posture = 0
