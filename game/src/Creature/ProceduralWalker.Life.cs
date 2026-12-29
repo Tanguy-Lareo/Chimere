@@ -464,7 +464,7 @@ public partial class ProceduralWalker
         if (_becDessous) { neck *= 0.35f; head *= 0.35f; }   // la tête porte le manteau : elle hoche à peine
         if (_c.Poche) head -= 0.26f * Mathf.Clamp(jaw, 0f, 1.2f);
         // Le S respire à chaque pas, s'ouvre un peu à la course, et se ramasse avant de frapper.
-        if (_c.Living.Sinueux != null) _deplie.Step(Striking ? _strikeT < Windup ? 0f : _strikeT < Impact + 0.06f ? _goalD : 0f : reaching ? _goalD : 0.05f + 0.22f * _effort + 0.03f * Mathf.Sin(_breath), Striking ? om : 5f, dt);
+        if (_c.Living.Sinueux != null) _deplie.Step(Striking ? _strikeT < Windup ? 0f : _strikeT < Impact + 0.06f ? _goalD : 0f : reaching ? _goalD : 0.05f + _souffleTete * 0.22f * _effort + _souffleTete * 0.03f * Mathf.Sin(_breath), Striking ? om : 5f, dt);
         _neckP.Step(neck, om, dt); _headP.Step(head, om, dt); _aimYaw.Step(yaw, fast, dt);
         _bowS.Step(Mathf.Min(bow, _flexionMax), Striking ? 14f : 6f, dt); _lunge.Step(lunge * Elan(), Striking ? om : 9f, dt);
         if (_serpent && _c.Branchies && !reaching && !Striking && !Holding) jaw = Mathf.Max(jaw, 0.30f + 0.22f * Mathf.Sin(_breath * 0.9f));   // elle respire en bâillant
