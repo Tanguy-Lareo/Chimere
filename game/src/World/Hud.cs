@@ -249,7 +249,7 @@ public partial class Hud : CanvasLayer
         _zone.Modulate = _sousZone.Modulate = new Color(1, 1, 1, a);
         _coup = Mathf.MoveToward(_coup, 0, dt * 1.6f); _sang.Visible = _coup > 0.01f; ((ShaderMaterial)_sang.Material).SetShaderParameter("force", _coup);
         _tNote += dt; float haut = _tLieu < 9f ? -372 : -186; _note.OffsetTop = haut; _note.OffsetBottom = haut + 26; _note.Modulate = new Color(1, 1, 1, Bruit.Lisse(3.2f, 2.3f, _tNote));
-        _tLieu += dt; float d = Mathf.Min(Bruit.Lisse(0f, 0.8f, _tLieu), Bruit.Lisse(9f, 7.4f, _tLieu)); _panneau.Modulate = new Color(1, 1, 1, d); _invite.Modulate = new Color(1, 1, 1, 1 - d);
+        _tLieu += dt; float d = Mathf.Min(Bruit.Lisse(0f, 0.8f, _tLieu), Bruit.Lisse(9f, 7.4f, _tLieu)); _panneau.Modulate = new Color(1, 1, 1, d); _invite.Modulate = new Color(1, 1, 1, Mathf.Max(0, 1 - 8 * d));   // l'invite attend que le bandeau, au même endroit, soit effacé
         _aide.Modulate = new Color(1, 1, 1, AideVisible ? Mathf.Lerp(0.6f, 1f, Bruit.Lisse(40f, 30f, _tAide)) : 0f); _pied.Modulate = _aide.Modulate;
         if (_tNoir < 1f && _tNoir > 0f) { _tNoir = Mathf.Max(0, _tNoir - dt * 0.8f); _noir.Color = _noir.Color with { A = _tNoir }; }
         _noir.Visible = _tNoir > 0; _forme.Modulate = new Color(1, 1, 1, _tNoir >= 1f ? 1f : Bruit.Lisse(0.6f, 1f, _tNoir));
