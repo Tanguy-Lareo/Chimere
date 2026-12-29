@@ -267,6 +267,16 @@ public partial class Seigneur : Node
         var d = _j.GlobalPosition - s.Pos; if (!alerte && dj > 9f && Mathf.Abs(Mathf.AngleDifference(s.Cap, Mathf.Atan2(d.X, d.Z))) > 1.75f) return false; return Visible(s);
     }
 
+    /// <summary>Pour les essais : la vue est dégagée entre lui et le joueur.</summary>
+    internal bool Degage => Bete is { } s && Visible(s);
+    /// <summary>Pour les essais : son humeur, et ce qui s'interpose entre lui et le joueur.</summary>
+    internal string Regard()
+    {
+        if (Bete is not { } s) return "absent"; var o = s.Pos + Vector3.Up * Mathf.Max(1.2f, s.C.TopHeight * 0.85f); var a = _j.GlobalPosition + Vector3.Up * Mathf.Max(0.4f, _j.HauteurCorps); using var q = PhysicsRayQueryParameters3D.Create(o, a, 1); q.Exclude = new() { _j.GetRid() };
+        using var hit = s.C.GetWorld3D().DirectSpaceState.IntersectRay(q); string gene = hit.Count == 0 ? "rien" : $"{((Node)hit["collider"].AsGodotObject()).GetPath()} à {hit["position"].AsVector3().DistanceTo(o):0.0} m";
+        return $"{Etat}/{s.Etat}, à {Distance:0.0} m (hauteur {s.Pos.Y - _j.GlobalPosition.Y:0.0}), ignore {_ignore:0}, faim {s.Faim:0.0}, tourné de {Mathf.RadToDeg(Mathf.Abs(Mathf.AngleDifference(s.Cap, Mathf.Atan2(a.X - o.X, a.Z - o.Z)))):0}°, entre eux : {gene}, nage {_j.Nage}, raison « {Raison} »";
+    }
+
     /// <summary>Rien de solide entre ses yeux et le dos du joueur.</summary>
     bool Visible(Sauvage s)
     {
