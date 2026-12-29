@@ -44,7 +44,7 @@ public partial class Sauvages
         }
         if (!trouve) { allure *= 0.3f; if (s.Etat is Etat.Erre) s.T = 0; }
         float tour = Mathf.Clamp(3.1f - s.C.BodyLength * 0.3f, 1.2f, 3f), e = Mathf.AngleDifference(s.Cap, cap), vire = Mathf.Clamp(e * 3f, -tour, tour); s.Cap += vire * dt;
-        s.Vitesse = Mathf.MoveToward(s.Vitesse, allure * Mathf.Max(0.35f, Mathf.Cos(e)), 4.5f * dt);
+        s.Vitesse = Mathf.MoveToward(s.Vitesse, allure * s.Vif * Mathf.Max(0.35f, Mathf.Cos(e)), 4.5f * dt);
         float pousse = Mathf.Clamp((y - s.Pos.Y) * 1.4f, -1f, 1f) * Mathf.Max(0.7f, s.Vitesse * 0.6f); s.Monte = Mathf.MoveToward(s.Monte, pousse, 5f * dt);
         var n = s.Pos + new Vector3(Mathf.Sin(s.Cap), 0, Mathf.Cos(s.Cap)) * s.Vitesse * dt + s.Recul * dt; s.Recul *= Mathf.Exp(-4f * dt);
         foreach (var o in Betes) { if (o == s || !o.Vivante) continue; var d = n - o.Pos; float l = d.Length(), min = s.Rayon + o.Rayon + 0.3f; if (l < min && l > 0.01f && o != s.Bete) n += d / l * Mathf.Min(min - l, 1.5f * dt); }

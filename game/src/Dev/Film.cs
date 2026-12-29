@@ -19,6 +19,7 @@ public partial class Film : Node3D
     Creature _c;
     Camera3D _cam;
     Vector3 _vise;
+    string _robe;   // « --robe=Tigre » : une peinture toute faite
 
     public override void _Ready()
     {
@@ -31,6 +32,7 @@ public partial class Film : Node3D
             if (V("avant") is { } av) _avant = int.Parse(av);
             if (V("angle") is { } g) _angle = float.Parse(g, CultureInfo.InvariantCulture);
             if (V("haut") is { } h) _haut = float.Parse(h, CultureInfo.InvariantCulture);
+            _robe = V("robe") ?? _robe;
             if (V("zoom") is { } z) _zoom = float.Parse(z, CultureInfo.InvariantCulture);
         }
         PartRegistry.EnsureLoaded();
@@ -56,7 +58,8 @@ public partial class Film : Node3D
             foreach (var v in new[] { P(0, 0), P(1, 0), P(1, 1), P(0, 0), P(1, 1), P(0, 1) }) st.AddVertex(v);
         }
         AddChild(new MeshInstance3D { Mesh = st.Commit(), MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 1f } });
-        _c = CreatureAssembler.Build(Exemples.Get(_nom));
+        var plan = Exemples.Get(_nom); if (_robe != null) plan.Peinture.Couches.AddRange(RobesPretes.Get(_robe));
+        _c = CreatureAssembler.Build(plan);
         _c.Walker.GroundProbe = _ => 0f;
         AddChild(_c);
         _cam = new Camera3D { Fov = 34 };

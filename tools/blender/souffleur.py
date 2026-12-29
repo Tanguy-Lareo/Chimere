@@ -17,7 +17,7 @@ from coureur import colore, fend, fut, souligne
 A = "souffleur"
 
 NOIR = srgb("#0b0c0c")
-BLEU_C, BLEU, BLEU_S = srgb("#667c84"), srgb("#3d505a"), srgb("#1f2b32")
+BLEU_C, BLEU, BLEU_S = srgb("#5d6b70"), srgb("#3c494f"), srgb("#263036")
 CREME_C, CREME, CREME_S = srgb("#a09981"), srgb("#776f58"), srgb("#3c3729")
 VERT_C, VERT = srgb("#8b947f"), srgb("#5c685b")
 CHAIR, CHAIR_S = srgb("#4a2430"), srgb("#1c0d12")
@@ -61,10 +61,10 @@ def peau(y, u):
 
 def cuir(k, y, n, c):
     """Dos d'ardoise bleue, ventre crème sale ; la limite, à mi-flanc, est découpée de grandes langues."""
-    onde = math.sin(y * 15.0 + 0.6) + 0.5 * math.sin(y * 31.0)      # y : milieu de l'anneau, le même pour ses deux triangles
-    bleu = mix(mix(BLEU_S, BLEU, 0.75 + 0.35 * _alea(c, 8)), BLEU_C, 0.40 * pas(0.35, 0.95, n.z) * (0.7 + 0.6 * _alea(c, 5)))
-    creme = mix(mix(CREME, CREME_C, 0.40 + 0.4 * _alea(c, 9)), CREME_S, 0.60 * pas(-0.15, -0.95, n.z))
-    return bleu if k < 2 or k == 2 and (onde > -0.6 or y > 0.15) or k == 3 and onde > 0.6 and y < 0.25 else creme
+    bas = y < -0.42                                                        # la croupe redevient crème, une langue bleue descend au milieu du flanc
+    bleu = mix(mix(BLEU_S, BLEU, 0.88 + 0.12 * _alea(c, 8)), BLEU_C, 0.55 * pas(0.30, 0.95, n.z))
+    creme = mix(mix(CREME, CREME_C, 0.45 + 0.12 * _alea(c, 9)), CREME_S, 0.60 * pas(-0.15, -0.95, n.z))
+    return bleu if k < 2 or k == 2 and not bas or k == 3 and -0.22 < y < 0.0 else creme
 
 
 def chair(ys, L, k0=None, k1=None):
@@ -74,7 +74,7 @@ def chair(ys, L, k0=None, k1=None):
         return d + [p * np.array((-1, 1, 1)) for p in reversed(d[1:-1])]
     s = ([sec(ys[0], k0[1], k0[0])] if k0 else []) + [sec(y) for y in ys] + ([sec(ys[-1], k1[1], k1[0])] if k1 else [])
     Y = ([ys[0]] if k0 else []) + [(a + b) / 2 for a, b in zip(ys, ys[1:])] + [ys[-1]]
-    return filets(fend(colore(cage(s), len(s[0]), lambda i, j, n, c: cuir(min(j, 11 - j) if 0 <= i < len(s) - 1 and abs(n.y) < 0.95 else 5, Y[max(0, min(i, len(Y) - 1))], n, c), 0.08), L, lambda p: L))
+    return filets(fend(colore(cage(s), len(s[0]), lambda i, j, n, c: cuir(min(j, 11 - j) if 0 <= i < len(s) - 1 and abs(n.y) < 0.95 else 5, Y[max(0, min(i, len(Y) - 1))], n, c), 0.03), L, lambda p: L))
 
 
 def corps():
@@ -209,7 +209,7 @@ def tete():
             return mix(CHAIR, NOIR, 0.4)
         if k == 4 or k == 3 and i >= 1 or k == 2 and i >= 5:
             return mix(mix(CREME, CREME_C, 0.65), CREME_S, 0.35 * pas(0.62, 0.50, ce.y))
-        c = mix(mix(BLEU_S, BLEU, 0.65 + 0.5 * _alea(ce, 7)), BLEU_C, 0.55 * pas(0.66, 0.80, ce.y) + 0.25 * pas(0.5, 0.95, nn.z))
+        c = mix(mix(BLEU_S, BLEU, 0.88 + 0.12 * _alea(ce, 7)), BLEU_C, 0.55 * pas(0.66, 0.80, ce.y) + 0.25 * pas(0.5, 0.95, nn.z))
         return mix(c, NOIR, 0.70 * pas(0.085, 0.030, math.hypot(ce.y - OEIL[1], ce.z - OEIL[2])))
     m = filets(fend(colore(cage(secs), n, col, 0.08), 0.105))
     d = Geo()
@@ -231,7 +231,7 @@ def bouche():
 
     def col(i, j, nn, ce):
         k = j if j < n // 2 else n - 1 - j
-        return mix(CHAIR, CHAIR_S, 0.3) if k == 0 and i >= 0 else mix(mix(CREME, CREME_C, 0.30 + 0.5 * _alea(ce, 9)), CREME_S, 0.45 * pas(-0.2, -0.95, nn.z))
+        return mix(CHAIR, CHAIR_S, 0.3) if k == 0 and i >= 0 else mix(mix(CREME, CREME_C, 0.45 + 0.12 * _alea(ce, 9)), CREME_S, 0.45 * pas(-0.2, -0.95, nn.z))
     m = filets(fend(colore(cage(secs), n, col, 0.07), 0.110))
     d = Geo()
     for i in range(14):
@@ -283,7 +283,7 @@ def patte(H, K, C, gros, dx1, dx2, avant):
 
     def teint(j, c, n, bas):
         """Bleu sur l'arête du dessus, crème dessous ; les taches coulent le long du membre."""
-        t = 0.5 + _alea(c, 5)
+        t = 0.5 + 0.25 * _alea(c, 5)
         r = mix(BLEU, BLEU_C, 0.25 + 0.5 * t) if j == 1 or j == 0 and not bas else mix(mix(CREME, VERT_C, 0.45), CREME_C, 0.40 + 0.4 * t)
         r = mix(r, mix(VERT_C, CREME_C, 0.4), 0.75 * pas(0.30, 0.20, c.z)) if bas else r
         return mix(r, CREME_S, 0.45 * pas(-0.2, -0.9, n.z))
