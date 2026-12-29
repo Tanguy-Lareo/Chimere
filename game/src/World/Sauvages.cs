@@ -333,7 +333,7 @@ public partial class Sauvages : Node3D
     {
         if (s.Allie || Lien(s.E) >= 1f || _m.Survie?.Mort == true) return 0;
         float v = _j.VitesseSol, d = 3f + v * 1.7f;
-        if (_regimeJoueur == Regime.Herbivore) d *= 0.6f; if (Lien(s.E) < -0.2f) d += 6f;
+        if (_regimeJoueur == Regime.Herbivore) d *= 0.6f; if (Lien(s.E) < -0.2f) d += 6f; if (_j.Furtive) d *= 0.75f;
         return d * (1f - 0.6f * Mathf.Clamp(Lien(s.E), 0, 1));
     }
 

@@ -44,7 +44,7 @@ Il faut **Godot 4.5.1 .NET** (la version « .NET », pas la standard) et le **SD
 
 Pendant une partie : C appelle les bêtes, N montre le nid (ou fait évoluer la créature quand on y est), M ouvre la carte. Les lettres M, N, C, X et F sont celles du clavier, français ou non ; les déplacements suivent la place des touches.
 
-Commandes dans le monde : ZQSD / WASD, souris = caméra, Maj = sprint, Espace = saut (deux fois : vol, si la bête a des ailes ; Ctrl pour piquer), dans l’eau Ctrl = plonger et Espace = remonter, E = manger / boire, clic gauche ou F = attaquer, X = menacer, Échap = pause.
+Commandes dans le monde : ZQSD / WASD, souris = caméra, Maj = sprint, Ctrl = à pas de loup (les bêtes s’inquiètent plus tard), Espace = saut (deux fois : vol, si la bête a des ailes ; Ctrl pour piquer), dans l’eau Ctrl = plonger et Espace = remonter, E = manger / boire, clic gauche ou F = attaquer, X = menacer, Échap = pause.
 
 ## Contenu et outils
 

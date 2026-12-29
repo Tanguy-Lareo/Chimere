@@ -37,7 +37,7 @@ public partial class Guide : Node
         if (f.Repas == 0) return M("fruit") ? "Trouve un fruit et mange-le   (E)" : M("proie") ? "Attrape une petite proie : clic pour la tuer, E pour la dévorer" : M("poisson") ? "Attrape un poisson : clic pour le tuer, E pour le dévorer" : M("plante_coriace") ? "Trouve une plante coriace et mange-la   (E)" : "";
         if (!f.Bu && !_m.Joueur.Aquatique) return "Bois à une eau douce   (E). La mer ne désaltère pas";
         if (f.Lieux.Count == 0) return "Suis un trait de lumière : quelque chose t’attend à son pied";
-        if (f.Victoires + f.Alliees.Count == 0) return "Une bête approche : appelle-la   (C)   ou abats-la. Les deux t’apprennent son corps";
+        if (f.Victoires + f.Alliees.Count == 0) return _m.Joueur.Aquatique || _m.Joueur.Aisance >= 1f ? "Approche une bête : appelle-la   (C)   ou abats-la. Les deux t’apprennent son corps" : "Approche une bête à pas de loup   (Ctrl) : appelle-la   (C)   ou abats-la. Les deux t’apprennent son corps";
         if (f.Generation < 2) return _a.Distance < Aventure.Pres ? "Tu es au nid : change de corps   (N)" : "Assez d’ADN pour changer : rentre au nid   (N dit où il est)";
         return "";
     }

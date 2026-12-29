@@ -67,6 +67,8 @@ public partial class Joueur : CharacterBody3D
     public float Altitude { get; private set; }
     /// <summary>Descendre en piqué.</summary>
     public bool Pique;
+    /// <summary>À pas de loup : au sol, la même touche fait avancer lentement et tapie, et les bêtes s'inquiètent plus tard.</summary>
+    public bool Furtive => Pique && !Sprint && !Nage && !EnVol;
     /// <summary>Elle bat des ailes : cela l'épuise.</summary>
     public bool Bat { get; private set; }
     public event Action Envol;
@@ -224,7 +226,7 @@ public partial class Joueur : CharacterBody3D
         else if (Echouee) cible = !Rampe || EnSprint ? CourseTerre : 0.8f * CourseTerre;
         else
         {
-            cible = EnSprint ? Course : Marche * 1.25f;
+            cible = EnSprint ? Course : Marche * (Furtive ? 0.6f : 1.25f);
             // Patauger ralentit ; monter aussi, sauf pour les grimpeurs.
             cible *= 1f - 0.45f * Mathf.Clamp(ProfondeurEau / Mathf.Max(HauteurCorps, 0.1f), 0, 1);
             if (IsOnFloor())
