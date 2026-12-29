@@ -533,7 +533,7 @@ public partial class ProceduralWalker : Node
                 // Même bascule autour des hanches que plus bas : elle monte ou descend tout le tronc.
                 var tilt = new Basis(Vector3.Right, PosturePitch) * _hips - lean * _hips + new Vector3(0, -dip, _bodyZ);
                 float marge = 0.04f, avance = _affale ? 0.05f * speed : 0.18f * speed;
-                float monte = _affale ? 0f : Mathf.Clamp(Velocity.Y / Mathf.Max(0.3f, speed), 0f, 0.6f) * avance;   // une côte déjà prise n'est pas une marche : sans quoi elle court en l'air
+                float monte = _affale ? 0f : Mathf.Clamp(_cote.X, 0f, Mathf.Max(0f, Velocity.Y / Mathf.Max(0.3f, speed))) * avance;   // une côte déjà prise n'est pas une marche : sans quoi elle court en l'air
                 foreach (var b in _belly)
                 {
                     var p = lean * b + tilt;
@@ -588,7 +588,7 @@ public partial class ProceduralWalker : Node
         {
             f.Stretch = 0f;
             if (Swimming || Airborne) continue;
-            if (_feet.Count <= 2 || _inegal || _libre || f.Leg.Mediane) fold = Mathf.Min(fold, _crouch - Squash(f, inv * new Vector3(f.Pos.X, f.Stepping ? f.Under : f.Pos.Y, f.Pos.Z)));
+            if (_feet.Count <= 2 || _inegal || _libre || f.Leg.Mediane || _elong > 1.6f) fold = Mathf.Min(fold, _crouch - Squash(f, inv * new Vector3(f.Pos.X, f.Stepping ? f.Under : f.Pos.Y, f.Pos.Z)));
             if (f.Stepping && (_libre || _greffe)) fold = Mathf.Min(fold, _crouch - Serre(f, xf, inv));
             if (f.Stepping) continue;
             f.Stretch = Stretch(f.Leg, inv * f.Pos, f.Assise, f.Roll.X, f.Toe);

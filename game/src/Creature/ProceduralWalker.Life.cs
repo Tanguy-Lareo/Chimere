@@ -502,7 +502,7 @@ public partial class ProceduralWalker
 
         MouthAt = MouthPoint();
         // Quoi qu'elle fasse, sa bouche ne traverse pas le sol.
-        if (_c.Head == null || Swimming || MouthAt.Y > 0.35f && !_libre) return;
+        if (_c.Head == null || Swimming || MouthAt.Y > 0.35f + Mathf.Max(0f, -Mathf.Tan(_pitch)) * Mathf.Max(0f, MouthAt.Z) && !_libre) return;   // en côte, le sol devant elle est plus haut
         var xf = _c.GlobalTransform;
         float under = Ground(xf * MouthAt, xf.Origin.Y).Y - xf.Origin.Y + 0.01f;
         // Tête portée bas : en marche elle voit venir la bosse ou la marche et se relève avant, sans à-coup.
