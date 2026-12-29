@@ -278,8 +278,12 @@ def petale(k):
         r = mix(r, OS, 0.30 * pas(0.1, 0.8, n.z))
         return mix(mix(r, ROSE_S, 0.40 * pas(0.0, -0.9, n.z)), ROUILLE, 0.6 if i == 0 else 0.0)
     m = colore(cage(secs, DUR), 8, col, 0.09)
-    g = souligne(m, large=0.0036, eclat=0.50, seuil=34)
-    o = BOUTON
+    nb = 2 * 8 * (len(secs) - 1); g = souligne(m, large=0.0036, eclat=0.50, seuil=34)
+    # le dehors est de la chair, il prend la peinture de la bête ; le dedans et les crochets restent « Dur »
+    for i, (ids, _) in enumerate(g.f):
+        p = [np.asarray(tuple(g.v[x])) for x in ids]; no = np.cross(p[1] - p[0], p[2] - p[0])
+        if i < nb and i // 2 % 8 in (0, 1) or i >= nb + 16 and no @ (np.mean(p, axis=0) - np.asarray(rond(0.02, a, -0.02))) > 0:
+            g.f[i] = (ids, ROBE)
     # épine de rouille au dos du pétale : elle dépasse du bouton comme une couronne basse
     L = (0.060, 0.044, 0.054, 0.040, 0.056, 0.042, 0.050)[k]
     b = [pt(0.212, 0.072, 0), pt(0.206, 0.004, 0.044), pt(0.196, -0.030, 0), pt(0.206, 0.004, -0.044)]; t = pt(0.220 + 0.55 * L, -0.012 - 0.35 * L, 0)
