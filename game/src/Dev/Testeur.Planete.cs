@@ -65,18 +65,29 @@ public partial class Testeur
             else if (_vol && (d > 25 || dh > j.Portee && !j.EnVol)) { Place(Key.Ctrl, false); if (!j.EnVol) { if (_i % 12 == 0) Place(Key.Space, true); if (_i % 12 == 4) Place(Key.Space, false); } else Place(Key.Space, j.Altitude < 14 && M.Survie.Endurance > 15); }
             else if (_vol && j.EnVol) { Place(Key.Space, dh > 0.8f && M.Survie.Endurance > 15); Place(Key.Ctrl, dh < -0.6f && d < 14); }
             // Bloquée : un saut, puis un détour.
-            if (k % 45 == 44) { if (Depuis(temoin) < 1.2f && !j.EnVol) { cale++; if (!sousEau) { Place(Key.Space, true); await Images(4); Place(Key.Space, false); } if (cale % 3 == 0) await Detour(cale); } temoin = Ici; }
+            if (k % 45 == 44) { if (Depuis(temoin) < 1.2f && !j.EnVol) { cale++; if (_trace) Dit($"    calée {cale} : {Obstacle(vise)}"); if (!sousEau) { Place(Key.Space, true); await Images(4); Place(Key.Space, false); } if (cale % 3 == 0) await Detour(cale / 3); } temoin = Ici; }
             if (_trace && _versRive && _i % 9 == 0) { var u = j.Avant; float S0(float x) => M.Sol.HeightAt(Moi.X + u.X * x, Moi.Z + u.Z * x); Dit($"    berge : d {d:0.0}, y {Moi.Y:0.00}, sol {S0(0):0.00} {S0(1):0.00} {S0(2):0.00} {S0(3):0.00} {S0(4):0.00}, eau {M.Sol.Eau(Moi.X, Moi.Z):0.00}, nage {j.Nage}, sol {j.IsOnFloor()}, mur {j.IsOnWall()}, v {j.VitesseSol:0.0}, vy {j.Velocity.Y:0.0}, écart {ecart:0.0}, endu {M.Survie.Endurance:0}"); }
             if (defend && M.Sauvages != null && _i % 10 == 0) await SeDefend(() => menaces++); tSaut += 1 / Ips; await Images(1);
         }
         foreach (var t in new[] { Key.W, Key.Shift, Key.Space, Key.Ctrl }) Place(t, false); if (_trace && M != null && but() is { } z) Dit($"  trajet {(ok ? "fait" : "raté")} : reste {Plat(z, Moi):0.0} m ({z.Y - Moi.Y:0.0} de haut), vol {M.Joueur.EnVol}, nage {M.Joueur.Nage}, plonge {M.Joueur.Plonge}, vie {M.Survie.Vie:0}, endurance {M.Survie.Endurance:0}, calée {cale}, menaces {menaces}, « {M.Aventure.Guide.Conseil} »"); return ok;
     }
-    /// <summary>Terre ou mer en travers de la route : on longe la côte du même côté jusqu'à ce que le passage s'ouvre, au lieu de s'échouer ou de nager.</summary>
+    /// <summary>Terre, mer ou pente raide en travers de la route : on longe la côte du même côté jusqu'à ce que le passage s'ouvre, au lieu de s'échouer ou de nager.</summary>
     Vector3 Contourne(Vector3 p, float d)
     {
-        if (_vol || _versRive || d < 24) { _devie = 0; return p; }
+        if (_vol || _versRive || d < 8) { _devie = 0; return p; }
         var v = p - Moi; float cap = Mathf.Atan2(v.X, v.Z); if (_i % 10 != 0) return _devie == 0 ? p : Moi + new Vector3(Mathf.Sin(cap + _devie), 0, Mathf.Cos(cap + _devie)) * 20;
-        bool eau = M.Joueur.Aquatique; bool Libre(float a) { for (float s = 5; s <= Mathf.Min(d - 4, 40); s += 5) { float x = Moi.X + Mathf.Sin(a) * s, z = Moi.Z + Mathf.Cos(a) * s, fond = M.Sol.Eau(x, z) - M.Sol.HeightAt(x, z); if (eau ? fond < 1.6f : fond > 0.8f) return false; } return true; }
+        bool eau = M.Joueur.Aquatique; bool Libre(float a)
+        {
+            float avant = Moi.Y;
+            for (float s = 2; s <= Mathf.Min(d - 4, 40); s += 2)
+            {
+                float x = Moi.X + Mathf.Sin(a) * s, z = Moi.Z + Mathf.Cos(a) * s, h = M.Sol.HeightAt(x, z), fond = M.Sol.Eau(x, z) - h;
+                if (eau ? fond < 1.6f : fond > 0.8f && s > 6) return false;
+                // Une pente trop raide pour les pattes se voit de loin : on cherche où elle s'adoucit.
+                if (!eau && s <= 20 && h - avant > 1.75f) return false; avant = h;
+            }
+            return true;
+        }
         if (Libre(cap)) { if (_devie == 0 || Seconde - _tDevie > 5f) { _devie = 0; return p; } } else _tDevie = Seconde;
         if (_devie != 0 && Seconde - _tDevie > 0) return Moi + new Vector3(Mathf.Sin(cap + _devie), 0, Mathf.Cos(cap + _devie)) * 20;
         float cote = _devie != 0 ? Mathf.Sign(_devie) : 0; _devie = 0;
@@ -93,7 +104,16 @@ public partial class Testeur
         await Attend(() => Mort || M.Survie.Souffle > M.Survie.SouffleMax * 0.95f, 40); Place(Key.Space, false); Place(Key.W, false);
     }
 
-    async Task Detour(int cale) { var cote = cale % 2 == 0 ? Key.A : Key.D; Place(Key.W, false); Place(Key.S, true); Place(cote, true); await Temps(0.9f); Place(Key.S, false); Place(Key.W, true); await Temps(1.1f); Place(cote, false); }
+    /// <summary>Un pas en arrière, puis on longe l'obstacle, d'un côté puis de l'autre, de plus en plus loin.</summary>
+    async Task Detour(int fois) { var cote = fois % 2 == 0 ? Key.A : Key.D; Place(Key.W, false); Place(Key.S, true); Place(cote, true); await Temps(0.9f); Place(Key.S, false); await Temps(Mathf.Min(0.6f * fois, 4f)); Place(Key.W, true); await Temps(1.1f + Mathf.Min(0.4f * fois, 2f)); Place(cote, false); }
+
+    /// <summary>Ce qui arrête la bête devant elle : la pente sur cinq mètres, et ce que touche un rayon à mi-corps.</summary>
+    string Obstacle(Vector3 vers)
+    {
+        var d = (vers - Moi) with { Y = 0 }; d = d.Normalized(); var e = M.GetViewport().World3D.DirectSpaceState; var de = Moi + Vector3.Up * M.Joueur.HauteurCorps * 0.7f; string pente = string.Join(" ", Enumerable.Range(1, 5).Select(i => { var x = Moi + d * i; return $"{M.Sol.HeightAt(x.X, x.Z) - Moi.Y:0.0}"; }));
+        var r = e.IntersectRay(PhysicsRayQueryParameters3D.Create(de, de + d * 4, 1, new Godot.Collections.Array<Rid> { M.Joueur.GetRid() })); string quoi = "rien"; if (r.Count > 0) { var n = r["collider"].AsGodotObject() as Node; quoi = $"{n?.GetParent()?.Name}/{n?.Name} à {r["position"].AsVector3().DistanceTo(de):0.0} m, normale {r["normal"].AsVector3().Y:0.0} vers le haut"; }
+        return $"sol devant {pente} ; {quoi} ; au sol {M.Joueur.IsOnFloor()}, eau {M.Joueur.ProfondeurEau:0.0}";
+    }
 
     /// <summary>Réflexe : une bête attaque, on la menace, puis on mord si elle insiste.</summary>
     async Task SeDefend(Action compte)
