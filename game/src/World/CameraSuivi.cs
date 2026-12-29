@@ -61,6 +61,7 @@ public partial class CameraSuivi : Camera3D
 
     public override void _Process(double delta)
     {
+        using var _poste = Chrono.Poste("caméra");
         if (!Suit || Cible == null) return;
         float dt = (float)delta;
         var but = Cible.PositionAffichee + Vector3.Up * Mathf.Max(Cible.HauteurCorps * 1.18f, 0.55f);

@@ -250,6 +250,7 @@ public partial class Monde : Node3D
 
     public override void _Process(double delta)
     {
+        using var _poste = Chrono.Poste("monde");
         if (!_pret) return;
         float dt = (float)delta;
         Ramasse(); Roule(dt);

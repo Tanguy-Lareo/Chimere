@@ -180,6 +180,7 @@ public partial class Joueur : CharacterBody3D
 
     public override void _PhysicsProcess(double delta)
     {
+        using var _poste = Chrono.Poste("joueur, pas");
         if (_ile == null) return;
         float dt = (float)delta;
         _posAvant = _posApres;
@@ -368,6 +369,7 @@ public partial class Joueur : CharacterBody3D
 
     public override void _Process(double delta)
     {
+        using var _poste = Chrono.Poste("joueur, image");
         if (_ile == null) return;
         float f = (float)Engine.GetPhysicsInterpolationFraction();
         _capAffiche = Mathf.LerpAngle(_capAffiche, _cap, 1f - Mathf.Exp(-22f * (float)delta));

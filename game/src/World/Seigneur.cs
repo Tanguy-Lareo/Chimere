@@ -98,6 +98,7 @@ public partial class Seigneur : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        using var _poste = Chrono.Poste("seigneur");
         if (E == null) return; float dt = (float)delta; _temps += dt; _ignore = Mathf.Max(0, _ignore - dt); if (_tirage > 0 && _m.Exploration?.Carnet is { } carnet) { carnet.F.TirageSeigneur = _tirage; _tirage = 0; } var ici = _g.Ici(_j.GlobalPosition);
         Signes.Suit(ici, dt); Signes.Foule(ici); Detache(dt); if (Signes.Croise(ici) is { } trace && !Mort) Devine(trace);
         if (Mort || Ecarte || !_v.Actives) { Silence = Mathf.MoveToward(Silence, 0, dt / 6f); Assombrit(0, dt); if (Ecarte && Bete != null) Rentre(); return; }

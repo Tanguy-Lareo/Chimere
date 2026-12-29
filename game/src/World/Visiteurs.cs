@@ -91,6 +91,7 @@ public partial class Visiteurs : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        using var _poste = Chrono.Poste("visiteurs");
         if (_g == null) return; float dt = (float)delta;
         if (Ou == Phase.Loin)
         {

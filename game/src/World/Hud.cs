@@ -241,6 +241,7 @@ public partial class Hud : CanvasLayer
 
     public override void _Process(double delta)
     {
+        using var _poste = Chrono.Poste("interface");
         float dt = (float)delta;
         _tZone += dt; _tAide += dt;
         float a = Mathf.Min(Bruit.Lisse(0f, 1.2f, _tZone), Bruit.Lisse(5f, 3.2f, _tZone));

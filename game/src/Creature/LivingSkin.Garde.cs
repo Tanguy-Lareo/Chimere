@@ -171,7 +171,7 @@ public partial class LivingSkin
                 }
                 l.Add(new Tissu((cle, dur), mat, p, no, c, u, u2, os, poids, op, of, plis ? Points(r, n) : null, plis ? Normales(r, n) : null));
             }
-            (_tissus, _matieres, Welded, Relief) = (l, mats, soudee, relief); if (!RelitTeinte()) Enduis(); System.Threading.Interlocked.Increment(ref Relues);
+            (_tissus, _matieres, Welded, Relief) = (l, mats, soudee, relief); if (!RelitTeinte()) Enduis(); Moule(); System.Threading.Interlocked.Increment(ref Relues);
             try { File.SetLastWriteTimeUtc(_fichier, DateTime.UtcNow); } catch (Exception x) when (x is IOException or UnauthorizedAccessException) { }
         }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or OverflowException) { _tissus = null; _toile = null; _peinte = null; }

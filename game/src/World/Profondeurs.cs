@@ -47,6 +47,7 @@ public partial class Profondeurs : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        using var _poste = Chrono.Poste("profondeurs");
         if (_g == null) return; float dt = (float)delta; _j.Vacarme = Mathf.Max(0, _j.Vacarme - dt / 1.3f); var ici = _g.VersPlanete(_j.GlobalPosition + Vector3.Up * 0.5f); bool dessous = _g.P.Massifs.Count > 0 && _g.Dedans(_j.GlobalPosition + Vector3.Up * 0.5f) > 0.3f;
         // La course éteint ; l'immobilité fait battre.
         float b = _j.Tapage; _peur = Mathf.MoveToward(_peur, dessous ? Bruit.Lisse(0.30f, 0.75f, b) : 0, dt * (b > 0.3f ? 2.6f : 0.45f)); _arret = _j.VitesseSol < 0.15f ? _arret + dt : 0; _calme = Mathf.MoveToward(_calme, dessous && _arret > 2.5f ? 1 : 0, dt * 0.5f);

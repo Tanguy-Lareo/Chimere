@@ -225,11 +225,11 @@ public partial class Globe : Terrain
     public void Suit(float dt)
     {
         ulong t0 = Time.GetTicksUsec();
-        while (Time.GetTicksUsec() - t0 < 3000 && _faits.TryDequeue(out var fait)) fait();
+        while (Time.GetTicksUsec() - t0 < 3000 && _faits.TryDequeue(out var fait)) { using var _ = Chrono.Poste("poses"); fait(); }
         _tTri -= dt;
-        if (_tTri <= 0) { _tTri = 0.2f; Trie(); }
-        if (_enCours < 3) Lance();
-        SuitCreux(false); SuitFormes(false); SuitLieux(); SuitContrees(false); SuitSources();
+        if (_tTri <= 0) { _tTri = 0.2f; using var _ = Chrono.Poste("tri des parcelles"); Trie(); }
+        if (_enCours < 3) { using var _ = Chrono.Poste("lancement"); Lance(); }
+        using (Chrono.Poste("suivi du décor")) { SuitCreux(false); SuitFormes(false); SuitLieux(); SuitContrees(false); SuitSources(); }
     }
 
     static GeometryInstance3D.ShadowCastingSetting Ombre(bool oui) => oui ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
@@ -376,6 +376,7 @@ public partial class Globe : Terrain
 
     void PoseSol(Parcelle p, Facettes f, int pas)
     {
+        using var _ = Chrono.Poste("pose sol");
         p.Sol?.QueueFree();
         p.Sol = new MeshInstance3D { Mesh = f.Maillage(_solide), CastShadow = pas == 1 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off };
         p.Pas = pas; AddChild(p.Sol);
@@ -383,6 +384,7 @@ public partial class Globe : Terrain
 
     void PoseCorps(Parcelle p, Facettes f)
     {
+        using var _ = Chrono.Poste("pose corps");
         p.Corps = new StaticBody3D { Name = "Sol", CollisionLayer = 1, CollisionMask = 0 }; p.Corps.AddToGroup("sol");
         p.Corps.SetMeta("sol", true);
         p.Corps.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = f.V.Take(f.Plein).ToArray() } });
@@ -392,6 +394,7 @@ public partial class Globe : Terrain
 
     void PoseGrands(Parcelle p)
     {
+        using var _ = Chrono.Poste("pose grands");
         var s = p.Semis; p.Grands = new Node3D { Name = "Grands" };
         p.RGrands = PoseLots(p.Grands, s);
         if (s.Lianes != null) p.Grands.AddChild(new MeshInstance3D { Mesh = s.Lianes.Maillage(_solide), VisibilityRangeEnd = 95f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
@@ -407,6 +410,7 @@ public partial class Globe : Terrain
 
     void PoseObstacles(Parcelle p)
     {
+        using var _ = Chrono.Poste("pose obstacles");
         p.Obstacles = new StaticBody3D { Name = "Obstacles", CollisionLayer = 1, CollisionMask = 0 };
         foreach (var (id, t) in p.Semis.Obstacles)
         {
@@ -425,6 +429,7 @@ public partial class Globe : Terrain
 
     void PosePetits(Parcelle p, Semences s)
     {
+        using var _ = Chrono.Poste("pose petits");
         p.Petits = new Node3D { Name = "Petits" }; p.OmbreVivres = p.Dist < 62f;
         p.RPetits = PoseLots(p.Petits, s);
         foreach (var (aliment, t, id) in p.Semis.Vivres.Concat(s.Vivres))
@@ -446,6 +451,7 @@ public partial class Globe : Terrain
 
     void PoseLieu(int i)
     {
+        using var _ = Chrono.Poste("pose lieu");
         var l = P.Lieux[i]; var q = _lieux[i]; var m = q.M;
         q.N = new Node3D { Name = "Lieu" + i, Transform = new Transform3D(Planete.Base(l.Dir) * new Basis(Vector3.Up, l.Graine % 628 * 0.01f), l.Dir * (_r + l.Altitude)) };
         foreach (var (f, mat) in new[] { (m.Solide, _solide), (m.Feuilles, _feuillage), (m.Lueur, _lueur) })

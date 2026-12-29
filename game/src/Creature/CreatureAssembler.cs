@@ -47,8 +47,17 @@ public static partial class CreatureAssembler
     /// <param name="fuse">false : raccords non fondus, pour un aperçu rapide pendant un réglage à la souris.</param>
     public static Creature Build(CreatureBlueprint bp, bool animated = true, bool fuse = true, string peau = null, bool differe = false, bool atelier = false)
     {
-        var c = new Creature { Name = "Creature", Blueprint = bp, Stats = CreatureStats.Compute(bp) };
-        c.SkinMaterial = MakeSkin(bp);
+        var c = Ebauche(bp); foreach (var _ in BuildParPas(c, fuse, peau, differe, atelier)) { }
+        return c.Living.ACalculer || differe && peau != null ? c : Acheve(c, animated);
+    }
+
+    /// <summary>Créature encore sans pièces, à donner à « BuildParPas ».</summary>
+    public static Creature Ebauche(CreatureBlueprint bp) => new() { Name = "Creature", Blueprint = bp, Stats = CreatureStats.Compute(bp), SkinMaterial = MakeSkin(bp) };
+
+    /// <summary>L'assemblage des pièces, en morceaux qu'on peut étaler sur plusieurs images ; chacun dit son nom.</summary>
+    public static IEnumerable<string> BuildParPas(Creature c, bool fuse = true, string peau = null, bool differe = false, bool atelier = false)
+    {
+        var bp = c.Blueprint;
         c.BodyPivot = new Node3D { Name = "BodyPivot" };
         c.AddChild(c.BodyPivot);
 
@@ -61,7 +70,8 @@ public static partial class CreatureAssembler
             c.Parts[Slots.Corps] = body;
             OuvreMilieu(bodyDef, body);
             BendBody(c, bp, body);
-            AttachChildren(c, bp, body);
+            yield return "tronc";
+            AttachChildren(c, bp, body); yield return "membres";
             Rangs(c, bp);
             MatchLimbs(c, bp);
             // Pattes trop courtes attachées plus bas : celle du milieu se règle de nouveau sur elles.
@@ -69,34 +79,40 @@ public static partial class CreatureAssembler
             ProceduralWalker.SortLeCou(c);
             AffineMilieu(c, bp);
             Raccorde(c, body);
-            Voile(c, bp, body);
+            Voile(c, bp, body); yield return "accords";
         }
         c.Anchors.Insert(0, new AnchorInfo { Slot = Slots.Corps, Node = c.BodyPivot, Occupied = bodyDef != null });
 
         RememberRest(c);
-        PlaceDetails(c, bp);
+        PlaceDetails(c, bp); yield return "détails";
         Eveille(c);
         Ailes.Plie(c, peau);
         Degage(c, bp);
-        ProceduralWalker.Ecarquille(c);
+        ProceduralWalker.Ecarquille(c); yield return "réglages";
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
         if (!fuse) SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
         if (peau != null && !bp.Peinture.Vide) peau += "/" + bp.Peinture.Empreinte;   // même corps, autre peinture : autre peau
         c.Living = new LivingSkin(c, fuse, fuse ? peau : null, differe, atelier);
         if (!fuse) Apercu.Peins(c, c.Living.BackLength);
-        return c.Living.ACalculer || differe && peau != null ? c : Acheve(c, animated);
+        yield return "squelette";
     }
 
     /// <summary>Fin d'un assemblage différé, une fois la peau calculée (« Living.Calcule ») : peau, marche, mesures.</summary>
     public static Creature Acheve(Creature c, bool animated = true, bool separe = true)
     {
-        if (c.Living.ACalculer) c.Living.Finit();
-        c.Walker = new ProceduralWalker { Name = "Walker", Animated = animated };
-        c.AddChild(c.Walker);
-        c.Walker.Setup(c);
-        Measure(c);
+        foreach (var _ in AcheveParPas(c, animated)) { }
         if (separe) c.Living.Separe();
         return c;
+    }
+
+    /// <summary>La même fin, en morceaux qu'on peut étaler sur plusieurs images ; chacun dit son nom. La reprise de la peau (« Separe ») n'en est pas.</summary>
+    public static IEnumerable<string> AcheveParPas(Creature c, bool animated = true)
+    {
+        if (c.Living.ACalculer) { c.Living.Finit(); yield return "peau"; }
+        c.Walker = new ProceduralWalker { Name = "Walker", Animated = animated };
+        c.AddChild(c.Walker);
+        c.Walker.Setup(c); yield return "marche";
+        Measure(c); yield return "mesures";
     }
 
     /// <summary>
