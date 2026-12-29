@@ -60,7 +60,7 @@ public partial class Sauvages : Node3D
         _m = m; _g = m.Globe; _j = m.Joueur; Especes.AddRange(World.Especes.Genere(_g.P.Param));
         _regimeJoueur = _j.Bete != null ? Combat.Regime(_j.Bete.Stats) : Regime.Herbivore;
         _matNid = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/solide.gdshader") };
-        PoseNids(); _g.Rejoints += Quitte; Maitre = Seigneur.Cree(this, m); Avance();
+        PoseNids(); _g.Rejoints += Quitte; Chrono.Marque("espèces, nids"); Maitre = Seigneur.Cree(this, m); Chrono.Marque("seigneur : signes"); Avance();
     }
 
     /// <summary>Le joueur est ailleurs d'un coup (renaissance) : les bêtes de là-bas y restent, les alliées le retrouvent.</summary>
@@ -169,18 +169,18 @@ public partial class Sauvages : Node3D
         {
             var c = CreatureAssembler.Build(e.Plan, peau: Peau(e), differe: true);
             return (e, c, t: c.Living.ACalculer ? System.Threading.Tasks.Task.Run(c.Living.Trie) : null);
-        }).ToList();
-        var peaux = suite.Select(q => { if (q.t == null) return null; try { q.t.Wait(); q.c.Living.Unit(); return new System.Threading.Tasks.Task(q.c.Living.Soude); } catch (AggregateException x) { return System.Threading.Tasks.Task.FromException(x); } }).ToList();
+        }).ToList(); Chrono.Marque("peaux : pièces");
+        var peaux = suite.Select(q => { if (q.t == null) return null; try { q.t.Wait(); Chrono.Marque("peaux : attente du tri"); q.c.Living.Unit(); Chrono.Marque("peaux : unions"); return new System.Threading.Tasks.Task(q.c.Living.Soude); } catch (AggregateException x) { return System.Threading.Tasks.Task.FromException(x); } }).ToList();
         for (int i = 0; i < suite.Count; i++) _enCours.Add((suite[i].e, suite[i].c, peaux[i] ?? System.Threading.Tasks.Task.CompletedTask, 0));
         // Les voisines d'abord, prêtes au premier pas ; les lointaines finissent pendant la promenade.
         void Lance(IEnumerable<System.Threading.Tasks.Task> l) { foreach (var t in l) if (t is { Status: System.Threading.Tasks.TaskStatus.Created }) t.Start(); }
-        Lance(peaux.Take(Voisines)); for (int i = 0; i < Voisines && _enCours.Count > 0; i++) Leve(0, true);
+        Lance(peaux.Take(Voisines)); for (int i = 0; i < Voisines && _enCours.Count > 0; i++) Leve(0, true); Chrono.Marque("peaux : les six voisines");
         Lance(peaux);
         PireNaissance = PireUnion = 0; PireEtape = "";
     }
 
     /// <summary>Bêtes dont la peau se calcule en tâche de fond. Étape 0 : la première peau ; 1 et 2 : la reprise de celles dont deux pièces se la disputent.</summary>
-    readonly List<(Espece e, Creature c, System.Threading.Tasks.Task t, int etape)> _enCours = new();
+    readonly List<(Espece e, Creature c, System.Threading.Tasks.Task t, int etape)> _enCours = new(); public int EnChantier => _enCours.Count;
 
     /// <summary>Fait avancer d'une étape une bête dont la peau se calculait en tâche de fond, ou la termine (« entiere »).</summary>
     void Leve(int i, bool entiere = false)
@@ -190,10 +190,10 @@ public partial class Sauvages : Node3D
         {
             t.Wait();
             if (etape == 0) { CreatureAssembler.Acheve(c, separe: false); if (c.Living.Defait()) (t, etape) = (System.Threading.Tasks.Task.Run(c.Living.Trie), 1); }
-            else if (etape == 1) { c.Living.Unit(); (t, etape) = (System.Threading.Tasks.Task.Run(c.Living.Soude), 2); }
-            else { c.Living.Finit(); c.Living.Commit(); etape = 0; }
+            else if (etape == 1) { if (entiere) c.Living.Unit(); else if (!c.Living.UnitUne()) { _enCours.Insert(i, (e, c, t, 1)); return; } (t, etape) = (System.Threading.Tasks.Task.Run(c.Living.Soude), 2); }
+            else { c.Living.Finit(); c.Living.Commit(); c.Living.Garde(); etape = 0; }
             if (etape > 0) { _enCours.Insert(i, (e, c, t, etape)); if (entiere) Leve(i, true); return; }
-            var garde = _prepare; _prepare = e; Range(c); _prepare = garde;
+            var garde = (_prepare, _chantier); _prepare = e; Range(c); (_prepare, _chantier) = garde;   // une autre bête peut être en chantier
         }
         catch (AggregateException x) { GD.PushError($"bête non assemblée ({e.Nom}) : {x.InnerException}"); c.QueueFree(); }
     }
@@ -201,7 +201,12 @@ public partial class Sauvages : Node3D
     static string Peau(Espece e) => $"{e.Id}/{e.Nom}";
     /// <summary>Plus long arrêt du fil du jeu pour une naissance (ms), et l'étape en cause.</summary>
     public string PireEtape { get; private set; } = ""; public float PireUnion { get; private set; }
-    void Mesure(ulong t0, string etape) { float ms = (Depart() - t0) / 1000f; if (etape == "union") PireUnion = Mathf.Max(PireUnion, ms); else if (ms > PireNaissance) { PireNaissance = ms; PireEtape = etape; } if (ms > 15 && OS.GetCmdlineUserArgs().Contains("--trace")) GD.Print($"[naissance] {etape} {ms:0} ms"); }
+    double _arrets;
+    void Mesure(ulong t0, string etape)
+    {
+        float ms = (Depart() - t0) / 1000f; double arrets = GC.GetTotalPauseDuration().TotalMilliseconds; if (etape == "union") PireUnion = Mathf.Max(PireUnion, ms); else if (ms > PireNaissance) { PireNaissance = ms; PireEtape = etape; }
+        if (ms > 15 && OS.GetCmdlineUserArgs().Contains("--trace")) GD.Print($"[naissance] {etape} {ms:0} ms, ramasse-miettes {arrets - _arrets:0} ms depuis la mesure d'avant"); _arrets = arrets;
+    }
 
     /// <summary>Horloge des essais, en µs : le temps de calcul du seul fil du jeu quand le système le donne, pour ne pas compter celui des autres programmes.</summary>
     internal static ulong Depart()

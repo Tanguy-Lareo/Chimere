@@ -37,7 +37,7 @@ public partial class Builder
         Son.SonsInterface.Change(Son.SonsInterface.Pieces(Blueprint), bp);
         Blueprint = bp; _lastOp = null; _couche = -1;
         if (Selected != null && !bp.Parts.ContainsKey(Selected)) Selected = Slots.Base(Selected);
-        if (memeCorps) { Creature.Blueprint = bp; ApplySkin(); Repeint(); } else Rebuild(false);
+        if (memeCorps) { FinitSoudure(); Creature.Blueprint = bp; ApplySkin(); Repeint(); } else Rebuild(false);
         RefreshAll(); RefreshHistoire();
     }
 

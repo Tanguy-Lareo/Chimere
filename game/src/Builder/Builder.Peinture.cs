@@ -33,7 +33,7 @@ public partial class Builder
     public void OuvrePeinture(bool on)
     {
         if (on == ModePeinture || EnCours != Geste.Aucun) return;
-        FinTrait(); ModePeinture = on; Pipette = false; _couche = -1; _souris = null; _lastOp = null; Stage.Dessous = on;
+        FinitSoudure(); FinTrait(); ModePeinture = on; Pipette = false; _couche = -1; _souris = null; _lastOp = null; Stage.Dessous = on;
         if (on) { Selected = null; ApplyHighlight(); Fige(); }
         else { Efface(); if (_apercu != null) { _apercu = null; Repeint(); } Curseur(null); Creature.Walker.Animated = true; ApplyHighlight(); }
         RefreshAll();
