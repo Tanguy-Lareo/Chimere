@@ -84,7 +84,7 @@ public partial class InterfaceCellule : CanvasLayer
             _mots[i] = (l, p, t); var q = VersEcran(p + new Vector2(0, t * 1.1f)); l.Position = new Vector2(Mathf.Clamp(q.X - l.Size.X / 2, 12, _racine.Size.X - l.Size.X - 12), Mathf.Clamp(q.Y - 30, q.X < 400 ? 200 : 92, _racine.Size.Y - 90)); l.Modulate = new Color(1, 1, 1, Mathf.Min(1, (2.2f - t) * 1.4f));
         }
         _alerte.Text = e.Vivant && e.Betes.Any(b => b.Hote == j) ? "Quelque chose te boit. Élance-toi, encore et encore." : e.Vivant && j.Vie < j.VieMax * 0.3f ? "Ta membrane cède." : e.Vivant && e.Adn >= 12 && e.Temps < 240 && _m.Eco.Plan.Poses.Count < 3 ? "Assez d’ADN pour un organite : touche O." : e.Vivant && e.Palier == 0 && e.Croissance < 0.06f ? e.Plan.Regime switch { Regime.Chair => "Ce qui est plus petit que toi se mange. Va dessus, la bouche en avant.", Regime.Deux => "Algues, lambeaux, plus petits que toi : tout se mange. Va dessus, la bouche en avant.", _ => "Les algues sont ton repas. Nage dessus, la bouche en avant." } : "";
-        _aide.Modulate = new Color(1, 1, 1, Mathf.Lerp(0.35f, 1f, Bruit.Lisse(26f, 18f, e.Temps))); _calque.QueueRedraw();
+        _aide.Modulate = new Color(1, 1, 1, Mathf.Lerp(0.6f, 1f, Bruit.Lisse(40f, 30f, e.Temps))); _calque.QueueRedraw();
     }
 
     // ---------- Menaces au bord de l'écran, et pastilles de l'écran d'organites ----------

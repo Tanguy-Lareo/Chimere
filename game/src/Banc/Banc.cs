@@ -102,7 +102,7 @@ public partial class Banc : Node3D
         v.AddChild(_barre);
         _mesures = Ui.Texte("", 14, Ui.Os);
         v.AddChild(_mesures);
-        v.AddChild(Ui.Texte("Échap : retour au builder", 13, Ui.OsTerne));
+        v.AddChild(Ui.Texte("Échap : retour à l’atelier", 13, Ui.OsTerne));
 
         _bilan = new PanelContainer { Visible = false };
         racine.AddChild(_bilan);

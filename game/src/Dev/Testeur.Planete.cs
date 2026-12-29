@@ -43,6 +43,11 @@ public partial class Testeur
         for (int k = 0; k < max * Ips; k++)
         {
             if (Mort || M == null) break; if (fini?.Invoke() == true) break; if (but() is not { } p) break; float d = Plat(p, Moi), dh = p.Y - Moi.Y; bool sousEau = j.Aquatique && j.Nage;
+            if (respire && j.Nage && !j.Aquatique && M.Survie.Endurance < M.Survie.EnduranceMax * 0.6f && !_versRive && Rive() is { } rive)
+            {
+                // Comme le dit le conseil : au plus court vers la terre, et l'on se repose.
+                _versRive = true; var bord = M.Globe.VersPlanete(rive); await Va(() => M.Globe.VersScene(bord), 0.8f, 30, false, () => !M.Joueur.Nage, false); await Temps(0.6f); _versRive = false; await Attend(() => Mort || M.Joueur.Nage || M.Survie.Endurance > M.Survie.EnduranceMax * 0.95f, 15); continue;
+            }
             if (respire && M.Survie.Souffle < M.Survie.SouffleMax * 0.4f && !j.Bete.Branchies && j.Plonge) { await Respire(); continue; }
             if (d < arret && (!sousEau || Mathf.Abs(dh) < Mathf.Max(1.5f, arret))) { ok = true; break; }
             float ecart = Oriente(p, 0.22f, sousEau ? Mathf.Atan2(-dh, Mathf.Max(d, 1f)) + 0.14f : 0.18f); Place(Key.W, ecart < 1.2f || k > 20 && d > 6);
@@ -56,7 +61,7 @@ public partial class Testeur
         }
         foreach (var t in new[] { Key.W, Key.Shift, Key.Space, Key.Ctrl }) Place(t, false); if (_trace && M != null && but() is { } z) Dit($"  trajet {(ok ? "fait" : "raté")} : reste {Plat(z, Moi):0.0} m ({z.Y - Moi.Y:0.0} de haut), vol {M.Joueur.EnVol}, nage {M.Joueur.Nage}, plonge {M.Joueur.Plonge}, vie {M.Survie.Vie:0}, endurance {M.Survie.Endurance:0}, calée {cale}, menaces {menaces}, « {M.Aventure.Guide.Conseil} »"); return ok;
     }
-    bool _vol;
+    bool _vol, _versRive;
 
     /// <summary>Une tortue ou une orque remonte prendre de l'air quand la jauge le dit.</summary>
     async Task Respire()
@@ -261,7 +266,7 @@ public partial class Testeur
     {
         // La mort la plus sûre : une bête de terre s'épuise au large, une bête marine sèche ; sinon, la soif.
         float t0 = Seconde; int morts = M.Aventure.L.F.Morts;
-        if (!M.Joueur.Aquatique && Eau(true, 400) is { } p) { var d = M.Globe.VersPlanete(p); await Va(() => M.Globe.VersScene(d), 2, 120, true, null, false); Place(Key.W, true); Place(Key.Shift, true); await Attend(() => Mort, 60); }
+        if (!M.Joueur.Aquatique && Eau(true, 400) is { } p) { var d = M.Globe.VersPlanete(p); await Va(() => M.Globe.VersScene(d), 2, 120, true, null, false, false); Place(Key.W, true); Place(Key.Shift, true); await Attend(() => Mort, 60); }
         if (M.Joueur.Aquatique && Rive() is { } q) { var d = M.Globe.VersPlanete(q); await Va(() => M.Globe.VersScene(d), 1.5f, 240, true, null, false); Dit($"à terre : échouée {M.Joueur.Echouee}, souffle {M.Survie.Souffle:0}/{M.Survie.SouffleMax:0}, « {M.Aventure.Guide.Conseil} »"); Relache(); await Attend(() => Mort, 200); }
         if (!Mort) { Relache(); await Attend(() => Mort, 900); } Relache(); Exige("la bête finit par mourir", Mort, $"{M.Survie.CauseMort} après {Seconde - t0:0} s"); Repere("mort voulue"); await Renaît("mort", morts);
     }

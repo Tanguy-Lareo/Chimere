@@ -38,7 +38,7 @@ public partial class Testeur : Node
         if (!_reprise && Directory.Exists(dossier)) Directory.Delete(dossier, true); Directory.CreateDirectory(dossier);
         Session.DossierEssai = dossier; Cellule.Heritage.Chemin = $"user://partie-essai/{_milieu}/cellule.json";
         if (_out != null) { DirAccess.MakeDirRecursiveAbsolute(_out); GetViewport().Msaa3D = Viewport.Msaa.Disabled; GetViewport().Scaling3DScale = 0.7f; }
-        RenderingServer.RenderLoopEnabled = false;   // rien n'est dessiné entre deux images gardées ; demande --fixed-fps
+        Dessine(false);   // demande --fixed-fps
         GetTree().ChangeSceneToFile("res://scenes/Titre.tscn"); await Images(3);
         try { if (_reprise) await Reprend(); else await JoueTout(); }
         catch (Abandon x) { Controle(x.Message, false, "la partie s'arrête là"); }
@@ -79,9 +79,12 @@ public partial class Testeur : Node
     {
         _etape = nom; if (textes) Textes(nom);
         if (_out == null || _vues != null && !_vues.Contains(nom)) return;
-        RenderingServer.RenderLoopEnabled = true; for (int k = 0; k < 2; k++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        GetViewport().GetTexture().GetImage().SaveJpg($"{_out}/{_image++:00}-{nom}.jpg", 0.92f); RenderingServer.RenderLoopEnabled = false;
+        Dessine(true); for (int k = 0; k < 2; k++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        GetViewport().GetTexture().GetImage().SaveJpg($"{_out}/{_image++:00}-{nom}.jpg", 0.92f); Dessine(false);
     }
+
+    /// <summary>L'écran n'est pas dessiné entre deux images gardées ; les petites vues (vignettes de l'atelier) le restent. Couper la boucle de rendu ne suffirait pas : dès qu'un maillage est en attente, Godot dessine quand même tout.</summary>
+    void Dessine(bool oui) { RenderingServer.RenderLoopEnabled = _out != null; if (_out != null) RenderingServer.ViewportSetActive(GetViewport().GetViewportRid(), oui); }
 
     // ---------------------------------------------------------------- mains
 

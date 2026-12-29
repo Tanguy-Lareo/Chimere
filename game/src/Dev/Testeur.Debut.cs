@@ -80,6 +80,9 @@ public partial class Testeur
         // Un changement avant de naître : la tête se choisit sur la bête et se règle à la molette.
         await Choisit(Slots.Tete); float t0 = b.Blueprint.ScaleOf(Slots.Tete); await MoletteSur(Slots.Tete, -2); Controle("la molette rapetisse la tête", b.Blueprint.ScaleOf(Slots.Tete) < t0 - 0.01f, $"{t0:0.00} puis {b.Blueprint.ScaleOf(Slots.Tete):0.00}"); await Regarde("atelier-molette");
         var nom = Tous<LineEdit>(b).First(l => l.PlaceholderText == "Nom de ta lignée"); await Vers(nom.GetGlobalRect().GetCenter()); await Clic(); await Images(2); await Ecrit("Morwen"); await Tape(Key.Enter); Controle("le nom se tape au clavier", b.Blueprint.Name == "Morwen", b.Blueprint.Name);
+        // La piste d'essai, aller et retour : la lignée doit revenir telle quelle.
+        await Clique("Tester la marche"); Controle("la piste d'essai s'ouvre", await Attend(() => GetTree().CurrentScene?.Name.ToString().Contains("Banc") == true || GetTree().CurrentScene is Banc.Banc, 10)); await Temps(4); await Regarde("piste"); await Tape(Key.Escape);
+        Exige("Échap ramène à l'atelier", await Attend(() => Atelier?.Creature != null, 20)); await Temps(1); b = Atelier; Controle("la lignée revient intacte de la piste", Session.Lignee != null && b.Blueprint.Name == "Morwen" && Trouve("NAÎTRE") != null, b.Blueprint.Name);
         await Clique("NAÎTRE");
     }
 
