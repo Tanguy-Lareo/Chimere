@@ -390,6 +390,7 @@ public partial class ProceduralWalker : Node
                 f.Under = Ground(p, xf.Origin.Y).Y;
                 if (_six) f.Under = Mathf.Max(f.Under, Ground(p + f.HomeVel * 0.03f, xf.Origin.Y).Y);   // levers plus brefs : le pied voit venir la marche
                 p.Y = Mathf.Max(p.Y, f.Under);   // passe par-dessus une marche ou une bosse
+                if (_libre) p = Contremarche(f, p, dt);
                 f.Pos = p;
                 if (f.T >= 1f)
                 {
@@ -581,6 +582,7 @@ public partial class ProceduralWalker : Node
             f.Stretch = 0f;
             if (Swimming || Airborne) continue;
             if (_feet.Count <= 2 || _inegal || _libre || f.Leg.Mediane) fold = Mathf.Min(fold, _crouch - Squash(f, inv * new Vector3(f.Pos.X, f.Stepping ? f.Under : f.Pos.Y, f.Pos.Z)));
+            if (f.Stepping && _libre) fold = Mathf.Min(fold, _crouch - Serre(f, xf, inv));
             if (f.Stepping) continue;
             f.Stretch = Stretch(f.Leg, inv * f.Pos, f.Tilt.X, f.Roll.X, f.Toe);
             need = Mathf.Max(need, f.Leg.Mediane ? Mathf.Min(f.Stretch + _crouch, 0.2f * _c.LegLength) : f.Stretch + _crouch);   // le milieu suit, il ne tire pas le tronc à terre

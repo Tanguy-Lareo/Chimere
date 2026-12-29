@@ -221,6 +221,7 @@ public partial class ProceduralWalker
     float Effleure(float sol, float dt, out float haut)
     {
         haut = _libre ? 0.85f : 1f; if (!_libre) return sol;
+        if (!Striking && _reachHold <= 0) sol += 0.006f * (1f + Mathf.Sin(_breath));   // une tête trop lourde repose presque au sol : le souffle la soulève encore
         float m = Mathf.Max(0f, _douce.Step(Striking || _reachHold > 0 || Velocity.Length() < 0.3f ? 0f : 0.09f, 8f, dt)), x = MouthAt.Y - sol;
         return m < 0.004f || x > 5f * m ? sol : sol + (x < -8f * m ? 0f : m * Mathf.Log(1f + Mathf.Exp(x / m)));
     }
@@ -232,6 +233,26 @@ public partial class ProceduralWalker
     /// <summary>Longueur de l'élan quand elle attaque : celle des pattes, mais telles qu'elles se tiennent, ouvertes ou pliées.</summary>
     float Elan() => !_libre || _feet.Count == 0 ? Mathf.Max(_serpent ? 0.45f * _fileL : _legLen, 0.32f * _c.Living.BackLength)
         : Mathf.Max(0.28f, Mathf.Min(Mathf.Max(_legLen, 0.32f * _c.Living.BackLength), 0.95f * _feet.Average(f => RestHip(f.Leg))));
+
+    /// <summary>Le nez d'une marche se franchit en montant d'abord : le pied grimpe contre elle, sans sauter plus haut que la patte ne sait se plier.</summary>
+    static Vector3 Contremarche(FootState f, Vector3 p, float dt)
+    {
+        float max = 15f * dt * f.Leg.Length; if (f.T >= 1f || p.Y - f.Pos.Y <= max || f.Under - f.Pos.Y <= max) return p;
+        return new Vector3(f.Pos.X, f.Pos.Y + max, f.Pos.Z);
+    }
+
+    /// <summary>De combien la hanche sera trop basse quand le pied levé passera dessous, dans les quelques images qui viennent.</summary>
+    float Serre(FootState f, Transform3D xf, Transform3D inv)
+    {
+        float pire = float.MinValue;
+        for (int i = 1; i <= 3; i++)
+        {
+            float d = 0.025f * i, t = Mathf.Min(1f, f.T + d / f.Duration), e = t * t * (3 - 2 * t);
+            var p = f.From.Lerp(f.To, e); p.Y = Mathf.Max(p.Y, Ground(p, xf.Origin.Y).Y);
+            pire = Mathf.Max(pire, Squash(f, inv * (p - f.HomeVel * d)));   // la bête aussi aura avancé
+        }
+        return pire;
+    }
 
     /// <summary>Sur deux pattes, au pas, on ne lève pas un pied tant que l'autre n'est pas presque posé.</summary>
     bool AttendLAutre(FootState f, float run) => _feet.Count <= 2 && run < 0.05f && _feet.Any(o => o != f && o.Stepping && o.T < 0.85f);
