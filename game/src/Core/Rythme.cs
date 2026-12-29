@@ -35,7 +35,7 @@ public static class Rythme
     public const float Victoire = 2f;
     public const int Lieu = 20, LieuProfond = 45, LieuCarcasse = 15, LieuGouffre = 40, LieuOeufs = 20, LieuEnlises = 15;
     public const int Terre = 5;
-    /// <summary>Un lieu loin de tout ce que l'on connaît (nid et lieux déjà vus) apprend davantage : au-delà de LoinDe mètres, un ADN de plus tous les LoinPas mètres (terre, eau, air), LoinMax au plus.
+    /// <summary>Un lieu loin du nid apprend davantage, car il faut y aller et en revenir : au-delà de LoinDe mètres, un ADN de plus tous les LoinPas mètres (terre, eau, air), LoinMax au plus.
     /// Sans cela, un monde aux lieux écartés demande trois fois plus de temps qu'un autre.</summary>
     public const float LoinDe = 250f; public static readonly float[] LoinPas = { 18f, 18f, 45f }; public const int LoinMax = 30;
     public static int Loin(float metres, Vie vie) => Mathf.Clamp(Mathf.FloorToInt((metres - LoinDe) / LoinPas[(int)vie]), 0, LoinMax);

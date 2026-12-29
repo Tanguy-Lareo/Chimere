@@ -101,7 +101,7 @@ public partial class Aventure : Node
 
     void Lieu(Lieu l)
     {
-        if (_lieux.Contains(l.Id)) return; float connu = _m.Globe.P.Lieux.Where(x => _lieux.Contains(x.Id)).Select(x => x.Dir).Append(Foyer.Dir).Min(d => d.AngleTo(l.Dir)) * _m.Globe.P.Rayon; int loin = Rythme.Loin(connu, Vit); _lieux.Add(l.Id); L.F.Lieux.Add(l.Id);
+        if (_lieux.Contains(l.Id)) return; int loin = Rythme.Loin(Foyer.Dir.AngleTo(l.Dir) * _m.Globe.P.Rayon, Vit); _lieux.Add(l.Id); L.F.Lieux.Add(l.Id);
         // L'atelier en dit plus que les autres : trois pièces d'un coup.
         if (l.Fond != null) { var vus = Enumerable.Range(0, 3).Select(i => L.Revele(l.Graine + i * 101)).Where(x => x != null).ToList(); Gagne(Rythme.LieuProfond + loin, vus.Count == 0 ? "" : Appris(vus)); return; }
         if (LieuNoye(l, loin)) return;

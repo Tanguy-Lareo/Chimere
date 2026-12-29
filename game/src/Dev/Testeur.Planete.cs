@@ -53,7 +53,7 @@ public partial class Testeur
             {
                 // Soif ou faim : on s'en occupe en chemin, avant le rouge.
                 _soin = true; if (M.Survie.Invite.Contains("boire") && M.Survie.Soif < M.Survie.SoifMax * 0.8f) { Place(Key.W, false); Place(Key.Shift, false); await Gorgee(); }   // l'eau est là : on n'attend pas d'avoir soif
-                if (Assoiffee) await Boit(); if (!Mort && M.Survie.Faim < M.Survie.FaimMax * 0.3f) await Mange(60); _soin = false; if (Mort) break;
+                if (Assoiffee) { if (_voyage != null) _arrets++; await Boit(); } if (!Mort && M.Survie.Faim < M.Survie.FaimMax * 0.3f) await Mange(60); _soin = false; if (Mort) break;
             }
             if (respire && M.Survie.Souffle < M.Survie.SouffleMax * 0.4f && !j.Bete.Branchies && j.Plonge) { await Respire(); continue; }
             if (d < arret && (sousEau ? Mathf.Abs(dh) < Mathf.Max(1.5f, arret) : !_vol || !j.EnVol || Mathf.Abs(dh) < Mathf.Max(2.5f, arret))) { ok = true; break; }
@@ -278,6 +278,8 @@ public partial class Testeur
     bool _souffle;
     /// <summary>La route du lieu en cours, où l'on en est, et ce qu'il faudra encore pour aller boire une fois arrivé : tant qu'il reste de quoi finir, faire demi-tour serait le plus long.</summary>
     List<Vector3> _voyage; int _iVoyage; float _eauBut;
+    /// <summary>Fois où la soif a interrompu le trajet en cours. À la deuxième, un joueur comprend que sa gourde n'y suffit pas : il renonce à ce lieu.</summary>
+    int _arrets;
     /// <summary>Soif que coûte un chemin, au pas et par élans, selon les pays traversés.</summary>
     float Besoin(List<Vector3> pts, int de = 0)
     {
@@ -375,10 +377,10 @@ public partial class Testeur
         var a = M.Aventure; int n0 = a.Lieux.Count; bool eau = M.Joueur.Aquatique; var g = M.Globe;
         var l = g.P.Lieux.Where(x => !a.Lieux.Contains(x.Id) && !_introuvables.Contains(x.Id) && x.Marin == eau && x.Fond == null && Atteignable(x.Dir) && g.Ici(Moi).AngleTo(x.Dir) * g.P.Rayon < 700).OrderBy(x => g.Ici(Moi).AngleTo(x.Dir)).FirstOrDefault() ?? g.P.Lieux.Where(x => !a.Lieux.Contains(x.Id) && !_introuvables.Contains(x.Id) && x.Marin == eau && x.Fond == null).OrderBy(x => g.Ici(Moi).AngleTo(x.Dir)).FirstOrDefault();
         // Dans la longue partie, elle choisit comme on lit une carte : le plus proche où un chemin mène, et ce chemin-là.
-        List<Vector3> route = null; if (!_vol) foreach (var x in g.P.Lieux.Where(x => !a.Lieux.Contains(x.Id) && !_introuvables.Contains(x.Id) && x.Marin == eau && x.Fond == null).OrderBy(x => g.Ici(Moi).AngleTo(x.Dir)).Take(7)) if (Route(Acces.Buts(x)[0]) is { } c)
+        List<Vector3> route = null; float moindre = 1e9f; if (!_vol) foreach (var x in g.P.Lieux.Where(x => !a.Lieux.Contains(x.Id) && !_introuvables.Contains(x.Id) && x.Marin == eau && x.Fond == null).OrderBy(x => g.Ici(Moi).AngleTo(x.Dir)).Take(7)) if (Route(Acces.Buts(x)[0]) is { } c)
             {
-                // Trop loin pour une gourde pleine, l'eau d'après comprise : on en cherche un autre ; à défaut, le premier trouvé.
-                float apres = eau || Pistes.Trouve(g.P, x.Dir, false, 3) is not { } w ? 0 : Besoin(w.Pts); bool tient = eau || Besoin(c) + apres < M.Survie.SoifMax * 0.92f; if (route != null && !tient) continue; route = c; l = x; _eauBut = apres; if (tient) break;
+                // Trop loin pour une gourde pleine, l'eau d'après et les imprévus compris : on en cherche un autre ; à défaut, celui qui assoiffe le moins.
+                float apres = eau || Pistes.Trouve(g.P, x.Dir, false, 3) is not { } w ? 0 : Besoin(w.Pts); float faut = eau ? 0 : Besoin(c) + apres; bool tient = eau || faut < M.Survie.SoifMax * 0.78f; if (!tient && faut >= moindre) continue; moindre = faut; route = c; l = x; _eauBut = apres; if (tient) break;
             }
         if (l == null) { Controle("un lieu à découvrir", false); return; }
         float dist = g.Ici(Moi).AngleTo(l.Dir) * g.P.Rayon, t0 = Seconde;
@@ -386,7 +388,8 @@ public partial class Testeur
         Dit($"vers « {l.Nom} », à {dist:0} m ({g.P.Lieux.Count(x => x.Marin == eau)} lieux {(eau ? "en mer" : "à terre")}) ; conseil : « {a.Guide.Conseil} »{(!_vol ? route != null ? $" ; route de {Longueur(route):0} m" : " ; pas de route" : "")}"); if (route != null)
         {
             if (!eau && M.Survie.Soif < Mathf.Min(M.Survie.SoifMax * 0.85f, Besoin(route) + _eauBut)) { Suit($"  il me faut {Besoin(route) + _eauBut:0} de soif pour y aller, j'en ai {M.Survie.Soif:0} : je bois d'abord"); _soin = true; await Boit(); _soin = false; if (Mort) return; if (Route(Acces.Buts(l)[0]) is { } r2) route = r2; }
-            _voyage = route; _iVoyage = 0; await Suis(route, () => a.Lieux.Count > n0); _voyage = null;
+            _voyage = route; _iVoyage = 0; _arrets = 0; await Suis(route, () => a.Lieux.Count > n0 || _arrets > 1); _voyage = null;
+            if (_arrets > 1 && a.Lieux.Count == n0 && !Mort) { _introuvables.Add(l.Id); Dit($"« {l.Nom} » est trop loin pour ma gourde : j'y renonce après {Seconde - t0:0} s"); return; }
         }
         while (Seconde - t0 < (_souple ? 540 : 300) && !Mort && a.Lieux.Count == n0) { bool la = await Va(() => g.Coeur(l), 1.5f, 60, true, () => a.Lieux.Count > n0); if (la && a.Lieux.Count == n0) await Detour(_i % 2);   // dessus ou dessous, mais rien : on en fait le tour
             if (a.Lieux.Count == n0 && M.Survie.Endurance < 40) await Temps(3); }

@@ -27,6 +27,31 @@ public static class Acces
         var pl = new Plan(de, p.Rayon); var fin = pl.Vers(but); var l = Avance(p, pl, Vector2.Zero, v => v.DistanceTo(fin) < touche, v => v.DistanceTo(fin), pas, pente, max, false, out _); return l?.Select(v => pl.De(v)).ToList();
     }
 
+    /// <summary>Les eaux d'une planète, en points espacés d'une quinzaine de mètres : par où passer à la nage d'un bout à l'autre du monde, là où un plan ne suffit plus.</summary>
+    public sealed class Eaux
+    {
+        const float Fond = 2.2f; readonly Planete _p; readonly List<Vector3> _pts = new(); readonly Dictionary<Vector3I, List<int>> _cases = new(); readonly float _lien; float[] _long; int[] _vient;
+        public Eaux(Planete p)
+        {
+            _p = p; int n = Mathf.RoundToInt(4 * Mathf.Pi * p.Rayon * p.Rayon / 150f); _lien = 21f / p.Rayon;
+            for (int i = 0; i < n; i++) { float y = 1 - 2 * (i + 0.5f) / n, r = Mathf.Sqrt(1 - y * y), a = i * 2.3999632f; var d = new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r); if (p.Hauteur(d) > -Fond) continue; var c = Case(d); if (!_cases.TryGetValue(c, out var l)) _cases[c] = l = new(); l.Add(_pts.Count); _pts.Add(d); }
+        }
+        Vector3I Case(Vector3 d) => new(Mathf.FloorToInt(d.X / _lien), Mathf.FloorToInt(d.Y / _lien), Mathf.FloorToInt(d.Z / _lien));
+        IEnumerable<int> Autour(Vector3 d) { var c = Case(d); for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) if (_cases.TryGetValue(c + new Vector3I(x, y, z), out var l)) foreach (int i in l) if (_pts[i].DistanceTo(d) < _lien) yield return i; }
+        int Pres(Vector3 d) { int m = -1; float e = 40f / _p.Rayon; for (int i = 0; i < _pts.Count; i++) if (_pts[i].DistanceTo(d) is var x && x < e) { e = x; m = i; } return m; }
+
+        /// <summary>Mesure toutes les distances à la nage depuis ce point.</summary>
+        public Eaux Depuis(Vector3 de)
+        {
+            _long = new float[_pts.Count]; System.Array.Fill(_long, 1e9f); _vient = new int[_pts.Count]; int k = Pres(de); if (k < 0) return this; var q = new PriorityQueue<int, float>(); _long[k] = 0; _vient[k] = -1; q.Enqueue(k, 0);
+            while (q.TryDequeue(out int i, out float e)) { if (e > _long[i]) continue; foreach (int j in Autour(_pts[i])) { float x = e + _pts[i].DistanceTo(_pts[j]) * _p.Rayon; if (x < _long[j]) { _long[j] = x; _vient[j] = i; q.Enqueue(j, x); } } }
+            return this;
+        }
+        /// <summary>Mètres à la nage jusqu'à ce point ; un milliard s'il est dans une autre eau.</summary>
+        public float Jusqu(Vector3 a) => Pres(a) is var k && k < 0 ? 1e9f : _long[k];
+        public List<Vector3> Chemin(Vector3 a) { int k = Pres(a); if (k < 0 || _long[k] > 1e8f) return null; var l = new List<Vector3> { a }; for (; k >= 0; k = _vient[k]) l.Add(_pts[k]); l.Reverse(); return l; }
+    }
+
     /// <summary>Où il faut poser le pied pour découvrir ce lieu : ses cœurs si c'est une merveille, son centre sinon.</summary>
     public static Vector3[] Buts(Lieu l) => l.Merveille is { Coeurs.Count: > 0 } m ? m.Coeurs.Select(c => m.Monde(c).Normalized()).ToArray() : new[] { l.Dir };
 

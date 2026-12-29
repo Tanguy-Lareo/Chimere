@@ -27,6 +27,12 @@ public static class Recette
             if (g % 4 == 1) par.Eau = 1; if (g % 4 == 2) { par.Eau = 0; par.Relief = 1; } if (g % 8 == 3) { par.Temperature = 0; par.Humidite = 0; } if (g % 8 == 7) { par.Temperature = 1; par.Humidite = 1; }
             var t = Stopwatch.StartNew(); ulong f0 = Sauvages.Depart(); var p = new Planete(par); ulong filAvant = (Sauvages.Depart() - f0) / 1000; double ms = t.Elapsed.TotalMilliseconds; somme += ms;
             if (OS.GetCmdlineUserArgs().Contains("--empreinte")) { GD.Print($"[empreinte] {g} : {Empreinte.De(p)} ; planète en {ms:0} ms, {filAvant} ms de fil"); continue; }
+            if (OS.GetCmdlineUserArgs().Contains("--nage"))
+            {
+                // Ce qu'une bête née dans la mer peut atteindre à la nage : les lieux, du plus proche au plus lointain.
+                var de0 = p.EauLibre(p.Depart); var eaux = new Acces.Eaux(p).Depuis(de0); var l = p.Lieux.Where(x => x.Marin && x.Fond == null).Select(x => eaux.Jusqu(x.Dir)).OrderBy(x => x).ToList();
+                GD.Print($"[nage] {g} r={p.Rayon:0} : {l.Count} lieux, {l.Count(x => x > 1e8f)} hors d'atteinte ; mètres : {string.Join(" ", l.Where(x => x < 1e8f).Select(x => $"{x:0}"))}"); continue;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--parts")) { var pa = Parts(p, out float me); GD.Print($"[parts] {g} : mer {me * 100:0} % ; {string.Join(", ", Biomes.Terres.OrderBy(z => pa[(int)z]).Take(4).Select(z => $"{Biomes.Nom(z)} {pa[(int)z] * 100:0.00} ({p.Regions.Count(q => q.Zone == z)}{(p.Regions.Max(q => q.Zone == z ? q.Elan : 0) is > 0 and var el ? $" élan {el:0} m" : "")})"))}"); continue; }
             if (OS.GetCmdlineUserArgs().Contains("--eboulis"))
             {
