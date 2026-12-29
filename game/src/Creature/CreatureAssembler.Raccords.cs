@@ -160,7 +160,7 @@ public static partial class CreatureAssembler
     /// <summary>Dessus d'un tronc autour de l'ancre de son dos : hauteur en chaque point, demi-largeur, épaisseur.</summary>
     class Dessus
     {
-        const int Nx = 9, Nz = 24; public float X, Z0, Z1, Epais; readonly float[,] _h = new float[Nx, Nz];
+        const int Nx = 9, Nz = 24; public float X, Z0, Z1, Epais; public Basis Pose = Basis.Identity; readonly float[,] _h = new float[Nx, Nz];
         public Dessus(Vector3[] chair)
         {
             X = chair.Max(p => Mathf.Abs(p.X)); Z0 = chair.Min(p => p.Z); Z1 = chair.Max(p => p.Z); Epais = chair.Max(p => p.Y) - chair.Min(p => p.Y);
@@ -196,7 +196,13 @@ public static partial class CreatureAssembler
             // Dans le repère de l'ancre : le dos d'un hippocampe est debout.
             var vers = n.FindChild("Anchor_" + Slots.Dos, true, false) is Node3D a ? PartValidator.RelativeTransform(a, n).AffineInverse() : Transform3D.Identity;
             var chair = SeamFuser.OwnMeshes(n).SelectMany(m => { var xf = vers * PartValidator.RelativeTransform(m, n); return Surface.Flesh(m.Mesh).Select(v => xf * v); }).ToArray(); n.Free();
-            if (chair.Length > 0) r = new Dessus(chair);
+            if (chair.Length > 0)
+            {
+                // Tronc debout (hippocampe) : son dos se lit couché, et la pièce pivotera pour courir le long de l'échine.
+                float haut = chair.Max(v => v.Y) - chair.Min(v => v.Y), long_ = chair.Max(v => v.Z) - chair.Min(v => v.Z);
+                var pose = haut > 1.4f * long_ ? new Basis(Vector3.Right, -0.5f * Mathf.Pi) : Basis.Identity; var couche = pose.Inverse();
+                r = new Dessus(chair.Select(v => couche * v).ToArray()) { Pose = pose };
+            }
         }
         lock (_dessus) return _dessus[animal] = r;
     }
@@ -210,7 +216,8 @@ public static partial class CreatureAssembler
         if (corps == null || def.Category is "carapace" or "voile" or "vessie" || inst.FindChild("Aile_L", true, false) != null) return;
         var s = PartValidator.RelativeTransform(inst, anchor).Basis.Scale; bool natif = def.Animal == corps.Animal; if (natif && s.Y <= 1.001f) return;
         if (DessusDe(corps.Animal) is not { } ici || DessusDe(def.Animal) is not { } la) return;
-        var p = SeamFuser.OwnMeshes(inst).SelectMany(m => { var xf = PartValidator.RelativeTransform(m, inst); return m.Mesh.GetFaces().Select(v => xf * v); }).ToList(); if (p.Count == 0) return;
+        var couche = la.Pose.Inverse();   // tout se lit dos couché, puis se pose comme le tronc se tient
+        var p = SeamFuser.OwnMeshes(inst).SelectMany(m => { var xf = new Transform3D(couche, Vector3.Zero) * PartValidator.RelativeTransform(m, inst); return m.Mesh.GetFaces().Select(v => xf * v); }).ToList(); if (p.Count == 0) return;
         float large = p.Max(v => Mathf.Abs(v.X)) * s.X, bas = -p.Min(v => v.Y - (natif ? 0 : la.H(v.X, v.Z))) * s.Y;
         float kx = Mathf.Clamp(0.88f * ici.X / Mathf.Max(0.01f, large), 0.35f, 1f), kb = bas > 0.02f ? Mathf.Clamp(0.45f * ici.Epais / bas, 0.2f, 1f) : 1f; int i = 0;
         foreach (var m in SeamFuser.OwnMeshes(inst).ToList())
@@ -221,12 +228,13 @@ public static partial class CreatureAssembler
                 var xf = PartValidator.RelativeTransform(m, inst); var retour = xf.AffineInverse();
                 mesh = SoftNormals.Nomme(SpineCurve.Warp(m.Mesh, v =>
                 {
-                    var q = xf * v; float h = q.Y - la.H(q.X, q.Z); if (h < 0) h *= kb;   // hauteur au-dessus de sa peau d'origine
+                    var q = couche * (xf * v); float h = q.Y - la.H(q.X, q.Z); if (h < 0) h *= kb;   // hauteur au-dessus de sa peau d'origine
                     return retour * new Vector3(q.X * kx, h + Mathf.Clamp(ici.H(q.X * kx * s.X, q.Z * s.Z), -0.45f * ici.Epais, 0.3f * ici.Epais) / s.Y, q.Z);
                 }), $"{cle}"); if (cle.Item1 != "") _fitted[cle] = mesh;
             }
             m.Mesh = mesh;
         }
+        if (ici.Pose != Basis.Identity) inst.Basis = ici.Pose * inst.Basis;
     }
 
     // ------------------------------------------------------------------ nageoires
