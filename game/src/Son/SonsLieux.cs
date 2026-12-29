@@ -125,6 +125,7 @@ public partial class SonsLieux : Node
         if (_m.Visiteurs is not { } w) return; bool la = w.Ou != Visiteurs.Phase.Loin; float ombre = _m.Ambiance.Ombre;
         _depuis = la && w.Ou != Visiteurs.Phase.Repart ? 0 : _depuis + dt;
         _vie = la || _depuis < 16f ? Mathf.Min(_vie, Mathf.MoveToward(_vie, 1 - Mathf.Min(1, ombre * 1.6f), dt / 1.2f)) : Mathf.MoveToward(_vie, 1, dt / 34f);
+        _vie = Mathf.Min(_vie, 1 - (_m.Sauvages?.Maitre?.Silence ?? 0));   // le grand prédateur rôde : tout se tait
         _air = 1 - ombre < _air ? Mathf.MoveToward(_air, 1 - ombre, dt / 2.5f) : Mathf.MoveToward(_air, 1 - ombre, dt / 15f);
         // Presque rien, sous l'ouïe, quand tout le reste s'est tu. Il s'arrête d'un coup avec elle.
         _infra = Mathf.MoveToward(_infra, la && w.Ou != Visiteurs.Phase.Repart ? ombre * ombre : 0, dt / (w.Ou == Visiteurs.Phase.Repart ? 1.6f : 5f));

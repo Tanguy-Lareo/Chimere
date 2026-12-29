@@ -177,6 +177,7 @@ public partial class SonsMonde : Node
         }
         // Quand le visiteur passe, plus une gorge ne s'ouvre, sauf pour se battre.
         if (_lieux.Tait && s.Etat is not (Etat.Menace or Etat.Attaque)) e.TCri = Mathf.Max(e.TCri, R(6, 30));
+        if (s.C.Walker.Dort) e.TCri = Mathf.Max(e.TCri, 4f);
         if (e.TCri <= 0)
             switch (s.Etat)
             {

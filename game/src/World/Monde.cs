@@ -38,6 +38,12 @@ public partial class Monde : Node3D
     Vector3 _butAuto;
     int _etapeAuto;
 
+    /// <summary>Un essai qui lève une erreur le dit et s'arrête, au lieu de tourner à vide.</summary>
+    async void Surveille(System.Threading.Tasks.Task essai)
+    {
+        try { await essai; } catch (System.Exception e) { GD.Print($"[essai] ÉCHEC essai interrompu : {e}"); GetTree().Quit(1); }
+    }
+
     public override async void _Ready()
     {
         ProcessPriority = -90;   // avant la bête, la caméra et la faune
@@ -51,6 +57,7 @@ public partial class Monde : Node3D
             if (a.StartsWith("--planete=")) Session.Planete = int.Parse(a[10..]) is var g && g == new ParamPlanete().Graine ? new ParamPlanete() : ParamPlanete.Hasard(g);
             if (a == "--sans-survie") _survie = false;
             if (a == "--essai") _essai = true;
+            if (a == "--lignee" && Session.Planete != null) { Session.Lignee ??= Lignee.Ouvre(Session.Planete); Session.Current ??= Session.Lignee.Creature ?? CreatureBlueprint.Pure("loup"); Session.Lignee.F.Creature = Session.Current.ToJson(); }   // essais avec récompenses, après --planete
         }
         Hud = new Hud();
         AddChild(Hud);
@@ -62,7 +69,7 @@ public partial class Monde : Node3D
         Hud.LeveNoir();
         _pret = true;
         if (_dossierCaptures != null) { _ = new Captures(this, _dossierCaptures).Lance(); return; }
-        if (_essai) { _ = Globe != null ? new EssaisPlanete(this).Lance() : new Essais(this).Lance(); return; }
+        if (_essai) { Surveille(Globe != null ? new EssaisPlanete(this).Lance() : new Essais(this).Lance()); return; }
         if (!_auto) Input.MouseMode = Input.MouseModeEnum.Captured;
     }
 

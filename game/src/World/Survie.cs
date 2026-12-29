@@ -43,7 +43,7 @@ public partial class Survie : Node
     bool _sobre, _capNage, _essouffle, _agitAvant;
     readonly List<(PointRessource r, float retour)> _repousse = new();
 
-    enum Genre { Rien, Refus, Eau, Herbe, Fixe, Bete, Carcasse }
+    enum Genre { Rien, Refus, Eau, Herbe, Vase, Fixe, Bete, Carcasse }
     Genre _genre;
     PointRessource _fixe;
     Animal _bete;
@@ -179,7 +179,7 @@ public partial class Survie : Node
         if (Mort) return;
         Vie -= degats; _tBlesse = 0; _m.Hud.Coup(Mathf.Clamp(degats / VieMax * 3.5f, 0.35f, 1f)); _m.Cam.Secoue(Mathf.Clamp(degats / 30f, 0.25f, 1f)); Repose();
         if (Insensible) { Vie = Mathf.Max(1, Vie); return; }
-        if (Vie <= 0) { Vie = 0; Meurt(par == null ? "Morte de ses blessures." : $"Abattue par un {par.E.Nom}."); }
+        if (Vie <= 0) { Vie = 0; Meurt(par == null ? "Morte de ses blessures." : $"Abattue par {par.E.Avec("un")}."); }
     }
 
     /// <summary>Le joueur vient d'appeler ; l'espèce touchée, ou rien.</summary>
@@ -255,6 +255,7 @@ public partial class Survie : Node
         else if (chasse != null) Invite = $"Clic gauche   attaquer {Nom(chasse.Aliment)}";
         else if (boire && Soif < SoifMax * 0.97f) { _genre = Genre.Eau; Invite = "E   boire"; }
         else if (refus != null) { _genre = Genre.Refus; Invite = refus; }
+        else if (Tamise(p + av)) { _genre = Genre.Vase; Invite = "E   filtrer la vase"; }
         else if (herbe && _regime.Contains("herbe") && Faim < FaimMax * 0.9f) { _genre = Genre.Herbe; Invite = _j.Nage ? "E   brouter l’herbe marine" : "E   brouter"; }
         else if (sale && !boire && Soif < SoifMax * 0.6f) { _genre = Genre.Refus; Invite = "Eau salée"; }
         else Invite = "";
@@ -287,12 +288,13 @@ public partial class Survie : Node
 
         // Boire et brouter : tant que la touche est tenue, une fois la bouche en bas.
         if (!Agit || _j.VitesseSol > 0.6f || _genre == Genre.Fixe || _genre == Genre.Bete || _genre == Genre.Carcasse) return;
-        bool boit = _genre == Genre.Eau, broute = _genre == Genre.Herbe;
-        w?.Reach(w.GrazePoint(boit ? _m.Sol.Eau(_j.GlobalPosition.X, _j.GlobalPosition.Z) : null), boit ? MouthUse.Boire : broute ? MouthUse.Brouter : MouthUse.Flairer);
+        bool boit = _genre == Genre.Eau, vase = _genre == Genre.Vase, broute = _genre == Genre.Herbe;
+        w?.Reach(w.GrazePoint(boit || vase ? _m.Sol.Eau(_j.GlobalPosition.X, _j.GlobalPosition.Z) - (vase ? 0.03f : 0f) : null), boit ? MouthUse.Boire : vase ? MouthUse.Filtrer : broute ? MouthUse.Brouter : MouthUse.Flairer);
         _tBroute = _j.Plonge && broute ? _tBroute + dt : 0;
         if (w is { MouthThere: false } && _tBroute < 0.8f) return;
         if (_tBroute > 0) w?.Chew(0.4f);
         if (boit) Soif = Mathf.Min(SoifMax, Soif + 24f * dt);
+        if (vase) { Bouchees += dt; Faim = Mathf.Min(FaimMax, Faim + 5f * dt); Soif = Mathf.Min(SoifMax, Soif + 2f * dt); }
         if (broute) Faim = Mathf.Min(FaimMax, Faim + 6f * dt);
     }
 
@@ -342,7 +344,7 @@ public partial class Survie : Node
         _j.Vise = at; _j.Retenu = true; w?.Reach(at, MouthUse.Saisir);
         if (w is { MouthThere: false } && _tPrise < 1.3f) return;
         c.Viande--; if (c.Viande <= 0) c.Age = 0; Faim = Mathf.Min(FaimMax, Faim + 18f * (_regime.Contains("fruit") ? 0.7f : 1f)); Vie = Mathf.Min(VieMax, Vie + VieMax * 0.06f); w?.Chew(1.1f);
-        Mange?.Invoke("carcasse", c.E); _tPrise = -0.7f; _tCible = 0;
+        Mange?.Invoke("carcasse", c.E); _m.Sauvages?.Maitre?.Vole(c); _tPrise = -0.7f; _tCible = 0;
         if (!Agit || c.Viande <= 0) Lache();
     }
 

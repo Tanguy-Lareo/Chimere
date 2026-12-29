@@ -27,9 +27,13 @@ public class Espece
     public int Min, Max;
     public float Vie, Degats;
     public float Poids => Stats.Weight;
+    /// <summary>Seule de son espèce, elle porte un nom propre : le grand prédateur.</summary>
+    public bool Unique;
+    /// <summary>Son nom dans une phrase : « le X des bois », ou son nom propre.</summary>
+    public string Avec(string article) => Unique ? Nom : $"{article} {Nom}";
     public bool Chasse => Regime != Regime.Herbivore;
     /// <summary>Points d'ADN gagnés à la vaincre, une bouchée à la fois.</summary>
-    public int Adn => Mathf.Clamp(Mathf.RoundToInt(2 + Vie * 0.03f + Degats * 0.08f), 2, 14);
+    public int Adn => Unique ? 120 : Mathf.Clamp(Mathf.RoundToInt(2 + Vie * 0.03f + Degats * 0.08f), 2, 14);
 }
 
 /// <summary>Règles de combat communes au joueur et aux bêtes sauvages : tout vient de la fiche de la créature.</summary>
@@ -61,7 +65,7 @@ public static class Especes
         ["sanglier"] = new[] { Zone.Bosquet, Zone.Marais, Zone.Champignons, Zone.Foudre }, ["bouquetin"] = new[] { Zone.Neige, Zone.Desert, Zone.Feu, Zone.Foudre, Zone.Montagne }, ["gorille"] = new[] { Zone.Jungle, Zone.Champignons },
         ["varan"] = new[] { Zone.Desert, Zone.Lagon, Zone.Jungle, Zone.Feu, Zone.Soufre }, ["dragon"] = new[] { Zone.Feu }, ["requin"] = new[] { Zone.Mer }, ["aigle"] = new[] { Zone.Neige, Zone.Desert, Zone.Prairie, Zone.Savane, Zone.Montagne },
         ["corbeau"] = new[] { Zone.Bosquet, Zone.Foudre, Zone.Champignons, Zone.Montagne }, ["vautour"] = new[] { Zone.Desert, Zone.Savane, Zone.Feu, Zone.Soufre },
-        ["faucon"] = new[] { Zone.Neige, Zone.Savane, Zone.Foudre, Zone.Montagne }, ["serpentaire"] = new[] { Zone.Savane, Zone.Prairie, Zone.Desert }, ["casoar"] = new[] { Zone.Jungle, Zone.Bosquet, Zone.Marais }, ["pelican"] = new[] { Zone.Lagon, Zone.Marais },
+        ["faucon"] = new[] { Zone.Neige, Zone.Savane, Zone.Foudre, Zone.Montagne }, ["serpentaire"] = new[] { Zone.Savane, Zone.Prairie, Zone.Desert }, ["casoar"] = new[] { Zone.Jungle, Zone.Bosquet, Zone.Marais }, ["pelican"] = new[] { Zone.Lagon, Zone.Marais }, ["flamant"] = new[] { Zone.Lagon, Zone.Marais, Zone.Soufre }, ["ara"] = new[] { Zone.Jungle, Zone.Bosquet, Zone.Champignons }, ["albatros"] = new[] { Zone.Lagon, Zone.Neige, Zone.Foudre },
         ["effraie"] = new[] { Zone.Bosquet, Zone.Prairie, Zone.Cristal },
         ["roussette"] = new[] { Zone.Jungle, Zone.Champignons, Zone.Foudre, Zone.Montagne },
         ["raie"] = new[] { Zone.Mer }, ["hippocampe"] = new[] { Zone.Mer }, ["orque"] = new[] { Zone.Mer }, ["tortue"] = new[] { Zone.Mer }, ["poulpe"] = new[] { Zone.Mer }, ["murene"] = new[] { Zone.Mer },

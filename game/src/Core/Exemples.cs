@@ -10,12 +10,12 @@ public static class Exemples
 {
     public static readonly string[] Noms =
     {
-        "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "gorille", "bison", "aigle", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "casoar", "pelican", "crocodile_dresse", "poney_dresse", "singe_dresse",
+        "poney", "crocodile", "dromadaire", "chimpanze", "loup", "lion", "ours", "sanglier", "varan", "dragon", "rhinoceros", "cerf", "bouquetin", "gorille", "bison", "aigle", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "casoar", "pelican", "flamant", "ara", "albatros", "crocodile_dresse", "poney_dresse", "singe_dresse",
         "dos_voute", "gueule_basse", "cyclope", "pattes_ecartees", "cornu", "herisse", "loup_garou", "poney_loup", "gorille_dresse",
         "roussette", "toucan", "requin", "raie", "hippocampe", "orque", "tortue",
         "coureur", "poulpe",
         "loup+milieu:loup", "crocodile+milieu:crocodile", "centaure",   // six pattes, puis quatre et deux bras
-        "murene", "blinde", "veilleur",
+        "murene", "blinde", "veilleur", "corolle", "souffleur",
     };
 
     /// <summary>Un mélange dit en une ligne : « cerf+tete:bison+pattes:lion ». « tete » emmène gueule, yeux, oreilles et cornes ;
@@ -59,6 +59,7 @@ public static class Exemples
         // Ajoute un détail posé librement, sans remplacer ceux qui y sont.
         void Pose(string id, string on, float x, float y, float z, float scale) =>
             b.Parts[b.FreeKey(Slots.Natural(PartRegistry.Get(id).Type))] = new PartEntry { Id = id, Host = on, Pos = new Vector3(x, y, z), Scale = scale };
+        if (nom.StartsWith("seigneur")) { var q = nom[8..].Split('.'); b = World.Seigneurs.Tire(q[0].ToInt(), q.Length > 1 ? q[1].ToInt() : 0, q.Length > 2 ? (World.Zone)q[2].ToInt() : World.Zone.Prairie); b.Name = nom; return b; }   // « seigneur7.0 » : graine, tirage
         if (nom.Contains('+')) return Melange(nom);
         switch (nom)
         {
@@ -156,6 +157,7 @@ public static class Exemples
                 break;
             // « hasard7 », ou « mix-corps-tête-avant-arrière-queue[-milieu] » : mélange direct d'espèces.
             case var h when h.StartsWith("hasard") && int.TryParse(h[6..], out int graine): return Hasard(graine);
+            case var x when x.StartsWith("extreme") && int.TryParse(x[7..], out int numero): return Extreme(numero);
             case var m when m.StartsWith("mix-"):
                 var e = m.Split('-');
                 b = CreatureBlueprint.Pure(e[1]);
@@ -207,6 +209,49 @@ public static class Exemples
         b.Name = $"hasard {graine}{(debout ? " debout" : "")}";
         return b;
     }
+
+    /// <summary>
+    /// Bête délirante, toujours la même pour une graine donnée : chaque pièce vient d'une espèce tirée au sort, à une taille prise
+    /// dans toute la plage que la molette permet. Bras portés, une seule paire de pattes, nageoires et tentacules compris.
+    /// </summary>
+    public static CreatureBlueprint Extreme(int graine)
+    {
+        var r = new Random(graine * 7919);
+        var b = CreatureBlueprint.Pure("poney"); b.Parts.Clear(); b.Skin = "naturelle";
+        // Autant de chances de rétrécir que de grossir, à rapport égal.
+        float Taille(PartDef d) => d.MinScale * Mathf.Pow(d.MaxScale / d.MinScale, (float)r.NextDouble());
+        PartDef Tire(string slot, Func<PartDef, bool> veut = null)
+        {
+            var l = PartRegistry.All.Where(d => d.Model != null && !string.IsNullOrEmpty(d.Animal) && Slots.Natural(d.Type) == slot && d.Category != "corne" && d.Siege == Vector3.Zero && (veut == null || veut(d))).OrderBy(d => d.Id, StringComparer.Ordinal).ToList();
+            return l.Count == 0 ? null : l[r.Next(l.Count)];
+        }
+        void Met(string slot, PartDef d) { if (d != null) b.Parts[slot] = new PartEntry { Id = d.Id, Scale = Taille(d), Grounded = !d.Atrophie }; }
+        foreach (var slot in Slots.All) if (slot != Slots.Accessoires && !Slots.IsFoot(slot)) Met(slot, Tire(slot));
+        // Une bête sur six n'a qu'une paire de membres ; une sur six porte ses membres avant au lieu de marcher dessus.
+        int cas = r.Next(6), seule = r.Next(3);
+        if (cas == 0) b.Parts.Remove(seule == 0 ? Slots.Arriere : Slots.Avant);
+        if (cas == 1) b.Parts[Slots.Avant].Grounded = false;
+        if (!b.IsGrounded(Slots.Avant) && !b.IsGrounded(Slots.Arriere))   // il lui faut de quoi marcher
+        { var s = b.Parts.ContainsKey(Slots.Arriere) ? Slots.Arriere : Slots.Avant; Met(s, Tire(s, d => !d.Nageoire && !d.Atrophie)); b.Parts[s].Grounded = true; }
+        // Le pied de la patte une fois sur deux, sinon celui d'un autre.
+        foreach (var s in new[] { Slots.Avant, Slots.Arriere })
+        {
+            if (b.Def(s) is not { Nageoire: false, Tentacule: false } patte) continue;
+            Met(Slots.FootOf(s), r.Next(2) == 0 && CreatureBlueprint.NaturalFoot(patte) is { } sien ? sien : Tire(Slots.FootOf(s)));
+        }
+        // Une sur six, si le corps s'y prête, a une troisième paire au milieu.
+        if (r.Next(6) == 0 && PartRegistry.OuvreMilieu(b.Def(Slots.Corps)))
+        {
+            Met(Slots.Milieu, Tire(r.Next(2) == 0 ? Slots.Avant : Slots.Arriere, d => d.Accepts(Slots.Milieu) && !d.Atrophie));
+            if (b.Def(Slots.Milieu) is { Nageoire: false, Tentacule: false } patte) Met(Slots.PiedMilieu, CreatureBlueprint.NaturalFoot(patte));
+        }
+        b.Name = $"extreme{graine}";
+        return b;
+    }
+
+    /// <summary>Une bête en une ligne : l'espèce et la taille de ses pièces principales.</summary>
+    public static string Decrit(CreatureBlueprint b) => string.Join(", ", new[] { Slots.Corps, Slots.Cou, Slots.Tete, Slots.Bouche, Slots.Avant, Slots.PiedAvant, Slots.Milieu, Slots.Arriere, Slots.PiedArriere, Slots.Queue }
+        .Where(s => s != Slots.Milieu || b.Parts.ContainsKey(s)).Select(s => b.Def(s) is { } d ? $"{s} {d.Animal} {b.ScaleOf(s) * 100:0} %{(Slots.IsLeg(s) && !b.IsGrounded(s) ? " porté" : "")}" : $"sans {s}"));
 
     public static bool Existe(string nom) => Array.IndexOf(Noms, nom) >= 0;
 }

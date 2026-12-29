@@ -126,6 +126,20 @@ Singes (chimpanzé, gorille) :
 - Le corps, dessous, est complet et peint : la carapace s'enlève.
 - `blinde.PROFIL` décrit cou, tronc et queue d'un seul trait ; `peau(y, u)` en donne un point, `tuile` y pose une tuile.
 
+### Anneaux et gueule en pétales (corolle)
+
+- Dos d'anneaux : même recette que la carapace, mais le maillage s'appelle « Anneaux ». Des cerceaux déplacés d'un bloc se disloqueraient :
+  sur un autre corps, `Carapace.Drape` garde à chaque point sa place le long de l'échine, son angle et sa hauteur au-dessus de la peau. Chaque lame passe sous la suivante d'au moins un tiers : elles coulissent à la marche.
+- Gueule en pétales : pièce `bouche` avec `Volet1..n`, `Ferme1`/`Ouvert1` et un nœud `Jaw` (le gosier, qui avance quand la fleur s'ouvre). Fermée, elle doit être un bouton plein :
+  sur une autre tête, il grossit pour enfermer tout le museau. Gestes : `ProceduralWalker.Petales.cs`.
+
+### Vessie (souffleur)
+
+- Pièce `dos` de catégorie « vessie » : un « Socle » de chair, soudé au dos, et un maillage `Vessie1` en `Dur`. Le jeu donne à celui-ci une matière translucide (`vessie.gdshader`) :
+  l'alpha des couleurs dit l'épaisseur, 1 pour ce qui est opaque (nervures, ponte). Dans le maillage, l'opaque vient d'abord, la membrane en dernier.
+- Une seule paroi, volume fermé : le moteur dessine le fond, puis le devant. Nervures couchées sur les facettes, pas sur la forme lisse, sinon elles flottent.
+- Sur un autre dos, `AssoitVessie` resserre le col et lui fait épouser l'échine. Souffle, enflure et décharge : `ProceduralWalker.Vessie.cs`.
+
 ### Volets et antennes (veilleur)
 
 - Volet mobile : un maillage `Volet1`, `Volet2`… posé sur sa charnière, et sous lui deux nœuds vides, `Ferme1` et `Ouvert1`. Le jeu le tourne de la première
@@ -173,16 +187,24 @@ Singes (chimpanzé, gorille) :
   Il faut des articulations bien placées, un bras à peu près selon x, et trois ou quatre plumes de jonction portées par le bras
   sous la main (`aigle.py`) : elles comblent l'écart quand le poignet s'ouvre. Pointes des rémiges à 0,12 m du sol au moins.
 - Une pièce `dos` ne dépasse pas 2 m d'envergure au repos : au-delà le jeu l'écarte au chargement avec un simple avertissement, et la bête apparaît sans ailes.
-- Aile de peau (roussette) : main sans aucune surface `Poil`, un doigt au bord de la voile du bras. `Ailes.Tension` tend alors cette voile entre le flanc, le bras et la main : pas de pan de jonction,
-  et le bord intérieur se modèle de l'épaule à la cuisse. Pliée, le bras pend le long du flanc et l'éventail se ferme. La pente entre `Anchor_dos` et `Anchor_queue` règle le pli et l'assiette en vol.
+- Aile de peau (roussette), ouverte : main sans aucune surface `Poil`, un doigt au bord de la voile du bras. `Ailes.Tension` tend alors cette voile entre le flanc, le bras et la main : pas de pan de jonction,
+  et le bord intérieur se modèle de l'épaule à la cuisse. La pente entre `Anchor_dos` et `Anchor_queue` règle le pli et l'assiette en vol.
 - Fourrure pleine (collerette de la roussette) : une boule de la couleur du poil, puis des `fuseau` fins à six triangles semés serré. De grandes lames sur un cou sombre se lisent comme des feuilles mortes.
 - Aile de plumes repliée : elle se dessine. `Bouclier` (`oiseau.py`) donne à chaque sommet une seconde place, en bouclier contre le flanc ; `aile(..., pli=Bouclier(L))` et `nappe(..., pli=…)` la remplissent,
   deux jeux d'UV du glb la portent, et le jeu passe d'une forme à l'autre (`LivingSkin.Replie`). Réglages : `L` longueur, `hauteur`, `biais` (pente des rangs), `rangs` (début et fin de chaque rang),
   `sec` et `pri` (portée des rémiges). Le jeu plaque ce bouclier sur le corps porteur (`Ailes.Plaque`) : ne pas compenser dans le modèle. Trop long, il cache la queue ; comparer à l'artwork 12 ou 16.
   Un sommet déplacé hors de ces fonctions doit garder son `pli`, sinon il reste ouvert. Épreuve : `EssaiAiles.cs`, seule avec `E2E.tscn -- --ailes`. Décollage et atterrissage : `Film.tscn --action=envol`.
+- Aile de peau repliée (dragon, roussette) : `membrane.Voilure`. Chaque doigt, os ou bord a son trajet replié en (u, a, q) ; `toile` plisse la membrane entre deux lignes, `tube` couche un os, `rigide` porte une griffe.
+  Finir par `endroit(g)` : il signale tout morceau retourné, dont les facettes deviendraient grises. Doigts vers le dos ou vers le ventre selon la bête : le poignet du dragon est en haut de l'épaule, celui de la roussette contre la poitrine.
+- Aile repliée sur un corps étranger, rien à prévoir dans le modèle (`Ailes.cs`) : agrandie, elle se ferme davantage (`Fermeture`) ; son épaule glisse contre le flanc (`Glisse`) ; un corps large la repousse (`Bosse`).
 - Aile de plumes sans `pli`, et aperçu du builder pendant un geste : `Ailes.PliePlumes` couche les plumes dans la pente du dos et raccourcit le bras. Cet étirement en biais passe par un os « tendeur » (`LivingSkin`) :
   un os de Godot ne garde que rotation et échelle. `plie=1` dans `planche_modele.py` photographie l'oiseau ailes fermées.
 - Bec ou corne à taches nettes (toucan) : `coque`, une grille dont les arêtes suivent les limites de couleur. Découper un volume par `limites` coûtait sept fois plus de triangles, avec des bords déchirés.
+- Cou en S (flamant) : poser dans la pièce « cou » des ancres vides `Vert1`, `Vert2`… le long de la courbe, de la base à la tête. Le jeu en fait un os par vertèbre (`SCou.cs`) : courbe au repos,
+  tendu en vol, déplié d'autant qu'il faut pour toucher le sol ou l'eau. Le maillage suit la ligne : un tube régulier, des plans courts dans les virages.
+- Bec dessiné de profil : `lame(stations, couleur, section=BEC_HAUT|BEC_BAS)`, une station par tranche (bord du dessus, bord du dessous, demi-largeur). Crochu, coudé ou droit, la couleur suit les arêtes. Pied palmé : `palmes`.
+- Aile à trois segments (albatros) : une sous-classe de `Bouclier` fait passer la plaque de l'humérus par-dessus l'avant-bras. Une pièce de plus de 2 m est refusée : ramener l'animal entier par `ECHELLE`.
+- Régime « vase » : la bête filtre debout dans moins de 1,10 m d'eau, douce ou salée (`Survie.Tamise`).
 - Aile lisse, à grands plans (toucan, pélican) : `nappe` pose sur le dos de l'aile une seule feuille facettée. Repliées, des couvertures séparées font des rayures ; la nappe reste unie.
 - Chair molle : un maillage de plus dans la pièce, son origine à la racine. `Mou…` pend et balance (barbillons du casoar) ; `Poche…` reste cousue par le haut et ballotte
   (bec du pélican, origine au milieu de la couture). Rien à déclarer, elle suit sa pièce sur toute créature (`LivingSkin.Mou.cs`, `EssaiChairs`).

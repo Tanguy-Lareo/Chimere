@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/flamant/flamant_cou.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "flamant_cou"
+DisplayName = "Cou en S de flamant"
+Animal = "flamant"
+Type = 1
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("cou")
+MinScale = 0.4
+MaxScale = 2.5
+Weight = 0.5
+Stats = {"portee": 3.0}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray()
+Posture = 0

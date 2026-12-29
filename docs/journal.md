@@ -521,9 +521,10 @@ planète 13, où la vallée des spores ne couvre que 0,4 % du globe. Pose d'une 
 
 Chaque aile d'oiseau a une seconde pose, sculptée dans Blender et rangée dans le modèle : posée, elle devient un bouclier de plumes plaqué
 sur le corps porteur, au lieu d'un éventail resserré par les os. À 250 % elle reste très large et montre quelques jours. Le dragon et la
-roussette, aux ailes de membrane, suivront.
+roussette ont suivi : doigts couchés vers la croupe, membrane en plis contre le flanc ; les ailes géantes se referment davantage.
 
 ![](captures/80-ailes-repliees.jpg)
+![](captures/83-ailes-membrane.jpg)
 
 ## 36. Montagnes creuses, première partie
 
@@ -540,3 +541,46 @@ Demande : « un biome de montagne avec des cavernes et galeries pleines de champ
 - **Reste** (deuxième partie) : champignons plus étranges, lueurs qui réagissent, lac noir, sons, la chose à ne pas réveiller, un lieu au fond.
 
 ![](captures/84-montagnes-creuses.jpg)
+
+## 37. Le grand prédateur
+
+Demande : des créatures « ultra dark, type dragon, ultra prédatrice, qui bouffe tout le monde ».
+
+- **Une bête unique et nommée par planète**, tirée de six charpentes, deux fois plus grande que les autres. On trouve d'abord ses traces :
+  carcasses, troncs brisés, empreintes, silence des autres bêtes.
+- **Juste** : elle avertit environ 3 s avant de charger, un coup ôte au plus 36 % de la vie, et elle renonce si on recule, se cache ou l'effraie.
+- **Récompense** : 120 ADN et jusqu'à trois pièces ; 40 ADN et une pièce pour la première bouchée volée.
+- **Corrigé au passage** : sur une très grande bête, la numérotation des facettes de la peau dépassait la précision d'un nombre à virgule.
+
+![](captures/81-grand-predateur.jpg)
+
+## 38. Les proportions délirantes
+
+Question posée : « si je mets des bras extrêmement grands, qu'est-ce qui se passe sur les animations ? » Au départ, 58 % des bêtes
+tirées au hasard, pièces de 40 à 250 % et parfois mélangées, avaient une démarche jugée bonne par le banc. **On est à 98,8 % (158 sur 160), sans défaut grave.**
+
+- Les règles visent les membres gonflés, dépareillés ou manquants, jamais un animal précis (`ProceduralWalker.Extremes.cs`).
+- Pied géant posé à plat, patte repliée qui glisse vers l'extérieur, tronc et cou retenus, cuisses énormes écartées avant la soudure.
+- **Reste** : le gorille aux bras doublés rentre la tête dans les épaules quand il attaque ou mange ; une tête de crocodile géante oscille à l'arrêt.
+
+![](captures/69-extremes.jpg)
+
+## 39. Flamant, ara, albatros
+
+- **Flamant** : un os par vertèbre du cou, en S au repos, tendu en vol, déplié pour filtrer la vase debout dans l'eau peu profonde.
+- **Ara** : grande queue en rubans, trois couleurs d'aile lisibles même repliée.
+- **Albatros** : aile immense repliée en trois segments ; il flotte, dort et pêche en mer.
+- Les oiseaux à pattes agrandies, défectueux avant les règles du §38, marchent tous correctement : onze cas sur onze au banc.
+
+![](captures/85-flamant-ara-albatros.jpg)
+
+## 40. Corolle et souffleur
+
+Deux bêtes de la planche d'aliens, apportées par le Moissonneur comme les précédentes.
+
+- **Corolle** : larve cuirassée à six pattes. Au repos, un bourgeon fermé ; en menace ou à l'attaque, il éclôt sur deux couronnes de crocs.
+  Sa gueule enferme le museau de toute autre bête, et certains grands prédateurs la portent.
+- **Souffleur** : une vessie translucide sur le dos, où l'on devine une ponte noire. Elle respire, enfle à la menace et se vide au coup.
+- **Reste** : robe du souffleur plus tachetée que sur l'artwork, quelques mèches de l'ours à travers le premier anneau.
+
+![](captures/86-corolle-souffleur.jpg)

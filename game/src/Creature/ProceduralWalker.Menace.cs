@@ -7,7 +7,7 @@ namespace Chimere.Creatures;
 
 /// <summary>Ce qu'une bête montre quand elle menace. Plusieurs à la fois : tout vient de ses pièces.</summary>
 [Flags]
-public enum Parade { Aucune = 0, Collerette = 1, Tuiles = 2, Ailes = 4, Crins = 8, Crocs = 16, Sabots = 32, Tentacules = 64, Cornes = 128 }
+public enum Parade { Aucune = 0, Collerette = 1, Tuiles = 2, Ailes = 4, Crins = 8, Crocs = 16, Sabots = 32, Tentacules = 64, Cornes = 128, Vessie = 256 }
 
 /// <summary>
 /// La menace : un même élan (« garde ») que chaque pièce traduit à sa façon. Collerette et volets s'ouvrent, tuiles et crins se dressent, les
@@ -42,17 +42,22 @@ public partial class ProceduralWalker
             if (Attack == AttackKind.Cornes) p |= Parade.Cornes;
             else if (Croque) p |= Parade.Crocs;
             if (Martelle) p |= Parade.Sabots;
+            if (_c.Living.Vessie) p |= Parade.Vessie;
             return p;
         }
     }
 
     bool Croque => _c.Blueprint.Def(Slots.Bouche)?.Diet.Contains("proie") == true;
+    /// <summary>Un bec s'ouvre grand, langue sifflante ; un grand singe découvre ses canines d'un bâillement.</summary>
+    bool Bec => _bec ??= _c.Blueprint.Def(Slots.Bouche) is { } b && Becs.Contains(b.Animal);
+    bool Singe => _singe ??= _c.Blueprint.Def(Slots.Bouche)?.Animal is "gorille" or "chimpanze";
+    bool? _bec, _singe; static readonly string[] Becs = { "vautour", "aigle", "faucon", "corbeau", "effraie", "serpentaire", "casoar", "toucan" };
     /// <summary>Une bête cornue, un mangeur d'herbe ou un grand singe frappe le sol de l'avant.</summary>
     bool Martelle => _c.Legs.Count >= 4 && _c.Legs.Any(l => l.Front && !l.Souple) && (Attack == AttackKind.Cornes || !Croque || _c.Blueprint.Def(Slots.PiedAvant)?.Category == "main");
 
     void PrepareMenace()
     {
-        _menace = _posture = _tSabot = 0; _garde = default; _marteau = null; _martele = null;
+        _menace = _posture = _tSabot = 0; _garde = default; _marteau = null; _martele = _bec = _singe = null;
         // Un long cou amplifie tout : le même geste lui demande moins d'angle.
         var cou = _c.Neck ?? _c.Head; float bras = cou == null || _c.Head == null ? 0f : (MouthPoint() - PartValidator.RelativeTransform(cou, _c).Origin).Length();
         _porteTete = Mathf.Clamp(0.75f / Mathf.Max(0.1f, bras), 0.45f, 1f);
@@ -64,14 +69,14 @@ public partial class ProceduralWalker
         _menace = Mathf.Max(0, _menace - dt); bool garde = _menace > 0;
         _garde.Step(garde ? 1f : 0f, garde ? 9f : 3.6f, dt); if (!garde && _garde.X < 0.002f) _garde = default;
         _posture = _garde.X * (1f - Mathf.SmoothStep(0.5f, 2.2f, speed)) * (Airborne || Striking ? 0f : 1f);
-        _c.Living.Herisse(_garde.X);
+        _c.Living.Herisse(_garde.X); UpdateVessie(dt, speed);
     }
 
     /// <summary>Tête, mâchoire et avant-train. Appelé hors coup et hors repas.</summary>
     void GesteMenace(ref float neck, ref float head, ref float bow, ref float lunge, ref float jaw, ref float yaw)
     {
         // Les crocs se montrent même en courant.
-        if (_garde.X > 0.01f && Croque) jaw = Mathf.Max(jaw, _garde.X * (0.62f + 0.07f * Mathf.Sin(_time * 23f)));
+        if (_garde.X > 0.01f && (Croque || Bec || Singe)) jaw = Mathf.Max(jaw, _garde.X * ((Bec ? 1.10f : Singe ? 0.98f : 0.62f) + 0.07f * Mathf.Sin(_time * (Bec ? 15f : 23f))));
         if (_posture < 0.01f) return;
         float k = _porteTete, n, h, b = 0f, l = 0f, y; bool bipede = _feet.Count <= 2;
         if (Attack == AttackKind.Cornes)
@@ -80,13 +85,15 @@ public partial class ProceduralWalker
             float coup = Mathf.Max(0f, Mathf.Sin(_time * 5.5f)); n = 0.50f - 0.14f * coup; h = 0.55f - 0.20f * coup; b = 0.35f; y = 0.13f * Mathf.Sin(_time * 2.1f);
         }
         else if (_c.Volets.Any(v => !v.Porte)) { n = -0.06f; h = -0.06f; b = 0.08f; y = 0.05f * Mathf.Sin(_time * 17f) + 0.08f * Mathf.Sin(_time * 1.5f); }   // la couronne se montre de face : tête haute
+        else if (Fleurit) { n = -0.34f; h = -0.16f + 0.05f * Mathf.Sin(_time * 1.9f); b = -0.22f; l = 0.05f; y = 0.20f * Mathf.Sin(_time * 1.1f); }   // elle se dresse et promène sa fleur ouverte
+        else if (_c.Living.Vessie) { n = 0.16f; h = -0.12f + 0.04f * Mathf.Sin(_time * 2.3f); b = bipede ? 0.12f : 0.34f; y = 0.09f * Mathf.Sin(_time * 1.3f); }   // elle baisse l'avant-train et montre l'outre qui s'enfle
         else if (_c.Wings.Count > 0 || Echassier > 0f)
         {
             // Dressée, elle avance le bec et siffle.
             n = 0.12f + 0.08f * Mathf.Sin(_time * 4.5f); h = 0.10f; b = -0.10f; l = 0.06f; y = 0.10f * Mathf.Sin(_time * 3.1f); jaw = Mathf.Max(jaw, 0.55f * _posture);
         }
         else if (Croque) { n = 0.26f; h = -0.18f; b = bipede ? 0.15f : 0.42f; l = 0.10f; y = 0.07f * Mathf.Sin(_time * 19f) + 0.10f * Mathf.Sin(_time * 1.7f); }
-        else { n = 0.34f; h = 0.02f; b = 0.22f; y = 0.12f * Mathf.Sin(_time * 2.6f); jaw = Mathf.Max(jaw, _posture * (0.14f + 0.06f * Mathf.Sin(_time * 21f))); }
+        else { n = 0.34f; h = Singe ? -0.26f : 0.02f; b = 0.22f; y = 0.12f * Mathf.Sin(_time * 2.6f); jaw = Mathf.Max(jaw, _posture * (0.14f + 0.06f * Mathf.Sin(_time * 21f))); }
         neck = Mathf.Lerp(neck, n * k, _posture); head = Mathf.Lerp(head, h, _posture); bow = Mathf.Lerp(bow, b, _posture); lunge = Mathf.Lerp(lunge, l, _posture); yaw = Mathf.Lerp(yaw, y * k, _posture);
     }
 

@@ -9,8 +9,8 @@ namespace Chimere.Dev;
 /// <summary>Épreuve des ailes repliées : bouclier contre le flanc et hors du sol, quel que soit le porteur ; plus rien du bouclier en vol.</summary>
 public static class EssaiAiles
 {
-    static readonly string[] Oiseaux = { "toucan", "pelican", "aigle", "corbeau", "vautour", "effraie", "faucon", "serpentaire" };
-    static readonly string[] Greffes = { "loup+dos:aigle", "loup+dos:aigle+dos@0.4", "loup+dos:aigle+dos@2.5", "ours+dos:vautour", "ours+dos:vautour+dos@2.5", "gorille+dos:corbeau", "gorille+dos:pelican", "gorille+dos:corbeau+dos@2.5", "gorille+dos:pelican+dos@2.5", "gorille+dos:aigle+dos=16_14_10_6", "loup+dos:vautour+dos=0_6_28_26" };
+    static readonly string[] Oiseaux = { "toucan", "pelican", "ara", "albatros", "flamant", "aigle", "corbeau", "vautour", "effraie", "faucon", "serpentaire", "dragon", "roussette" };
+    static readonly string[] Greffes = { "loup+dos:aigle", "loup+dos:aigle+dos@0.4", "loup+dos:aigle+dos@2.5", "ours+dos:vautour", "ours+dos:vautour+dos@2.5", "gorille+dos:corbeau", "gorille+dos:pelican", "gorille+dos:corbeau+dos@2.5", "gorille+dos:pelican+dos@2.5", "gorille+dos:aigle+dos=16_14_10_6", "loup+dos:vautour+dos=0_6_28_26", "crocodile+dos:faucon", "loup+dos:dragon", "loup+dos:dragon+dos@2.5", "gorille+dos:roussette", "gorille+dos:roussette+dos@2.5" };
 
     public static void Passe(Node parent, Action<string, bool> verdict)
     {
@@ -24,16 +24,16 @@ public static class EssaiAiles
             var (large, bas) = forme ? Mesure(c) : (9f, -9f);
             w.Airborne = w.Flying = true; w.Flap = 1f; c.Position = new Vector3(0, 5, 0); for (int i = 0; i < 90; i++) w._Process(dt);
             float vol = forme ? c.Living.Mesh.GetBlendShapeValue(0) : 1; float corps = Demi(c);
-            // Une aile de 250 % ne peut pas tenir dans la largeur du porteur, mais elle ne s'en écarte pas de plus d'un tiers de sa longueur.
+            // Une aile de 250 % garde des plumes plus épaisses, mais elle se ferme contre le porteur comme les autres.
             verdict($"{nom} : aile repliée à {plie * 100:0} %, {large * 100:0} cm du milieu pour un corps de {corps * 100:0} cm, pointe à {bas * 100:0} cm du sol ; en vol {vol * 100:0} %",
-                plie > 0.98f && vol < 0.02f && bas > -0.03f && large < corps + (nom.EndsWith("2.5") ? 0.60f : 0.14f));
+                plie > 0.98f && vol < 0.02f && bas > -0.03f && large < corps + (nom.EndsWith("2.5") ? 0.26f : 0.13f));
             c.QueueFree();
         }
         LivingSkin.GardeRepliees = false;
     }
 
-    /// <summary>Demi-largeur du tronc au repos.</summary>
-    static float Demi(Creature c) => SeamFuser.OwnMeshes(c.Parts[Slots.Corps]).Max(m => { var b = PartValidator.RelativeTransform(m, c.BodyPivot) * m.GetAabb(); return Mathf.Max(b.End.X, -b.Position.X); });
+    /// <summary>Demi-largeur du tronc et des cuisses au repos : une aile couchée passe par-dessus.</summary>
+    static float Demi(Creature c) => SeamFuser.OwnMeshes(c.Parts[Slots.Corps]).Concat(c.Legs.Where(l => !l.Front).Select(l => l.Upper as MeshInstance3D).Where(m => m?.Mesh != null)).Max(m => { var b = PartValidator.RelativeTransform(m, c.BodyPivot) * m.GetAabb(); return Mathf.Max(b.End.X, -b.Position.X); });
 
     /// <summary>Plus grand écart au plan du milieu, et point le plus bas, des pièces de dos repliées.</summary>
     static (float large, float bas) Mesure(Creature c)

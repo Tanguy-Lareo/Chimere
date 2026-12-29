@@ -88,7 +88,7 @@ public partial class Carte : CanvasLayer
         Visible = oui; _vue.RenderTargetUpdateMode = oui ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled; _glisse = false; _survol.Text = "";
         if (!oui) return;
         var p = _m.Globe.P; var c = _x.Carnet; _titre.Text = p.Param.Nom.ToUpperInvariant();
-        _bilan.Text = $"{c.Regions.Count} régions vues sur {p.Regions.Count}\n{c.Lieux.Count} lieux découverts sur {p.Lieux.Count}";
+        _bilan.Text = $"{c.Regions.Count} régions vues sur {p.Regions.Count}\n{c.Lieux.Count} lieux découverts sur {p.Lieux.Count}{Seigneur.Bilan(c.F)}";
         var d = _m.Globe.Ici(_m.Joueur.GlobalPosition); _lacet = Mathf.Atan2(d.X, d.Z); _tangage = Mathf.Clamp(Mathf.Asin(d.Y) - 0.15f, -1.3f, 1.3f);
         if (_connues != c.Regions.Count) { _connues = c.Regions.Count; _globe.Connues = c.Regions.ToHashSet(); _ = _globe.Montre(p.Param.Copie(), 72); }
         Cadre();

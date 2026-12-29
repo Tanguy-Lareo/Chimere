@@ -224,6 +224,12 @@ public class Captures
             GD.Print($"[capture] {Time.GetTicksMsec() / 1000} s, {_m.Visiteurs.Ou}"); await Images(8);
             var o = n.Membres[0].Pos - _m.Joueur.GlobalPosition; _m.Cam.Cadre(_m.Joueur, g); _m.Cam.Lacet = Mathf.Atan2(o.X, o.Z) + Mathf.Pi + 0.12f; _m.Cam.Tangage = -0.36f; _m.Ambiance.Suit(g, Vector3.Zero, 0, true); await Images(3); RenderingServer.RenderLoopEnabled = true; await Images(6); Enregistre("visiteur");
         }
+        if (Voulue("filtre"))   // debout dans l'eau peu profonde, bec retourné
+        {
+            g.Rejoint(p.HautFond(p.Depart)); var j = _m.Joueur; j.Place(Vector3.Zero, 0.6f); RenderingServer.RenderLoopEnabled = false; _m.Survie.Insensible = true; _m.Survie.Faim = 30; _m.Survie.Soif = _m.Survie.SoifMax;
+            _m.Cam.Cadre(j, g); _m.Cam.Lacet = 0.6f + 1.45f; _m.Cam.Tangage = 0.10f; _m.Ambiance.Suit(g, Vector3.Zero, 0, true); await Images(60);
+            _m.Survie.Agit = true; await Images(240); RenderingServer.RenderLoopEnabled = true; await Images(6); Enregistre("filtre"); _m.Survie.Agit = false;
+        }
         if (Voulue("flotte"))   // en surface : nage lente, vue de côté, puis au repos
         {
             g.Rejoint(p.EauLibre(p.Depart, 6f)); var j = _m.Joueur; j.Place(Vector3.Zero, 0.6f); RenderingServer.RenderLoopEnabled = false; _m.Survie.Insensible = true;
