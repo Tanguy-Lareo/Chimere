@@ -553,3 +553,14 @@ Demande : des créatures « ultra dark, type dragon, ultra prédatrice, qui bouf
 - **Corrigé au passage** : sur une très grande bête, la numérotation des facettes de la peau dépassait la précision d'un nombre à virgule.
 
 ![](captures/81-grand-predateur.jpg)
+
+## 38. Les proportions délirantes
+
+Question posée : « si je mets des bras extrêmement grands, qu'est-ce qui se passe sur les animations ? » Au départ, 58 % des bêtes
+tirées au hasard, pièces de 40 à 250 % et parfois mélangées, avaient une démarche jugée bonne par le banc. **On est à 98,8 % (158 sur 160), sans défaut grave.**
+
+- Les règles visent les membres gonflés, dépareillés ou manquants, jamais un animal précis (`ProceduralWalker.Extremes.cs`).
+- Pied géant posé à plat, patte repliée qui glisse vers l'extérieur, tronc et cou retenus, cuisses énormes écartées avant la soudure.
+- **Reste** : le gorille aux bras doublés rentre la tête dans les épaules quand il attaque ou mange ; une tête de crocodile géante oscille à l'arrêt.
+
+![](captures/69-extremes.jpg)
