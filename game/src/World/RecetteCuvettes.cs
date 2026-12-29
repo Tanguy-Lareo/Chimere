@@ -28,7 +28,7 @@ public static class RecetteCuvettes
             {
                 if (i == c && a < p.NP - 1 || j == c && b < p.NP - 1) continue; var v = q[i * (c + 1) + j]; float l = v.Length(), alt = l - p.Rayon; var d = v / l;
                 // Dans l'eau on nage : la surface compte, pas le fond.
-                int o = (f * m + a * c + i) * m + b * c + j; float y = Mathf.Max(p.Merveilles?.Marche(d, alt) ?? alt, -0.5f); h[o] = y; autre[o] = p.AutreRegle(d); pos[o] = d * (p.Rayon + y);
+                int o = (f * m + a * c + i) * m + b * c + j; float y = Mathf.Max(p.Merveilles?.Marche(d, alt) ?? alt, -0.5f); h[o] = y; autre[o] = p.AutreRegle(d) != Planete.Regle.Aucune; pos[o] = d * (p.Rayon + y);
             }
         });
         // Les arêtes du cube appartiennent à deux faces, les coins à trois : un seul numéro par sommet.

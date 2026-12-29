@@ -18,13 +18,15 @@ public partial class Planete
     public const float Raide = 1f; const float Talus = 0.62f;
     /// <summary>Au-delà de tant de sommets atteints (deux hectares), on est dans le pays, plus dans un trou.</summary>
     const int Vaste = 3000;
+    /// <summary>Dans la roche taillée d'une merveille, seules les entailles se comblent ; un grand creux y est voulu, avec ses rampes.</summary>
+    const int Entaille = 60;
 
     /// <summary>Une parcelle avant éboulis : ses sommets, l'altitude où l'on y va (l'eau porte), ses facettes.</summary>
     class Terrain
     {
         public Vector3[] P; public float[] Y;
-        /// <summary>Sommets dont une autre règle répond : roche taillée d'une merveille, bouche d'une montagne creuse.</summary>
-        public bool[] Libre;
+        /// <summary>Sommets dont une autre règle répond : roche posée ou taillée d'une merveille, bouche d'une montagne creuse.</summary>
+        public Regle[] Regles;
         /// <summary>Par facette : 0 à 2, le coin le plus bas ; plus 4 si l'on y tient debout ; plus 8 si la maille est coupée dans l'autre sens.</summary>
         public byte[] F;
         /// <summary>Un sommet du gros de la parcelle ; ceux d'où l'on y vient et ceux où l'on va de là, sans quitter la parcelle.</summary>
@@ -39,7 +41,7 @@ public partial class Planete
         int k = Cle(f, a, b); var t = Volatile.Read(ref _terrain[k]); if (t != null) return t;
         const int L = C + 1; t = new Terrain { P = new Vector3[L * L], Y = new float[L * L], F = new byte[C * C * 2] };
         for (int i = 0; i < L; i++) for (int j = 0; j < L; j++) t.P[i * L + j] = Calcule(f, a * C + i, b * C + j);
-        for (int q = 0; q < L * L; q++) { float l = t.P[q].Length(), alt = l - Rayon; t.Y[q] = Mathf.Max(alt, -0.5f); if (AutreRegle(t.P[q] / l)) (t.Libre ??= new bool[L * L])[q] = true; }
+        for (int q = 0; q < L * L; q++) { float l = t.P[q].Length(), alt = l - Rayon; t.Y[q] = Mathf.Max(alt, -0.5f); if (AutreRegle(t.P[q] / l) is var re && re != Regle.Aucune) (t.Regles ??= new Regle[L * L])[q] = re; }
         for (int i = 0; i < C; i++) for (int j = 0; j < C; j++) for (int s = 0; s < 2; s++)
         {
             Coins(f, a * C + i, b * C + j, s, out int x, out int y, out int z); int o = i * L + j; int A = o + (x >> 1) * L + (x & 1), B = o + (y >> 1) * L + (y & 1), D = o + (z >> 1) * L + (z & 1);
@@ -91,11 +93,16 @@ public partial class Planete
         return (byte)(Mathf.Abs((b - a).Cross(c - a).Normalized().Dot(u)) > 1f / Mathf.Sqrt(1f + Raide * Raide) ? bas + 4 : bas);
     }
 
-    /// <summary>La roche taillée des merveilles et les bouches des montagnes ont leurs propres chemins, essayés à part.</summary>
-    public bool AutreRegle(Vector3 d)
+    public enum Regle : byte { Aucune, Taille, Autre }
+    /// <summary>La roche des merveilles et les bouches des montagnes ont leurs propres chemins, essayés à part.</summary>
+    public Regle AutreRegle(Vector3 d)
     {
-        float alt;         if (Merveilles?.En(d, out _) is not null && ((alt = Hauteur(d)) < -90f || Merveilles.Marche(d, alt) > alt + 0.1f || Mathf.Abs(alt - Brute(d)) > 0.6f && !Lieux.Any(l => l.Merveille == null && l.Fond == null && l.Dir.DistanceTo(d) * Rayon < l.Emprise * 1.9f + 1f))) return true;
-        return MassifPres(d, out var q)?.EntreePres(q, 3f) != null;
+        if (Merveilles?.En(d, out _) is not null)
+        {
+            float alt = Hauteur(d); if (Merveilles.Marche(d, alt) > alt + 0.1f) return Regle.Autre;
+            if (Mathf.Abs(alt - Brute(d)) > 0.6f && !Lieux.Any(l => l.Merveille == null && l.Fond == null && l.Dir.DistanceTo(d) * Rayon < l.Emprise * 1.9f + 1f)) return Regle.Taille;
+        }
+        return MassifPres(d, out var q)?.EntreePres(q, 3f) != null ? Regle.Autre : Regle.Aucune;
     }
 
     /// <summary>Numéros d'un sommet : un seul en général, deux sur une arête du cube, trois à un coin. Le plus petit fait foi.</summary>
@@ -162,10 +169,10 @@ public partial class Planete
         bool Sortie(int o)
         {
             var c = Cas(o, out int q); if (c.Etat[q] != Inconnu) return c.Etat[q] == Sort; if (Sur(c, q)) return true;
-            _tour++; _file.Clear(); bool sort = false; Span<(int, int, int, byte, int)> t = stackalloc (int, int, int, byte, int)[16];
-            void Va(int v) { var c = Cas(v, out int q); if (c.Vu[q] == _tour) return; c.Vu[q] = _tour; _file.Add(v); if (c.Etat[q] == Sort || Sur(c, q) || c.T.Libre?[q] == true) sort = true; }
+            _tour++; _file.Clear(); bool sort = false, taille = false; Span<(int, int, int, byte, int)> t = stackalloc (int, int, int, byte, int)[16];
+            void Va(int v) { var c = Cas(v, out int q); if (c.Vu[q] == _tour) return; c.Vu[q] = _tour; _file.Add(v); var re = c.T.Regles?[q] ?? Regle.Aucune; taille |= re == Regle.Taille; if (c.Etat[q] == Sort || Sur(c, q) || re == Regle.Autre) sort = true; }
             Va(o); for (int i = 0; i < _file.Count && !sort; i++) { if (_file.Count > Vaste) sort = true; int n = Autour(_file[i], t); for (int k = 0; k < n && !sort; k++) { var x = t[k]; if ((x.Item4 & 4) != 0) { Va(x.Item1); Va(x.Item2); Va(x.Item3); } else Va(Bas(x)); } }
-            if (sort) { c = Cas(o, out q); c.Etat[q] = Sort; return true; }
+            if (sort || taille && _file.Count > Entaille) { c = Cas(o, out q); c.Etat[q] = Sort; return true; }
             foreach (int v in _file) { var d = Cas(v, out int w); d.Etat[w] = Pris; } return false;
         }
         /// <summary>Déjà su par une autre recherche : ce sommet mène au gros de sa parcelle, et de là on sort.</summary>
