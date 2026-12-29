@@ -23,7 +23,9 @@ public partial class Globe : Terrain
     Vector2 _defile;
 
     // Portées (m), mesurées au sol depuis le joueur jusqu'au centre d'une parcelle.
-    const float PorteeSol = 640f, PorteeFin = 175f, PorteeMoyen = 340f, PorteeDecor = 275f, PorteeDetail = 118f, PorteeCorps = 92f, PorteeLieu = 460f, PorteeAppel = 560f;
+    const float PorteeSol = 640f, PorteeFin = 175f, PorteeMoyen = 340f, PorteeDetail = 118f, PorteeCorps = 92f, PorteeLieu = 460f, PorteeAppel = 560f;
+
+    static float PorteeDecor => 275f * Core.Reglages.Decor;
 
     class Parcelle
     {
@@ -58,12 +60,12 @@ public partial class Globe : Terrain
         _lieux = p.Lieux.Select(_ => new LieuPose()).ToArray();
         Oriente(Arrivee, DirectionDepart());
         PrepareMerveilles(); PoseEau(); PoseLunes();
-        RenderingServer.GlobalShaderParameterSet("rayon_planete", _r);
+        RenderingServer.GlobalShaderParameterSet("rayon_planete", _r); RegleQualite(); Core.Reglages.Change += RegleQualite;
     }
 
     public override void _ExitTree()
     {
-        _fini = true;
+        _fini = true; Core.Reglages.Change -= RegleQualite;
         RenderingServer.GlobalShaderParameterSet("rayon_planete", 0f); RenderingServer.GlobalShaderParameterSet("defile", Vector2.Zero);
         RenderingServer.GlobalShaderParameterSet("lune_a", new Vector4(0, -1, 0, 2)); RenderingServer.GlobalShaderParameterSet("lune_b", new Vector4(0, -1, 0, 2));
     }

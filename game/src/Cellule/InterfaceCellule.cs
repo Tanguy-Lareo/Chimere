@@ -80,7 +80,7 @@ public partial class InterfaceCellule : CanvasLayer
             _mots[i] = (l, p, t); var q = VersEcran(p + new Vector2(0, t * 1.1f)); l.Position = new Vector2(Mathf.Clamp(q.X - l.Size.X / 2, 12, _racine.Size.X - l.Size.X - 12), q.Y - 30); l.Modulate = new Color(1, 1, 1, Mathf.Min(1, (2.2f - t) * 1.4f));
         }
         _alerte.Text = e.Vivant && e.Betes.Any(b => b.Hote == j) ? "Quelque chose te boit. Élance-toi, encore et encore." : e.Vivant && j.Vie < j.VieMax * 0.3f ? "Ta membrane cède." : e.Vivant && e.Adn >= 12 && e.Temps < 240 && _m.Eco.Plan.Poses.Count < 3 ? "Assez d’ADN pour un organite : touche O." : "";
-        _aide.Modulate = new Color(1, 1, 1, Mathf.Lerp(0.35f, 1f, Bruit.Lisse(26f, 18f, e.Temps))); _calque.QueueRedraw();
+        _aide.Visible = Core.Reglages.Rappel; _aide.Modulate = new Color(1, 1, 1, Mathf.Lerp(0.35f, 1f, Bruit.Lisse(26f, 18f, e.Temps))); _calque.QueueRedraw();
     }
 
     // ---------- Menaces au bord de l'écran, et pastilles de l'écran d'organites ----------
@@ -128,6 +128,7 @@ public partial class InterfaceCellule : CanvasLayer
         h.AddChild(Choix("Brouteuse", "Un entonnoir de cils. Les algues ne fuient pas, mais tout le monde sait où te trouver.", "Régime : algues", () => choisi(Regime.Algues)));
         h.AddChild(Choix("Chasseresse", "Deux crochets. Ce qui est plus petit que toi est un repas. Le reste te regarde.", "Régime : chair", () => choisi(Regime.Chair)));
         h.AddChild(Choix("Opportuniste", "Une trompe. Algues, lambeaux, vivants : tout passe, mal digéré.", "Régime : les deux, rendement 68 %", () => choisi(Regime.Deux)));
+        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) }); col.AddChild(Ligne("Mange pour grandir. À la cinquième taille, tu choisiras où vivre : l’eau, la terre ou l’air.", 17, 0, Pale));
         Ouvre(v);
     }
 
@@ -142,6 +143,7 @@ public partial class InterfaceCellule : CanvasLayer
     {
         var v = Voile(out var col, 0.66f, 420); col.AddChild(Ligne("PAUSE", 40, 12, Ivoire)); col.AddChild(Ligne("Dehors, rien ne s’arrête vraiment.", 19, 1, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
         Bouton(col, "Reprendre", reprendre).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Recommencer", recommencer); Bouton(col, "Écran titre", quitter); Ouvre(v);
+        Button reglages = null; reglages = Bouton(col, "Réglages", () => Core.EcranReglages.Ouvre(this, reglages)); col.MoveChild(reglages, -2);
     }
 
     public void Fin(Heritage h, Action<string> choisi)
