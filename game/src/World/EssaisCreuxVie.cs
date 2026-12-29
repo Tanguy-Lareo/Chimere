@@ -32,7 +32,9 @@ public static class EssaisCreuxVie
         var nc = Q(v.Place(chasse)); int pas = 0, dedans = 0, perdues = 0; float bouge = 0; string ou = "";
         // À l'autre bout du réseau, pour laisser naître sans être vu.
         var loin = m.Salles.Where(o => !o.Fond).OrderByDescending(o => Mathf.Min(o.P.DistanceTo(nc), 60f) - (o.Majeure ? 5 : 0)).First(); await Va(loin.P, m.Grande.P);
-        for (int i = 0; i < 1500 && (chasse.Membres.Count == 0 || proies.Membres.Count == 0); i++) await images(1);
+        for (int i = 0; i < 1500 && !(nids.Any(n => n.E.Aveugle && n.Membres.Count > 0) && nids.Any(n => !n.E.Aveugle && n.Membres.Count > 0)); i++) await images(1);
+        // Deux tanières de chasseurs : n'importe laquelle, celle qui s'est éveillée.
+        chasse = nids.FirstOrDefault(n => n.E.Aveugle && n.Membres.Count > 0) ?? chasse;
         var bas = v.Betes.Where(b => b.Nid.Sol != null).ToList(); var dep = bas.Select(b => Q(b.Pos)).ToList(); int dehors = v.Betes.Count(b => b.Nid.Sol == null && !b.Allie && b.Pos.DistanceTo(j.GlobalPosition) < 60f && b.Dessous);
         for (int i = 0; i < 1800; i++) { await images(1); if (i % 10 != 0) continue; foreach (var b in bas.Where(b => b.Vivante && v.Betes.Contains(b))) { pas++; if (Bien(b.Pos, 0.1f)) dedans++; else if (g.Dedans(b.Pos + Vector3.Up * 0.5f) <= 0) perdues++; else if (ou.Length < 200) ou += $" {b.E.Nom} {b.Etat} en {Q(b.Pos)}, à {b.Pos.Y - g.HeightAt(b.Pos.X, b.Pos.Z, b.Pos.Y + 0.5f):0.0} m du sol"; } }
         for (int i = 0; i < bas.Count; i++) bouge = Mathf.Max(bouge, Q(bas[i].Pos).DistanceTo(dep[i]));
