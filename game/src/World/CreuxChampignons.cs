@@ -361,22 +361,24 @@ public partial class Entrailles
     /// <summary>Fils au sol : des veines qui rampent et se divisent, claires au cœur ; avec « os », ce qu'elles digèrent.</summary>
     void Fils(Facettes f, Random r, Vector3 o, float rayon, Color teinte, float force, bool os)
     {
+        // Une teinte chaude vire vite à la paille : elle brunit, et n'éclaire presque plus qu'au cœur.
+        float chaud = Mathf.Clamp((teinte.R - teinte.B) * 6f, 0, 1); var terni = teinte.Lerp(new Color(0.105f, 0.085f, 0.055f), 0.86f * chaud); float vif = Mathf.Lerp(1.35f, 1f, chaud), braise = 1f - 0.62f * chaud, fin = 1f - 0.45f * chaud;
         void Veine(Vector2 q, float a, float s, float t, int gen)
         {
             const int n = 6; float pas = (rayon - s) / n * R(r, 0.55f, 1f); if (pas < 0.07f) return; Vector3 c0 = default, g0 = default, d0 = default; Color k0 = default;
             for (int i = 0; i <= n; i++)
             {
-                float y = Sol(q, -1e6f); if (y < -1e5f) return; float x = Mathf.Clamp(s / rayon, 0, 1), l = t * Mathf.Sqrt(1f - x) * (1f - 0.7f * i / n) + 0.003f; var c = new Vector3(q.X, y + 0.025f, q.Y); var v = new Vector3(-Mathf.Sin(a), 0, Mathf.Cos(a));
-                var k = Vif(teinte, 1.35f, 1f).Lerp(new Color(0.30f, 0.27f, 0.24f), Bruit.Lisse(0.35f, 1f, x)) with { A = 1f - force * 0.72f * (1f - x) * (0.35f + 0.65f * (1f - x)) }; var g = c + v * l + Vector3.Down * 0.035f; var d = c - v * l + Vector3.Down * 0.035f; c += Vector3.Up * l * 0.3f;
+                float y = Sol(q, -1e6f); if (y < -1e5f) return; float x = Mathf.Clamp(s / rayon, 0, 1), l = t * Mathf.Sqrt(1f - x) * (1f - 0.7f * i / n) + 0.003f; l *= fin; var c = new Vector3(q.X, y + 0.025f - 0.010f * chaud, q.Y); var v = new Vector3(-Mathf.Sin(a), 0, Mathf.Cos(a));
+                var k = Vif(terni, vif, 1f).Lerp(new Color(0.30f, 0.27f, 0.24f) * (1f - 0.68f * chaud), Bruit.Lisse(0.35f, 1f, x)) with { A = 1f - braise * force * 0.72f * (1f - x) * (0.35f + 0.65f * (1f - x)) }; var g = c + v * l + Vector3.Down * 0.035f; var d = c - v * l + Vector3.Down * 0.035f; c += Vector3.Up * l * 0.3f;
                 if (i > 0) { var kb = Facettes.Nuance(k, 0.8f); var b0 = Facettes.Nuance(k0, 0.8f); f.Tri(c0, c, g0, k0, k, b0); f.Tri(g0, c, g, b0, k, kb); f.Tri(c0, d0, c, k0, b0, k); f.Tri(d0, d, c, b0, kb, k); }
                 if (gen < 2 && i > 0 && i < n && r.NextDouble() < 0.72) Veine(q, a + (r.NextDouble() < 0.5 ? 1 : -1) * R(r, 0.4f, 1.3f), s, t * 0.72f, gen + 1);
                 c0 = c; g0 = g; d0 = d; k0 = k; a += R(r, -0.55f, 0.55f); q += new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * pas; s += pas;
             }
         }
-        int m = os ? 9 : 6; float ph = R(r, 0, 6.28f); var ce = new Vector2(o.X, o.Z); for (int i = 0; i < m; i++) Veine(ce, ph + i * Mathf.Tau / m + R(r, -0.25f, 0.25f), 0.02f, os ? 0.030f + 0.004f * rayon : 0.028f, os ? 0 : 1);
+        int m = os ? 9 : 6; float ph = R(r, 0, 6.28f); var ce = new Vector2(o.X, o.Z); for (int i = 0; i < m; i++) Veine(ce, ph + i * Mathf.Tau / m + R(r, -0.25f, 0.25f), 0.02f, os ? 0.017f + 0.0025f * rayon : 0.017f, os ? 0 : 1);
         if (!os) return;
         // Un nœud de chair au milieu, des fils dressés, des os à demi bus.
-        for (int i = 0; i < 26; i++) { float a = R(r, 0, 6.28f), l = rayon * 0.62f * Mathf.Sqrt(R(r, 0, 1)); var q = ce + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * l; if (Libre(q) < 0.1f) continue; var p = new Vector3(q.X, Sol(q, o.Y), q.Y); float h = R(r, 0.10f, 0.42f) * (1.2f - l / rayon); var b = p + Vector3.Up * h + new Vector3(R(r, -0.4f, 0.4f), 0, R(r, -0.4f, 0.4f)) * h; f.Tube(new[] { p, p.Lerp(b, 0.6f) + new Vector3(R(r, -0.03f, 0.03f), 0, 0), b, b + Vector3.Up * 0.03f }, new[] { 0.010f, 0.006f, 0.016f, 0f }, 3, Vif(teinte, 1.5f, 0.55f * force * (1.1f - l / rayon)), r, 0.1f, 0.05f); }
+        for (int i = 0; i < 26; i++) { float a = R(r, 0, 6.28f), l = rayon * 0.62f * Mathf.Sqrt(R(r, 0, 1)); var q = ce + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * l; if (Libre(q) < 0.1f) continue; var p = new Vector3(q.X, Sol(q, o.Y), q.Y); float h = R(r, 0.10f, 0.42f) * (1.2f - l / rayon); var b = p + Vector3.Up * h + new Vector3(R(r, -0.4f, 0.4f), 0, R(r, -0.4f, 0.4f)) * h; f.Tube(new[] { p, p.Lerp(b, 0.6f) + new Vector3(R(r, -0.03f, 0.03f), 0, 0), b, b + Vector3.Up * 0.03f }, new[] { 0.006f, 0.004f, 0.010f, 0f }, 3, Vif(terni, 1.1f * vif, 0.55f * braise * force * (1.1f - l / rayon)), r, 0.1f, 0.05f); }
         if (Libre(ce) > 0.4f && r.NextDouble() < 0.75)
         {
             float a = R(r, 0, 6.28f), t = Mathf.Clamp(rayon * 0.26f, 0.35f, 0.95f); var b = new Basis(Vector3.Up, a); var p = new Vector3(ce.X, o.Y, ce.Y); var lit = new Facettes();

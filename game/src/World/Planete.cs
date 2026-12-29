@@ -57,6 +57,8 @@ public class Region
     public string Nom;
     /// <summary>Climat local (0 à 1) et submersion (0 = terre ferme).</summary>
     public float Chaud, Humide, Mer;
+    /// <summary>Mètres gagnés sur les voisines ; nul, sauf pour un pays qui serait trop petit.</summary>
+    public float Elan;
 }
 
 /// <summary>Un lieu à découvrir.</summary>
@@ -125,8 +127,10 @@ public partial class Planete
         // Teintes étrangères : au plus la moitié du cercle pour la flore, un quart pour le ciel.
         _teinteFlore = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.5f; _teinteCiel = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.28f;
         for (int i = 0; i < Biomes.Nb; i++) Climats[i] = TeinteClimat(Biomes.Tous[i].Climat);
-        Continents(); PlaceRegions(r); Relie(); ChoisitDepart(); PlaceSpeciaux(); PlaceMontagnes(); if (complet) { Merveilles = new Merveilles(this); PlaceLieux(); Merveilles.Inscrit(); }
-        PlaceFonds(); if (complet) { PlaceLieuxMarins(); PlaceAteliers(); }
+        Continents(); PlaceRegions(r); Relie(); ChoisitDepart(); Chrono.Marque("planète : régions"); PlaceSpeciaux(); Chrono.Marque("planète : contrées"); PlaceMontagnes(); Chrono.Marque("planète : montagnes"); if (complet) { Merveilles = new Merveilles(this); Chrono.Marque("planète : merveilles"); PlaceLieux(); Merveilles.Inscrit(); Chrono.Marque("planète : lieux"); }
+        PlaceFonds(); if (complet) { PlaceLieuxMarins(); PlaceAteliers(); } Chrono.Marque("planète : fonds, ateliers");
+        _lieuxPres = new Voisinages((c, r) => { var l = new List<int>(); for (int i = 0; i < Lieux.Count; i++) if (Lieux[i].Merveille == null && Lieux[i].Fond == null && Lieux[i].Dir.DistanceTo(c) <= r + (Lieux[i].Emprise * 1.9f + 1f) / Rayon) l.Add(i); return l; });
+        if (complet && pas == Pas) _terrain = new Terrain[_parc.Length];
     }
 
     // ---------- Couleurs de la planète ----------
@@ -218,7 +222,45 @@ public partial class Planete
             q.Zone = (Zone)b; compte[b]++;
         }
         foreach (var q in Regions) q.Nom = Noms.Mot(r);
+        Voisine(); Agrandit();
     }
+    void Voisine() => _regionsPres = new Voisinages((c, r) =>
+    {
+        var l = new List<int>(); float min = 9f; foreach (var q in Regions) min = Mathf.Min(min, q.Dir.DistanceTo(c) - q.Elan / Rayon);
+        for (int i = 0; i < Regions.Count; i++) if (Regions[i].Dir.DistanceTo(c) - Regions[i].Elan / Rayon <= min + 2 * r + 140f / Rayon) l.Add(i); return l;
+    });
+
+    /// <summary>Part de la planète que tout pays couvre au moins, mer déduite.</summary>
+    public const float PartMin = 0.006f;
+
+    /// <summary>
+    /// Un pays que la mer a mangé repousse ses voisins jusqu'à couvrir sa part. Sa frontière avance de quelques dizaines de mètres ;
+    /// aucun voisin ne perd son cœur, et une planète où chacun a déjà sa place ne change pas.
+    /// </summary>
+    void Agrandit()
+    {
+        const int n = 6000; var parts = new int[Biomes.Nb];
+        for (int tour = 0; tour < 14; tour++)
+        {
+            Array.Clear(parts); System.Threading.Tasks.Parallel.For(0, 24, bloc =>
+            {
+                Span<float> w = stackalloc float[Biomes.Nb]; Span<int> ici = stackalloc int[Biomes.Nb]; ici.Clear();
+                for (int i = bloc; i < n; i += 24) { var d = Fibonacci(i, n, 0); Poids(d, w, out _); int b = 0; for (int k = 1; k < w.Length; k++) if (w[k] > w[b]) b = k; if (Mer(d) <= 0.5f || b == (int)Zone.Lagon) ici[b]++; }
+                for (int k = 0; k < Biomes.Nb; k++) System.Threading.Interlocked.Add(ref parts[k], ici[k]);
+            });
+            bool bouge = false;
+            foreach (var z in Biomes.Terres)
+            {
+                if (parts[(int)z] >= PartMin * n) continue; bool grandit = false;
+                foreach (var q in Regions) if (q.Zone == z) { float place = Regions.Where(o => o != q).Min(o => o.Dir.DistanceTo(q.Dir) * Rayon - o.Elan) * 0.62f; if (q.Elan + 25f <= place) { q.Elan += 25f; grandit = true; } }
+                // Cerné par la mer ou par trop près : il prend la région terrestre la plus proche d'un pays ordinaire qui en a d'autres.
+                if (!grandit && Regions.Where(o => (int)o.Zone < Biomes.NbBase && o.Zone != z && o.Mer < 0.3f && Regions.Count(x => x.Zone == o.Zone) > 1 && parts[(int)o.Zone] > 3 * PartMin * n).MinBy(o => Regions.Where(q => q.Zone == z).Min(q => q.Dir.DistanceSquaredTo(o.Dir))) is { } prise) { prise.Zone = z; grandit = true; }
+                bouge |= grandit;
+            }
+            if (!bouge) return; Voisine();
+        }
+    }
+    Voisinages _regionsPres, _lieuxPres, _pistesPres;
 
     void Relie()
     {
@@ -226,6 +268,13 @@ public partial class Planete
             foreach (int j in Enumerable.Range(0, Regions.Count).Where(j => j != i).OrderBy(j => Regions[j].Dir.DistanceTo(Regions[i].Dir)).Take(3))
                 if (!Sentiers.Contains((j, i)) && !Sentiers.Contains((i, j))) Sentiers.Add((i, j));
         _pistes = Sentiers.Select(q => { var a = Regions[q.a].Dir; var b = Regions[q.b].Dir; var m = a.Cross(b).Normalized(); return (a, m, m.Cross(a), a.AngleTo(b) * Rayon, q.a, q.b); }).ToArray();
+        // Un sentier compte à 24 m de son arc : on garde ceux dont la bande touche la case.
+        _pistesPres = new Voisinages((c, r) =>
+        {
+            var l = new List<int>(); float marge = r * 1.1f + 30f / Rayon;
+            for (int i = 0; i < _pistes.Length; i++) { var q = _pistes[i]; if (Mathf.Abs(c.Dot(q.m)) > marge) continue; float s = Mathf.Atan2(c.Dot(q.t), c.Dot(q.a)); if (s > -marge && s < q.l / Rayon + marge) l.Add(i); }
+            return l;
+        });
     }
 
     void ChoisitDepart()
@@ -253,36 +302,44 @@ public partial class Planete
     }
 
     /// <summary>Poids des biomes en une direction (somme = 1) ; rend la région dominante et la distance à son centre (m).</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public int Poids(Vector3 d, Span<float> w, out float distance)
     {
         var p = d * Rayon; var q = p / 88f;
         var gauchi = (p + new Vector3(Bruit.Fbm(q, 2, _g + 5), Bruit.Fbm(q, 2, _g + 9), Bruit.Fbm(q, 2, _g + 13)) * 46f).Normalized();
-        Span<float> e = stackalloc float[Regions.Count];
+        // Une région plus loin de 135 m que la plus proche ne pèse rien : seules comptent celles du voisinage.
+        var pres = _regionsPres.En(gauchi); Span<float> e = stackalloc float[pres.Length];
         int mieux = 0;
-        for (int i = 0; i < e.Length; i++) { e[i] = gauchi.DistanceTo(Regions[i].Dir) * Rayon; if (e[i] < e[mieux]) mieux = i; }
+        for (int i = 0; i < e.Length; i++) { e[i] = gauchi.DistanceTo(Regions[pres[i]].Dir) * Rayon - Regions[pres[i]].Elan; if (e[i] < e[mieux]) mieux = i; }
         w.Clear(); float s = 0;
         for (int i = 0; i < e.Length; i++)
         {
             float x = (e[i] - e[mieux]) / 15f;
             if (x > 9f) continue;
-            float f = Mathf.Exp(-x); w[(int)Regions[i].Zone] += f; s += f;
+            float f = Mathf.Exp(-x); w[(int)Regions[pres[i]].Zone] += f; s += f;
         }
         for (int i = 0; i < w.Length; i++) w[i] /= s;
         distance = e[mieux];
-        return mieux;
+        return pres[mieux];
     }
 
     /// <summary>Altitude du lac gelé au cœur d'une région de cimes, parfaitement plat.</summary>
     public const float AltitudeLac = 15f;
 
     /// <summary>Altitude continue, avant maillage.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public float Hauteur(Vector3 d)
     {
         float h = Brute(d); if (Merveilles != null) h = Merveilles.Relief(d, h);
         // Le terrain s'aplanit autour des lieux : ils s'y posent sans flotter ni s'enfouir.
-        foreach (var l in Lieux)
+        if (_lieuxPres is { } pres) foreach (int i in pres.En(d)) h = Aplanit(Lieux[i], d, h); else foreach (var l in Lieux) h = Aplanit(l, d, h);
+        return h;
+    }
+
+    float Aplanit(Lieu l, Vector3 d, float h)
+    {
         {
-            if (d.Dot(l.Dir) < 0.99f || l.Merveille != null || l.Fond != null) continue;
+            if (d.Dot(l.Dir) < 0.99f || l.Merveille != null || l.Fond != null) return h;
             float e = d.DistanceTo(l.Dir) * Rayon;
             if (e < l.Emprise * 1.9f) h = Mathf.Lerp(l.Altitude, h, Bruit.Lisse(l.Emprise * 0.95f, l.Emprise * 1.9f, e));
         }
@@ -299,6 +356,7 @@ public partial class Planete
     float SocleSeul(Vector3 d) { Span<float> w = stackalloc float[Biomes.Nb]; int reg = Poids(d, w, out _); return Socle(d, w, reg); }
 
     /// <summary>Relief avant que la lave et les bassins ne le creusent.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     float Socle(Vector3 d, ReadOnlySpan<float> w, int reg)
     {
         var p = d * Rayon; int g = _g; float h = 0, x;
@@ -411,6 +469,7 @@ public partial class Planete
     }
 
     /// <summary>Sommet calculé sans passer par la mémoire des parcelles.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public Vector3 Calcule(int f, int i, int j)
     {
         // Mailles irrégulières, sauf sur les arêtes du cube, partagées par deux faces.
@@ -427,6 +486,8 @@ public partial class Planete
     {
         int k = Cle(f, a, b); var p = System.Threading.Volatile.Read(ref _parc[k]);
         if (p != null) return p;
+        // Un relief au vrai pas, sur une planète achevée, reçoit ses éboulis ; un aperçu s'en passe.
+        if (_terrain != null) { p = AvecEboulis(f, a, b); System.Threading.Volatile.Write(ref _parc[k], p); return p; }
         p = new Vector3[(C + 1) * (C + 1)];
         for (int i = 0; i <= C; i++) for (int j = 0; j <= C; j++) p[i * (C + 1) + j] = Calcule(f, a * C + i, b * C + j);
         System.Threading.Volatile.Write(ref _parc[k], p);
@@ -443,10 +504,11 @@ public partial class Planete
     }
 
     /// <summary>Un des deux triangles d'une maille.</summary>
-    public void Triangle(int f, int i, int j, int t, out Vector3 a, out Vector3 b, out Vector3 c)
+    public void Triangle(int f, int i, int j, int t, out Vector3 a, out Vector3 b, out Vector3 c, bool nu = false)
     {
-        int pa = i / C, pb = j / C, o = (i - pa * C) * (C + 1) + j - pb * C; var p = Parcelle(f, pa, pb);
-        var p00 = p[o]; var p10 = p[o + C + 1]; var p01 = p[o + 1]; var p11 = p[o + C + 2];
+        Vector3 p00, p10, p01, p11;
+        if (nu) (p00, p10, p01, p11) = (Calcule(f, i, j), Calcule(f, i + 1, j), Calcule(f, i, j + 1), Calcule(f, i + 1, j + 1));
+        else { int pa = i / C, pb = j / C, o = (i - pa * C) * (C + 1) + j - pb * C; var p = Parcelle(f, pa, pb); (p00, p10, p01, p11) = (p[o], p[o + C + 1], p[o + 1], p[o + C + 2]); }
         if (Bruit.Alea(i + f * 5000, j, 3) < 0.5f) { if (t == 0) { a = p00; b = p10; c = p01; } else { a = p10; b = p11; c = p01; } }
         else if (t == 0) { a = p00; b = p10; c = p11; }
         else { a = p00; b = p11; c = p01; }
@@ -462,27 +524,30 @@ public partial class Planete
     }
 
     /// <summary>Altitude exacte du maillage affiché, à la verticale d'un point du monde.</summary>
-    public float Altitude(Vector3 p)
+    public float Altitude(Vector3 p) => Altitude(p, false);
+    /// <summary>La même avant éboulis, sans calculer de parcelle : pour sonder loin, en quelques points épars.</summary>
+    public float AltitudeNue(Vector3 p) => Altitude(p, true);
+    float Altitude(Vector3 p, bool nu)
     {
         var d = p.Normalized();
         Maille(d, out int f, out float x, out float y);
         int i = Mathf.Clamp((int)x, 0, N - 1), j = Mathf.Clamp((int)y, 0, N - 1);
-        if (Touche(f, i, j, d, 1e-5f, out float t)) return t - Rayon;
+        if (Touche(f, i, j, d, 1e-5f, out float t, nu)) return t - Rayon;
         for (int k = Mathf.Max(i - 1, 0); k <= Mathf.Min(i + 1, N - 1); k++) for (int m = Mathf.Max(j - 1, 0); m <= Mathf.Min(j + 1, N - 1); m++)
-            if ((k != i || m != j) && Touche(f, k, m, d, 1e-5f, out t)) return t - Rayon;
+            if ((k != i || m != j) && Touche(f, k, m, d, 1e-5f, out t, nu)) return t - Rayon;
         for (int k = Mathf.Max(i - 1, 0); k <= Mathf.Min(i + 1, N - 1); k++) for (int m = Mathf.Max(j - 1, 0); m <= Mathf.Min(j + 1, N - 1); m++)
-            if (Touche(f, k, m, d, 5e-3f, out t)) return t - Rayon;
-        return Sommet(f, i, j).Length() - Rayon;
+            if (Touche(f, k, m, d, 5e-3f, out t, nu)) return t - Rayon;
+        return (nu ? Calcule(f, i, j) : Sommet(f, i, j)).Length() - Rayon;
     }
 
     /// <summary>Altitude où l'on marche : le terrain, ou la roche d'une merveille posée dessus.</summary>
     public float Marche(Vector3 d) { float h = Altitude(d); return Merveilles == null ? h : Merveilles.Marche(d, h); }
 
-    bool Touche(int f, int i, int j, Vector3 d, float marge, out float t)
+    bool Touche(int f, int i, int j, Vector3 d, float marge, out float t, bool nu)
     {
         for (int k = 0; k < 2; k++)
         {
-            Triangle(f, i, j, k, out var a, out var b, out var c);
+            Triangle(f, i, j, k, out var a, out var b, out var c, nu);
             Vector3 e1 = b - a, e2 = c - a, h = d.Cross(e2); float det = e1.Dot(h);
             if (Mathf.Abs(det) < 1e-9f) continue;
             float u = -a.Dot(h) / det; if (u < -marge || u > 1 + marge) continue;
@@ -495,16 +560,19 @@ public partial class Planete
     }
 
     /// <summary>Point du sol à la verticale d'un point du monde.</summary>
-    public Vector3 Sol(Vector3 p) { var d = p.Normalized(); return d * (Rayon + Altitude(d)); }
+    public Vector3 Sol(Vector3 p) => Sol(p, false);
+    Vector3 Sol(Vector3 p, bool nu) { var d = p.Normalized(); return d * (Rayon + Altitude(d, nu)); }
 
-    public Vector3 Normale(Vector3 p, float e = 0.9f)
+    public Vector3 Normale(Vector3 p, float e = 0.9f, bool nu = false)
     {
         var b = Base(p.Normalized());
-        var n = (Sol(p + b.Z * e) - Sol(p - b.Z * e)).Cross(Sol(p + b.X * e) - Sol(p - b.X * e));
+        var n = (Sol(p + b.Z * e, nu) - Sol(p - b.Z * e, nu)).Cross(Sol(p + b.X * e, nu) - Sol(p - b.X * e, nu));
         return n.Normalized();
     }
     /// <summary>1 = plat, 0 = à pic.</summary>
     public float Aplomb(Vector3 p) => Normale(p).Dot(p.Normalized());
+    /// <summary>Le même avant éboulis, sans calculer de parcelle.</summary>
+    public float AplombNu(Vector3 p) => Normale(p, nu: true).Dot(p.Normalized());
 
     // ---------- Requêtes de jeu ----------
 
@@ -534,8 +602,9 @@ public partial class Planete
     public float Sentier(Vector3 d)
     {
         float mieux = 99f;
-        foreach (var (a, m, t, l, ia, ib) in _pistes)
+        foreach (int ip in _pistesPres.En(d))
         {
+            var (a, m, t, l, ia, ib) = _pistes[ip];
             float cote = d.Dot(m) * Rayon;
             if (cote is > 24f or < -24f) continue;
             float s = Mathf.Atan2(d.Dot(t), d.Dot(a)) * Rayon;
@@ -551,9 +620,14 @@ public partial class Planete
     static readonly Color Vase = new(0.20f, 0.18f, 0.14f), Glace = new(0.60f, 0.76f, 0.86f, 0.12f), Neige = new(0.90f, 0.93f, 0.97f);
 
     /// <summary>Couleur du sol en un sommet. L'alpha porte la matité : 1 = mat, 0 = glace.</summary>
-    public Color Couleur(Vector3 p, ReadOnlySpan<float> w, float mer, float sentier, Vector3 n, float nuance)
+    public Color Couleur(Vector3 p, ReadOnlySpan<float> w, float mer, float sentier, Vector3 n, float nuance) => Couleur(Fond(p, w, mer, sentier), p, w, mer, n, nuance);
+
+    /// <summary>Ce qui, dans la couleur d'un sommet, ne dépend pas de la facette que l'on peint.</summary>
+    public struct FondDeSol { public Color Col, Roche; public Vector3 D; public float Vrai, Alt, N1, Lagon, Special; }
+
+    public FondDeSol Fond(Vector3 p, ReadOnlySpan<float> w, float mer, float sentier)
     {
-        var d = p.Normalized(); float vrai = p.Length() - Rayon, alt = Merveilles?.Vue(d, vrai) ?? vrai, plat = n.Dot(d);
+        var d = p.Normalized(); float vrai = p.Length() - Rayon, alt = Merveilles?.Vue(d, vrai) ?? vrai;
         float n1 = Bruit.Lisse(0.35f, 0.65f, Bruit.Fbm(p / 19f, 2, _g + 71) * 0.5f + 0.5f), n2 = Bruit.Lisse(0.55f, 0.80f, Bruit.Perlin(p / 8f, _g + 73) * 0.5f + 0.5f) * 0.8f;
         float lagon = w[(int)Zone.Lagon];
         var col = Flore(Biomes.Fond(w, x => x.Sol1.Lerp(x.Sol2, n1).Lerp(x.Tache, n2)));
@@ -562,9 +636,16 @@ public partial class Planete
         if (piste > 0.01f) col = col.Lerp(new Color(0.55f, 0.42f, 0.28f).Lerp(Biomes.Fond(w, x => x.Tache) * 1.18f, 0.55f), piste * 0.9f * (1f - 0.55f * Bruit.Lisse(0.2f, 0.8f, w[(int)Zone.Feu] + w[(int)Zone.Cristal] + w[(int)Zone.Foudre])));
         col = col.Lerp(Biomes.Fond(w, x => x.Greve), Bruit.Lisse(1.9f, 0.7f, alt) * Mathf.Max(Bruit.Lisse(0.0f, 0.06f, mer), lagon));
         float special = w[(int)Zone.Feu] + w[(int)Zone.Soufre] + w[(int)Zone.Cristal] + w[(int)Zone.Foudre];
-        // Neige d'altitude, roche des pentes.
+        // Neige d'altitude.
         col = col.Lerp(Neige, Bruit.Lisse(30f, 37f, alt + 4f * n1) * (1f - Bruit.Lisse(0.1f, 0.5f, special)));
-        col = col.Lerp(Biomes.Fond(w, x => x.Roche), Bruit.Lisse(0.84f, 0.72f, plat) * (1f - 0.92f * w[(int)Zone.Desert] * Bruit.Lisse(14f, 9f, alt)));
+        return new FondDeSol { Col = col, Roche = Biomes.Fond(w, x => x.Roche), D = d, Vrai = vrai, Alt = alt, N1 = n1, Lagon = lagon, Special = special };
+    }
+
+    public Color Couleur(in FondDeSol q, Vector3 p, ReadOnlySpan<float> w, float mer, Vector3 n, float nuance)
+    {
+        var d = q.D; var col = q.Col; float vrai = q.Vrai, alt = q.Alt, n1 = q.N1, lagon = q.Lagon, special = q.Special, plat = n.Dot(d);
+        // Roche des pentes.
+        col = col.Lerp(q.Roche, Bruit.Lisse(0.84f, 0.72f, plat) * (1f - 0.92f * w[(int)Zone.Desert] * Bruit.Lisse(14f, 9f, alt)));
         // Le sable reste clair sous l'eau du lagon et des côtes ; la vase est sombre ailleurs.
         float clair = Mathf.Max(lagon, Bruit.Lisse(0.02f, 0.12f, mer) * 0.8f);
         col = col.Lerp(Vase * (1f - 0.55f * w[(int)Zone.Marais]), Bruit.Lisse(0.15f, -0.6f, alt) * (1f - clair));

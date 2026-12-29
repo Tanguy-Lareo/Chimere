@@ -317,8 +317,9 @@ public partial class Globe : Terrain
             Chrono.Marque("globe : parcelles, tri"); Parallel.ForEach(l, x => x.t.Value.calcul()); Chrono.Marque("globe : parcelles, calcul");
             foreach (var x in l) x.t.Value.pose(); Chrono.Marque("globe : parcelles, pose");
         }
-        for (int i = 0; i < _lieux.Length; i++) if (P.Lieux[i].Merveille == null && P.Lieux[i].Fond == null && P.Lieux[i].Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(PorteeLieu / _r) && _lieux[i].N == null) { _lieux[i].M = Modele(P.Lieux[i]); PoseLieu(i); }
-        SuitCreux(true); SuitMerveilles(true); SuitFormes(true); SuitLieux(); SuitContrees(true); SuitSources();
+        var pres = Enumerable.Range(0, _lieux.Length).Where(i => P.Lieux[i].Merveille == null && P.Lieux[i].Fond == null && P.Lieux[i].Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(PorteeLieu / _r) && _lieux[i].N == null).ToList();
+        Parallel.ForEach(pres, i => _lieux[i].M = Modele(P.Lieux[i])); foreach (int i in pres) PoseLieu(i);
+        Chrono.Marque("globe : lieux"); SuitCreux(true); Chrono.Marque("globe : galeries"); SuitMerveilles(true); Chrono.Marque("globe : merveilles"); SuitFormes(true); SuitLieux(); SuitContrees(true); SuitSources(); Chrono.Marque("globe : contrées, sources");
     }
 
     // ---------- Pose ----------
@@ -344,10 +345,12 @@ public partial class Globe : Terrain
         Vector2 U(int k) => lu[k];
         // Près d'une montagne creuse, le sol s'ouvre devant ses entrées.
         var perce = pas == 1 && q.Percee ? P.Massifs.MinBy(m => m.Entrees.Min(e => e.Dir.DistanceSquaredTo(q.Dir))) : null;
+        // Chaque sommet sert à six facettes : ce qui ne dépend que de lui se calcule une fois.
+        var fonds = new Planete.FondDeSol[l * l]; for (int k = 0; k < fonds.Length; k++) fonds[k] = P.Fond(p[k], w.AsSpan(k * Biomes.Nb, Biomes.Nb), mer[k], sen[k]);
         void Tri(int a, int b, int c, float nu)
         {
             Vector3 A = p[a], B = p[b], C = p[c]; var nr = (C - A).Cross(B - A).Normalized(); if (nr.Dot(A) < 0) { (b, c) = (c, b); (B, C) = (C, B); nr = -nr; }
-            Color K(int k) => P.Couleur(p[k], w.AsSpan(k * Biomes.Nb, Biomes.Nb), mer[k], sen[k], nr, nu);
+            Color K(int k) => P.Couleur(fonds[k], p[k], w.AsSpan(k * Biomes.Nb, Biomes.Nb), mer[k], nr, nu);
             if (perce != null && Planete.Retire(perce, A, B, C)) return;
             int avant = f.V.Count; f.Tri(A, B, C, K(a), K(b), K(c));
             if (speciale && f.V.Count > avant) { while (f.U.Count < avant) f.U.Add(Vector2.Zero); f.U.Add(U(a)); f.U.Add(U(b)); f.U.Add(U(c)); }
@@ -363,7 +366,7 @@ public partial class Globe : Terrain
         {
             if (perce?.EntreePres(perce.Plan.Vers(((p[a] + p[b]) * 0.5f).Normalized()), 1.5f) != null) return;
             Vector3 A = p[a], B = p[b], A2 = A * (1 - jupe / _r), B2 = B * (1 - jupe / _r), m = (p[0] + p[^1]) * 0.5f, nr = A.Normalized();
-            var ca = P.Couleur(A, w.AsSpan(a * Biomes.Nb, Biomes.Nb), mer[a], sen[a], nr, 0.95f); var cb = P.Couleur(B, w.AsSpan(b * Biomes.Nb, Biomes.Nb), mer[b], sen[b], nr, 0.95f);
+            var ca = P.Couleur(fonds[a], A, w.AsSpan(a * Biomes.Nb, Biomes.Nb), mer[a], nr, 0.95f); var cb = P.Couleur(fonds[b], B, w.AsSpan(b * Biomes.Nb, Biomes.Nb), mer[b], nr, 0.95f);
             int i0 = f.V.Count; f.TriDehors(A, B, A2, m, ca, cb, ca); f.TriDehors(B, B2, A2, m, cb, cb, ca); if (speciale) while (f.U.Count < f.V.Count) f.U.Add(Vector2.Zero);
             for (int i = i0; i < f.N.Count; i++) f.N[i] = nr;   // éclairée comme le sol : la jupe ne se voit pas
         }
