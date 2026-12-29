@@ -538,7 +538,7 @@ Demande : « un biome de montagne avec des cavernes et galeries pleines de champ
 - **Noir** : le jour s'éteint sur 15 m. La lumière des champignons est cuite dans la roche ; quatre vraies lampes au plus suivent la bête, pour elle seule.
 - **Décor** : les changements de forme à 13–66 m se fondent point par point (`fondu.gdshaderinc`). Avant, un arbre changeait d'un coup de silhouette.
 - Essais : `--essai --volet=creux --creature=geant-rhinoceros` (pièces au maximum), `--recette --plan-creux` (plan des réseaux). Captures : `--seul=creux-bouche,creux-grande`.
-- **Reste** (deuxième partie) : champignons plus étranges, lueurs qui réagissent, lac noir, sons, la chose à ne pas réveiller, un lieu au fond.
+- Deuxième partie : §41.
 
 ![](captures/84-montagnes-creuses.jpg)
 
@@ -584,3 +584,24 @@ Deux bêtes de la planche d'aliens, apportées par le Moissonneur comme les pré
 - **Reste** : robe du souffleur plus tachetée que sur l'artwork, quelques mèches de l'ours à travers le premier anneau.
 
 ![](captures/86-corolle-souffleur.jpg)
+
+## 41. Montagnes creuses, deuxième partie
+
+- **Champignons** : sept espèces au lieu d'un parapluie. Géants à lamelles modélisées et pied gonflé, vieux géant pourri effondré, cloches
+  pendantes, étagères sur les parois et les piliers, langues dressées, tapis de fils, couvées. Bave, chairs fendues, os pris dans le mycélium ;
+  la lueur est forte au cœur et s'éteint au bord (`CreuxChampignons.cs`).
+- **Lueurs vivantes** : elles pâlissent quand la bête court ou crie, et se rallument derrière elle si elle va calmement (`creux_vie.gdshaderinc`).
+- **Tanières** : un chasseur **sans yeux**, pâle, qui vient au bruit par les galeries et perd qui se tait ; des bêtes blêmes à manger ;
+  des rongeurs pâles. Carcasses et os rongés autour des nids. Des paires d'yeux au loin, qui s'éteignent si l'on approche.
+- **Les bêtes suivent les galeries** (`CreuxChemins.cs`) au lieu de viser à travers la roche. Une alliée séparée d'un étage est rappelée en 5 s.
+- **Au bout de la grande salle**, l'atelier du Moissonneur : une bête à moitié recousue au fil turquoise, pendue au-dessus de sa table.
+- **Lac noir** : on y nage, et sa grève en pente égale permet d'en ressortir.
+- **La chose** : un flanc pris dans la paroi de la salle du fond. Le vacarme la réveille : elle retient son souffle, ouvre un œil, puis éteint les
+  lueurs et prend qui s'agite. Le silence la rendort (`Profondeurs.cs`).
+- **Écho** dans les galeries, gouttes et craquements isolés ; tout se tait quand la chose retient son souffle.
+- **Très grandes bêtes** : galeries principales élargies, allée sans pilier dans la grande salle, corps tenu à distance des parois.
+  Un dragon aux pièces maximales (12,6 m de large) traverse sans toucher la roche.
+- Corrigé au passage : le terrain restait parfois fermé en travers d'une bouche quand deux massifs se touchaient (`Globe.cs`).
+- Essai : `--essai --volet=galeries`. Captures : `creux-atelier`, `-table`, `-lac`, `-taniere`, `-chasse`, `-chose`, `-oeil`, `-nuit`.
+
+![](captures/87-galeries-vivantes.jpg)

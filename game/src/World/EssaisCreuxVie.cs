@@ -45,16 +45,19 @@ public static class EssaisCreuxVie
         controle("sans yeux", h.E.Aveugle && !h.E.Plan.Parts.ContainsKey(Chimere.Core.Slots.Yeux), $"{h.E.Nom}, {h.E.Vie:0} de vie, {h.E.Degats:0} de dégâts");
         // Quelque part hors de vue de la bête, à une vingtaine de mètres de marche.
         foreach (var o in v.Betes.Where(b => b != h && b.Nid.Sol != null).ToList()) v.Enleve(o); // qu'elle n'ait que le joueur
-        var ch = Q(h.Pos); var coin = e.Reperes.Where(q => !e.EnVue(q, ch) && m.Lit(q, out var c) && c.S > 14f && c.F > 0.5f).Select(q => { e.Etape(ch, q, out float l); return (q, l); }).Where(x => x.l is > 16f and < 45f).OrderBy(x => x.l).Select(x => x.q).FirstOrDefault();
+        var ch = Q(v.Place(h.Nid)); if (!e.Praticable(ch)) ch = e.Reperes.OrderBy(q => q.DistanceTo(ch)).First();
+        var coin = e.Reperes.Where(q => m.Lit(q, out var c) && c.S > 14f && c.F > 0.5f).Select(q => { e.Etape(ch, q, out float l); return (q, l, vu: e.EnVue(q, ch)); }).Where(x => x.l is > 15f and < 26f).OrderBy(x => x.vu ? 1 : 0).ThenBy(x => x.l).Select(x => x.q).FirstOrDefault();
         await Pres(coin); float dep0 = Reste(); int muet = 0; for (int i = 0; i < 420; i++) { h.Faim = 1; h.Souffle = 1; await images(1); if (h.Etat is Etat.Traque or Etat.Attaque && h.Joueur) muet++; }
         controle("silence : elle ignore", muet == 0, $"immobile à {dep0:0} m de marche, {muet} image(s) de traque");
         await Pres(coin); dep0 = Reste(); int entend = -1, arrive = -1, roche = 0; mo.Survie.Insensible = false; float vie = mo.Survie.Vie; float mieux = dep0;
         for (int i = 0; i < 2400 && arrive < 0; i++) { h.Faim = 1; h.Souffle = 1; j.Vacarme = 0.9f; mo.Survie.Vie = mo.Survie.VieMax; await images(1); if (entend < 0 && h.Joueur && h.Etat is Etat.Traque or Etat.Attaque) entend = i; if (!Bien(h.Pos, 0f)) roche++; float d = Reste(); mieux = Mathf.Min(mieux, d); if (d < 3.5f) arrive = i; }
         mo.Survie.Insensible = true; controle("elle vient au bruit", entend >= 0 && arrive >= 0 && roche < 20, $"entend après {entend / 60f:0.0} s, arrive en {arrive / 60f:0.0} s par {dep0:0} m de galerie (au plus près {mieux:0.0} m), {roche} image(s) dans la roche, état {h.Etat}");
         // Puis on se tait, un peu plus loin.
-        await Pres(coin); mo.Survie.Insensible = false; for (int i = 0; i < 240; i++) { h.Faim = 1; h.Souffle = 1; j.Vacarme = 0.9f; mo.Survie.Vie = mo.Survie.VieMax; await images(1); } bool traquait = h.Joueur && h.Etat is Etat.Traque or Etat.Attaque; j.Vacarme = 0; int perd = -1; float avant = Reste(); if (avant < 7f) { await Pres(coin); for (int i = 0; i < 60; i++) { j.Vacarme = 0.9f; await images(1); } j.Vacarme = 0; }
+        await Pres(coin); mo.Survie.Insensible = false; bool traquait = false; float avant = 99; for (int i = 0; i < 1500; i++) { h.Faim = 1; h.Souffle = 1; j.Vacarme = 0.9f; mo.Survie.Vie = mo.Survie.VieMax; await images(1); traquait = h.Joueur && h.Etat is Etat.Traque or Etat.Attaque; avant = Reste(); if (traquait && i > 60 && avant < 14f) break; }
+        // Au milieu de la chasse, le silence.
+        j.Vacarme = 0; int perd = -1;
         for (int i = 0; i < 1200 && perd < 0; i++) { h.Souffle = 1; mo.Survie.Vie = mo.Survie.VieMax; await images(1); if (!(h.Joueur && h.Etat is Etat.Traque or Etat.Attaque)) perd = i; } mo.Survie.Insensible = true;
-        controle("se taire la perd", traquait && perd >= 0 && !mo.Survie.Mort, $"traquait {traquait} à {avant:0} m, perdue après {perd / 60f:0.0} s de silence");
+        controle("se taire la perd", traquait && perd >= 0 && !mo.Survie.Mort, $"traquait {traquait} à {avant:0} m (état {h.Etat}, crainte {h.Craint:0.0}, vie {h.Vie:0}, petite proie {h.Proie != null}), perdue après {perd / 60f:0.0} s de silence");
 
         float Reste() { e.Etape(Q(h.Pos), Q(j.GlobalPosition), out float l); return l; }
         // Le joueur change de place, la bête non : elle est du même massif et doit survivre au voyage.

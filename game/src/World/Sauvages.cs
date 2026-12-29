@@ -362,6 +362,12 @@ public partial class Sauvages : Node3D
         // Déjà engagée : on suit ou on lâche.
         if (s.Etat is Etat.Traque or Etat.Attaque)
         {
+            // L'aveugle lâche un rongeur pour un vacarme, et ne se lasse pas de ce qu'elle entend encore.
+            if (e.Aveugle && joueur && s.TEntendu < 0.35f)
+            {
+                if (s.Joueur) s.T = Mathf.Max(s.T, 5f);
+                else if (_j.Tapage > 0.5f && dj < 26f && s.Craint <= 0 && Lien(e) < 0.45f) { s.Joueur = true; s.Bete = null; s.Proie = null; Passe(s, Etat.Traque, 16f); }
+            }
             var c = Cible(s); if (c == null) { Oublie(s); return; }
             float d = Plat(c.Value, s.Pos), chezSoi = Plat(s.Pos, Place(s.Nid));
             if (s.Souffle < 0.06f || d > 55f || chezSoi > 90f && !s.Allie || s.T <= 0) { s.Souffle = Mathf.Min(s.Souffle, 0.3f); s.Faim = Mathf.Max(0, s.Faim - 0.12f); Oublie(s); Passe(s, Etat.Rentre, 14f); }
@@ -391,11 +397,11 @@ public partial class Sauvages : Node3D
         {
             if (Betes.Where(o => !o.Vivante && o.Viande > 0 && Plat(o.Pos, s.Pos) < 32f && s.Dessous == o.Dessous).OrderBy(o => Plat(o.Pos, s.Pos)).FirstOrDefault() is { } mort) { s.Bete = mort; Passe(s, Etat.Mange, 20f); return; }
             float mieux = s.EnVol ? 52f : 34f; Sauvage b = null; Animal a = null; bool moi = false;
-            if (_m.Faune != null) foreach (var q in _m.Faune.Betes) if (q.Aliment == (s.Marine ? "poisson" : "proie") && q.Absent <= 0 && q.Carcasse <= 0 && Plat(q.Pos, s.Pos) is var d && d < mieux) { mieux = d; a = q; }
+            if (_m.Faune != null) foreach (var q in _m.Faune.Betes) if (q.Aliment == (s.Marine ? "poisson" : "proie") && q.Absent <= 0 && q.Carcasse <= 0 && q.Dessous == s.Dessous && Plat(q.Pos, s.Pos) < mieux && Marche(s, q.Pos) is var d && d < mieux) { mieux = d; a = q; }
             if (e.Regime == Regime.Carnivore)
             {
                 foreach (var o in Betes) if (o.Vivante && o.E != e && o.E.Regime == Regime.Herbivore && o.E.Vie < e.Vie * 1.8f && !TropHaut(s, o) && Plat(o.Pos, s.Pos) * 0.75f < mieux && s.Dessous == o.Dessous && Marche(s, o.Pos) * 0.75f is var d && d < mieux) { mieux = d; b = o; a = null; }
-                if (joueur && s.Craint <= 0 && Lien(e) < 0.45f && dj * (Lien(e) < -0.2f ? 0.7f : 1f) < Mathf.Min(mieux, 26f)) { moi = true; b = null; a = null; }
+                if (joueur && s.Craint <= 0 && Lien(e) < 0.45f && dj * (Lien(e) < -0.2f ? 0.7f : 1f) * (e.Aveugle ? 1f - 0.65f * Mathf.Min(1, _j.Tapage) : 1f) < Mathf.Min(mieux, 26f)) { moi = true; b = null; a = null; }
             }
             if (moi || b != null || a != null) { s.Joueur = moi; s.Bete = b; s.Proie = a; Passe(s, Etat.Traque, 16f); return; }
         }
