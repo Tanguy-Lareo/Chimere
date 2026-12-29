@@ -385,7 +385,7 @@ public partial class Testeur
         Dit($"vers « {l.Nom} », à {dist:0} m ({g.P.Lieux.Count(x => x.Marin == eau)} lieux {(eau ? "en mer" : "à terre")}) ; conseil : « {a.Guide.Conseil} »{(_souple && !_vol ? route != null ? $" ; route de {Longueur(route):0} m" : " ; pas de route" : "")}"); if (route != null) await Suis(route, () => a.Lieux.Count > n0);
         while (Seconde - t0 < (_souple ? 540 : 300) && !Mort && a.Lieux.Count == n0) { bool la = await Va(() => g.Coeur(l), 1.5f, 60, true, () => a.Lieux.Count > n0); if (la && a.Lieux.Count == n0) await Detour(_i % 2);   // dessus ou dessous, mais rien : on en fait le tour
             if (a.Lieux.Count == n0 && M.Survie.Endurance < 40) await Temps(3); }
-        bool ok = a.Lieux.Count > n0; if (Mort && !ok) return; if (!ok) _introuvables.Add(l.Id); Controle("découvrir un lieu", ok, $"{l.Nom}, {dist:0} m en {Seconde - t0:0} s"); if (ok) { Repere("premier lieu découvert"); await Temps(1.2f); await Regarde("decouverte"); await Temps(8); }
+        bool ok = a.Lieux.Count > n0; if (Mort && !ok) return; if (!ok) _introuvables.Add(l.Id); Controle("découvrir un lieu", ok, $"{l.Nom}, {dist:0} m en {Seconde - t0:0} s{(ok ? "" : $" ; {g.P.Nom}, lieu {l.Id}, région {l.Region}, reste {Plat(g.Coeur(l), Moi):0} m et {g.Coeur(l).Y - Moi.Y:0} m de haut, nage {M.Joueur.Nage}, obstacle : {Obstacle(g.Coeur(l))}")}"); if (ok) { Repere("premier lieu découvert"); await Temps(1.2f); await Regarde("decouverte"); await Temps(8); }
     }
 
     // ---------------------------------------------------------------- la partie

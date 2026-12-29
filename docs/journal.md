@@ -717,3 +717,30 @@ Mesuré sans affichage, sur une machine très chargée ; rien n'est encore mesur
 - **Reste** : l'âge III est trop long, les âges suivants ne sont pas mesurés.
 
 ![](captures/90-lieux-noyes.jpg)
+
+## 52. Secrets rares, forêt de cristal qui écoute
+
+Attention : cette section et sa planche dévoilent les secrets.
+
+- **Six secrets**, quatre par monde, tirés à graine égale. Ni carte ni aide : une phrase au carnet, après coup.
+  L'éclair (météo), le dormeur (silence), le fil (altitude), le cortège (heure, profondeur), la recousue (retour sur ses pas),
+  le portrait (forme de la créature).
+- **Forêt de cristal** : courir fait chanter le verre ; un grand cristal rompt après un préavis de 1,7 s. Marcher ne déclenche rien.
+  Une présence vit dans le verre.
+- **Essai** : `--volet=secrets` ; `--secrets` force les six dans un même monde.
+- **Lieux marins** : l'emprise prévue est celle des modèles, rien ne se chevauche.
+- **Reste** : le cortège se confond avec les arbres de loin ; rareté et rythme à juger en jouant.
+
+![](captures/95-secrets-foret-de-cristal.jpg)
+
+## 53. Raccords entre pièces d'animaux différents, marche des bêtes délirantes
+
+- **Raccords** (`CreatureAssembler.Raccords.cs`) : une queue épaisse s'affine jusqu'à la croupe, un crâne garde sa robe, une tête et un cou
+  de gabarits éloignés se rejoignent, les capuchons n'avalent plus la tête, les plaques épousent le dos.
+- **Marche** : un pied finit de monter la marche avant de se poser ; une patte sans place pour se plier se tasse d'un quart au plus,
+  au lieu d'enfoncer le pied. Tirage 2301-2320 : 20 bonnes sur 20, contre 15.
+- **Découverte** : l'inclinaison du pied sur les pentes n'a jamais fonctionné. Laissée à zéro ; à reprendre avec l'inclinaison du tronc.
+- **Reste** : petites nageoires chétives sur un gros corps ; têtes d'orque, de requin et de crocodile qui surplombent un cou fin ;
+  ventre dans les marches pour un gros corps sur pattes de corbeau.
+
+![](captures/96-raccords-avant-apres.jpg)

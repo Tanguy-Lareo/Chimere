@@ -30,7 +30,7 @@ public partial class Monde : Node3D
     public Aventure Aventure;
     /// <summary>Lave, geysers, foudre : seulement sur une planète.</summary>
     public Dangers Dangers;
-    public Visiteurs Visiteurs; public Profondeurs Profondeurs;
+    public Visiteurs Visiteurs; public Profondeurs Profondeurs; public Secrets Secrets;
 
     string _dossierCaptures, _animal = "poney";
     bool _auto, _pret, _pause, _essai, _survie = true;
@@ -58,6 +58,7 @@ public partial class Monde : Node3D
             if (a.StartsWith("--planete=")) Session.Planete = int.Parse(a[10..]) is var g && g == new ParamPlanete().Graine ? new ParamPlanete() : ParamPlanete.Hasard(g);
             if (a == "--sans-survie") _survie = false;
             if (a == "--essai") _essai = true;
+            if (a == "--secrets") PlacesSecrets.Tous = true;
             if (a == "--lignee" && Session.Planete != null) { Session.Lignee ??= Lignee.Ouvre(Session.Planete); Session.Current ??= Session.Lignee.Creature ?? CreatureBlueprint.Pure("loup"); Session.Lignee.F.Creature = Session.Current.ToJson(); }   // essais avec récompenses, après --planete
         }
         Hud = new Hud();
@@ -119,6 +120,7 @@ public partial class Monde : Node3D
         if (Sauvages != null) { Visiteurs = new Visiteurs { Name = "Visiteurs" }; AddChild(Visiteurs); Visiteurs.Prepare(this); }
         if (Globe != null && Globe.P.Massifs.Count > 0) { Profondeurs = new Profondeurs { Name = "Profondeurs" }; AddChild(Profondeurs); Profondeurs.Prepare(this); }
         if (Globe != null) { Exploration = new Exploration { Name = "Exploration" }; AddChild(Exploration); Exploration.Prepare(this); }
+        if (Globe != null) { Secrets = new Secrets { Name = "Secrets" }; AddChild(Secrets); Secrets.Prepare(this); }
         Hud.Monde(Globe?.P.Param.Nom);
         if (Joueur.Aisance >= 0.5f) Hud.AideVol(Joueur.Aisance >= 1f); else if (Joueur.Aquatique) Hud.AideNage();
         if (Globe != null && _survie && Session.Lignee != null) { Aventure = new Aventure { Name = "Aventure" }; AddChild(Aventure); Aventure.Prepare(this, Session.Lignee); }

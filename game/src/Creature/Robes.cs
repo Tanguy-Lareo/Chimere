@@ -27,11 +27,21 @@ public static class Robes
                 var centre = raccord.Aggregate(Vector3.Zero, (s, p) => s + p) / raccord.Length;
                 float portee = Mathf.Clamp(raccord.Average(p => p.DistanceTo(centre)) * 1.25f, 0.05f, 0.38f);
                 var chezA = Echantillon(pans, a.Cle, raccord, portee); var chezB = Echantillon(pans, b.Cle, raccord, portee); if (chezA.Count == 0 || chezB.Count == 0) continue;
-                foreach (var p in pans) if (p.Cle == a.Cle) Teinte(p, raccord, portee, chezB); else if (p.Cle == b.Cle) Teinte(p, raccord, portee, chezA);
+                float chezLuiA = Mathf.Min(Portee(a.Cle, portee), 0.42f * Etendue(pans, a.Cle, raccord)), chezLuiB = Mathf.Min(Portee(b.Cle, portee), 0.42f * Etendue(pans, b.Cle, raccord));
+                foreach (var p in pans) if (p.Cle == a.Cle) Teinte(p, raccord, chezLuiA, chezB); else if (p.Cle == b.Cle) Teinte(p, raccord, chezLuiB, chezA);
             }
     }
 
     static float Loin(Vector3 p, Vector3[] l) { float d = float.MaxValue; foreach (var q in l) d = Mathf.Min(d, p.DistanceSquaredTo(q)); return Mathf.Sqrt(d); }
+
+    /// <summary>Une hanche étrangère prend la robe du flanc jusqu'au haut de la cuisse.</summary>
+    static float Portee(string cle, float portee) => Core.Slots.Membres.Any(cle.StartsWith) ? 1.5f * portee : portee;
+
+    /// <summary>Jusqu'où va une pièce depuis le raccord : une petite tête sur une grosse encolure ne se laisse pas repeindre tout entière.</summary>
+    static float Etendue(List<Pan> pans, string cle, Vector3[] raccord)
+    {
+        float d = 0f; foreach (var p in pans) if (p.Cle == cle && !p.Poil) for (int t = 0; t < p.P.Length; t += 9) d = Mathf.Max(d, Loin(p.P[t], raccord)); return d;
+    }
 
     static List<(Vector3 p, Color c)> Echantillon(List<Pan> pans, string cle, Vector3[] raccord, float portee)
     {

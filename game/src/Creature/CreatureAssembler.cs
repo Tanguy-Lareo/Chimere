@@ -60,6 +60,7 @@ public static partial class CreatureAssembler
             c.BodyPivot.AddChild(body);
             c.Parts[Slots.Corps] = body;
             OuvreMilieu(bodyDef, body);
+            AffineTronc(bp, body);
             BendBody(c, bp, body);
             AttachChildren(c, bp, body);
             Rangs(c, bp);
@@ -69,6 +70,7 @@ public static partial class CreatureAssembler
             ProceduralWalker.SortLeCou(c);
             AffineMilieu(c, bp);
             Raccorde(c, body);
+            SortNageoires(c, bp, body);
             Voile(c, bp, body);
         }
         c.Anchors.Insert(0, new AnchorInfo { Slot = Slots.Corps, Node = c.BodyPivot, Occupied = bodyDef != null });
@@ -267,7 +269,10 @@ public static partial class CreatureAssembler
         // Rapport entre la tête posée et celle pour laquelle ce cou a été dessiné, dans l'échelle du cou.
         float a = Section($"{def.Animal}_{Slots.Tete}"), b = (Pendant(tete) is > 0 and var bas ? bas : Section($"{tete.Animal}_{Slots.Tete}")) * Accorde(Slots.Tete, tete, def) * echelle;
         if (a < 0.01f || b < 0.01f) return;
-        bool pend = Pendant(tete) > 0; float k = Mathf.Clamp(Mathf.Snapped(b / a, 0.02f), pend ? 0.48f : 0.40f, 1.35f);
+        bool pend = Pendant(tete) > 0; float k = Mathf.Clamp(Mathf.Snapped(b / a, 0.02f), pend ? 0.48f : 0.40f, 1.8f);
+        // Un cou ne finit jamais plus gros que l'arrière de la tête : sinon il l'avale (crâne de loup dans l'encolure du crocodile).
+        if (!pend && !propre && BordDe(def.Id, Slots.Tete).Gros is > 0.01f and var collet && BordDe(tete.Id, null).Gros is > 0.01f and var crane)
+            k = Mathf.Clamp(Mathf.Snapped(Mathf.Min(k, 0.94f * crane * Accorde(Slots.Tete, tete, def) * echelle / collet), 0.02f), 0.36f, 1.8f);
         if (Mathf.Abs(k - 1f) < 0.05f) return;
         var fin = PartValidator.RelativeTransform(bout, cou).Origin; float l2 = fin.LengthSquared(); if (l2 < 1e-5f) return;
         int i = 0; var ligne = SCou.Ligne(cou);
@@ -277,14 +282,14 @@ public static partial class CreatureAssembler
             if (!_fitted.TryGetValue(key, out var mesh))
             {
                 var xf = PartValidator.RelativeTransform(m, cou); var back = xf.AffineInverse();
-                _fitted[key] = mesh = SpineCurve.Warp(m.Mesh, v =>
+                _fitted[key] = mesh = SoftNormals.Nomme(SpineCurve.Warp(m.Mesh, v =>
                 {
                     var p = xf * v; float t = p.Dot(fin) / l2; var axe = fin * t;
                     if (ligne != null) { float q = SCou.Rang(ligne, p); axe = SCou.Point(ligne, q); return back * (axe + (p - axe) * Mathf.Lerp(1f, k, Mathf.SmoothStep(0.35f, 1f, q / (ligne.Length - 1f)))); }
                     // Ce qui dépasse l'ancre était fait pour se perdre dans une grosse tête : une petite s'y noierait.
                     var pose = t > 1f && k < 1f ? fin * (1f + (t - 1f) * k * k * 0.5f) : axe;
                     return back * (pose + (p - axe) * Mathf.Lerp(1f, k, pend ? Mathf.SmoothStep(-0.2f, 1f, t) : Mathf.SmoothStep(0.15f, 0.95f, t)));
-                });
+                }), $"{key}");
             }
             m.Mesh = mesh;
         }
@@ -417,17 +422,17 @@ public static partial class CreatureAssembler
 
     /// <summary>
     /// Crête, bosse ou nageoire agrandie : elle garde toute sa hauteur, mais son pied s'arrête aux bouts du tronc au lieu de déborder
-    /// dans le vide. Jamais plus courte qu'à sa taille d'origine. Ailes, tuiles, voile et vessie ont leurs propres règles.
+    /// dans le vide. Jamais plus courte qu'à sa taille d'origine, ou aux trois cinquièmes sur une autre bête. Ailes, tuiles, voile et vessie ont leurs propres règles.
     /// </summary>
     static void AssoitDos(Node3D anchor, Node3D inst, PartDef def, PartDef corps)
     {
         float s = PartValidator.RelativeTransform(inst, anchor).Basis.Scale.Z;
-        if (corps == null || s <= 1.001f || def.Category is "carapace" or "voile" or "vessie" || inst.FindChild("Aile_L", true, false) != null) return;
+        if (corps == null || s <= 1.001f && def.Animal == corps.Animal || def.Category is "carapace" or "voile" or "vessie" || inst.FindChild("Aile_L", true, false) != null) return;
         if (Bouts(def.Id, false) is not { } pied || Bouts(corps.Id, true) is not { } tronc) return;
         float k = 1f;
         if (pied.avant > 0.01f && tronc.avant > 0f) k = Mathf.Min(k, 0.88f * tronc.avant / (s * pied.avant));
         if (pied.arriere < -0.01f && tronc.arriere < 0f) k = Mathf.Min(k, 0.88f * tronc.arriere / (s * pied.arriere));
-        inst.Scale *= new Vector3(1, 1, Mathf.Max(k, 1f / s));
+        inst.Scale *= new Vector3(1, 1, Mathf.Max(k, def.Animal == corps.Animal ? 1f / s : Mathf.Min(1f, 0.6f / s)));
     }
 
     /// <summary>Bouts avant et arrière d'un tronc, ou du pied d'une pièce de dos (son tiers bas), comptés depuis l'ancre du dos.</summary>
@@ -715,6 +720,8 @@ public static partial class CreatureAssembler
                 if (def.Category == "vessie") { float k = MatchWings(def, bp.Def(Slots.Corps)); inst.Scale *= k; AssoitVessie(inst, def, bp.Def(Slots.Corps), scale * k); }
                 if (def.Category == "voile") inst.Scale *= Mathf.Min(1.7f, MatchWings(PartRegistry.Get("loup_corps"), bp.Def(Slots.Corps)));
                 AssoitDos(anchor, inst, def, bp.Def(Slots.Corps));
+                EpouseDos(anchor, inst, def, bp.Def(Slots.Corps));
+                SuitTronc(bp, anchor.GetParent<Node3D>(), anchor, inst, def);
                 if (def.Category is not ("carapace" or "voile")) BendBack(c, anchor, inst);   // ses tuiles se replantent une à une (Carapace)
                 Ailes.Declare(c, def, inst);
                 if (c.Wings.Count > 0) inst.Scale *= MatchWings(def, bp.Def(Slots.Corps));
@@ -724,6 +731,7 @@ public static partial class CreatureAssembler
             {
                 inst.Scale *= Accorde(slot, def, bp.Def(Slots.Corps));
                 Effile(inst, def, bp.Def(Slots.Tete), bp.ScaleOf(Slots.Tete));
+                if (SCou.Ligne(inst) == null && inst.FindChild("Anchor_tete", true, false) is Node3D nuque) AccordeRacine(bp, Slots.Cou, inst, new[] { Vector3.Zero, PartValidator.RelativeTransform(nuque, inst).Origin }, 0.8f);
             }
             if (slot == Slots.Tete) inst.Scale *= Accorde(slot, def, bp.Def(Slots.Cou));
             if (slot == Slots.Cou) { c.Neck = inst; c.NeckBase = Level(c, 0.45f) * bp.RotOf(slot); ApplyRotation(inst, c.NeckBase); }
@@ -740,6 +748,11 @@ public static partial class CreatureAssembler
                 Node3D seg = inst.FindChild("Seg1", true, false) as Node3D;
                 int i = 1;
                 while (seg != null) { c.TailSegments.Add(seg); i++; seg = seg.FindChild($"Seg{i}", false, false) as Node3D; }
+                if (!c.QueueSouple && c.TailSegments.Count > 0)
+                {
+                    var axe = c.TailSegments.Select(t => PartValidator.RelativeTransform(t, inst).Origin).ToList(); axe.Add(axe[^1] + (axe.Count > 1 ? axe[^1] - axe[^2] : new Vector3(0, 0, -0.15f)));
+                    AccordeRacine(bp, Slots.Queue, inst, axe, 0.38f);
+                }
             }
             Node3D instR = mirror != null ? Place(c, def, scale, mirror, slot + "_R") : null;
             // Les extrémités (pieds, mains) se greffent avant de déclarer les raccords.
