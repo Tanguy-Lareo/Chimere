@@ -307,6 +307,8 @@ def bourrelet(bas_):
 def en_place(a, typ, noeuds, vides, t, p, tete_):
     """Pièce à plusieurs nœuds ramenée au point où le jeu la posera, poussée vers le haut."""
     at, n = siege(t, p)
+    if abs(p[0]) < 1e-6:                                                                                # au milieu : le jeu remet la pièce dans l'axe
+        at, n = Vector((0, at.y, at.z)), Vector((0, n.y, n.z)).normalized()
     q = Vector((0, 0, 1)).rotation_difference(n).to_matrix(); r = q.transposed()
     ici = lambda v: tuple(r @ (Vector(v) - at))
     a.piece(typ, (0, 0, 0), [(nom, g.mapped(lambda v: r @ (v - at)), ici(o), parent) for nom, g, o, parent in noeuds], [(nom, ici(v), parent) for nom, v, parent in vides])

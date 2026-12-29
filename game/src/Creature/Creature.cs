@@ -93,10 +93,12 @@ public class Volet
     public Node3D Node; public Basis Repos; public Vector3 Axe; public float Angle;
     /// <summary>Porte de la gueule : elle s'écarte aussi dès que la mâchoire s'ouvre.</summary>
     public bool Porte;
-    /// <summary>Lame de nageoire (vide « Couche ») : elle bat lentement au repos et se plaque quand la bête file.</summary>
-    public bool Couche;
+    /// <summary>Lame de nageoire ou de queue (vide « Couche ») : elle bat lentement au repos et se plaque quand la bête file. Part de l'angle, en arrière du repos.</summary>
+    public float Couche;
     /// <summary>Pétale d'une gueule en fleur (ProceduralWalker.Petales.cs).</summary>
     public bool Petale;
+    /// <summary>Lame de queue : elle s'ouvre à la menace sans faire de la bête une bête à collerette.</summary>
+    public bool Queue;
 }
 
 /// <summary>Un emplacement d'ancre de la créature assemblée (pour le builder).</summary>
