@@ -240,7 +240,7 @@ public class EssaisPlanete
         Controle("eau libre", p.Altitude(large) < -7f, $"{-p.Altitude(large):0.0} m de fond, à {large.DistanceTo(p.Depart) * p.Rayon:0} m du départ");
         g.Rejoint(large); j.Place(Vector3.Zero, 0); j.ToucheSaut = marcheur; await Images(90); j.ToucheSaut = false;   // une bête de fond coule dès qu'on cesse de la retenir
         Controle("flotte", j.Nage && !j.Plonge && Mathf.Abs(j.GlobalPosition.Y + j.Flottaison) < 0.25f, $"{j.GlobalPosition.Y:0.00} m, corps à {j.HauteurCorps:0.00} m, posée {j.IsOnFloor()} {(j.GetSlideCollisionCount() > 0 ? j.GetSlideCollision(0).GetCollider() : null)}");
-        if (j.Bete?.Stats.Diet.Contains("vase") == true)
+        if (j.Bete?.Stats.Diet.Contains("vase") == true && !eau)   // il faut des pattes pour filtrer debout
         {
             g.Rejoint(p.HautFond(p.Depart)); j.Place(Vector3.Zero, 0); s.Insensible = true; await Images(60); float fond = j.ProfondeurEau; bool debout = !j.Nage; s.Insensible = false; s.Faim = 40; s.Soif = s.SoifMax; float f0 = s.Bouchees;
             s.Agit = true; await Images(360); s.Agit = false; Controle("filtre la vase", debout && s.Faim > 46f && s.Bouchees - f0 > 2.5f, $"debout dans {fond:0.00} m d'eau, faim 40 → {s.Faim:0}, « {s.Invite} »"); s.Insensible = true;

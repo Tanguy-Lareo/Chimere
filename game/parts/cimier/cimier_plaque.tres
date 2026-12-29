@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/cimier/cimier_plaque.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "cimier_plaque"
+DisplayName = "Lame de front du cimier"
+Animal = "cimier"
+Type = 5
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("oreilles")
+MinScale = 0.3
+MaxScale = 3.0
+Weight = 0.8
+Stats = {"resistance": 1.0}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray()
+Posture = 0
+Category = "corne"
+Siege = Vector3(0.0, 0.1014, 0.2557)

@@ -19,4 +19,4 @@ Capabilities = PackedStringArray("alerte")
 Diet = PackedStringArray()
 Posture = 0
 Category = "corne"
-Siege = Vector3(0.0386, 0.0669, 0.0357)
+Siege = Vector3(0.0463, 0.0803, 0.0428)
