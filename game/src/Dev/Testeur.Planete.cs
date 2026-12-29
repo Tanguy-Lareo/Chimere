@@ -56,7 +56,9 @@ public partial class Testeur
             if (respire && M.Survie.Souffle < M.Survie.SouffleMax * 0.4f && !j.Bete.Branchies && j.Plonge) { await Respire(); continue; }
             if (d < arret && (sousEau ? Mathf.Abs(dh) < Mathf.Max(1.5f, arret) : !_vol || !j.EnVol || Mathf.Abs(dh) < Mathf.Max(2.5f, arret))) { ok = true; break; }
             float ecart = Oriente(p, 0.22f, sousEau ? Mathf.Atan2(-dh, Mathf.Max(d, 1f)) + 0.14f : 0.18f); Place(Key.W, ecart < 1.2f || k > 20 && d > 6);
-            Place(Key.Shift, vite && M.Survie.Endurance > 25);
+            Place(Key.Shift, vite && M.Survie.Endurance > (_vol && j.EnVol ? 60 : 25));
+            // Une volante ne part pas fatiguée : elle souffle au sol avant de s'envoler, sauf si on l'attaque.
+            if (_vol && respire && !j.EnVol && !j.Nage && d > 25 && M.Survie.Endurance < M.Survie.EnduranceMax * 0.6f && !M.Sauvages.Betes.Any(s => s.Joueur && s.Etat is Etat.Attaque)) { Place(Key.W, false); await Attend(() => Mort || M.Survie.Endurance > M.Survie.EnduranceMax * 0.95f, 12); if (Mort) break; }
             if (doux && !sousEau && !_vol) Place(Key.Ctrl, d < 26);
             if (sousEau) { Place(Key.Ctrl, dh < -1.2f); Place(Key.Space, dh > 1.2f); }
             else if (_vol && (d > 25 || dh > j.Portee && !j.EnVol)) { Place(Key.Ctrl, false); if (!j.EnVol) { if (_i % 12 == 0) Place(Key.Space, true); if (_i % 12 == 4) Place(Key.Space, false); } else Place(Key.Space, j.Altitude < 14 && M.Survie.Endurance > 15); }
@@ -146,6 +148,12 @@ public partial class Testeur
 
     async Task<bool> Boit()
     {
+        // Raté une première fois (la rive est raide, l'élan emporte) : on se replace, comme tout le monde.
+        for (int n = 0; n < 3 && !Mort; n++) if (await Gorgee()) return true; return false;
+    }
+
+    async Task<bool> Gorgee()
+    {
         if (M.Joueur.Aquatique) return true; if (Eau() is not { } p0) { Dit("pas d'eau douce à 260 m"); return false; }
         var dir = M.Globe.VersPlanete(p0); await Va(() => M.Globe.VersScene(dir), 0.5f, 90, true, () => !M.Joueur.EnVol && M.Survie.Invite.Contains("boire")); await Temps(0.6f);
         float s0 = M.Survie.Soif; Lettre(Key.E, true); await Attend(() => M.Survie.Soif > Mathf.Min(s0 + 15, M.Survie.SoifMax * 0.98f) || Mort, 8); Lettre(Key.E, false); return M.Survie.Soif > s0;
@@ -169,7 +177,7 @@ public partial class Testeur
     /// <summary>Le chemin à vol d'oiseau reste-t-il dans l'élément de la bête ?</summary>
     bool Atteignable(Vector3 dir)
     {
-        if (_vol) return true; var de = M.Globe.Ici(Moi); bool eau = M.Joueur.Aquatique; for (int i = 1; i <= 24; i++) { var d = de.Slerp(dir, i / 24f).Normalized(); float h = M.Globe.P.Altitude(d); if (eau ? h > -1.5f : h < -1.2f || M.Globe.P.Danger(d) < 1f) return false; } return true;
+        int mouille = 0; var de = M.Globe.Ici(Moi); bool eau = M.Joueur.Aquatique; for (int i = 1; i <= 24; i++) { var d = de.Slerp(dir, i / 24f).Normalized(); float h = M.Globe.P.Altitude(d); if (_vol) { if (h < -1.2f && ++mouille > 6) return false; } else if (eau ? h > -1.5f : h < -1.2f || M.Globe.P.Danger(d) < 1f) return false; } return true;
     }
 
     async Task Combat()
@@ -179,7 +187,8 @@ public partial class Testeur
         for (int n = 0; n < 4 && !gagne && !Mort; n++)
         {
             var m = M; bool Prenable(Sauvage x) => !ecartes.Contains(x.E) && m.Sauvages.Lien(x.E) < 0.9f && x.E.Vie < m.Survie.VieMax * 1.4f && x.E.Degats < m.Survie.Degats * 1.8f;
-            var s = await Cherche(x => x.E.Stats.Aisance < 1f && Prenable(x), 90); if (s == null && !Mort) s = await Cherche(Prenable, 120); if (Mort) return; if (s == null) { if (n == 0) Controle("trouver une bête à combattre", false); break; }
+            // À forces égales, on s'abstient : la bête doit tomber en moins de coups qu'il ne lui en faut pour nous abattre.
+            var s = await Cherche(x => x.E.Stats.Aisance < 1f && Prenable(x) && x.E.Vie * x.E.Degats < m.Survie.Vie * m.Survie.Degats * 0.8f, 90); if (Mort) return; s ??= await Cherche(x => x.E.Stats.Aisance < 1f && Prenable(x), 90); if (s == null && !Mort) s = await Cherche(Prenable, 120); if (Mort) return; if (s == null) { if (n == 0) Controle("trouver une bête à combattre", false); break; }
             float vie = s.Vie, t1 = Seconde; Dit($"combat contre un {s.E.Nom} ({s.E.Humeur}, vie {s.E.Vie:0}, dégâts {s.E.Degats:0}) avec {M.Survie.Vie:0} de vie et {M.Survie.Degats:0} de dégâts");
             while (s.Vivante && !Mort && Seconde - t1 < 90)
             {
