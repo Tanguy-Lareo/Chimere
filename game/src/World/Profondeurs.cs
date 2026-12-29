@@ -64,7 +64,8 @@ public partial class Profondeurs : Node3D
             p.T -= dt; if (!dessous) { p.N.Visible = false; p.T = Mathf.Max(p.T, 2f); continue; }
             if (!p.N.Visible)
             {
-                if (p.T > 0) continue; p.T = R(1.5f, 4f); if (_g.CoinDeGalerie(_j.GlobalPosition, 17f, 46f, _r, true) is not { } q || _g.LueurPres(q, 7.5f)) continue;
+                if (p.T > 0) continue; p.T = R(1.5f, 4f); Vector3? noir = null; for (int i = 0; i < 6 && noir == null; i++) if (_g.CoinDeGalerie(_j.GlobalPosition, 17f, 46f, _r, true) is { } c && !_g.LueurPres(c, i < 3 ? 7.5f : 5f)) noir = c;
+                if (noir is not { } q) continue;
                 p.P = _g.VersPlanete(q + Vector3.Up * R(0.35f, 1.7f)); p.N.Visible = true; p.Vu = 0; p.T = R(7f, 20f); p.TCil = R(1f, 4f); continue;
             }
             // Elles se ferment quand on approche, quand on court, ou d'elles-mêmes.

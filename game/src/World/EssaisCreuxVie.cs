@@ -54,10 +54,17 @@ public static class EssaisCreuxVie
         mo.Survie.Insensible = true; controle("elle vient au bruit", entend >= 0 && arrive >= 0 && roche < 20, $"entend après {entend / 60f:0.0} s, arrive en {arrive / 60f:0.0} s par {dep0:0} m de galerie (au plus près {mieux:0.0} m), {roche} image(s) dans la roche, état {h.Etat}");
         // Puis on se tait, un peu plus loin.
         await Pres(coin); mo.Survie.Insensible = false; bool traquait = false; float avant = 99; for (int i = 0; i < 1500; i++) { h.Faim = 1; h.Souffle = 1; j.Vacarme = 0.9f; mo.Survie.Vie = mo.Survie.VieMax; await images(1); traquait = h.Joueur && h.Etat is Etat.Traque or Etat.Attaque; avant = Reste(); if (traquait && i > 60 && avant < 14f) break; }
-        // Au milieu de la chasse, le silence.
-        j.Vacarme = 0; int perd = -1;
-        for (int i = 0; i < 1200 && perd < 0; i++) { h.Souffle = 1; mo.Survie.Vie = mo.Survie.VieMax; await images(1); if (!(h.Joueur && h.Etat is Etat.Traque or Etat.Attaque)) perd = i; } mo.Survie.Insensible = true;
-        controle("se taire la perd", traquait && perd >= 0 && !mo.Survie.Mort, $"traquait {traquait} à {avant:0} m (état {h.Etat}, crainte {h.Craint:0.0}, vie {h.Vie:0}, petite proie {h.Proie != null}), perdue après {perd / 60f:0.0} s de silence");
+        // Au milieu de la chasse, le silence, et l'on s'écarte à pas de loup : elle fouille là où elle a entendu, puis renonce.
+        j.Vacarme = 0; int perd = -1; var bruit = Q(j.GlobalPosition); var bh = Q(h.Pos); mo.Survie.Vie = mo.Survie.VieMax; float vieS = mo.Survie.Vie, fort = 0; h.Souffle = 1;
+        var abri = e.Reperes.Where(q => m.Lit(q, out var c) && c.S > 10f && c.F > 0.5f).Select(q => { e.Etape(bruit, q, out float l); e.Etape(bh, q, out float lh); return (q, l, lh); }).Where(x => x.l is > 7f and < 18f && x.lh > x.l + 3f).OrderBy(x => x.l).Select(x => (Vector2?)x.q).FirstOrDefault();
+        for (int i = 0; i < 1200 && perd < 0; i++)
+        {
+            h.Souffle = 1; j.Pique = true;
+            if (abri is { } ab && Q(j.GlobalPosition).DistanceTo(ab) > 1f) { var v3 = Sc(e.Etape(Q(j.GlobalPosition), ab, out _)) - j.GlobalPosition; v3.Y = 0; j.Voulu = v3.Normalized(); } else j.Voulu = Vector3.Zero;
+            await images(1); fort = Mathf.Max(fort, j.Tapage); if (!(h.Joueur && h.Etat is Etat.Traque or Etat.Attaque)) perd = i;
+        }
+        j.Pique = false; j.Voulu = Vector3.Zero; mo.Survie.Insensible = true; float recul = Q(j.GlobalPosition).DistanceTo(bruit);
+        controle("se taire et s'écarter la perd", abri != null && traquait && perd >= 0 && !mo.Survie.Mort, $"traquait {traquait} à {avant:0} m ; à pas de loup, bruit {fort:0.00} au plus, écartée de {recul:0.0} m ; perdue après {perd / 60f:0.0} s, {vieS - mo.Survie.Vie:0} de vie perdue (état {h.Etat})");
 
         float Reste() { e.Etape(Q(h.Pos), Q(j.GlobalPosition), out float l); return l; }
         // Le joueur change de place, la bête non : elle est du même massif et doit survivre au voyage.

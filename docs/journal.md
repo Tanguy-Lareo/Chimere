@@ -626,4 +626,4 @@ Mesuré sans affichage, sur une machine très chargée ; rien n'est encore mesur
 - Corrigé au passage : le terrain restait parfois fermé en travers d'une bouche quand deux massifs se touchaient (`Globe.cs`).
 - Essai : `--essai --volet=galeries`. Captures : `creux-atelier`, `-table`, `-lac`, `-taniere`, `-chasse`, `-chose`, `-oeil`, `-nuit`.
 
-![](captures/87-galeries-vivantes.jpg)
+![](captures/89-galeries-vivantes.jpg)
