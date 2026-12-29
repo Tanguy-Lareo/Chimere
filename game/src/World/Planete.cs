@@ -128,8 +128,8 @@ public partial class Planete
         _teinteFlore = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.5f; _teinteCiel = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.28f;
         for (int i = 0; i < Biomes.Nb; i++) Climats[i] = TeinteClimat(Biomes.Tous[i].Climat);
         Continents(); PlaceRegions(r); Relie(); ChoisitDepart(); Chrono.Marque("planète : régions"); PlaceSpeciaux(); Chrono.Marque("planète : contrées"); PlaceMontagnes(); Chrono.Marque("planète : montagnes"); if (complet) { Merveilles = new Merveilles(this); Chrono.Marque("planète : merveilles"); PlaceLieux(); Merveilles.Inscrit(); Chrono.Marque("planète : lieux"); }
-        PlaceFonds(); if (complet) { PlaceLieuxMarins(); PlaceAteliers(); } Chrono.Marque("planète : fonds, ateliers");
-        _lieuxPres = new Voisinages((c, r) => { var l = new List<int>(); for (int i = 0; i < Lieux.Count; i++) if (Lieux[i].Merveille == null && Lieux[i].Fond == null && Lieux[i].Dir.DistanceTo(c) <= r + (Lieux[i].Emprise * 1.9f + 1f) / Rayon) l.Add(i); return l; });
+        PlaceFonds(); if (complet) { PlaceLieuxMarins(); PlaceAteliers(); PlaceEtapes(); PlaceSuintements(); } Chrono.Marque("planète : fonds, ateliers");
+        _lieuxPres = new Voisinages((c, r) => { var l = new List<int>(); for (int i = 0; i < Lieux.Count; i++) if (Lieux[i].Merveille == null && Lieux[i].Fond == null && Lieux[i].Dir.DistanceTo(c) <= r + (Lieux[i].Emprise * 1.9f + 1f) / Rayon) l.Add(i); for (int i = 0; i < Suintements.Count; i++) if (Suintements[i].Dir.DistanceTo(c) <= r + (Suintements[i].Bord + 1f) / Rayon) l.Add(Lieux.Count + i); return l; });
         if (complet && pas == Pas) _terrain = new Terrain[_parc.Length];
     }
 
@@ -332,7 +332,7 @@ public partial class Planete
     {
         float h = Brute(d); if (Merveilles != null) h = Merveilles.Relief(d, h);
         // Le terrain s'aplanit autour des lieux : ils s'y posent sans flotter ni s'enfouir.
-        if (_lieuxPres is { } pres) foreach (int i in pres.En(d)) h = Aplanit(Lieux[i], d, h); else foreach (var l in Lieux) h = Aplanit(l, d, h);
+        if (_lieuxPres is { } pres) foreach (int i in pres.En(d)) h = i < Lieux.Count ? Aplanit(Lieux[i], d, h) : Suinte(Suintements[i - Lieux.Count], d, h); else foreach (var l in Lieux) h = Aplanit(l, d, h);
         return h;
     }
 

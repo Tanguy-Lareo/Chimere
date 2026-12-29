@@ -135,7 +135,7 @@ public partial class Globe : Terrain
     }
 
     /// <summary>Une bête marine naît au large du rivage le plus proche du départ.</summary>
-    public void PartDeLEau() { _arrivee = P.EauLibre(Arrivee); Rejoint(_arrivee.Value); }
+    public void PartDeLEau() { _arrivee = new Acces.Eaux(P).Ouverte(Arrivee, 5f); Rejoint(_arrivee.Value); }
 
     /// <summary>Point d'arrivée : celui choisi sur le globe, sinon le départ conseillé.</summary>
     public Vector3 Arrivee => _arrivee ??= P.Param.Arrivee is { } a ? P.Sauf(a) : P.Depart;

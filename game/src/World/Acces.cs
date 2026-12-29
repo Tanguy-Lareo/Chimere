@@ -47,6 +47,18 @@ public static class Acces
             while (q.TryDequeue(out int i, out float e)) { if (e > _long[i]) continue; foreach (int j in Autour(_pts[i])) { float x = e + _pts[i].DistanceTo(_pts[j]) * _p.Rayon; if (x < _long[j]) { _long[j] = x; _vient[j] = i; q.Enqueue(j, x); } } }
             return this;
         }
+        /// <summary>Le plus près possible de ce point, une eau libre qui communique avec le large : dans un étang, une bête de mer passerait sa vie en prison. Sans mer digne de ce nom, la plus vaste des eaux.</summary>
+        public Vector3 Ouverte(Vector3 pres, float fond)
+        {
+            var bassin = new int[_pts.Count]; var tailles = new List<int> { 0 }; var pile = new Stack<int>();
+            for (int i = 0; i < _pts.Count; i++) { if (bassin[i] > 0) continue; int b = tailles.Count, n = 0; bassin[i] = b; pile.Push(i); while (pile.TryPop(out int k)) { n++; foreach (int j in Autour(_pts[k])) if (bassin[j] == 0) { bassin[j] = b; pile.Push(j); } } tailles.Add(n); }
+            int grand = tailles.Max(); foreach (int i in Enumerable.Range(0, _pts.Count).Where(i => tailles[bassin[i]] > grand / 3).OrderBy(i => _pts[i].DistanceTo(pres)))
+            {
+                var d = _pts[i]; if (_p.Altitude(d) > -fond || _p.Merveilles?.Pres(d, 10f) == true) continue; var b = Planete.Base(d); bool libre = true;
+                for (int k = 0; k < 6 && libre; k++) { float t = k * Mathf.Tau / 6; libre = _p.Altitude((d * _p.Rayon + (b.X * Mathf.Cos(t) + b.Z * Mathf.Sin(t)) * 14f).Normalized()) < -fond * 0.6f; } if (libre) return d;
+            }
+            return _p.EauLibre(pres, fond);
+        }
         /// <summary>Mètres à la nage jusqu'à ce point ; un milliard s'il est dans une autre eau.</summary>
         public float Jusqu(Vector3 a) => Pres(a) is var k && k < 0 ? 1e9f : _long[k];
         public List<Vector3> Chemin(Vector3 a) { int k = Pres(a); if (k < 0 || _long[k] > 1e8f) return null; var l = new List<Vector3> { a }; for (; k >= 0; k = _vient[k]) l.Add(_pts[k]); l.Reverse(); return l; }

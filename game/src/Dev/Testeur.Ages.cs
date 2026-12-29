@@ -63,7 +63,7 @@ public partial class Testeur
     {
         var l = M.Aventure.L; var f = l.F; var g = M.Globe; int n = Mathf.Clamp(age, 2, Lignee.Seuils.Length) - 1; bool mer = M.Joueur.Aquatique, vol = M.Joueur.Aisance >= 1f; string animal = f.Origine; int avant = f.Adn;
         f.Adn = Lignee.Seuils[n]; f.Generation = n + 1; f.Bu = true; f.Repas = 12 * n; f.Victoires = n;
-        foreach (var x in g.P.Lieux.Where(x => x.Marin == mer && x.Fond == null).OrderBy(x => x.Dir.DistanceTo(g.Arrivee)).Take(4 * n)) { M.Aventure.Lieux.Add(x.Id); f.Lieux.Add(x.Id); M.Exploration.Carnet.Lieux.Add(x.Id); l.Revele(x.Graine); }
+        foreach (var x in g.P.Lieux.Where(x => x.Marin == mer && x.Fond == null).OrderBy(x => mer ? Nage().Jusqu(x.Dir) : x.Dir.DistanceTo(g.Arrivee) * g.P.Rayon).Take(4 * n)) { M.Aventure.Lieux.Add(x.Id); f.Lieux.Add(x.Id); M.Exploration.Carnet.Lieux.Add(x.Id); l.Revele(x.Graine); }
         var voisins = M.Sauvages.Nids.Where(x => x != M.Aventure.Foyer && (x.E.Stats.Aisance >= 1f || g.P.Altitude(x.Dir) < 0 == mer)).OrderBy(x => x.Dir.DistanceTo(g.Arrivee)).Select(x => x.E).DistinctBy(e => e.Id).ToList();
         foreach (var e in voisins.Where(e => e.Humeur != Humeur.Predatrice).Take(n)) { f.Alliees.Add(e.Id); M.Sauvages.Liens[e.Id] = 1f; l.Apprend(e.Plan, 1); } foreach (var e in voisins.Take(2 * n)) { f.Especes.Add(e.Id); l.Apprend(e.Plan, 1); }
         // Le corps : l'animal d'origine complet, puis les meilleures pièces connues tant qu'il reste de l'ADN.

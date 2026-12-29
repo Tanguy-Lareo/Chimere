@@ -40,6 +40,13 @@ public static class Rythme
     public const float LoinDe = 250f; public static readonly float[] LoinPas = { 18f, 18f, 45f }; public const int LoinMax = 30;
     public static int Loin(float metres, Vie vie) => Mathf.Clamp(Mathf.FloorToInt((metres - LoinDe) / LoinPas[(int)vie]), 0, LoinMax);
 
+    // ---------- Le monde autour du nid (World/Etapes.cs) : ces nombres changent les planètes ----------
+
+    /// <summary>Lieux ajoutés à terre autour du premier nid : combien, de quelle distance à quelle distance (m), et l'écart qu'ils gardent entre eux et avec les autres.</summary>
+    public const int LieuxProches = 9; public const float ProcheDe = 170f, ProcheA = 620f, ProcheEcart = 115f;
+    /// <summary>Dans un pays qui assoiffe (feu, soufre, désert, savane), jamais plus de cette distance entre deux eaux douces (m), si le terrain s'y prête.</summary>
+    public const float EcartEau = 230f;
+
     // ---------- Mort ----------
 
     /// <summary>Part de l'ADN non dépensé que la mort emporte, et ce qu'elle ne dépasse jamais : un lieu à retrouver, pas une demi-heure à refaire.</summary>
