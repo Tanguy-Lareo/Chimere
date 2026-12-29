@@ -4,7 +4,7 @@ using Godot;
 
 namespace Chimere.World;
 
-public enum GenreMystere { CercleDePierres, OssuaireGeant, ArbreMonde, Monolithe, Nid, Meteore, Arche, Statue, Epave, Puits, JardinDeCristal, Orgues, CouveeNoyee, OeilDeLAbime }
+public enum GenreMystere { CercleDePierres, OssuaireGeant, ArbreMonde, Monolithe, Nid, Meteore, Arche, Statue, Epave, Puits, JardinDeCristal, Orgues, CouveeNoyee, OeilDeLAbime, Atelier }
 
 /// <summary>Un lieu à découvrir : trois maillages (un par shader) et ses repères au sol.</summary>
 public class ModeleMystere
@@ -1754,6 +1754,7 @@ public static partial class Mysteres
     public static string Nom(GenreMystere g, Random rng) => g switch
     {
         GenreMystere.CouveeNoyee or GenreMystere.OeilDeLAbime => NomMarin(g, rng),
+        GenreMystere.Atelier => Tire(rng, "L’Atelier", "Le Métier", "La Table des coutures", "L’Inachevée", "Là où l’on vous a faits"),
         GenreMystere.CercleDePierres => Tire(rng, "Les Dormeurs", "Le Conseil muet", "La Ronde", "Les Neuf Absents", "Le Cercle des Témoins", "L’Assemblée", "Ceux qui attendent"),
         GenreMystere.OssuaireGeant => Tire(rng, "La Côte du Titan", "La Nef d’os", "Le Grand Gisant", "La Bête recousue", "Le Dernier Pas", "L’Échine", "Celui qui est tombé"),
         GenreMystere.ArbreMonde => Tire(rng, "Le Pilier vert", "La Mère des racines", "L’Arbre-Veilleur", "La Voûte vivante", "Le Très-Vieux", "Celui qui tient le ciel"),
@@ -1771,6 +1772,11 @@ public static partial class Mysteres
     public static string Recit(GenreMystere g, Random rng) => g switch
     {
         GenreMystere.CouveeNoyee or GenreMystere.OeilDeLAbime => RecitMarin(g, rng),
+        GenreMystere.Atelier => Tire(rng,
+            "Elle pend là, à moitié vêtue. Les fils sont encore tendus : quelqu’un tire dessus.",
+            "Un harnais vide, au bout de la table. Il est à votre taille.",
+            "Six crânes rangés par ordre de grandeur. La septième place est propre.",
+            "Le fil est du même turquoise que sous votre peau. La dernière couture n’est pas sèche."),
         GenreMystere.CercleDePierres => Tire(rng,
             "Chaque pierre porte un signe : une griffe, une aile, un œil. La place du dernier est vide.",
             "Elles sont tournées vers le centre, comme penchées sur une table. Ce qu’on y posait respirait encore.",
@@ -1836,7 +1842,7 @@ public static partial class Mysteres
     /// <summary>Biomes où le lieu peut apparaître.</summary>
     public static Zone[] Biomes(GenreMystere g) => g switch
     {
-        GenreMystere.CouveeNoyee or GenreMystere.OeilDeLAbime => Array.Empty<Zone>(),   // sous la mer, placés par PlaceLieuxMarins
+        GenreMystere.CouveeNoyee or GenreMystere.OeilDeLAbime or GenreMystere.Atelier => Array.Empty<Zone>(),   // sous la mer, placés par PlaceLieuxMarins
         GenreMystere.CercleDePierres => new[] { Zone.Prairie, Zone.Bosquet, Zone.Neige, Zone.Marais },
         GenreMystere.OssuaireGeant => new[] { Zone.Desert, Zone.Savane, Zone.Neige, Zone.Marais },
         GenreMystere.ArbreMonde => new[] { Zone.Bosquet, Zone.Jungle, Zone.Prairie, Zone.Champignons },

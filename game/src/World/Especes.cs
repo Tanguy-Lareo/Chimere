@@ -15,6 +15,8 @@ public enum Humeur { Craintive, Fiere, Territoriale, Predatrice }
 public class Espece
 {
     public int Id;
+    /// <summary>Vit au fond des montagnes creuses ; et n'a pas d'yeux, mais entend.</summary>
+    public bool Grotte, Aveugle;
     public string Nom;
     public CreatureBlueprint Plan;
     public CreatureStats Stats;
@@ -96,7 +98,23 @@ public static class Especes
         foreach (var voulu in mer.Select(De).Where(x => x != null).Select(x => x.Value).Distinct().OrderBy(x => x)) res.Add(Invente(r, p, Zone.Mer, voulu, mer, res.Count));
         // Les montagnes viennent en dernier : les autres espèces gardent leur numéro.
         foreach (var voulu in new[] { Regime.Herbivore, Regime.Omnivore, Regime.Carnivore }) res.Add(Invente(r, p, Zone.Montagne, voulu, terre, res.Count));
+        // Celles d'en dessous ont leur propre hasard : rien ne change pour les autres.
+        var rg = new Random(p.Graine * 41 + 7); foreach (bool ch in new[] { true, false }) if (Blafarde(rg, p, ch, animaux, res.Count) is { } b) res.Add(b);
         return res;
+    }
+
+    /// <summary>Bêtes blêmes des galeries, faites de bêtes connues : un chasseur sans yeux, et ce qu'il mange.</summary>
+    static Espece Blafarde(Random r, ParamPlanete p, bool chasse, List<string> animaux, int id)
+    {
+        // (corps, tête) : des silhouettes basses, qui vont à tâtons ; puis de petites proies.
+        var choix = (chasse ? new[] { ("gorille", "crocodile"), ("varan", "crocodile"), ("ours", "roussette"), ("chimpanze", "varan"), ("loup", "crocodile") } : new[] { ("sanglier", "sanglier"), ("bouquetin", "sanglier"), ("poney", "bouquetin"), ("chimpanze", "gorille") }).Where(c => animaux.Contains(c.Item1) && animaux.Contains(c.Item2)).ToList();
+        if (choix.Count == 0) return null; var (corps, tete) = choix[r.Next(choix.Count)]; var b = CreatureBlueprint.Pure(corps); var q = CreatureBlueprint.Pure(tete);
+        foreach (var k in b.Parts.Keys.Where(k => Slots.Base(k) == Slots.Oreilles).ToList()) b.Parts.Remove(k); foreach (var s in new[] { Slots.Tete, Slots.Bouche, Slots.Oreilles }) if (q.Parts.TryGetValue(s, out var e)) b.Parts[s] = e;
+        if (chasse) b.Parts.Remove(Slots.Yeux); else if (q.Parts.TryGetValue(Slots.Yeux, out var y)) b.Parts[Slots.Yeux] = y;
+        foreach (var s in new[] { Slots.Avant, Slots.Arriere }) if (b.Parts.TryGetValue(s, out var e)) e.Grounded = true;
+        float t = chasse ? 1.28f + 0.2f * (float)r.NextDouble() : 0.62f + 0.12f * (float)r.NextDouble(); foreach (var e in b.Parts.Values) { var d = PartRegistry.Get(e.Id); e.Scale = Mathf.Clamp(e.Scale * t, d.MinScale, d.MaxScale); }
+        b.Hue = 0.05f; b.Saturation = 0.10f; b.Value = chasse ? 0.60f : 0.52f; b.Peinture.Couches.AddRange(RobesSauvages.Bleme(r, chasse)); var st = CreatureStats.Compute(b); var reg = Combat.Regime(st);
+        var esp = new Espece { Id = id, Plan = b, Stats = st, Regime = reg, Pays = Zone.Montagne, Grotte = true, Aveugle = chasse, Nom = $"{Noms.Mot(r)} {(chasse ? "sans yeux" : "blême")}", Vie = Combat.Vie(st), Degats = Combat.Degats(b, st) * 0.62f, Humeur = chasse ? Humeur.Predatrice : Humeur.Craintive, Min = 1, Max = 3 }; b.Name = esp.Nom; return esp;
     }
 
     static Regime? De(string animal) => PartRegistry.All.FirstOrDefault(d => d.Animal == animal && d.Type == PartType.Bouche) is { } b
