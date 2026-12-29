@@ -14,15 +14,15 @@ namespace Chimere.Dev;
 /// contrôle aussi que les textes tiennent dans la fenêtre et ne se recouvrent pas.
 ///
 ///   godot --headless --path game --fixed-fps 30 res://scenes/Partie.tscn -- [--milieu=terre|eau|air] [--bouche=algues|chair|deux]
-///         [--clavier=azerty|qwerty] [--out=dossier] [--vues=nom,nom] [--reprise] [--sans-cellule] [--graine=7]
+///         [--clavier=azerty|qwerty] [--out=dossier] [--vues=nom,nom] [--reprise] [--sans-cellule] [--quitte-cellule] [--graine=7]
 ///
-/// « --out » demande un affichage (xvfb) et garde une image par étape, ou seulement celles que « --vues » nomme. « --reprise » relance le jeu et reprend la partie quittée.
+/// « --out » demande un affichage (xvfb) et garde une image par étape, ou seulement celles que « --vues » nomme. « --reprise » relance le jeu et reprend la partie quittée ; « --quitte-cellule » s'arrête en pleine cellule, et avec « --reprise » la retrouve.
 /// Code de sortie 0 si tout a marché. Les parties vont dans user://partie-essai, jamais dans celles du joueur.
 /// </summary>
 public partial class Testeur : Node
 {
     const float Ips = 30f;
-    bool _trace; HashSet<string> _vues; string _out, _milieu = "terre", _regime = "chair"; bool _reprise, _sansCellule; int _i, _echecs, _image; int _graine = 7;
+    bool _trace; HashSet<string> _vues; string _out, _milieu = "terre", _regime = "chair"; bool _reprise, _sansCellule, _quitteCellule; int _i, _echecs, _image; int _graine = 7;
     Vector2 _souris = new(800, 450); readonly HashSet<Key> _tenues = new(); string _etape = "";
     readonly List<string> _temps = new(); readonly HashSet<string> _vus = new();
 
@@ -32,7 +32,7 @@ public partial class Testeur : Node
         foreach (var a in OS.GetCmdlineUserArgs())
         {
             if (a == "--trace") _trace = true; if (a.StartsWith("--out=")) _out = a[6..]; if (a.StartsWith("--milieu=")) _milieu = a[9..]; if (a.StartsWith("--bouche=")) _regime = a[9..]; if (a.StartsWith("--graine=")) _graine = int.Parse(a[9..]);
-            if (a.StartsWith("--vues=")) _vues = a[7..].Split(',').ToHashSet(); if (a == "--clavier=qwerty") azerty = false; if (a == "--reprise") _reprise = true; if (a == "--sans-cellule") _sansCellule = true;
+            if (a.StartsWith("--vues=")) _vues = a[7..].Split(',').ToHashSet(); if (a == "--clavier=qwerty") azerty = false; if (a == "--reprise") _reprise = true; if (a == "--sans-cellule") _sansCellule = true; if (a == "--quitte-cellule") _quitteCellule = true;
         }
         Clavier.Impose(azerty); var dossier = ProjectSettings.GlobalizePath($"user://partie-essai/{_milieu}");
         if (!_reprise && Directory.Exists(dossier)) Directory.Delete(dossier, true); Directory.CreateDirectory(dossier);
@@ -55,7 +55,7 @@ public partial class Testeur : Node
     async Task JoueTout()
     {
         await ÉcranTitre();
-        if (!_sansCellule) await PhaseCellule();
+        if (!_sansCellule) await PhaseCellule(); if (_quitteCellule) { await Temps(1); _fin = () => Clique("Quitter"); return; }   // le jeu se ferme ; « --reprise --quitte-cellule » le relance
         await ChoisitMonde(); await PremièreCréature(); await VitSurPlanète(); await MeurtEtRenaît(); await QuitteEtReprend();
     }
 

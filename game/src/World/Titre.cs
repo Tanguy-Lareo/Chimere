@@ -130,6 +130,11 @@ void fragment(){
             Choix($"Reprendre {nom}", $"{l.Planete.Nom}, {l.NomAge}, génération {l.F.Generation}, {l.Adn} ADN", () => { Session.Lignee = l; Session.Planete = l.Planete.Copie(); Session.Current = c0; Va("World"); });
             var d = Hud.Texte(15, 1, Pale); d.Text = $"{l.Planete.Nom}   ·   {l.NomAge}   ·   génération {l.F.Generation}"; v.AddChild(d); v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
         }
+        if (Cellule.Gardee.Lit() is { } g)
+        {
+            Choix("Reprendre la cellule", "Retrouver la goutte d’eau où tu l’as laissée", () => { Cellule.Gardee.AReprendre = g; Va("Cellule"); });
+            var dg = Hud.Texte(15, 1, Pale); dg.Text = g.Dit; v.AddChild(dg); v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
+        }
         Choix("Nouvelle lignée", "Commencer au début : une cellule, dans une goutte d’eau", () => Va("Cellule"));
         Choix("Naître sur la terre ferme", "Passer la cellule et choisir tout de suite un monde", () => Va("Generateur"));
         Choix("Atelier libre", "Assembler ce que tu veux, sans compter l’ADN", () => Va("Builder"));

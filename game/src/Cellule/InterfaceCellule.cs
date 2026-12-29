@@ -144,7 +144,7 @@ public partial class InterfaceCellule : CanvasLayer
 
     public void Pause(Action reprendre, Action recommencer, Action quitter)
     {
-        var v = Voile(out var col, 0.66f, 420); col.AddChild(Ligne("PAUSE", 40, 12, Ivoire)); col.AddChild(Ligne("Dehors, rien ne s’arrête vraiment.", 19, 1, Pale)); col.AddChild(Ligne("Une cellule ne se garde pas : partir, c’est la perdre.", 16, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
+        var v = Voile(out var col, 0.66f, 420); col.AddChild(Ligne("PAUSE", 40, 12, Ivoire)); col.AddChild(Ligne("Dehors, rien ne s’arrête vraiment.", 19, 1, Pale)); col.AddChild(Ligne("Ta cellule est gardée. Tu la retrouveras depuis l’écran titre.", 16, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
         Bouton(col, "Reprendre", reprendre).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Recommencer", recommencer); Bouton(col, "Écran titre", quitter); Ouvre(v);
     }
 

@@ -327,6 +327,11 @@ public partial class Testeur
     /// <summary>Jeu relancé : la partie quittée doit être là.</summary>
     async Task Reprend()
     {
+        if (_quitteCellule)
+        {
+            var g = Cellule.Gardee.Lit(); Exige("la cellule est gardée sur le disque", g != null, g?.Dit ?? ""); Exige("le jeu relancé propose de reprendre la cellule", await Attend(() => Trouve("Reprendre la cellule") != null, 10)); await Temps(2);
+            await RetrouveLaCellule(g.Palier, g.Organites.Count, g.Croissance, g.Adn); return;
+        }
         Exige("le jeu relancé propose de reprendre", await Attend(() => Trouve("Reprendre Morwen") != null, 10)); await Temps(2); await Clique("Reprendre Morwen"); await Arrive();
         Controle("la lignée est intacte", M.Aventure.L.F.Generation >= 2 && M.Joueur.Bete != null && Session.Current.Name == "Morwen" && Session.Current.Peinture.Couches.Count > 0, $"génération {M.Aventure.L.F.Generation}, {M.Aventure.L.Adn} ADN, {M.Aventure.L.F.Morts} mort(s)"); await Regarde("reprise");
         _fin = async () => { await Tape(Key.Escape); await Temps(0.5f); await Clique("Écran titre"); await Attend(() => Trouve("Quitter") != null, 8); await Temps(2); await Clique("Quitter"); };
