@@ -14,15 +14,15 @@ namespace Chimere.Dev;
 /// contrôle aussi que les textes tiennent dans la fenêtre et ne se recouvrent pas.
 ///
 ///   godot --headless --path game --fixed-fps 30 res://scenes/Partie.tscn -- [--milieu=terre|eau|air] [--bouche=algues|chair|deux]
-///         [--clavier=azerty|qwerty] [--out=dossier] [--vues=nom,nom] [--reprise] [--sans-cellule] [--graine=7]
+///         [--clavier=azerty|qwerty] [--out=dossier] [--vues=nom,nom] [--reprise] [--sans-cellule] [--quitte-cellule] [--ages=60] [--graine=7]
 ///
-/// « --out » demande un affichage (xvfb) et garde une image par étape, ou seulement celles que « --vues » nomme. « --reprise » relance le jeu et reprend la partie quittée.
+/// « --out » demande un affichage (xvfb) et garde une image par étape, ou seulement celles que « --vues » nomme. « --reprise » relance le jeu et reprend la partie quittée ; « --ages » : voir Testeur.Ages.cs ; « --quitte-cellule » s'arrête en pleine cellule, et avec « --reprise » la retrouve.
 /// Code de sortie 0 si tout a marché. Les parties vont dans user://partie-essai, jamais dans celles du joueur.
 /// </summary>
 public partial class Testeur : Node
 {
     const float Ips = 30f;
-    bool _trace; HashSet<string> _vues; string _out, _milieu = "terre", _regime = "chair"; bool _reprise, _sansCellule; int _i, _echecs, _image; int _graine = 7;
+    bool _trace; HashSet<string> _vues; string _out, _milieu = "terre", _regime = "chair"; bool _reprise, _sansCellule, _quitteCellule; int _i, _echecs, _image; int _graine = 7;
     Vector2 _souris = new(800, 450); readonly HashSet<Key> _tenues = new(); string _etape = "";
     readonly List<string> _temps = new(); readonly HashSet<string> _vus = new();
 
@@ -32,7 +32,7 @@ public partial class Testeur : Node
         foreach (var a in OS.GetCmdlineUserArgs())
         {
             if (a == "--trace") _trace = true; if (a.StartsWith("--out=")) _out = a[6..]; if (a.StartsWith("--milieu=")) _milieu = a[9..]; if (a.StartsWith("--bouche=")) _regime = a[9..]; if (a.StartsWith("--graine=")) _graine = int.Parse(a[9..]);
-            if (a.StartsWith("--vues=")) _vues = a[7..].Split(',').ToHashSet(); if (a == "--clavier=qwerty") azerty = false; if (a == "--reprise") _reprise = true; if (a == "--sans-cellule") _sansCellule = true;
+            if (a.StartsWith("--vues=")) _vues = a[7..].Split(',').ToHashSet(); if (a == "--clavier=qwerty") azerty = false; if (a == "--reprise") _reprise = true; if (a == "--sans-cellule") _sansCellule = true; if (a.StartsWith("--ages=")) _ages = float.Parse(a[7..], System.Globalization.CultureInfo.InvariantCulture); if (a == "--quitte-cellule") _quitteCellule = true;
         }
         Clavier.Impose(azerty); var dossier = ProjectSettings.GlobalizePath($"user://partie-essai/{_milieu}");
         if (!_reprise && Directory.Exists(dossier)) Directory.Delete(dossier, true); Directory.CreateDirectory(dossier);
@@ -55,20 +55,20 @@ public partial class Testeur : Node
     async Task JoueTout()
     {
         await ÉcranTitre();
-        if (!_sansCellule) await PhaseCellule();
-        await ChoisitMonde(); await PremièreCréature(); await VitSurPlanète(); await MeurtEtRenaît(); await QuitteEtReprend();
+        if (!_sansCellule) await PhaseCellule(); if (_quitteCellule) { await Temps(1); _fin = () => Clique("Quitter"); return; }   // le jeu se ferme ; « --reprise --quitte-cellule » le relance
+        await ChoisitMonde(); await PremièreCréature(); await VitSurPlanète(); if (_ages > 0) { await Prospère(); _fin = async () => { await Tape(Key.Escape); await Temps(0.5f); await Clique("Quitter le jeu"); }; return; } await MeurtEtRenaît(); await QuitteEtReprend();
     }
 
     // ---------------------------------------------------------------- verdict et temps
 
     float Seconde => _i / Ips;
-    void Controle(string nom, bool ok, string detail = "") { if (!ok) _echecs++; GD.Print($"[partie] {(ok ? "OK   " : "ÉCHEC")} {Horloge} {nom}{(detail == "" ? "" : " : " + detail)}"); }
+    void Controle(string nom, bool ok, string detail = "") { if (_souple) { if (_trace || !ok) Dit($"({nom} : {(ok ? "oui" : "non")}{(detail == "" ? "" : ", " + detail)})"); return; } if (!ok) _echecs++; GD.Print($"[partie] {(ok ? "OK   " : "ÉCHEC")} {Horloge} {nom}{(detail == "" ? "" : " : " + detail)}"); }
     void Exige(string nom, bool ok, string detail = "") { if (!ok) throw new Abandon(nom + (detail == "" ? "" : " : " + detail)); Controle(nom, true, detail); }
     void Dit(string t) => GD.Print($"[partie]       {Horloge} {t}");
     void Repere(string quoi) { if (_vus.Add(quoi)) _temps.Add($"{Horloge}  {quoi}"); }
     string Horloge => $"{(int)(Seconde / 60)}:{(int)Seconde % 60:00}";
 
-    async Task Images(int n) { for (int k = 0; k < n; k++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); _i++; } }
+    async Task Images(int n) { for (int k = 0; k < n; k++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); _i++; Releve(); } }
     Task Temps(float s) => Images(Mathf.Max(1, Mathf.RoundToInt(s * Ips)));
     async Task<bool> Attend(Func<bool> f, float s) { for (int k = 0; k < s * Ips; k++) { if (f()) return true; await Images(1); } return f(); }
     /// <summary>Attend un travail de fond, qui prend du temps réel et non du temps de jeu.</summary>

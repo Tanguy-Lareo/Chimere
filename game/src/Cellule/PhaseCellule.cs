@@ -32,6 +32,7 @@ public partial class PhaseCellule : Node3D
         Construit(graine);
         if (shot != null) { _ = new CapturesCellule(this, shot).Lance(); return; }
         var r = regime switch { "chair" => Regime.Chair, "deux" => Regime.Deux, _ => Regime.Algues };
+        if (Gardee.AReprendre is { } g) { Gardee.AReprendre = null; Retrouve(g); return; }
         if (regime != null || pilote || palier > 0) { Lance(r, palier); if (pilote) Pilote = new Pilote(Eco, r); }
         else { Eco.Commence(PlanDe(Regime.Algues)); Ui.Debut(x => Lance(x)); }
     }
@@ -51,9 +52,9 @@ public partial class PhaseCellule : Node3D
         Eau = new Eau { Name = "Eau" }; AddChild(Eau); Eau.Pose(0);
         Eco = new Ecosysteme(graine, this); Ui = new InterfaceCellule { Name = "Interface" }; AddChild(Ui); Ui.Prepare(this); AddChild(new Son.SonsCellule(this));
         Eco.Dit += (t, p, c) => Ui.Mot(t, p, c); Eco.Secoue += f => _secousse = Mathf.Max(_secousse, f);
-        Eco.PalierAtteint += p => { Eau.Passe(p, Eco.Joueur.Pos); Ui.Annonce(Paliers.Tous[p].Nom, Paliers.Tous[p].Sous); };
+        Eco.PalierAtteint += p => { Eau.Passe(p, Eco.Joueur.Pos); Ui.Annonce(Paliers.Tous[p].Nom, Paliers.Tous[p].Sous); Garde(); };
         Eco.JoueurMort += cause => { _gel = 1.1f; _cause = cause; };
-        Eco.Termine += () => { if (Pilote != null && Fige) return; _pause = true; var h = Heritage.De(Eco); Ui.Fin(h, m => Conclut(h, m)); };
+        Eco.Termine += () => { if (Pilote != null && Fige) return; _pause = true; Garde(); var h = Heritage.De(Eco); Ui.Fin(h, m => Conclut(h, m)); };
     }
     string _cause;
 
@@ -63,13 +64,22 @@ public partial class PhaseCellule : Node3D
         Ui.Ferme(); _pause = false; _gel = 0; _organites = false; _cam = new Vector3(Eco.Joueur.Pos.X, Eco.Joueur.Pos.Y, 0); Ui.Annonce(Eco.P.Nom, Eco.P.Sous);
     }
 
+    /// <summary>Reprend la cellule gardée, là où sa lignée en était.</summary>
+    void Retrouve(Gardee g)
+    {
+        Eau.Pose(g.Palier); g.Rend(Eco); Ui.Ferme(); _pause = false; _cam = new Vector3(Eco.Joueur.Pos.X, Eco.Joueur.Pos.Y, 0); Ui.Annonce(Eco.P.Nom, "Elle n’avait pas fini de grandir.");
+    }
+
+    /// <summary>Met la lignée à l'abri. Jamais pendant les essais ni quand le jeu se joue seul.</summary>
+    void Garde() { if (!Fige && Pilote == null && Eco.Joueur != null && Eco.Temps > 0) Gardee.De(Eco).Enregistre(); }
+
     void Conclut(Heritage h, string milieu)
     {
         h.Milieu = milieu; h.Enregistre();
         Ui.Epilogue(milieu, h, () => { Core.Session.Heritage = h; Core.Session.Planete = null; Core.Session.Lignee = null; GetTree().ChangeSceneToFile("res://scenes/Generateur.tscn"); }, Recommence, VersTitre);
     }
 
-    void VersTitre() => GetTree().ChangeSceneToFile("res://scenes/Titre.tscn");
+    void VersTitre() { Garde(); GetTree().ChangeSceneToFile("res://scenes/Titre.tscn"); }
     void Recommence() { Eau.Pose(0); Eco.Commence(PlanDe(Regime.Algues)); _pause = true; Ui.Debut(x => Lance(x)); }
 
     public override void _UnhandledInput(InputEvent e)
@@ -80,7 +90,7 @@ public partial class PhaseCellule : Node3D
         if (e is not InputEventKey { Pressed: true, Echo: false } k) return;
         if (Core.Clavier.Est(k, Key.O) && Eco.Vivant && !Eco.EnPassage && (_organites || !_pause)) Bascule();
         else if (k.PhysicalKeycode == Key.Space && !_pause) _elanDemande = true;
-        else if (k.PhysicalKeycode == Key.Escape) { if (_organites) Bascule(); else if (!_pause && Eco.Vivant) { _pause = true; Ui.Pause(Reprend, Recommence, VersTitre); } else if (_pause && Eco.Vivant && Eco.Temps > 0 && !Eco.Fini) Reprend(); }
+        else if (k.PhysicalKeycode == Key.Escape) { if (_organites) Bascule(); else if (!_pause && Eco.Vivant) { _pause = true; Garde(); Ui.Pause(Reprend, Recommence, VersTitre); } else if (_pause && Eco.Vivant && Eco.Temps > 0 && !Eco.Fini) Reprend(); }
     }
 
     void Reprend() { Ui.Ferme(); _pause = false; }
@@ -89,7 +99,7 @@ public partial class PhaseCellule : Node3D
     public void Bascule()
     {
         if (!_organites) { _organites = _pause = true; _capAvant = Eco.Joueur.Cap; Eco.Joueur.Cap = 0; Ui.OuvreOrganites(Bascule); }
-        else { _organites = false; _pause = false; Eco.Joueur.Cap = _capAvant; Eco.Joueur.VitCap = 0; Ui.Ferme(); }
+        else { _organites = false; _pause = false; Eco.Joueur.Cap = _capAvant; Eco.Joueur.VitCap = 0; Ui.Ferme(); Garde(); }
         foreach (var o in Eco.Betes) if (o.Vue != null && !o.EstJoueur) o.Vue.Visible = !_organites; foreach (var v in Eco.Vivres) if (v.Vue != null) v.Vue.Visible = !_organites;
     }
 
@@ -132,7 +142,7 @@ public partial class PhaseCellule : Node3D
         Eco.Presente(_pause && !_organites ? 0 : dt);
     }
 
-    void Renait() { Eco.Renait(); Reprend(); if (Eco.DerniereMutation is { } m) Ui.Annonce(m.Nom, $"La division s’est mal passée. {m.Effet}."); }
+    void Renait() { Eco.Renait(); Reprend(); Garde(); if (Eco.DerniereMutation is { } m) Ui.Annonce(m.Nom, $"La division s’est mal passée. {m.Effet}."); }
 
     /// <summary>Caméra de côté, à peine plongeante, qui devance la nage et recule avec la taille.</summary>
     public void Cadre(float dt, bool net = false)
@@ -145,5 +155,5 @@ public partial class PhaseCellule : Node3D
         Eau.ObscuriteMax = _organites ? 0.4f : 1; float halo = _organites ? 12 : (j != null && j.T.Voit ? 15f : 9.5f) + (j?.R ?? 1) * 1.5f; Eau.Suit(Cam, c, _dist, halo, dt, _t);
     }
 
-    public override void _ExitTree() { Apparence.Libere(); Mailles.Libere(); Matieres.Libere(); }
+    public override void _ExitTree() { if (Eco != null) Garde(); Apparence.Libere(); Mailles.Libere(); Matieres.Libere(); }
 }

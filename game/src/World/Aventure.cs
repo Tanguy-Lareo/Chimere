@@ -102,7 +102,27 @@ public partial class Aventure : Node
         if (!_lieux.Add(l.Id)) return; L.F.Lieux.Add(l.Id);
         // L'atelier en dit plus que les autres : trois pièces d'un coup.
         if (l.Fond != null) { var vus = Enumerable.Range(0, 3).Select(i => L.Revele(l.Graine + i * 101)).Where(x => x != null).ToList(); Gagne(45, vus.Count == 0 ? "" : Appris(vus)); return; }
+        if (LieuNoye(l)) return;
         var d = L.Revele(l.Graine); Gagne(20, d == null ? "" : Appris(new() { d }));
+    }
+
+    /// <summary>Les lieux noyés ne donnent pas tous la même chose : chacun donne ce qu'il est.</summary>
+    bool LieuNoye(Lieu l)
+    {
+        var s = _m.Survie;
+        switch (l.Genre)
+        {
+            case GenreMystere.CarcasseHabitee:   // elle nourrit, et une gueule s'y apprend
+                s.Faim = s.FaimMax; Gagne(15, Suite("rassasié", L.Revele(l.Graine, d => d.Type is PartType.Bouche or PartType.Tete) is { } b ? new() { b } : new())); return true;
+            case GenreMystere.GouffreQuiRespire:   // il rend le souffle, et beaucoup d'ADN
+                s.Souffle = s.SouffleMax; s.Endurance = s.EnduranceMax; s.Vie = s.VieMax; Gagne(40, "son souffle referme tes plaies"); return true;
+            case GenreMystere.ChampDOeufs:   // deux corps possibles
+                var p = new[] { L.Revele(l.Graine), L.Revele(l.Graine + 1) }.Where(d => d != null).ToList(); Gagne(20, p.Count == 0 ? "" : Appris(p)); return true;
+            case GenreMystere.Enlises:   // ils ont tout vu : les lieux les plus proches paraissent sur la carte
+                var x = _m.Exploration; var v = _m.Globe.P.Lieux.Where(o => o.Id != l.Id && !_lieux.Contains(o.Id) && !x.Carnet.Lieux.Contains(o.Id)).OrderBy(o => o.Dir.DistanceTo(l.Dir) * (o.Marin == _m.Joueur.Aquatique ? 1f : 1.6f)).Take(4).ToList();
+                foreach (var o in v) x.Carnet.Entrevus.Add(o.Id); x.Carnet.Enregistre(); Gagne(15, v.Count == 0 ? "" : $"ils regardent {Ou(v[0].Dir)} ; {(v.Count > 1 ? $"{v.Count} lieux paraissent" : "un lieu paraît")} sur ta carte"); return true;
+            default: return false;
+        }
     }
 
     void Region(int i)

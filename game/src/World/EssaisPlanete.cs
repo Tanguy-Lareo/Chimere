@@ -38,6 +38,8 @@ public class EssaisPlanete
             if (V("balade")) await Balade(duree);
             if (V("vol")) await Vol();
             if (V("nage")) await Nage();
+            if (volet == "acces") await EssaisAcces.Lance(_m, Controle, Images);
+            if (volet == "berges") await EssaisAcces.Berges(_m, Controle, Images);
             if (volet == "bilan") await Bilan.Lance(_m, Controle, Images);
             if (V("fonds")) await EssaisFonds.Lance(_m, Controle, Images);
             if (V("creux")) await EssaisCreux.Lance(_m, Controle, Images);
@@ -204,6 +206,29 @@ public class EssaisPlanete
         Controle("virage", vire > 0.5f, $"{Mathf.RadToDeg(vire):0}° en une seconde"); j.Voulu = Vector3.Forward;
         j.ToucheSaut = true; await Images(240); j.ToucheSaut = false; y0 = j.GlobalPosition.Y; j.Pique = true; await Images(75); j.Pique = false; float pique = y0 - j.GlobalPosition.Y;
         Controle("piqué", pique > 4f, $"{pique:0.0} m en 1,25 s, {j.VitesseSol:0.0} m/s");
+        if (j.Aisance >= 1f && _m.Survie is { } su && _m.Sauvages is { } sv && sv.Nids.Where(q => q.Membres.All(b => !b.Marine) && _m.Globe.P.Altitude(q.Dir) > 1f && q != _m.Aventure?.Foyer && !q.E.Unique && q.E.Stats.Aisance < 1f).OrderBy(q => q.Dir.DistanceTo(g.Ici(j.GlobalPosition))).FirstOrDefault() is { } nid)
+        {
+            // Un vrai piqué : dix mètres plus haut, droit sur la bête ; le même coup posé à terre sert de mesure.
+            g.Rejoint(nid.Dir); j.Place(Vector3.Zero, Mathf.Pi); await Images(120); var c = sv.Betes.Where(b => b.Libre && b.Vivante && b.Nid == nid).OrderBy(b => b.Pos.DistanceTo(j.GlobalPosition)).FirstOrDefault(); float coup = 0, vif = 0; bool sonnee = false;
+            for (int e = 0; e < 4 && c != null && coup <= 0; e++)
+            {
+                c.E.Vie = 400; foreach (var b in nid.Membres) b.Vie = 400; await Saute(); j.ToucheSaut = true; for (int i = 0; i < 900 && j.Altitude < 11f; i++) { j.Voulu = (c.Pos - j.GlobalPosition with { Y = 0 }).Normalized() * (new Vector2(c.Pos.X - j.GlobalPosition.X, c.Pos.Z - j.GlobalPosition.Z).Length() > 15 ? 1 : -1); await Images(1); }
+                j.ToucheSaut = false; bool porte = false; float Reste() => nid.Membres.Min(b => b.Vie); float vie = Reste();
+                for (int i = 0; i < 700 && Reste() >= vie - 1 && (j.EnVol || i < 60); i++)
+                {
+                    var d = c.Pos - j.GlobalPosition; float plat = new Vector2(d.X, d.Z).Length(); j.Voulu = (d with { Y = 0 }).Normalized(); float t = -d.Y / Mathf.Max(6f, -j.Velocity.Y); j.Pique = plat < j.VitesseSol * t + 5f; vif = Mathf.Max(vif, j.Velocity.Length()); if (!porte && d.Length() - c.Rayon < su.Elan + 0.18f * j.Velocity.Length()) { porte = su.Attaque(); } await Images(1);
+                }
+                j.Pique = false; await Images(30); coup = vie - Reste(); sonnee = nid.Membres.Any(b => b.TAssomme > 0); await Images(60);
+            }
+            Controle("coup en piqué", c != null && coup > su.Degats * 1.5f && sonnee, $"{coup:0} de dégâts contre {su.Degats:0} à terre, à {vif:0.0} m/s"); j.ToucheSaut = false;
+            // La victime se mange sur place, même si l'on s'est posé dessus.
+            if (c != null && j.Bete.Stats.Diet.Contains("proie"))
+            {
+                sv.Blesse(c, 1e4f, null); await Images(120); j.Voulu = Vector3.Zero; j.GlobalPosition = c.Pos with { Y = g.HeightAt(c.Pos.X, c.Pos.Z) } + new Vector3(9f, 0.4f, 0); await Images(40); int viande = c.Viande; su.Agit = true; await Images(20);   // touche déjà tenue en arrivant
+                j.GlobalPosition = c.Pos with { Y = g.HeightAt(c.Pos.X, c.Pos.Z) } + new Vector3(0.12f, 0.05f, 0); await Images(300); string invite = su.Invite; su.Agit = false;
+                Controle("carcasse sous les pattes", c.Viande < viande, $"« {invite} », {viande} puis {c.Viande} bouchée(s)");
+            }
+        }
         // Lâcher les commandes : elle descend et se pose seule, sans choc ni passage sous le sol.
         j.Voulu = Vector3.Zero; int n = 0; float pire = 0; while (j.EnVol && n < 3000) { await Images(5); n += 5; if (j.Altitude < 1.5f) pire = Mathf.Min(pire, j.Velocity.Y); }
         await Images(40); float ecart = j.GlobalPosition.Y - g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z);
@@ -382,6 +407,22 @@ public class EssaisPlanete
             s.Insensible = false; var v0 = s.Vie; loup.Vie = fauve.Vie; loup.Faim = 1; loup.Souffle = 1; loup.Bete = null; loup.Joueur = true; loup.Etat = Etat.Attaque; loup.T = 15; loup.Pos = j.GlobalPosition + new Vector3(6, 0, 0); loup.Pos.Y = g.HeightAt(loup.Pos.X, loup.Pos.Z); float bas = v0;
             for (int i = 0; i < 600 && bas >= v0; i++) { await Images(1); bas = Mathf.Min(bas, s.Vie); if (loup.Etat != Etat.Attaque) { loup.Joueur = true; loup.Etat = Etat.Attaque; loup.T = 15; loup.Souffle = 1; } }
             Controle("attaque du joueur", bas < v0 - 3, $"vie {v0:0} -> {bas:0} sur {s.VieMax:0}"); s.Insensible = true;
+            if (j.Bete != null && j.Aisance >= 1f)
+            {
+                // Une volante posée qui court en rond se fait prendre. En l'air, elle file à dix mètres par seconde : une bête sans ailes ne la touche plus, et c'est voulu.
+                foreach (var (h, touchee) in new[] { (0f, true), (10f, false) })
+                {
+                    s.Vie = s.VieMax; float haut = 0, vols = 0, pres = 99; int n = 0; async Task Envole() { j.SautDemande = true; await Images(14); j.SautDemande = true; await Images(3); } for (int i = 0; i < 500 && j.Altitude < h; i++) { if (!j.EnVol) await Envole(); j.ToucheSaut = true; j.Voulu = j.Avant * 0.6f; await Images(1); }
+                    loup.Pos = j.GlobalPosition - j.Avant * 7; loup.Pos.Y = g.HeightAt(loup.Pos.X, loup.Pos.Z); s.Insensible = false; bas = s.Vie; v0 = s.Vie;
+                    for (int i = 0; i < 1200 && bas >= v0; i++)
+                    {
+                        s.Endurance = s.EnduranceMax; if (h > 0 && !j.EnVol) await Envole(); j.ToucheSaut = h > 0 && j.Altitude < h; j.Voulu = j.Avant.Rotated(Vector3.Up, 0.5f) * 0.5f; loup.Bete = null; loup.Joueur = true; if (loup.Etat != Etat.Attaque) loup.Etat = Etat.Attaque; loup.T = 15; loup.Souffle = 1; loup.Vie = fauve.Vie;
+                        await Images(1); bas = Mathf.Min(bas, s.Vie); if (j.EnVol) { vols++; haut += j.Altitude; } n++; var e = loup.Pos - j.GlobalPosition; pres = Mathf.Min(pres, new Vector2(e.X, e.Z).Length());
+                    }
+                    s.Insensible = true; Controle(h > 0 ? "à l'abri en vol" : "attaque du joueur qui court en rond", (bas < v0 - 3) == touchee || !touchee && fauve.Stats.Aisance >= 1f, $"vie {v0:0} -> {bas:0} en {n / 60f:0.0} s, en l'air {vols / Mathf.Max(1, n) * 100:0} % du temps à {haut / Mathf.Max(1, vols):0.0} m, bête à {pres:0.0} m au plus près ({fauve.Nom}, course {loup.Course:0.0}, portée {v.PorteeDe(loup):0.0}, moi {j.VitesseSol:0.0}, long {j.Longueur:0.0}, large {j.Largeur:0.0})");
+                }
+                j.ToucheSaut = false; j.Voulu = Vector3.Zero; for (int i = 0; i < 600 && j.EnVol; i++) await Images(1); loup.Pos = j.GlobalPosition + j.Avant * 3; loup.Pos.Y = g.HeightAt(loup.Pos.X, loup.Pos.Z); s.Vie = s.VieMax;
+            }
             // Le joueur riposte jusqu'à la mort de la bête, puis mange s'il le peut.
             int coups = 0; s.Vie = s.VieMax; for (int i = 0; i < 40 && loup.Vivante; i++) { if (loup.Ailee) { for (int k = 0; k < 600 && loup.Vivante && v.Devant(s.Elan) != loup; k++) { var o = loup.Pos - j.GlobalPosition; o.Y = 0; j.Voulu = loup.EnVol ? o.Normalized() * 0.05f : o.Normalized(); if (loup.Etat != Etat.Attaque) { loup.Joueur = true; loup.Etat = Etat.Attaque; loup.T = 15; } await Images(1); } }   // on attend qu'elle redescende
                 else if (loup.Pos.DistanceTo(j.GlobalPosition) > 4f) { loup.Pos = j.GlobalPosition + j.Avant * 2.4f; } var d = loup.Pos - j.GlobalPosition; j.Voulu = new Vector3(d.X, 0, d.Z).Normalized() * 0.3f; await Images(loup.Ailee ? 1 : 12); if (s.Attaque()) coups++; await Images(48); }
@@ -419,6 +460,10 @@ public class EssaisPlanete
         var pres = _m.Faune.Betes.Where(b => b.Absent <= 0 && b.Pos.DistanceTo(_m.Joueur.GlobalPosition) < 130f).ToList(); float pire = 0;
         foreach (var b in pres.Where(b => b.Aliment == "proie" && b.Carcasse <= 0)) pire = Mathf.Max(pire, Mathf.Abs(b.Pos.Y - _m.Sol.HeightAt(b.Pos.X, b.Pos.Z, b.Pos.Y + 0.5f)));
         Controle("faune autour du joueur", pres.Count >= 3 && pire < 0.8f, $"{pres.Count} bêtes à moins de 130 m, écart au sol {pire:0.00} m");
+        // Une minute de panique : aucune proie ne saute sur un rocher où la chasse ne peut pas la suivre.
+        var proies = pres.Where(b => b.Aliment == "proie" && b.Carcasse <= 0).ToList(); var y = proies.Select(b => _m.Sol.HeightAt(b.Pos.X, b.Pos.Z)).ToArray(); float bond = 0, loin = 0; var d0 = proies.Select(b => b.Pos).ToArray();
+        for (int i = 0; i < 1800; i++) { foreach (var b in proies) { b.Peur = 2; b.Souffle = 1; } await Images(1); if (i % 6 == 5) for (int k = 0; k < proies.Count; k++) { float h = _m.Sol.HeightAt(proies[k].Pos.X, proies[k].Pos.Z); if (proies[k].Pos.DistanceTo(_m.Joueur.GlobalPosition) < 120f) bond = Mathf.Max(bond, h - y[k]); y[k] = h; } }
+        for (int k = 0; k < proies.Count; k++) loin = Mathf.Max(loin, proies[k].Pos.DistanceTo(d0[k])); Controle("les proies contournent les rochers", proies.Count == 0 || bond < 1.7f && loin > 5f, $"{proies.Count} proies, plus haute marche en un dixième de seconde {bond:0.00} m, partie à {loin:0} m");
     }
 
     async Task Carte()
