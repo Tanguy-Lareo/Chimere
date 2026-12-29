@@ -329,9 +329,9 @@ public class EssaisPlanete
         async Task<Sauvage> Chasses()
         {
             // Naissance et tenue au sol.
-            var montre = System.Diagnostics.Stopwatch.StartNew(); var nid = await Chez(e => e.Humeur == Humeur.Craintive && e.Pays != Zone.Mer, 45f) ?? await Chez(e => e.Regime == Regime.Herbivore, 45f);
-            await Images(200); float sol = v.Betes.Where(b => !b.EnVol).Max(b => Mathf.Abs(b.Pos.Y - g.HeightAt(b.Pos.X, b.Pos.Z)));
-            Controle("naissance", nid != null && nid.Membres.Count >= 2 && sol < 0.3f, $"{v.Betes.Count} bêtes, nid de {nid?.E.Nom} ({nid?.Membres.Count}), écart au sol {sol:0.00} m");
+            var montre = System.Diagnostics.Stopwatch.StartNew(); var nid = await Chez(e => e.Humeur == Humeur.Craintive && e.Pays != Zone.Mer && e.Stats.Aisance < 1f, 45f) ?? await Chez(e => e.Regime == Regime.Herbivore, 45f);
+            await Images(200); float sol = v.Betes.Where(b => !b.EnVol && !b.Marine).Select(Decolle).DefaultIfEmpty(0).Max(); var haute = v.Betes.Where(b => !b.EnVol && !b.Marine).OrderByDescending(Decolle).FirstOrDefault(); float Decolle(Sauvage b) => Mathf.Abs(b.Pos.Y - g.HeightAt(b.Pos.X, b.Pos.Z, b.Pos.Y + 1f));
+            Controle("naissance", nid != null && nid.Membres.Count >= 2 && sol < 0.3f, $"{v.Betes.Count} bêtes, nid de {nid?.E.Nom} ({nid?.Membres.Count}), écart au sol {sol:0.00} m ({haute?.E.Nom}, {haute?.Etat}, à {haute?.Pos.Length():0} m, y {haute?.Pos.Y:0.0})");
             double t0 = Sauvages.Depart() / 1000.0; await Images(240); double cout = (Sauvages.Depart() / 1000.0 - t0) / 240; int nb = v.Betes.Count; v.Actives = false; foreach (var b in v.Betes) b.C.Walker.Animated = false; t0 = Sauvages.Depart() / 1000.0; await Images(240); double nu = (Sauvages.Depart() / 1000.0 - t0) / 240; v.Actives = true; foreach (var b in v.Betes) b.C.Walker.Animated = true;
             Controle("coût des bêtes", (cout - nu) < 9, $"{cout - nu:0.0} ms par image pour {nb} bêtes");
             Controle("naissances sans à-coup", v.PireNaissance < 30, $"au pire {v.PireNaissance:0.0} ms sur le fil du jeu ({v.PireEtape}), union faite à l'arrêt {v.PireUnion:0} ms, {v.Naissances} naissances");

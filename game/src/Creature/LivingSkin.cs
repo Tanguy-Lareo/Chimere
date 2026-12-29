@@ -440,6 +440,7 @@ public partial class LivingSkin
         public Vector2[] U, U2;                      // filets clairs des arêtes (Filets), ou null
         public Vector3[] P, N; public Color[] C;     // coins des triangles, espace créature
         public Vector3[] P2, N2;                     // les mêmes, aile repliée ; nuls ailleurs
+        public int Aile = -1;                        // os d'une aile de peau : sa place repliée se déduit des os qui la partagent (Partage)
         public float[] Mix;                          // poids des os par sommet soudé, ou null
         public int[] Vert;
         public int[] OB; public float[] OW, OP, OF;
@@ -483,7 +484,7 @@ public partial class LivingSkin
     }
 
     /// <summary>Surface d'une pièce, lue chez le moteur avant le calcul.</summary>
-    record Lue(string Key, Group G, Material Mat, SoftNormals.Matter Kind, bool Posee, Vector3[] P, Color[] C, Vector3[] P2);
+    record Lue(string Key, Group G, Material Mat, SoftNormals.Matter Kind, bool Posee, Vector3[] P, Color[] C, Vector3[] P2, int Aile);
     /// <summary>Surface calculée, prête à être confiée au moteur.</summary>
     record Tissu((string key, bool hard) Cle, Material Mat, Vector3[] P, Vector3[] N, Color[] C, Vector2[] U, Vector2[] U2, int[] OB, float[] OW, float[] OP, float[] OF, Vector3[] P2, Vector3[] N2);
     List<Lue> _lus; List<Tissu> _tissus; readonly Dictionary<string, string> _animaux = new(); readonly HashSet<string> _plumage = new();
@@ -498,10 +499,17 @@ public partial class LivingSkin
             string animal = _animaux[key] = PartRegistry.Get(piece.GetMeta("part_id", "").AsString())?.Animal ?? "";
             if (key is Slots.Corps or Slots.Cou or Slots.Tete && Ailes.Oiseau(animal)) _plumage.Add(key);
         }
+        _replis = null;
+        if (Ailes.Mouvements(_c, Rel) is { Count: > 0 } replis)
+        {
+            _replis = Enumerable.Repeat(Transform3D.Identity, _bones.Count).ToArray();
+            for (int i = 0; i < _bones.Count; i++) if (_bones[i].Node is { } noeud && replis.TryGetValue(noeud, out var t)) _replis[i] = t;
+        }
         foreach (var (key, piece) in _c.Parts)
             foreach (var m in SeamFuser.OwnMeshes(piece).ToList())
             {
                 if (GroupOf(m) is not { } g) continue;
+                int aile = _replis == null || key != Slots.Dos ? -1 : _bones.FindIndex(b => b.Node == m && _c.Wings.Any(w => w.Node == m || w.Main == m));
                 var xf = Rel(m);
                 bool posee = Slots.IsDetail(key.EndsWith("_R") ? key[..^2] : key) || key == Slots.Bouche;
                 for (int s = 0; s < m.Mesh.GetSurfaceCount(); s++)
@@ -509,7 +517,7 @@ public partial class LivingSkin
                     var mat = m.GetSurfaceOverrideMaterial(s);
                     var kind = mat != _c.SkinMaterial ? SoftNormals.Matter.Hard : SoftNormals.MatterOf(m.Mesh, s);
                     var a = m.Mesh.SurfaceGetArrays(s); var (p, c, p2) = Soup(a, xf, key == Slots.Dos && _c.Wings.Count > 0 ? Ailes.Repliee(_c, m, a) : null);
-                    if (p.Length > 0) _lus.Add(new Lue(key, g, mat, kind, posee, p, c, p2));
+                    if (p.Length > 0) _lus.Add(new Lue(key, g, mat, kind, posee, p, c, p2, aile));
                 }
                 m.Layers = 0;   // reste là pour la sélection et les mesures, mais n'est plus dessiné
             }
@@ -536,9 +544,9 @@ public partial class LivingSkin
     public void Trie()
     {
         var shells = _volumes = new(); var owners = _maitres = new(); var parts = _parts = new(); var tufts = _meches = new();
-        foreach (var (key, g, mat, kind, posee, p, c, p2) in _lus)
+        foreach (var (key, g, mat, kind, posee, p, c, p2, aile) in _lus)
         {
-            var rest = new Part { Key = key, G = g, Mat = mat, Kind = kind, P = p, C = c, P2 = p2 };
+            var rest = new Part { Key = key, G = g, Mat = mat, Kind = kind, P = p, C = c, P2 = p2, Aile = p2 == null ? -1 : aile };
             if (kind >= SoftNormals.Matter.Poil) { (rest.P, rest.C) = ((Vector3[])p.Clone(), (Color[])c.Clone()); tufts.Add(rest); continue; }   // copie : une seconde soudure repart du modèle
             if (kind != SoftNormals.Matter.Hard && !posee)
             {
@@ -560,6 +568,7 @@ public partial class LivingSkin
                 if (loose.Count == 0) continue;
                 rest.P = loose.SelectMany(t => new[] { p[3 * t], p[3 * t + 1], p[3 * t + 2] }).ToArray();
                 rest.C = loose.SelectMany(t => new[] { c[3 * t], c[3 * t + 1], c[3 * t + 2] }).ToArray();
+                if (p2 != null) rest.P2 = loose.SelectMany(t => new[] { p2[3 * t], p2[3 * t + 1], p2[3 * t + 2] }).ToArray();
             }
             parts.Add(rest);
         }
@@ -842,6 +851,26 @@ public partial class LivingSkin
                 p.OB[4 * o + k] = best; p.OW[4 * o + k] = w[best]; sum += w[best]; w[best] = 0;
             }
             for (int k = 0; k < 4; k++) p.OW[4 * o + k] /= sum;
+        }
+        if (p.Aile >= 0) Partage(p);
+    }
+
+    Transform3D[] _replis;   // mouvement de chaque os, aile repliée ; nul sans aile de peau
+
+    /// <summary>
+    /// Voile partagée entre le corps, le bras et la main : la forme repliée est donnée comme si un seul os la portait. On écrit la place, et la
+    /// normale, que ses os mèneront ensemble au même point.
+    /// </summary>
+    void Partage(Part p)
+    {
+        var seul = _replis[p.Aile];
+        for (int o = 0; o < p.P.Length; o++)
+        {
+            if (p.OW[4 * o] > 0.999f && p.OB[4 * o] == p.Aile) continue;
+            Vector3 x = Vector3.Zero, y = Vector3.Zero, z = Vector3.Zero, d = Vector3.Zero;
+            for (int k = 0; k < 4; k++) { float w = p.OW[4 * o + k]; if (w <= 0) continue; var t = _replis[p.OB[4 * o + k]]; x += w * t.Basis.X; y += w * t.Basis.Y; z += w * t.Basis.Z; d += w * t.Origin; }
+            var m = new Basis(x, y, z); if (Mathf.Abs(m.Determinant()) < 0.02f) continue;   // os presque opposés : aucune place n'y mène
+            m = m.Inverse(); p.P2[o] = m * (seul * p.P2[o] - d); p.N2[o] = (m * (seul.Basis * p.N2[o])).Normalized();
         }
     }
 
