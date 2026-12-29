@@ -114,7 +114,7 @@ public partial class LivingSkin
 
     /// <param name="draw">false : squelette seul, les pièces restent dessinées telles quelles.</param>
     /// <param name="peau">Clé de peau partagée entre créatures identiques (bêtes d'une même espèce) ; nulle : peau propre.</param>
-    /// <param name="differe">Laisse la soudure à faire : Trie, Unit, Soude puis Finit. Unit et Finit appellent le moteur, donc sur le fil du jeu seulement.</param>
+    /// <param name="differe">Laisse la soudure à faire : Trie, Unit, Soude puis Finit. Finit se fait sur le fil du jeu ; Unit aussi, ou ailleurs s'il répond (« SkinWelder.Sert »).</param>
     public LivingSkin(Creature c, bool draw, string peau = null, bool differe = false, bool atelier = false)
     {
         _c = c;
@@ -619,7 +619,7 @@ public partial class LivingSkin
         foreach (var t in tufts) if (t.Key == Slots.Cou && t.Kind == SoftNormals.Matter.Plume) Collerette.Pose(t.P, corps, col.bas, col.haut);
     }
 
-    /// <summary>Troisième temps, sur le fil du jeu : union exacte des volumes, faite par le moteur.</summary>
+    /// <summary>Troisième temps : union exacte des volumes, faite par le moteur. Hors du fil du jeu, celui-ci doit répondre (« SkinWelder.Sert »).</summary>
     public void Unit() { while (!UnitUne()) { } }
 
     /// <summary>Une couche de l'union, et une seule : en jeu, chacune a son image. Vrai quand toutes sont faites.</summary>
@@ -683,7 +683,7 @@ public partial class LivingSkin
         _tissus = parts.GroupBy(p => (p.Key, p.Hard)).Select(g => new Tissu(g.Key, g.First().Mat, g.SelectMany(p => p.P).ToArray(), g.SelectMany(p => p.N).ToArray(),
             g.SelectMany(p => p.C).ToArray(), g.SelectMany(p => p.U ?? new Vector2[p.P.Length]).ToArray(), g.SelectMany(p => p.U2 ?? new Vector2[p.P.Length]).ToArray(), g.SelectMany(p => p.OB).ToArray(), g.SelectMany(p => p.OW).ToArray(), g.SelectMany(p => p.OP).ToArray(), g.SelectMany(p => p.OF).ToArray(),
             g.Any(p => p.P2 != null) ? g.SelectMany(p => p.P2 ?? p.P).ToArray() : null, g.Any(p => p.P2 != null) ? g.SelectMany(p => p.N2 ?? p.N).ToArray() : null)).ToList();
-        Toiles();
+        Toiles(); Moule();
     }
 
     /// <summary>Range les facettes dans la toile et, si la bête est peinte, calcule sa peinture : après le mélange des robes, qu'elle recouvre.</summary>
@@ -701,17 +701,11 @@ public partial class LivingSkin
         _toile = new Toile(Reperes, l ?? Etoffes()); _toile.Peint(p);
     }
 
-    /// <summary>Dernier temps, sur le fil du jeu : confie la peau au moteur et l'attache au squelette.</summary>
-    public void Finit()
+    ArrayMesh _maille;
+    /// <summary>Maillage de la peau finie, encore sans matières. Rien n'y attend le fil du jeu : le moteur prend les données et les pose à son heure.</summary>
+    void Moule()
     {
-        if (_aLire)
-        {
-            _aLire = false; var mats = _matieres.Any(k => k >= 0) ? Dures() : null;
-            _tissus = _tissus.Select((t, i) => t with { Mat = _matieres[i] < 0 ? _c.SkinMaterial : mats[_matieres[i]] }).ToList();
-        }
-        else _aGarder = _unions == null ? null : _tissus;   // sans union (vignettes), ce n'est pas la vraie peau
-        var tissus = _tissus; _relus = _lus; _lus = null; _tissus = null; _volumes = null; _maitres = null; _parts = _meches = null; _unions = null; _couches = null;
-        if (tissus == null || tissus.Count == 0) return;
+        var tissus = _tissus; _maille = null; if (tissus == null || tissus.Count == 0) return;
         var mesh = new ArrayMesh(); bool plis = tissus.Any(t => t.P2 != null);
         if (plis) { mesh.BlendShapeMode = Godot.Mesh.BlendShapeMode.Normalized; mesh.AddBlendShape("Repliee"); }
         foreach (var t in tissus)
@@ -735,9 +729,23 @@ public partial class LivingSkin
                 formes = new() { f };
             }
             mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arr, formes, null, SoftNormals.RestFormat);
-            mesh.SurfaceSetMaterial(Surfaces.Count, t.Mat);
-            Surfaces.Add(t.Cle); if (GardeRepliees) Repliees.Add(t.P2 ?? t.P);
         }
+        _maille = mesh;
+    }
+
+    /// <summary>Dernier temps, sur le fil du jeu : confie la peau au moteur et l'attache au squelette.</summary>
+    public void Finit()
+    {
+        if (_aLire)
+        {
+            _aLire = false; var mats = _matieres.Any(k => k >= 0) ? Dures() : null;
+            _tissus = _tissus.Select((t, i) => t with { Mat = _matieres[i] < 0 ? _c.SkinMaterial : mats[_matieres[i]] }).ToList();
+        }
+        else _aGarder = _unions == null ? null : _tissus;   // sans union (vignettes), ce n'est pas la vraie peau
+        var tissus = _tissus; _relus = _lus; _lus = null; _tissus = null; _volumes = null; _maitres = null; _parts = _meches = null; _unions = null; _couches = null;
+        if (tissus == null || tissus.Count == 0) return;
+        var mesh = _maille; _maille = null;
+        foreach (var t in tissus) { mesh.SurfaceSetMaterial(Surfaces.Count, t.Mat); Surfaces.Add(t.Cle); if (GardeRepliees) Repliees.Add(t.P2 ?? t.P); }
         Montre(mesh, null);
         bool corne = false;
         if (_peinte is { } relue) { (_teinte, _enduit) = Toile.Images(relue); _peinte = null; Enduit(corne = _c.Blueprint.Peinture.Couches.Any(k => (k.Sur & Matieres.Corne) != 0)); }

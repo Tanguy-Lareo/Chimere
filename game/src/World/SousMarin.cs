@@ -31,11 +31,11 @@ public partial class SousMarin : Node3D
         _ecran = new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One, Material = _voile }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = Partout, Visible = false }; AddChild(_ecran);
         _nuee = new Node3D { Visible = false }; AddChild(_nuee);
         // Neige marine : débris clairs qui tombent sans fin ; au plus profond, quelques-uns luisent.
-        _neige = Mat("air", 8); _neige.SetShaderParameter("boite", new Vector3(22, 14, 22)); _neige.SetShaderParameter("vent", new Vector3(0.10f, -0.09f, 0.05f)); _neige.SetShaderParameter("taille", 0.011f); _neige.SetShaderParameter("eau", true); Nuee(_neige, 900);
-        _luisante = Mat("air", 8); _luisante.SetShaderParameter("boite", new Vector3(40, 22, 40)); _luisante.SetShaderParameter("vent", new Vector3(0.12f, 0.06f, 0.09f)); _luisante.SetShaderParameter("taille", 0.016f); _luisante.SetShaderParameter("eau", true);
-        _luisante.SetShaderParameter("teinte", new Color(0.30f, 0.92f, 0.98f, 0.9f)); _luisante.SetShaderParameter("scintille", 1f); _luisante.SetShaderParameter("force", 2.2f); Nuee(_luisante, 260);
+        _neige = Mat("air", 8); _neige.Regle("boite", new Vector3(22, 14, 22)); _neige.Regle("vent", new Vector3(0.10f, -0.09f, 0.05f)); _neige.Regle("taille", 0.011f); _neige.Regle("eau", true); Nuee(_neige, 900);
+        _luisante = Mat("air", 8); _luisante.Regle("boite", new Vector3(40, 22, 40)); _luisante.Regle("vent", new Vector3(0.12f, 0.06f, 0.09f)); _luisante.Regle("taille", 0.016f); _luisante.Regle("eau", true);
+        _luisante.Regle("teinte", new Color(0.30f, 0.92f, 0.98f, 0.9f)); _luisante.Regle("scintille", 1f); _luisante.Regle("force", 2.2f); Nuee(_luisante, 260);
         _bulles = Mat("bulles", 8); Nuee(_bulles, 90);
-        var libre = Mat("bulles", 8); libre.SetShaderParameter("libres", true); libre.SetShaderParameter("taille", 0.055f); _nSouffle = Nuee(libre, Souffles); _souffle = _nSouffle.Multimesh; _libre = libre;
+        var libre = Mat("bulles", 8); libre.Regle("libres", true); libre.Regle("taille", 0.055f); _nSouffle = Nuee(libre, Souffles); _souffle = _nSouffle.Multimesh; _libre = libre;
         for (int i = 0; i < Souffles; i++) _souffle.SetInstanceCustomData(i, new Color(0, 0, 0, 0));
         _nuee.RemoveChild(_nSouffle);
     }
@@ -73,7 +73,7 @@ public partial class SousMarin : Node3D
         if (!dedans)
         {
             if (!_dedans) return false;
-            _dedans = false; e.FogEnabled = true; if (_ecran != null) { _ecran.Visible = _nuee.Visible = false; _nSouffle.Visible = false; } RenderingServer.GlobalShaderParameterSet("dans_eau", Vector4.Zero); return false;
+            _dedans = false; e.FogEnabled = true; if (_ecran != null) { _ecran.Visible = _nuee.Visible = false; _nSouffle.Visible = false; } Nom.Partout("dans_eau", Vector4.Zero); return false;
         }
         var p = cam.GlobalPosition; float fond = Mathf.Max(0, sol.Eau(p.X, p.Z) - p.Y); var t = sol.TeinteEau(p.X, p.Z); float trouble = Mathf.Clamp(t.A * 3f, 0.05f, 3f);
         // Au premier regard, la profondeur est la bonne ; ensuite l'œil met un instant à s'y faire.
@@ -85,10 +85,10 @@ public partial class SousMarin : Node3D
         _a.Soleil.LightColor = climat.Soleil.Lerp(new Color(0.45f, 0.82f, 0.80f), 0.55f + 0.4f * (1 - jour)); _a.Soleil.LightEnergy = climat.ForceSoleil * (0.02f + 1.0f * jour);
         if (_ecran == null) return true;
         _ecran.Visible = _nuee.Visible = true;
-        _voile.SetShaderParameter("teinte", teinte); _voile.SetShaderParameter("trouble", k); _voile.SetShaderParameter("nuit", nuit); _voile.SetShaderParameter("rais", soleil * Mathf.Clamp(1.2f - 0.5f * trouble, 0, 1));
-        RenderingServer.GlobalShaderParameterSet("dans_eau", new Vector4(teinte.X * jour, teinte.Y * jour, teinte.Z * jour, k));
-        float clair = 0.10f + 0.75f * jour; _neige.SetShaderParameter("teinte", new Color(0.62f * clair, 0.78f * clair, 0.76f * clair, 0.55f)); _luisante.SetShaderParameter("part", Bruit.Lisse(20f, 48f, _fonds));
-        var bu = new Vector3(0.30f, 0.62f, 0.62f) * (0.12f + 0.9f * jour); _bulles.SetShaderParameter("teinte", bu); _libre.SetShaderParameter("teinte", bu);
+        _voile.Regle("teinte", teinte); _voile.Regle("trouble", k); _voile.Regle("nuit", nuit); _voile.Regle("rais", soleil * Mathf.Clamp(1.2f - 0.5f * trouble, 0, 1));
+        Nom.Partout("dans_eau", new Vector4(teinte.X * jour, teinte.Y * jour, teinte.Z * jour, k));
+        float clair = 0.10f + 0.75f * jour; _neige.Regle("teinte", new Color(0.62f * clair, 0.78f * clair, 0.76f * clair, 0.55f)); _luisante.Regle("part", Bruit.Lisse(20f, 48f, _fonds));
+        var bu = new Vector3(0.30f, 0.62f, 0.62f) * (0.12f + 0.9f * jour); _bulles.Regle("teinte", bu); _libre.Regle("teinte", bu);
         return true;
     }
 }

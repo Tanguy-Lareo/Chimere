@@ -41,7 +41,7 @@ public partial class Dangers : Node
         SuitGeysers(p); SuitFoudre(dt, p); SuitCristal(dt, p); SuitFeux(dt, p); Brule(dt, p);
         _choc = Mathf.Max(0, _choc - dt * 1.6f); _tAlerte -= dt;
         float plaies = _m.Survie?.Plaies / 100f ?? 0, f = Mathf.Max(_choc, plaies * 0.75f);
-        _voile.Visible = f > 0.01f; if (_voile.Visible) { _matVoile.SetShaderParameter("force", f); _matVoile.SetShaderParameter("teinte", _teinteChoc); }
+        _voile.Visible = f > 0.01f; if (_voile.Visible) { _matVoile.Regle("force", f); _matVoile.Regle("teinte", _teinteChoc); }
         _alerte.Modulate = new Color(1, 1, 1, Mathf.Clamp(_tAlerte * 2f, 0, 1));
     }
 
@@ -82,7 +82,7 @@ public partial class Dangers : Node
             var (a, f) = Etat(q.G, _t); q.Avancee = a; q.Force = f;
             // Avant le jet, l'eau tremble et déborde de la bouche.
             float jet = f > 0 ? Mathf.Max(f, 0.05f) : a > 0.25f ? 0.012f + 0.07f * a * (0.5f + 0.5f * Mathf.Sin(_t * 13f)) : 0;
-            q.Jet.SetShaderParameter("force", jet); q.Vapeur.SetShaderParameter("part", Mathf.Max(0.12f + 0.5f * a * (f > 0 ? 0 : 1), f)); q.Cercle.SetShaderParameter("avancee", f > 0 ? 1f : a);
+            q.Jet.Regle("force", jet); q.Vapeur.Regle("part", Mathf.Max(0.12f + 0.5f * a * (f > 0 ? 0 : 1), f)); q.Cercle.Regle("avancee", f > 0 ? 1f : a);
             if (f < 0.25f) { _touches.Remove(q.G); continue; }
             if (p.DistanceTo(q.G.Dir * (_g.P.Rayon + q.G.Altitude)) > q.G.Danger + 6f || p.Normalized().DistanceTo(q.G.Dir) * _g.P.Rayon > q.G.Danger || !_touches.Add(q.G)) continue;
             Atteint(42f, 1f, new Color(1f, 0.62f, 0.40f), "Le geyser t’a cueillie", "Ébouillantée par un geyser.");
@@ -131,7 +131,7 @@ public partial class Dangers : Node
         {
             var t = _traits[i]; t.Age += dt; if (t.Age > 0.42f) { t.N.QueueFree(); _traits.RemoveAt(i); continue; }
             // Le trait bégaie : deux ou trois décharges dans le même canal.
-            float f = Scintille(t.Age); t.M.SetShaderParameter("force", f); if (f * t.Force > plus) { plus = f * t.Force; sens = t.Dir; }
+            float f = Scintille(t.Age); t.M.Regle("force", f); if (f * t.Force > plus) { plus = f * t.Force; sens = t.Dir; }
         }
         _eclat = Mathf.Max(plus, _eclat - dt * 5f); if (plus > 0) _sensEclat = sens;
         _flash.Visible = _eclat > 0.02f; _flash.LightEnergy = _eclat * 5f;
@@ -164,15 +164,15 @@ public partial class Dangers : Node
     {
         if (c.Reste > 0)
         {
-            c.Reste -= dt; float a = 1 - Mathf.Max(0, c.Reste) / PreavisFoudre; c.Marque.SetShaderParameter("avancee", a); c.TTrait -= dt;
-            if (c.TTrait <= 0) { c.TTrait = 0.07f; c.Traits.Mesh = Ascendants(c, a); c.Trait.SetShaderParameter("force", 0.35f + 0.75f * a); }
+            c.Reste -= dt; float a = 1 - Mathf.Max(0, c.Reste) / PreavisFoudre; c.Marque.Regle("avancee", a); c.TTrait -= dt;
+            if (c.TTrait <= 0) { c.TTrait = 0.07f; c.Traits.Mesh = Ascendants(c, a); c.Trait.Regle("force", 0.35f + 0.75f * a); }
             if (c.Reste > 0) return true;
-            Eclair(c.Cime, 1f); Tombes++; c.Traits.Visible = false; c.Apres = 2.6f; c.Marque.SetShaderParameter("avancee", 0f);
+            Eclair(c.Cime, 1f); Tombes++; c.Traits.Visible = false; c.Apres = 2.6f; c.Marque.Regle("avancee", 0f);
             float e = p.Normalized().DistanceTo(c.Dir) * _g.P.Rayon;
             if (e < RayonFoudre) { Atteint(58f, 1f, new Color(0.72f, 0.84f, 1f), "La foudre t’a frappée", "Foudroyée."); _m.Joueur.Velocity += Vector3.Up * 3.5f; }
             else if (e < 9f) _choc = Mathf.Max(_choc, 0.25f);
         }
-        c.Apres -= dt; c.Marque.SetShaderParameter("reste", Mathf.Max(0, c.Apres / 2.6f));
+        c.Apres -= dt; c.Marque.Regle("reste", Mathf.Max(0, c.Apres / 2.6f));
         return c.Apres > 0;
     }
 
@@ -201,7 +201,7 @@ public partial class Dangers : Node
         var f = new Ruban(_g.VersPlanete(_m.Cam.GlobalPosition) - cible); float ep = 0.34f + dist * 0.0075f;
         var pts = Zigzag(f, de, Vector3.Zero, ep, 60, 0.05f);
         for (int i = 0; i < 13; i++) { int k = _rng.Next(6, 56); var o = pts[k]; var bras = Zigzag(f, o, o + (-de.Normalized() * R(0.3f, 0.9f) + (b.X * R(-1, 1) + b.Z * R(-1, 1)) * 0.85f) * h * R(0.08f, 0.30f) * (1.15f - k / 60f), ep * 0.42f, 14, 0.09f, 0); if (R(0, 1) < 0.5f) Zigzag(f, bras[7], bras[7] + (Alea() - haut * 0.6f) * h * 0.10f, ep * 0.25f, 8, 0.12f, 0); }
-        var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/eclair.gdshader"), RenderPriority = 7 }; m.SetShaderParameter("force", 1f);
+        var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/eclair.gdshader"), RenderPriority = 7 }; m.Regle("force", 1f);
         var n = new MeshInstance3D { Mesh = f.Maillage(), MaterialOverride = m, Position = cible, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; _g.AddChild(n);
         _traits.Add(new Trait { N = n, M = m, Force = force * Mathf.Lerp(1f, 0.45f, Bruit.Lisse(60, 420, dist)), Dir = cible + haut * 60f });
         if (dist < 160f) _flash.Position = cible + haut * 9f;

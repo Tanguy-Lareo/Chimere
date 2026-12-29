@@ -157,7 +157,7 @@ public partial class Planete
 
     float Continent(Vector3 d) => Bruit.Fbm(d * 1.55f + new Vector3(3.1f, 7.7f, 1.3f), 4, _g + 61);
 
-    static Vector3 Fibonacci(int i, int n, float tour = 0)
+    internal static Vector3 Fibonacci(int i, int n, float tour = 0)
     {
         float y = 1 - 2 * (i + 0.5f) / n, a = i * 2.39996f + tour, h = Mathf.Sqrt(1 - y * y);
         return new Vector3(Mathf.Cos(a) * h, y, Mathf.Sin(a) * h);
@@ -423,7 +423,7 @@ public partial class Planete
 
     /// <summary>Un lieu par région au moins, deux dans les grandes ; jamais trop près l'un de l'autre ni du départ.</summary>
     /// <summary>Rayon au sol de chaque genre de lieu, au plus large de ses variantes : construire le modèle serait bien plus long.</summary>
-    static readonly float[] Emprises = { 25, 32, 17, 14, 13, 16, 19, 20, 23, 14, 18, 19 };
+    static readonly float[] Emprises = { 25, 32, 17, 14, 13, 16, 19, 20, 23, 14, 19, 19 };
 
     void PlaceLieux()
     {
@@ -493,6 +493,9 @@ public partial class Planete
         System.Threading.Volatile.Write(ref _parc[k], p);
         return p;
     }
+
+    /// <summary>Sommets d'une parcelle s'ils sont déjà calculés, sinon rien.</summary>
+    public Vector3[] ParcelleSue(int f, int a, int b) => System.Threading.Volatile.Read(ref _parc[Cle(f, a, b)]);
 
     /// <summary>Direction du centre d'une parcelle.</summary>
     public Vector3 Centre(int f, int a, int b) => Direction(f, (a + 0.5f) / NP * 2 - 1, (b + 0.5f) / NP * 2 - 1);

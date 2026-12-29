@@ -18,7 +18,9 @@ public static class Recette
         int de = 1, a = 12;
         foreach (var x in OS.GetCmdlineUserArgs()) { if (x.StartsWith("--de=")) de = int.Parse(x[5..]); if (x.StartsWith("--a=")) a = int.Parse(x[4..]); }
         int defauts = 0; double somme = 0;
-        for (int g = de; g <= a; g++)
+        // « --graines=34,110 » : celles-là seulement. « --merveilles » : rien que le contrôle des merveilles. « --mer » : où passe l'eau demandée.
+        var args = OS.GetCmdlineUserArgs(); var liste = args.FirstOrDefault(x => x.StartsWith("--graines="))?[10..].Split(',').Select(int.Parse).ToArray() ?? Enumerable.Range(de, a - de + 1).ToArray();
+        foreach (int g in liste)
         {
             var par = g == 0 ? new ParamPlanete() : ParamPlanete.Hasard(g);
             // Réglages poussés à fond, une graine sur quatre.
@@ -32,21 +34,36 @@ public static class Recette
                 GD.Print($"[eboulis] {g} : {l.Count} parcelles, terrain {l.Average(x => x.t):0.00} ms, fouille {l.Average(x => x.f):0.00} ms ; retouchées {l.Count(x => x.n > 0)} ; pires {string.Join(", ", l.OrderByDescending(x => x.f).Take(8).Select(x => $"n°{x.k} {x.f:0.0} ms {x.n} sommets"))}"); continue;
             }
             if (OS.GetCmdlineUserArgs().Contains("--cuvettes")) { t.Restart(); var cu = RecetteCuvettes.Cherche(p, out int tot, out int rompu); GD.Print($"[cuvettes] {g} : {cu.Count} sur {tot} facettes, {rompu} bords décousus, en {t.ElapsedMilliseconds} ms : {string.Join(" ; ", cu.GroupBy(c => c.Ou).Select(q => $"{q.Key} ×{q.Count()}, dont {q.Count(c => c.Debout > 0)} où l'on tient (facettes {string.Join(",", q.Select(c => c.Facettes).OrderByDescending(x => x).Take(6))}, bas {q.Min(c => c.Bas):0.0} à {q.Max(c => c.Bas):0.0})"))}"); continue; }
+            if (args.Contains("--mer")) { GD.Print($"[mer] {g} r={par.Rayon:0} eau={par.Eau:0.00} : {DetailMer(p)}"); continue; }
+            if (args.Contains("--merveilles")) { var mm = RecetteMerveilles.Controle(p); defauts += mm.Count; GD.Print($"[recette] {g} : {(mm.Count == 0 ? "OK" : string.Join(" ; ", mm))}"); continue; }
             var mal = Controle(p); defauts += mal.Count;
             var parts = Parts(p, out float mer);
             GD.Print($"[recette] {(mal.Count == 0 ? "OK   " : "ÉCHEC")} graine {g} « {par.Nom} » r={par.Rayon:0} eau={par.Eau:0.00} chaud={par.Temperature:0.00} humide={par.Humidite:0.00} relief={par.Relief:0.00} : {ms:0} ms, {p.Regions.Count} régions, {p.Lieux.Count} lieux de {p.Lieux.Select(l => l.Genre).Distinct().Count()} genres, mer {mer * 100:0} %, plus rare {Biomes.Nom(Biomes.Terres.MinBy(z => parts[(int)z]))} {Biomes.Terres.Min(z => parts[(int)z]) * 100:0.0} %, spéciaux {string.Join("+", Biomes.Speciaux.Select(z => p.Contrees.Count(c => c.Zone == z)))}{string.Concat(mal.Select(m => "\n           - " + m))}");
         }
-        GD.Print($"[recette] {a - de + 1} planètes, {defauts} défaut(s), {somme / (a - de + 1):0} ms en moyenne");
+        GD.Print($"[recette] {liste.Length} planètes, {defauts} défaut(s), {somme / liste.Length:0} ms en moyenne");
         return defauts;
     }
 
     static Vector3 Dir(int i, int n) { float y = 1 - 2 * (i + 0.5f) / n, k = i * 2.39996f, h = Mathf.Sqrt(1 - y * y); return new Vector3(Mathf.Cos(k) * h, y, Mathf.Sin(k) * h); }
 
+    /// <summary>Part de la planète sous le trait de côte tiré, puis ce qui y est lagon, massif ou volcan ; et ce qui est vraiment sous l'eau.</summary>
+    static string DetailMer(Planete p)
+    {
+        const int n = 6000; int large = 0, lagon = 0, terre = 0, eau = 0, eauLagon = 0; var l = new object();
+        Parallel.For(0, n, i =>
+        {
+            var d = Dir(i, n); Span<float> w = stackalloc float[Biomes.Nb]; p.Poids(d, w, out _); int b = 0; for (int k = 1; k < w.Length; k++) if (w[k] > w[b]) b = k; bool la = b == (int)Zone.Lagon, m = p.Mer(d) > 0.5f, s = p.Hauteur(d) < 0;
+            lock (l) { if (m) { large++; if (la) lagon++; if (!s) terre++; } if (s) { eau++; if (la) eauLagon++; } }
+        });
+        string P(int x) => $"{x * 100f / n:0.0} %"; return $"demandé {Mathf.Lerp(0.04f, 0.72f, p.Param.Eau) * 100:0.0} %, au large {P(large)} dont lagon {P(lagon)} et émergé {P(terre)} ; sous l'eau {P(eau)} dont lagon {P(eauLagon)} ; régions de lagon {p.Regions.Count(q => q.Zone == Zone.Lagon)} sur {p.Regions.Count}";
+    }
+
+    /// <summary>Part de chaque biome, et part au large. Un lagon est un biome, mais c'est aussi de l'eau : il compte des deux côtés.</summary>
     static float[] Parts(Planete p, out float mer)
     {
-        const int n = 6000; var c = new int[Biomes.Nb];
-        Parallel.For(0, n, i => System.Threading.Interlocked.Increment(ref c[(int)ZoneBrute(p, Dir(i, n))]));
-        mer = c[(int)Zone.Mer] / (float)n; return c.Select(x => x / (float)n).ToArray();
+        const int n = 6000; var c = new int[Biomes.Nb]; int large = 0;
+        Parallel.For(0, n, i => { var d = Dir(i, n); System.Threading.Interlocked.Increment(ref c[(int)ZoneBrute(p, d)]); if (p.Mer(d) > 0.5f) System.Threading.Interlocked.Increment(ref large); });
+        mer = large / (float)n; return c.Select(x => x / (float)n).ToArray();
     }
     // Sans demander les parcelles : la planète entière serait calculée.
     static Zone ZoneBrute(Planete p, Vector3 d)
@@ -61,11 +78,12 @@ public static class Recette
         var parts = Parts(p, out float mer);
         foreach (var z in Biomes.Terres) V(parts[(int)z] > 0.005f, $"{Biomes.Nom(z)} presque absent ({parts[(int)z] * 100:0.0} %)");
         // D'où que l'on soit, on ressort à pied ou à la nage ; et deux parcelles voisines ont trouvé les mêmes éboulis.
-        var trous = RecetteCuvettes.Cherche(p, out _, out int decousus); V(decousus == 0, $"{decousus} bords de parcelles décousus");
+        // « --vite » : sans les cuvettes, qui demandent la planète entière et font les deux tiers du temps.
+        int decousus = 0; var trous = OS.GetCmdlineUserArgs().Contains("--vite") ? new() : RecetteCuvettes.Cherche(p, out _, out decousus); V(decousus == 0, $"{decousus} bords de parcelles décousus");
         V(trous.Count == 0, $"{trous.Count} endroits sans sortie : {string.Join(", ", trous.Take(6).Select(c => $"{c.Ou} ({c.Facettes} facettes, altitude {c.Bas:0.0}, {c.Dir})"))}");
         Speciaux(p, V); RecetteFonds.Controle(p, V); EssaisCreux.Recette(p, V); PlacesSecrets.Controle(p, V); if (OS.GetCmdlineUserArgs().Contains("--plan-creux")) foreach (var m in p.Massifs) EssaisCreux.Dessine(p, m);
         float voulu = Mathf.Lerp(0.04f, 0.72f, p.Param.Eau);
-        V(Mathf.Abs(mer - voulu) < 0.2f, $"mer {mer:0.00} pour {voulu:0.00} demandé");
+        V(Mathf.Abs(mer - voulu) < 0.05f, $"mer {mer:0.00} pour {voulu:0.00} demandé");
 
         // Départ : à terre, dégagé, plat.
         V(p.Altitude(p.Depart) > 0.8f && p.Mer(p.Depart) < 0.2f, $"départ dans l'eau ({p.Altitude(p.Depart):0.0} m)");
@@ -85,8 +103,8 @@ public static class Recette
             for (int k = 0; k < 2; k++)
             {
                 float Ecart(float pas) => Mathf.Abs(p.Altitude((d * p.Rayon + (k == 0 ? b.X : b.Z) * pas).Normalized()) - h);
-                // Au fond de la mer ou dans une merveille, un tombant à pic est voulu : dix fois plus près, l'écart fond s'il s'agit d'une pente, pas d'une déchirure.
-                float e = Ecart(0.05f); if (e > 0.3f && (h < -3f || p.Merveilles.Pres(d, 0)) && Ecart(0.005f) < e * 0.3f) continue;
+                // Au fond de la mer, dans une merveille ou sur une montagne creuse, un tombant à pic est voulu : dix fois plus près, l'écart fond s'il s'agit d'une pente, pas d'une déchirure.
+                float e = Ecart(0.05f); if (e > 0.3f && (h < -1f || p.Merveilles.Pres(d, 0) || p.Massifs.Any(m => m.Plan.Dir.DistanceTo(d) * p.Rayon < m.Portee)) && Ecart(0.005f) < e * 0.3f) continue;
                 if (e > saut) { saut = e; ou = h; }
             }
         }
