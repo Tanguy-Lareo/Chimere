@@ -13,7 +13,7 @@ namespace Chimere.World;
 /// </summary>
 public partial class Titre : Node3D
 {
-    ApercuGlobe _globe; Camera3D _cam; Creature _bete; Lignee _derniere; float _t; ColorRect _noir;
+    ApercuGlobe _globe; Camera3D _cam; Creature _bete; Lignee _derniere; float _t, _voile = 1f; bool _pret; ColorRect _noir; Label _attente; VBoxContainer _menu; Control _ui;
     static readonly Color Ivoire = new(0.95f, 0.93f, 0.87f), Pale = new(0.70f, 0.70f, 0.66f);
 
     public override async void _Ready()
@@ -21,15 +21,30 @@ public partial class Titre : Node3D
         var args = OS.GetCmdlineUserArgs(); var shot = args.FirstOrDefault(a => a.StartsWith("--shot="));
         if (args.Any(a => a.StartsWith("--gestes=") || a.StartsWith("--vitrine="))) { GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://scenes/Builder.tscn"); return; }
         Session.Lignee = null; Session.Heritage = null; Session.Planete = null; Session.Current = null;
-        Input.MouseMode = Input.MouseModeEnum.Visible; _derniere = Lignee.Toutes().FirstOrDefault();
-        Decor(); Interface();
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        // D'abord une image, la même que celle du moteur (ouverture.png) : tout ce qui suit prend du temps, surtout au premier lancement,
+        // où la carte graphique prépare ses programmes. Puis le menu, déjà utilisable, et le décor derrière lui.
+        Voile(); if (args.FirstOrDefault(a => a.StartsWith("--ouverture=")) is { } vers) { await Ouverture(vers[12..]); return; }
+        Marque("titre commencé"); if (!await Images(2)) return; Marque("première image");
+        PartRegistry.EnsureLoaded(); _derniere = Lignee.Toutes().FirstOrDefault(); Marque("pièces lues");
+        Menu(); if (!await Images(2)) return; Marque("menu");
         if (shot != null) RenderingServer.RenderLoopEnabled = false;
-        await _globe.Montre(_derniere?.Planete ?? ParamPlanete.Hasard(3), 72);
+        Decor(); Marque("décor construit"); if (!await Images(1)) return;
+        Bete(); Marque("créature construite"); if (!await Images(1)) return;
+        await _globe.Montre(_derniere?.Planete ?? ParamPlanete.Hasard(3), 72); if (!IsInsideTree()) return;
+        Marque("planète construite"); if (!await Images(3)) return;   // les premières images, les plus longues, restent sous le voile
+        _pret = true; Marque("décor montré");
         if (shot == null) return;
         for (int i = 0; i < 90; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         RenderingServer.RenderLoopEnabled = true; for (int i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         DirAccess.MakeDirRecursiveAbsolute(shot[7..]); GetViewport().GetTexture().GetImage().SavePng($"{shot[7..]}/titre.png"); GetTree().Quit();
     }
+
+    /// <summary>Laisse passer des images ; faux si l'on a quitté l'écran titre entre-temps.</summary>
+    async System.Threading.Tasks.Task<bool> Images(int n) { for (int i = 0; i < n; i++) { if (!IsInsideTree()) return false; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); } return IsInsideTree(); }
+
+    static readonly bool Mesure = OS.GetCmdlineUserArgs().Contains("--depart");
+    static void Marque(string quoi) { if (Mesure) GD.Print($"[départ] {Time.GetTicksMsec(),7} ms  {quoi}"); }
 
     // ---------- Scène ----------
 
@@ -84,6 +99,10 @@ void fragment(){
         }
         AddChild(new MeshInstance3D { Mesh = r.Maillage(new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 1f, MetallicSpecular = 0.04f, CullMode = BaseMaterial3D.CullModeEnum.Disabled }) });
 
+    }
+
+    void Bete()
+    {
         var plan = _derniere?.Creature ?? CreatureBlueprint.Pure("loup");
         _bete = CreatureAssembler.Build(plan); AddChild(_bete); _bete.Position = new Vector3(1.9f, 0, 0); _bete.RotationDegrees = new Vector3(0, -58f, 0);
         float k = Mathf.Clamp(2.05f / Mathf.Max(_bete.TopHeight, _bete.BodyLength * 0.75f), 0.5f, 2.2f); _bete.Scale = Vector3.One * k;
@@ -106,21 +125,41 @@ void fragment(){
 
     public override void _Process(double delta)
     {
+        if (_pret && _noir.Visible)
+        {
+            _voile -= Mathf.Min((float)delta, 0.05f) * 0.8f; _noir.Modulate = _attente.Modulate = new Color(1, 1, 1, Mathf.Clamp(_voile, 0, 1)); if (_voile <= 0) _noir.Visible = _attente.Visible = false;
+        }
         if (_cam == null) return; float dt = (float)delta; _t += dt; Cadre();
-        _globe.Tourne.Basis = new Basis(Vector3.Right, 0.35f) * new Basis(Vector3.Up, _t * 0.012f);
-        if (_noir.Color.A > 0) _noir.Color = new Color(0, 0, 0, Mathf.Max(0, 1.15f - _t * 0.8f)); else _noir.Visible = false;
+        if (_globe.Tourne != null) _globe.Tourne.Basis = new Basis(Vector3.Right, 0.35f) * new Basis(Vector3.Up, _t * 0.012f);
     }
 
     // ---------- Interface ----------
 
-    void Interface()
+    /// <summary>Fond de l'image d'ouverture et du voile (application/boot_splash/bg_color).</summary>
+    static readonly Color Nuit = new(0.012f, 0.015f, 0.018f);
+
+    /// <summary>Le titre et le mot d'attente sur un fond uni : rien à lire ni à calculer. Ne pas déplacer sans refaire ouverture.png.</summary>
+    void Voile()
     {
         var c = new CanvasLayer(); AddChild(c);
-        var u = new Control { Theme = Ui.CreerTheme(), MouseFilter = Control.MouseFilterEnum.Ignore }; u.SetAnchorsPreset(Control.LayoutPreset.FullRect); c.AddChild(u);
-        var v = new VBoxContainer(); v.SetAnchorsPreset(Control.LayoutPreset.LeftWide); v.OffsetLeft = 92; v.OffsetRight = 520; v.Alignment = BoxContainer.AlignmentMode.Center; v.AddThemeConstantOverride("separation", 8); u.AddChild(v);
+        var u = _ui = new Control { Theme = Ui.CreerTheme(), MouseFilter = Control.MouseFilterEnum.Ignore }; u.SetAnchorsPreset(Control.LayoutPreset.FullRect); c.AddChild(u);
+        _noir = new ColorRect { Color = Nuit, MouseFilter = Control.MouseFilterEnum.Ignore }; _noir.SetAnchorsPreset(Control.LayoutPreset.FullRect); u.AddChild(_noir);
+        var v = _menu = new VBoxContainer { AnchorTop = 0.5f, AnchorBottom = 0.5f, OffsetLeft = 92, OffsetRight = 520, OffsetTop = -262 }; v.AddThemeConstantOverride("separation", 8); u.AddChild(v);
         var t = Hud.Texte(74, 16, Ivoire); t.Text = "CHIMÈRE"; v.AddChild(t);
         var s = Hud.Texte(19, 1, Pale); s.Text = "Rien ici ne t’attend. Tout te regarde."; v.AddChild(s); v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 26) });
-        Button premier = null;
+        _attente = Hud.Texte(17, 1, Pale); _attente.Text = "Préparation…"; _attente.AnchorTop = _attente.AnchorBottom = 1; _attente.OffsetLeft = 92; _attente.OffsetTop = -74; _attente.OffsetBottom = -44; _attente.GrowVertical = Control.GrowDirection.Begin; u.AddChild(_attente);
+    }
+
+    /// <summary>L'image que le moteur montre avant que le jeu n'existe : « Titre.tscn -- --ouverture=fichier.png ».</summary>
+    async System.Threading.Tasks.Task Ouverture(string vers)
+    {
+        await Images(3); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        GetViewport().GetTexture().GetImage().SavePng(vers); GetTree().Quit();
+    }
+
+    void Menu()
+    {
+        var v = _menu; Button premier = null;
         void Choix(string nom, string dit, Action a)
         {
             var b = Ui.Bouton_(nom, 19); b.CustomMinimumSize = new Vector2(380, 46); b.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin; b.TooltipText = dit; b.FocusMode = Control.FocusModeEnum.All; b.Pressed += a; v.AddChild(b); premier ??= b;
@@ -137,7 +176,6 @@ void fragment(){
         Button reglages = null; Choix("Réglages", "Image, caméra, son, touches", () => EcranReglages.Ouvre(this, reglages)); reglages = v.GetChild<Button>(-1);
         Choix("Quitter", "", () => GetTree().Quit());
         if (OS.GetCmdlineUserArgs().Contains("--reglages")) EcranReglages.Ouvre(this, reglages);
-        _noir = new ColorRect { Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore }; _noir.SetAnchorsPreset(Control.LayoutPreset.FullRect); c.AddChild(_noir);
         premier?.CallDeferred(Control.MethodName.GrabFocus);
     }
 

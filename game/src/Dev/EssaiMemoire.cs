@@ -35,7 +35,11 @@ public partial class EssaiMemoire : Node
             (int)P(Performance.Monitor.ObjectCount), (int)P(Performance.Monitor.ObjectResourceCount), (int)P(Performance.Monitor.ObjectNodeCount), (int)P(Performance.Monitor.ObjectOrphanNodeCount));
         static void Dit(string ou, Mesure m) => GD.Print($"[mémoire] {ou,-28} processus {m.Total,5:0} Mo (dont {m.Anonyme:0} propres)  C# {m.CSharp,4:0}/{m.CSharpReserve:0}  moteur {m.Moteur,4:0}  carte {m.Video,4:0} (textures {m.Textures:0}, tampons {m.Tampons:0})  objets {m.Objets}  ressources {m.Ressources}  nœuds {m.Noeuds}  orphelins {m.Orphelins}");
 
-        async Task Images(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        /// <summary>Seules les dernières images sont dessinées : sur une machine sans carte graphique, tout dessiner prendrait des heures.</summary>
+        async Task Images(int n)
+        {
+            for (int i = 0; i < n; i++) { RenderingServer.RenderLoopEnabled = n is > 1 and < 20 || n > 1 && i >= n - 8; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        }
 
         async Task Va(string scene)
         {
@@ -70,7 +74,7 @@ public partial class EssaiMemoire : Node
                 }
                 if (!sans.Contains("monde"))
                 {
-                    await Va("World"); var m = (World.Monde)GetTree().CurrentScene; for (int i = 0; i < 4000 && (i < 200 || m.Globe == null || m.Globe.EnAttente > 0 || m.Sauvages is not { EnChantier: 0 }); i++) await Images(1);
+                    await Va("World"); var m = (World.Monde)GetTree().CurrentScene; for (int i = 0; i < 4000 && (i < 200 || m.Globe == null || m.Globe.EnAttente > 0 || m.Sauvages is not { EnChantier: 0 }); i++) { await Images(1); RenderingServer.RenderLoopEnabled = false; }
                     if (m.Survie != null) m.Survie.Insensible = true; if (m.Globe != null) { _quittes.Add(("Globe", new(m.Globe))); _quittes.Add(("Planete", new(m.Globe.P))); }
                     m.Joueur.Voulu = Vector3.Forward; await Images(marche); Dit($"{t + 1}. planète", Releve());
                 }

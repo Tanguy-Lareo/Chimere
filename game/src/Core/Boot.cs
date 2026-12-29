@@ -18,7 +18,9 @@ public partial class Boot : Node
             return;
         }
         Reglages.Charge(GetTree()); ProcessMode = ProcessModeEnum.Always;
-        PartRegistry.EnsureLoaded(); if (!args.Contains("--sans-menage")) AddChild(new Menage { Name = "Menage" });
+        // Le titre lit les pièces lui-même, après avoir montré une image ; les autres scènes les lisent à leur premier besoin.
+        if (Reglages.Automate && !args.Contains("--depart")) PartRegistry.EnsureLoaded();
+        if (!args.Contains("--sans-menage")) AddChild(new Menage { Name = "Menage" });
     }
 
     public override void _UnhandledKeyInput(InputEvent e)
