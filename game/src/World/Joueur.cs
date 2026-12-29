@@ -228,7 +228,7 @@ public partial class Joueur : CharacterBody3D
             cible = EnSprint ? Course : Marche * 1.25f;
             // Patauger ralentit ; monter aussi, sauf pour les grimpeurs.
             cible *= 1f - 0.45f * Mathf.Clamp(ProfondeurEau / Mathf.Max(HauteurCorps, 0.1f), 0, 1);
-            if (IsOnFloor())
+            if (IsOnFloor() && Bete?.Suspendue != true)   // sous une voile, on glisse au-dessus de la pente
             {
                 float montee = -GetFloorNormal().Dot(avant);
                 if (montee > 0.12f) cible *= Mathf.Lerp(1f, _grimpe ? 0.75f : 0.38f, Bruit.Lisse(0.12f, 0.68f, montee));

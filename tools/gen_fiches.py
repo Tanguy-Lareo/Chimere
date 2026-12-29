@@ -584,12 +584,12 @@ P["enlaceur"] = {
 
 # Linceul d'ailleurs (artwork 15) : presque sans poids, il flotte sous sa voile ; ses filaments engourdissent ce qu'ils touchent. Fragile.
 P["linceul"] = {
-    "corps": (4, {"endurance": 3.5, "nage": 2, "vitesse": 1}, ["branchies"], {}),
+    "corps": (4, {"endurance": 3, "nage": 2, "vitesse": 2.5}, ["branchies"], {}),
     "tete": (1.4, {"resistance": 0.5}, [], {}),
     "bouche": (0.2, {"resistance": 0.5}, [], {"diet": ["proie", "poisson"]}),
     "yeux": (0.05, {}, ["vision_large"], {}),
     "cornes": (0.5, {"portee": 1.5}, ["engourdit"], {"siege": (0.0639, 0.0093, -0.0011), "levre": True}),
-    "dos": (2.2, {"endurance": 2, "saut": 1.5, "nage": 1}, ["suspend"], {}),
+    "dos": (2.2, {"endurance": 2, "saut": 1.5, "nage": 1, "portance": 80}, ["suspend"], {}),
 }
 
 # Coureur d'ailleurs (artwork 15) : bipède de course qui voit partout à la fois. Fragile ; ses bras ne portent rien (portance 0).
