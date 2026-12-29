@@ -17,6 +17,8 @@ public static class SoftNormals
     const float CosFold = 0.42f;   // ≈ 65°
 
     static readonly Dictionary<string, ArrayMesh> _cache = new();
+    /// <summary>Oublie les modèles adoucis (changement de scène) : la créature suivante n'adoucit que les siens.</summary>
+    public static void Oublie() => _cache.Clear();
 
     /// <summary>
     /// Matière d'une surface, d'après le nom du matériau du .glb. « Peau » : teinte de la créature modulée par le

@@ -392,6 +392,8 @@ public partial class Builder : Node3D
     }
 
     static readonly Dictionary<ulong, Vector3[]> _faces = new();   // triangles des modèles, lus une fois
+    /// <summary>Oublie les triangles lus pour viser (changement de scène).</summary>
+    public static void Oublie() => _faces.Clear();
 
     /// <summary>Slot de la pièce que l'on voit sous le point écran ; à quelques pixels près, pour les plus fines.</summary>
     public string PickPart(Vector2 screen)
