@@ -84,7 +84,10 @@ static class EssaisSecrets
         if (V("morte") && m.Survie != null)
         {
             var ou = Zone_(p, Zone.Prairie); await Va(ou); await images(30); m.Survie.Insensible = false; int adn = Session.Lignee?.F.Adn ?? 0; m.Survie.Blesse(99999f, "Essai."); await images(20); bool notee = x.LieuMort != null; m.Hud.Emet(); await images(20); m.Survie.Insensible = true;
-            var lieu = x.LieuMort ?? ou; x.Delai = 3f; await Va(l.Vers(lieu, 0.4f, 40f)); await images(260); bool tot = x.Debout; await Va(l.Vers(lieu, 0.4f, 160f)); await images(30); await Va(l.Vers(lieu, 0.4f, 70f), lieu); await images(20); bool debout = x.Debout; float dos = x.Regard;
+            var lieu = x.LieuMort ?? ou; x.Delai = 3f; await Va(l.Vers(lieu, 0.4f, 40f)); await images(260); bool tot = x.Debout; await Va(l.Vers(lieu, 0.4f, 160f)); await images(30);
+            // Le délai se compte à l'horloge de la machine, et l'essai court plus vite qu'elle.
+            for (ulong fin = Time.GetTicksMsec() + 3500; Time.GetTicksMsec() < fin;) await images(1);
+            await Va(l.Vers(lieu, 0.4f, 70f), lieu); await images(20); bool debout = x.Debout; float dos = x.Regard;
             await Marche(lieu, 22f); await images(170); float regard = x.Regard; await Marche(lieu, 6f); await images(400);
             controle("secret de la recousue", vus.Contains(Secret.Recousue) && notee && !tot && debout && dos <= 0 && regard >= 1f && !x.Debout, $"mort notée : {notee} ; revenue trop tôt : {tot} ; debout au retour : {debout} ; tête tournée à 22 m : {regard:0.0} ; hissée, place vide : {!x.Debout}");
         }
