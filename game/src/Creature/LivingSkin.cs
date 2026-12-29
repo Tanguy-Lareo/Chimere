@@ -53,10 +53,12 @@ public partial class LivingSkin
         public float F0, F1;
         public float Soft;   // rayon du congé (m)
         public float Lo, Hi, R1 = float.MaxValue, R2 = float.MaxValue;
+        public bool Pied;    // cheville : ce qui dépasse devant elle est au pied, même sous une jambe couchée vers l'arrière
         public float Share(Vector3 x, bool child)
         {
             var d = x - At; float t = d.Dot(Axis);
             float ax = Mathf.SmoothStep(Lo, Hi, t);
+            if (Pied) return child ? Mathf.Max(ax, Mathf.SmoothStep(F0, F1, d.Dot(Fore))) : ax;
             if (R1 == float.MaxValue || (ax <= 0 && F1 <= F0) || (child && t >= Hi)) return ax;
             // Tout ce qui est devant la charnière de la gueule est tenu par le crâne : les lèvres restent jointes.
             float side = 1f - Mathf.SmoothStep(R1, R2, (d - Axis * t).Length());
@@ -184,6 +186,7 @@ public partial class LivingSkin
             float libre = racines.Select(o => o.DistanceTo(at)).Where(d => d > 0.01f).DefaultIfEmpty(9f).Min();
             return Mathf.Min(rayon, Mathf.Max(rayon / gonfle, 0.38f * libre));
         }
+        bool libre = ProceduralWalker.Depareillee(c);
         foreach (var leg in c.Legs.Concat(c.Arms).Concat(c.Fins))
         {
             if (leg.Souple) { foreach (var b in leg.Bras) Enfile(b.Chair, b.Os); continue; }
@@ -200,6 +203,8 @@ public partial class LivingSkin
             float rk = Radius(leg.Lower, knee, d2, -0.02f, 0.08f), ra = Mathf.Min(rk, Radius(leg.Lower, ankle, d2, -0.08f, 0.02f));
             Link(u, l, knee, (d1 + d2).Normalized(), nageoire ? 0.5f * Epaisseur(leg.Lower, knee, d2, -0.02f, 0.12f) : 0.75f * rk, -0.95f * rk, 0.95f * rk);
             Link(l, f, ankle, d2, 0.7f * ra, -0.8f * ra, 0.8f * ra);
+            // Une patte démesurée se replie bien plus qu'au repos : ses orteils suivent le pied, pas le tibia.
+            if (!nageoire && libre) { f.Up.Pied = true; f.Up.Fore = Rel(leg.Foot).Basis.Z.Normalized(); f.Up.F0 = -0.3f * ra; f.Up.F1 = 0.5f * ra; }
         }
         Group prev = _body; Vector3 at0 = Vector3.Zero;
         if (c.QueueSouple) Enfile(c.TailSegments[0], c.TailSegments.ToArray(), c.Blueprint.Def(Slots.Queue)?.Animal == c.Blueprint.Def(Slots.Corps)?.Animal);

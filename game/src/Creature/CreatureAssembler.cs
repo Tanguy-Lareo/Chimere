@@ -64,6 +64,9 @@ public static partial class CreatureAssembler
             AttachChildren(c, bp, body);
             Rangs(c, bp);
             MatchLimbs(c, bp);
+            // Pattes trop courtes attachées plus bas : celle du milieu se règle de nouveau sur elles.
+            if (ProceduralWalker.AttacheBas(c)) AccordeMilieu(c, bp, c.Legs.FirstOrDefault(l => l.Front), c.Legs.FirstOrDefault(l => l.Hind));
+            ProceduralWalker.SortLeCou(c);
             AffineMilieu(c, bp);
             Raccorde(c, body);
             Voile(c, bp, body);
@@ -75,6 +78,7 @@ public static partial class CreatureAssembler
         Eveille(c);
         Ailes.Plie(c, peau);
         Degage(c, bp);
+        ProceduralWalker.Ecarquille(c);
         // Aperçu pendant un geste : les pièces telles quelles, sans soudure ni peau continue.
         if (!fuse) SoftNormals.Apply(c.Parts.Values.SelectMany(SeamFuser.OwnMeshes).Distinct().ToList());
         if (peau != null && !bp.Peinture.Vide) peau += "/" + bp.Peinture.Empreinte;   // même corps, autre peinture : autre peau

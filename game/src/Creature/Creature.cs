@@ -39,6 +39,10 @@ public class LegRig
     internal ProceduralWalker.Spring Swing;
     /// <summary>Ouverture du genou à l'image précédente (radians) ; 0 = inconnue.</summary>
     internal float Opening;
+    /// <summary>Pli du genou à l'image précédente.</summary>
+    internal Quaternion? Pli;
+    /// <summary>Étirement d'une patte trop courte pour son corps (1 = aucun).</summary>
+    internal float Etire = 1f;
     /// <summary>Hauteur hanche → sol, patte presque tendue à la verticale (unités du modèle).</summary>
     public float Droite => 0.95f * (Knee.Length() + Ankle.Length()) - TipOffset.Y;
     public float Length => (Knee.Length() + Ankle.Length()) * Scale;
@@ -136,6 +140,8 @@ public partial class Creature : Node3D
     }
 
     public override void _Ready() => UpdateJoints();
+    /// <summary>Pattes trop courtes pour ce corps : elles s'attachent plus bas que l'ancre.</summary>
+    internal bool Basse;
     /// <summary>Squelette et peau continue ; les pièces de Parts n'en sont plus que les repères.</summary>
     public LivingSkin Living { get; internal set; }
     public ShaderMaterial SkinMaterial { get; internal set; }
