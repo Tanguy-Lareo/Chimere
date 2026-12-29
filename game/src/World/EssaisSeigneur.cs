@@ -73,6 +73,7 @@ static class EssaisSeigneur
         // Le vaincre.
         await Pres(5f); q.Essaie(Seigneur.Humeur.Sommeil, 90); q.Bete.Vie = q.E.Vie; await images(60); int adn = Session.Lignee?.F.Adn ?? 0; v.Blesse(q.Bete, s.Degats, null); float surprise = q.E.Vie - q.Bete.Vie; int coups = 1; var grand = q.Bete; while (grand.Vivante && coups < 80) { v.Blesse(grand, s.Degats, null); coups++; await images(20); }
         await images(40); controle("le vaincre", !grand.Vivante && (q.Acquis & Seigneur.Fait.Vaincu) != 0 && surprise > s.Degats * 2.5f, $"premier coup {surprise:0} (dormeur), {coups} coups ; ADN +{(Session.Lignee?.F.Adn ?? 0) - adn} ; carnet : « {Seigneur.Bilan(m.Exploration.Carnet.F).Trim().Replace("\n", " / ")} »");
+        if (Session.Lignee is { } li) { await images(420); var gardee = Lignee.Ouvre(p.Param); controle("récompense gardée", li.F.Adn - adn >= 120 && gardee.F.Adn == li.F.Adn && ((Seigneur.Fait)gardee.F.Seigneur & Seigneur.Fait.Vaincu) != 0, $"ADN {adn} -> {li.F.Adn}, relu {gardee.F.Adn} ; pièces apprises : {string.Join(", ", li.F.Apprises)}"); }
         await images(300); controle("il ne revient pas", q.Bete == null || !q.Bete.Vivante, "une seule bête par planète");
 
         // « --portraits » : les signes et le fauve seulement, pour l'œil.
@@ -89,6 +90,7 @@ static class EssaisSeigneur
     /// <summary>Une vue d'un point, à « l » mètres, sous l'angle « a ».</summary>
     static async Task Photo(Monde m, string ou, Vector3 au, float l, float a, float haut)
     {
+        if (OS.GetCmdlineUserArgs().Contains("--trace") && m.Sauvages.Maitre?.Bete is { } sb) foreach (var pt in sb.C.Legs) { var bas = 1e9f; var ou_ = Vector3.Zero; foreach (var mi in pt.Foot.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()) for (int q = 0; q < 8; q++) { var c = mi.GlobalTransform * mi.GetAabb().GetEndpoint(q); if (c.Y < bas) { bas = c.Y; ou_ = c; } } GD.Print($"[essai] pied {ou.GetFile()} cheville à {pt.Foot.GlobalPosition.Y - m.Globe.HeightAt(pt.Foot.GlobalPosition.X, pt.Foot.GlobalPosition.Z):0.00} m du sol, bas {bas - m.Globe.HeightAt(ou_.X, ou_.Z):0.00}, vol {sb.EnVol}, pied avant {pt.Foot.GlobalBasis.Z.Normalized()}"); }
         DirAccess.MakeDirRecursiveAbsolute(ou.GetBaseDir()); var g = m.Globe; var cam = new Camera3D { Fov = 45 }; m.AddChild(cam); var espace = m.GetWorld3D().DirectSpaceState; float gene = 1e9f; var oeil = au;
         // L'angle demandé, ou le plus proche d'où ni arbre ni butte ne coupe la vue.
         for (int k = 0; k < 24; k++)
