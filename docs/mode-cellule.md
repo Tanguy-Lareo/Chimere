@@ -130,20 +130,21 @@ se creuse sous un choc et se bombe autour d'une proie.
 godot --path . res://scenes/Cellule.tscn                          # jouer
 godot --path . res://scenes/Cellule.tscn -- --pilote              # regarder jouer
 godot --headless --path . res://scenes/Cellule.tscn -- --essai    # contrôles (--long : 12 parties)
-godot --headless --path . res://scenes/Cellule.tscn -- --essai --mesure --graines=5   # difficulté
+godot --headless --path . res://scenes/Cellule.tscn -- --essai --mesure   # difficulté
 ```
 
 Autres options : `--regime=`, `--palier=0` à `4`, `--graine=`, `--shot=dossier [--seul=nom,…]`.
 
-**Mesuré** par des joueurs imités (`--essai --mesure --graines=5`) : ils voient tard, visent flou et ne connaissent que
+**Mesuré** par des joueurs imités (`--essai --mesure`, 24 parties par case) : ils voient tard, visent flou et ne connaissent que
 ce qui les a déjà blessés. « Novice » : 0,34 s de retard ; « habitué » : 0,20 s. Durée médiane, puis morts par partie :
 
 | | Algues | Chair | Deux |
 | --- | --- | --- | --- |
-| Novice, avant réglage | 16,4 min, 2,2 | 38,1 min, 2,0 (2 abandons sur 5) | 23,8 min, 2,0 |
-| **Novice, maintenant** | 11,5 min, 2,0 | 16,9 min, 1,6 | 15,7 min, 3,6 |
-| Habitué, avant réglage | 12,7 min, 0,4 | 24,0 min, 1,8 | 16,7 min, 0,8 |
-| **Habitué, maintenant** | 10,2 min, 1,0 | 14,0 min, 1,6 | 11,6 min, 0,6 |
+| Novice | 11,5 min, 2,1 | 18,2 min, 2,0 | 14,4 min, 1,8 |
+| Habitué | 10,5 min, 1,0 | 12,9 min, 1,1 | non remesuré |
+
+Une première mesure donnait 3,6 morts au régime « les deux ». C'était le hasard de 5 parties : d'une graine à l'autre, le même
+joueur meurt de 0 à 7 fois. Rien n'a été changé. En dessous d'une vingtaine de graines, ne pas conclure (`--mesure=deux` pour un seul régime).
 
 Les réglages, tous dans le même sens (plus dangereux, mais moins long) :
 
@@ -154,6 +155,9 @@ Les réglages, tous dans le même sens (plus dangereux, mais moins long) :
 - **Chasser nourrit davantage** et chaque palier demande moins : le régime carnivore était deux fois plus long que l'autre.
 
 Ces joueurs imités ne remplacent pas une vraie personne : ils donnent des écarts entre deux réglages, pas le plaisir.
+
+**La partie est gardée** (`Gardee.cs`, `user://…/cellule-en-cours.json`) à chaque changement d'échelle, à la pause et en quittant. Le titre
+propose alors « Reprendre la cellule ». Le fichier disparaît quand la lignée naît ; illisible ou d'une autre version, il est ignoré.
 
 **Reste à faire** :
 

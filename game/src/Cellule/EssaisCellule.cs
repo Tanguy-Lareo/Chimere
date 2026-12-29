@@ -90,10 +90,11 @@ public class EssaisCellule
     /// Mesure de la difficulté (« --mesure ») : des joueurs imités, novices puis habitués, jouent chacun une partie entière.
     /// Une ligne par niveau et par régime ; le détail par palier dit où l'on meurt.
     /// </summary>
+    /// <summary>D'une graine à l'autre, une même bouche va de 0 à 7 morts : sous une vingtaine de graines, la moyenne ne dit rien.</summary>
     async Task Mesure()
     {
-        int n = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--graines=")) is { } g ? int.Parse(g[10..]) : 6;
-        foreach (bool novice in new[] { true, false }) foreach (var regime in new[] { Regime.Algues, Regime.Chair, Regime.Deux })
+        int n = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--graines=")) is { } g ? int.Parse(g[10..]) : 24; string seul = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--mesure="))?[9..];
+        foreach (bool novice in new[] { true, false }) foreach (var regime in new[] { Regime.Algues, Regime.Chair, Regime.Deux }.Where(r => seul == null || r.ToString().ToLowerInvariant() == seul))
         {
             var durees = new List<float>(); var morts = new List<int>(); var parPalier = new float[5]; var mortsPalier = new int[5]; var causes = new List<string>(); float alerte = 0, total = 0; int abandons = 0; var premiere = new List<float>();
             for (int k = 1; k <= n; k++)
@@ -144,16 +145,26 @@ public class EssaisCellule
         await Clic(Milieu(ui.Bouton(Organite.Cils))); var a = ui.Vise(1.5f); var b2 = ui.Vise(2.3f); await Bouge(a); _m.GetViewport().PushInput(new InputEventMouseButton { Position = a, GlobalPosition = a, ButtonIndex = MouseButton.Left, Pressed = true }, true); await Bouge(b2); _m.GetViewport().PushInput(new InputEventMouseButton { Position = b2, GlobalPosition = b2, ButtonIndex = MouseButton.Left, Pressed = false }, true); await Attends(1);
         float ang = e.Plan.Poses.LastOrDefault(p => p.O == Organite.Cils).Angle; await Clic(ui.Vise(ang), MouseButton.Right); Controle("glisser déplace, clic droit retire et rembourse", Mathf.Abs(ang - 2.3f) < 0.06f && e.Plan.Nombre(Organite.Cils) == 0 && Mathf.IsEqualApprox(e.Adn, 50), $"angle {ang:0.00}");
         await Touche(Key.O); bool reprise = !ui.Ecran; await Touche(Key.Escape); bool pause = ui.Ecran; await Touche(Key.Escape); Controle("O referme, Échap met en pause puis reprend", reprise && pause && !ui.Ecran);
-        e.Joueur.Vie = -5; for (int i = 0; i < 1500 && !ui.Ecran; i++) await Attends(1); bool mort = ui.Ecran && !e.Vivant; await Clic(Milieu(ui.PremierBouton())); await Attends(2); Controle("mort puis renaissance par le bouton", mort && e.Vivant && !ui.Ecran);
+        // Des gains en rafale se cumulent ; des textes différents au même endroit s'écartent.
+        ui.EffaceMots(); var ou = e.Joueur.Pos; for (int i = 0; i < 4; i++) { ui.Mot("+3 ADN", ou, Colors.White); await Attends(4); }
+        ui.Mot("Organite appris : Piquant", ou, Colors.White); ui.Mot("Tu reprends ton noyau : +5 ADN", ou, Colors.White); await Attends(3); int couverts = 0; string[] textes = null;
+        for (int i = 0; i < 40; i++) { await Attends(1); var f = ui.Flottants(); textes ??= f.Textes; couverts = Mathf.Max(couverts, f.Couverts); }
+        Controle("les textes flottants ne se couvrent pas", couverts == 0 && textes.Contains("+12 ADN"), $"{string.Join(" | ", textes)}, {couverts} recouvrement(s)"); ui.EffaceMots();
+        // Quitter depuis la pause et revenir : la même lignée, au même endroit de sa croissance.
+        e.Palier = 2; e.Croissance = 0.4f; e.Morts = 2; e.Connus.Add(Organite.Piquant); await Touche(Key.Escape); var lu = Gardee.Lit(); string corps = string.Join(",", e.Plan.Poses); await Touche(Key.Escape); var neuf = new Ecosysteme(1, null); lu?.Rend(neuf);
+        Controle("la pause garde la cellule", lu != null && neuf.Palier == 2 && Mathf.Abs(neuf.Croissance - 0.4f) < 0.05f && neuf.Morts == 2 && Mathf.Abs(neuf.Adn - e.Adn) < 1.5f && neuf.Connus.SetEquals(e.Connus) && string.Join(",", neuf.Plan.Poses) == corps && neuf.Vivant, lu?.Dit ?? "rien de gardé");
+        e.Joueur.Vie = -5; for (int i = 0; i < 1500 && !ui.Ecran; i++) await Attends(1); bool mort = ui.Ecran && !e.Vivant; await Attends(60); await Clic(Milieu(ui.PremierBouton())); await Attends(2); Controle("mort puis renaissance par le bouton", mort && e.Vivant && !ui.Ecran);
         // Un coup mortel à l'instant même où la lignée s'accomplit : l'écran de mort ne doit pas remplacer celui de la fin.
         e.Termine += () => e.Joueur.Vie = -5;
-        e.Palier = 4; e.Croissance = 1.1f; await Attends(90); bool fin = ui.Ecran && e.Fini && e.Vivant; await Clic(Milieu(ui.PremierBouton())); await Attends(2); Controle("fin de phase et choix du milieu", fin && Heritage.Lit()?.Milieu == "eau");
+        e.Palier = 4; e.Croissance = 1.1f; for (int i = 0; i < 90 && !ui.Ecran; i++) await Attends(1);
+        // Un élan lancé à cet instant tombe sur l'écran de fin : il ne doit pas choisir le milieu.
+        var premier = ui.PremierBouton(); await Clic(Milieu(premier)); await Attends(3); Controle("un élan ne choisit pas le milieu", GodotObject.IsInstanceValid(premier) && ui.PremierBouton() == premier); await Attends(90); bool fin = ui.Ecran && e.Fini && e.Vivant; await Clic(Milieu(ui.PremierBouton())); await Attends(2); Controle("fin de phase et choix du milieu", fin && Heritage.Lit()?.Milieu == "eau");
     }
 
     public async Task Lance()
     {
         await _m.ToSignal(_m.GetTree(), SceneTree.SignalName.ProcessFrame);
-        if (OS.GetCmdlineUserArgs().Contains("--mesure")) { await Mesure(); _m.GetTree().Quit(); return; }
+        if (OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--mesure"))) { await Mesure(); _m.GetTree().Quit(); return; }
         try
         {
             Regles(); Organes(); Echelle(); await Scene(); await Gestes(); _m.Fige = true; int n = OS.GetCmdlineUserArgs().Contains("--long") ? 4 : 1;

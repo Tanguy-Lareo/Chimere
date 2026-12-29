@@ -11,4 +11,5 @@ joue() { # nom, options…
 joue terre --milieu=terre --bouche=chair --clavier=azerty; joue terre-reprise --milieu=terre --reprise --clavier=azerty
 joue eau --milieu=eau --bouche=algues --clavier=qwerty;    joue eau-reprise --milieu=eau --reprise --clavier=qwerty
 joue air --milieu=air --bouche=deux --clavier=azerty;      joue air-reprise --milieu=air --reprise --clavier=azerty
+joue cellule --milieu=goutte --bouche=deux --quitte-cellule --clavier=azerty; joue cellule-reprise --milieu=goutte --reprise --quitte-cellule --clavier=azerty
 echo "$mal partie(s) en échec, journaux dans $D"; [ $mal -eq 0 ]

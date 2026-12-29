@@ -55,9 +55,9 @@ public class Ecosysteme
 
     // ---------- Naissances ----------
 
-    public void Commence(Plan plan, int palier = 0)
+    public void Commence(Plan plan, int palier = 0, float croissance = 0)
     {
-        Vide(); _fini = false; Morts = Avalees = Mordues = 0; Subis = Adn = 0; Plan = plan; Palier = palier; Croissance = 0; Temps = 0; Passage = -1; Grace = palier == 0 ? 14 : 5;
+        Vide(); _fini = false; Morts = Avalees = Mordues = 0; Subis = Adn = 0; Plan = plan; Palier = palier; Croissance = croissance; Temps = 0; Passage = -1; Grace = palier == 0 ? 14 : 5;
         Incarne(new Vector2(0, 4)); for (int i = 0; i < 60; i++) Peuple(true);
     }
 

@@ -227,11 +227,14 @@ public partial class Faune : Node3D
             a.Fige -= dt;
             if (a.Fige > 0) { vmax = 0; a.Vitesse *= Mathf.Exp(-9f * dt); }
             a.Vitesse = Mathf.MoveToward(a.Vitesse, vmax, (poisson ? 7f : 16f) * dt);
+            float pied = poisson ? 0 : _ile.HeightAt(a.Pos.X, a.Pos.Z);
             for (int k = 0; k < 7; k++)
             {
                 float c = a.Cap + (k + 1) / 2 * (k % 2 == 0 ? 0.5f : -0.5f);
                 float ax = a.Pos.X + Mathf.Sin(c) * 1.1f, az = a.Pos.Z + Mathf.Cos(c) * 1.1f;
                 if (!Habitable(a, ax, az)) continue;
+                // Elle contourne les rochers : à grimper d'un bond sur un bloc de trois mètres, elle affamait tout ce qui chasse à pied.
+                if (!poisson && _ile.HeightAt(ax, az) - pied > 0.9f) continue;
                 a.Cap = c;
                 a.Pos += new Vector3(Mathf.Sin(c), 0, Mathf.Cos(c)) * a.Vitesse * dt;
                 break;

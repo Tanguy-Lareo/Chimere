@@ -28,7 +28,7 @@ public partial class JaugeCellule : Control
 public partial class InterfaceCellule : CanvasLayer
 {
     PhaseCellule _m; Control _racine, _jeu, _calque; JaugeCellule _croissance, _vie, _souffle; Label _adn, _taille, _palier, _titre, _sous, _aide, _alerte; ColorRect _noir;
-    readonly List<(Label L, Vector2 P, float T)> _mots = new(); float _tTitre = 99, _tNoir = 1; bool _noirVoulu;
+    readonly List<(Label L, Vector2 P, float T, int Adn)> _mots = new(); float _tTitre = 99, _tNoir = 1; bool _noirVoulu;
     Control _ecran; public bool Ecran => _ecran != null;
     static readonly Color Ivoire = new(0.96f, 0.94f, 0.88f), Pale = new(0.78f, 0.77f, 0.71f);
 
@@ -64,8 +64,31 @@ public partial class InterfaceCellule : CanvasLayer
 
     public void Mot(string texte, Vector2 monde, Color c)
     {
-        var l = Hud.Texte(18, 1, c); l.Text = texte; _jeu.AddChild(l); _mots.Add((l, monde, 0)); if (_mots.Count > 7) { _mots[0].L.QueueFree(); _mots.RemoveAt(0); }
+        // Plusieurs prises coup sur coup : un seul gain, qui grandit.
+        int adn = texte.StartsWith('+') && texte.EndsWith(" ADN") && int.TryParse(texte[1..^4], out int n) ? n : 0;
+        if (adn > 0 && _mots.FindIndex(m => m.Adn > 0 && m.T < 0.9f && m.P.DistanceTo(monde) < 6f) is >= 0 and var k)
+        {
+            var m = _mots[k]; m.Adn += adn; m.L.Text = $"+{m.Adn} ADN"; m.L.ResetSize(); _mots.RemoveAt(k); _mots.Add((m.L, monde, Mathf.Min(m.T, 0.3f), m.Adn)); return;
+        }
+        var l = Hud.Texte(18, 1, c); l.Text = texte; _jeu.AddChild(l); _mots.Add((l, monde, 0, adn)); if (_mots.Count > 7) { _mots[0].L.QueueFree(); _mots.RemoveAt(0); }
     }
+
+    /// <summary>Deux textes ne se couvrent jamais : le plus récent garde sa place, l'ancien monte ; contre le haut de l'écran, il passe dessous.</summary>
+    void Ecarte()
+    {
+        for (int i = _mots.Count - 2; i >= 0; i--)
+        {
+            var l = _mots[i].L; float y0 = l.Position.Y, pas = -1;
+            for (int essai = 0; essai < 16; essai++)
+            {
+                var gene = _mots.Skip(i + 1).Select(m => m.L).FirstOrDefault(o => o.GetRect().Intersects(l.GetRect())); if (gene == null) break;
+                float y = pas < 0 ? gene.Position.Y - l.Size.Y - 1 : gene.Position.Y + gene.Size.Y + 1; if (pas < 0 && y < 92) { pas = 1; y = y0; }
+                l.Position = l.Position with { Y = y };
+            }
+        }
+    }
+    /// <summary>Pour les essais : les textes flottants, et combien se couvrent.</summary>
+    public (string[] Textes, int Couverts) Flottants() { var l = _mots.Select(m => m.L).ToList(); return (l.Select(x => x.Text).ToArray(), l.SelectMany((a, i) => l.Skip(i + 1).Where(b => a.GetRect().Intersects(b.GetRect()))).Count()); }
 
     public void EffaceMots() { foreach (var m in _mots) m.L.QueueFree(); _mots.Clear(); }
 
@@ -81,9 +104,10 @@ public partial class InterfaceCellule : CanvasLayer
         _tTitre += dt; float a = Mathf.Min(Bruit.Lisse(0.3f, 1.6f, _tTitre), Bruit.Lisse(6.5f, 4.8f, _tTitre)); _titre.Modulate = _sous.Modulate = new Color(1, 1, 1, a);
         for (int i = _mots.Count - 1; i >= 0; i--)
         {
-            var (l, p, t) = _mots[i]; t += dt; if (t > 2.2f) { l.QueueFree(); _mots.RemoveAt(i); continue; }
-            _mots[i] = (l, p, t); var q = VersEcran(p + new Vector2(0, t * 1.1f)); l.Position = new Vector2(Mathf.Clamp(q.X - l.Size.X / 2, 12, _racine.Size.X - l.Size.X - 12), Mathf.Clamp(q.Y - 30, q.X < 400 ? 200 : 92, _racine.Size.Y - 90)); l.Modulate = new Color(1, 1, 1, Mathf.Min(1, (2.2f - t) * 1.4f));
+            var (l, p, t, adn) = _mots[i]; t += dt; if (t > 2.2f) { l.QueueFree(); _mots.RemoveAt(i); continue; }
+            _mots[i] = (l, p, t, adn); var q = VersEcran(p + new Vector2(0, t * 1.1f)); l.Position = new Vector2(Mathf.Clamp(q.X - l.Size.X / 2, 12, _racine.Size.X - l.Size.X - 12), Mathf.Clamp(q.Y - 30, q.X < 400 ? 200 : 92, _racine.Size.Y - 90)); l.Modulate = new Color(1, 1, 1, Mathf.Min(1, (2.2f - t) * 1.4f));
         }
+        Ecarte();
         _alerte.Text = e.Vivant && e.Betes.Any(b => b.Hote == j) ? "Quelque chose te boit. Élance-toi, encore et encore." : e.Vivant && j.Vie < j.VieMax * 0.3f ? "Ta membrane cède." : e.Vivant && e.Adn >= 12 && e.Temps < 240 && _m.Eco.Plan.Poses.Count < 3 ? "Assez d’ADN pour un organite : touche O." : e.Vivant && e.Palier == 0 && e.Croissance < 0.06f ? e.Plan.Regime switch { Regime.Chair => "Ce qui est plus petit que toi se mange. Va dessus, la bouche en avant.", Regime.Deux => "Algues, lambeaux, plus petits que toi : tout se mange. Va dessus, la bouche en avant.", _ => "Les algues sont ton repas. Nage dessus, la bouche en avant." } : "";
         _aide.Modulate = new Color(1, 1, 1, Mathf.Lerp(0.6f, 1f, Bruit.Lisse(40f, 30f, e.Temps))); _calque.QueueRedraw();
     }
@@ -103,6 +127,16 @@ public partial class InterfaceCellule : CanvasLayer
     }
 
     // ---------- Panneaux ----------
+
+    /// <summary>
+    /// Boutons sourds un instant. On s'élance d'un clic ou d'un coup d'espace : celui qui part au moment où l'écran paraît choisissait à la place du joueur.
+    /// </summary>
+    void Sourd(Control c, float duree)
+    {
+        var l = c.FindChildren("*", "Button", true, false).OfType<Button>().ToArray();
+        foreach (var b in l) { b.AddThemeStyleboxOverride("disabled", b.GetThemeStylebox("normal")); b.AddThemeColorOverride("font_disabled_color", b.GetThemeColor("font_color")); b.Disabled = true; }
+        GetTree().CreateTimer(duree).Timeout += () => { foreach (var b in l) if (IsInstanceValid(b)) b.Disabled = false; };
+    }
 
     void Ouvre(Control c) { Ferme(); _ecran = c; _racine.AddChild(c); _jeu.Visible = false; }
     public void Ferme() { _ecran?.QueueFree(); _ecran = null; _choix = false; _jeu.Visible = true; _choisi = null; }
@@ -142,12 +176,12 @@ public partial class InterfaceCellule : CanvasLayer
     {
         var v = Voile(out var col, 0.66f, 620); col.AddChild(Ligne("TA MEMBRANE S’OUVRE", 40, 9, Ivoire)); col.AddChild(Ligne(cause, 21, 1, new Color(0.90f, 0.62f, 0.52f)));
         col.AddChild(Ligne(perdu > 0 ? tueur ? $"Elle emporte {perdu} point{(perdu > 1 ? "s" : "")} d’ADN. Mange-la, et tu les reprends." : perdu > 1 ? $"{perdu} points d’ADN se dispersent." : "Un point d’ADN se disperse." : "Il ne reste rien de toi, sauf une cellule fille.", 18, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
-        Bouton(col, "Renaître dans une cellule fille", renaitre).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Écran titre", quitter); Ouvre(v);
+        Bouton(col, "Renaître dans une cellule fille", renaitre).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Écran titre", quitter); Ouvre(v); Sourd(v, 0.4f);
     }
 
     public void Pause(Action reprendre, Action recommencer, Action quitter)
     {
-        var v = Voile(out var col, 0.66f, 420); col.AddChild(Ligne("PAUSE", 40, 12, Ivoire)); col.AddChild(Ligne("Dehors, rien ne s’arrête vraiment.", 19, 1, Pale)); col.AddChild(Ligne("Une cellule ne se garde pas : partir, c’est la perdre.", 16, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
+        var v = Voile(out var col, 0.66f, 420); col.AddChild(Ligne("PAUSE", 40, 12, Ivoire)); col.AddChild(Ligne("Dehors, rien ne s’arrête vraiment.", 19, 1, Pale)); col.AddChild(Ligne("Ta cellule est gardée. Tu la retrouveras depuis l’écran titre.", 16, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
         Bouton(col, "Reprendre", reprendre).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Recommencer", recommencer); Bouton(col, "Écran titre", quitter); Ouvre(v);
         Button reglages = null; reglages = Bouton(col, "Réglages", () => Core.EcranReglages.Ouvre(this, reglages)); col.MoveChild(reglages, -2);
     }
@@ -157,7 +191,7 @@ public partial class InterfaceCellule : CanvasLayer
         var v = Voile(out var col, 0.64f); col.AddChild(Ligne("LE BORD DU MONDE", 50, 14, Ivoire)); col.AddChild(Ligne("Tu n’es plus une cellule. Où iras-tu grandir ?", 21, 1, Pale));
         col.AddChild(Ligne($"Tu emportes : {h.Adn} points d’ADN  ·  régime {h.NomRegime}  ·  {h.Trait}, {h.EffetTrait}", 17, 0, new Color(0.66f, 0.90f, 0.86f))); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
         var b = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; b.AddThemeConstantOverride("separation", 22); col.AddChild(b);
-        b.AddChild(Choix("L’eau", "Rester là où tout a commencé. Trois dimensions, et des ombres plus grandes que toi.", "Nageoires, branchies, tentacules", () => choisi("eau"))); b.AddChild(Choix("La terre", "Se hisser sur la vase, sécher, peser. Tenir debout.", "Pattes, sabots, mains", () => choisi("terre"))); b.AddChild(Choix("L’air", "Quitter le sol avant même de l’avoir connu.", "Ailes de plumes, ailes de peau", () => choisi("air"))); Ouvre(v);
+        b.AddChild(Choix("L’eau", "Rester là où tout a commencé. Trois dimensions, et des ombres plus grandes que toi.", "Nageoires, branchies, tentacules", () => choisi("eau"))); b.AddChild(Choix("La terre", "Se hisser sur la vase, sécher, peser. Tenir debout.", "Pattes, sabots, mains", () => choisi("terre"))); b.AddChild(Choix("L’air", "Quitter le sol avant même de l’avoir connu.", "Ailes de plumes, ailes de peau", () => choisi("air"))); Ouvre(v); Sourd(v, 0.9f);
     }
 
     public void Epilogue(string milieu, Heritage h, Action builder, Action recommencer, Action quitter)

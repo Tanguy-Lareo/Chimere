@@ -41,6 +41,8 @@ public partial class Joueur : CharacterBody3D
     public bool Nage { get; private set; }
     /// <summary>Sous la surface : elle va et vient en profondeur.</summary>
     public bool Plonge { get; private set; }
+    /// <summary>Courant subi en plongée (m/s), à redonner à chaque instant par ce qui le produit.</summary>
+    public Vector3 Courant;
     /// <summary>Elle vit dans l'eau ; à terre, elle échoue.</summary>
     public bool Aquatique { get; private set; }
     public bool Echouee => Aquatique && !Nage && _enAir < 0.3f;
@@ -87,7 +89,7 @@ public partial class Joueur : CharacterBody3D
     // Mesures de la créature, avec secours si elle est vide.
     public float HauteurCorps = 0.9f, Longueur = 1.8f, Largeur = 0.7f, Course = 5f, Marche = 2.3f, VitNage = 1.5f, Saut = 0.8f, Portee = 1.2f, Sommet = 1.4f;
     bool _grimpe;
-    float _rayon, _cap, _capAffiche, _tourMax, _vitesse, _enAir, _grimpeTemps, _surPlace, _tTemoin, _degage; Vector3 _temoin, _fuite; int _cote = 1;
+    float _rayon, _cap, _capAffiche, _tourMax, _vitesse, _enAir, _grimpeTemps, _mouillee, _surPlace, _tTemoin, _degage; Vector3 _temoin, _fuite; int _cote = 1;
     Vector3 _posAvant, _posApres;
     float _monte;
     Terrain _ile;
@@ -307,7 +309,7 @@ public partial class Joueur : CharacterBody3D
                 float veut = !Actif ? 0 : Pique ? -1f : ToucheSaut ? 1f : _deFond && Aquatique ? Mathf.Min(0f, 0.6f * Pente * force - 0.8f) : Pente * force; _monte = Mathf.MoveToward(_monte, veut, 3f * dt);
                 float vy = _monte * Mathf.Max(1.6f, 0.75f * VitNage * (EnSprint ? 1.35f : 1f)) + (Aquatique || veut < -0.1f ? 0f : 0.35f);
                 if (Fond < 0.5f && vy > 0 && !(EnSprint && ToucheSaut)) vy = Mathf.Min(vy, 0.8f);
-                vel.Y = Mathf.Lerp(vel.Y, vy, 1f - Mathf.Exp(-3.5f * dt));
+                vel += new Vector3(Courant.X, 0, Courant.Z); vel.Y = Mathf.Lerp(vel.Y, vy + Courant.Y, 1f - Mathf.Exp(-3.5f * dt)); Courant = Vector3.Zero;
                 // Bond : lancée à pleine vitesse vers le haut, elle crève la surface.
                 if (pos.Y >= flotte)
                 {
@@ -325,6 +327,12 @@ public partial class Joueur : CharacterBody3D
             if (IsOnFloor()) { _enAir = 0; if (vel.Y < 0) vel.Y = 0; }
             else { _enAir += dt; vel.Y -= Gravite * dt; if (Bete?.Voile != null && (ToucheSaut || Bete.Suspendue)) vel.Y = Mathf.Max(vel.Y, -2.4f); }
             if (SautDemande && _enAir < 0.14f && Actif) { vel.Y = Mathf.Sqrt(2f * Gravite * (Aquatique ? 0.3f : Saut)); if (Aquatique) _vitesse = 2.2f; _enAir = 1f; }
+            // Au sortir de l'eau, les pattes au fond, elle se hisse sur une berge trop raide pour marcher : l'élan dure le temps de deux ou trois mètres, pas d'une falaise.
+            _mouillee = ProfondeurEau > 0.12f ? 1.3f : _mouillee - dt;
+            if (_mouillee > 0 && !Aquatique && Actif && force > 0.3f && IsOnWall() && GetWallNormal() is { Y: > 0.15f } n0 && n0.Dot(avant) < -0.3f)
+            {
+                vel.Y = Mathf.Max(vel.Y, 2.1f); vel.X = avant.X * 1.5f; vel.Z = avant.Z * 1.5f; _enAir = 0; _surPlace = _degage = 0; _grimpeTemps = 0.25f;
+            }
             // Grimpe : une bête qui saisit s'élève le long des parois qu'elle pousse.
             if (_grimpe && PeutSprinter && force > 0.3f && IsOnWall() && GetWallNormal().Dot(avant) < -0.35f)
             {

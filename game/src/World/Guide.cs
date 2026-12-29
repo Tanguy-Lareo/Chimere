@@ -40,6 +40,7 @@ public partial class Guide : Node
         // Sous l'eau, les traits de lumière de la terre ne mènent nulle part : on dit où chercher.
         if (f.Lieux.Count == 0 && _m.Joueur.Aquatique) { var g = _m.Globe; var h = g.Ici(_m.Joueur.GlobalPosition); var l = g.P.Lieux.Where(x => x.Marin && !g.Decouverts.Contains(x.Id)).OrderBy(x => x.Dir.DistanceTo(h)).FirstOrDefault(); if (l != null) return $"Quelque chose bat au fond de l’eau, {_a.Ou(l.Dir)}"; }
         if (f.Lieux.Count == 0) return "Suis un trait de lumière : quelque chose t’attend à son pied";
+        if (f.Victoires == 0 && _m.Joueur.Aisance >= 1f && _m.Joueur.EnVol && _m.Sauvages.Betes.Any(b => b.Libre && !b.EnVol && !b.Marine && b.Pos.DistanceTo(_m.Joueur.GlobalPosition) < 30f)) return "Fonds sur elle   (Ctrl)   et frappe en tombant : la vitesse fait la force du coup";
         if (f.Victoires + f.Alliees.Count == 0) return _m.Joueur.Aquatique || _m.Joueur.Aisance >= 1f ? "Approche une bête : appelle-la   (C)   ou abats-la. Les deux t’apprennent son corps" : "Approche une bête à pas de loup   (Ctrl) : appelle-la   (C)   ou abats-la. Les deux t’apprennent son corps";
         if (f.Generation < 2) return _a.Distance < Aventure.Pres ? "Tu es au nid : change de corps   (N)" : "Assez d’ADN pour changer : rentre au nid   (N dit où il est)";
         return "";

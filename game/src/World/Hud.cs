@@ -201,6 +201,8 @@ public partial class Hud : CanvasLayer
     public void AideNid(string t) { _aide.Text = _nidDit == null ? _aide.Text.Replace("Échap  pause", t + "     Échap  pause") : _aide.Text.Replace(_nidDit, t); _nidDit = t; }
     /// <summary>Retire à l'instant le bandeau de découverte (prises de vue).</summary>
     public void EffaceDecouverte() => _tLieu = 99;
+    /// <summary>Dernier titre annoncé (lieu, âge, événement).</summary>
+    public string Bandeau => _nomLieu.Text;
     public bool DecouverteVisible => _tLieu < 9f;
     /// <summary>Nom de la planète, ou rien sur l'île de test.</summary>
     public void Monde(string nom)
@@ -232,6 +234,10 @@ public partial class Hud : CanvasLayer
         _mort = true; _son.Visible = false;
         _titre.Text = "TA CHIMÈRE EST MORTE"; _soustitre.Text = cause; _btnPrincipal.Text = "Renaître";
         _voile.Visible = true; _btnPrincipal.GrabFocus();
+        // Un saut ou un coup lancé à l'instant de la mort ne doit pas faire renaître avant qu'on ait lu pourquoi.
+        var l = new System.Collections.Generic.List<Button>(); foreach (var n in _menu.GetChildren()) if (n is Button { Disabled: false } b) l.Add(b);
+        foreach (var b in l) { b.AddThemeStyleboxOverride("disabled", b.GetThemeStylebox("normal")); b.AddThemeColorOverride("font_disabled_color", b.GetThemeColor("font_color")); b.Disabled = true; }
+        GetTree().CreateTimer(0.6f).Timeout += () => { foreach (var b in l) if (IsInstanceValid(b)) b.Disabled = false; };
     }
 
     /// <summary>Simule le bouton « Renaître » (essais automatiques).</summary>
@@ -248,7 +254,7 @@ public partial class Hud : CanvasLayer
         _zone.Modulate = _sousZone.Modulate = new Color(1, 1, 1, a);
         _coup = Mathf.MoveToward(_coup, 0, dt * 1.6f); _sang.Visible = _coup > 0.01f; ((ShaderMaterial)_sang.Material).Regle("force", _coup);
         _tNote += dt; float haut = _tLieu < 9f ? -372 : -186; _note.OffsetTop = haut; _note.OffsetBottom = haut + 26; _note.Modulate = new Color(1, 1, 1, Bruit.Lisse(3.2f, 2.3f, _tNote));
-        _tLieu += dt; float d = Mathf.Min(Bruit.Lisse(0f, 0.8f, _tLieu), Bruit.Lisse(9f, 7.4f, _tLieu)); _panneau.Modulate = new Color(1, 1, 1, d); _invite.Modulate = new Color(1, 1, 1, 1 - d);
+        _tLieu += dt; float d = Mathf.Min(Bruit.Lisse(0f, 0.8f, _tLieu), Bruit.Lisse(9f, 7.4f, _tLieu)); _panneau.Modulate = new Color(1, 1, 1, d); _invite.Modulate = new Color(1, 1, 1, Mathf.Max(0, 1 - 8 * d));   // l'invite attend que le bandeau, au même endroit, soit effacé
         _aide.Modulate = new Color(1, 1, 1, AideVisible ? Mathf.Lerp(0.6f, 1f, Bruit.Lisse(40f, 30f, _tAide)) : 0f); _pied.Modulate = _aide.Modulate;
         if (_tNoir < 1f && _tNoir > 0f) { _tNoir = Mathf.Max(0, _tNoir - dt * 0.8f); _noir.Color = _noir.Color with { A = _tNoir }; }
         _noir.Visible = _tNoir > 0; _forme.Modulate = new Color(1, 1, 1, _tNoir >= 1f ? 1f : Bruit.Lisse(0.6f, 1f, _tNoir));

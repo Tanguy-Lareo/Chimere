@@ -117,9 +117,10 @@ public class Lignee
     public List<PartDef> Apprend(CreatureBlueprint b, int n) => Retient(b.Parts.Values.Select(e => PartRegistry.Get(e.Id)), n);
 
     /// <summary>Savoir trouvé dans un lieu : une pièce rare au hasard, la même pour ce lieu.</summary>
-    public PartDef Revele(int graine)
+    public PartDef Revele(int graine, Func<PartDef, bool> choix = null)
     {
         var l = PartRegistry.All.Where(d => !Connait(d) && !Catalogue.DAilleurs(d.Animal)).OrderBy(d => d.Id, StringComparer.Ordinal).ToList(); if (l.Count == 0) return null;
+        if (choix != null && l.Where(choix).ToList() is { Count: > 0 } c) l = c;
         return Retient(new[] { l[new Random(graine).Next(l.Count)] }, 1).FirstOrDefault();
     }
 
