@@ -161,21 +161,23 @@ public partial class Planete
         var lac = new Nappe { Plan = v.Plan, Rayon = rc * 0.74f, Niveau = v.Plaine + H - 6.2f, Creux = 0.6f, Graine = r.Next(1000), Lave = true, Cratere = true };
         // Lacs au pied du cône, chacun nourri par une coulée ; puis quelques mares isolées.
         var az = new List<float>();
-        for (int k = 0; k < 3; k++)
+        // Pays trop étroit pour un grand lac : un petit, plus près du bord, pour que le cône coule toujours quelque part.
+        for (int k = 0; k < 3 || k < 7 && c.Coulees.Count == 0; k++)
         {
-            Vector2 lieu = default; float rl = Entre(r, 11, 19), nl = -1e9f, az0 = 0;
+            bool serre = k >= 3; float tient = serre ? 0.62f - 0.08f * (k - 3) : 0.75f;
+            Vector2 lieu = default; float rl = serre ? Entre(r, 7, 10) : Entre(r, 11, 19), nl = -1e9f, az0 = 0;
             for (int i = 0; i < 36; i++)
             {
                 float a = i * 0.1745f + Entre(r, 0, 0.1f); if (az.Any(o => Mathf.Abs(Mathf.AngleDifference(o, a)) < 0.95f)) continue;
                 var p = Polaire(a, R + rl * 0.7f + Entre(r, 2, 26)); var d = v.Plan.De(p);
-                float coeur = Coeur(v.Plan, p, rl * 1.4f, Zone.Feu), sen = Sentier(d); if (coeur < 0.75f || sen < rl * 1.35f + 6f) continue;
+                float coeur = Coeur(v.Plan, p, rl * 1.4f, Zone.Feu), sen = Sentier(d); if (coeur < tient || sen < rl * 1.35f + 6f) continue;
                 float n = coeur * 20 + Mathf.Min(sen, 30) * 0.3f; for (int j = 1; j < 6; j++) n += Mathf.Min(Sentier(v.Plan.De(p * j / 6f)), 14) * 0.5f;
                 if (n > nl) { nl = n; lieu = p; az0 = a; }
             }
             if (nl < -1e8f) continue;
             az.Add(az0);
             var l = new Nappe { Plan = new Plan(v.Plan.De(lieu), Rayon), Rayon = rl, Creux = 0.6f, Graine = r.Next(1000), Lave = true };
-            l.Niveau = Rivage(l, 0.45f); if (l.Niveau < 0.9f) continue;
+            l.Niveau = Rivage(l, 0.45f); if (l.Niveau < 0.9f || Mord(l)) continue;
             c.Nappes.Add(l); c.Coulees.Add(Trace(v, lac, l, lieu, r));
         }
         for (int k = 0, e = 0; k < 4 && e < 60; e++)
@@ -183,7 +185,7 @@ public partial class Planete
             float rl = Entre(r, 5.5f, 11f); var p = Polaire(Entre(r, 0, 6.28f), Entre(r, 24, 185)); var d = c.Plan.De(p);
             if (Sentier(d) < rl * 1.35f + 6f || Coeur(c.Plan, p, rl * 1.5f, Zone.Feu) < 0.75f || ProcheLave(c, d) < rl + 16f || c.Volcans.Any(o => o.Plan.Vers(d).Length() < o.R * 1.05f + rl)) continue;
             var l = new Nappe { Plan = new Plan(d, Rayon), Rayon = rl, Creux = 0.6f, Graine = r.Next(1000), Lave = true }; l.Niveau = Rivage(l, 0.45f);
-            if (l.Niveau < 0.9f) continue;
+            if (l.Niveau < 0.9f || Mord(l)) continue;
             c.Nappes.Add(l); k++;
         }
         c.Nappes.Add(lac);
@@ -196,6 +198,13 @@ public partial class Planete
             Fume(c, d, Entre(r, 0.5f, 1f)); k++;
         }
         void Fume(Contree c, Vector3 d, float f) => c.Fumerolles.Add(new Fumerolle { Dir = d, Force = f, Sombre = true });
+    }
+
+    /// <summary>La rive touche-t-elle un sentier ? Au centre d'un grand lac, « Sentier » répond « loin » alors que le chemin serpente jusqu'au bord.</summary>
+    bool Mord(Nappe n)
+    {
+        for (int i = 0; i < 24; i++) { float a = i * 0.2618f, c = Mathf.Cos(a), s = Mathf.Sin(a); if (Sentier(n.Plan.De(new Vector2(c, s) * (n.Rive(c, s) + 1f))) < 2.2f) return true; }
+        return false;
     }
 
     /// <summary>Niveau d'une nappe : juste sous le point le plus bas de sa rive.</summary>
@@ -229,7 +238,7 @@ public partial class Planete
             float rl = k == 0 ? Entre(r, 12, 15) : Entre(r, 4.5f, 10.5f); var p = Polaire(Entre(r, 0, 6.28f), k == 0 ? Entre(r, 30, 80) : Entre(r, 22, 180)); var d = c.Plan.De(p);
             if (Sentier(d) < rl * 1.3f + 4f || Coeur(c.Plan, p, rl * 1.4f, Zone.Soufre) < 0.75f || c.Nappes.Any(o => o.Plan.Vers(d).Length() < o.Rayon * 1.3f + rl * 1.3f + 9f)) continue;
             var l = new Nappe { Plan = new Plan(d, Rayon), Rayon = rl, Creux = 0.55f, Graine = r.Next(1000), Teinte = Entre(r, 0, 1) }; l.Niveau = Rivage(l, 0.10f);
-            if (l.Niveau < 0.7f) continue;
+            if (l.Niveau < 0.7f || Mord(l)) continue;
             c.Nappes.Add(l); k++;
         }
         for (int k = 0, e = 0; k < 9 && e < 120; e++)

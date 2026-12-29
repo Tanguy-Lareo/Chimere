@@ -423,7 +423,7 @@ public partial class Planete
 
     /// <summary>Un lieu par région au moins, deux dans les grandes ; jamais trop près l'un de l'autre ni du départ.</summary>
     /// <summary>Rayon au sol de chaque genre de lieu, au plus large de ses variantes : construire le modèle serait bien plus long.</summary>
-    static readonly float[] Emprises = { 25, 32, 17, 14, 13, 16, 19, 20, 23, 14, 18, 19 };
+    static readonly float[] Emprises = { 25, 32, 17, 14, 13, 16, 19, 20, 23, 14, 19, 19 };
 
     void PlaceLieux()
     {

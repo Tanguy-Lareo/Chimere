@@ -550,7 +550,8 @@ public class Merveilles
         // Petite planète déjà prise par ses montagnes : on retente, les moins vastes d'abord.
         if (p.Param.Eau <= 0.9f) for (int k = 0; k < 3 && Toutes.Count < 3; k++) foreach (var g in file.Distinct().OrderBy(g => RayonDe(g, p)).ToList()) if (Toutes.Count < 3 && Toutes.All(m => m.Genre != g)) Place(g, r, 18f + 6f * k);
         // Terres étroites entre deux mers : le hasard rate les rares places. On les cherche alors partout, les moins vastes d'abord.
-        if (p.Param.Eau <= 0.9f) foreach (var g in file.Distinct().OrderBy(g => RayonDe(g, p)).ToList()) if (Toutes.Count < 3 && Toutes.All(m => m.Genre != g)) Place(g, r, 30f, true);
+        int moins = p.Param.Eau > 0.9f ? 1 : 3;
+        foreach (var g in file.Distinct().OrderBy(g => RayonDe(g, p)).ToList()) if (Toutes.Count < moins && Toutes.All(m => m.Genre != g)) Place(g, r, 30f, true);
     }
 
     /// <summary>Directions (plan local) par où une merveille débouche de plain-pied.</summary>
