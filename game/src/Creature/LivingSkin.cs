@@ -238,13 +238,14 @@ public partial class LivingSkin
         if (!draw) { Assouplit(); return; }
         Reperes = new Gabarit(c, BackLength);
         if (peau != null && _peaux.TryGetValue(peau, out var deja)) { Partage(deja); return; }
-        _cle = peau; _sauvage = differe; Lis();
+        _cle = peau; _sauvage = differe;
+        if ((!differe || peau != null) && !GardeRepliees && Trouve()) _aLire = true; else Lis();
         if (differe) return;
         Trie(); Unit(); Soude(); Finit();
     }
     string _cle; bool _sauvage;
     /// <summary>Vrai tant que la peau n'a pas été soudée (assemblage différé).</summary>
-    public bool ACalculer => _lus != null;
+    public bool ACalculer => _lus != null || _aLire;
 
     /// <summary>Peau déjà soudée d'une créature identique : la souder prend l'essentiel du temps d'assemblage.</summary>
     record Peau(Mesh Maillage, Skin Os, (string key, bool hard)[] Surfaces, bool Soudee, Material Chair, ImageTexture Teinte, ImageTexture Enduit, bool Corne, float Relief);
@@ -548,6 +549,7 @@ public partial class LivingSkin
     /// <summary>Deuxième temps : sépare les volumes de chair de ce qui est posé dessus. Calcul pur, possible sur un autre fil.</summary>
     public void Trie()
     {
+        if (_aLire) { Relit(); return; }
         var shells = _volumes = new(); var owners = _maitres = new(); var parts = _parts = new(); var tufts = _meches = new();
         foreach (var (key, g, mat, kind, posee, p, c, p2, aile) in _lus)
         {
@@ -587,11 +589,16 @@ public partial class LivingSkin
     }
 
     /// <summary>Troisième temps, sur le fil du jeu : union exacte des volumes, faite par le moteur.</summary>
-    public void Unit() => _unions = _couches.Select(c => SkinWelder.Union(c.volumes)).ToList();
+    public void Unit()
+    {
+        if (_aLire) { if (_tissus != null) return; _aLire = false; Lis(); Trie(); }   // fichier abîmé : la peau se calcule
+        _unions = _couches.Select(c => SkinWelder.Union(c.volumes)).ToList();
+    }
 
     /// <summary>Quatrième temps, le plus long : arrondit les jonctions, plante le poil, répartit les os. Calcul pur, possible sur un autre fil.</summary>
     public void Soude()
     {
+        if (_aLire) return;
         var shells = _volumes; var owners = _maitres; var parts = _parts; var tufts = _meches;
         var cuirasses = shells.Where(s => s.Flat && s.C.Count(c => Filets.Cuirasse(c.A)) > 0.1f * s.C.Length).Select(s => s.Tag).ToHashSet();
         var couches = _couches.Zip(_unions ?? _couches.Select(_ => (List<(Vector3[] p, int shell, int tri)>)null), (couche, union) => SkinWelder.Weld(couche.volumes, union, (a, b) =>
@@ -648,13 +655,24 @@ public partial class LivingSkin
     void Toiles()
     {
         var l = _tissus.Select(t => new Toile.Etoffe(t.Cle.key, t.Cle.hard, t.P, t.C, t.OP, t.OF, t.OB, t.OW)).ToList();
-        Toile.Numerote(l, _sauvage); var p = _c.Blueprint.Peinture; if (p.Vide) return;
-        _toile = new Toile(Reperes, l); _toile.Peint(p);
+        Toile.Numerote(l, _sauvage); Enduis(l);
+    }
+
+    void Enduis(List<Toile.Etoffe> l = null)
+    {
+        var p = _c.Blueprint.Peinture; if (p.Vide) return;
+        _toile = new Toile(Reperes, l ?? _tissus.Select(t => new Toile.Etoffe(t.Cle.key, t.Cle.hard, t.P, t.C, t.OP, t.OF, t.OB, t.OW)).ToList()); _toile.Peint(p);
     }
 
     /// <summary>Dernier temps, sur le fil du jeu : confie la peau au moteur et l'attache au squelette.</summary>
     public void Finit()
     {
+        if (_aLire)
+        {
+            _aLire = false; var mats = _matieres.Any(k => k >= 0) ? Dures() : null;
+            _tissus = _tissus.Select((t, i) => t with { Mat = _matieres[i] < 0 ? _c.SkinMaterial : mats[_matieres[i]] }).ToList();
+        }
+        else _aGarder = _unions == null ? null : _tissus;   // sans union (vignettes), ce n'est pas la vraie peau
         var tissus = _tissus; _relus = _lus; _lus = null; _tissus = null; _volumes = null; _maitres = null; _parts = _meches = null; _unions = null; _couches = null;
         if (tissus == null || tissus.Count == 0) return;
         var mesh = new ArrayMesh(); bool plis = tissus.Any(t => t.P2 != null);
@@ -685,7 +703,8 @@ public partial class LivingSkin
         }
         Montre(mesh, null);
         bool corne = false;
-        if (_toile != null) { Montre(_toile, corne = _toile.CorneTouchee(_c.Blueprint.Peinture)); if (!GardeToile) _toile = null; }
+        if (_peinte is { } relue) { (_teinte, _enduit) = Toile.Images(relue); _peinte = null; Enduit(corne = _c.Blueprint.Peinture.Couches.Any(k => (k.Sur & Matieres.Corne) != 0)); }
+        else if (_toile != null) { Montre(_toile, corne = _toile.CorneTouchee(_c.Blueprint.Peinture)); if (!GardeToile) { if (_fichierTeinte != null) _teinteAGarder = _toile.Octets(); _toile = null; } }
         if (_cle != null) _peaux[_cle] = new Peau(Mesh.Mesh, Mesh.Skin, Surfaces.ToArray(), Welded, _c.SkinMaterial, _teinte, _enduit, corne, Relief);
     }
 

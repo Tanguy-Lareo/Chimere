@@ -65,10 +65,11 @@ public partial class Monde : Node3D
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInsideTree()) return;
-        Construit();
+        Chrono.Debut(); Construit(); Chrono.Publie();
         Hud.LeveNoir();
         _pret = true;
         if (_dossierCaptures != null) { _ = new Captures(this, _dossierCaptures).Lance(); return; }
+        if (Chrono.Actif) { _ = Chrono.Marche(this); return; }
         if (_essai) { Surveille(Globe != null ? new EssaisPlanete(this).Lance() : new Essais(this).Lance()); return; }
         if (!_auto) Input.MouseMode = Input.MouseModeEnum.Captured;
     }
@@ -79,7 +80,7 @@ public partial class Monde : Node3D
         Ambiance = new Ambiance { Name = "Ambiance" };
         AddChild(Ambiance);
         if (Session.Planete != null) ConstruitPlanete(); else ConstruitIle();
-        ulong t1 = Time.GetTicksMsec();
+        ulong t1 = Time.GetTicksMsec(); Chrono.Marque("décor : reste");
 
         Joueur = new Joueur();
         AddChild(Joueur);
@@ -92,20 +93,21 @@ public partial class Monde : Node3D
         AddChild(Cam);
         Cam.Cadre(Joueur, Sol);
         Cam.MakeCurrent();
-        Ambiance.Suit(Sol, Joueur.GlobalPosition, 0, true);
+        Ambiance.Suit(Sol, Joueur.GlobalPosition, 0, true); Chrono.Marque("bête du joueur");
 
         if (_survie)
         {
             Faune = new Faune { Name = "Faune" };
             AddChild(Faune);
-            Faune.Peuple(this);
-            if (Globe != null) { Sauvages = new Sauvages { Name = "Sauvages" }; AddChild(Sauvages); Sauvages.Peuple(this); }
+            Faune.Peuple(this); Chrono.Marque("petite faune");
+            if (Globe != null) { Sauvages = new Sauvages { Name = "Sauvages" }; AddChild(Sauvages); Sauvages.Peuple(this); Chrono.Marque("espèces : reste"); }
             Survie = new Survie { Name = "Survie" };
             AddChild(Survie);
             Survie.Prepare(this);
         }
 
         if (Globe != null) { Bancs = new Bancs(); AddChild(Bancs); Bancs.Peuple(this); }
+        Chrono.Marque("bancs, survie");
         if (Globe != null) { Dangers = new Dangers { Name = "Dangers" }; AddChild(Dangers); Dangers.Prepare(this); }
         if (Sauvages != null) { Visiteurs = new Visiteurs { Name = "Visiteurs" }; AddChild(Visiteurs); Visiteurs.Prepare(this); }
         if (Globe != null) { Exploration = new Exploration { Name = "Exploration" }; AddChild(Exploration); Exploration.Prepare(this); }
@@ -117,6 +119,7 @@ public partial class Monde : Node3D
         Hud.AutreMonde += () => { GetTree().Paused = false; GetTree().ChangeSceneToFile("res://scenes/Generateur.tscn"); };
         Hud.Quitter += () => GetTree().Quit();
         Hud.RetourBuilder += () => { Session.Lignee = null; VersBuilder(); };
+        Chrono.Marque("visiteurs, carte, sons");
         GD.Print($"[monde] {(Globe == null ? "île" : "planète " + Globe.P.Param.Nom)} {t1 - t0} ms, créature et faune {Time.GetTicksMsec() - t1} ms, {Sol.Ressources.Count} ressources fixes");
     }
 
@@ -142,9 +145,9 @@ public partial class Monde : Node3D
 
     void ConstruitPlanete()
     {
-        var g = new Globe(new Planete(Session.Planete)); Sol = g;
+        Chrono.Marque("ambiance"); var p = new Planete(Session.Planete); Chrono.Marque("planète : calcul"); var g = new Globe(p); Sol = g; Chrono.Marque("globe : catalogue et modèles");
         AddChild(g);
-        g.Charge(true);
+        g.Charge(true); Chrono.Marque("globe : parcelles");
     }
 
     /// <summary>La planète roule pour garder la bête au sommet ; tout ce qui vit dans la scène suit le même mouvement.</summary>

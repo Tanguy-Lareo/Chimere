@@ -49,9 +49,10 @@ public partial class Seigneur : Node
         var s = new Seigneur { Name = "Seigneur", _m = m, _g = m.Globe, _j = m.Joueur, _v = v }; var p = m.Globe.P.Param; var carnet = new Carnet(p).F;
         s.Acquis = (Fait)(Session.Lignee?.F.Seigneur ?? carnet.FaitSeigneur);
         if (!s.PoseTerritoire()) { s.Free(); return null; }
+        Chrono.Marque("seigneur : territoire");
         v.AddChild(s); var pays = m.Globe.P.ZoneAt(s.Centre); ulong t0 = Sauvages.Depart(); bool connu = carnet.TirageSeigneur / 100 == Seigneurs.Version;
-        var (plan, essai, defauts) = connu ? (Seigneurs.Tire(p.Graine, carnet.TirageSeigneur % 100, pays, p.Etrangete), carnet.TirageSeigneur % 100, new List<string>()) : Seigneurs.Choisit(s, p.Graine, pays, p.Etrangete);
-        s._tirage = Seigneurs.Version * 100 + essai; var (nom, titre) = Seigneurs.Nomme(p.Graine, pays); plan.Name = nom; var st = Seigneurs.Chiffres(plan);
+        var (plan, essai, defauts) = connu ? (Seigneurs.Tire(p.Graine, carnet.TirageSeigneur % 100, pays, p.Etrangete), carnet.TirageSeigneur % 100, new List<string>()) : Seigneurs.Retrouve(s, p, pays, p.Etrangete);
+        Chrono.Marque("seigneur : jugement"); s._tirage = Seigneurs.Version * 100 + essai; var (nom, titre) = Seigneurs.Nomme(p.Graine, pays); plan.Name = nom; var st = Seigneurs.Chiffres(plan);
         s.Titre = titre;
         s.E = new Espece
         {
@@ -66,6 +67,12 @@ public partial class Seigneur : Node
 
     /// <summary>Un grand morceau de terre ferme, ni trop près de l'arrivée ni à l'autre bout du monde, et une ronde de douze étapes.</summary>
     bool PoseTerritoire()
+    {
+        var t = Memoire.Garde(_g.P.Param, "territoire", () => { ChercheTerritoire(); return new[] { Centre }.Concat(_circuit).Select(v => new[] { v.X, v.Y, v.Z }).ToArray(); });
+        var l = t.Select(v => new Vector3(v[0], v[1], v[2])).ToList(); Centre = l[0]; _circuit.Clear(); _circuit.AddRange(l.Skip(1)); return _circuit.Count >= 4;
+    }
+
+    void ChercheTerritoire()
     {
         var p = _g.P; var r = new Random(p.Param.Graine * 47 + 3); var a0 = _g.Arrivee; var b = Planete.Base(a0); float mieux = -1;
         Vector3 Loin(Vector3 de, float angle, float l) { var q = Planete.Base(de); float t = l / p.Rayon; return (de * Mathf.Cos(t) + (q.X * Mathf.Cos(angle) + q.Z * Mathf.Sin(angle)) * Mathf.Sin(t)).Normalized(); }
@@ -82,7 +89,6 @@ public partial class Seigneur : Node
                 var d = Loin(Centre, (k + 0.6f * (float)r.NextDouble()) * Mathf.Tau / 12, 110f + 160f * (float)r.NextDouble());
                 if (Sec(d) && !p.Lieux.Any(q => q.Dir.DistanceTo(d) * p.Rayon < q.Emprise + 10f)) { _circuit.Add(d); break; }
             }
-        return _circuit.Count >= 4;
     }
 
     // ---------- Horloge ----------
