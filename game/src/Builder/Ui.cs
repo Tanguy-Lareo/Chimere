@@ -145,7 +145,9 @@ public static class Ui
     public static string Animal(string a) => a switch
     {
         "poney" => "Poney", "crocodile" => "Crocodile", "dromadaire" => "Dromadaire", "chimpanze" => "Chimpanzé",
-        "rhinoceros" => "Rhinocéros", _ => Majuscule(a),
+        "rhinoceros" => "Rhinocéros", "pelican" => "Pélican", "murene" => "Murène",
+        "requin_marteau" => "Marteau",   // le nom entier ne tient pas sous une vignette ; l'infobulle le donne
+        _ => Majuscule(a.Replace('_', ' ')),
     };
 
     public static string Capacite(string c) => c switch

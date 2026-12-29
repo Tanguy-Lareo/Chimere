@@ -1,0 +1,31 @@
+CHIMÈRE
+Rien ici ne t'attend. Tout te regarde.
+
+LANCER LE JEU
+  Windows : ouvre le dossier et double-clique sur Chimere.exe.
+            Le jeu n'est pas signé : si Windows affiche « Windows a protégé votre ordinateur »,
+            clique sur « Informations complémentaires », puis « Exécuter quand même ».
+  macOS   : ouvre Chimère.app. Le jeu n'est pas signé : au premier lancement, va dans
+            Réglages Système, Confidentialité et sécurité, « Ouvrir quand même ».
+  Linux   : lance Chimere.x86_64 (au besoin : chmod +x Chimere.x86_64).
+  Garde tous les fichiers du dossier ensemble : le jeu ne démarre pas sans eux.
+
+IL FAUT
+  Un ordinateur 64 bits et une carte graphique compatible Vulkan, au pilote à jour.
+  Si c'est lent : Réglages, Qualité, Basse.
+
+COMMANDES
+  Z Q S D ou flèches   avancer        Souris          regarder
+  Maj                  courir         Molette         zoom
+  Espace               sauter, voler  Ctrl            à pas de loup, piquer, plonger
+  E (tenir)            manger, boire  F ou clic       attaquer
+  C                    appeler        X               menacer
+  N                    nid            M               carte
+  Échap                pause et réglages
+  Les touches suivent leur place sur le clavier : W A S D sur un clavier anglais.
+
+SAUVEGARDES
+  Windows : %APPDATA%\Godot\app_userdata\Chimère
+  macOS   : ~/Library/Application Support/Godot/app_userdata/Chimère
+  Linux   : ~/.local/share/godot/app_userdata/Chimère
+  Supprimer le dossier du jeu ne les efface pas.

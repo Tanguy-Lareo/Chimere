@@ -126,7 +126,10 @@ public partial class Modele
 /// </summary>
 public class Essaim
 {
-    const float PorteeOmbre = 104f;
+    static float PorteeOmbre => Core.Reglages.Ombres + 4f;
+    /// <summary>Distances de changement de forme, selon la qualité choisie.</summary>
+    float D0 => _m.D0 < 1e8f ? _m.D0 * Core.Reglages.Detail : _m.D0;
+    float D1 => _m.D1 < 1e8f ? _m.D1 * Core.Reglages.Detail : _m.D1;
     readonly Modele _m; readonly float[] _t; readonly Vector3[] _p; readonly byte[] _forme, _ombre; readonly Node3D _parent; readonly MultiMeshInstance3D[][] _n = new MultiMeshInstance3D[9][];
     readonly float _marge; readonly bool _petit, _fond; bool _pose;
 
@@ -139,10 +142,13 @@ public class Essaim
     }
     Vector3 O(int i) => new(_t[i * 16 + 3], _t[i * 16 + 7], _t[i * 16 + 11]);
 
+    /// <summary>La qualité a changé : tout se choisit de nouveau.</summary>
+    public void Oublie() => _pose = false;
+
     /// <summary>Choisit les formes pour une caméra donnée, dans le repère de la parcelle. Vrai si quelque chose a changé.</summary>
     public bool Suit(Vector3 cam)
     {
-        bool forme = !_pose, ombre = !_pose; float fin = _petit ? _m.Portee + _marge : 1e9f;
+        bool forme = !_pose, ombre = !_pose; float fin = _petit ? _m.Portee * (_m.Souple ? Core.Reglages.Herbe : 1f) + _marge : 1e9f, d0 = D0, d1 = D1, om = PorteeOmbre;
         for (int i = 0; i < _p.Length; i++)
         {
             float d = _p[i].DistanceTo(cam); int f = _forme[i], o = _ombre[i];
@@ -150,8 +156,8 @@ public class Essaim
             float J(int de, int seuil) => _pose && de < seuil ? 1.2f : _pose ? -1.2f : 0f;
             // Autour de chaque changement, les deux formes sont dessinées et se croisent en fondu (4 : entière et moyenne, 5 : moyenne et silhouette).
             bool Croise(float seuil, int code) => _fond && seuil < 1e8f && Mathf.Abs(d - seuil) < (f == code ? 4.4f : 3.4f);
-            int nf = d > fin + J(f == 3 ? 3 : 0, 3) ? 3 : Croise(_m.D1, 5) ? 5 : Croise(_m.D0, 4) ? 4 : d > _m.D1 + (_fond ? 0 : J(f, 2)) ? 2 : d > _m.D0 + (_fond ? 0 : J(f, 1)) ? 1 : 0;
-            int no = !_m.Ombre || d > PorteeOmbre + J(o, 2) ? 2 : _m.D0 < 1e8f && d > _m.D0 + J(o, 1) ? 1 : 0;
+            int nf = d > fin + J(f == 3 ? 3 : 0, 3) ? 3 : Croise(d1, 5) ? 5 : Croise(d0, 4) ? 4 : d > d1 + (_fond ? 0 : J(f, 2)) ? 2 : d > d0 + (_fond ? 0 : J(f, 1)) ? 1 : 0;
+            int no = !_m.Ombre || d > om + J(o, 2) ? 2 : d0 < 1e8f && d > d0 + J(o, 1) ? 1 : 0;
             if (nf != f) { _forme[i] = (byte)nf; forme = true; } if (no != o) { _ombre[i] = (byte)no; ombre = true; }
         }
         _pose = true;
@@ -162,10 +168,11 @@ public class Essaim
 
     void Verse(int k, byte[] choix, int voulu, bool ombre)
     {
-        int n = 0; if (_m.Tapis) n = choix[0] == voulu ? _t.Length / 16 : 0; else foreach (var c in choix) if (c == voulu) n++;
+        int n = 0; if (_m.Tapis) n = choix[0] == voulu ? Mathf.CeilToInt(_t.Length / 16 * Core.Reglages.Densite) : 0; else foreach (var c in choix) if (c == voulu) n++;
         if (n == 0) { if (_n[k] != null) foreach (var x in _n[k]) x.Visible = false; return; }
         var t = _t;
-        if (n * 16 < _t.Length) { t = new float[n * 16]; int o = 0; for (int i = 0; i < choix.Length; i++) if (choix[i] == voulu) { Array.Copy(_t, i * 16, t, o, 16); o += 16; } }
+        if (_m.Tapis && n * 16 < _t.Length) t = _t[..(n * 16)];   // tirés au hasard : les premiers couvrent toute la case
+        else if (n * 16 < _t.Length) { t = new float[n * 16]; int o = 0; for (int i = 0; i < choix.Length; i++) if (choix[i] == voulu) { Array.Copy(_t, i * 16, t, o, 16); o += 16; } }
         // Cases 5 à 8 : la forme qui s'efface puis celle qui paraît, pour chacun des deux changements.
         var formes = _m.Formes(k < 5 ? k : k == 5 ? 0 : k == 8 ? 2 : 1);
         if (_n[k] == null)
@@ -174,10 +181,11 @@ public class Essaim
             for (int j = 0; j < formes.Count; j++)
             {
                 _n[k][j] = new MultiMeshInstance3D { Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = formes[j] }, VisibilityRangeEnd = ombre || _petit ? 0f : _m.Portee + 32f, CastShadow = ombre ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : GeometryInstance3D.ShadowCastingSetting.Off };
-                if (k >= 5) { _n[k][j].MaterialOverride = _m.Fondu(formes[j]); _n[k][j].SetInstanceShaderParameter("fondu", new Vector2(k < 7 ? _m.D0 : _m.D1, k % 2 == 1 ? 1f : -1f)); }
+                if (k >= 5) _n[k][j].MaterialOverride = _m.Fondu(formes[j]);
                 _parent.AddChild(_n[k][j]);
             }
         }
+        if (k >= 5) foreach (var x in _n[k]) x.SetInstanceShaderParameter("fondu", new Vector2(k < 7 ? D0 : D1, k % 2 == 1 ? 1f : -1f));
         for (int j = 0; j < formes.Count; j++) { var x = _n[k][j]; x.Multimesh.InstanceCount = n; x.Multimesh.Buffer = t; x.CustomAabb = Boite(t, formes[j].GetAabb()); x.Visible = true; }
     }
 
@@ -201,6 +209,15 @@ public partial class Globe
     public float PicFormes, SommeFormes;
     /// <summary>Retient les changements de forme (captures : la même image avant et après).</summary>
     public bool FormesFigees;
+
+    readonly List<(ShaderMaterial m, float portee, float approche)> _brins = new();
+    /// <summary>Portée de l'herbe et des algues selon la qualité ; relevée une fois, réappliquée à chaque changement.</summary>
+    void RegleQualite()
+    {
+        if (_brins.Count == 0) foreach (var m in Herbes) if (m.GetShaderParameter("portee") is { VariantType: Variant.Type.Float } p) _brins.Add((m, (float)p, m.GetShaderParameter("approche") is { VariantType: Variant.Type.Float } a ? (float)a : 0f));
+        foreach (var (m, p, a) in _brins) { m.SetShaderParameter("portee", p * Core.Reglages.Herbe); if (a > 0) m.SetShaderParameter("approche", a * Core.Reglages.Herbe); }
+        foreach (var p in _actives) foreach (var r in new[] { p.RGrands, p.RPetits }) if (r != null) { r.Vu = Vector3.One * 1e9f; foreach (var e in r.L) e.Oublie(); }
+    }
 
     void RegleFormes(bool tout, ulong t0)
     {

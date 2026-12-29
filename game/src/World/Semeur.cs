@@ -13,6 +13,8 @@ public partial class Modele
     public readonly List<Mesh> Mailles = new();
     /// <summary>Matière imposée (herbes) ; nulle : solide, feuillage, lueur.</summary>
     public Material Matiere;
+    /// <summary>Brin souple, que sa matière efface avec la distance : sa portée suit la qualité choisie.</summary>
+    public bool Souple;
     /// <summary>Matière de la partie lumineuse, si ce n'est pas la lueur ordinaire (cristaux).</summary>
     public Material Eclat;
     /// <summary>Cime qui attire la foudre (m au-dessus du pied, 0 : aucune) ; couleur de la lumière portée alentour.</summary>
@@ -41,7 +43,7 @@ public partial class Catalogue
     static Modele De(ModelePlante p, float portee = 270f) => new() { Bois = p.Bois, Feuilles = p.Feuilles, Lueur = p.Lueur, RayonTronc = p.RayonTronc, HauteurTronc = p.HauteurTronc, Fruits = p.Fruits, Portee = portee };
     static Modele Dur(Facettes f, float portee, bool ombre = true) => new() { Bois = f, Portee = portee, Ombre = ombre };
     static Modele Vert(Facettes f, float portee, bool ombre = true) => new() { Feuilles = f, Portee = portee, Ombre = ombre };
-    static Modele Brin(Facettes f, Material m, float portee) => new() { Bois = f, Matiere = m, Portee = portee, Ombre = false };
+    static Modele Brin(Facettes f, Material m, float portee) => new() { Bois = f, Matiere = m, Portee = portee, Ombre = false, Souple = true };
 
     public Catalogue(Planete p, Func<float, float, ShaderMaterial> matHerbe, Material solide, Material feuillage, Material lueur, Material cristal)
     {
