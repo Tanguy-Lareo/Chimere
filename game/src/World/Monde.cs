@@ -65,11 +65,13 @@ public partial class Monde : Node3D
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInsideTree()) return;
-        Chrono.Debut(); Construit(); Chrono.Publie();
+        Chrono.Debut(); Construit();
+        // Tout ce que la génération a laissé se ramasse ici, sous le noir ; en jeu, les grandes passes travaillent sur leur propre fil.
+        System.GC.Collect(); System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; Chrono.Marque("ramasse-miettes"); Chrono.Publie();
         // Les premières images de jeu, plus longues, passent encore sous l'écran noir.
+        _pret = true;
         for (int i = 0; i < 3; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInsideTree()) return; }
         Hud.LeveNoir();
-        _pret = true;
         if (_dossierCaptures != null) { _ = new Captures(this, _dossierCaptures).Lance(); return; }
         if (Chrono.Actif) { _ = Chrono.Marche(this); return; }
         if (_essai) { Surveille(Globe != null ? new EssaisPlanete(this).Lance() : new Essais(this).Lance()); return; }
@@ -242,7 +244,7 @@ public partial class Monde : Node3D
     {
         if (!_pret) return;
         float dt = (float)delta;
-        Roule(dt);
+        Ramasse(); Roule(dt);
         if (_dossierCaptures == null && !_essai)
         {
             if (_auto) MarcheAuto();
@@ -276,6 +278,19 @@ public partial class Monde : Node3D
         if (z != _zoneCandidate) { _zoneCandidate = z; _tZone = 0; }
         _tZone += dt;
         if (_zoneCandidate != _zone && (_tZone > 0.8f || (int)_zone < 0)) { _zone = _zoneCandidate; Hud.AnnonceZone(Biomes.Nom(_zone)); }
+    }
+
+    int _passes; long _alloue;
+
+    /// <summary>
+    /// Le ramasse-miettes attend, pour passer, d'avoir rempli le cache du processeur : 130 Mo d'un coup et 140 ms d'arrêt sur une machine de
+    /// calcul. Une petite passe tous les 16 Mo coûte dix fois moins ; sur un ordinateur courant il passe déjà de lui-même à ce rythme.
+    /// </summary>
+    void Ramasse()
+    {
+        int n = System.GC.CollectionCount(0); long a = System.GC.GetTotalAllocatedBytes();
+        if (n == _passes && a - _alloue > 16 << 20) { System.GC.Collect(0); n = System.GC.CollectionCount(0); }
+        if (n != _passes) (_passes, _alloue) = (n, a);
     }
 
     /// <summary>L'herbe s'écarte et l'eau se ride autour de la créature.</summary>
