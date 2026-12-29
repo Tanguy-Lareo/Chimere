@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 using Godot;
 
@@ -31,6 +32,7 @@ public static class Bruit
     static float[] Table(Func<float, float> f) { var t = new float[65536]; for (int i = 0; i < t.Length; i++) t[i] = f(i / 65535f * Mathf.Tau); return t; }
 
     /// <summary>Bruit de Perlin, environ -1 à 1.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static float Perlin(float x, float y, int seed)
     {
         int ix = Mathf.FloorToInt(x), iy = Mathf.FloorToInt(y);
@@ -41,6 +43,7 @@ public static class Bruit
         return Mathf.Lerp(a, b, v) * 1.5f;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static float Fbm(float x, float y, int octaves, int seed)
     {
         float s = 0, amp = 0.5f, n = 0;
@@ -71,10 +74,11 @@ public static class Bruit
         return ((h & 1) == 0 ? u : -u) + ((h & 2) == 0 ? v : -v);
     }
 
-    // Les huit coins du cube, x puis y puis z.
-    static readonly Vector256<int> Cx = Vector256.Create(0, 1, 0, 1, 0, 1, 0, 1), Cy = Vector256.Create(0, 0, 1, 1, 0, 0, 1, 1), Cz = Vector256.Create(0, 0, 0, 0, 1, 1, 1, 1);
+    // Ces fonctions servent des millions de fois dès la première seconde : on les compile pour de bon tout de suite. Au premier jet du
+    // compilateur, chaque opération sur huit nombres serait un appel.
 
     /// <summary>Bruit de Perlin 3D, environ -1 à 1. Huit coins d'un coup quand le processeur le permet ; mêmes opérations, même résultat au bit près.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static float Perlin(Vector3 p, int seed)
     {
         if (!Vector256.IsHardwareAccelerated) return PerlinLent(p, seed);
@@ -83,6 +87,8 @@ public static class Bruit
         float u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fy * fy * fy * (fy * (fy * 6 - 15) + 10), w = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
         unchecked
         {
+            // Les huit coins du cube, x puis y puis z.
+            var Cx = Vector256.Create(0, 1, 0, 1, 0, 1, 0, 1); var Cy = Vector256.Create(0, 0, 1, 1, 0, 0, 1, 1); var Cz = Vector256.Create(0, 0, 0, 0, 1, 1, 1, 1);
             var h = (Vector256.Create(ix * 374761393 + iy * 668265263 + iz * 1440662683 + seed * 974634777) + Cx * 374761393 + Cy * 668265263 + Cz * 1440662683).AsUInt32();
             h = (h ^ Vector256.ShiftRightLogical(h, 13)) * 1274126177u; h = (h ^ Vector256.ShiftRightLogical(h, 15)) * 2246822519u; h = (h ^ Vector256.ShiftRightLogical(h, 16)) & Vector256.Create(15u);
             var dx = Vector256.Create(fx) - Vector256.ConvertToSingle(Cx); var dy = Vector256.Create(fy) - Vector256.ConvertToSingle(Cy); var dz = Vector256.Create(fz) - Vector256.ConvertToSingle(Cz);
@@ -111,6 +117,7 @@ public static class Bruit
         return Mathf.Lerp(F(0), F(1), w) * 1.15f;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static float Fbm(Vector3 p, int octaves, int seed)
     {
         float s = 0, amp = 0.5f, n = 0;

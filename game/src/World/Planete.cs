@@ -302,6 +302,7 @@ public partial class Planete
     }
 
     /// <summary>Poids des biomes en une direction (somme = 1) ; rend la région dominante et la distance à son centre (m).</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public int Poids(Vector3 d, Span<float> w, out float distance)
     {
         var p = d * Rayon; var q = p / 88f;
@@ -326,6 +327,7 @@ public partial class Planete
     public const float AltitudeLac = 15f;
 
     /// <summary>Altitude continue, avant maillage.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public float Hauteur(Vector3 d)
     {
         float h = Brute(d); if (Merveilles != null) h = Merveilles.Relief(d, h);
@@ -354,6 +356,7 @@ public partial class Planete
     float SocleSeul(Vector3 d) { Span<float> w = stackalloc float[Biomes.Nb]; int reg = Poids(d, w, out _); return Socle(d, w, reg); }
 
     /// <summary>Relief avant que la lave et les bassins ne le creusent.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     float Socle(Vector3 d, ReadOnlySpan<float> w, int reg)
     {
         var p = d * Rayon; int g = _g; float h = 0, x;
@@ -466,6 +469,7 @@ public partial class Planete
     }
 
     /// <summary>Sommet calculé sans passer par la mémoire des parcelles.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public Vector3 Calcule(int f, int i, int j)
     {
         // Mailles irrégulières, sauf sur les arêtes du cube, partagées par deux faces.

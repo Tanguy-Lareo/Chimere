@@ -191,10 +191,12 @@ public partial class Sauvages : Node3D
         foreach (var e in especes)
         {
             var c = CreatureAssembler.Build(e.Plan, peau: Peau(e), differe: true); bool voisine = _pieces.Count < Voisines; Moteur();
-            _pieces.Add((e, c, !c.Living.ACalculer ? null : System.Threading.Tasks.Task.Run(() => { c.Living.Trie(); if (c.Living.ARelire) return; c.Living.Unit(); if (voisine) c.Living.Soude(); }), voisine));
+            _pieces.Add((e, c, !c.Living.ACalculer ? null : System.Threading.Tasks.Task.Factory.StartNew(() => { c.Living.Trie(); if (c.Living.ARelire) return; c.Living.Unit(); if (voisine) c.Living.Soude(); }, default, System.Threading.Tasks.TaskCreationOptions.None, _atelier), voisine));
         }
         Chrono.Marque("peaux : pièces");
     }
+    /// <summary>Un cœur reste toujours au fil du jeu : ces calculs attendent souvent le moteur, et sans limite il en naîtrait des dizaines à la fois.</summary>
+    static readonly System.Threading.Tasks.TaskScheduler _atelier = new System.Threading.Tasks.ConcurrentExclusiveSchedulerPair(System.Threading.Tasks.TaskScheduler.Default, Math.Max(1, System.Environment.ProcessorCount - 1)).ConcurrentScheduler;
     readonly List<(Espece e, Creature c, System.Threading.Tasks.Task t, bool voisine)> _pieces = new();
 
     /// <summary>Le moteur graphique répond aux questions des autres fils. À appeler souvent, tant que des unions se font sous l'écran noir.</summary>
@@ -220,7 +222,7 @@ public partial class Sauvages : Node3D
         _aLancer = true; PireNaissance = PireUnion = 0; PireEtape = "";
     }
     bool _aLancer;
-    static void Demarre(System.Threading.Tasks.Task t) { if (t.Status == System.Threading.Tasks.TaskStatus.Created) t.Start(); }
+    static void Demarre(System.Threading.Tasks.Task t) { if (t.Status == System.Threading.Tasks.TaskStatus.Created) t.Start(_atelier); }
 
     /// <summary>Bêtes dont la peau se calcule en tâche de fond. Étape 0 : la première peau ; 1 et 2 : la reprise de celles dont deux pièces se la disputent.</summary>
     readonly List<(Espece e, Creature c, System.Threading.Tasks.Task t, int etape)> _enCours = new(); public int EnChantier => _enCours.Count;
