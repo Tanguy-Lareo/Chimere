@@ -30,7 +30,7 @@ public partial class Sauvages
     /// <summary>Hauteur de vol voulue selon ce que fait la bête ; règle aussi sa route quand elle plane.</summary>
     void Envole(Sauvage s, ref Vector3 voulu, ref float allure, float dt)
     {
-        if (!s.Ailee) { s.Haut = 0; return; }
+        if (!s.Ailee || s.Dessous && !s.EnVol) { s.Haut = 0; return; }
         float sol = Mathf.Max(_g.HeightAt(s.Pos.X, s.Pos.Z, s.Pos.Y + 0.5f), _g.Eau(s.Pos.X, s.Pos.Z)), v = s.VitVol, h = 0;
         switch (s.Etat)
         {

@@ -12,6 +12,8 @@ public enum Etat { Repos, Erre, Mange, Rentre, Fuit, Menace, Traque, Attaque, Su
 /// <summary>Un nid : une espèce y vit, y revient et le défend. Posé sur la planète, toujours au même endroit.</summary>
 public class Nid
 {
+    /// <summary>Altitude du sol, pour une tanière au fond d'une montagne ; nul au dehors.</summary>
+    public float? Sol;
     public int Id, Effectif, Morts; public Vector3 Dir; public Espece E; public Node3D Noeud;
     public float Repeuple; public bool Leve; public readonly List<Sauvage> Membres = new();
 }
@@ -60,14 +62,21 @@ public partial class Sauvages : Node3D
         _m = m; _g = m.Globe; _j = m.Joueur; Especes.AddRange(World.Especes.Genere(_g.P.Param));
         _regimeJoueur = _j.Bete != null ? Combat.Regime(_j.Bete.Stats) : Regime.Herbivore;
         _matNid = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/solide.gdshader") };
-        PoseNids(); _g.Rejoints += Quitte; Avance();
+        PoseNids(); PoseTanieres(); _g.Rejoints += Quitte; Avance();
     }
 
     /// <summary>Le joueur est ailleurs d'un coup (renaissance) : les bêtes de là-bas y restent, les alliées le retrouvent.</summary>
+    Vector3 Pres(Sauvage b)
+    {
+        // Sous la montagne, derrière la bête, sur le sol de la galerie et non sur celui du dehors.
+        float y = _j.GlobalPosition.Y + 0.5f; var o = _j.GlobalPosition; for (int i = 0; i < 24; i++) { var p = o + new Vector3(R(-3f, 3f), 0, R(-5f, 5f)); p.Y = _g.HeightAt(p.X, p.Z, y); if (Mathf.Abs(p.Y - o.Y) < 2f && (!_g.Boyau(p + Vector3.Up * 0.5f, out var q) || q.Paroi > b.Rayon)) return p; }
+        return o with { Y = _g.HeightAt(o.X, o.Z, y) };
+    }
+
     void Quitte()
     {
         foreach (var b in Betes.ToList())
-            if (b.Allie && b.Vivante) { b.Pos = new Vector3(R(-3f, 3f), 0, R(3f, 5f)); b.Pos.Y = _g.HeightAt(b.Pos.X, b.Pos.Z); b.Etat = Etat.Suit; b.Bete = null; var saut = new Transform3D(Basis.Identity, b.Pos - b.C.GlobalPosition); b.C.GlobalPosition = b.Pos; b.C.Walker.Rebase(saut); }
+            if (b.Allie && b.Vivante) { b.Pos = Pres(b); b.Etat = Etat.Suit; b.Bete = null; var saut = new Transform3D(Basis.Identity, b.Pos - b.C.GlobalPosition); b.C.GlobalPosition = b.Pos; b.C.Walker.Rebase(saut); }
             else Retire(b);
         _cibleJoueur = null; _tNids = 0; _tNaissance = 0; Age = 0;
     }
@@ -86,9 +95,9 @@ public partial class Sauvages : Node3D
             if (alt < -3.5f && !p.Merveilles.Pres(d, 5f) && d.DistanceTo(_g.Arrivee) * p.Rayon > 45f && Especes.Where(e => e.Pays == Zone.Mer).ToList() is { Count: > 0 } mer)
             { var m = mer[graine % mer.Count]; if (tir < (m.Regime == Regime.Carnivore ? 0.28 : 0.6)) Nids.Add(new Nid { Id = Nids.Count, Dir = d, E = m, Effectif = m.Min + graine / 7 % (m.Max - m.Min + 1) }); continue; }
             if (alt < 1f || alt > 26f || d.DistanceTo(_g.Arrivee) * p.Rayon < 55f) continue;
-            if (p.Lieux.Any(q => q.Merveille != null ? !Merveilles.Nid(q.Merveille, d) : q.Dir.DistanceTo(d) * p.Rayon < q.Emprise + 12f)) continue;
+            if (p.Lieux.Any(q => q.Fond == null && (q.Merveille != null ? !Merveilles.Nid(q.Merveille, d) : q.Dir.DistanceTo(d) * p.Rayon < q.Emprise + 12f))) continue;
             p.Poids(d, w, out _); int z = 0; for (int j = 1; j < w.Length; j++) if (w[j] > w[z]) z = j;
-            var ici = Especes.Where(e => (int)e.Pays == z).ToList(); if (ici.Count == 0) continue;
+            var ici = Especes.Where(e => (int)e.Pays == z && !e.Grotte).ToList(); if (ici.Count == 0) continue;
             // Une chaîne alimentaire tient avec bien plus de mangés que de mangeurs.
             var reg = tir < 0.55 ? Regime.Herbivore : tir < 0.77 ? Regime.Omnivore : Regime.Carnivore;
             var esp = ici.FirstOrDefault(e => e.Regime == reg) ?? ici[0];
@@ -104,7 +113,7 @@ public partial class Sauvages : Node3D
         var n = new Nid { Id = 100000, Dir = dir, E = e, Effectif = effectif }; Liens[e.Id] = 1f; Nids.RemoveAll(o => o.Dir.DistanceTo(dir) * p.Rayon < 45f); Nids.Insert(0, n); return n;
     }
 
-    public Vector3 Place(Nid n) { var v = _g.VersScene(n.Dir * (_g.P.Rayon + 0.02f)); v.Y = _g.HeightAt(v.X, v.Z); return v; }
+    public Vector3 Place(Nid n) { var v = _g.VersScene(n.Dir * (_g.P.Rayon + (n.Sol ?? 0) + 0.02f)); v.Y = n.Sol is { } ? _g.HeightAt(v.X, v.Z, v.Y + 0.5f) : _g.HeightAt(v.X, v.Z); return v; }
 
     // ---------- Naissance et oubli ----------
 
@@ -128,7 +137,7 @@ public partial class Sauvages : Node3D
         }
         // Une naissance à la fois : assembler une bête prend un instant.
         if (_tNaissance > 0 || Betes.Count >= MaxBetes) return;
-        var nid = Nids.Where(n => n.Noeud != null && n.Membres.Count < n.Effectif - n.Morts).Select(n => (n, d: n.Dir.DistanceTo(haut) * _g.P.Rayon)).Where(x => x.d < Naissance && (x.d > 38f || Age < 2f)).OrderBy(x => x.d).Select(x => x.n).FirstOrDefault();
+        var nid = Nids.Where(n => n.Noeud != null && n.Membres.Count < n.Effectif - n.Morts).Select(n => (n, d: n.Dir.DistanceTo(haut) * _g.P.Rayon)).Where(x => x.d < Naissance && MemeEtage(x.n) && (x.d > 38f || Age < 2f)).OrderBy(x => x.d).Select(x => x.n).FirstOrDefault();
         if (nid == null) { _tNaissance = 0.4f; return; }
         // Assembler une bête prend plusieurs images : cela se fait à côté, elle naît quand elle est prête.
         if (!EnReserve(nid.E)) { if (_tache == null && !_enCours.Any(q => q.e == nid.E)) Prepare(nid.E); _tNaissance = 0.05f; return; }
@@ -259,9 +268,9 @@ public partial class Sauvages : Node3D
             c = CreatureAssembler.Build(e.Plan, peau: Peau(e)); k = Habille(c);
         }
         var s = new Sauvage { E = e, Nid = n, C = c, Corps = k, Vie = e.Vie, Faim = R(0.1f, 0.75f), Cap = R(0, Mathf.Tau), Rayon = Mathf.Clamp(c.BodyLength * 0.32f, 0.3f, 1.2f), Viande = Mathf.Clamp(Mathf.RoundToInt(e.Poids / 55f), 2, 6), T = R(0.5f, 3f) };
-        var centre = Place(n); s.Pos = ou ?? centre;
+        var centre = Place(n); s.Pos = ou ?? centre; s.Dessous = n.Sol != null;
         if (ou == null) for (int i = 0; i < 20; i++) { float a = R(0, Mathf.Tau), l = R(2.5f, 11f); var q = centre + new Vector3(Mathf.Cos(a) * l, 0, Mathf.Sin(a) * l); if (Passe(s, q)) { s.Pos = q; break; } }
-        s.Pos.Y = _g.HeightAt(s.Pos.X, s.Pos.Z, ou is { Y: > 1f } o ? o.Y + 0.5f : 1e4f); s.But = s.Pos; c.Walker.Flying = c.Walker.Airborne = false; c.Walker.Flap = 0; c.Walker.Swimming = s.Marine;
+        s.Pos.Y = _g.HeightAt(s.Pos.X, s.Pos.Z, ou is { Y: > 1f } o ? o.Y + 0.5f : n.Sol != null ? centre.Y + 0.5f : 1e4f); s.But = s.Pos; c.Walker.Flying = c.Walker.Airborne = false; c.Walker.Flap = 0; c.Walker.Swimming = s.Marine;
         if (s.Marine) s.Pos.Y = Mathf.Lerp(s.Pos.Y, _g.Eau(s.Pos.X, s.Pos.Z), 0.4f);
         c.Transform = new Transform3D(new Basis(Vector3.Up, s.Cap), s.Pos); c.Visible = true; c.ProcessMode = ProcessModeEnum.Inherit; c.Walker.Animated = true; k.CollisionLayer = 4;
         if (c.GetParent() == null) AddChild(c);
@@ -294,6 +303,8 @@ public partial class Sauvages : Node3D
 
     void LeveNid(Nid n)
     {
+        // Une tanière est maillée avec la galerie : il ne reste ici qu'un repère.
+        if (n.Sol is { } fond) { n.Noeud = new Node3D { Name = "Taniere" + n.Id, Transform = new Transform3D(Planete.Base(n.Dir), n.Dir * (_g.P.Rayon + fond)) }; _g.AddChild(n.Noeud); return; }
         var f = new Facettes(); var r = new Random(n.Id * 7 + 3); var c = Biomes.Tous[(int)(n.E.Pays == Zone.Mer ? Zone.Lagon : n.E.Pays)]; float rayon = Mathf.Clamp(1.1f + n.E.Poids * 0.003f, 1.2f, 2.6f);
         var bois = c.Roche.Lerp(new Color(0.24f, 0.19f, 0.15f), 0.65f); var os = new Color(0.72f, 0.68f, 0.58f);
         for (int i = 0; i < 26; i++)
@@ -340,6 +351,7 @@ public partial class Sauvages : Node3D
     void Reflechit(Sauvage s)
     {
         var pj = _j.GlobalPosition; float dj = Plat(s.Pos, pj); bool joueur = _m.Survie?.Mort != true && !s.Allie && !HorsPortee(s); var e = s.E;
+        s.Dessous = SousTerre(s.Pos); if (s.Dessous && joueur) dj = s.Trajet = Marche(s, pj); if (e.Aveugle) Ecoute(s, ref dj, ref joueur);
         if (Intimidee(s, dj, joueur)) return;
         // Déjà engagée : on suit ou on lâche.
         if (s.Etat is Etat.Traque or Etat.Attaque)
@@ -371,12 +383,12 @@ public partial class Sauvages : Node3D
         // La faim : charogne d'abord, puis petite proie, troupeau, ou le joueur.
         if (e.Chasse && s.Faim > 0.4f && s.Souffle > 0.5f)
         {
-            if (Betes.Where(o => !o.Vivante && o.Viande > 0 && Plat(o.Pos, s.Pos) < 32f).OrderBy(o => Plat(o.Pos, s.Pos)).FirstOrDefault() is { } mort) { s.Bete = mort; Passe(s, Etat.Mange, 20f); return; }
+            if (Betes.Where(o => !o.Vivante && o.Viande > 0 && Plat(o.Pos, s.Pos) < 32f && s.Dessous == o.Dessous).OrderBy(o => Plat(o.Pos, s.Pos)).FirstOrDefault() is { } mort) { s.Bete = mort; Passe(s, Etat.Mange, 20f); return; }
             float mieux = s.EnVol ? 52f : 34f; Sauvage b = null; Animal a = null; bool moi = false;
             if (_m.Faune != null) foreach (var q in _m.Faune.Betes) if (q.Aliment == (s.Marine ? "poisson" : "proie") && q.Absent <= 0 && q.Carcasse <= 0 && Plat(q.Pos, s.Pos) is var d && d < mieux) { mieux = d; a = q; }
             if (e.Regime == Regime.Carnivore)
             {
-                foreach (var o in Betes) if (o.Vivante && o.E != e && o.E.Regime == Regime.Herbivore && o.E.Vie < e.Vie * 1.8f && !TropHaut(s, o) && Plat(o.Pos, s.Pos) * 0.75f is var d && d < mieux) { mieux = d; b = o; a = null; }
+                foreach (var o in Betes) if (o.Vivante && o.E != e && o.E.Regime == Regime.Herbivore && o.E.Vie < e.Vie * 1.8f && !TropHaut(s, o) && Plat(o.Pos, s.Pos) * 0.75f < mieux && s.Dessous == o.Dessous && Marche(s, o.Pos) * 0.75f is var d && d < mieux) { mieux = d; b = o; a = null; }
                 if (joueur && s.Craint <= 0 && Lien(e) < 0.45f && dj * (Lien(e) < -0.2f ? 0.7f : 1f) < Mathf.Min(mieux, 26f)) { moi = true; b = null; a = null; }
             }
             if (moi || b != null || a != null) { s.Joueur = moi; s.Bete = b; s.Proie = a; Passe(s, Etat.Traque, 16f); return; }
@@ -417,7 +429,7 @@ public partial class Sauvages : Node3D
 
     Vector3? Cible(Sauvage s)
     {
-        if (s.Joueur) return _m.Survie?.Mort == true || HorsPortee(s) ? null : _j.GlobalPosition;
+        if (s.Joueur) return _m.Survie?.Mort == true || HorsPortee(s) ? null : s.E.Aveugle ? Ouie(s) : _j.GlobalPosition;
         if (s.Bete != null) return s.Bete.Vivante && !TropHaut(s, s.Bete) ? s.Bete.Pos : null;
         if (s.Proie != null) return s.Proie.Absent <= 0 && s.Proie.Carcasse <= 0 ? s.Proie.Pos : null;
         return null;
@@ -452,7 +464,8 @@ public partial class Sauvages : Node3D
             case Etat.Fuit:
                 var de = s.Joueur ? _j.GlobalPosition : s.Bete?.Pos ?? s.Pos; voulu = s.Pos - de; voulu.Y = 0;
                 // On fuit loin du danger, mais plutôt vers les siens.
-                voulu = voulu.Normalized() + (Place(s.Nid) - s.Pos).Normalized() * 0.25f + new Vector3(Mathf.Sin(s.Age * 1.3f + s.Rayon * 9), 0, Mathf.Cos(s.Age * 1.1f)) * 0.3f; allure = s.Course * Mathf.Lerp(0.55f, 0.96f, s.Souffle) * Mathf.Lerp(0.55f, 1f, Mathf.Clamp(s.Vie / s.E.Vie * 1.25f, 0, 1));   // blessée, elle boite
+                if (s.Dessous && !s.EnVol && (_g.Abri(s.Pos, de) - s.Pos) with { Y = 0 } is var ab && ab.LengthSquared() > 1f) voulu = ab.Normalized() * 4f;
+                voulu = voulu.Normalized() + (s.Dessous ? Vector3.Zero : (Place(s.Nid) - s.Pos).Normalized()) * 0.25f + new Vector3(Mathf.Sin(s.Age * 1.3f + s.Rayon * 9), 0, Mathf.Cos(s.Age * 1.1f)) * 0.3f; allure = s.Course * Mathf.Lerp(0.55f, 0.96f, s.Souffle) * Mathf.Lerp(0.55f, 1f, Mathf.Clamp(s.Vie / s.E.Vie * 1.25f, 0, 1));   // blessée, elle boite
                 break;
             case Etat.Menace:
                 regarde = _j.GlobalPosition; if (s.T > 0.5f && s.TCoup <= 0) { w.Menace(1.4f); s.TCoup = 1.1f; }
@@ -506,7 +519,7 @@ public partial class Sauvages : Node3D
 
     void Deplace(Sauvage s, Vector3 voulu, float allure, Vector3? regarde, float dt)
     {
-        voulu.Y = 0; bool va = allure > 0.05f && voulu.LengthSquared() > 1e-4f;
+        voulu.Y = 0; if (s.Dessous || s.Etat == Etat.Suit && SousTerre(_j.GlobalPosition)) voulu = ParLesGaleries(s, voulu, dt); bool va = allure > 0.05f && voulu.LengthSquared() > 1e-4f;
         // Chacun garde sa place : on s'écarte des voisins.
         var ecart = Vector3.Zero;
         foreach (var o in Betes) { if (o == s || !o.Vivante && o != s.Bete) continue; var d = s.Pos - o.Pos; d.Y = 0; float l = d.Length(), min = s.Rayon + o.Rayon + 0.35f; if (l < min && l > 0.01f && !(o == s.Bete && s.Etat is (Etat.Attaque or Etat.Traque))) ecart += d / l * (min - l); }
@@ -539,7 +552,7 @@ public partial class Sauvages : Node3D
         else if (regarde is { } r) cap = Mathf.Atan2(r.X - s.Pos.X, r.Z - s.Pos.Z);
         if (s.C.Walker.Striking && regarde is { } v) cap = Mathf.Atan2(v.X - s.Pos.X, v.Z - s.Pos.Z);
         float tour = Mathf.Clamp(5.6f - s.C.BodyLength * 0.75f - s.E.Poids * 0.003f, 1.6f, 5f), a = Mathf.AngleDifference(s.Cap, cap); s.Cap += Mathf.Clamp(a * 7f * dt, -tour * dt, tour * dt);
-        float cible = va ? allure * Mathf.Max(0.15f, Mathf.Cos(a)) : 0; float eau = -_g.Emerge(s.Pos.X, s.Pos.Z); if (eau > 0) cible *= 1f - 0.5f * Mathf.Clamp(eau / s.C.StandHeight, 0, 1);
+        float cible = va ? allure * Mathf.Max(0.15f, Mathf.Cos(a)) : 0; float eau = _g.Eau(s.Pos.X, s.Pos.Z) - _g.HeightAt(s.Pos.X, s.Pos.Z, s.Pos.Y + 0.5f); if (eau > 0) cible *= 1f - 0.5f * Mathf.Clamp(eau / s.C.StandHeight, 0, 1);
         s.Vitesse = Mathf.MoveToward(s.Vitesse, cible, (cible > s.Vitesse ? 6.5f : 10f) * dt);
         var pas = new Vector3(Mathf.Sin(s.Cap), 0, Mathf.Cos(s.Cap)) * s.Vitesse * dt + s.Recul * dt; s.Recul *= Mathf.Exp(-6f * dt);
         if (!va && ecart.LengthSquared() > 0.01f) pas += ecart * Mathf.Min(1f, 1.2f * dt);
@@ -557,10 +570,10 @@ public partial class Sauvages : Node3D
     {
         s.Couche = Mathf.Min(1f, s.Couche + dt / 0.65f); float k = s.Couche * s.Couche * (3 - 2 * s.Couche);
         s.Vitesse = Mathf.MoveToward(s.Vitesse, 0, 9f * dt); var n = s.Pos + new Vector3(Mathf.Sin(s.Cap), 0, Mathf.Cos(s.Cap)) * s.Vitesse * dt + s.Recul * dt; s.Recul *= Mathf.Exp(-5f * dt);
-        if (s.Marine || _g.Emerge(n.X, n.Z) > -0.6f) s.Pos = n;
+        if (s.Dessous ? Passe(s, n) : s.Marine || _g.Emerge(n.X, n.Z) > -0.6f) s.Pos = n;
         // Vidée de sa chair, elle s'enfonce dans le sol.
         float fond = s.Viande <= 0 || s.Age > 100f ? Mathf.Clamp((s.Viande <= 0 ? s.Age - 2.5f : s.Age - 100f) * 0.25f, 0, 1.2f) : 0; if (s.Viande <= 0 && s.Age > 6f) s.Age = Mathf.Max(s.Age, 6.01f);
-        var h = _g.NormalAt(s.Pos.X, s.Pos.Z); float sol = _g.HeightAt(s.Pos.X, s.Pos.Z, s.Pos.Y + 0.5f);
+        var h = s.Dessous ? Vector3.Up : _g.NormalAt(s.Pos.X, s.Pos.Z); float sol = _g.HeightAt(s.Pos.X, s.Pos.Z, s.Pos.Y + 0.5f);
         // Tuée en plein ciel, elle tombe.
         if (s.EnVol) { s.Monte -= 18f * dt; s.Pos.Y += s.Monte * dt; if (s.Pos.Y <= sol) s.EnVol = false; }
         // Morte dans l'eau, elle descend lentement vers le fond.

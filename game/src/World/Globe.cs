@@ -128,7 +128,7 @@ public partial class Globe : Terrain
     Vector3 DirectionDepart(Vector3? de = null)
     {
         var d = de ?? Arrivee;
-        return P.Lieux.Count == 0 ? Planete.Base(d).Z : P.Lieux.Where(l => !l.Marin).OrderBy(l => Mathf.Abs(l.Dir.DistanceTo(d) * _r - 150f)).First().Dir;
+        return P.Lieux.Count == 0 ? Planete.Base(d).Z : P.Lieux.Where(l => !l.Cache).OrderBy(l => Mathf.Abs(l.Dir.DistanceTo(d) * _r - 150f)).First().Dir;
     }
 
     // ---------- Terrain, dans le repère de la scène ----------
@@ -315,7 +315,7 @@ public partial class Globe : Terrain
             Parallel.ForEach(l, x => x.t.Value.calcul());
             foreach (var x in l) x.t.Value.pose();
         }
-        for (int i = 0; i < _lieux.Length; i++) if (P.Lieux[i].Merveille == null && P.Lieux[i].Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(PorteeLieu / _r) && _lieux[i].N == null) { _lieux[i].M = Modele(P.Lieux[i]); PoseLieu(i); }
+        for (int i = 0; i < _lieux.Length; i++) if (P.Lieux[i].Merveille == null && P.Lieux[i].Fond == null && P.Lieux[i].Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(PorteeLieu / _r) && _lieux[i].N == null) { _lieux[i].M = Modele(P.Lieux[i]); PoseLieu(i); }
         SuitCreux(true); SuitMerveilles(true); SuitFormes(true); SuitLieux(); SuitContrees(true); SuitSources();
     }
 
@@ -463,6 +463,7 @@ public partial class Globe : Terrain
     public Vector3 Coeur(Lieu l)
     {
         if (l.Merveille != null) return CoeurMerveille(l.Merveille);
+        if (l.Fond != null) return VersScene(l.Dir * (_r + l.Altitude));
         var t = new Transform3D(Planete.Base(l.Dir) * new Basis(Vector3.Up, l.Graine % 628 * 0.01f), l.Dir * (_r + l.Altitude));
         return VersScene(t * (_lieux[l.Id].M?.Coeur ?? Vector3.Zero));
     }
@@ -472,7 +473,7 @@ public partial class Globe : Terrain
         SuitMerveilles(); var haut = _inv * Vector3.Up; float cos = Mathf.Cos(PorteeLieu / _r), cosLoin = Mathf.Cos(PorteeLieu * 1.2f / _r);
         for (int i = 0; i < _lieux.Length; i++)
         {
-            if (P.Lieux[i].Merveille != null) continue;
+            if (P.Lieux[i].Merveille != null || P.Lieux[i].Fond != null) continue;
             var q = _lieux[i]; float c = P.Lieux[i].Dir.Dot(haut);
             if (q.N != null)
             {
@@ -492,7 +493,7 @@ public partial class Globe : Terrain
     {
         if (ToucheMerveille(scene, rayon, connus ?? Decouverts) is { } m) return m;
         foreach (var l in P.Lieux)
-            if (!(connus ?? Decouverts).Contains(l.Id) && _lieux[l.Id].M != null && l.Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(90f / _r) && Coeur(l).DistanceTo(scene) < rayon + Mathf.Min(l.Emprise * 0.6f, 11f)) return l;
+            if (!(connus ?? Decouverts).Contains(l.Id) && (_lieux[l.Id].M != null || l.Fond != null) && l.Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(90f / _r) && Coeur(l).DistanceTo(scene) < rayon + Mathf.Min(l.Emprise * 0.6f, 11f)) return l;
         return null;
     }
 }

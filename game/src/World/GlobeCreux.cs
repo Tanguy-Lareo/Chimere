@@ -13,9 +13,9 @@ namespace Chimere.World;
 public partial class Globe
 {
     const float PorteeCreux = 240f, PorteeBouche = 330f;
-    class Troncon { public int I, J; public bool Bouche, EnCours, Pret; public MeshInstance3D Roche, Terre; public StaticBody3D Corps; public Vector2 Milieu; }
-    class Antre { public Massif M; public Entrailles E; public bool EnCours; public List<Troncon> T = new(); public Dictionary<Entree, MeshInstance3D> Rideaux = new(); }
-    List<Antre> _antres; int _taille; Material _creux;
+    class Troncon { public int I, J; public bool Bouche, EnCours, Pret; public MeshInstance3D Roche, Terre, Spores; public StaticBody3D Corps; public Vector2 Milieu; }
+    class Antre { public Massif M; public Entrailles E; public bool EnCours; public List<Troncon> T = new(); public Dictionary<Entree, MeshInstance3D> Rideaux = new(); public MeshInstance3D Lac; }
+    List<Antre> _antres; int _taille; Material _creux, _spores;
     readonly OmniLight3D[] _lampes = new OmniLight3D[4];
 
     /// <summary>Tronçons posés, tronçons en attente (essais).</summary>
@@ -45,7 +45,7 @@ public partial class Globe
                 else if (!a.EnCours) { a.EnCours = true; Task.Run(() => { try { var e = new Entrailles(P, a.M); _faits.Enqueue(() => PrepareAntre(a, e)); } catch (Exception x) { _faits.Enqueue(() => GD.PushError($"montagne creuse : {x}")); } }); }
                 if (a.E == null) continue;
             }
-            var q = a.M.Plan.Vers(haut);
+            var q = a.M.Plan.Vers(haut); if (a.Lac == null && a.M.LacR > 0) a.Lac = Nappe(a); if (a.Lac != null) a.Lac.Visible = dessous;
             // Du dehors, on voit un peu de la galerie par la bouche la plus proche ; de loin, un rideau noir suffit.
             var pres = a.M.Entrees.MinBy(e => e.P.DistanceTo(q)); var seuil = pres.G.P[Mathf.Min(pres.Fleur + 4, pres.G.P.Count - 1)]; float porte = pres.P.DistanceTo(q);
             foreach (var e in a.M.Entrees) { if (!a.Rideaux.TryGetValue(e, out var ri)) a.Rideaux[e] = ri = Rideau(a.M, e); ri.Visible = !dessous && (e != pres || porte > 45f); }
@@ -60,7 +60,7 @@ public partial class Globe
                 {
                     if (!Voulu(t, q, 1.15f)) { Retire(t); continue; }
                     // Du dehors, on ne montre que les bouches ; du dedans, ce qui est à portée de vue.
-                    bool vu = t.Roche != null && (dessous || t.Bouche || porte < 45f || porte < 95f && seuil.DistanceTo(t.Milieu) < 64f); if (t.Roche != null && t.Roche.Visible != vu) t.Roche.Visible = vu;
+                    bool vu = t.Roche != null && (dessous || t.Bouche || porte < 45f || porte < 95f && seuil.DistanceTo(t.Milieu) < 64f); if (t.Roche != null && t.Roche.Visible != vu) { t.Roche.Visible = vu; if (t.Spores != null) t.Spores.Visible = vu; }
                     if (t.Terre != null) { var om = Ombre(q.DistanceTo(t.Milieu) < 130f); if (t.Terre.CastShadow != om) t.Terre.CastShadow = om; }
                     continue;
                 }
@@ -92,6 +92,7 @@ public partial class Globe
     {
         t.Pret = true;
         if (p.V.Count > 0) { t.Roche = new MeshInstance3D { Name = "Creux", Mesh = p.Maillage(_creux), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; AddChild(t.Roche); }
+        if (p.SV.Count > 0) { t.Spores = new MeshInstance3D { Name = "Spores", Mesh = p.Poussiere(_spores ??= Mat("spores")), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 12f, VisibilityRangeEnd = 60f }; AddChild(t.Spores); }
         if (p.Terre.V.Count > 0) { t.Terre = new MeshInstance3D { Name = "Porche", Mesh = p.Terre.Maillage(_solide) }; AddChild(t.Terre); }
         if (p.Corps.Count == 0) return;
         t.Corps = new StaticBody3D { Name = "Roche", CollisionLayer = 1, CollisionMask = 0 }; t.Corps.AddToGroup("creux");
@@ -105,9 +106,19 @@ public partial class Globe
         z = (z - d * z.Dot(d)).Normalized(); o.Transform = new Transform3D(new Basis(d.Cross(z), d, z), d * (_r + e.G.F[i] + h * 0.42f)); AddChild(o); return o;
     }
 
+    /// <summary>Le lac noir, au niveau de la mer ; sa matière connaît les foyers qui s'y reflètent.</summary>
+    MeshInstance3D Nappe(Antre a)
+    {
+        var m = a.M; var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles); const int n = 32, k = 5; Vector3 P(int i, int j) => m.Plan.De(m.Lac + Vector2.FromAngle(i * Mathf.Tau / n) * (m.LacR * 1.25f * j / k)) * (_r + 0.02f);
+        for (int i = 0; i < n; i++) for (int j = 0; j < k; j++) { Vector3 A = P(i, j), B = P(i + 1, j), C = P(i, j + 1), D = P(i + 1, j + 1); foreach (var v in j == 0 ? new[] { A, C, D } : new[] { A, C, D, A, D, B }) { st.SetNormal(v.Normalized()); st.AddVertex(v); } }
+        var mat = Mat("lac"); var f = a.E.Foyers.Where(f => new Vector2(f.P.X, f.P.Z).DistanceTo(m.Lac) < m.LacR + 16f).OrderByDescending(f => f.Force * f.Portee / (4f + new Vector2(f.P.X, f.P.Z).DistanceTo(m.Lac))).Take(10).ToList();
+        var pos = new Godot.Collections.Array(); var te = new Godot.Collections.Array(); for (int i = 0; i < 10; i++) { if (i >= f.Count) { pos.Add(Vector4.Zero); te.Add(Vector4.Zero); continue; } var p = m.Plan.De(new Vector2(f[i].P.X, f[i].P.Z)) * (_r + f[i].P.Y); pos.Add(new Vector4(p.X, p.Y, p.Z, f[i].Portee)); te.Add(new Vector4(f[i].Teinte.R, f[i].Teinte.G, f[i].Teinte.B, f[i].Force)); }
+        mat.SetShaderParameter("foyers", pos); mat.SetShaderParameter("teintes", te); var o = new MeshInstance3D { Name = "Lac", Mesh = st.Commit(), MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; AddChild(o); return o;
+    }
+
     static void Retire(Troncon t)
     {
-        t.Roche?.QueueFree(); t.Terre?.QueueFree(); t.Corps?.QueueFree(); t.Roche = t.Terre = null; t.Corps = null; t.Pret = false;
+        t.Roche?.QueueFree(); t.Spores?.QueueFree(); t.Terre?.QueueFree(); t.Corps?.QueueFree(); t.Roche = t.Terre = t.Spores = null; t.Corps = null; t.Pret = false;
     }
 
     /// <summary>Quatre vraies lampes suivent les foyers les plus proches de la bête, pour elle seule : la roche a sa lumière cuite.</summary>
@@ -121,9 +132,16 @@ public partial class Globe
             var o = _lampes[i]; if (o == null) { o = _lampes[i] = new OmniLight3D { ShadowEnabled = false, LightSpecular = 0.15f, OmniAttenuation = 1.1f }; AddChild(o); }
             // La cinquième en partant dit où la dernière doit s'éteindre : aucune ne saute.
             float borne = l.Count > 4 ? l[4].d : 22f, k = Mathf.Clamp((borne - l[i].d) / 4f, 0, 1); var (f, _) = l[i];
-            o.Visible = k > 0.01f; o.Position = a.M.Plan.De(new Vector2(f.P.X, f.P.Z)) * (_r + f.P.Y + 0.6f); o.OmniRange = f.Portee * 1.1f; o.LightColor = f.Teinte.Lerp(Colors.White, 0.15f); o.LightEnergy = 2.1f * f.Force * k;
+            o.Visible = k > 0.01f; o.Position = a.M.Plan.De(new Vector2(f.P.X, f.P.Z)) * (_r + f.P.Y + 0.6f); o.OmniRange = f.Portee * 1.1f; o.LightColor = f.Teinte.Lerp(Colors.White, 0.15f); o.LightEnergy = 2.1f * f.Force * k * Vie(o.Position, haut);
         }
     }
+
+    /// <summary>Réglés par <see cref="Profondeurs"/> : l'effroi des lueurs, et la nuit qui marche.</summary>
+    internal float Peur, NuitR; internal Vector3 NuitP;
+    float Vie(Vector3 p, Vector3 haut) => (1f - 0.8f * Peur * Bruit.Lisse(12f, 4f, p.DistanceTo(haut * (p.Length())))) * (NuitR < 0.5f ? 1f : 0.05f + 0.95f * Bruit.Lisse(NuitR - 5f, NuitR + 2f, p.DistanceTo(NuitP)));
+
+    /// <summary>Un foyer éclaire-t-il à moins de tant de mètres ? Les yeux n'aiment que le noir.</summary>
+    public bool LueurPres(Vector3 scene, float rayon) { var m = Antre_(scene + Vector3.Up * 0.5f, out var q, out var e); return m != null && e.Foyers.Any(f => new Vector2(f.P.X, f.P.Z).DistanceTo(q) < rayon); }
 
     // ---------- Le sol à deux étages ----------
 
@@ -163,6 +181,8 @@ public partial class Globe
         b = default; var m = Lis(p, out var q, out var c, out var d, out _); if (m == null) return false;
         const float e = 0.5f; m.Lit(q + new Vector2(e, 0), out var cx); m.Lit(q - new Vector2(e, 0), out var cx2); m.Lit(q + new Vector2(0, e), out var cz); m.Lit(q - new Vector2(0, e), out var cz2);
         var g = new Vector2(cx.W - cx2.W, cz.W - cz2.W); g = g.LengthSquared() > 1e-6f ? g.Normalized() : Vector2.Zero;
+        // Le pied d'un géant compte comme une paroi.
+        if (c.R > 6f && EntraillesDe(m) is { } en) foreach (var (o, r) in en.Pieds) if (q.DistanceTo(o) - r is var l && l < c.W) { c.W = l; g = (q - o).Normalized(); }
         var v = _q * (m.Plan.X * g.X + m.Plan.Z * g.Y); v.Y = 0; b = new Passage { Paroi = c.W, Large = c.R, Haut = c.H, Profond = c.S, Dedans = v.LengthSquared() > 1e-6f ? v.Normalized() : Vector3.Zero };
         return true;
     }

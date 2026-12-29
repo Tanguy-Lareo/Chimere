@@ -190,7 +190,7 @@ public class Captures
             await Sur(nom, Endroit(p, z), lacet, 0.08f);
         await Speciaux();
         // Un lieu de chaque genre, vu de loin puis de près.
-        foreach (var l in p.Lieux.Where(l => !l.Marin && l.Merveille == null).GroupBy(l => l.Genre).Select(x => x.First()))
+        foreach (var l in p.Lieux.Where(l => !l.Cache && l.Merveille == null).GroupBy(l => l.Genre).Select(x => x.First()))
         {
             var b = World.Planete.Base(l.Dir);
             foreach (var (suf, recul) in new[] { ("", 2.6f), ("-loin", 7f) })

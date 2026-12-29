@@ -93,6 +93,18 @@ dans_eau={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+creux_bete={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+creux_sillage={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+creux_nuit={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 jour_dehors={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

@@ -149,7 +149,7 @@ public class EssaisPlanete
             if (but == null || x.Carnet.Lieux.Contains(but.Id) || tBut > 45)
             {
                 if (but != null && !x.Carnet.Lieux.Contains(but.Id)) { ignore.Add(but.Id); abandons++; }
-                var ici = g.Ici(j.GlobalPosition); but = p.Lieux.Where(l => !l.Marin && !x.Carnet.Lieux.Contains(l.Id) && !ignore.Contains(l.Id)).OrderBy(l => l.Dir.DistanceTo(ici)).FirstOrDefault(); tBut = 0;
+                var ici = g.Ici(j.GlobalPosition); but = p.Lieux.Where(l => !l.Cache && !x.Carnet.Lieux.Contains(l.Id) && !ignore.Contains(l.Id)).OrderBy(l => l.Dir.DistanceTo(ici)).FirstOrDefault(); tBut = 0;
                 if (but == null) break;
             }
             var v = g.Coeur(but) - j.GlobalPosition; v.Y = 0; v = v.Normalized();

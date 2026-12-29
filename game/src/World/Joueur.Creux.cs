@@ -11,8 +11,11 @@ public partial class Joueur
     /// <summary>Arrêtée devant un passage trop étroit.</summary>
     public bool Coincee { get; private set; }
 
+    /// <summary>Éclat de voix ou de colère qui retombe ; et le bruit que fait la bête, de 0 (immobile) à 1 (lancée ou criant). Au fond des montagnes, on n'est que cela.</summary>
+    public float Vacarme; public float Tapage => EnVol ? Mathf.Max(Vacarme, 0.35f) : Mathf.Clamp(Mathf.Max(Vacarme, Mathf.Pow(Mathf.Clamp((VitesseSol - 0.5f) / Mathf.Max(1f, Course - 0.5f), 0, 1), 1.3f) * Mathf.Clamp(0.72f + 0.10f * Longueur, 0.75f, 1.15f)), 0, 1.15f);
+
     /// <summary>Demi-largeur et hauteur dont la bête a besoin, tête baissée.</summary>
-    public float GabaritLarge => Mathf.Max(_rayon, Largeur < 6f ? Largeur * 0.46f : 2.76f + (Largeur - 6f) * 0.22f);   // une géante ramène un peu ses membres
+    public float GabaritLarge => Mathf.Max(_rayon, Largeur * 0.46f);
     public float GabaritHaut => Mathf.Max(HauteurCorps + 0.6f * _rayon, Mathf.Min(Sommet * 0.80f, HauteurCorps * 1.9f)) + 0.15f;
     /// <summary>Envergure à garder pour voler.</summary>
     float Envergure => Mathf.Max(Largeur, Bete?.BodyLength ?? 1f) * 1.1f;
@@ -34,7 +37,7 @@ public partial class Joueur
             if (_ile.Boyau(pos + devant * l, out var d) && Aise(d) is var la && la < 0 && la < ici - 0.03f) { Coincee = !EnVol; vel.X = vel.Z = 0; _vitesse = Mathf.MoveToward(_vitesse, 0, 30f * dt); }
         }
         // La capsule est plus mince que le corps : une bête large se tient à distance des parois, tant que la galerie le permet.
-        float veut = Mathf.Min(GabaritLarge, b.Large * 0.8f);
+        float veut = Mathf.Min(GabaritLarge, b.Large * 0.92f);
         // Repoussée par les bords d'un passage qui ne la laissera pas entrer : elle s'arrête, au lieu de piétiner.
         if (!Coincee && !EnVol && v > 0.05f && b.Paroi < veut && (plat / v).Dot(b.Dedans) < -0.25f && _ile.Boyau(pos + plat / v * (veut + _rayon + 1f), out var fond) && fond.Paroi > 0 && Aise(fond) < 0) { Coincee = true; vel.X = vel.Z = 0; _vitesse = Mathf.MoveToward(_vitesse, 0, 30f * dt); }
         else if (b.Paroi < veut && !Nage) vel += b.Dedans * (Mathf.Min((veut - b.Paroi) * 5f, 3.5f) * Bruit.Lisse(1.5f, 6f, b.Profond));   // jamais à la bouche : elle retiendrait celle qui sort

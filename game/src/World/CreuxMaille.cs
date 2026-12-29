@@ -5,11 +5,8 @@ using Godot;
 
 namespace Chimere.World;
 
-/// <summary>Touffe de champignons qui éclaire : seule lumière des profondeurs. Position : x et z dans le plan du massif, y = altitude.</summary>
-public class Foyer { public Vector3 P, Vers; public Color Teinte; public float Portee, Force; public int Id; public bool Grand; }
-
 /// <summary>Ce qu'il faut savoir d'un massif avant d'en mailler un morceau : la carte de ses vides et ses foyers. Calculé une fois, hors du fil principal.</summary>
-public class Entrailles
+public partial class Entrailles
 {
     public readonly Massif M; public readonly Planete Pl; public readonly List<Foyer> Foyers = new();
     /// <summary>Côté d'un tronçon, et de ses cellules (m).</summary>
@@ -31,7 +28,7 @@ public class Entrailles
             }
             if (vide || bouche) Troncons.Add((i, j, bouche));
         }
-        PlaceFoyers();
+        PlaceFoyers(); PoseReperes();
     }
 
     /// <summary>Distance à la paroi, lue sur la carte.</summary>
@@ -45,46 +42,45 @@ public class Entrailles
         return true;
     }
 
-    static readonly Color Froid = new(0.27f, 0.53f, 0.51f), Vert = new(0.42f, 0.51f, 0.29f), Bleu = new(0.28f, 0.38f, 0.60f);
-
-    void PlaceFoyers()
-    {
-        var r = new Random(M.Graine * 7 + 5); float R(float a, float b) => a + (float)r.NextDouble() * (b - a);
-        // Une teinte domine le massif, une autre se glisse par endroits.
-        var t1 = Froid.Lerp(Vert, R(0, 0.45f)); var t2 = r.NextDouble() < 0.5 ? Bleu : Vert;
-        void Pose(Vector2 q, float portee, float force, bool grand)
-        {
-            if (!M.Lit(q, out var c) || c.W < 0.35f || c.S < 13f || Foyers.Any(o => new Vector2(o.P.X, o.P.Z).DistanceTo(q) < (grand ? 7.5f : 6f))) return;
-            if (M.EntreePres(q, 1f) != null) return;
-            Foyers.Add(new Foyer { Id = Foyers.Count, P = new Vector3(q.X, c.F + (grand ? 1.5f : 0.75f), q.Y), Teinte = r.NextDouble() < 0.2 ? t2 : t1, Portee = portee, Force = force * R(0.8f, 1.15f), Grand = grand });
-        }
-        foreach (var o in M.Salles)
-        {
-            int n = o.Majeure ? 26 : 7;
-            for (int i = 0; i < n; i++) { float a = i * 2.4f + R(-0.3f, 0.3f), l = o.Majeure ? Mathf.Sqrt((i + 1f) / n) : R(0.6f, 0.95f); Pose(o.P + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (o.R - 1f) * l, o.Majeure ? 17f : 12f, o.Majeure ? 1.5f : 1.15f, o.Majeure || i == 0); }
-        }
-        foreach (var g in M.Galeries)
-        {
-            float s = R(5, 9); float cote = r.NextDouble() < 0.5 ? 1 : -1;
-            for (int i = 1; i < g.P.Count; i++)
-            {
-                s -= g.P[i].DistanceTo(g.P[i - 1]); if (s > 0) continue; s = R(9.5f, 15f); cote = r.NextDouble() < 0.75 ? -cote : cote;
-                var u = (g.P[i] - g.P[i - 1]).Normalized(); var v = new Vector2(-u.Y, u.X) * cote;
-                for (float l = g.L[i] + 1f; l > 0.8f; l -= 0.3f) if (M.Lit(g.P[i] + v * l, out var c) && c.W > 0.6f) { Pose(g.P[i] + v * l, g.Large ? 13f : 10f, g.Large ? 1.2f : 1f, false); break; }
-            }
-        }
-    }
-
     /// <summary>Un tronçon prêt à poser : roche des galeries, terrain refait aux entrées, collisions. Coordonnées de la planète.</summary>
     public class Piece
     {
         public readonly List<Vector3> V = new(), N = new(); public readonly List<Color> C = new(); public readonly List<Vector2> U = new(); public readonly List<float> L = new();
         public readonly Facettes Terre = new(); public readonly List<Vector3> Corps = new(); public Vector3 Centre;
 
-        public ArrayMesh Maillage(Material mat)
+        // La roche telle qu'elle est maillée, dans le plan du massif : le décor s'y pose sans flotter ni s'y perdre.
+        readonly List<(Vector3 a, Vector3 b, Vector3 c, Vector3 n)> _roche = new(); readonly Dictionary<(int, int), List<int>> _cases = new(); const float Case = 1.5f;
+        internal void Range(Vector3 a, Vector3 b, Vector3 c, Vector3 n)
+        {
+            int k = _roche.Count; _roche.Add((a, b, c, n)); int x0 = Mathf.FloorToInt(Mathf.Min(a.X, Mathf.Min(b.X, c.X)) / Case), x1 = Mathf.FloorToInt(Mathf.Max(a.X, Mathf.Max(b.X, c.X)) / Case), z0 = Mathf.FloorToInt(Mathf.Min(a.Z, Mathf.Min(b.Z, c.Z)) / Case), z1 = Mathf.FloorToInt(Mathf.Max(a.Z, Mathf.Max(b.Z, c.Z)) / Case);
+            for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) { if (!_cases.TryGetValue((x, z), out var l)) _cases[(x, z)] = l = new(); l.Add(k); }
+        }
+
+        /// <summary>Première roche touchée en partant de o vers d ; rend la distance, ou -1.</summary>
+        internal float Frappe(Vector3 o, Vector3 d, float portee, out Vector3 n)
+        {
+            n = default; float mieux = portee; bool vu = false; int x0 = -99999, z0 = 0;
+            for (float s = 0; s <= mieux + 0.5f; s += 0.6f)
+            {
+                var p = o + d * s; int x = Mathf.FloorToInt(p.X / Case), z = Mathf.FloorToInt(p.Z / Case); if (x == x0 && z == z0) continue; x0 = x; z0 = z; if (!_cases.TryGetValue((x, z), out var l)) continue;
+                foreach (int k in l)
+                {
+                    var (a, b, c, m) = _roche[k]; float f = m.Dot(d); if (f > -1e-4f) continue; float t = m.Dot(a - o) / f; if (t < 0 || t >= mieux) continue; var q = o + d * t;
+                    float e0 = (b - a).Cross(q - a).Dot(m), e1 = (c - b).Cross(q - b).Dot(m), e2 = (a - c).Cross(q - c).Dot(m); if ((e0 > 1e-4f || e1 > 1e-4f || e2 > 1e-4f) && (e0 < -1e-4f || e1 < -1e-4f || e2 < -1e-4f)) continue; mieux = t; n = m; vu = true;
+                }
+            }
+            return vu ? mieux : -1f;
+        }
+
+        /// <summary>Spores : point de chute, coin, teinte (graine en opacité), et chute, rayon, vitesse, taille.</summary>
+        public readonly List<Vector3> SV = new(); public readonly List<Vector2> SU = new(); public readonly List<Color> SC = new(); public readonly List<float> SL = new();
+
+        public ArrayMesh Maillage(Material mat) => Maille(V, N, C, U, L, mat);
+        public ArrayMesh Poussiere(Material mat) => Maille(SV, null, SC, SU, SL, mat);
+        static ArrayMesh Maille(List<Vector3> V, List<Vector3> N, List<Color> C, List<Vector2> U, List<float> L, Material mat)
         {
             var m = new ArrayMesh(); if (V.Count == 0) return m; var a = new Godot.Collections.Array(); a.Resize((int)Mesh.ArrayType.Max);
-            a[(int)Mesh.ArrayType.Vertex] = V.ToArray(); a[(int)Mesh.ArrayType.Normal] = N.ToArray(); a[(int)Mesh.ArrayType.Color] = C.ToArray(); a[(int)Mesh.ArrayType.TexUV] = U.ToArray(); a[(int)Mesh.ArrayType.Custom0] = L.ToArray();
+            a[(int)Mesh.ArrayType.Vertex] = V.ToArray(); if (N != null) a[(int)Mesh.ArrayType.Normal] = N.ToArray(); a[(int)Mesh.ArrayType.Color] = C.ToArray(); a[(int)Mesh.ArrayType.TexUV] = U.ToArray(); a[(int)Mesh.ArrayType.Custom0] = L.ToArray();
             m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a, null, null, (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift)); m.SurfaceSetMaterial(0, mat);
             return m;
         }
@@ -166,7 +162,7 @@ public class Entrailles
             if (entree != null) { t = Pl.Altitude(d); Champ(q, m.Y, cp, t, out genre); if (genre == 1 && (Mathf.Abs(m.Y - t) > 1.4f && cp.W > -1f)) genre = 0; if (genre == 1 && entree.Ecart(q) > 3.4f && !Pl.Coupe(d)) return; }
             Vector3 A = Monde(a), B = Monde(b), D = Monde(c); p.Corps.Add(A); p.Corps.Add(B); p.Corps.Add(D);
             float nu = 0.86f + 0.28f * Bruit.Alea(Mathf.RoundToInt(m.X * 7), Mathf.RoundToInt(m.Y * 7), Mathf.RoundToInt(m.Z * 7), g + 6);
-            if (genre != 0) { p.Terre.Tri(A, B, D, genre == 2 ? Facettes.Nuance(Dehors(nr, m), nu) : TeinteSol(A, d, nr, nu), genre == 2 ? Facettes.Nuance(Dehors(nr, m), nu) : TeinteSol(B, d, nr, nu), genre == 2 ? Facettes.Nuance(Dehors(nr, m), nu) : TeinteSol(D, d, nr, nu)); return; }
+            if (genre == 0) p.Range(a, b, c, nr); if (genre != 0) { p.Terre.Tri(A, B, D, genre == 2 ? Facettes.Nuance(Dehors(nr, m), nu) : TeinteSol(A, d, nr, nu), genre == 2 ? Facettes.Nuance(Dehors(nr, m), nu) : TeinteSol(B, d, nr, nu), genre == 2 ? Facettes.Nuance(Dehors(nr, m), nu) : TeinteSol(D, d, nr, nu)); return; }
             var col = Facettes.Nuance(Roche(nr, m), nu); float j = Jour(cp.S); Som(A, a); Som(B, b); Som(D, c);
             void Som(Vector3 w, Vector3 l) { var lu = Eclaire(pres, l, nr); p.V.Add(w); p.N.Add((M.Plan.X * nr.X + d * nr.Y + M.Plan.Z * nr.Z).Normalized()); p.C.Add(col); p.U.Add(new Vector2(j, 0)); p.L.Add(lu.X); p.L.Add(lu.Y); p.L.Add(lu.Z); p.L.Add(0); }
         }
@@ -184,7 +180,7 @@ public class Entrailles
             if (s != ch[I(i, y + 1, k)] < 0) Quad(J(i - 1, y, k - 1), J(i, y, k - 1), J(i, y, k), J(i - 1, y, k), true);
             if (s != ch[I(i, y, k + 1)] < 0) Quad(J(i - 1, y - 1, k), J(i, y - 1, k), J(i, y, k), J(i - 1, y, k), false);
         }
-        Garnit(p, pres, ti, tj);
+        _ici = p; try { Garnit(p, pres, ti, tj); } finally { _ici = null; }
         return p;
     }
 
@@ -219,10 +215,13 @@ public class Entrailles
             float v = M.Plafond(q, c) + 0.7f, l = (v - c.F) * R(0.08f, 0.32f) * (c.H > 14f ? 1.25f : 1f); l = Mathf.Min(l, v - c.F - Mathf.Max(2.7f, c.H * (c.R > 4.2f && c.H > 8f ? 0.86f : 0.66f))); if (l < 0.5f) continue;
             float ray = l * R(0.09f, 0.16f) + 0.06f; var a = new Vector3(q.X, v + 0.5f, q.Y); var b = a + new Vector3(R(-0.12f, 0.12f) * l, -l - 0.5f, R(-0.12f, 0.12f) * l);
             f.Tube(new[] { a, a.Lerp(b, 0.35f), a.Lerp(b, 0.72f), b }, new[] { ray * 1.7f, ray, ray * 0.55f, 0f }, 5, Facettes.Nuance(pierre, R(0.85f, 1.15f)), r, 0.2f, 0.12f);
-            if (l < 1.6f || c.W > 2.4f && c.H < 14f || r.NextDouble() < 0.4 || M.Galeries.Any(g => g.P.Any(x => x.DistanceTo(q) < (g.Large ? 5f : 2.6f)))) continue;   // jamais au milieu d'un passage
+            if (l < 1.6f || c.W > 2.4f && c.H < 14f || r.NextDouble() < 0.4 || M.Galeries.Any(g => g.P.Any(x => x.DistanceTo(q) < (g.Large ? 6.4f : 2.6f)))) continue;   // jamais au milieu d'un passage
             float h = l * R(0.25f, 0.5f), rs = ray * R(1.3f, 1.9f); var s = new Vector3(q.X, c.F - 0.3f, q.Y); f.Tube(new[] { s, s + Vector3.Up * (h * 0.5f + 0.3f), s + Vector3.Up * (h + 0.3f) }, new[] { rs * 1.5f, rs * 0.8f, 0f }, 6, Facettes.Nuance(pierre, R(0.8f, 1.05f)), r, 0.2f, 0.12f);
         }
-        int durs = f.V.Count;
+        var mou = new Facettes(); foreach (var e in Foyers) if (Mathf.FloorToInt(e.Pied.X / Cote) == ti && Mathf.FloorToInt(e.Pied.Z / Cote) == tj) Pousse(f, mou, e, p);
+        bool Ici(Vector2 q) => Mathf.FloorToInt(q.X / Cote) == ti && Mathf.FloorToInt(q.Y / Cote) == tj;
+        if (M.AUnAtelier && Ici(M.Atelier)) Atelier(f, mou, new Random(M.Graine + 3)); foreach (var (q, chasse) in M.Tanieres) if (Ici(q)) Taniere(mou, new Random(M.Graine + (int)(q.X * 7)), q, chasse);
+        int durs = f.V.Count; f.V.AddRange(mou.V); f.N.AddRange(mou.N); f.C.AddRange(mou.C);
         // Blocs tombés, au pied des parois.
         for (int i = 0; i < 26; i++)
         {
@@ -240,7 +239,12 @@ public class Entrailles
                 var b = new Facettes(); Bloc(b, new Random(graine), new Vector3(q.X, h + t * 0.12f, q.Y), t, Dehors(Vector3.Right, default)); for (int k = 0; k < b.V.Count; k += 3) { Vector3 Mo(Vector3 a) => M.Plan.De(new Vector2(a.X, a.Z)) * (Pl.Rayon + a.Y); Vector3 A = Mo(b.V[k]), B = Mo(b.V[k + 1]), D = Mo(b.V[k + 2]); p.Terre.Tri(A, B, D, b.C[k]); if (t > 0.6f) { p.Corps.Add(A); p.Corps.Add(B); p.Corps.Add(D); } }
             }
         }
-        foreach (var e in Foyers) if (Mathf.FloorToInt(e.P.X / Cote) == ti && Mathf.FloorToInt(e.P.Z / Cote) == tj) Touffe(f, e);
+        Cuit(p, f, pres, durs);
+    }
+
+    /// <summary>Verse des facettes du plan dans un tronçon : place sur la planète, lumière reçue, lueur propre ; les « durs » premiers sommets arrêtent les bêtes.</summary>
+    void Cuit(Piece p, Facettes f, List<Foyer> pres, int durs)
+    {
         float R0 = Pl.Rayon;
         for (int i = 0; i < f.V.Count; i += 3)
         {
@@ -259,35 +263,5 @@ public class Entrailles
         for (int i = 0; i < n; i++) { float a = ph + i * Mathf.Tau / n + R(-0.25f, 0.25f), l = t * R(0.8f, 1.2f); bas[i] = c + new Vector3(Mathf.Cos(a) * l, -t * 0.7f, Mathf.Sin(a) * l); haut[i] = c + new Vector3(Mathf.Cos(a + 0.3f) * l * 0.62f, t * R(0.25f, 0.75f), Mathf.Sin(a + 0.3f) * l * 0.62f); }
         var som = c + Vector3.Up * t * R(0.5f, 0.8f);
         for (int i = 0; i < n; i++) { int k = (i + 1) % n; f.TriDehors(bas[i], bas[k], haut[i], c, Facettes.Nuance(col, R(0.85f, 1.1f))); f.TriDehors(bas[k], haut[k], haut[i], c, Facettes.Nuance(col, R(0.85f, 1.1f))); f.TriDehors(haut[i], haut[k], som, c, Facettes.Nuance(col, R(0.95f, 1.2f))); }
-    }
-
-    /// <summary>Une touffe : pieds tordus, chapeaux affaissés, lames qui luisent par-dessous.</summary>
-    void Touffe(Facettes f, Foyer e)
-    {
-        var r = new Random(M.Graine + e.Id * 977); float R(float a, float b) => a + (float)r.NextDouble() * (b - a); int n = e.Grand ? 7 : 6; float etale = e.Grand ? 2.1f : 1.1f;
-        var chair = new Color(0.40f, 0.36f, 0.35f); var peau = new Color(0.25f, 0.21f, 0.22f).Lerp(e.Teinte, 0.12f);
-        for (int i = 0; i < n; i++)
-        {
-            float a = i * 2.4f + R(-0.4f, 0.4f), l = etale * Mathf.Sqrt((i + 0.2f) / n); var q = new Vector2(e.P.X + Mathf.Cos(a) * l, e.P.Z + Mathf.Sin(a) * l); if (!M.Lit(q, out var c) || c.W < 0.05f) continue;
-            float h = (e.Grand ? 2.5f : 1.05f) * Mathf.Lerp(1f, 0.35f, i / (float)n) * R(0.8f, 1.2f), t = h * R(0.30f, 0.46f); var pied = new Vector3(q.X, c.F - 0.1f, q.Y); var u = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * h * R(0.05f, 0.30f); var v = new Vector3(-u.Z, 0, u.X) * R(-0.8f, 0.8f);
-            var tete = pied + Vector3.Up * h + u; f.Tube(new[] { pied, pied + Vector3.Up * h * 0.35f + u * 0.1f + v * 0.5f, pied + Vector3.Up * h * 0.72f + u * 0.45f + v * 0.3f, tete }, new[] { h * 0.085f, h * 0.055f, h * 0.045f, h * 0.05f }, 5, Facettes.Nuance(chair, R(0.7f, 1f)) with { A = 0.93f }, r, 0.2f, 0.15f);
-            Chapeau(f, r, tete, (Vector3.Up + u.Normalized() * R(0.1f, 0.45f)).Normalized(), t, peau, e.Teinte);
-        }
-    }
-
-    static void Chapeau(Facettes f, Random r, Vector3 o, Vector3 haut, float t, Color peau, Color lueur)
-    {
-        float R(float a, float b) => a + (float)r.NextDouble() * (b - a); const int n = 8; var b = Planete.Base(haut); float ph = R(0, 6.28f); var bord = new Vector3[n]; var mi = new Vector3[n]; var som = o + haut * t * R(0.30f, 0.55f);
-        for (int i = 0; i < n; i++)
-        {
-            float a = ph + i * Mathf.Tau / n, l = t * R(0.82f, 1.15f); var u = b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a);
-            bord[i] = o + u * l - haut * t * R(0.10f, 0.42f); mi[i] = o + u * l * 0.62f + haut * t * R(0.18f, 0.34f);
-        }
-        var clair = Facettes.Nuance(lueur, 1.25f) with { A = 0.12f }; var coeur = Facettes.Nuance(lueur, 0.8f) with { A = 0.45f };
-        for (int i = 0; i < n; i++)
-        {
-            int k = (i + 1) % n; var c = Facettes.Nuance(peau, R(0.75f, 1.15f)) with { A = 0.96f }; f.TriDehors(bord[i], bord[k], mi[i], o, c); f.TriDehors(bord[k], mi[k], mi[i], o, c); f.TriDehors(mi[i], mi[k], som, o, Facettes.Nuance(c, 1.1f) with { A = 0.94f });
-            f.TriDehors(o - haut * t * 0.05f, bord[k], bord[i], som, coeur, clair, clair);   // les lames
-        }
     }
 }

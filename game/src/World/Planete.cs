@@ -72,6 +72,10 @@ public class Lieu
     public Merveille Merveille;
     /// <summary>Au fond de la mer : il faut plonger.</summary>
     public bool Marin;
+    /// <summary>Au fond d'une montagne creuse : maillé avec elle.</summary>
+    public Massif Fond;
+    /// <summary>On n'y va pas tout droit à pied.</summary>
+    public bool Cache => Marin || Fond != null;
 }
 
 /// <summary>
@@ -122,7 +126,7 @@ public partial class Planete
         _teinteFlore = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.5f; _teinteCiel = ((float)r.NextDouble() * 2 - 1) * param.Etrangete * 0.28f;
         for (int i = 0; i < Biomes.Nb; i++) Climats[i] = TeinteClimat(Biomes.Tous[i].Climat);
         Continents(); PlaceRegions(r); Relie(); ChoisitDepart(); PlaceSpeciaux(); PlaceMontagnes(); if (complet) { Merveilles = new Merveilles(this); PlaceLieux(); Merveilles.Inscrit(); }
-        PlaceFonds(); if (complet) PlaceLieuxMarins();
+        PlaceFonds(); if (complet) { PlaceLieuxMarins(); PlaceAteliers(); }
     }
 
     // ---------- Couleurs de la planète ----------
@@ -278,7 +282,7 @@ public partial class Planete
         // Le terrain s'aplanit autour des lieux : ils s'y posent sans flotter ni s'enfouir.
         foreach (var l in Lieux)
         {
-            if (d.Dot(l.Dir) < 0.99f || l.Merveille != null) continue;
+            if (d.Dot(l.Dir) < 0.99f || l.Merveille != null || l.Fond != null) continue;
             float e = d.DistanceTo(l.Dir) * Rayon;
             if (e < l.Emprise * 1.9f) h = Mathf.Lerp(l.Altitude, h, Bruit.Lisse(l.Emprise * 0.95f, l.Emprise * 1.9f, e));
         }

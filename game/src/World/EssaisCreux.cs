@@ -24,6 +24,7 @@ public static class EssaisCreux
             while (file.Count > 0) { var (x, y) = file.Dequeue(); foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }) { var q = (x + dx, y + dy); if (e.Libre(new Vector2(q.Item1, q.Item2) * c) > 0.7f && vus.Add(q)) file.Enqueue(q); } }
             bool Vu(Vector2 q) { var (x, y) = Case(q); for (int i = -3; i <= 3; i++) for (int j = -3; j <= 3; j++) if (vus.Contains((x + i, y + j))) return true; return false; }
             V(m.Salles.All(s => Vu(s.P)) && m.Entrees.All(o => Vu(o.G.P[2])), $"{nom} : réseau coupé");
+            int jour = m.Entrees.Count(o => e.EnVue(m.Grande.P, o.G.P[1])); if (jour > 0 || m.LacR <= 0 || !m.AUnAtelier) GD.Print($"[creux] {nom} : {jour} bouche(s) en vue de la grande salle, lac {m.LacR:0.0} m, atelier {m.AUnAtelier}, {m.Tanieres.Count} tanières"); V(m.AUnAtelier, $"{nom} : pas d'atelier"); V(m.Tanieres.Count >= 2, $"{nom} : {m.Tanieres.Count} tanière(s)");
             int mince = 0; foreach (var g in m.Galeries) for (int i = 0; i < g.P.Count; i++) if (g.S[i] > 28f && m.Lit(g.P[i], out var cp) && p.Altitude(m.Plan.De(g.P[i])) < cp.Voute + 1.5f) mince++; V(mince == 0, $"{nom} : roche trop mince en {mince} points");
             foreach (var o in m.Entrees) V(p.Altitude(o.Dir) is > 2f and < 12f && p.Altitude(m.Plan.De(o.P - o.U * 9f)) > 1f, $"{nom} : entrée à {p.Altitude(o.Dir):0.0} m, devant {p.Altitude(m.Plan.De(o.P - o.U * 9f)):0.0} m");
         }

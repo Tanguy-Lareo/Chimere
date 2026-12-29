@@ -131,7 +131,7 @@ public partial class SonsLieux : Node
         // Le silence entre deux bruits compte plus que les bruits : attente très inégale.
         _tIsole = (dessous ? 22f : q.attente) * (0.35f + (float)-Math.Log(1 - 0.93 * _r.NextDouble()) * 0.75f);
         string nom = l[_r.Next(l.Length)]; if (nom == _dernier) nom = l[_r.Next(l.Length)]; _dernier = nom;
-        float a = R(0, Mathf.Tau), d = nom is "goutte" or "boue" or "cristal" ? R(6, 18) : R(24, 60); var ou = p + new Vector3(Mathf.Cos(a) * d, 0, Mathf.Sin(a) * d); ou.Y = _m.Sol.HeightAt(ou.X, ou.Z) + (nom is "corbeaux" or "oiseau" or "hulotte" or "grince" or "branche" ? 5f : 1f);
+        float a = R(0, Mathf.Tau), d = nom is "goutte" or "boue" or "cristal" ? R(6, 18) : R(24, 60); var ou = p + new Vector3(Mathf.Cos(a) * d, 0, Mathf.Sin(a) * d); ou.Y = _m.Sol.HeightAt(ou.X, ou.Z, p.Y + 0.5f) + (nom is "corbeaux" or "oiseau" or "hulotte" or "grince" or "branche" ? 5f : 1f);
         Sons.Moi?.Joue("loin/" + nom, ou, R(-5f, 1f), 1f, nom is "goutte" or "boue" or "cristal" ? 9f : 40f, 3, null, 0.08f);
     }
 

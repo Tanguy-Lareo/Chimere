@@ -39,6 +39,10 @@ public static class CapturesCreux
         }
         var s = ma.Salles[ga.Vers]; await Vue("creux-salle", s.P - U(s.P, ma.Grande.P) * s.R * 0.6f, ma.Grande.P, true, 0.35f, 0.14f);
         var gs = ma.Grande; var u = U(gs.P, s.P); await Vue("creux-grande", gs.P + u * gs.R * 0.85f, gs.P, true, 0.25f, 0.05f, 9f);
+        if (ma.AUnAtelier) { await Vue("creux-atelier", ma.Atelier + ma.AtelierU * 10.5f, ma.Atelier, true, 0.12f, 0.02f, 6f); await Vue("creux-table", ma.Atelier + ma.AtelierU * 5.2f + ma.AtelierU.Orthogonal() * 2f, ma.Atelier + ma.AtelierU * 2f, true, 0.5f, 0.02f, 4f); }
+        if (ma.LacR > 0) await Vue("creux-lac", ma.Lac + U(ma.Lac, gs.P) * (ma.LacR + 3f), ma.Lac, true, 0.35f, 0.30f, 8f);
+        if (ma.Tanieres.Count > 0) { var ta = ma.Tanieres[0].p; var so = ma.Salles.OrderBy(o => o.P.DistanceTo(ta)).First(); await Vue("creux-taniere", ta + U(ta, so.P) * 5.5f, ta, true, 0.3f, 0.14f, 5f); }
+        if (voulue("creux-geant")) { var ge = g.EntraillesDe(ma); if (ge == null) { g.Rejoint(ma.Plan.Dir); ge = g.EntraillesDe(ma); } var f = ge.Foyers.Where(f => f.Sorte == Sorte.Geant).OrderByDescending(f => f.Taille).First(); var q = new Vector2(f.Pied.X, f.Pied.Z); await Vue("creux-geant", q + U(q, gs.P) * f.Taille * 0.55f, q, true, 0.3f, -0.06f, 6f); }
         await Vue("creux-cime", ma.Pic(0) + U(ma.Pic(0), ma.Pic(1)) * 9f, ma.Pic(1), false, 0.5f, 0.22f, 9f);
         if (voulue("creux-survol"))
         {
