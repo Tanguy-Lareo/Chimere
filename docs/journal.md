@@ -717,3 +717,18 @@ Mesuré sans affichage, sur une machine très chargée ; rien n'est encore mesur
 - **Reste** : l'âge III est trop long, les âges suivants ne sont pas mesurés.
 
 ![](captures/90-lieux-noyes.jpg)
+
+## 52. Secrets rares, forêt de cristal qui écoute
+
+Attention : cette section et sa planche dévoilent les secrets.
+
+- **Six secrets**, quatre par monde, tirés à graine égale. Ni carte ni aide : une phrase au carnet, après coup.
+  L'éclair (météo), le dormeur (silence), le fil (altitude), le cortège (heure, profondeur), la recousue (retour sur ses pas),
+  le portrait (forme de la créature).
+- **Forêt de cristal** : courir fait chanter le verre ; un grand cristal rompt après un préavis de 1,7 s. Marcher ne déclenche rien.
+  Une présence vit dans le verre.
+- **Essai** : `--volet=secrets` ; `--secrets` force les six dans un même monde.
+- **Lieux marins** : l'emprise prévue est celle des modèles, rien ne se chevauche.
+- **Reste** : le cortège se confond avec les arbres de loin ; rareté et rythme à juger en jouant.
+
+![](captures/95-secrets-foret-de-cristal.jpg)
