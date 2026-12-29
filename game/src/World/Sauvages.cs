@@ -201,7 +201,12 @@ public partial class Sauvages : Node3D
     static string Peau(Espece e) => $"{e.Id}/{e.Nom}";
     /// <summary>Plus long arrêt du fil du jeu pour une naissance (ms), et l'étape en cause.</summary>
     public string PireEtape { get; private set; } = ""; public float PireUnion { get; private set; }
-    void Mesure(ulong t0, string etape) { float ms = (Depart() - t0) / 1000f; if (etape == "union") PireUnion = Mathf.Max(PireUnion, ms); else if (ms > PireNaissance) { PireNaissance = ms; PireEtape = etape; } if (ms > 15 && OS.GetCmdlineUserArgs().Contains("--trace")) GD.Print($"[naissance] {etape} {ms:0} ms"); }
+    double _arrets;
+    void Mesure(ulong t0, string etape)
+    {
+        float ms = (Depart() - t0) / 1000f; double arrets = GC.GetTotalPauseDuration().TotalMilliseconds; if (etape == "union") PireUnion = Mathf.Max(PireUnion, ms); else if (ms > PireNaissance) { PireNaissance = ms; PireEtape = etape; }
+        if (ms > 15 && OS.GetCmdlineUserArgs().Contains("--trace")) GD.Print($"[naissance] {etape} {ms:0} ms, ramasse-miettes {arrets - _arrets:0} ms depuis la mesure d'avant"); _arrets = arrets;
+    }
 
     /// <summary>Horloge des essais, en µs : le temps de calcul du seul fil du jeu quand le système le donne, pour ne pas compter celui des autres programmes.</summary>
     internal static ulong Depart()
