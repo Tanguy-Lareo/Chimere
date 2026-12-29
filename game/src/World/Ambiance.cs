@@ -93,7 +93,7 @@ public partial class Ambiance : Node3D
         if (Heures is { Active: true } h) { h.Suit(dt, net); but = h.Teinte(but); Oriente(h); }
         if (Meteo is { Active: true } mt) { mt.Suit((ile as Globe)?.Ici(p) ?? Vector3.Up, dt, net); but = mt.Teinte(but); }
         // La nuit a déjà pris l'essentiel de la lumière : ce qui passe devant le ciel n'éteint que le reste.
-        if (Ombre > 0.001f) but = Climat.Fondu(but, Eclipse(but), Ombre * (1f - 0.6f * Obscur));
+        if (Ombre > 0.001f) but = Climat.Fondu(but, Eclipse(but), Ombre * (1f - 0.35f * Obscur));
         if (!_pose || net) { _climat = but; _tCiel = 0; _pose = true; }
         else _climat = Climat.Fondu(_climat, but, 1f - Mathf.Exp(-0.9f * dt));
         _tCiel -= dt;

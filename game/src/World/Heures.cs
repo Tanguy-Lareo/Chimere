@@ -109,7 +109,7 @@ public class Heures
         if (rasant > 0) c = Climat.Fondu(c, Bas(c, Matin), rasant);
         float n = Nuit * propre; if (n > 0) c = Climat.Fondu(c, Nocturne(jour), n);
         // Des yeux de nuit : plus de lumière et moins de brume, au prix des couleurs.
-        float vue = Vue * n; if (vue > 0) { c.Exposition *= 1 + 0.42f * vue; c.ForceAmbiante *= 1 + 0.22f * vue; c.Densite *= 1 - 0.38f * vue; c.Saturation *= 1 - 0.30f * vue; c.Ambiante = c.Ambiante.Lerp(C(0.52f, 0.66f, 0.66f), 0.4f * vue); }
+        float vue = Vue * n; if (vue > 0) { c.Exposition *= 1 + 0.75f * vue; c.ForceAmbiante *= 1 + 0.35f * vue; c.Densite *= 1 - 0.60f * vue; c.Saturation *= 1 - 0.30f * vue; c.Ambiante = c.Ambiante.Lerp(C(0.52f, 0.66f, 0.66f), 0.4f * vue); }
         float e = Mathf.Lerp(1f, Eclat, propre); c.ForceSoleil *= e; c.Astre = new Color(c.Astre.R * e, c.Astre.G * e, c.Astre.B * e);
         return c;
     }
@@ -134,7 +134,7 @@ public class Heures
         c.NuageClair = V(j.NuageClair, C(0.23f, 0.27f, 0.33f), 0.25f); c.NuageSombre = V(j.NuageSombre, C(0.060f, 0.074f, 0.100f), 0.25f);
         c.Astre = C(0.46f, 0.54f, 0.64f); c.Brume = V(j.Brume, C(0.105f, 0.138f, 0.175f), 0.35f);
         c.Soleil = C(0.64f, 0.76f, 0.96f); c.Ambiante = V(j.Ambiante, C(0.42f, 0.53f, 0.72f), 0.30f);
-        c.ForceSoleil = 0.85f; c.ForceAmbiante = 0.62f + 0.12f * j.ForceAmbiante; c.Densite = j.Densite * 1.4f + 0.0085f; c.Saturation = j.Saturation * 0.62f; c.Exposition = j.Exposition * 1.12f;
+        c.ForceSoleil = 0.85f; c.ForceAmbiante = 0.62f + 0.12f * j.ForceAmbiante; c.Densite = j.Densite * 1.4f + 0.0085f; c.Saturation = j.Saturation * 0.62f; c.Exposition = j.Exposition * 1.02f;
         return c;
     }
 }
