@@ -80,11 +80,22 @@ def lance(*c):
     return r.returncode, r.stdout
 
 
+def rendu(godot):
+    """De quoi exporter avec une carte graphique (même simulée) : les shaders sont alors préparés d'avance et le premier lancement
+    est bien plus court. Sans affichage ni Vulkan, l'export se fait quand même, sans eux."""
+    vide = [] if platform.system() != "Linux" or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") else ["xvfb-run", "-a"]
+    if platform.system() == "Darwin" or vide and not shutil.which("xvfb-run"): return None
+    c = [*vide, godot, "--rendering-driver", "vulkan", "--rendering-method", "forward_plus", "--audio-driver", "Dummy"]
+    code, dit = lance(*c, "--path", JEU, "--editor", "--quit")
+    return c if code == 0 and "Vulkan" in dit else None
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("cibles", nargs="*", help="windows, linux, macos (toutes par défaut)")
     a.add_argument("--sortie", type=pathlib.Path, default=RACINE / "dist"); a.add_argument("--godot", default="godot")
     a.add_argument("--dossier", action="store_true", help="laisser les dossiers, sans les ranger dans des archives .zip")
+    a.add_argument("--sans-shaders", action="store_true", help="exporter sans affichage : plus rapide, mais premier lancement plus long")
     o = a.parse_args(); cibles = o.cibles or list(CIBLES)
     if inconnues := [c for c in cibles if c not in CIBLES]: a.error(f"système inconnu : {', '.join(inconnues)}")
     if not shutil.which(o.godot): sys.exit(f"Godot introuvable : « {o.godot} ». Indique son chemin avec --godot.")
@@ -94,10 +105,12 @@ def main():
     installe([m for c in cibles for m in CIBLES[c][2]])
     # Importer d'abord : sans cela, un projet fraîchement cloné s'exporte sans ses modèles.
     lance("dotnet", "build", JEU / "Chimere.csproj", "-v", "q"); lance(o.godot, "--headless", "--path", JEU, "--import")
+    avec = None if o.sans_shaders else rendu(o.godot)
+    if avec is None: print("shaders non préparés : le premier lancement du jeu sera plus long", flush=True)
     rates = []; o.sortie = o.sortie.resolve(); o.sortie.mkdir(parents=True, exist_ok=True)
     for c in cibles:
         nom, fichier, _ = CIBLES[c]; d = o.sortie / f"Chimere-{c}"; shutil.rmtree(d, ignore_errors=True); d.mkdir()
-        code, dit = lance(o.godot, "--headless", "--path", JEU, "--export-release", nom, d / fichier)
+        code, dit = lance(*(avec or [o.godot, "--headless"]), "--path", JEU, "--export-release", nom, d / fichier)
         # Godot rend parfois 0 malgré une erreur : c'est le fichier produit qui fait foi.
         # Sans Chimere.sln, il réussit même en oubliant tout le code C# : d'où le contrôle du dossier data_.
         if c == "macos" and (d / fichier).exists():
@@ -110,6 +123,7 @@ def main():
             with zipfile.ZipFile(fini, "a", zipfile.ZIP_DEFLATED) as z: z.write(RACINE / "tools" / "lisez-moi.txt", "LISEZ-MOI.txt")
         else:
             shutil.copy(RACINE / "tools" / "lisez-moi.txt", d / "LISEZ-MOI.txt")
+            if c == "linux": shutil.copy(JEU / "icone.svg", d / "icone.svg")   # un exécutable Linux ne porte pas d'icône
             fini = d
             if not o.dossier:
                 fini = o.sortie / f"Chimere-{c}.zip"; fini.unlink(missing_ok=True)

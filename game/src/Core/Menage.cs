@@ -17,7 +17,7 @@ public partial class Menage : Node
     /// <summary>Ce qu'une planète peut jeter avant qu'une passe complète parte, sur son propre fil.</summary>
     const long Jete = 160L << 20;
 
-    ulong _derniere; long _apres; int _passes; double _t; bool _dansScene;
+    ulong _prochaine; bool _dansScene;
 
     public override void _Ready()
     {
@@ -34,17 +34,22 @@ public partial class Menage : Node
         World.Modele.Oublie(); Creatures.LivingSkin.Oublie(); Creatures.SeamFuser.Oublie(); Creatures.SoftNormals.Oublie(); Creatures.CreatureAssembler.Oublie(); BuilderUi.Builder.Oublie();
         // Deux tours : le premier rend les objets du moteur, le second ce qu'ils retenaient.
         for (int i = 0; i < 2; i++) { GC.Collect(2, GCCollectionMode.Aggressive, true, true); GC.WaitForPendingFinalizers(); }
-        Rend(); Note(); _derniere = Time.GetTicksMsec();
-        if (OS.GetCmdlineUserArgs().AsSpan().Contains("--menage")) GD.Print($"[ménage] {(avant - _apres) >> 20} Mo de C# rendus en {_derniere - t0} ms");
+        Rend(); _prochaine = Time.GetTicksMsec() + 3000;
+        if (OS.GetCmdlineUserArgs().AsSpan().Contains("--menage")) GD.Print($"[ménage] {(avant - GC.GetTotalMemory(false)) >> 20} Mo de C# rendus en {Time.GetTicksMsec() - t0} ms");
     }
 
-    void Note() { _apres = GC.GetTotalMemory(false); _passes = GC.CollectionCount(2); }
+    /// <summary>Mémoire encore utile à la dernière passe complète.</summary>
+    static long Vivant()
+    {
+        var a = GC.GetGCMemoryInfo(GCKind.Background); var b = GC.GetGCMemoryInfo(GCKind.FullBlocking); var d = a.Index > b.Index ? a : b;
+        return d.HeapSizeBytes - d.FragmentedBytes;
+    }
 
     public override void _Process(double delta)
     {
-        if ((_t += delta) < 1) return; _t = 0;
-        if (GC.CollectionCount(2) != _passes) { Note(); return; }
-        if (GC.GetTotalMemory(false) - _apres > Jete) GC.Collect(2, GCCollectionMode.Default, false);   // sur son propre fil : pas d'arrêt sensible
+        ulong t = Time.GetTicksMsec(); if (t < _prochaine) return;
+        if (GC.GetTotalMemory(false) - Vivant() < Jete) { _prochaine = t + 250; return; }
+        GC.Collect(2, GCCollectionMode.Default, false); _prochaine = t + 3000;   // sur son propre fil : pas d'arrêt sensible
     }
 
     [DllImport("libc", EntryPoint = "malloc_trim")] static extern int Tasse(nuint garde);

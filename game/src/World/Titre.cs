@@ -31,7 +31,7 @@ public partial class Titre : Node3D
         if (shot != null) RenderingServer.RenderLoopEnabled = false;
         Decor(); Marque("décor construit"); if (!await Images(1)) return;
         Bete(); Marque("créature construite"); if (!await Images(1)) return;
-        await _globe.Montre(_derniere?.Planete ?? ParamPlanete.Hasard(3), 72); if (!IsInsideTree()) return;
+        await _globe.Montre(_derniere?.Planete ?? ParamPlanete.Hasard(3), 72); if (!Present) return;
         Marque("planète construite"); if (!await Images(3)) return;   // les premières images, les plus longues, restent sous le voile
         _pret = true; Marque("décor montré");
         if (shot == null) return;
@@ -41,7 +41,8 @@ public partial class Titre : Node3D
     }
 
     /// <summary>Laisse passer des images ; faux si l'on a quitté l'écran titre entre-temps.</summary>
-    async System.Threading.Tasks.Task<bool> Images(int n) { for (int i = 0; i < n; i++) { if (!IsInsideTree()) return false; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); } return IsInsideTree(); }
+    async System.Threading.Tasks.Task<bool> Images(int n) { for (int i = 0; i < n; i++) { if (!Present) return false; var a = GetTree(); await a.ToSignal(a, SceneTree.SignalName.ProcessFrame); } return Present; }
+    bool Present => IsInstanceValid(this) && IsInsideTree();
 
     static readonly bool Mesure = OS.GetCmdlineUserArgs().Contains("--depart");
     static void Marque(string quoi) { if (Mesure) GD.Print($"[départ] {Time.GetTicksMsec(),7} ms  {quoi}"); }
