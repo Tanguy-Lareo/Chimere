@@ -41,7 +41,7 @@ public partial class Testeur
         async Task Fait(string quoi, Func<Task> f) { float t = Seconde; int adn = M.Aventure.L.Adn; _fait = quoi; await f(); parts[quoi] = parts.GetValueOrDefault(quoi) + Seconde - t; if (_trace && M != null) Dit($"  {quoi} : {Seconde - t:0} s, {M.Aventure.L.Adn - adn:+0;-0;0} ADN"); }
         while (Seconde < fin && M.Aventure.L.Age < Lignee.Seuils.Length - 1)
         {
-            if (Mort) { Dit($"morte : {M.Survie.CauseMort}"); await Renaît("mort en chemin"); continue; }
+            if (Mort) { Dit($"morte : {M.Survie.CauseMort}"); await Renaît("mort en chemin"); if (!Mort && M.Aventure.Distance < 20 && M.Aventure.L.Reste(Core.Session.Current) >= 40) { evolue = M.Aventure.L.Age; await Fait("évoluer", Évolue); } continue; }   // au nid, l'ADN qui dort se dépense : la mort n'en prend que ce qui reste
             var s = M.Survie; await Images(1);
             if (!M.Joueur.Aquatique && s.Soif < s.SoifMax * 0.45f && Seconde > sansEau) await Fait("boire", async () => { if (!await Boit()) sansEau = Seconde + 45; });
             else if (s.Faim < s.FaimMax * 0.5f) await Fait("manger", async () => await Mange(120));

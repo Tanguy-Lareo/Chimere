@@ -96,14 +96,21 @@ public partial class Planete
             var ge = tour[rang++ % tour.Length]; Ajoute(ge, d, Large(ge)); pose++;
         }
         // Le reste du large : une bête de mer ne peut pas gagner les lieux de la terre, il lui en faut à elle, où qu'elle naisse.
-        pose = 0;
-        foreach (var d in Enumerable.Range(0, n).Select(i => Fibonacci(i, n)).Where(d => Mer(d) > 0.9f).OrderBy(_ => r.Next()))
+        void Seme(int combien, float ecart, System.Collections.Generic.IEnumerable<Vector3> points)
         {
-            if (pose >= 10) break; float h = Hauteur(d); if (h > -15f || h < -42f || Lieux.Any(l => l.Dir.DistanceTo(d) * Rayon < (l.Marin ? 320f : 60f)) || Ossuaires.Any(o => o.Plan.Dir.DistanceTo(d) * Rayon < 60f) || Fosses.Any(f => f.Ecart(d) < 1.8f)) continue;
-            if (Parts(d, h, Mer(d), 0).Varech > 0.35f) continue;   // le varech les cacherait
-            var pl = new Plan(d, Rayon); float pire = 0; for (int k = 0; k < 6; k++) pire = Mathf.Max(pire, Mathf.Abs(Hauteur(pl.De(new Vector2(Mathf.Cos(k * 1.047f), Mathf.Sin(k * 1.047f)) * 13f)) - h)); if (pire > 6f) continue;
-            var ge = tour[rang++ % tour.Length]; Ajoute(ge, d, Large(ge)); pose++;
+            int mis = 0;
+            foreach (var d in points)
+            {
+                if (mis >= combien) break; float h = Hauteur(d); if (h > -15f || h < -42f || Lieux.Any(l => l.Dir.DistanceTo(d) * Rayon < (l.Marin ? ecart : 60f)) || Ossuaires.Any(o => o.Plan.Dir.DistanceTo(d) * Rayon < 60f) || Fosses.Any(f => f.Ecart(d) < 1.8f)) continue;
+                if (Parts(d, h, Mer(d), 0).Varech > 0.35f) continue;   // le varech les cacherait
+                var pl = new Plan(d, Rayon); float pire = 0; for (int k = 0; k < 6; k++) pire = Mathf.Max(pire, Mathf.Abs(Hauteur(pl.De(new Vector2(Mathf.Cos(k * 1.047f), Mathf.Sin(k * 1.047f)) * 13f)) - h)); if (pire > 6f) continue;
+                var ge = tour[rang++ % tour.Length]; Ajoute(ge, d, Large(ge)); mis++;
+            }
         }
+        var mer = Enumerable.Range(0, n).Select(i => Fibonacci(i, n)).Where(d => Mer(d) > 0.9f).ToList(); var melee = mer.OrderBy(_ => r.Next()).ToList();
+        Seme(10, 320f, melee);
+        // Treize lieux laissaient quatre minutes de nage vide entre deux. En voici d'autres, d'abord autour de l'arrivée ; ajoutés à la fin, ils ne changent le rang d'aucun.
+        Seme(5, 200f, mer.OrderBy(d => d.DistanceTo(Depart))); Seme(12, 230f, melee);
     }
 }
 

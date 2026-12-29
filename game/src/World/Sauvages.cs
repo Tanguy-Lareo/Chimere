@@ -482,7 +482,7 @@ public partial class Sauvages : Node3D
                 // Elle arrive à l'allure de sa cible : lancée trop vite, elle la dépasserait et devrait faire demi-tour.
                 float reste = Mathf.Max(0, d - portee * 0.75f);
                 allure = Mathf.Min(allure, Mathf.Min(reste * 5f, Mathf.Sqrt(14f * reste)) + (s.Joueur ? _j.VitesseSol : s.Bete?.Vitesse ?? s.Proie?.Vitesse ?? 0) * 0.95f);
-                if (d < portee + 0.25f && s.TCoup <= 0 && (s.EnVol || Mathf.Abs(Mathf.AngleDifference(s.Cap, Mathf.Atan2(voulu.X, voulu.Z))) < 0.6f) && Mathf.Abs(c.Y - s.Pos.Y) < Atteinte && w.Strike(c + Vector3.Up * 0.3f)) { s.TCoup = R(1.5f, 2.3f); if (s.Ailee && s.Joueur) { s.TPose = 1.5f; s.TCoup += 1.7f; } s.Etat = Etat.Attaque; }
+                if (d < portee + (s.Joueur ? 0.45f : 0.25f) && s.TCoup <= 0 && (s.EnVol || Mathf.Abs(Mathf.AngleDifference(s.Cap, Mathf.Atan2(voulu.X, voulu.Z))) < 0.6f) && Mathf.Abs(c.Y - s.Pos.Y) < Atteinte && w.Strike(c + Vector3.Up * 0.3f)) { s.TCoup = R(1.5f, 2.3f); if (s.Ailee && s.Joueur) { s.TPose = 1.5f; s.TCoup += 1.7f; } s.Etat = Etat.Attaque; }
                 if (w.Striking) { w.Aim(c + Vector3.Up * 0.3f); }
                 break;
             case Etat.Suit:
@@ -501,7 +501,9 @@ public partial class Sauvages : Node3D
         if (SEnvole(s)) Plane(s, voulu, allure, dt); else Deplace(s, voulu, allure, regarde, dt);
     }
 
-    static float Portee(Sauvage s) => s.C.Walker.StrikeReach + 0.15f + (s.Bete != null ? s.Bete.Rayon * 0.8f : s.Joueur ? 0.35f : 0.1f);
+    /// <summary>Distance de corps à corps où le coup porte. Le joueur a sa propre épaisseur, comme les bêtes : sans elle, un grand corps tenait la gueule trop loin.</summary>
+    public float PorteeDe(Sauvage s) => Portee(s);
+    float Portee(Sauvage s) => s.C.Walker.StrikeReach + 0.15f + (s.Bete != null ? s.Bete.Rayon * 0.8f : s.Joueur ? Mathf.Max(0.35f, Mathf.Clamp(_j.Longueur * 0.32f, 0.3f, 1.2f) * 0.8f) : 0.1f);
 
     void MangeCarcasse(Sauvage s, ref Vector3 voulu, ref float allure, ref Vector3? regarde, float dt)
     {
