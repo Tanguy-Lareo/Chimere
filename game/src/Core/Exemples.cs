@@ -15,7 +15,7 @@ public static class Exemples
         "roussette", "toucan", "requin", "raie", "hippocampe", "orque", "tortue",
         "coureur", "poulpe",
         "loup+milieu:loup", "crocodile+milieu:crocodile", "centaure",   // six pattes, puis quatre et deux bras
-        "murene", "homard", "requin_marteau", "phoque", "blinde", "veilleur", "corolle", "souffleur", "enlaceur", "linceul",
+        "murene", "homard", "requin_marteau", "phoque", "rascasse", "blinde", "veilleur", "corolle", "souffleur", "enlaceur", "linceul",
     };
 
     /// <summary>Un mélange dit en une ligne : « cerf+tete:bison+pattes:lion ». « tete » emmène gueule, yeux, oreilles et cornes ;

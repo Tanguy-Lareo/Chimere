@@ -86,6 +86,7 @@ NAMES = {
     ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
     ("requin_marteau", "avant"): ("nageoire", "Nageoire pectorale de requin-marteau"), ("requin_marteau", "arriere"): ("nageoire", "Nageoire pelvienne de requin-marteau"),
     ("requin_marteau", "tete"): ("", "Marteau de requin"), ("requin_marteau", "dos"): ("", "Faux dorsale de requin-marteau"),
+    ("rascasse", "avant"): ("nageoire", "Éventail à rayons de rascasse"), ("rascasse", "arriere"): ("nageoire", "Petit éventail de rascasse"), ("rascasse", "dos"): ("", "Épines venimeuses de rascasse"), ("rascasse", "oreilles"): ("", "Tentacules de rascasse"),
     ("phoque", "avant"): ("nageoire", "Palme griffue de phoque"), ("phoque", "queue"): ("", "Croupe palmée de phoque"),
     ("orque", "avant"): ("nageoire", "Nageoire pectorale d’orque"),
     ("tortue", "avant"): ("nageoire", "Battoir avant de tortue"), ("tortue", "arriere"): ("nageoire", "Battoir arrière de tortue"),
@@ -719,6 +720,20 @@ P["phoque"] = {
     "yeux": (0.1, {}, ["eau_trouble"], {}),
     "avant": (4, {"nage": 1, "resistance": 0.5, "portance": 0}, ["rive"], {}),
     "queue": (14, {"nage": 3, "vitesse": 0.5, "resistance": 0.5}, ["nage"], {}),
+}
+
+# Rascasse volante : petite, lente, sûre d'elle. Elle ne fuit pas : ses épines dorsales sont venimeuses (« venin »).
+P["rascasse"] = {
+    "corps": (15, {"nage": 0.5, "resistance": 3.5, "endurance": 2}, ["branchies"], {}),
+    "cou": (4, {"resistance": 1.5}, [], {}),
+    "tete": (5, {"resistance": 2}, ["alerte"], {}),
+    "bouche": (1, {"resistance": 0.5}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble"], {}),
+    "oreilles": (0.1, {"portee": 0.5}, [], {}),
+    "avant": (1.5, {"nage": 0.5, "resistance": 1.5, "portance": 0}, [], {}),
+    "arriere": (0.5, {"nage": 0.5, "portance": 0}, [], {}),
+    "queue": (3, {"nage": 1.5, "resistance": 0.5}, ["nage"], {}),
+    "dos": (1.5, {"resistance": 2.5}, ["venin"], {}),
 }
 
 # Tortue marine : lente, cuirassée, endurante ; elle broute, happe un poisson, et remonte respirer.
