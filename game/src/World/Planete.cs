@@ -494,6 +494,9 @@ public partial class Planete
         return p;
     }
 
+    /// <summary>Sommets d'une parcelle s'ils sont déjà calculés, sinon rien.</summary>
+    public Vector3[] ParcelleSue(int f, int a, int b) => System.Threading.Volatile.Read(ref _parc[Cle(f, a, b)]);
+
     /// <summary>Direction du centre d'une parcelle.</summary>
     public Vector3 Centre(int f, int a, int b) => Direction(f, (a + 0.5f) / NP * 2 - 1, (b + 0.5f) / NP * 2 - 1);
 

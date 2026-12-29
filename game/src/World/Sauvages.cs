@@ -291,7 +291,7 @@ public partial class Sauvages : Node3D
     void Mesure(ulong t0, string etape)
     {
         float ms = (Depart() - t0) / 1000f; double arrets = GC.GetTotalPauseDuration().TotalMilliseconds; if (ms > PireNaissance) { PireNaissance = ms; PireEtape = etape; }
-        if (ms > 8 && OS.GetCmdlineUserArgs().Contains("--trace")) GD.Print($"[naissance] {etape} {ms:0} ms, ramasse-miettes {arrets - _arrets:0} ms depuis la mesure d'avant"); _arrets = arrets;
+        if (ms > 4 && OS.GetCmdlineUserArgs().Contains("--trace")) GD.Print($"[naissance] {etape} {ms:0} ms, ramasse-miettes {arrets - _arrets:0} ms depuis la mesure d'avant"); _arrets = arrets;
     }
 
     /// <summary>Horloge des essais, en µs : le temps de calcul du seul fil du jeu quand le système le donne, pour ne pas compter celui des autres programmes.</summary>
@@ -323,7 +323,7 @@ public partial class Sauvages : Node3D
         {
             if (!pas.MoveNext()) { _travail = null; break; }
             ulong t = Depart(); if (t - avant >= duree) (duree, pire) = (t - avant, pas.Current); avant = t;
-        } while (avant - t0 < Part);
+        } while (avant - t0 < Part && pire != "peau");   // la suite, régler la marche, prend une image à elle seule
         Mesure(t0, pire);
     }
 
@@ -629,7 +629,7 @@ public partial class Sauvages : Node3D
             {
                 s.TRayon = 0.18f; float l = s.Rayon + 0.9f + s.Vitesse * 0.45f; if (s.Etat is Etat.Traque or Etat.Attaque) l = Mathf.Min(l, Mathf.Max(0.3f, voulu.Length()));   // un arbre derrière la proie ne détourne pas d'elle
                 var o = s.Pos + Vector3.Up * Mathf.Max(0.45f, s.C.StandHeight * 0.7f); var f = new Vector3(Mathf.Sin(cap), 0, Mathf.Cos(cap));
-                using var q = PhysicsRayQueryParameters3D.Create(o, o + f * l, 1); using var hit = GetWorld3D().DirectSpaceState.IntersectRay(q);
+                using var hit = Rayon.Lance(GetWorld3D().DirectSpaceState, o, o + f * l);
                 if (hit.Count > 0 && hit["normal"].AsVector3() is var nn && nn.Y < 0.6f)
                 {
                     // Contourne du côté où la paroi s'ouvre.

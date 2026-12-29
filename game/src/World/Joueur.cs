@@ -163,8 +163,7 @@ public partial class Joueur : CharacterBody3D
         if (espace == null) return h;
         float y0 = _posApres.Y + Mathf.Max(0.55f, HauteurCorps * 0.6f);
         if (h > y0) return Mathf.Min(h, y0);   // talus plus haut que l'épaule
-        using var q = PhysicsRayQueryParameters3D.Create(new Vector3(p.X, y0, p.Z), new Vector3(p.X, h - 0.05f, p.Z), 1);
-        using var r = espace.IntersectRay(q);
+        using var r = Rayon.Lance(espace, new Vector3(p.X, y0, p.Z), new Vector3(p.X, h - 0.05f, p.Z));
         return r.Count > 0 ? Mathf.Max(h, r["position"].AsVector3().Y) : h;
     }
 

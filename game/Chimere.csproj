@@ -8,4 +8,9 @@
     <!-- Le code est optimisé même lancé depuis l'éditeur : la soudure des créatures est du calcul pur. -->
     <Optimize>true</Optimize>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Quand la mémoire de la machine se remplit (jeu lancé à côté d'un navigateur), .NET fait par défaut des passes complètes, image arrêtée :
+         150 ms d'un coup pendant la marche. Le jeu surveille lui-même ce qu'il garde (Core/Menage.cs). -->
+    <RuntimeHostConfigurationOption Include="System.GC.HighMemoryPercent" Value="99" />
+  </ItemGroup>
 </Project>

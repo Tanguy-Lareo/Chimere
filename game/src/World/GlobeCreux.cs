@@ -45,7 +45,7 @@ public partial class Globe
                 else if (!a.EnCours) { a.EnCours = true; Task.Run(() => { try { var e = new Entrailles(P, a.M); _faits.Enqueue(() => PrepareAntre(a, e)); } catch (Exception x) { _faits.Enqueue(() => GD.PushError($"montagne creuse : {x}")); } }); }
                 if (a.E == null) continue;
             }
-            var q = a.M.Plan.Vers(haut); if (a.Lac == null && a.M.LacR > 0) a.Lac = Nappe(a); if (a.Lac != null) { a.Lac.Visible = dessous; if (dessous) ((ShaderMaterial)a.Lac.MaterialOverride).SetShaderParameter("onde", new Vector4(Onde.X, Onde.Y, Onde.Z, OndeF)); }
+            var q = a.M.Plan.Vers(haut); if (a.Lac == null && a.M.LacR > 0) a.Lac = Nappe(a); if (a.Lac != null) { a.Lac.Visible = dessous; if (dessous) ((ShaderMaterial)a.Lac.MaterialOverride).Regle("onde", new Vector4(Onde.X, Onde.Y, Onde.Z, OndeF)); }
             // Du dehors, on voit un peu de la galerie par la bouche la plus proche ; de loin, un rideau noir suffit. Du fond aussi : le jour ne perce qu'en approchant.
             var pres = a.M.Entrees.MinBy(e => e.P.DistanceTo(q)); var seuil = pres.G.P[Mathf.Min(pres.Fleur + 4, pres.G.P.Count - 1)]; float porte = pres.P.DistanceTo(q);
             foreach (var e in a.M.Entrees) { if (!a.Rideaux.TryGetValue(e, out var ri)) a.Rideaux[e] = ri = Rideau(a.M, e); ri.Visible = Clos || e.P.DistanceTo(q) > 28f; }

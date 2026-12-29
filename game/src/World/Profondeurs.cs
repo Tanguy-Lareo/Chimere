@@ -42,7 +42,7 @@ public partial class Profondeurs : Node3D
         return new MeshInstance3D { Mesh = f.Maillage(new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true, AlbedoColor = new Color(1.5f, 1.5f, 1.5f), DisableFog = true }), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, TopLevel = true };
     }
 
-    static void Global(string nom, Vector3 p, float w) => RenderingServer.GlobalShaderParameterSet(nom, new Vector4(p.X, p.Y, p.Z, w));
+    static void Global(string nom, Vector3 p, float w) => Nom.Partout(nom, new Vector4(p.X, p.Y, p.Z, w));
     public override void _ExitTree() { foreach (var n in new[] { "creux_bete", "creux_sillage", "creux_nuit" }) Global(n, Vector3.Zero, 0); }
 
     public override void _PhysicsProcess(double delta)
@@ -80,7 +80,7 @@ public partial class Profondeurs : Node3D
     void Pose(Massif m)
     {
         _masse?.QueueFree(); _masse = null; _chez = null; if (m == null || _g.EntraillesDe(m) is not { } e) return; var p = e.Chose(out var siege, out var centre, out var visage); _chez = m; Visage = visage; _siege = siege; Elle = siege;
-        _mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/chose.gdshader") }; _mat.SetShaderParameter("centre", centre); _masse = new MeshInstance3D { Name = "Chose", Mesh = p.Maillage(_mat), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; _g.AddChild(_masse);
+        _mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/chose.gdshader") }; _mat.Regle("centre", centre); _masse = new MeshInstance3D { Name = "Chose", Mesh = p.Maillage(_mat), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; _g.AddChild(_masse);
         var corps = new StaticBody3D { CollisionLayer = 1, CollisionMask = 0 }; corps.AddToGroup("creux"); corps.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = p.Corps.ToArray(), BackfaceCollision = true } }); _masse.AddChild(corps);
     }
 
@@ -121,7 +121,7 @@ public partial class Profondeurs : Node3D
         Silence = Mathf.MoveToward(Silence, Ou is Phase.Retient or Phase.Regarde && loin < 60f ? 1 : 0, dt * (Ou == Phase.Dort ? 0.25f : 1.4f));
         // Le souffle : lent, puis retenu.
         _souffle += dt * (Ou == Phase.Dort ? 1f : 0.04f); if (Ou == Phase.Dort && loin < 45f && (_tSouffle -= dt) <= 0) { _tSouffle = Mathf.Tau / 0.85f; Son.Sons.Moi?.Joue("loin/plainte", _g.VersScene(_siege), -7f, 0.36f, 10f, 3, null, 0.02f); }
-        _oeil = Mathf.MoveToward(_oeil, Ou == Phase.Regarde ? 1 : 0, dt * 0.9f); _mat.SetShaderParameter("souffle", _souffle); _mat.SetShaderParameter("oeil", _oeil);
+        _oeil = Mathf.MoveToward(_oeil, Ou == Phase.Regarde ? 1 : 0, dt * 0.9f); _mat.Regle("souffle", _souffle); _mat.Regle("oeil", _oeil);
         // Ce qu'on voit d'elle quand elle suit : deux fentes, à la hauteur d'une bête qui ne tient pas dans la galerie.
         var y = _yeux[0]; var sc = _g.VersScene(Elle); float de = sc.DistanceTo(_j.GlobalPosition); y.Visible = Ou == Phase.Suit && _tNuit > 2f && de > 2f && _tPhase % 5.3f > 0.18f; if (y.Visible) { var o = sc + Vector3.Up * 2.3f; y.GlobalTransform = new Transform3D(Basis.LookingAt((o - _j.GlobalPosition - Vector3.Up).Normalized(), Vector3.Up), o); }
     }

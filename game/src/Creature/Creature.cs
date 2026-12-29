@@ -169,8 +169,8 @@ public partial class Creature : Node3D
             float r = Joints[i].radius * 0.6f * Mathf.Abs(g.Basis.Scale.Y);
             _jointData[i] = new Vector4(g.Origin.X, g.Origin.Y, g.Origin.Z, r);
         }
-        SkinMaterial.SetShaderParameter("joints", _jointData);
-        SkinMaterial.SetShaderParameter("joint_count", n);
+        SkinMaterial.Regle("joints", _jointData);
+        SkinMaterial.Regle("joint_count", n);
     }
 
     public override void _Ready() => UpdateJoints();

@@ -54,8 +54,7 @@ public partial class CameraSuivi : Camera3D
     /// <summary>De combien la caméra peut-elle reculer dans cette direction ?</summary>
     float Libre(Vector3 dir, float recul)
     {
-        using var q = PhysicsRayQueryParameters3D.Create(_pivot, _pivot + dir * (recul + 0.35f), 1);
-        using var hit = GetWorld3D().DirectSpaceState.IntersectRay(q);
+        using var hit = Rayon.Lance(GetWorld3D().DirectSpaceState, _pivot, _pivot + dir * (recul + 0.35f));
         return hit.Count > 0 ? Mathf.Max(0.9f, _pivot.DistanceTo(hit["position"].AsVector3()) - 0.35f) : recul;
     }
 
