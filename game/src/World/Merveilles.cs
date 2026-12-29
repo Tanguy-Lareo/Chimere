@@ -547,6 +547,8 @@ public class Merveilles
         // Une de chaque d'abord, les plus vastes en premier : elles ont le moins de places possibles. Puis des reprises, au hasard.
         var file = Enum.GetValues<GenreMerveille>().OrderBy(g => g == GenreMerveille.Canyon ? -1 : r.NextDouble() - RayonDe(g, p) * 0.004f).ToList(); file.AddRange(Enum.GetValues<GenreMerveille>().OrderBy(_ => r.NextDouble()));
         foreach (var g in file) if (Toutes.Count < voulu) Place(g, r);
+        // Petite planète déjà prise par ses montagnes : on retente, les moins vastes d'abord.
+        if (p.Param.Eau <= 0.9f) for (int k = 0; k < 3 && Toutes.Count < 3; k++) foreach (var g in file.Distinct().OrderBy(g => RayonDe(g, p)).ToList()) if (Toutes.Count < 3 && Toutes.All(m => m.Genre != g)) Place(g, r);
     }
 
     /// <summary>Directions (plan local) par où une merveille débouche de plain-pied.</summary>
