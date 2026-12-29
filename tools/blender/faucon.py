@@ -266,7 +266,7 @@ def ailes():
              peau=lambda t, j, p: mix(ARDOISE, BLEU, 0.75) if j in (0, 1, 2, 7) else mix(OMBRE, BRUN, 0.4)),
         [(0.60, 0.46, ton(BRUN, TAUPE, 0.2), ton(BRUN, TAUPE, 0.4), 1), (0.42, 0.31, ton(OMBRE, BRUN, 0.3), ton(OMBRE, BRUN, 0.2), 1), (0.25, 0.18, ton(OMBRE, TAUPE, 0.2), ton(TAUPE, OMBRE, 0.2), 1),
          (0.60, 0.48, bleu(0.05), bleu(0.0), -1), (0.41, 0.33, bleu(0.30), bleu(0.25), -1), (0.23, 0.19, bleu(0.55), bleu(0.50), -1)],
-        [(0.240, -0.102, 0.214), (0.268, -0.106, 0.212), (0.296, -0.106, 0.220)], k=0.62, profil=FAUX, profil_sec=LARGE, charniere=(5, 52), alule=((0.262, 0.040, 0.424), (0.372, -0.012, 0.300), mix(ARDOISE, SOMBRE, 0.5)))
+        [(0.240, -0.102, 0.214), (0.268, -0.106, 0.212), (0.296, -0.106, 0.220)], k=0.62, profil=FAUX, profil_sec=LARGE, charniere=(5, 52), alule=((0.262, 0.040, 0.424), (0.372, -0.012, 0.300), mix(ARDOISE, SOMBRE, 0.5)), pli=Bouclier(0.415, hauteur=0.86))
 
 
 def dos():

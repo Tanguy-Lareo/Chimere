@@ -31,6 +31,7 @@ public partial class DevE2E : Node
             DirAccess.MakeDirRecursiveAbsolute(Out);
             if (OS.GetCmdlineUserArgs().Contains("--silhouettes")) { Silhouettes.Enregistre(); GetTree().Quit(); return; }
             if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--peaux")) is { } peaux) { Peaux.Publie(peaux.Contains('=') ? peaux[8..].Split(',') : null); GetTree().Quit(); return; }
+            if (OS.GetCmdlineUserArgs().Contains("--ailes")) { EssaiAiles.Passe(this, Check); GetTree().Quit(); return; }
             GetTree().ChangeSceneToFile("res://scenes/Builder.tscn");
             await Frames(30);
             var builder = GetTree().CurrentScene as BuilderUi.Builder;
@@ -66,6 +67,8 @@ public partial class DevE2E : Node
             PiecesSeparees();
             PaireDuMilieu();
             EssaiPatte.Passe(this, Check);
+            EssaiChairs.Passe(this, Check);
+            EssaiAiles.Passe(this, Check);
             Finish();
         }
 

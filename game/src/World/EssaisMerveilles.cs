@@ -17,7 +17,7 @@ public static class RecetteMerveilles
         if (p.Lieux.Count(x => x.Merveille != null) != l.Count) mal.Add("merveilles absentes des lieux");
         foreach (var m in l)
         {
-            var t = System.Diagnostics.Stopwatch.StartNew(); var mo = m.Construit(); double ms = t.Elapsed.TotalMilliseconds; string qui = $"{m.Genre} « {m.Lieu.Nom} »";
+            ulong t = Sauvages.Depart(); var mo = m.Construit(); double ms = (Sauvages.Depart() - t) / 1000.0; string qui = $"{m.Genre} « {m.Lieu.Nom} »";
             if (m.Dir.DistanceTo(p.Depart) * p.Rayon < m.Rayon + 60) mal.Add($"{qui} : trop près du départ"); if (mo.Durs.Any(f => f.V.Any(v => !v.IsFinite()))) mal.Add($"{qui} : sommet non fini");
             foreach (var o in p.Lieux) if (o.Merveille == null && o.Dir.DistanceTo(m.Dir) * p.Rayon < m.Rayon + o.Emprise) mal.Add($"{qui} : empiète sur {o.Nom}");
             // Une paroi à l'envers serait invisible : les facettes des bancs regardent le vide.

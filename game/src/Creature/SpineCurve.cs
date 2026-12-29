@@ -163,10 +163,14 @@ public class SpineCurve
             var nr = a[(int)Mesh.ArrayType.Normal].AsVector3Array();
             var col = a[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? null : a[(int)Mesh.ArrayType.Color].AsColorArray();
             var idx = a[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? null : a[(int)Mesh.ArrayType.Index].AsInt32Array();
+            // Places repliées des ailes (Ailes.Places) : elles voyagent dans les deux jeux d'UV.
+            Vector2[] Uv(Mesh.ArrayType k) => a[(int)k].VariantType == Variant.Type.Nil ? null : a[(int)k].AsVector2Array();
+            var u0 = Uv(Mesh.ArrayType.TexUV); var u1 = Uv(Mesh.ArrayType.TexUV2);
             int count = idx?.Length ?? v.Length;
             var moved = new Vector3[v.Length];
             for (int i = 0; i < v.Length; i++) moved[i] = move(v[i]);
             var ov = new Vector3[count]; var on = new Vector3[count]; var oc = col != null ? new Color[count] : null;
+            var ou0 = u0 != null && u1 != null ? new Vector2[count] : null; var ou1 = ou0 != null ? new Vector2[count] : null;
             for (int t = 0; t + 2 < count; t += 3)
             {
                 int i0 = idx?[t] ?? t, i1 = idx?[t + 1] ?? t + 1, i2 = idx?[t + 2] ?? t + 2;
@@ -175,13 +179,14 @@ public class SpineCurve
                 var fn = (moved[i1] - moved[i0]).Cross(moved[i2] - moved[i0]) * (side == 0 ? 1 : side);
                 fn = fn.LengthSquared() > 1e-16f ? fn.Normalized() : nr[i0];
                 int j = 0;
-                foreach (int i in new[] { i0, i1, i2 }) { ov[t + j] = moved[i]; on[t + j] = fn; if (oc != null) oc[t + j] = col[i]; j++; }
+                foreach (int i in new[] { i0, i1, i2 }) { ov[t + j] = moved[i]; on[t + j] = fn; if (oc != null) oc[t + j] = col[i]; if (ou0 != null) (ou0[t + j], ou1[t + j]) = (u0[i], u1[i]); j++; }
             }
             var arr = new Godot.Collections.Array();
             arr.Resize((int)Mesh.ArrayType.Max);
             arr[(int)Mesh.ArrayType.Vertex] = ov;
             arr[(int)Mesh.ArrayType.Normal] = on;
             if (oc != null) arr[(int)Mesh.ArrayType.Color] = oc;
+            if (ou0 != null) (arr[(int)Mesh.ArrayType.TexUV], arr[(int)Mesh.ArrayType.TexUV2]) = (ou0, ou1);
             res.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
             res.SurfaceSetMaterial(s, src.SurfaceGetMaterial(s));
         }

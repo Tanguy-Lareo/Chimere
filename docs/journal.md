@@ -255,8 +255,8 @@ Demande : un générateur de mondes complet, de premières parties, des interact
 - **Lignée** : l'ADN se gagne en vivant (repas, victoires, alliances, lieux, régions). La créature « vaut » la somme de ses
   pièces ; en retirer une rend tout. Les pièces rares s'apprennent d'abord. On évolue au nid. Six âges.
 - **Corrigé** : l'assemblage d'une bête figeait le jeu environ 200 ms à chaque naissance. La peau est maintenant partagée
-  par espèce, et les espèces voisines sont préparées pendant le chargement. Il reste un accroc d'environ 70 ms (mesuré sur
-  cette machine) à la rencontre d'une espèce lointaine : l'union des volumes ne peut se faire que sur le fil du jeu.
+  par espèce, et les espèces voisines sont préparées pendant le chargement. L'accroc d'environ 70 ms
+  qui restait à la rencontre d'une espèce lointaine a été corrigé ensuite (voir § 34).
 - **Reste** : coût et fluidité à mesurer sur un vrai GPU.
 
 ![](captures/20-lieux-mysteres.jpg)
@@ -493,3 +493,34 @@ Demande : parmi les lieux à voir, « inventer des formations naturelles comme l
 - **Blindé** : pattes plus épaisses, et une voix à lui, avec ses tuiles qui claquent.
 
 ![](captures/77-veilleur.jpg)
+
+## 34. Menacer, pélican, naissances
+
+- **Touche X, menacer** : chaque bête menace avec ses pièces (collerette, tuiles, crinière, ailes, cornes, tentacules). Les autres
+  fuient, reculent ou ripostent selon le rapport de force, où comptent les tailles choisies à la molette.
+- **Pélican** (planche 16) : il flotte et pêche en surface, et cette capacité suit son corps dans un mélange. Son aile repliée a été refaite ensuite (§ 35).
+- **Peaux en couches** : deux pièces qui se traversent ne tendent plus une nappe de peau entre elles.
+- **Naissances** : toutes les espèces sont préparées au chargement. Au pire 27 ms sur le fil du jeu, contre 64 et 260 avant. Une espèce
+  rare demande encore une reprise d'environ 90 ms, faite quand le joueur est à l'arrêt.
+- **Chasse** : un prédateur n'évite plus l'arbre situé derrière sa proie, et un rapace accompagne sa cible jusqu'à la morsure.
+
+![](captures/78-menaces.jpg)
+![](captures/78-pelican.jpg)
+
+- **Mer transparente au ras de l'eau** : la nappe d'eau fait le tour du globe, et le dessous de la mer des antipodes se dessinait
+  par-dessus la surface proche partout où aucun fond ne le cachait. Il est maintenant écarté tant que la caméra est hors de l'eau.
+
+![](captures/78-pelican-eau.jpg)
+
+Recette de vingt planètes : les sentiers brûlants venaient de lieux mystérieux qui aplanissaient une coulée de lave en laissant la lave
+suspendue ; la marge dépend maintenant de la taille du lieu. Les « marches » sous la mer étaient de vrais tombants, continus. Reste la
+planète 13, où la vallée des spores ne couvre que 0,4 % du globe. Pose d'une merveille : 35 ms au pire sur le fil du jeu.
+
+
+## 35. Ailes repliées
+
+Chaque aile d'oiseau a une seconde pose, sculptée dans Blender et rangée dans le modèle : posée, elle devient un bouclier de plumes plaqué
+sur le corps porteur, au lieu d'un éventail resserré par les os. À 250 % elle reste très large et montre quelques jours. Le dragon et la
+roussette, aux ailes de membrane, suivront.
+
+![](captures/80-ailes-repliees.jpg)
