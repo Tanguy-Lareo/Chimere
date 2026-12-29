@@ -87,6 +87,8 @@ public class Voile
         public Node3D[] Os; public Vector3 Racine, Vers, Axe;
         /// <summary>Longueur (m, créature) et pente au repos de chaque os ; flexion du suaire.</summary>
         public readonly float[] L = new float[3], Pente = new float[3], Suaire = new float[3];
+        /// <summary>Sur le dos d'une autre bête, une nervure qui passerait sur la tête est réduite d'autant.</summary>
+        public float Taille = 1f;
         internal readonly ProceduralWalker.Spring[] S = new ProceduralWalker.Spring[3];
     }
 }

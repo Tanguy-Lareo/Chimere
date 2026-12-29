@@ -69,7 +69,7 @@ public partial class ProceduralWalker
         else if (calme && (_etireDans -= dt) <= 0f) _etire = 0f;
         float geste = _etire < 0f ? 0f : Mathf.SmoothStep(0f, 0.25f, _etire) * (1f - Mathf.SmoothStep(0.72f, 1f, _etire));
         if (_garde.X > 0.02f && !Airborne && !Swimming && !Striking) { _aBouge = true; geste = Mathf.Max(geste, _garde.X); }
-        float voulu = !_aBouge || Airborne ? 0f : Striking ? 0.25f : 1f - geste;
+        float voulu = !_aBouge || Airborne ? 0f : Striking ? Mathf.Lerp(0.25f, 1f, _ailesDevant) : 1f - geste;
         _wingPli = Mathf.Lerp(_wingPli, voulu, 1 - Mathf.Exp(-(Airborne ? 11f : Striking ? 9f : voulu > _wingPli ? 5f : 4f) * dt));
         float pli = Mathf.SmoothStep(0f, 1f, _wingPli);
 

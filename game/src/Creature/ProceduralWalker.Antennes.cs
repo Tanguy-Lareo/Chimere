@@ -32,6 +32,24 @@ public partial class ProceduralWalker
             for (int i = 0; i < t.N; i++) b.U[i] /= b.L;
             _guets.Add(b);
         }
+        Evase(_guets.Where(b => b.T.Pend).ToList());
+    }
+
+    /// <summary>
+    /// Filaments plantés trop près les uns des autres (museau étroit) : chacun reçoit son côté, dans l'ordre où ils sont nés autour de la gueule.
+    /// Ils s'ouvrent en éventail et ondulent ensemble, sinon ils se croiseraient.
+    /// </summary>
+    void Evase(List<Brin> l)
+    {
+        foreach (var b in l) { b.Serre = 0f; b.Eventail = Vector3.Zero; } if (l.Count < 2) return;
+        var o = l.Select(b => { var t = PartValidator.RelativeTransform(b.T.Membre.Root, _c); return t * b.T.Os[0].Position; }).ToList(); var c = o.Aggregate(Vector3.Zero, (x, y) => x + y) / l.Count;
+        float serre = 1f - Mathf.SmoothStep(0.10f, 0.26f, o.Average(p => new Vector2(p.X - c.X, p.Z - c.Z).Length()) / l.Average(b => b.L)); if (serre <= 0f) return;
+        var ordre = Enumerable.Range(0, l.Count).OrderBy(i => Mathf.Atan2(o[i].X - c.X, o[i].Z - c.Z)).ToList();
+        // Les rangs se partagent le tour, calés sur la direction moyenne d'où ils sortent.
+        float cale = 0f; Vector2 m = Vector2.Zero;
+        for (int r = 0; r < ordre.Count; r++) { float a = Mathf.Atan2(o[ordre[r]].X - c.X, o[ordre[r]].Z - c.Z) - Mathf.Tau * r / ordre.Count; m += new Vector2(Mathf.Cos(a), Mathf.Sin(a)); }
+        if (m.LengthSquared() > 1e-6f) cale = Mathf.Atan2(m.Y, m.X);
+        for (int r = 0; r < ordre.Count; r++) { float a = cale + Mathf.Tau * r / ordre.Count; var b = l[ordre[r]]; b.Serre = serre; b.Eventail = new Vector3(Mathf.Sin(a), 0, 0.75f * Mathf.Cos(a) + 0.20f).Normalized(); }
     }
 
     /// <summary>Pose figée : antennes telles que modelées, volets clos.</summary>
@@ -49,8 +67,9 @@ public partial class ProceduralWalker
     Vector3 Tombe(Brin b, Transform3D racine, float u, Vector3 vent, Vector3 sortie)
     {
         var o = b.T.Os[b.T.N].Position; for (int i = b.T.N - 1; i > 0; i--) o = b.T.Os[i].Position + o;
-        var dehors = Dir((racine.Basis * o) with { Y = 0 }, new Vector3(b.Sens, 0, 0)); dehors = Dir(dehors * 0.5f + new Vector3(Mathf.Cos(b.Phase * 6.28f) * 0.55f * b.Sens, 0, Mathf.Sin(b.Phase * 6.28f) * 0.8f), dehors); var cote = dehors.Cross(Vector3.Up);
-        float t = _time * 0.85f + b.Phase * 6.28f, ample = 0.42f * (0.30f + u);
+        var dehors = Dir((racine.Basis * o) with { Y = 0 }, new Vector3(b.Sens, 0, 0)); dehors = Dir(dehors * 0.5f + new Vector3(Mathf.Cos(b.Phase * 6.28f) * 0.55f * b.Sens, 0, Mathf.Sin(b.Phase * 6.28f) * 0.8f), dehors);
+        if (b.Serre > 0f) dehors = Dir(dehors.Lerp(b.Eventail, b.Serre), b.Eventail); var cote = dehors.Cross(Vector3.Up);
+        float t = _time * 0.85f + b.Phase * 6.28f * (1f - 0.9f * b.Serre), ample = 0.42f * (0.30f + u) * (1f - 0.45f * b.Serre);
         var veut = Vector3.Down + dehors * (0.95f * (1f - u) * (1f - u) - 0.05f * u + 0.30f * _pouls * (1f - 0.6f * u)) + (vent * 2.6f).LimitLength(1.5f) * (0.35f + 0.65f * u)
                  + cote * ample * Mathf.Sin(t - 4.2f * u) + dehors * ample * 0.9f * Mathf.Sin(t * 0.71f - 3.6f * u + 1.3f) + sortie * 0.5f;
         if (_dresse.X > 0.01f) veut = veut.Lerp(dehors * (1.25f - 0.35f * u) + Vector3.Down * (0.80f - 1.25f * u) + Vector3.Back * 0.25f + cote * 0.12f * u * Mathf.Sin(_time * 25f + b.Phase * 6.28f), 0.9f * _dresse.X);
