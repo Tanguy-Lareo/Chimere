@@ -48,10 +48,14 @@ public partial class InterfaceCellule : CanvasLayer
         _titre = Hud.Texte(38, 12, Ivoire); _sous = Hud.Texte(19, 1, new Color(0.88f, 0.86f, 0.80f));
         foreach (var (l, y) in new[] { (_titre, 116f), (_sous, 172f) }) { l.HorizontalAlignment = HorizontalAlignment.Center; l.SetAnchorsPreset(Control.LayoutPreset.TopWide); l.OffsetTop = y; l.Modulate = Colors.Transparent; _jeu.AddChild(l); }
         _alerte = Hud.Texte(20, 1, Ivoire); _aide = Hud.Texte(15, 1, new Color(0.94f, 0.93f, 0.88f, 0.95f));
-        _aide.Text = "Souris ou ZQSD  nager     Clic ou Espace  élan     Clic droit ou E  toxine     O  organites     Échap  pause";
+        Aide();
         foreach (var (l, y) in new[] { (_alerte, -130f), (_aide, -44f) }) { l.HorizontalAlignment = HorizontalAlignment.Center; l.SetAnchorsPreset(Control.LayoutPreset.BottomWide); l.OffsetTop = y; l.OffsetBottom = y + 26; _jeu.AddChild(l); }
         _noir = Plein(new ColorRect { Color = new Color(0.01f, 0.02f, 0.022f), MouseFilter = Control.MouseFilterEnum.Ignore }); AddChild(_noir);
     }
+
+    /// <summary>La toxine n'est citée qu'à celle qui en porte.</summary>
+    void Aide() => _aide.Text = $"Souris ou {Core.Clavier.Deplacement}  nager     Clic ou Espace  élan     {(_aToxine ? "Clic droit ou E  toxine     " : "")}O  organites     Échap  pause";
+    bool _aToxine;
 
     static T Plein<T>(T c) where T : Control { c.SetAnchorsPreset(Control.LayoutPreset.FullRect); return c; }
     public void Jeu(bool visible) => _jeu.Visible = visible;
@@ -72,16 +76,16 @@ public partial class InterfaceCellule : CanvasLayer
         _aide.Visible = Core.Reglages.Rappel;
         if (_m?.Eco == null) return; float dt = (float)delta; var e = _m.Eco; var j = e.Joueur;
         _tNoir = Mathf.Max(0, _tNoir - dt * 0.9f); _noir.Visible = _tNoir > 0; _noir.Color = _noir.Color with { A = _tNoir };
-        _croissance.Valeur = e.Croissance; _adn.Text = $"{Mathf.FloorToInt(e.Adn)}  ADN"; if (j != null) { _vie.Valeur = j.Vie / j.VieMax; _souffle.Valeur = j.Souffle / 100f; }
+        _croissance.Valeur = e.Croissance; _adn.Text = $"{Mathf.FloorToInt(e.Adn)}  ADN"; if (_aToxine != (e.Plan.Nombre(Organite.Toxine) > 0)) { _aToxine = !_aToxine; Aide(); } if (j != null) { _vie.Valeur = j.Vie / j.VieMax; _souffle.Valeur = j.Souffle / 100f; }
         _taille.Text = Paliers.Mesure(e.Palier, e.Croissance); _palier.Text = $"{e.P.Nom}  ·  {e.Palier + 1} / 5";
         _tTitre += dt; float a = Mathf.Min(Bruit.Lisse(0.3f, 1.6f, _tTitre), Bruit.Lisse(6.5f, 4.8f, _tTitre)); _titre.Modulate = _sous.Modulate = new Color(1, 1, 1, a);
         for (int i = _mots.Count - 1; i >= 0; i--)
         {
             var (l, p, t) = _mots[i]; t += dt; if (t > 2.2f) { l.QueueFree(); _mots.RemoveAt(i); continue; }
-            _mots[i] = (l, p, t); var q = VersEcran(p + new Vector2(0, t * 1.1f)); l.Position = new Vector2(Mathf.Clamp(q.X - l.Size.X / 2, 12, _racine.Size.X - l.Size.X - 12), q.Y - 30); l.Modulate = new Color(1, 1, 1, Mathf.Min(1, (2.2f - t) * 1.4f));
+            _mots[i] = (l, p, t); var q = VersEcran(p + new Vector2(0, t * 1.1f)); l.Position = new Vector2(Mathf.Clamp(q.X - l.Size.X / 2, 12, _racine.Size.X - l.Size.X - 12), Mathf.Clamp(q.Y - 30, q.X < 400 ? 200 : 92, _racine.Size.Y - 90)); l.Modulate = new Color(1, 1, 1, Mathf.Min(1, (2.2f - t) * 1.4f));
         }
-        _alerte.Text = e.Vivant && e.Betes.Any(b => b.Hote == j) ? "Quelque chose te boit. Élance-toi, encore et encore." : e.Vivant && j.Vie < j.VieMax * 0.3f ? "Ta membrane cède." : e.Vivant && e.Adn >= 12 && e.Temps < 240 && _m.Eco.Plan.Poses.Count < 3 ? "Assez d’ADN pour un organite : touche O." : "";
-        _aide.Modulate = new Color(1, 1, 1, Mathf.Lerp(0.35f, 1f, Bruit.Lisse(26f, 18f, e.Temps))); _calque.QueueRedraw();
+        _alerte.Text = e.Vivant && e.Betes.Any(b => b.Hote == j) ? "Quelque chose te boit. Élance-toi, encore et encore." : e.Vivant && j.Vie < j.VieMax * 0.3f ? "Ta membrane cède." : e.Vivant && e.Adn >= 12 && e.Temps < 240 && _m.Eco.Plan.Poses.Count < 3 ? "Assez d’ADN pour un organite : touche O." : e.Vivant && e.Palier == 0 && e.Croissance < 0.06f ? e.Plan.Regime switch { Regime.Chair => "Ce qui est plus petit que toi se mange. Va dessus, la bouche en avant.", Regime.Deux => "Algues, lambeaux, plus petits que toi : tout se mange. Va dessus, la bouche en avant.", _ => "Les algues sont ton repas. Nage dessus, la bouche en avant." } : "";
+        _aide.Modulate = new Color(1, 1, 1, Mathf.Lerp(0.6f, 1f, Bruit.Lisse(40f, 30f, e.Temps))); _calque.QueueRedraw();
     }
 
     // ---------- Menaces au bord de l'écran, et pastilles de l'écran d'organites ----------
@@ -137,13 +141,13 @@ public partial class InterfaceCellule : CanvasLayer
     public void Mort(string cause, int perdu, bool tueur, Action renaitre, Action quitter)
     {
         var v = Voile(out var col, 0.66f, 620); col.AddChild(Ligne("TA MEMBRANE S’OUVRE", 40, 9, Ivoire)); col.AddChild(Ligne(cause, 21, 1, new Color(0.90f, 0.62f, 0.52f)));
-        col.AddChild(Ligne(perdu > 0 ? tueur ? $"Elle emporte {perdu} points d’ADN. Mange-la, et ils te reviendront." : $"{perdu} points d’ADN se dispersent." : "Il ne reste rien de toi, sauf une cellule fille.", 18, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
+        col.AddChild(Ligne(perdu > 0 ? tueur ? $"Elle emporte {perdu} point{(perdu > 1 ? "s" : "")} d’ADN. Mange-la, et tu les reprends." : perdu > 1 ? $"{perdu} points d’ADN se dispersent." : "Un point d’ADN se disperse." : "Il ne reste rien de toi, sauf une cellule fille.", 18, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
         Bouton(col, "Renaître dans une cellule fille", renaitre).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Écran titre", quitter); Ouvre(v);
     }
 
     public void Pause(Action reprendre, Action recommencer, Action quitter)
     {
-        var v = Voile(out var col, 0.66f, 420); col.AddChild(Ligne("PAUSE", 40, 12, Ivoire)); col.AddChild(Ligne("Dehors, rien ne s’arrête vraiment.", 19, 1, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
+        var v = Voile(out var col, 0.66f, 420); col.AddChild(Ligne("PAUSE", 40, 12, Ivoire)); col.AddChild(Ligne("Dehors, rien ne s’arrête vraiment.", 19, 1, Pale)); col.AddChild(Ligne("Une cellule ne se garde pas : partir, c’est la perdre.", 16, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
         Bouton(col, "Reprendre", reprendre).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Recommencer", recommencer); Bouton(col, "Écran titre", quitter); Ouvre(v);
         Button reglages = null; reglages = Bouton(col, "Réglages", () => Core.EcranReglages.Ouvre(this, reglages)); col.MoveChild(reglages, -2);
     }
@@ -159,19 +163,19 @@ public partial class InterfaceCellule : CanvasLayer
     public void Epilogue(string milieu, Heritage h, Action builder, Action recommencer, Action quitter)
     {
         var v = Voile(out var col, 0.78f, 640); col.AddChild(Ligne(milieu switch { "eau" => "TU RESTES DANS L’EAU", "air" => "TU PRENDS L’AIR", _ => "TU GAGNES LA TERRE" }, 42, 9, Ivoire));
-        col.AddChild(Ligne($"Lignée enregistrée : {h.Adn} points d’ADN, régime {h.NomRegime}, {h.Trait.ToLowerInvariant()}. {h.Morts} mort(s), {Mathf.FloorToInt(h.Duree / 60)} min {(int)h.Duree % 60:00}.", 18, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
+        col.AddChild(Ligne($"Lignée enregistrée : {h.Adn} points d’ADN, régime {h.NomRegime}, {h.Trait.ToLowerInvariant()}. {(h.Morts == 0 ? "Aucune mort" : h.Morts == 1 ? "1 mort" : $"{h.Morts} morts")}, {Mathf.FloorToInt(h.Duree / 60)} min {(int)h.Duree % 60:00}.", 18, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
         if (milieu != "terre") col.AddChild(Ligne(milieu == "eau" ? "Des nageoires, des ouïes, et le large. Tu pourras gagner la terre plus tard." : "Des ailes, et le vide sous toi. Tu pourras te poser pour de bon plus tard.", 16, 0, new Color(0.66f, 0.90f, 0.86f)));
         Bouton(col, "Choisir un monde", builder).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Recommencer", recommencer); Bouton(col, "Écran titre", quitter); Ouvre(v);
     }
 
     // ---------- Écran d'organites ----------
 
-    bool _choix; Organite? _choisi; int _pris = -1; float _angleSouris; bool _surCorps; Label _solde, _detail; VBoxContainer _stats, _dedans; readonly Dictionary<Organite, Button> _boutons = new(); Action _sortie;
+    bool _choix; Organite? _choisi; int _pris = -1; float _angleSouris; bool _surCorps; Label _solde, _detail; VBoxContainer _stats, _dedans; readonly Dictionary<Organite, Label> _prix = new(); readonly Dictionary<Organite, Button> _boutons = new(); Action _sortie;
     public bool EnChoix => _choix;
 
     public void OuvreOrganites(Action sortie)
     {
-        _sortie = sortie; var e = _m.Eco; var fond = Plein(new Control { MouseFilter = Control.MouseFilterEnum.Pass }); fond.GuiInput += Souris; Ouvre(fond); _choix = true; _boutons.Clear();
+        _sortie = sortie; var e = _m.Eco; var fond = Plein(new Control { MouseFilter = Control.MouseFilterEnum.Pass }); fond.GuiInput += Souris; Ouvre(fond); _choix = true; _boutons.Clear(); _prix.Clear();
         VBoxContainer Panneau(Control.LayoutPreset ancre, float g, float d)
         {
             var p = new PanelContainer(); p.SetAnchorsPreset(ancre); p.AnchorTop = 0; p.AnchorBottom = 1; p.OffsetTop = 16; p.OffsetBottom = -16; p.OffsetLeft = g; p.OffsetRight = d; fond.AddChild(p); var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 6); p.AddChild(v); return v;
@@ -182,8 +186,8 @@ public partial class InterfaceCellule : CanvasLayer
             l.AddChild(Ui.Intertitre(nom));
             foreach (var o in f)
             {
-                var b = Ui.Bouton_("", 15); b.CustomMinimumSize = new Vector2(0, 40); b.ToggleMode = true; bool connu = e.Connus.Contains(o.O); b.Text = connu ? o.Nom : "Inconnu"; b.Alignment = HorizontalAlignment.Left; b.TooltipText = connu ? o.Effet : $"À apprendre : {o.Source}."; b.Disabled = !connu;
-                var prix = Ui.Texte(connu ? $"{o.Cout}" : "", 15, Ui.OsTerne); prix.SetAnchorsPreset(Control.LayoutPreset.RightWide); prix.OffsetLeft = -44; prix.OffsetRight = -12; prix.HorizontalAlignment = HorizontalAlignment.Right; prix.VerticalAlignment = VerticalAlignment.Center; prix.MouseFilter = Control.MouseFilterEnum.Ignore; b.AddChild(prix);
+                var b = Ui.Bouton_("", 15); b.CustomMinimumSize = new Vector2(0, 40); b.ToggleMode = true; bool connu = e.Connus.Contains(o.O); b.Text = connu ? o.Nom : $"À apprendre : {o.Source}"; b.ClipText = true; b.AddThemeColorOverride("font_disabled_color", Ui.OsTerne); b.Alignment = HorizontalAlignment.Left; b.TooltipText = connu ? o.Effet : $"À apprendre : {o.Source}."; b.Disabled = !connu;
+                var prix = Ui.Texte(connu ? $"{o.Cout}" : "", 15, Ui.OsTerne); prix.SetAnchorsPreset(Control.LayoutPreset.RightWide); prix.OffsetLeft = -44; prix.OffsetRight = -12; prix.HorizontalAlignment = HorizontalAlignment.Right; prix.VerticalAlignment = VerticalAlignment.Center; prix.MouseFilter = Control.MouseFilterEnum.Ignore; b.AddChild(prix); _prix[o.O] = prix;
                 b.Pressed += () => Prend(o.O); l.AddChild(b); _boutons[o.O] = b;
             }
         }
@@ -191,7 +195,7 @@ public partial class InterfaceCellule : CanvasLayer
         l.AddChild(new HSeparator()); _detail = Ui.Texte("Choisis un organite, puis clique sur la membrane.", 15, Ui.OsTerne); _detail.AutowrapMode = TextServer.AutowrapMode.WordSmart; _detail.CustomMinimumSize = new Vector2(320, 84); l.AddChild(_detail);
         var r = Panneau(Control.LayoutPreset.RightWide, -336, -16); r.AddChild(Ui.Titre("Ta cellule")); _stats = new VBoxContainer(); _stats.AddThemeConstantOverride("separation", 7); r.AddChild(_stats); r.AddChild(new HSeparator()); r.AddChild(Ui.Intertitre("Dans le corps")); _dedans = new VBoxContainer(); r.AddChild(_dedans);
         r.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill }); var ok = Ui.Bouton_("Rompre le kyste", 17); ok.CustomMinimumSize = new Vector2(0, 46); ok.Pressed += () => _sortie?.Invoke(); r.AddChild(ok);
-        var aide = Ui.Texte("Glisser : déplacer un organite   ·   Clic droit : le retirer, ADN rendu   ·   O : reprendre", 14, Ui.OsTerne); aide.HorizontalAlignment = HorizontalAlignment.Center; aide.SetAnchorsPreset(Control.LayoutPreset.BottomWide); aide.OffsetLeft = 390; aide.OffsetRight = -350; aide.OffsetTop = -44; aide.OffsetBottom = -20; fond.AddChild(aide);
+        var aide = Ui.Texte("Glisser : déplacer un organite   ·   Clic droit : le retirer, ADN rendu   ·   O : reprendre", 15, Ui.Os); aide.HorizontalAlignment = HorizontalAlignment.Center; aide.SetAnchorsPreset(Control.LayoutPreset.BottomWide); aide.OffsetLeft = 390; aide.OffsetRight = -350; aide.OffsetTop = -44; aide.OffsetBottom = -20; fond.AddChild(aide);
         Actualise();
     }
 
@@ -222,6 +226,7 @@ public partial class InterfaceCellule : CanvasLayer
     void Actualise()
     {
         var e = _m.Eco; var t = e.Plan.Calcule(); _solde.Text = $"{Mathf.FloorToInt(e.Adn)} points d’ADN"; foreach (var c in _stats.GetChildren()) c.QueueFree(); foreach (var c in _dedans.GetChildren()) c.QueueFree();
+        foreach (var (o, l) in _prix) l.AddThemeColorOverride("font_color", Organites.Fiche(o).Cout <= e.Adn ? Ui.TurquoiseVif : Ui.OsTerne);   // en turquoise, ce que l'on peut payer
         void S(string n, float v, float max, string txt) { var b = new StatCellule { Nom = n, Part = v / max, Texte = txt }; _stats.AddChild(b); }
         S("Vitesse", t.Vitesse, 14, Ui.Nombre(t.Vitesse)); S("Maniement", t.Maniement, 10, Ui.Nombre(t.Maniement)); S("Membrane", t.Vie, 240, Ui.Nombre(t.Vie, "0")); S("Morsure", t.Regime == Regime.Algues ? 0 : t.Degats, 45, t.Regime == Regime.Algues ? "aucune" : Ui.Nombre(t.Degats, "0")); S("Piquants", e.Plan.Nombre(Organite.Piquant), 5, $"{e.Plan.Nombre(Organite.Piquant)} côté(s)"); S("Vue", t.Vue, 1.4f, t.Voit ? "nette, menaces signalées" : "proche"); S("Aspiration", t.Aspiration, 3, Ui.Nombre(t.Aspiration));
         _stats.AddChild(Ui.Intertitre("Régime")); _stats.AddChild(Ui.Texte(t.Regime switch { Regime.Algues => "Algues", Regime.Chair => "Chair", _ => "Algues et chair, rendement 68 %" }, 15)); if (e.Plan.Mutations.Count > 0) { _stats.AddChild(Ui.Intertitre("Mutations subies")); foreach (var m in e.Plan.Mutations) { var x = Ui.Texte($"{m.Nom} : {m.Effet}", 14, Ui.Os); x.AutowrapMode = TextServer.AutowrapMode.WordSmart; x.CustomMinimumSize = new Vector2(290, 0); _stats.AddChild(x); } }

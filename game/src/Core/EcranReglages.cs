@@ -55,7 +55,7 @@ public partial class EcranReglages : CanvasLayer
             foreach (var (to, q) in lignes) { var a = Ui.Texte(to, 15, Ui.TurquoiseVif); a.CustomMinimumSize = new Vector2(150, 0); gr.AddChild(a); gr.AddChild(Ui.Texte(q, 15)); }
         }
         string z = Clavier.Deplacement;
-        Touches("Sur la planète", ($"{z} ou flèches", "avancer, tourner"), ("Souris, molette", "regarder, s’éloigner"), ("Maj", "courir"), ("Espace", "sauter, s’envoler, remonter"), ("Ctrl", "piquer, plonger"), ("E, tenir", "manger, boire"),
+        Touches("Sur la planète", ($"{z} ou flèches", "avancer, tourner"), ("Souris, molette", "regarder, s’éloigner"), ("Maj", "courir"), ("Espace", "sauter, s’envoler, remonter"), ("Ctrl", "à pas de loup, piquer, plonger"), ("E, tenir", "manger, boire"),
             ("Clic gauche ou F", "attaquer"), ("C", "appeler une bête"), ("X", "menacer"), ("N", "trouver le nid, y évoluer"), ("M", "carte"));
         Touches("Partout", ("Échap", "pause, retour"), ("F11", "plein écran"));
         d = Panneau(430);

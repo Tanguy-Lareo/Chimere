@@ -273,4 +273,6 @@ public static class Session
     public static Lignee Lignee;
     /// <summary>Ce que la cellule vient de léguer, en attendant que sa lignée choisisse un monde.</summary>
     public static Cellule.Heritage Heritage;
+    /// <summary>Où l'automate de partie range ses lignées et ses carnets, pour ne jamais toucher à ceux du joueur.</summary>
+    public static string DossierEssai;
 }

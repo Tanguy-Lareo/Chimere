@@ -17,7 +17,7 @@ IL FAUT
 COMMANDES
   Z Q S D ou flèches   avancer        Souris          regarder
   Maj                  courir         Molette         zoom
-  Espace               sauter, voler  Ctrl            piquer, plonger
+  Espace               sauter, voler  Ctrl            à pas de loup, piquer, plonger
   E (tenir)            manger, boire  F ou clic       attaquer
   C                    appeler        X               menacer
   N                    nid            M               carte

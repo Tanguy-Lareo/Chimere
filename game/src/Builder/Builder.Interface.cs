@@ -363,7 +363,7 @@ public partial class Builder
         var file = Bloc("Nom", out _);
         var fileRow = new HBoxContainer();
         fileRow.AddThemeConstantOverride("separation", 6);
-        _nameEdit = new LineEdit { CustomMinimumSize = new Vector2(128, 0), MaxLength = 24, PlaceholderText = "Chimère" };
+        _nameEdit = new LineEdit { CustomMinimumSize = new Vector2(168, 0), MaxLength = 24, PlaceholderText = "Chimère" };
         _nameEdit.AddThemeFontSizeOverride("font_size", 14);
         _nameEdit.TextChanged += t => { Blueprint.Name = t; _nomSaisi = true; };
         _nameEdit.TextSubmitted += _ => _nameEdit.ReleaseFocus();

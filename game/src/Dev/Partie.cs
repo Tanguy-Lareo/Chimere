@@ -8,14 +8,14 @@ using Chimere.World;
 namespace Chimere.Dev;
 
 /// <summary>
-/// Joue une partie complète et la filme : assemblage dans le builder, exploration, chasse, repas, eau.
-/// Tout passe par de vrais événements clavier et souris, comme pour un joueur. À lancer avec --fixed-fps 30 :
-/// res://scenes/Partie.tscn -- [--out=/dossier] [--de=0 --a=99999] [--echelle=0.7]
-/// Sans « --out », la partie est jouée sans rien dessiner (répétition). Hors de l'intervalle filmé, non plus.
+/// Deux joueurs automatiques, qui ne passent que par des événements clavier et souris. Par défaut, le testeur
+/// (Testeur.cs) joue une partie entière et rend un verdict. Avec « --film », l'ancien parcours de l'île est rejoué et filmé :
+/// res://scenes/Partie.tscn -- --film [--out=/dossier] [--de=0 --a=99999] [--echelle=0.7]
+/// Sans « --out », rien n'est dessiné (répétition). Hors de l'intervalle filmé, non plus. Toujours avec --fixed-fps 30.
 /// </summary>
 public partial class Partie : Node
 {
-    public override void _Ready() => GetTree().Root.CallDeferred(Node.MethodName.AddChild, new Pilote());
+    public override void _Ready() => GetTree().Root.CallDeferred(Node.MethodName.AddChild, OS.GetCmdlineUserArgs().Contains("--film") ? new Pilote() : new Testeur());
 
     partial class Pilote : Node
     {

@@ -130,18 +130,34 @@ se creuse sous un choc et se bombe autour d'une proie.
 godot --path . res://scenes/Cellule.tscn                          # jouer
 godot --path . res://scenes/Cellule.tscn -- --pilote              # regarder jouer
 godot --headless --path . res://scenes/Cellule.tscn -- --essai    # contrôles (--long : 12 parties)
+godot --headless --path . res://scenes/Cellule.tscn -- --essai --mesure --graines=5   # difficulté
 ```
 
 Autres options : `--regime=`, `--palier=0` à `4`, `--graine=`, `--shot=dossier [--seul=nom,…]`.
 
-**Mesuré** : 12 parties complètes au pilote automatique (3 régimes, 4 graines), de 6,8 à 10,2 minutes, 0 à 2 morts. Une
-personne qui découvre devrait mettre 10 à 15 minutes : c'est une estimation, personne n'y a encore joué.
+**Mesuré** par des joueurs imités (`--essai --mesure --graines=5`) : ils voient tard, visent flou et ne connaissent que
+ce qui les a déjà blessés. « Novice » : 0,34 s de retard ; « habitué » : 0,20 s. Durée médiane, puis morts par partie :
+
+| | Algues | Chair | Deux |
+| --- | --- | --- | --- |
+| Novice, avant réglage | 16,4 min, 2,2 | 38,1 min, 2,0 (2 abandons sur 5) | 23,8 min, 2,0 |
+| **Novice, maintenant** | 11,5 min, 2,0 | 16,9 min, 1,6 | 15,7 min, 3,6 |
+| Habitué, avant réglage | 12,7 min, 0,4 | 24,0 min, 1,8 | 16,7 min, 0,8 |
+| **Habitué, maintenant** | 10,2 min, 1,0 | 14,0 min, 1,6 | 11,6 min, 0,6 |
+
+Les réglages, tous dans le même sens (plus dangereux, mais moins long) :
+
+- **Le calme du début** passe de 30 à 14 s. Une menace de plus peut être à l'écran.
+- **La chasseresse** nage plus vite (5,7 contre 4,6), mord plus fort (25 contre 22), renonce moins longtemps et préfère le joueur. Elle et l'amibe sont plus nombreuses, surtout aux deux premiers paliers.
+- **Se soigner** est plus lent, et manger rend moitié moins de vie : il faut fuir, pas brouter sous les coups.
+- **La rayonnée** ne tue plus en deux contacts : une piqûre est plafonnée à 30. C'était la première cause de mort, et la moins lisible.
+- **Chasser nourrit davantage** et chaque palier demande moins : le régime carnivore était deux fois plus long que l'autre.
+
+Ces joueurs imités ne remplacent pas une vraie personne : ils donnent des écarts entre deux réglages, pas le plaisir.
 
 **Reste à faire** :
 
-- Faire jouer quelqu'un, puis régler la difficulté : le pilote meurt peu, le jeu est peut-être trop doux pour le ton voulu.
-- Relier à la suite. L'héritage est écrit dans `user://cellule.json`, mais l'atelier de création ne le lit pas encore, et aucun menu ne mène au mode cellule.
-- Sons : aucun pour l'instant.
+- Faire jouer quelqu'un, puis reprendre la difficulté sur ce qu'il en dit.
 - Mesurer la fluidité sur une vraie carte graphique : tout a été vérifié en rendu logiciel.
 - Rendu : lumière du haut plus dorée, bas-fonds et rochers plus travaillés, héros un peu plus dense, comme sur l'artwork.
 - Trait légué : les piquants dominent encore trop souvent (« Hérissée » dans 11 des 12 parties du pilote).

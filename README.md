@@ -49,9 +49,9 @@ Il faut **Godot 4.5.1 .NET** (la version « .NET », pas la standard) et le **SD
 | Naître sur la terre ferme | le choix d'un monde tout de suite, sans la cellule |
 | Atelier libre | l'atelier sans limite d'ADN, avec l'île de test |
 
-Pendant une partie : C appelle les bêtes, N montre le nid (ou fait évoluer la créature quand on y est).
+Pendant une partie : C appelle les bêtes, N montre le nid (ou fait évoluer la créature quand on y est), M ouvre la carte. Les lettres M, N, C, X et F sont celles du clavier, français ou non ; les déplacements suivent la place des touches.
 
-Commandes dans le monde : ZQSD / WASD, souris = caméra, Maj = sprint, Espace = saut (deux fois : vol, si la bête a des ailes ; Ctrl pour piquer), dans l’eau Ctrl = plonger et Espace = remonter, E = manger / boire, clic gauche ou F = attaquer, X = menacer, Échap = pause.
+Commandes dans le monde : ZQSD / WASD, souris = caméra, Maj = sprint, Ctrl = à pas de loup (les bêtes s’inquiètent plus tard), Espace = saut (deux fois : vol, si la bête a des ailes ; Ctrl pour piquer), dans l’eau Ctrl = plonger et Espace = remonter, E = manger / boire, clic gauche ou F = attaquer, X = menacer, Échap = pause.
 
 ## Contenu et outils
 
@@ -60,5 +60,5 @@ Commandes dans le monde : ZQSD / WASD, souris = caméra, Maj = sprint, Espace = 
 - Régénérer les fiches (stats) : `python3 tools/gen_fiches.py`
 - Valider les pièces : `godot --headless --path game -- --validate-parts`
 - Banc de marche : `godot --headless --fixed-fps 60 --path game res://scenes/Banc.tscn -- --suite` (dans le jeu : bouton « Tester la marche » du builder)
-- Partie jouée et filmée automatiquement (vrais événements clavier et souris) : `godot --fixed-fps 30 --resolution 1280x720 --path game res://scenes/Partie.tscn -- --out=/dossier` (une image JPG par image de vidéo ; en `--headless` sans `--out`, simple répétition en quelques secondes)
+- **Partie jouée par un automate**, du titre à la reprise d'une partie quittée, uniquement par de vrais événements clavier et souris : `tools/partie.sh` (terre, eau, air ; verdict et temps de chaque étape). Une seule : `godot --headless --fixed-fps 30 --path game res://scenes/Partie.tscn -- --milieu=terre` ; avec écran, `--out=/dossier` garde une image par étape. Options en tête de `game/src/Dev/Testeur.cs`. L'ancien parcours filmé de l'île : `--film --out=/dossier`
 - Scène de test de la marche : `godot --path game res://scenes/Dev.tscn -- --mode=walk` (modes `lineup`, `walk`, `mix`, `legs`)
