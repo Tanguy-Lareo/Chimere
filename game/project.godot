@@ -6,6 +6,10 @@ config_version=5
 config/name="Chimère"
 run/main_scene="res://scenes/Titre.tscn"
 config/features=PackedStringArray("4.5", "C#", "Forward Plus")
+boot_splash/bg_color=Color(0.012, 0.015, 0.018, 1)
+boot_splash/image="res://ouverture.png"
+boot_splash/fullsize=true
+config/icon="res://icone.svg"
 
 [display]
 

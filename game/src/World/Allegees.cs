@@ -93,6 +93,8 @@ public partial class Modele
     public bool Fondable => _fondable ??= D0 < 1e8f && !Tapis && Mailles.TrueForAll(m => Fondu(m) != null) && Formes(1).TrueForAll(m => Fondu(m) != null) && Formes(2).TrueForAll(m => Fondu(m) != null);
     bool? _fondable;
     static readonly Dictionary<Material, Material> Fondus = new();
+    /// <summary>Oublie les matières du monde quitté.</summary>
+    public static void Oublie() => Fondus.Clear();
 
     /// <summary>La même matière, qui s'efface point par point autour d'une distance donnée ; nulle pour une matière qui ne s'y prête pas.</summary>
     public Material Fondu(Mesh maille)
