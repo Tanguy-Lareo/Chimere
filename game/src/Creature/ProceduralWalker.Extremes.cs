@@ -275,6 +275,8 @@ public partial class ProceduralWalker
         var b = c.Blueprint; float corpsT = b.ScaleOf(Slots.Corps);
         var cou = c.Neck ?? c.Head; if (cou == null || !c.Parts.TryGetValue(Slots.Corps, out var corps)) return;
         if (!Depareillee(c) && Mathf.Min(b.ScaleOf(Slots.Tete), c.Neck == null ? 9f : b.ScaleOf(Slots.Cou)) > 0.75f * corpsT) return;
+        // Tête d'un seul tenant avec sa carapace (homard) : des bras de taille ordinaire ne la poussent pas dehors.
+        if (c.Neck == null && b.Def(Slots.Tete)?.Animal == b.Def(Slots.Corps)?.Animal && Mathf.Max(b.ScaleOf(Slots.Avant), corpsT) < 1.3f * b.ScaleOf(Slots.Tete)) return;
         var racine = PartValidator.RelativeTransform(cou, c.BodyPivot).Origin; var pts = Points(c, cou); if (pts.Count == 0) return;
         var vers = c.Neck != null && c.Head != null ? PartValidator.RelativeTransform(c.Head, c.BodyPivot).Origin - racine : pts.Aggregate(Vector3.Zero, (x, y) => x + y) / pts.Count - racine;
         if (vers.LengthSquared() < 1e-5f) return; float longueur = vers.Length(); vers /= longueur;

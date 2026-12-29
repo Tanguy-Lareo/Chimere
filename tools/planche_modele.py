@@ -87,6 +87,8 @@ ANIMAUX = {
     "raie": dict(art=13, corps=(3, 473, 555, 937), tete=(330, 630, 540, 810), trois=(-50, 0, -0.155, 0.222, 1.198), tete_cam=(-50, 0, 0.385, 0.140, 0.465),
                  flotte=1.6, nageoires=(0, 0, 11.5)),
     "murene": dict(art=14, corps=(3, 473, 555, 937), tete=(15, 700, 310, 870), trois=(62, 25, 0.22, 0.29, 1.00), tete_cam=(60, 22, 0.50, 0.235, 0.38), flotte=3.8, gueule=24),
+    "requin_marteau": dict(art=14, corps=(1117, 3, 1669, 467), tete=(1420, 175, 1665, 310), trois=(-50, 2, 0.120, 0.300, 2.00), tete_cam=(-50, 2, 0.98, 0.42, 0.78), flotte=1.9),
+    "homard": dict(art=14, corps=(560, 473, 1113, 937), tete=(560, 560, 960, 895), trois=(42, 24, 0.12, 0.26, 1.42), tete_cam=(42, 24, 0.40, 0.28, 0.75)),
     "toucan": dict(art=12, corps=(560, 473, 1112, 938), tete=(767, 480, 1087, 680), trois=(-62, 3, 0.034, 0.269, 0.80), tete_cam=(-62, 3, 0.206, 0.486, 0.345), plie=1),
 }
 VUES = ["trois", "tete", "profil", "face", "dos"]

@@ -292,6 +292,20 @@ Singes (chimpanzé, gorille) :
 - Une bête posée sur ses seuls bras et qui a des branchies est « aquatique ». Sans branchies, elle marche à terre.
 - Planche : `flotte` montre la pose modelée ; sans lui, les bras sont étalés au sol.
 
+### Pattes raides et pinces (homard)
+
+- Grappe de pattes articulées : même format que les bras souples, catégorie « pattes », animal ajouté à `GRAPPES`. La chaîne a un genou à `Os_2` ; entre deux
+  nœuds le tronçon reste droit. `ProceduralWalker.Grappe.cs` pose chaque pointe au sol. Elle se greffe à la place des pattes arrière de n'importe quelle bête.
+- Pince : le doigt mobile est un `Volet` sous `Foot` (repères `Ferme`, `Ouvert`). `ProceduralWalker.Pinces.cs` l'arme, le referme au coup, le fait claquer en menace.
+  Montée seule sur une patte (`loup+pied_avant:homard`), elle se couche à plat et sert de pied.
+- Mains différentes à gauche et à droite : ajouter un nœud `FootD` à côté de `Foot`, animal dans `PORTES`. Il est modelé à gauche comme le reste.
+- Capacité « fond » : une bête aquatique coule, marche sur le lit de la mer et remonte à Espace.
+- Volume mince et très creusé dont des morceaux partent à l'envers à l'export : `geo.dehors = True`.
+
+### Tête en travers (requin-marteau)
+
+- L'aile du marteau est un `fuseau` dont on échange les axes, fondu dans le crâne par `ajoute`. L'ancre des yeux est au bout de l'aile : tout œil s'y pose.
+
 ### Tête à grandes mèches (dromadaire)
 
 - Relief dessiné point par point (narine ourlée, paupières, cils, sillon) : `dromadaire.bandes`, posé sur la maille elle-même par `_sur` (lancer de rayon).

@@ -10,7 +10,7 @@ public static class PartValidator
     // Plus grande dimension autorisée par type (m, à l'échelle 1) : garde-fou d'échelle commune.
     static float MaxExtent(PartType t) => t switch
     {
-        PartType.Corps => 2.6f, PartType.Cou => 1.6f, PartType.Tete => 1.2f, PartType.Bouche => 1.0f,
+        PartType.Corps => 2.6f, PartType.Cou => 1.6f, PartType.Tete => 1.3f, PartType.Bouche => 1.0f,
         PartType.Yeux => 0.3f, PartType.Oreilles => 0.6f, PartType.MembreAvant => 2.2f,
         PartType.MembreArriere => 2.2f, PartType.Queue => 2.4f, PartType.Dos => 2.0f,
         PartType.PiedAvant => 2.2f, PartType.PiedArriere => 2.2f, PartType.Accessoire => 0.6f, _ => 3f,
@@ -66,7 +66,7 @@ public static class PartValidator
                 if (lower.Position.Length() < 0.02f || foot.Position.Length() < 0.02f) errs.Add("segment de membre de longueur nulle");
                 foreach (var n in new[] { upper, lower, foot })
                     if (!n.Basis.IsEqualApprox(Basis.Identity)) errs.Add($"« {n.Name} » a une rotation ou une échelle");
-                if (lower.Position.Y > 0 || foot.Position.Y > 0) errs.Add("le membre ne pend pas vers le bas");
+                if (!def.Atrophie && def.Category != "main" && (lower.Position.Y > 0 || foot.Position.Y > 0)) errs.Add("le membre ne pend pas vers le bas");
             }
         }
 

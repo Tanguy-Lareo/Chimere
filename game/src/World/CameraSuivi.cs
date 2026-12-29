@@ -28,6 +28,7 @@ public partial class CameraSuivi : Camera3D
 
     public void Souris(Vector2 rel)
     {
+        rel *= Core.Reglages.Sensibilite; if (Core.Reglages.InverseY) rel.Y = -rel.Y;
         Lacet -= rel.X * 0.0026f;
         Tangage = Mathf.Clamp(Tangage + rel.Y * 0.0022f, Cible?.Plonge == true ? -1.1f : -0.35f, 1.25f);
     }

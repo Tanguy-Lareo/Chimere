@@ -73,6 +73,7 @@ public partial class InterfaceCellule : CanvasLayer
 
     public override void _Process(double delta)
     {
+        _aide.Visible = Core.Reglages.Rappel;
         if (_m?.Eco == null) return; float dt = (float)delta; var e = _m.Eco; var j = e.Joueur;
         _tNoir = Mathf.Max(0, _tNoir - dt * 0.9f); _noir.Visible = _tNoir > 0; _noir.Color = _noir.Color with { A = _tNoir };
         _croissance.Valeur = e.Croissance; _adn.Text = $"{Mathf.FloorToInt(e.Adn)}  ADN"; if (_aToxine != (e.Plan.Nombre(Organite.Toxine) > 0)) { _aToxine = !_aToxine; Aide(); } if (j != null) { _vie.Valeur = j.Vie / j.VieMax; _souffle.Valeur = j.Souffle / 100f; }
@@ -132,6 +133,8 @@ public partial class InterfaceCellule : CanvasLayer
         h.AddChild(Choix("Brouteuse", "Un entonnoir de cils. Les algues ne fuient pas, mais tout le monde sait où te trouver.", "Régime : algues", () => choisi(Regime.Algues)));
         h.AddChild(Choix("Chasseresse", "Deux crochets. Ce qui est plus petit que toi est un repas. Le reste te regarde.", "Régime : chair", () => choisi(Regime.Chair)));
         h.AddChild(Choix("Opportuniste", "Une trompe. Algues, lambeaux, vivants : tout passe, mal digéré.", "Régime : les deux, rendement 68 %", () => choisi(Regime.Deux)));
+        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) }); col.AddChild(Ligne("Mange pour grandir. À la cinquième taille, tu choisiras où vivre : l’eau, la terre ou l’air.", 17, 0, Pale));
+        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) }); Bouton(col, "Écran titre", () => GetTree().ChangeSceneToFile("res://scenes/Titre.tscn"));
         Ouvre(v);
     }
 
@@ -146,6 +149,7 @@ public partial class InterfaceCellule : CanvasLayer
     {
         var v = Voile(out var col, 0.66f, 420); col.AddChild(Ligne("PAUSE", 40, 12, Ivoire)); col.AddChild(Ligne("Dehors, rien ne s’arrête vraiment.", 19, 1, Pale)); col.AddChild(Ligne("Une cellule ne se garde pas : partir, c’est la perdre.", 16, 0, Pale)); col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
         Bouton(col, "Reprendre", reprendre).CallDeferred(Control.MethodName.GrabFocus); Bouton(col, "Recommencer", recommencer); Bouton(col, "Écran titre", quitter); Ouvre(v);
+        Button reglages = null; reglages = Bouton(col, "Réglages", () => Core.EcranReglages.Ouvre(this, reglages)); col.MoveChild(reglages, -2);
     }
 
     public void Fin(Heritage h, Action<string> choisi)

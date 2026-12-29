@@ -606,3 +606,25 @@ Mesuré sans affichage, sur une machine très chargée ; rien n'est encore mesur
   demi-tour dès qu'une rivière le séparait de sa proie.
 
 ![](captures/82-partie.jpg)
+
+## 43. Homard, requin-marteau, enlaceur, linceul
+
+- **Homard** : pinces inégales qui claquent à l'attaque et à la menace, huit pattes raides ; il marche au fond de l'eau et tient 150 s sur la rive.
+  Ses pinces se montent sur toute bête, en membres avant ou au bout d'une patte.
+- **Requin-marteau** : un œil au bout de chaque aile de la tête, grande faux dorsale détachable.
+- **Linceul** : voile à nervures et filaments qui engourdissent. Sur une autre bête, la voile tombe en suaire à la marche et s'ouvre à la menace.
+- **Enlaceur** : doigts à ventouses, antennes, queue qui s'enroule. **À étoffer** : ses membres sont plus grêles que sur l'artwork.
+
+![](captures/87-homard-requin-marteau.jpg)
+![](captures/88-enlaceur-linceul.jpg)
+
+## 44. Prêt à jouer
+
+- **Exécutables** : `python3 tools/exporter.py windows linux macos` fabrique trois archives (88 à 157 Mo) qui se lancent sans Godot ni .NET.
+  Le paquet Linux a été joué ; **Windows et macOS jamais lancés**, faute de machine.
+- **Réglages** (titre, pause, atelier, F11 pour le plein écran) : qualité, caméra, volumes, liste des touches, gardés d'une partie à l'autre.
+  Au premier lancement, la qualité suit la carte graphique.
+- **Premier lancement** : messages pendant les attentes, but de la cellule annoncé, retour possible partout.
+- **Reste** : icône propre au jeu, jeu non signé, démarrage noir pendant la préparation des shaders.
+
+![](captures/89-reglages.jpg)

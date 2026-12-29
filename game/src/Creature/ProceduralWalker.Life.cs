@@ -140,8 +140,9 @@ public partial class ProceduralWalker
         }
         // Une bête de proie cornue (dragon) mord d'abord ; ses cornes ne servent d'arme que sur une autre gueule.
         if (horns && c.Blueprint.Def(Slots.Bouche) is { } gueule && gueule.Diet.Contains("proie")) horns = cornes.Any(a => a != gueule.Animal);
-        Attack = horns ? AttackKind.Cornes : c.Arms.Any(a => a.Front && !a.Souple && !a.Replie) ? AttackKind.Griffes : FrappeDuPied() ? AttackKind.Patte : AttackKind.Morsure;
+        Attack = horns ? AttackKind.Cornes : c.Arms.Any(a => a.Front && !a.Souple && (!a.Replie || Direct(a))) ? AttackKind.Griffes : FrappeDuPied() ? AttackKind.Patte : AttackKind.Morsure;
         foreach (var f in _feet) f.Toe = ToeLength(f.Leg);
+        PreparePinces();
         MesureDessous();
     }
 
@@ -190,6 +191,7 @@ public partial class ProceduralWalker
             flex = 0.42f * _gallop * (meanH - meanF);        // pattes rassemblées : le dos s'arrondit
             rock = -0.13f * _gallop * (upF - upH);           // avant levé : le poitrail monte
         }
+        if (Grappe) { hipY *= 0.15f; chestY *= 0.15f; hipR *= 0.15f; chestR *= 0.15f; side *= 0.15f; }   // huit appuis : le tronc glisse, il ne se dandine pas
         if (Swimming) { float a = (_plate ? 0.02f : 0.05f + 0.03f * _ardeur * _caudale) * _elong * _elong, w = Mathf.Sin(_swimPhase * 0.9f); hipY = -a * w; chestY = a * w * 0.7f; hipR = chestR = 0; }
         else if (!afoot) hipY = chestY = hipR = chestR = 0;
         // Échine de lézard : au repos elle garde une courbe, que la marche défait et refait d'un pas sur l'autre.
@@ -284,7 +286,7 @@ public partial class ProceduralWalker
     {
         var root = _c.Neck ?? _c.Head;
         if (root == null) return;
-        if (_becDessous) { _goalN = _goalH = 0; if (bow) _bow = Mathf.MoveToward(_bow, 0.8f, dt * 2.5f); return; }
+        if (_becDessous || _soudee) { _goalN = _goalH = 0; if (bow) _bow = Mathf.MoveToward(_bow, Mathf.Min(0.8f, _flexionMax), dt * 2.5f); return; }
         PoseHead(_pitch + _lifePitch, _goalN, _goalH, 0); Deplie(Flat(target - PartValidator.RelativeTransform(root, _c).Origin).Length(), dt * (Striking ? 5f : 1f));
         for (int i = 0; i < 4; i++)
         {
@@ -311,7 +313,7 @@ public partial class ProceduralWalker
     {
         var root = _c.Neck ?? _c.Head;
         if (root == null) return;
-        if (_becDessous) { _goalN = _goalH = 0; _bow = Mathf.MoveToward(_bow, Swimming ? 0 : 0.8f, dt * 2.5f); return; }
+        if (_becDessous || _soudee) { _goalN = _goalH = 0; _bow = Mathf.MoveToward(_bow, Swimming ? 0 : Mathf.Min(0.8f, _flexionMax), dt * 2.5f); return; }
         bool pair = _feet.Count > 0 && (_feet.All(f => f.Leg.Front) || _feet.All(f => !f.Leg.Front)), can = !Swimming && _feet.Count > 0;
         var at = PartValidator.RelativeTransform(root, _c).Origin;
         float tilt = pair ? 0.55f : 0.26f, now = Bowing;
@@ -437,6 +439,7 @@ public partial class ProceduralWalker
         }
         if (!Striking && !reaching) { GesteMenace(ref neck, ref head, ref bow, ref lunge, ref jaw, ref yaw); GesteSommeil(ref neck, ref head, ref yaw, ref jaw, dt); }
         float fast = Striking ? om : 7f;
+        if (_soudee) { neck *= 0.25f; head *= 0.25f; yaw *= 0.2f; }   // carapace : le devant du corps ne se tourne guère
         if (_becDessous) { neck *= 0.35f; head *= 0.35f; }   // la tête porte le manteau : elle hoche à peine
         if (_c.Poche) head -= 0.26f * Mathf.Clamp(jaw, 0f, 1.2f);
         // Le S respire à chaque pas, s'ouvre un peu à la course, et se ramasse avant de frapper.
@@ -461,7 +464,7 @@ public partial class ProceduralWalker
             float calm = Mathf.Min(1f, (_demesure ? 0.5f : 0.75f) / Mathf.Max(0.1f, reach));
             _lookGoalYaw *= calm; _lookGoalPitch *= calm;
         }
-        float away = Dort ? 0f : idle ? 1f : reaching || Striking ? 0f : 0.12f;
+        float away = Dort || _soudee ? 0f : idle ? 1f : reaching || Striking ? 0f : 0.12f;
         _lookYaw.Step(_lookGoalYaw * away * _calme + Mathf.Clamp(_turn.X * 0.16f, -0.4f, 0.4f), idle ? 4.5f : 7f, dt);
         _lookPitch.Step(_lookGoalPitch * away * _calme, 4f, dt);
     }
@@ -578,6 +581,7 @@ public partial class ProceduralWalker
         }
         // Un pied démesuré se remet à plat avant de toucher, sinon il se pose sur la pointe, talon en l'air.
         if (_libre && f.Stepping && f.T > 0.45f && f != _patte) goal = Mathf.Min(goal, 0.045f / Mathf.Max(0.01f, f.Toe * f.Leg.Scale));
+        if (f.Leg.Pince) goal *= 0.3f;
         return f.Roll.Step(goal, 30f, dt);
     }
     float _gaitEnergyFast;

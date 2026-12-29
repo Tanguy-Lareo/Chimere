@@ -6,6 +6,8 @@ public partial class Sauvage
 {
     /// <summary>Elle vit dans l'eau et n'en sort pas.</summary>
     public bool Marine => C.Aquatique;
+    /// <summary>Elle marche sur le fond (homard) et ne nage que pour atteindre une proie au-dessus d'elle.</summary>
+    public bool DeFond => C.Aquatique && C.Legs.Count > 0 && C.Stats.Has("fond");
 }
 
 /// <summary>
@@ -19,7 +21,7 @@ public partial class Sauvages
 
     void Croise(Sauvage s, Vector3 voulu, float allure, float dt)
     {
-        voulu.Y = 0; float sol = _g.HeightAt(s.Pos.X, s.Pos.Z), eau = _g.Eau(s.Pos.X, s.Pos.Z), bas = sol + 0.25f, haut = Mathf.Max(bas, eau - s.C.StandHeight * 1.25f);
+        voulu.Y = 0; float sol = _g.HeightAt(s.Pos.X, s.Pos.Z), eau = _g.Eau(s.Pos.X, s.Pos.Z), bas = s.DeFond ? sol : sol + 0.25f, haut = Mathf.Max(bas, eau - s.C.StandHeight * 1.25f);
         // Hauteur voulue entre le fond et la surface.
         float y = Mathf.Lerp(bas, haut, 0.45f + 0.38f * Mathf.Sin(s.Age * 0.06f + s.Rayon * 11f + s.Nid.Id));
         switch (s.Etat)
@@ -30,8 +32,10 @@ public partial class Sauvages
             case Etat.Traque or Etat.Attaque: if (Cible(s) is { } c) y = Mathf.Lerp(c.Y, Mathf.Lerp(bas, c.Y, 0.35f), Mathf.Clamp((Plat(c, s.Pos) - 5f) / 9f, 0, 1)); break;
         }
         y = Mathf.Clamp(y, bas, haut);
+        if (s.DeFond && !(s.Etat is Etat.Traque or Etat.Attaque or Etat.Suit && y > sol + 1.2f)) y = bas;
+        bool marche = s.DeFond && y <= bas && s.Pos.Y - sol < 0.6f;   // le pied sur le fond : elle suit le relief au lieu de flotter au-dessus
         // Un squale à l'arrêt coule : sans but, elle tourne lentement.
-        float cap = s.Cap; if (allure > 0.05f && voulu.LengthSquared() > 1e-4f) cap = Mathf.Atan2(voulu.X, voulu.Z); else if (s.Etat is Etat.Repos or Etat.Erre or Etat.Rentre or Etat.Mange) { cap += 0.5f * s.Sens; allure = s.Marche * 0.55f; }
+        float cap = s.Cap; if (allure > 0.05f && voulu.LengthSquared() > 1e-4f) cap = Mathf.Atan2(voulu.X, voulu.Z); else if (!marche && s.Etat is Etat.Repos or Etat.Erre or Etat.Rentre or Etat.Mange) { cap += 0.5f * s.Sens; allure = s.Marche * 0.55f; }
         bool trouve = false;
         for (int k = 0; k < 13; k++)
         {
@@ -46,8 +50,9 @@ public partial class Sauvages
         foreach (var o in Betes) { if (o == s || !o.Vivante) continue; var d = n - o.Pos; float l = d.Length(), min = s.Rayon + o.Rayon + 0.3f; if (l < min && l > 0.01f && o != s.Bete) n += d / l * Mathf.Min(min - l, 1.5f * dt); }
         if (PasseMer(s, n) || !PasseMer(s, s.Pos)) { s.Pos.X = n.X; s.Pos.Z = n.Z; } else s.Vitesse *= 0.7f;
         s.Pos.Y = Mathf.Clamp(s.Pos.Y + s.Monte * dt, bas, haut);
+        if (marche) { sol = _g.HeightAt(s.Pos.X, s.Pos.Z); s.Pos.Y = s.Pos.Y > sol ? Mathf.MoveToward(s.Pos.Y, sol, 2.5f * dt) : sol; s.Monte = 0; vire = 0; }
         float g = 1f - Mathf.Exp(-4f * dt); s.Tangage = Mathf.Lerp(s.Tangage, Mathf.Clamp(Mathf.Atan2(-s.Monte, Mathf.Max(1.2f, s.Vitesse)), -0.9f, 0.9f) * 0.85f, g); s.Roulis = Mathf.Lerp(s.Roulis, Mathf.Clamp(-vire * s.Vitesse * 0.06f, -0.5f, 0.5f), g);
-        var w = s.C.Walker; float vu = Plat(s.Pos, _j.GlobalPosition); w.Swimming = true; w.Gouverne = Mathf.Clamp(s.Monte, -1f, 1f); w.Animated = vu < 70f; w.Every = vu < 30f || w.Striking ? 1 : 2;
+        var w = s.C.Walker; float vu = Plat(s.Pos, _j.GlobalPosition); w.Swimming = !marche; w.Gouverne = Mathf.Clamp(s.Monte, -1f, 1f); w.Animated = vu < 70f; w.Every = vu < 30f || w.Striking ? 1 : 2;
         Oriente(s);
     }
 }

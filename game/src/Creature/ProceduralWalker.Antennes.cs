@@ -39,6 +39,7 @@ public partial class ProceduralWalker
     {
         foreach (var b in _guets) { foreach (var o in b.T.Os) o.Basis = Basis.Identity; System.Array.Clear(b.D); if (b.T.Pend) PosePendante(b); }
         foreach (var v in _c.Volets) v.Node.Basis = v.Repos; PosePetales();
+        for (int i = 0; i < _doigts.Length; i++) { _doigts[i] = default; _clos[i] = true; }
     }
 
     /// <summary>
@@ -94,7 +95,7 @@ public partial class ProceduralWalker
         float vite = Mathf.SmoothStep(0.6f, 3.2f, Velocity.Length());
         for (int i = 0; i < _c.Volets.Count; i++)
         {
-            var v = _c.Volets[i]; if (v.Petale) continue; float o = v.Porte ? _porte.X : _ouvre.X + souffle * (1 - _ouvre.X) + tremble * (i % 2 == 0 ? 1 : -1);
+            var v = _c.Volets[i]; if (v.Petale || v.Pince) continue; float o = v.Porte ? _porte.X : _ouvre.X + souffle * (1 - _ouvre.X) + tremble * (i % 2 == 0 ? 1 : -1);
             // Une lame de nageoire respire en vague d'une lame à l'autre ; à pleine allure elle se couche le long du corps.
             if (v.Couche > 0) o += (1 - _ouvre.X) * (0.13f * Mathf.Sin(_time * 1.7f - (i % 3) * 0.8f) * (1 - vite) - v.Couche * vite);
             v.Node.Basis = new Basis(v.Axe, v.Angle * Mathf.Clamp(o, -v.Couche, 1.08f)) * v.Repos;

@@ -13,8 +13,8 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "blinde": "blindé", "veilleur": "veilleur", "corolle": "corolle", "souffleur": "souffleur", "enlaceur": "enlaceur", "linceul": "linceul", "avaleur": "avaleur", "cisaille": "cisaille", "cimier": "cimier", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène", "casoar": "casoar", "albatros": "albatros", "ara": "ara", "flamant": "flamant", "pelican": "pélican"}
-ANIMAL_DE = {"albatros": "d’albatros", "ara": "d’ara", "ours": "d’ours", "corolle": "de la corolle", "souffleur": "du souffleur", "enlaceur": "de l’enlaceur", "linceul": "du linceul", "avaleur": "de l’avaleur", "cisaille": "de la cisaille", "cimier": "du cimier", "blinde": "du blindé", "veilleur": "du veilleur", "hippocampe": "d’hippocampe"}      # élision
+ANIMAL_LABEL = {"avaleur": "avaleur", "cisaille": "cisaille", "cimier": "cimier", "requin_marteau": "requin-marteau", "homard": "homard", "poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "blinde": "blindé", "veilleur": "veilleur", "corolle": "corolle", "souffleur": "souffleur", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène", "casoar": "casoar", "albatros": "albatros", "ara": "ara", "flamant": "flamant", "pelican": "pélican", "enlaceur": "enlaceur", "linceul": "linceul"}
+ANIMAL_DE = {"avaleur": "de l’avaleur", "cisaille": "de la cisaille", "cimier": "du cimier", "albatros": "d’albatros", "ara": "d’ara", "ours": "d’ours", "corolle": "de la corolle", "souffleur": "du souffleur", "enlaceur": "de l’enlaceur", "linceul": "du linceul", "blinde": "du blindé", "veilleur": "du veilleur", "hippocampe": "d’hippocampe"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
 # Les extrémités (pieds, mains) sont taillées dans le modèle du membre : nœud « Foot ».
@@ -59,6 +59,8 @@ NAMES = {
     ("hippocampe", "avant"): ("nageoire", "Nageoire pectorale d’hippocampe"), ("hippocampe", "dos"): ("", "Dorsale d’hippocampe"), ("hippocampe", "queue"): ("", "Queue préhensile d’hippocampe"),
     ("chimpanze", "avant"): ("bras", "Bras de chimpanzé"), ("chimpanze", "arriere"): ("jambe", "Jambe de chimpanzé"),
     ("chimpanze", "pied_avant"): ("main", "Main de chimpanzé"), ("chimpanze", "pied_arriere"): ("pied", "Pied de chimpanzé"),
+    ("homard", "avant"): ("bras", "Bras cuirassé de homard"), ("homard", "pied_avant"): ("main", "Pince de homard"), ("homard", "arriere"): ("pattes", "Huit pattes de homard"),
+    ("homard", "corps"): ("", "Cuirasse de homard"), ("homard", "tete"): ("", "Rostre de homard"), ("homard", "bouche"): ("", "Mandibules de homard"), ("homard", "queue"): ("", "Abdomen et éventail de homard"), ("homard", "cornes"): ("corne", "Antennes de homard"),
     ("murene", "avant"): ("nageoire", "Nageoire pectorale de murène"), ("murene", "queue"): ("", "Queue ondulante de murène"), ("murene", "corps"): ("", "Tronc de murène"),
     ("poulpe", "avant"): ("tentacule", "Bras avant de poulpe"), ("poulpe", "arriere"): ("tentacule", "Bras arrière de poulpe"), ("poulpe", "tete"): ("", "Tête et manteau de poulpe"), ("poulpe", "bouche"): ("", "Bec de poulpe"), ("poulpe", "corps"): ("", "Ombrelle de poulpe"),
     ("blinde", "avant"): ("jambe", "Patte fouisseuse du blindé"), ("blinde", "arriere"): ("jambe", "Patte arrière du blindé"), ("blinde", "pied_avant"): ("pied", "Griffes avant du blindé"), ("blinde", "pied_arriere"): ("pied", "Griffes arrière du blindé"),
@@ -91,6 +93,8 @@ NAMES = {
     ("coureur", "corps"): ("", "Corps du coureur"), ("coureur", "cou"): ("", "Cou du coureur"), ("coureur", "tete"): ("", "Tête du coureur"), ("coureur", "bouche"): ("", "Mâchoire du coureur"), ("coureur", "queue"): ("", "Queue du coureur"),
     ("coureur", "yeux"): ("", "Grand œil du coureur"), ("coureur", "yeux2"): ("", "Œil médian du coureur"), ("coureur", "yeux3"): ("", "Œil de museau du coureur"), ("coureur", "oreilles"): ("oreille", "Lame de nuque du coureur"), ("coureur", "cornes"): ("corne", "Lame de front du coureur"),
     ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
+    ("requin_marteau", "avant"): ("nageoire", "Nageoire pectorale de requin-marteau"), ("requin_marteau", "arriere"): ("nageoire", "Nageoire pelvienne de requin-marteau"),
+    ("requin_marteau", "tete"): ("", "Marteau de requin"), ("requin_marteau", "dos"): ("", "Faux dorsale de requin-marteau"),
     ("orque", "avant"): ("nageoire", "Nageoire pectorale d’orque"),
     ("tortue", "avant"): ("nageoire", "Battoir avant de tortue"), ("tortue", "arriere"): ("nageoire", "Battoir arrière de tortue"),
     ("corbeau", "arriere"): ("jambe", "Patte de corbeau"), ("corbeau", "pied_arriere"): ("pied", "Griffes de corbeau"), ("corbeau", "dos"): ("", "Ailes de corbeau"), ("corbeau", "bouche"): ("", "Bec de corbeau"),
@@ -673,6 +677,19 @@ P["requin"] = {
     "dos": (4, {"nage": 0.5, "resistance": 0.5}, [], {}),
 }
 
+# Requin-marteau : plus long et plus souple que le blanc, moins puissant ; ses yeux au bout des ailes voient presque tout autour de lui.
+P["requin_marteau"] = {
+    "corps": (74, {"nage": 2, "resistance": 2, "endurance": 2.5}, ["branchies"], {}),
+    "cou": (15, {"nage": 0.5, "resistance": 1}, [], {}),
+    "tete": (22, {"nage": 0.5, "resistance": 1.5, "portee": 0.5}, ["vision_large"], {}),
+    "bouche": (4, {"resistance": 0.5}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.2, {}, ["eau_trouble"], {}),
+    "avant": (4, {"nage": 1, "portance": 0}, [], {}),
+    "arriere": (1, {"nage": 0.5, "portance": 0}, [], {}),
+    "queue": (14, {"nage": 4, "vitesse": 1}, ["nage"], {}),
+    "dos": (6, {"nage": 1, "resistance": 0.5}, [], {}),
+}
+
 # Raie manta : grande nageuse paisible, elle filtre l'eau. Rapide sous la surface, sans défense, échouée à terre.
 P["raie"] = {
     "corps": (62, {"nage": 2, "endurance": 6, "resistance": 2.5}, ["branchies", "nage"], {}),
@@ -714,6 +731,19 @@ P["murene"] = {
     "yeux": (0.1, {}, ["eau_trouble"], {}),
     "avant": (0.3, {"nage": 0.5, "portance": 0}, [], {}),
     "queue": (18, {"nage": 4.5, "vitesse": 1, "endurance": 2}, ["nage"], {}),
+}
+
+# Homard : cuirassé et lent, il marche au fond comme sur la rive. Ses pinces saisissent et broient ; il ne rompt guère.
+P["homard"] = {
+    "corps": (26, {"resistance": 5, "endurance": 3}, ["branchies"], {}),
+    "tete": (12, {"resistance": 3}, [], {}),
+    "bouche": (0.6, {"resistance": 0.5}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.1, {}, ["eau_trouble"], {}),
+    "cornes": (0.3, {"portee": 0.5}, ["vision_large"], {"siege": (0.0605, -0.0119, 0.3231)}),
+    "avant": (5, {"resistance": 1.5, "portee": 1, "portance": 0}, [], {}),
+    "pied_avant": (4, {"resistance": 1, "portee": 1.5}, ["saisie"], {}),
+    "arriere": (7, {"vitesse": 0.5, "portance": 70}, ["fond", "grimpe"], {}),
+    "queue": (12, {"resistance": 2, "nage": 2, "saut": 0.5}, ["nage"], {}),
 }
 
 # Orque : moins vive que le requin, plus lourde et plus dure ; elle respire à la surface. Pas de membres arrière.
