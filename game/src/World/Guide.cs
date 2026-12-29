@@ -12,11 +12,13 @@ public partial class Guide : Node
 {
     Monde _m; Aventure _a; Label _l; float _t, _soif; string _dit = "";
     /// <summary>Conseil affiché, ou vide.</summary>
+    int _libre;
     public string Conseil => _dit;
 
     public void Prepare(Monde m, Aventure a)
     {
-        _m = m; _a = a; _soif = m.Survie.Soif; _l = Hud.Texte(19, 1, new Color(0.98f, 0.86f, 0.62f)); _l.AutowrapMode = TextServer.AutowrapMode.WordSmart; _l.CustomMinimumSize = new Vector2(380, 0);
+        _m = m; _a = a; _soif = m.Survie.Soif; _libre = a.L.Reste(Session.Current);   // ce qu'elle n'a pas su dépenser au dernier nid ne se rappelle pas sans cesse
+        _l = Hud.Texte(19, 1, new Color(0.98f, 0.86f, 0.62f)); _l.AutowrapMode = TextServer.AutowrapMode.WordSmart; _l.CustomMinimumSize = new Vector2(380, 0);
         m.Hud.Jauges.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) }); m.Hud.Jauges.AddChild(_l);
     }
 
@@ -26,8 +28,8 @@ public partial class Guide : Node
         var s = _m.Survie; var j = _m.Joueur;
         if (s.Souffle < s.SouffleMax * 0.45f) return j.Echouee ? "Tu sèches : retourne à l’eau" : j.Plonge ? "Tu étouffes : remonte respirer   (Espace)" : "";
         if (j.Nage && !j.Aquatique && s.Endurance < s.EnduranceMax * 0.45f) return "Tu t’épuises : regagne la rive, vite";
-        if (s.Soif < s.SoifMax * 0.30f) return s.Soif < s.SoifMax * 0.12f ? "Tu meurs de soif : cherche une eau douce" : "Tu as soif : cherche une eau douce";
-        if (s.Faim < s.FaimMax * 0.25f) return s.Faim < s.FaimMax * 0.12f ? "Tu meurs de faim : mange" : "Tu as faim : mange";
+        if (s.Soif < s.SoifMax * 0.30f) return (s.Soif < s.SoifMax * 0.12f ? "Tu meurs de soif : " : "Tu as soif : ") + (_m.Pistes is { Traces: > 0.5f } ? "suis les traces, ou arrête-toi et flaire" : "cherche une eau douce");
+        if (s.Faim < s.FaimMax * 0.25f) return (s.Faim < s.FaimMax * 0.12f ? "Tu meurs de faim : " : "Tu as faim : ") + (s.Mangeables.Contains("herbe") && s.Invite.Contains("brouter") ? "broute   (E)" : "arrête-toi et flaire");
         return "";
     }
 
@@ -43,6 +45,7 @@ public partial class Guide : Node
         if (f.Victoires == 0 && _m.Joueur.Aisance >= 1f && _m.Joueur.EnVol && _m.Sauvages.Betes.Any(b => b.Libre && !b.EnVol && !b.Marine && b.Pos.DistanceTo(_m.Joueur.GlobalPosition) < 30f)) return "Fonds sur elle   (Ctrl)   et frappe en tombant : la vitesse fait la force du coup";
         if (f.Victoires + f.Alliees.Count == 0) return _m.Joueur.Aquatique || _m.Joueur.Aisance >= 1f ? "Approche une bête : appelle-la   (C)   ou abats-la. Les deux t’apprennent son corps" : "Approche une bête à pas de loup   (Ctrl) : appelle-la   (C)   ou abats-la. Les deux t’apprennent son corps";
         if (f.Generation < 2) return _a.Distance < Aventure.Pres ? "Tu es au nid : change de corps   (N)" : "Assez d’ADN pour changer : rentre au nid   (N dit où il est)";
+        if (_a.L.Reste(Session.Current) is var libre && libre >= Rythme.Reserve && libre > _libre + 50 && _a.L.F.Apprises.Count > 0 && _a.Distance < 400) return _a.Distance < Aventure.Pres ? "Ton ADN dort : change de corps   (N)" : "L’ADN que tu portes se perd avec toi : dépense-le au nid   (N)";
         return "";
     }
 

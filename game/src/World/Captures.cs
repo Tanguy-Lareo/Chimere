@@ -255,6 +255,7 @@ public class Captures
             j.Voulu = new Vector3(Mathf.Sin(0.6f), 0, Mathf.Cos(0.6f)); await Images(40); RenderingServer.RenderLoopEnabled = true; await Images(6); Enregistre(nom); j.Voulu = Vector3.Zero;
         }
         await CapturesFonds.Lance(_m, Voulue, Images, Enregistre);
+        await EssaisPistes.Captures(_m, Voulue, Images, Enregistre);
         await CapturesCreux.Lance(_m, Voulue, Images, Enregistre);
         if (Voulue("carte"))
         {

@@ -13,7 +13,7 @@ public static class Rythme
     /// <summary>Capital d'ADN qui ouvre chaque âge, du premier au sixième.</summary>
     public static readonly int[] Seuils = { 0, 220, 360, 560, 840, 1200 };
     /// <summary>Tout gain d'ADN est multiplié par ce nombre, selon l'âge où l'on est : les âges coûtent de plus en plus, une lignée ancienne apprend plus vite.</summary>
-    public static readonly float[] Elan = { 1f, 1f, 1f, 1f, 1f, 1f };
+    public static readonly float[] Elan = { 1f, 1f, 1.2f, 1.5f, 1.8f, 1.8f };
     public static int Gain(int adn, int age) => adn <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(adn * Elan[Mathf.Clamp(age, 0, Elan.Length - 1)]));
 
     // ---------- Gains ----------
@@ -23,14 +23,17 @@ public static class Rythme
     public const int Gout = 8;
     public const int Alliance = 25, AllianceConnue = 6;
     /// <summary>Une bête abattue rapporte son propre prix (Espece.Adn, de 2 à 14) multiplié par ceci.</summary>
-    public const float Victoire = 1f;
+    public const float Victoire = 2f;
     public const int Lieu = 20, LieuProfond = 45, LieuCarcasse = 15, LieuGouffre = 40, LieuOeufs = 20, LieuEnlises = 15;
     public const int Terre = 5;
 
     // ---------- Mort ----------
 
-    /// <summary>Part de l'ADN non dépensé que la mort emporte, et ce qu'elle ne dépasse jamais.</summary>
-    public const float MortPart = 0.2f; public const int MortMax = 9999;
+    /// <summary>Part de l'ADN non dépensé que la mort emporte, et ce qu'elle ne dépasse jamais : un lieu à retrouver, pas une demi-heure à refaire.</summary>
+    public const float MortPart = 0.2f; public const int MortMax = 25;
+
+    /// <summary>ADN en réserve à partir duquel le conseil rappelle qu'il se perd et se dépense au nid.</summary>
+    public const int Reserve = 120;
 
     // ---------- Secours du monde (World/Pistes.cs) ----------
 

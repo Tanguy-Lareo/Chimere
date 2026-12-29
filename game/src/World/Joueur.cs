@@ -69,6 +69,7 @@ public partial class Joueur : CharacterBody3D
 
     /// <summary>En vol : ailes déployées. <see cref="Aisance"/> dit si elle s'élève (1 et plus) ou plane seulement (0,5 à 1).</summary>
     public bool EnVol { get; private set; }
+    float _tBute; Vector3 _bute;
     public float Aisance { get; private set; }
     /// <summary>Hauteur au-dessus du sol ou de l'eau.</summary>
     public float Altitude { get; private set; }
@@ -361,6 +362,8 @@ public partial class Joueur : CharacterBody3D
         // Vitesse réelle (bloqué contre un obstacle : l'élan retombe).
         var vr = GetRealVelocity(); VitesseSol = new Vector2(vr.X, vr.Z).Length();
         if (VitesseSol < _vitesse) _vitesse = Mathf.Lerp(_vitesse, VitesseSol, 1f - Mathf.Exp(-10f * dt));
+        // Posée de travers sur une branche ou une arête, trop raide pour s'y tenir : elle ne vole plus. Elle replie les ailes et se dégage à pattes.
+        if (!EnVol) _tBute = 0; else if ((_tBute += dt) > 0.9f) { if (GlobalPosition.DistanceTo(_bute) < 0.6f && _tVol > 0.9f && IsOnWall()) { EnVol = false; _enAir = 0.2f; _surPlace = 1.3f; } _tBute = 0; _bute = GlobalPosition; }
         // Garde-fou : jamais sous le terrain.
         var p = GlobalPosition;
         float bas = _ile.HeightAt(p.X, p.Z, p.Y);

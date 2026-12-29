@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+
+namespace Chimere.World;
+
+/// <summary>« --volet=pistes » : posée assoiffée à des endroits quelconques, la bête suit les seules traces et doit boire. Et les prises de vue « --seul=piste-… ».</summary>
+public static class EssaisPistes
+{
+    /// <summary>Des endroits à terre, au hasard, à moins de « loin » mètres de l'arrivée.</summary>
+    static IEnumerable<Vector3> Endroits(Planete p, Vector3 pres, float loin, int graine, int n)
+    {
+        var r = new Random(graine); var pl = new Plan(pres, p.Rayon); int k = 0;
+        for (int i = 0; i < 4000 && k < n; i++) { float a = (float)r.NextDouble() * Mathf.Tau, l = loin * Mathf.Sqrt((float)r.NextDouble()); var d = pl.De(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * l); if (p.Altitude(d) < 0.6f || p.Aplomb(d) < 0.9f || p.Danger(d) < 4f) continue; k++; yield return d; }
+    }
+
+    static string Contre(Monde m)
+    {
+        var j = m.Joueur; var s = new List<string>(); for (int i = 0; i < j.GetSlideCollisionCount(); i++) { var c = j.GetSlideCollision(i); s.Add($"{(c.GetCollider() as Node)?.GetPath().ToString().Split("World/")[^1]} {((c.GetColliderShape() as CollisionShape3D)?.Shape)?.GetType().Name} normale {c.GetNormal().Y:0.0}"); }
+        foreach (var a in new[] { 0.4f, 1.2f, 2.5f, 5f }) { var o = j.GlobalPosition + Vector3.Up * a; var q = m.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(o, o + j.Avant * 9f, uint.MaxValue, new Godot.Collections.Array<Rid> { j.GetRid() })); s.Add(q.Count == 0 ? $"libre à {a}" : $"à {a} m de haut : {((Node)q["collider"]).Name} à {o.DistanceTo((Vector3)q["position"]):0.0} m, normale {((Vector3)q["normal"]).Y:0.0}"); }
+        return string.Join(", ", s);
+    }
+
+    static async Task<bool> Attend(Func<bool> f, int n, Func<int, Task> images) { for (int i = 0; i < n && !f(); i++) { await images(1); if (i % 10 == 9) OS.DelayMsec(5); } return f(); }
+
+    public static async Task Lance(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
+    {
+        var g = m.Globe; var p = g.P; var j = m.Joueur; var s = m.Survie; var pi = m.Pistes; int n = 0, bu = 0, sans = 0; var rates = new List<string>(); var longs = new List<float>(); var temps = new List<float>(); float pire = 0;
+        foreach (var d in Endroits(p, p.Depart, 1500f, 5, 14))
+        {
+            pi.Active = false; g.Rejoint(d); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); s.Insensible = false; s.Faim = s.FaimMax; s.Soif = s.SoifMax; await images(30); pi.Active = true; s.Soif = s.SoifMax * 0.5f; var avant = pi.Eau;
+            var t0 = Time.GetTicksUsec(); var c = Pistes.Trouve(p, g.Ici(j.GlobalPosition), false, 3); float ms = (Time.GetTicksUsec() - t0) / 1000f; pire = Mathf.Max(pire, ms); if (c == null) { sans++; continue; }
+            n++; if (!await Attend(() => pi.Eau != null && pi.Eau != avant && pi.Traces > 0.9f, 900, images)) { rates.Add($"traces jamais levées, {c.Long:0} m"); continue; }
+            // Elle suit la piste, à l'allure ordinaire, le nez au sol : le point du chemin six mètres plus loin.
+            var l = pi.Eau.Pts; longs.Add(pi.Eau.Long); int k = 0, cale = 0; bool ok = false; float t = 0, biais = 0; float max = pi.Eau.Long / Mathf.Max(1f, j.Marche) * 2.2f + 30;
+            for (; t < max && !ok; t += 1 / 60f)
+            {
+                s.Soif = Mathf.Max(s.Soif, s.SoifMax * 0.3f); s.Faim = s.FaimMax; s.Vie = s.VieMax; s.Endurance = s.EnduranceMax; var ici = g.Ici(j.GlobalPosition); while (k < l.Count - 1 && l[k].DistanceTo(ici) * p.Rayon < 5f) k++;
+                var v = g.VersScene(l[k] * p.Rayon) - j.GlobalPosition; v.Y = 0; biais -= 1 / 60f;
+                // Un tronc ou un rocher en travers de la piste : elle le contourne, d'un côté puis de l'autre.
+                if (biais < -1f && j.VitesseSol < 0.4f && t > 2) { cale++; biais = 1.3f + 0.6f * (cale % 5); } j.ToucheSaut = biais > 0 && Mathf.PosMod(t, 0.8f) < 0.15f; j.Voulu = v.Normalized().Rotated(Vector3.Up, biais > 0 ? (cale % 2 == 0 ? 1.1f : -1.1f) : 0); await images(1); ok = s.Invite.Contains("boire");
+            }
+            j.Voulu = Vector3.Zero; if (ok) { bu++; temps.Add(t); } else rates.Add($"arrêtée à {l[^1].DistanceTo(g.Ici(j.GlobalPosition)) * p.Rayon:0} m de l'eau sur {pi.Eau.Long:0}, point {k}/{l.Count}, calée {cale} fois, altitude {p.Altitude(g.Ici(j.GlobalPosition)):0.0}, devant {p.Altitude(l[k]):0.0}, contre {Contre(m)}");
+        }
+        controle("les traces mènent à l'eau", n > 0 && bu >= n * 0.9f, $"{bu} sur {n}, {sans} endroit(s) sans eau à {Core.Rythme.PorteeEau:0} m ; chemins de {(longs.Count > 0 ? longs.Min() : 0):0} à {(longs.Count > 0 ? longs.Max() : 0):0} m, {(temps.Count > 0 ? temps.Average() : 0):0} s en moyenne ; recherche {pire:0} ms au pire, hors du fil du jeu ; {string.Join(" | ", rates.Take(5))}");
+
+        // Flairer : seulement assoiffée, seulement à l'arrêt, quelques secondes.
+        if (pi.Eau != null)
+        {
+            g.Rejoint(pi.Eau.Pts[Mathf.Max(0, pi.Eau.Pts.Count / 3)]); j.Place(Vector3.Zero, 0); s.Soif = s.SoifMax * 0.9f; s.Faim = s.FaimMax; await images(200); bool calme = pi.Odeur == Pistes.Flair.Rien; s.Soif = s.SoifMax * 0.3f; bool sent = await Attend(() => pi.Odeur == Pistes.Flair.Eau, 900, images); var c0 = pi.Source;
+            int dure = 0; while (pi.Odeur != Pistes.Flair.Rien && dure < 900) { await images(1); dure++; s.Soif = s.SoifMax * 0.3f; }
+            controle("à l'arrêt, elle flaire l'eau", calme && sent && dure is > 300 and < 420, $"rien quand elle n'a pas soif : {calme} ; flairée : {sent}, {dure / 60f:0.0} s, vers {c0.DistanceTo(g.Ici(j.GlobalPosition)) * p.Rayon:0} m");
+            s.Soif = s.SoifMax; s.Faim = s.FaimMax * 0.25f; await images(30); await Attend(() => pi.Odeur != Pistes.Flair.Rien, 900, images); var r = pi.Repas(g.Ici(j.GlobalPosition)); controle("affamée, elle flaire à manger", pi.Odeur is Pistes.Flair.Sang or Pistes.Flair.Fruit || r == null, $"{pi.Odeur}, {(r is { } q ? $"{q.quoi} à {q.d.DistanceTo(g.Ici(j.GlobalPosition)) * p.Rayon:0} m" : "rien à manger alentour")}, bouche : {string.Join(", ", s.Mangeables)}");
+            s.Soif = s.SoifMax; await images(400); controle("désaltérée, les traces s'effacent", pi.Traces < 0.05f, $"{pi.Traces:0.00}");
+        }
+        s.Insensible = true;
+    }
+
+    public static async Task Captures(Monde m, Func<string, bool> voulue, Func<int, Task> dessine, Action<string> enregistre)
+    {
+        var noms = new[] { "piste-traces", "piste-rive", "piste-loin", "piste-odeur", "piste-sang", "piste-fruit" }; if (!noms.Any(voulue) || m.Survie == null) return;
+        async Task images(int n) { RenderingServer.RenderLoopEnabled = false; for (int i = 0; i < n; i++) await m.ToSignal(m.GetTree(), SceneTree.SignalName.ProcessFrame); }   // rien n'est dessiné tant qu'on attend
+        var g = m.Globe; var p = g.P; var j = m.Joueur; var s = m.Survie; var pi = m.Pistes; Vector3 choisi = p.Depart; float mieux = 1e9f;
+        foreach (var d in Endroits(p, p.Depart, 900f, 11, 30)) if (Pistes.Trouve(p, d, false, 3) is { } c && Mathf.Abs(c.Long - 190f) - 12f * c.Autres.Count is var e && e < mieux) { mieux = e; choisi = d; }
+        s.Insensible = false; g.Rejoint(choisi); j.Place(Vector3.Zero, 0); s.Soif = s.SoifMax * 0.5f; RenderingServer.RenderLoopEnabled = false; if (!await Attend(() => pi.Eau != null && pi.Traces >= 1f, 1500, images)) { GD.Print("[capture] pistes : pas d'eau"); return; }
+        var l = pi.Eau.Pts; GD.Print($"[capture] pistes : {pi.Eau.Long:0} m jusqu'à l'eau, {pi.Eau.Autres.Count} autres pistes, {pi.Eau.Pas.Length} empreintes, {p.ZoneAt(pi.Eau.But)}");
+        GD.Print($"[capture] pistes : départ {choisi}"); Vector3 Sur(float reste) { float f = 0; for (int i = l.Count - 1; i > 0; i--) { f += l[i].DistanceTo(l[i - 1]) * p.Rayon; if (f >= reste) return l[i - 1]; } return l[0]; }
+        async Task Vue(string nom, Vector3 ou, Vector3 vers, float dist, float tangage, float cote, Func<Task> avant = null)
+        {
+            if (!voulue(nom)) return; m.Hud.EffaceDecouverte(); g.Rejoint(ou, vers); j.Place(Vector3.Zero, Mathf.Pi); m.Cam.Cadre(j, g); m.Cam.Suit = true; m.Cam.Lacet = cote; m.Cam.Tangage = tangage; m.Cam.Distance = dist; m.Ambiance.Suit(g, Vector3.Zero, 0, true); s.Vie = s.VieMax;
+            RenderingServer.RenderLoopEnabled = false; s.Soif = s.SoifMax * 0.5f; s.Faim = s.FaimMax; await images(150); if (avant != null) await avant(); await dessine(5); enregistre(nom); GD.Print($"[capture] {nom} : traces {pi.Traces:0.0}, odeur {pi.Odeur}, but à {pi.Eau.But.DistanceTo(g.Ici(j.GlobalPosition)) * p.Rayon:0} m");
+        }
+        async Task Sent(float soif, float faim) { await Attend(() => pi.Odeur == Pistes.Flair.Rien, 900, images); s.Soif = s.SoifMax * soif; s.Faim = s.FaimMax * faim; bool la = await Attend(() => pi.Odeur != Pistes.Flair.Rien, 900, images); GD.Print($"[capture] flair : {la}, {pi.Odeur}, invite « {s.Invite} », repas {pi.Repas(g.Ici(j.GlobalPosition))?.quoi}, faim {s.Faim:0}, vitesse {j.VitesseSol:0.00}"); await images(150); }
+        await Vue("piste-traces", Sur(90), Sur(60), 5f, 0.30f, 0.12f); await Vue("piste-rive", Sur(17), pi.Eau.But, 6f, 0.30f, -0.3f); await Vue("piste-loin", Sur(110), pi.Eau.But, 6f, -0.06f, 0.25f);
+        await Vue("piste-odeur", Sur(70), Sur(45), 5.5f, 0.24f, 0.2f, () => Sent(0.3f, 1f));
+        foreach (var (nom, r) in new[] { ("piste-sang", "proie"), ("piste-fruit", "fruit") }) if (voulue(nom) && s.Mangeables.Contains(r)) { var d = pi.Repas(g.Ici(j.GlobalPosition)) is { } q ? q.d : Sur(45); await Vue(nom, Sur(70), d, 5.5f, 0.24f, 0.2f, () => Sent(1f, 0.25f)); }
+        s.Insensible = true;
+    }
+}

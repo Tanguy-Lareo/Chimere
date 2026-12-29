@@ -41,6 +41,8 @@ public partial class Survie : Node
     Monde _m;
     Joueur _j;
     HashSet<string> _regime = new();
+    /// <summary>Ce que cette bouche peut manger.</summary>
+    public IReadOnlySet<string> Mangeables => _regime;
     float _resistance, _nage, _endu, _tCible;
     bool _sobre, _capNage, _essouffle, _agitAvant, _aPris;
     readonly List<(PointRessource r, float retour)> _repousse = new();
