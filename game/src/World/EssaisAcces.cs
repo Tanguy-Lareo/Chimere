@@ -38,4 +38,28 @@ public static class EssaisAcces
             j.Voulu = Vector3.Zero; j.ToucheSaut = false; controle($"accès « {l.Nom} »", cotes == 0 || vus >= cotes * 0.4f, $"{l.Genre}, {vus} côtés sur {cotes} ; {string.Join(" | ", rates.Take(5))}");
         }
     }
+
+    /// <summary>« --volet=berges » : posée dans l'eau au pied d'une berge raide, la bête de terre pousse droit devant, sans sauter. Elle doit en sortir.</summary>
+    public static async Task Berges(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
+    {
+        var g = m.Globe; var j = m.Joueur; var sol = m.Sol; int vues = 0, sorties = 0; var rates = new List<string>();
+        foreach (var l in g.P.Lieux.Where(l => !l.Marin && l.Merveille == null && l.Fond == null).ToList())
+        {
+            if (vues >= 16) break; g.Rejoint(l.Dir); j.Voulu = Vector3.Zero; j.Place(new Vector3(0, 0, 0), 0); await images(60); int ici = 0;
+            for (float x = -90; x <= 90 && ici < 2; x += 3) for (float z = -90; z <= 90 && ici < 2; z += 3)
+            {
+                float h = sol.HeightAt(x, z), eau = sol.Eau(x, z); if (eau - h is < 0.6f or > 1.8f) continue;
+                for (int k = 0; k < 8 && ici < 2; k++)
+                {
+                    var d = new Vector3(Mathf.Sin(Mathf.Tau * k / 8), 0, Mathf.Cos(Mathf.Tau * k / 8)); float H(float s) => sol.HeightAt(x + d.X * s, z + d.Z * s);
+                    float haut = H(3) - eau, raide = Mathf.Max(H(1) - h, Mathf.Max(H(2) - H(1), H(3) - H(2))); if (raide < 1.2f || haut is < 0.4f or > 1.6f || H(5) < eau + 0.3f) continue;
+                    ici++; vues++; j.Voulu = Vector3.Zero; j.Place(new Vector3(x, 0, z), Mathf.Atan2(d.X, d.Z)); await images(20); bool ok = false; int sec = 0;
+                    var de = j.GlobalPosition; float niveau = sol.Eau(de.X, de.Z);   // la planète s'est recentrée sur la bête : le niveau se relève ici, pas avant
+                    for (int i = 0; i < 480 && !ok; i++) { if (m.Survie != null) m.Survie.Endurance = m.Survie.EnduranceMax; j.Voulu = d; await images(1); sec = !j.Nage && j.ProfondeurEau <= 0 && j.GlobalPosition.Y > niveau + haut - 0.3f ? sec + 1 : 0; ok = sec >= 45; }   // en haut de la berge, et elle y reste
+                    if (ok) sorties++; else rates.Add($"{l.Nom} ({x:0}, {z:0}) berge à {haut:0.0} m sur l'eau, marche {raide:0.0}, encore {j.ProfondeurEau:0.0} m d'eau, {(j.GlobalPosition - de).Length():0.0} m plus loin, {j.GlobalPosition.Y - niveau:0.0} m sur l'eau"); break;
+                }
+            }
+        }
+        j.Voulu = Vector3.Zero; controle("sortir de l'eau par une berge raide", vues > 0 && sorties >= vues * 0.9f, $"{sorties} sur {vues} ; {string.Join(" | ", rates.Take(8))}");
+    }
 }
