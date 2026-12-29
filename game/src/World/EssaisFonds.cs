@@ -50,7 +50,17 @@ public static class EssaisFonds
                 m.Cam.Lacet += Mathf.Pi; await images(240); int apres = t.Where((x, i) => Mathf.Abs(Mathf.AngleDifference(a[i], x.Rotation.Y)) > 0.05f).Count();
                 controle("les enlisés se tournent hors de vue", t.Count >= 4 && bouge < 100 && apres > 0, $"{t.Count} statues, {vus} en vue et immobiles, {apres} ont tourné une fois dans le dos");
             }
-            if (l.Genre == GenreMystere.GouffreQuiRespire) { float mn = 0, mx = 0; j.Voulu = Vector3.Zero; for (int i = 0; i < 620; i++) { await images(1); if (!j.Plonge) { j.Pique = true; await images(10); j.Pique = false; } var c = m.Globe.Coeur(l) + Vector3.Down * 2.4f - j.GlobalPosition; if (c.Length() > 1) { float v = j.Courant.Dot(c.Normalized()); mn = Mathf.Min(mn, v); mx = Mathf.Max(mx, v); } } controle("le gouffre respire", mx > 0.15f && mn < -0.5f, $"il aspire à {mx:0.0} m/s et souffle à {-mn:0.0} m/s"); }
+            if (l.Genre == GenreMystere.GouffreQuiRespire && m.Globe.FindChildren("*", "", true, false).OfType<Respiration>().FirstOrDefault() is { } gorge)
+            {
+                float mn = 0, mx = 0, tire = 0, pousse = 0, bas = 99; j.Voulu = Vector3.Zero;
+                for (int i = 0; i < 1200; i++)
+                {
+                    if (!j.Plonge) { j.Pique = true; await images(10); j.Pique = false; }
+                    Vector3 Gueule() => gorge.GlobalTransform * new Vector3(0, Mysteres.BoucheGouffre, 0); float d0 = Gueule().DistanceTo(j.GlobalPosition), f = gorge.Force; await images(1); float pas = Gueule().DistanceTo(j.GlobalPosition) - d0;
+                    bas = Mathf.Min(bas, j.GlobalPosition.Y - Gueule().Y); mn = Mathf.Min(mn, f); mx = Mathf.Max(mx, f); if (f > 0.1f) tire -= pas; else if (f < -0.1f) pousse += pas;
+                }
+                controle("le gouffre respire", mx > 0.15f && mn < -0.5f && pousse > 0.5f, $"il aspire à {mx:0.0} m/s et souffle à {-mn:0.0} m/s ; la bête s'approche de {tire:0.0} m, puis s'éloigne de {pousse:0.0} m ; au plus bas {bas:0.0} m de la gueule, à la fin {j.GlobalPosition.DistanceTo(m.Globe.Coeur(l)):0.0} m du cœur");
+            }
         }
         controle("bancs", m.Bancs.Presents >= 2, $"{m.Bancs.Presents} autour de la bête"); g.Rejoint(p.Depart); j.Place(Vector3.Zero, 0); await images(110); controle("bandeau à terre", !m.Exploration.SousLaMer, "");
     }

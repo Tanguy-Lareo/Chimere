@@ -267,7 +267,8 @@ public partial class Testeur
         if (l == null) { Controle("un lieu à découvrir", false); return; }
         float dist = g.Ici(Moi).AngleTo(l.Dir) * g.P.Rayon, t0 = Seconde;
         if (n0 > 0 && dist > 300 && !_souple) { Controle("découvrir un lieu", true, $"« {g.P.Lieux[a.Lieux.First()].Nom} » trouvé en chemin ; le suivant est à {dist:0} m"); return; }
-        Dit($"vers « {l.Nom} », à {dist:0} m ({g.P.Lieux.Count(x => x.Marin == eau)} lieux {(eau ? "en mer" : "à terre")}) ; conseil : « {a.Guide.Conseil} »"); while (Seconde - t0 < 300 && !Mort && a.Lieux.Count == n0) { await Va(() => g.Coeur(l), 1.5f, 60, true, () => a.Lieux.Count > n0); if (a.Lieux.Count == n0 && M.Survie.Endurance < 40) await Temps(3); }
+        Dit($"vers « {l.Nom} », à {dist:0} m ({g.P.Lieux.Count(x => x.Marin == eau)} lieux {(eau ? "en mer" : "à terre")}) ; conseil : « {a.Guide.Conseil} »"); while (Seconde - t0 < 300 && !Mort && a.Lieux.Count == n0) { bool la = await Va(() => g.Coeur(l), 1.5f, 60, true, () => a.Lieux.Count > n0); if (la && a.Lieux.Count == n0) await Detour(_i % 2);   // dessus ou dessous, mais rien : on en fait le tour
+            if (a.Lieux.Count == n0 && M.Survie.Endurance < 40) await Temps(3); }
         bool ok = a.Lieux.Count > n0; if (Mort && !ok) return; Controle("découvrir un lieu", ok, $"{l.Nom}, {dist:0} m en {Seconde - t0:0} s"); if (ok) { Repere("premier lieu découvert"); await Temps(1.2f); await Regarde("decouverte"); await Temps(8); }
     }
 

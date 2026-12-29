@@ -9,6 +9,7 @@ namespace Chimere.World;
 /// <summary>« --volet=acces » : on marche droit vers un lieu, de douze côtés, sans contourner ; bloquée, la bête saute. « --lieu=nom » : un seul, sinon un de chaque genre.</summary>
 public static class EssaisAcces
 {
+    // Un cratère ou un puits peut n'être ouvert que d'un côté : il en faut deux sur cinq, sans quoi le lieu semble fermé.
     const float Depart = 38f;
 
     public static async Task Lance(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
@@ -34,7 +35,7 @@ public static class EssaisAcces
                 }
                 if (ok) vus++; else rates.Add($"{k * 30}° arrêtée à {mieux:0.0} m, cœur {c.Y - j.GlobalPosition.Y:0.0} m plus haut{(nage > 1 ? $", {nage:0} s à la nage" : "")}");
             }
-            j.Voulu = Vector3.Zero; j.ToucheSaut = false; controle($"accès « {l.Nom} »", cotes == 0 || vus >= cotes * 0.6f, $"{l.Genre}, {vus} côtés sur {cotes} ; {string.Join(" | ", rates.Take(5))}");
+            j.Voulu = Vector3.Zero; j.ToucheSaut = false; controle($"accès « {l.Nom} »", cotes == 0 || vus >= cotes * 0.4f, $"{l.Genre}, {vus} côtés sur {cotes} ; {string.Join(" | ", rates.Take(5))}");
         }
     }
 }

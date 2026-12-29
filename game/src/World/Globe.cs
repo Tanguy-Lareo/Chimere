@@ -491,11 +491,13 @@ public partial class Globe : Terrain
     }
 
     /// <summary>Lieu non découvert dont on touche le cœur, s'il y en a un.</summary>
+    /// <summary>À terre, la hauteur compte peu : une volante posée au sommet d'un arbre-monde l'a bel et bien trouvé.</summary>
+    float Ecart(Lieu l, Vector3 scene) { var d = Coeur(l) - scene; if (!l.Marin) d.Y *= 0.35f; return d.Length(); }
     public Lieu Touche(Vector3 scene, float rayon, HashSet<int> connus = null)
     {
         if (ToucheMerveille(scene, rayon, connus ?? Decouverts) is { } m) return m;
         foreach (var l in P.Lieux)
-            if (!(connus ?? Decouverts).Contains(l.Id) && _lieux[l.Id].M != null && l.Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(90f / _r) && Coeur(l).DistanceTo(scene) < rayon + Mathf.Min(l.Emprise * 0.6f, 11f)) return l;
+            if (!(connus ?? Decouverts).Contains(l.Id) && _lieux[l.Id].M != null && l.Dir.Dot(_inv * Vector3.Up) > Mathf.Cos(90f / _r) && Ecart(l, scene) < rayon + Mathf.Min(l.Emprise * 0.6f, 11f)) return l;
         return null;
     }
 }

@@ -8,6 +8,8 @@ namespace Chimere.World;
 public partial class Respiration : Node3D
 {
     public ShaderMaterial Chair; public float Phase;
+    /// <summary>Ce que la bête subit en ce moment (m/s) : positif, elle est aspirée.</summary>
+    public float Force { get; private set; }
     CpuParticles3D _sort, _entre; float _t; Monde _m;
     const float Tour = 9.5f;
 
@@ -30,8 +32,10 @@ public partial class Respiration : Node3D
     {
         float avant = Souffle(_t); _t += (float)dt; float s = Souffle(_t), v = (s - avant) / Mathf.Max((float)dt, 1e-4f); Chair.SetShaderParameter("souffle", s); _sort.Emitting = v < -0.35f; _entre.Emitting = v > 0.12f;
         // Le courant ne prend que ce qui plonge, et jamais assez pour retenir une bête qui veut partir.
-        if (_m?.Joueur is not { Plonge: true } j) return; var c = GlobalTransform * new Vector3(0, Mysteres.BoucheGouffre, 0); var e = j.GlobalPosition - c; float d = e.Length(); if (d > 19f || e.Y < -3f || d < 0.5f) return;
-        float force = Mathf.Clamp(v * (v > 0 ? 2.0f : 0.85f), -2.6f, 0.75f) * Bruit.Lisse(19f, 6f, d); j.Courant = -e / d * force;
+        Force = 0; if (_m?.Joueur is not { Plonge: true } j) return; var c = GlobalTransform * new Vector3(0, Mysteres.BoucheGouffre, 0); var e = j.GlobalPosition - c; float d = e.Length(); if (d > 19f) return;
+        // Au bord des lèvres ou avalée dans la gorge : elle n'est plus tirée plus bas, et le souffle suivant la recrache.
+        bool avalee = e.Y < 1f && new Vector2(e.X, e.Z).Length() < Mysteres.RayonGouffre; if (e.Y < -3f && !avalee) return; if (avalee) { d = Mathf.Max(d, 0.1f); e = Vector3.Up * d; }
+        Force = Mathf.Clamp(v * (v > 0 ? 2.0f : 0.85f), -2.6f, 0.75f) * Bruit.Lisse(19f, 6f, d); if (avalee && Force > 0) Force = 0; j.Courant = -e / d * Force;
     }
 }
 
