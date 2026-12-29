@@ -118,6 +118,7 @@ public partial class ProceduralWalker : Node
             foreach (var f in _feet) f.HomeLocal.Z += shift;
             _slant = Mathf.Abs(shift) / drop;   // pattes déjà obliques : les enjambées raccourcissent
             RestHeight -= drop - Mathf.Sqrt(drop * drop - shift * shift);
+            _libre |= _slant > 0.3f;   // une tête énorme a déjà mis les pattes à l’oblique : elles ont droit aux règles des bêtes délirantes
             _bodyY = RestHeight;
             _bodyZ = -(feet + shift);
             foreach (var f in _feet) f.HomeLocal.Z += _bodyZ;

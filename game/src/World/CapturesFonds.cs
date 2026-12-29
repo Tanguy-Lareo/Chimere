@@ -38,6 +38,12 @@ public static class CapturesFonds
         await Vue("mer-varech", Endroit(p, dep, (q, h, _) => q.Varech > 0.8f && h < -13f && h > -21f), null, 5f, 0.35f, -0.12f, 6f);
         await Vue("mer-varech-bas", Endroit(p, dep, (q, h, _) => q.Varech > 0.8f && h < -15f), null, 1.2f, 2.4f, 0.02f);
         await Vue("mer-recif", Endroit(p, dep, (q, h, l) => q.Recif > 0.8f && l < 0.1f && h < -7f && h > -13f), null, 2.6f, 0.4f, 0.22f, 7f);
+        await Vue("mer-sauvage", Endroit(p, dep, (q, h, l) => q.Recif > 0.8f && l < 0.1f && h < -7f && h > -13f), null, 1.2f, 0.4f, 0.12f, 5f, 40, () =>
+        {
+            // Deux homards sauvages sur le fond, devant la bête.
+            var v = m.Sauvages; var ici = g.Ici(m.Joueur.GlobalPosition); var e = v.FondeFoyer(ici, Core.CreatureBlueprint.Pure("homard"), 0).E; v.Liens.Remove(e.Id);
+            for (int i = 0; i < 2; i++) v.Nait(new Nid { Id = 99990 + i, Dir = ici, E = e, Effectif = 0 }, m.Joueur.GlobalPosition + new Vector3(-1.2f + 1.6f * i, 0, -2.2f - 1.2f * i));
+        });
         await Vue("mer-lagon", Endroit(p, dep, (q, h, l) => q.Recif > 0.8f && l > 0.9f && h < -4f), null, 2f, 0.4f, 0.10f, 7f);
         await Vue("mer-herbier", Endroit(p, dep, (q, h, _) => q.Herbier > 0.85f && h < -4.5f && h > -11f), null, 1.6f, 0.5f, 0.12f, 7f);
         await Vue("mer-talus", Endroit(p, dep, (q, h, _) => q.Roche > 0.6f && h < -14f && h > -32f), null, 8f, 0.6f, 0.05f, 8f);

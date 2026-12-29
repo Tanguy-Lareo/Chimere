@@ -33,6 +33,7 @@ public partial class Sauvages
         }
         y = Mathf.Clamp(y, bas, haut);
         if (s.DeFond && !(s.Etat is Etat.Traque or Etat.Attaque or Etat.Suit && y > sol + 1.2f)) y = bas;
+        else if (s.DeFond && s.Etat != Etat.Suit) y = Mathf.Min(y, sol + 3f);   // elle bondit du fond, elle ne chasse pas en pleine eau
         bool marche = s.DeFond && y <= bas && s.Pos.Y - sol < 0.6f;   // le pied sur le fond : elle suit le relief au lieu de flotter au-dessus
         // Un squale à l'arrêt coule : sans but, elle tourne lentement.
         float cap = s.Cap; if (allure > 0.05f && voulu.LengthSquared() > 1e-4f) cap = Mathf.Atan2(voulu.X, voulu.Z); else if (!marche && s.Etat is Etat.Repos or Etat.Erre or Etat.Rentre or Etat.Mange) { cap += 0.5f * s.Sens; allure = s.Marche * 0.55f; }
