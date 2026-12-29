@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 
 namespace Chimere.Creatures;
@@ -29,6 +30,18 @@ public partial class ProceduralWalker
         if (!float.IsFinite(f.Sol)) return false;
         float ecart = f.Sol - f.Pos.Y; if (Mathf.Abs(ecart) > 0.015f + 0.02f * f.Leg.Length) return true;
         f.Pos.Y = Mathf.MoveToward(f.Pos.Y, f.Sol, 0.15f * dt); return false;
+    }
+
+    /// <summary>
+    /// Part du dévers que prend le tronc. Haute sur pattes, la bête garde le corps droit et plie les pattes d'amont ; au ras du sol, elle se couche avec la pente.
+    /// </summary>
+    float Devers => _feet.Count <= 2 ? 0.45f : _affale || _libre || _greffe || _inegal || _six ? 0.8f : Mathf.Lerp(0.5f, 0.8f, Mathf.SmoothStep(1.2f, 1.7f, _elong));
+
+    /// <summary>Sur deux pattes, le tronc va contre la pente : penché vers l'amont en montée, retenu en arrière en descente.</summary>
+    float PenteBipede(Transform3D xf)
+    {
+        var z = xf.Basis.Z; float p = _feet.Average(f => f.Pente.X * z.X + f.Pente.Y * z.Z);
+        return Mathf.Clamp(p, -0.5f, 0.5f) * (p > 0 ? 0.35f : 0.25f);
     }
 
     /// <summary>Pente dans le sens de la marche, lissée (positive : elle monte).</summary>
