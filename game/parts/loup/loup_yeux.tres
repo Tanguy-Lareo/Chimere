@@ -15,6 +15,6 @@ MinScale = 0.4
 MaxScale = 3.5
 Weight = 0.1
 Stats = {}
-Capabilities = PackedStringArray("vision_precise")
+Capabilities = PackedStringArray("vision_precise", "vision_nocturne")
 Diet = PackedStringArray()
 Posture = 0

@@ -82,6 +82,7 @@ public partial class SonsLieux : Node
             foreach (var (nom, f) in q.nappes) Nap(nom).But += f * _w[z] * (1 - 0.6f * mer);
         }
         if (mer > 0.05f) foreach (var (nom, f) in Pays[Zone.Mer].nappes) { var n = Nap(nom); n.But = Mathf.Max(n.But, f * mer); }
+        Temps_(p);
         // Le rivage s'entend avant de se voir.
         if ((_tRive -= dt) <= 0) { _tRive = 0.6f; _rive = Rive(p); }
         if (_rive > 0) { var n = Nap("ressac"); n.But = Mathf.Max(n.But, 0.9f * _rive); }
@@ -103,6 +104,18 @@ public partial class SonsLieux : Node
         }
         if (pause) return;
         Isole(dt, p, mer, dessous); Tonnerres(dt); if (_m.Globe is { } g) Foyers(dt, g, p);
+    }
+
+    /// <summary>Pluie, sable, neige ; et, la nuit, les insectes partout où il y a de l'herbe.</summary>
+    void Temps_(Vector3 p)
+    {
+        var a = _m.Ambiance; void Monte(string nom, float f) { if (f < 0.02f) return; var n = Nap(nom); n.But = Mathf.Max(n.But, f); }
+        if (a.Meteo is { Active: true } w)
+        {
+            float etouffe = 1 - 0.45f * Mathf.Max(w.De(Temps.Brume), w.De(Temps.Neige)); foreach (var n in _nappes.Values) if (n.Nom.StartsWith("vent") || n.Nom.StartsWith("insectes")) n.But *= etouffe * (n.Nom.StartsWith("insectes") ? 1 - 0.9f * w.Eau : 1);
+            Monte("pluie", Mathf.Max(0.70f * w.De(Temps.Pluie), 1.05f * w.De(Temps.Orage))); Monte("vent_plaine", 0.75f * w.De(Temps.Orage)); Monte("vent_sable", 1.25f * w.De(Temps.Sable)); Monte("vent_glace", 0.8f * w.De(Temps.Neige));
+        }
+        if (a.Obscur > 0.05f) Monte("insectes_nuit", 0.55f * a.Obscur * (1 - (a.Meteo is { Active: true } q ? q.Eau : 0)) * (_w[(int)Zone.Prairie] + _w[(int)Zone.Savane] + _w[(int)Zone.Bosquet]));
     }
 
     /// <summary>Part de mer autour de la bête, à trente mètres à la ronde.</summary>
@@ -145,7 +158,7 @@ public partial class SonsLieux : Node
         if ((_tIsole -= dt) > 0) return; int z = 0; for (int i = 1; i < Biomes.Nb; i++) if (_w[i] > _w[z]) z = i; var q = Pays[mer > 0.6f ? Zone.Mer : (Zone)z]; bool creux = _noir > 0.6f && !dessous; if (creux && _m.Profondeurs?.Silence > 0.3f) { _tIsole = 2f; return; } var l = dessous ? Noyes : creux ? Creuses : q.isoles;
         // Le silence entre deux bruits compte plus que les bruits : attente très inégale.
         _tIsole = (dessous ? 22f : creux ? 7f : q.attente) * (0.35f + (float)-Math.Log(1 - 0.93 * _r.NextDouble()) * 0.75f);
-        string nom = l[_r.Next(l.Length)]; if (nom == _dernier) nom = l[_r.Next(l.Length)]; _dernier = nom;
+        string nom = l[_r.Next(l.Length)]; if (nom == _dernier) nom = l[_r.Next(l.Length)]; if (!dessous && !creux && _m.Ambiance.Obscur > 0.6f && nom is "oiseau" or "corbeaux") nom = _r.Next(3) == 0 ? "plainte" : "hulotte"; _dernier = nom;
         float a = R(0, Mathf.Tau), d = nom is "goutte" or "boue" or "cristal" ? R(6, 18) : R(24, creux ? 40 : 60); var ou = p + new Vector3(Mathf.Cos(a) * d, 0, Mathf.Sin(a) * d); ou.Y = _m.Sol.HeightAt(ou.X, ou.Z, p.Y + 0.5f) + (nom is "corbeaux" or "oiseau" or "hulotte" or "grince" or "branche" ? 5f : 1f);
         Sons.Moi?.Joue("loin/" + nom, ou, R(-5f, 1f), 1f, nom is "goutte" or "boue" or "cristal" ? 9f : 40f, 3, null, 0.08f);
     }

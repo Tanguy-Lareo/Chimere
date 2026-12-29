@@ -27,9 +27,13 @@ float fbm2(vec2 p, int octaves) {
 	return s / n;
 }
 
-// Direction (azimut) du soleil bas ; doit correspondre à Ambiance.DirLumiere.
-const vec3 DIR_TROUEE = vec3(0.6225, 0.10, -0.7762);
-const vec3 DIR_SOLEIL = vec3(0.5884, 0.3403, -0.7337);
+// D'où vient la lumière du ciel, soleil ou lune ; vrai soleil (xyz) et obscurité de la nuit (w). Voir Heures.cs.
+global uniform vec4 soleil_dir;
+global uniform vec4 nuit_ciel;
+#define DIR_TROUEE soleil_dir.xyz
+#define DIR_SOLEIL soleil_dir.xyz
+// Ce qui ne reçoit pas de lumière (écume, vapeurs, flocons) pâlit avec le jour.
+#define CLARTE (1.0 - 0.80 * nuit_ciel.w)
 
 // Climat courant, mélangé d'un biome à l'autre par Ambiance.cs (couleurs linéaires).
 global uniform vec3 ciel_haut;
@@ -84,24 +88,27 @@ vec3 lune(vec3 col, vec3 d, vec4 l) {
 	vec2 q = vec2(dot(d, u), dot(d, v)) / r;
 	float z = sqrt(max(1.0 - dot(q, q), 0.0));
 	vec3 n = normalize(u * q.x + v * q.y - l.xyz * z);
-	float jour = smoothstep(-0.08, 0.45, dot(n, DIR_SOLEIL));
+	float jour = smoothstep(-0.08, 0.45, dot(n, nuit_ciel.xyz));
 	float mers = 0.72 + 0.28 * smoothstep(0.42, 0.58, fbm2(q * 2.6 + l.xz * 40.0, 3));
 	float bord = smoothstep(0.0, 0.05, 1.0 - length(q));
-	return mix(col, mix(nuage_clair, vec3(0.92), 0.4) * mers, jour * bord * 0.62);
+	return mix(col, mix(mix(nuage_clair, vec3(0.92), 0.4), vec3(0.60, 0.68, 0.76), nuit_ciel.w) * mers, jour * bord * mix(0.62, 0.96, nuit_ciel.w));
 }
 
 // Étoiles et voiles d'aurore : fixes, pour que le reflet du ciel ne soit pas recalculé sans fin.
-vec3 voiles(vec3 d, float y) {
+vec3 etoiles(vec3 d) {
 	vec3 g = floor(d * 150.0);
 	vec3 f = fract(d * 150.0) - 0.5;
 	float h = hash31(g);
-	vec3 r = vec3(1.0) * smoothstep(0.985, 1.0, h) * smoothstep(0.34, 0.05, length(f)) * (0.35 + 0.9 * fract(h * 917.0));
+	return vec3(1.0) * smoothstep(0.985, 1.0, h) * smoothstep(0.34, 0.05, length(f)) * (0.35 + 0.9 * fract(h * 917.0));
+}
+
+vec3 voiles(vec3 d, float y) {
 	vec2 q = d.xz / (y + 0.30);
 	float onde = fbm2(q * 0.55 + 4.0, 3);
 	float l = abs(fbm2(vec2(q.x * 0.8 + q.y * 0.5, q.y * 0.35 - q.x * 0.2) + onde * 1.6, 3) - 0.5);
 	float rideau = smoothstep(0.13, 0.0, l) * (0.55 + 0.45 * bruit2(vec2(atan(d.x, d.z) * 26.0, y * 2.0)));
 	rideau *= smoothstep(0.05, 0.22, y) * smoothstep(0.95, 0.45, y);
-	return r + rideau * mix(vec3(0.05, 0.62, 0.52), vec3(0.36, 0.12, 0.72), smoothstep(0.18, 0.55, y + 0.35 * (onde - 0.5))) * 0.62;
+	return rideau * mix(vec3(0.05, 0.62, 0.52), vec3(0.36, 0.12, 0.72), smoothstep(0.18, 0.55, y + 0.35 * (onde - 0.5))) * 0.62;
 }
 
 // Ciel peint : dégradé, nuages à bords francs quand il est dégagé, plafond lourd et trouée pâle quand il est couvert.
@@ -118,6 +125,8 @@ vec3 ciel(vec3 d, int octaves) {
 	float vers = max(dot(d, DIR_SOLEIL), 0.0);
 
 	vec3 col = mix(ciel_bas, ciel_haut, smoothstep(0.0, 0.62, pow(y, 0.72)));
+	float astres = max(aurore, nuit_ciel.w * 0.75 * (1.0 - smoothstep(0.78, 0.95, couvert)));
+	if (astres > 0.002) col += etoiles(d) * astres;
 	col = lune(lune(col, d, lune_b), d, lune_a);
 	if (aurore > 0.002) col += voiles(d, y) * aurore;
 	float seuil = mix(0.66, 0.40, couvert);
@@ -131,7 +140,7 @@ vec3 ciel(vec3 d, int octaves) {
 
 	// Soleil bas dans le ciel dégagé.
 	float libre = (1.0 - lourd) * (1.0 - 0.7 * franc);
-	col += astre * (pow(vers, 900.0) * 2.4 + smoothstep(0.99930, 0.99955, vers) * 2.0 + pow(vers, 24.0) * 0.22) * libre;
+	col += astre * ((pow(vers, 900.0) * 2.4 + smoothstep(0.99930, 0.99955, vers) * 2.0) * (1.0 - nuit_ciel.w) + pow(vers, 24.0) * mix(0.22, 0.34, nuit_ciel.w)) * libre;
 
 	// Trouée : bande basse, étirée, déchirée par les nuages.
 	float lat = exp(-(1.0 - c) * 11.0);

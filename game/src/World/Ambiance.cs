@@ -90,13 +90,31 @@ public partial class Ambiance : Node3D
         var but = new Climat();
         for (int i = 0; i < Biomes.Nb; i++) but.Ajoute(ile.ClimatDe(i), _poids[i]);
         but.Densite = ile.Brume(p.X, p.Z, but.Densite);
-        if (Ombre > 0.001f) but = Climat.Fondu(but, Eclipse(but), Ombre);
+        if (Heures is { Active: true } h) { h.Suit(dt, net); but = h.Teinte(but); Oriente(h); }
+        if (Meteo is { Active: true } mt) { mt.Suit((ile as Globe)?.Ici(p) ?? Vector3.Up, dt, net); but = mt.Teinte(but, Obscur); }
+        // La nuit a déjà pris l'essentiel de la lumière : ce qui passe devant le ciel n'éteint que le reste.
+        if (Ombre > 0.001f) but = Climat.Fondu(but, Eclipse(but), Ombre * (1f - 0.35f * Obscur));
         if (!_pose || net) { _climat = but; _tCiel = 0; _pose = true; }
         else _climat = Climat.Fondu(_climat, but, 1f - Mathf.Exp(-0.9f * dt));
         _tCiel -= dt;
         Applique(_climat);
         _eclair = 0;
         Particules();
+    }
+
+    /// <summary>Obscurité de la nuit, zéro quand l'heure est fixe.</summary>
+    public float Obscur => Heures is { Active: true } h ? h.Nuit : 0;
+    /// <summary>L'heure et le temps qu'il fait ; nul sur l'île, qui n'a qu'un seul jour.</summary>
+    public Heures Heures; public Meteo Meteo;
+
+    /// <summary>Tourne la lumière, le ciel et les lunes vers l'heure du lieu.</summary>
+    Vector3 _vers;
+    void Oriente(Heures h)
+    {
+        var l = h.Lumiere; if (l.DistanceSquaredTo(_vers) > 3e-6f) _vers = l; l = _vers; Soleil.LookAtFromPosition(l * 100f, Vector3.Zero); _appoint.LookAtFromPosition(new Vector3(-l.X * 0.96f, 0.75f, -l.Z * 0.96f) * 100f, Vector3.Zero); _appoint.LightEnergy = 0.24f * (1 - 0.45f * h.Nuit);
+        var c = h.Haut > -0.07f ? h.Soleil : h.Lune; var s = h.Soleil.Lerp(h.Phases, h.Nuit).Normalized();
+        Nom.Partout("soleil_dir", new Vector4(c.X, c.Y, c.Z, 0)); Nom.Partout("nuit_ciel", new Vector4(s.X, s.Y, s.Z, h.Nuit));
+        Nom.Partout("lune_a", new Vector4(h.Lune.X, h.Lune.Y, h.Lune.Z, Mathf.Cos(0.062f)));
     }
 
     SousMarin _sousMarin; bool _immerge;
@@ -136,12 +154,12 @@ public partial class Ambiance : Node3D
     {
         if (force < 0.002f && _eclair < 0.002f || Noir > 0.3f) return;
         _eclair = force; var c = _climat; var froid = new Color(0.74f, 0.83f, 1f);
-        Env.AmbientLightEnergy = c.ForceAmbiante * (1 + 0.8f * force); Env.AmbientLightColor = c.Ambiante.Lerp(froid, 0.7f * force);
+        Env.AmbientLightEnergy = c.ForceAmbiante * (1 + 0.8f * force) + 0.9f * force * Obscur; Env.AmbientLightColor = c.Ambiante.Lerp(froid, 0.7f * force);
         Soleil.LightEnergy = c.ForceSoleil * (1 + 0.8f * force); Env.FogLightColor = c.Brume.Lerp(froid, 0.24f * force);
         Nom.Partout("eclair", new Vector4(dir.X, dir.Y, dir.Z, force));
     }
 
-    public override void _ExitTree() { Nom.Partout("eclair", new Vector4(0, 1, 0, 0)); Nom.Partout("aurore", 0f); Nom.Partout("dans_eau", Vector4.Zero); Nom.Partout("jour_dehors", Vector4.Zero); }
+    public override void _ExitTree() { foreach (var n in new[] { "soleil_dir", "nuit_ciel" }) Nom.Partout(n, new Vector4(0.5884f, 0.3403f, -0.7337f, 0)); Nom.Partout("eclair", new Vector4(0, 1, 0, 0)); Nom.Partout("aurore", 0f); Nom.Partout("dans_eau", Vector4.Zero); Nom.Partout("jour_dehors", Vector4.Zero); }
 
     static Vector3 Lin(Color c) { c = c.SrgbToLinear(); return new Vector3(c.R, c.G, c.B); }
 
@@ -164,9 +182,13 @@ public partial class Ambiance : Node3D
         Nom.Partout("nuage_sombre", Lin(c.NuageSombre));
         Nom.Partout("astre", Lin(c.Astre));
         Nom.Partout("couvert", c.Couvert); Nom.Partout("aurore", c.Aurore);
+        // Le ciel visible suit à chaque fois ; son reflet, plus coûteux, attend que la différence se voie.
+        var w = _refletPose; if (_reflet && v.Item1.DistanceTo(w.Item1) + v.Item2.DistanceTo(w.Item2) + v.Item3.DistanceTo(w.Item3) + 0.05f * Mathf.Abs(v.Item4 - w.Item4) < 0.004f) return; _refletPose = v; _reflet = true; Reflets++;
         _ciel.Regle("energie", 1f + 1e-5f * (++_versionCiel % 2));   // marque le ciel comme changé
     }
-    (Vector3, Vector3, Vector3, float) _cielPose;
+    (Vector3, Vector3, Vector3, float) _cielPose, _refletPose; bool _reflet;
+    /// <summary>Reflets du ciel recalculés depuis le début (essais).</summary>
+    public int Reflets { get; private set; }
 
     // ---------- Neige, spores, pollen, sable ----------
 
@@ -187,7 +209,13 @@ public partial class Ambiance : Node3D
             Air(260, 0.036f, new Color(1f, 0.42f, 0.10f, 1f), new Vector3(0.9f, 1.15f, 0.4f), w => P(w, Zone.Feu)).Regle("force", 3.4f);
             Air(260, 0.032f, new Color(0.94f, 0.86f, 0.46f, 0.6f), new Vector3(0.8f, 0.25f, 0.5f), w => P(w, Zone.Soufre));
             var eclat = Air(760, 0.046f, new Color(0.60f, 0.84f, 1f, 1f), new Vector3(0.10f, -0.10f, 0.06f), w => P(w, Zone.Cristal)); eclat.Regle("force", 2.6f); eclat.Regle("scintille", 1f);
-            Air(1500, 0.011f, new Color(0.62f, 0.68f, 0.80f, 0.30f), new Vector3(2.2f, -13f, 1.2f), w => P(w, Zone.Foudre)).Regle("etire", 0.62f);
+            Air(1500, 0.011f, new Color(0.62f, 0.68f, 0.80f, 0.30f), new Vector3(2.2f, -13f, 1.2f), w => Mathf.Max(P(w, Zone.Foudre), T(Temps.Orage))).Regle("etire", 0.62f);
+            // Le temps qu'il fait, et les lueurs qui sortent la nuit.
+            float T(Temps t) => Meteo is { Active: true } mt ? mt.De(t) : 0; float N(float[] w) => Obscur * (1f - (Meteo is { Active: true } mt ? Mathf.Max(mt.Eau, Mathf.Max(mt.De(Temps.Sable), mt.De(Temps.Neige))) : 0));
+            Air(1500, 0.010f, new Color(0.66f, 0.72f, 0.80f, 0.26f), new Vector3(1.0f, -11f, 0.6f), w => T(Temps.Pluie)).Regle("etire", 0.48f);
+            Air(1500, 0.050f, new Color(0.95f, 0.97f, 1f, 0.9f), new Vector3(2.6f, -1.5f, 1.4f), w => T(Temps.Neige));
+            Air(1900, 0.030f, new Color(0.84f, 0.62f, 0.40f, 0.62f), new Vector3(11f, -0.25f, 6.4f), w => T(Temps.Sable)).Regle("etire", 0.34f);
+            var luciole = Air(200, 0.040f, new Color(0.62f, 0.95f, 0.42f, 1f), new Vector3(0.10f, 0.02f, 0.06f), w => N(w) * (0.55f * P(w, Zone.Prairie) + P(w, Zone.Bosquet) + 0.9f * P(w, Zone.Marais) + P(w, Zone.Jungle) + 0.3f * P(w, Zone.Savane) + 0.4f * P(w, Zone.Lagon))); luciole.Regle("force", 2.4f); luciole.Regle("scintille", 1f); luciole.Regle("boite", new Vector3(36f, 5f, 36f));
         }
         foreach (var (n, m, part) in _airs)
         {

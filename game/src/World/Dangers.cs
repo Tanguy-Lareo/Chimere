@@ -135,7 +135,7 @@ public partial class Dangers : Node
         }
         _eclat = Mathf.Max(plus, _eclat - dt * 5f); if (plus > 0) _sensEclat = sens;
         _flash.Visible = _eclat > 0.02f; _flash.LightEnergy = _eclat * 5f;
-        _m.Ambiance.Eclair(_eclat * Mathf.Max(orage, 0.25f), (new Basis(Vector3.Up, 0) * (_g.VersScene(_sensEclat) - _m.Joueur.GlobalPosition)).Normalized());
+        _m.Ambiance.Eclair(_eclat * Mathf.Max(Mathf.Max(orage, 0.25f), _m.Ambiance.Meteo is { Active: true } mt ? 0.75f * mt.De(World.Temps.Orage) : 0), (new Basis(Vector3.Up, 0) * (_g.VersScene(_sensEclat) - _m.Joueur.GlobalPosition)).Normalized());
     }
     Vector3 _sensEclat = Vector3.Up;
 
