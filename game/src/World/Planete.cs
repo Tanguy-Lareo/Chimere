@@ -157,7 +157,7 @@ public partial class Planete
 
     float Continent(Vector3 d) => Bruit.Fbm(d * 1.55f + new Vector3(3.1f, 7.7f, 1.3f), 4, _g + 61);
 
-    static Vector3 Fibonacci(int i, int n, float tour = 0)
+    internal static Vector3 Fibonacci(int i, int n, float tour = 0)
     {
         float y = 1 - 2 * (i + 0.5f) / n, a = i * 2.39996f + tour, h = Mathf.Sqrt(1 - y * y);
         return new Vector3(Mathf.Cos(a) * h, y, Mathf.Sin(a) * h);

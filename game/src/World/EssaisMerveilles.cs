@@ -64,9 +64,9 @@ public static class RecetteMerveilles
     }
 
     /// <summary>D'où que l'on soit, on peut ressortir : monter au plus à 42 degrés, descendre comme on veut (on tombe sans se blesser).</summary>
-    static (int pris, int total) Pieges(Merveille m)
+    static (int pris, int total) Pieges(Merveille m, float pas = 2f)
     {
-        const float pas = 2f; int n = Mathf.CeilToInt(m.Rayon * 2 / pas) + 1; var h = new float[n * n]; var p = m.P;
+        int n = Mathf.CeilToInt(m.Rayon * 2 / pas) + 1; var h = new float[n * n]; var p = m.P;
         Vector2 L(int i, int j) => new(i * pas - m.Rayon, j * pas - m.Rayon);
         Parallel.For(0, n, i => { for (int j = 0; j < n; j++) h[i * n + j] = L(i, j).Length() > m.Rayon + 4 ? float.NaN : Mathf.Max(p.Marche(m.Direction(L(i, j))), -0.9f); });
         var vu = new bool[n * n]; var file = new Queue<int>();
@@ -81,7 +81,8 @@ public static class RecetteMerveilles
             }
         }
         int pris = 0, tot = 0; for (int k = 0; k < h.Length; k++) if (!float.IsNaN(h[k])) { tot++; if (!vu[k]) { pris++; if (OS.GetCmdlineUserArgs().Contains("--trace")) GD.Print($"[merveilles]   {m.Genre} sans sortie en {L(k / n, k % n)} altitude {h[k]:0.0}, voisins {h[k - 1]:0.0} {h[k + 1]:0.0} {h[k - n]:0.0} {h[k + n]:0.0}"); } }
-        return (pris, tot);
+        // Deux mètres sautent par-dessus une corniche d'une facette : un piège se confirme au mètre, à la même pente.
+        return pris > 0 && pas > 1f ? Pieges(m, 1f) : (pris, tot);
     }
 }
 
