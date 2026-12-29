@@ -521,9 +521,10 @@ planète 13, où la vallée des spores ne couvre que 0,4 % du globe. Pose d'une 
 
 Chaque aile d'oiseau a une seconde pose, sculptée dans Blender et rangée dans le modèle : posée, elle devient un bouclier de plumes plaqué
 sur le corps porteur, au lieu d'un éventail resserré par les os. À 250 % elle reste très large et montre quelques jours. Le dragon et la
-roussette, aux ailes de membrane, suivront.
+roussette ont suivi : doigts couchés vers la croupe, membrane en plis contre le flanc ; les ailes géantes se referment davantage.
 
 ![](captures/80-ailes-repliees.jpg)
+![](captures/83-ailes-membrane.jpg)
 
 ## 36. Montagnes creuses, première partie
 
