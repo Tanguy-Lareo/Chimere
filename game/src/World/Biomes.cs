@@ -186,13 +186,22 @@ public static class Biomes
             Climat = new() { CielHaut = C(0.135f, 0.15f, 0.195f), CielBas = C(0.30f, 0.325f, 0.39f), NuageClair = C(0.21f, 0.225f, 0.28f), NuageSombre = C(0.070f, 0.075f, 0.10f), Astre = C(0.60f, 0.70f, 0.95f), Brume = C(0.195f, 0.21f, 0.255f),
                 Soleil = C(0.78f, 0.85f, 1f), Ambiante = C(0.40f, 0.44f, 0.55f), Couvert = 1f, ForceSoleil = 1.05f, ForceAmbiante = 1.7f, Densite = 0.0058f, Saturation = 0.92f, Exposition = 1.18f },
         },
+        new()
+        {
+            Zone = Zone.Montagne, Nom = "Les montagnes creuses",
+            Sol1 = C(0.27f, 0.275f, 0.255f), Sol2 = C(0.34f, 0.335f, 0.30f), Tache = C(0.23f, 0.235f, 0.245f), Greve = C(0.32f, 0.32f, 0.33f), Roche = C(0.235f, 0.245f, 0.27f),
+            Herbe1 = C(0.33f, 0.34f, 0.24f), Herbe2 = C(0.45f, 0.43f, 0.31f), HerbeTache = C(0.36f, 0.30f, 0.22f), Rase = 0.22f, Haute = 0.20f,
+            Eau = C(0.030f, 0.042f, 0.052f), Trouble = 2.4f, Broute = true, Soif = 1.1f, Repos = 0.85f, Pelage = C(0.40f, 0.40f, 0.42f),
+            Climat = new() { CielHaut = C(0.27f, 0.32f, 0.40f), CielBas = C(0.55f, 0.57f, 0.60f), NuageClair = C(0.56f, 0.58f, 0.62f), NuageSombre = C(0.25f, 0.275f, 0.32f), Astre = C(1f, 0.88f, 0.72f), Brume = C(0.42f, 0.455f, 0.50f),
+                Soleil = C(1f, 0.90f, 0.78f), Ambiante = C(0.48f, 0.54f, 0.62f), Couvert = 0.80f, ForceSoleil = 1.75f, ForceAmbiante = 1.35f, Densite = 0.0048f, Saturation = 0.90f, Exposition = 1.08f },
+        },
     };
 
     /// <summary>Cases des tableaux de poids, indexés par <see cref="Zone"/> (la case de la mer reste vide).</summary>
     public static readonly int Nb = Tous.Length;
     /// <summary>Les neuf premiers biomes : ceux de l'île, et la base de toute planète.</summary>
     public const int NbBase = 9;
-    public static readonly Zone[] Speciaux = { Zone.Feu, Zone.Soufre, Zone.Cristal, Zone.Foudre };
+    public static readonly Zone[] Speciaux = { Zone.Feu, Zone.Soufre, Zone.Cristal, Zone.Foudre };   // les montagnes creuses ont leurs propres règles : voir Creux.cs
     public static bool Special(Zone z) => z > Zone.Mer;
     /// <summary>Tous les biomes de terre, sans la mer.</summary>
     public static readonly Zone[] Terres = Array.FindAll(Enum.GetValues<Zone>(), z => z != Zone.Mer);

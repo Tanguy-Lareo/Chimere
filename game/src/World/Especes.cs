@@ -58,14 +58,14 @@ public static class Especes
     {
         ["poney"] = new[] { Zone.Prairie, Zone.Savane, Zone.Bosquet }, ["dromadaire"] = new[] { Zone.Desert, Zone.Savane, Zone.Soufre },
         ["crocodile"] = new[] { Zone.Marais, Zone.Lagon, Zone.Jungle, Zone.Soufre }, ["chimpanze"] = new[] { Zone.Jungle, Zone.Bosquet, Zone.Champignons },
-        ["loup"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Prairie, Zone.Foudre }, ["bison"] = new[] { Zone.Prairie, Zone.Neige }, ["cerf"] = new[] { Zone.Bosquet, Zone.Prairie, Zone.Cristal },
-        ["ours"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Champignons, Zone.Cristal }, ["lion"] = new[] { Zone.Savane, Zone.Desert }, ["rhinoceros"] = new[] { Zone.Savane, Zone.Marais, Zone.Feu },
-        ["sanglier"] = new[] { Zone.Bosquet, Zone.Marais, Zone.Champignons, Zone.Foudre }, ["bouquetin"] = new[] { Zone.Neige, Zone.Desert, Zone.Feu, Zone.Foudre }, ["gorille"] = new[] { Zone.Jungle, Zone.Champignons },
-        ["varan"] = new[] { Zone.Desert, Zone.Lagon, Zone.Jungle, Zone.Feu, Zone.Soufre }, ["dragon"] = new[] { Zone.Feu }, ["requin"] = new[] { Zone.Mer }, ["aigle"] = new[] { Zone.Neige, Zone.Desert, Zone.Prairie, Zone.Savane },
-        ["corbeau"] = new[] { Zone.Bosquet, Zone.Foudre, Zone.Champignons }, ["vautour"] = new[] { Zone.Desert, Zone.Savane, Zone.Feu, Zone.Soufre },
-        ["faucon"] = new[] { Zone.Neige, Zone.Savane, Zone.Foudre }, ["serpentaire"] = new[] { Zone.Savane, Zone.Prairie, Zone.Desert }, ["casoar"] = new[] { Zone.Jungle, Zone.Bosquet, Zone.Marais },
+        ["loup"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Prairie, Zone.Foudre, Zone.Montagne }, ["bison"] = new[] { Zone.Prairie, Zone.Neige }, ["cerf"] = new[] { Zone.Bosquet, Zone.Prairie, Zone.Cristal },
+        ["ours"] = new[] { Zone.Neige, Zone.Bosquet, Zone.Champignons, Zone.Cristal, Zone.Montagne }, ["lion"] = new[] { Zone.Savane, Zone.Desert }, ["rhinoceros"] = new[] { Zone.Savane, Zone.Marais, Zone.Feu },
+        ["sanglier"] = new[] { Zone.Bosquet, Zone.Marais, Zone.Champignons, Zone.Foudre }, ["bouquetin"] = new[] { Zone.Neige, Zone.Desert, Zone.Feu, Zone.Foudre, Zone.Montagne }, ["gorille"] = new[] { Zone.Jungle, Zone.Champignons },
+        ["varan"] = new[] { Zone.Desert, Zone.Lagon, Zone.Jungle, Zone.Feu, Zone.Soufre }, ["dragon"] = new[] { Zone.Feu }, ["requin"] = new[] { Zone.Mer }, ["aigle"] = new[] { Zone.Neige, Zone.Desert, Zone.Prairie, Zone.Savane, Zone.Montagne },
+        ["corbeau"] = new[] { Zone.Bosquet, Zone.Foudre, Zone.Champignons, Zone.Montagne }, ["vautour"] = new[] { Zone.Desert, Zone.Savane, Zone.Feu, Zone.Soufre },
+        ["faucon"] = new[] { Zone.Neige, Zone.Savane, Zone.Foudre, Zone.Montagne }, ["serpentaire"] = new[] { Zone.Savane, Zone.Prairie, Zone.Desert }, ["casoar"] = new[] { Zone.Jungle, Zone.Bosquet, Zone.Marais }, ["pelican"] = new[] { Zone.Lagon, Zone.Marais },
         ["effraie"] = new[] { Zone.Bosquet, Zone.Prairie, Zone.Cristal },
-        ["roussette"] = new[] { Zone.Jungle, Zone.Champignons, Zone.Foudre },
+        ["roussette"] = new[] { Zone.Jungle, Zone.Champignons, Zone.Foudre, Zone.Montagne },
         ["raie"] = new[] { Zone.Mer }, ["hippocampe"] = new[] { Zone.Mer }, ["orque"] = new[] { Zone.Mer }, ["tortue"] = new[] { Zone.Mer }, ["poulpe"] = new[] { Zone.Mer }, ["murene"] = new[] { Zone.Mer },
         ["toucan"] = new[] { Zone.Jungle, Zone.Lagon },
     };
@@ -75,7 +75,7 @@ public static class Especes
     {
         Zone.Mer => "des profondeurs", Zone.Prairie => "des prairies", Zone.Marais => "des vases", Zone.Desert => "des sables", Zone.Bosquet => "des bois", Zone.Jungle => "des lianes",
         Zone.Savane => "des braises", Zone.Neige => "des neiges", Zone.Lagon => "des lagunes", Zone.Champignons => "des spores",
-        Zone.Feu => "des cendres", Zone.Soufre => "du soufre", Zone.Cristal => "des cristaux", Zone.Foudre => "des orages", _ => "errant",
+        Zone.Feu => "des cendres", Zone.Soufre => "du soufre", Zone.Cristal => "des cristaux", Zone.Foudre => "des orages", Zone.Montagne => "des gouffres", _ => "errant",
     };
 
     /// <summary>Par biome : des herbivores en troupe, une bête de caractère, un prédateur.</summary>
@@ -87,13 +87,15 @@ public static class Especes
         // Une bête à nageoires vit en mer, et nulle part ailleurs.
         bool Marin(string a) => Pays.TryGetValue(a, out var z) ? z.Contains(Zone.Mer) : PartRegistry.All.Any(d => d.Animal == a && d.Nageoire);
         var terre = animaux.Where(a => !Marin(a)).ToList(); var mer = animaux.Where(Marin).ToList();
-        foreach (int z in Biomes.Terres)
+        foreach (int z in Biomes.Terres.Where(z => z != Zone.Montagne))
             foreach (var voulu in new[] { Regime.Herbivore, Regime.Omnivore, Regime.Carnivore })
             {
                 if (voulu == Regime.Omnivore && r.NextDouble() < 0.35) continue;
                 res.Add(Invente(r, p, (Zone)z, voulu, terre, res.Count));
             }
         foreach (var voulu in mer.Select(De).Where(x => x != null).Select(x => x.Value).Distinct().OrderBy(x => x)) res.Add(Invente(r, p, Zone.Mer, voulu, mer, res.Count));
+        // Les montagnes viennent en dernier : les autres espèces gardent leur numéro.
+        foreach (var voulu in new[] { Regime.Herbivore, Regime.Omnivore, Regime.Carnivore }) res.Add(Invente(r, p, Zone.Montagne, voulu, terre, res.Count));
         return res;
     }
 

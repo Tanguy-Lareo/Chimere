@@ -6,7 +6,7 @@ using Godot;
 namespace Chimere.World;
 
 /// <summary>Biomes. Les neuf premiers existent partout ; ceux d'après la mer sont les biomes spéciaux des planètes.</summary>
-public enum Zone { Prairie, Marais, Desert, Bosquet, Jungle, Savane, Neige, Lagon, Champignons, Mer, Feu, Soufre, Cristal, Foudre }
+public enum Zone { Prairie, Marais, Desert, Bosquet, Jungle, Savane, Neige, Lagon, Champignons, Mer, Feu, Soufre, Cristal, Foudre, Montagne }
 
 /// <summary>
 /// Île procédurale : carte de hauteur (bruit + masque insulaire + biomes), maillage facetté à grille

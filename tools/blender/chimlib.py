@@ -70,6 +70,7 @@ class Geo:
         self.c = []
         self.f = []
         self.fc = {}      # facette -> couleur unie, ou liste de trois couleurs (prime sur celle des sommets)
+        self.pli = {}     # sommet -> place aile repliée (arrière, haut, dehors, dehors sans les plumes), depuis l'épaule : voir oiseau.py
 
     def vert(self, p, col):
         self.v.append(Vector(p))
@@ -85,6 +86,7 @@ class Geo:
                 continue
             base = len(self.v)
             self.fc.update({k + len(self.f): c for k, c in o.fc.items()})
+            self.pli.update({k + base: p for k, p in o.pli.items()})
             self.v.extend(Vector(p) for p in o.v)
             self.c.extend(o.c)
             self.f.extend((tuple(i + base for i in idx), m) for idx, m in o.f)
@@ -345,6 +347,7 @@ class Piece:
             n["origin"] = n["origin"] * k
             if n["kind"] == "mesh":
                 n["geo"] = n["geo"].mapped(lambda p: p * k)
+                n["geo"].pli = {i: tuple(x * k for x in p) for i, p in n["geo"].pli.items()}
         return self
 
     def origin_of(self, name):
@@ -378,6 +381,8 @@ def _soft(v):
 def _make_mesh(name, geo, origin, mats):
     bm = bmesh.new()
     lay = bm.loops.layers.float_color.new("Col")
+    # aile repliée : la seconde place de chaque sommet voyage dans deux jeux d'UV (le jeu ne s'en sert pas autrement)
+    uv = [bm.loops.layers.uv.new("Pli%d" % k) for k in (0, 1)] if geo.pli else None
     used = []
     for _, m in geo.f:
         m = PEAU if m in ZONES else m
@@ -397,6 +402,9 @@ def _make_mesh(name, geo, origin, mats):
         f.material_index = used.index(m)
         f.smooth = False
         for lp, i in zip(f.loops, idx):
+            if uv:
+                a, h, e, nu = geo.pli[i]
+                lp[uv[0]].uv, lp[uv[1]].uv = (a, 1.0 - h), (e, 1.0 - nu)      # l'export retourne les V
             c = geo.c[i]
             if fi in geo.fc:
                 c = geo.fc[fi]
@@ -468,7 +476,7 @@ def export(piece, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=path, export_format='GLB', use_selection=False, export_yup=True,
-        export_apply=False, export_colors=True, export_normals=True, export_texcoords=False,
+        export_apply=False, export_colors=True, export_normals=True, export_texcoords=any(n["kind"] == "mesh" and n["geo"].pli for n in piece.nodes),
         export_materials='EXPORT', export_animations=False, export_skins=False,
         export_cameras=False, export_lights=False, export_extras=False)
     return sum(n["geo"].tris() for n in piece.nodes if n["kind"] == "mesh")

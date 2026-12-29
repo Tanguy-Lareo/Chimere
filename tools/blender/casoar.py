@@ -133,15 +133,19 @@ def cou():
         e = np.array((x * 6, -1.0, 0.25)); e /= np.linalg.norm(e)
         q = 0.0110 + 0.0070 * t * (0.6 + 0.4 * math.sin(i * 1.9))
         m.add(boudin([tuple(o - e * 0.006) + (q,), tuple(o + e * q * 0.45) + (q * 0.80,), tuple(o + e * q * 0.95) + (q * 0.1,)], lambda t, j, p, i=i: mix(ROUGE_C, ROUGE, 0.25 + 0.6 * (i % 3) / 2), n=4, axe=(1, 0, 0), nuance=0.12))
-    # deux barbillons, l'un un peu plus court
-    for s, L in ((1, 1.0), (-1, 0.93)):
-        z = lambda q: 1.085 - 0.400 * L * q
-        pts = [(0.016 * s, 0.492, z(0.00), 0.012), (0.019 * s, 0.516, z(0.16), 0.017), (0.021 * s, 0.533, z(0.36), 0.020), (0.022 * s, 0.538, z(0.62), 0.025), (0.022 * s, 0.536, z(0.84), 0.025), (0.021 * s, 0.532, z(0.95), 0.016), (0.020 * s, 0.530, z(1.0), 0.002)]
-        m.add(boudin(lisse(pts, 2), lambda t, j, p: mix(mix(BLEU, ROUGE, pas(0.0, 0.26, t)), ROUGE_C if j in (0, 1) else SANG, 0.15 if j in (0, 1) else 0.30), n=6, plat=0.72, axe=(0, 1, 0), nuance=0.09))
     # pas de lames sur la nuque : elles se dresseraient quand la bête baisse la tête
     r = plumage(lambda p, n: 1.0 if p.z < 1.035 - 0.05 * pas(0.40, 0.48, p.y) and p.y > 0.345 + 0.5 * max(0.0, 0.09 - abs(p.x)) else 0.0, 0.135, 0.066, lambda p: (0.35 * p.x / 0.08, -0.55, -1.0), noir, k=0.84, ecart=0.24, leve=0.03, desordre=0.05, pas=(0.52, 0.90), colle=1.0, enfonce=0.007)
     m.add(meches(v, r, nuage(v, 0.009), 4, ensemble()))
     return m
+
+
+def barbillon(s, L):
+    """Barbillon : une chair molle à part, qui pend de la gorge et balance (nœud « Mou »)."""
+    z = lambda q: 1.085 - 0.400 * L * q
+    pts = [(0.016 * s, 0.492, z(0.00), 0.012), (0.019 * s, 0.516, z(0.16), 0.017), (0.021 * s, 0.533, z(0.36), 0.020), (0.022 * s, 0.538, z(0.62), 0.025), (0.022 * s, 0.536, z(0.84), 0.025), (0.021 * s, 0.532, z(0.95), 0.016), (0.020 * s, 0.530, z(1.0), 0.002)]
+    g = Geo()
+    g.add(boudin(lisse(pts, 2), lambda t, j, p: mix(mix(BLEU, ROUGE, pas(0.0, 0.26, t)), ROUGE_C if j in (0, 1) else SANG, 0.15 if j in (0, 1) else 0.30), n=6, plat=0.72, axe=(0, 1, 0), nuance=0.09))
+    return g
 
 
 def noire(p):
@@ -319,7 +323,7 @@ def animal(seulement=None):
         a.piece("corps", CORPS, [("Corps", corps(), CORPS, None)], [
             ("Anchor_cou", COU), ("Anchor_queue", QUEUE), ("Anchor_dos", DOS), ("Anchor_avant_L", (0.170, 0.250, 0.840)), ("Anchor_arriere_L", HANCHE)])
     if veut("cou"):
-        a.piece("cou", COU, [("Cou", cou(), COU, None)], [("Anchor_tete", TETE)])
+        a.piece("cou", COU, [("Cou", cou(), COU, None), ("Mou1", barbillon(1, 1.0), (0.016, 0.492, 1.085), None), ("Mou2", barbillon(-1, 0.93), (-0.016, 0.492, 1.085), None)], [("Anchor_tete", TETE)])
     if veut("tete"):
         a.piece("tete", TETE, [("Tete", tete(), TETE, None)], [("Anchor_bouche", MACHOIRE), ("Anchor_yeux_L", OEIL, None, regard), ("Anchor_oreilles_L", OREILLE)])
     if veut("bouche"):

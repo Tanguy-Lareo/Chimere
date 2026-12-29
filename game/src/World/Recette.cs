@@ -52,7 +52,7 @@ public static class Recette
         var mal = new List<string>(); void V(bool ok, string m) { if (!ok) mal.Add(m); }
         var parts = Parts(p, out float mer);
         foreach (var z in Biomes.Terres) V(parts[(int)z] > 0.004f, $"{Biomes.Nom(z)} presque absent ({parts[(int)z] * 100:0.0} %)");
-        Speciaux(p, V); RecetteFonds.Controle(p, V);
+        Speciaux(p, V); RecetteFonds.Controle(p, V); EssaisCreux.Recette(p, V); if (OS.GetCmdlineUserArgs().Contains("--plan-creux")) foreach (var m in p.Massifs) EssaisCreux.Dessine(p, m);
         float voulu = Mathf.Lerp(0.04f, 0.72f, p.Param.Eau);
         V(Mathf.Abs(mer - voulu) < 0.2f, $"mer {mer:0.00} pour {voulu:0.00} demandé");
 
@@ -64,16 +64,22 @@ public static class Recette
         V(q.Lieux.Count == p.Lieux.Count && q.Lieux.Zip(p.Lieux).All(x => x.First.Dir == x.Second.Dir && x.First.Nom == x.Second.Nom && x.First.Genre == x.Second.Genre), "lieux différents à graine égale");
         for (int i = 0; i < 40; i++) { var d = Dir(i * 7, 280); if (q.Altitude(d) != p.Altitude(d)) { mal.Add("relief différent à graine égale"); break; } }
         // Continu : pas de trou ni de marche entre parcelles et entre faces du cube, aucune valeur folle.
-        float saut = 0, bas = 1e9f, haut = -1e9f;
+        float saut = 0, ou = 0, bas = 1e9f, haut = -1e9f;
         for (int i = 0; i < 700; i++)
         {
             var d = Dir(i, 700); if (i % 3 == 0) { d = new Vector3(d.X, Mathf.Sign(d.Y) * Mathf.Abs(d.X), d.Z).Normalized(); }   // arêtes du cube
             var b = Planete.Base(d); float h = p.Altitude(d);
             if (!float.IsFinite(h)) { mal.Add("altitude non finie"); break; }
             bas = Mathf.Min(bas, h); haut = Mathf.Max(haut, h);
-            for (int k = 0; k < 2; k++) saut = Mathf.Max(saut, Mathf.Abs(p.Altitude((d * p.Rayon + (k == 0 ? b.X : b.Z) * 0.05f).Normalized()) - h));
+            for (int k = 0; k < 2; k++)
+            {
+                float Ecart(float pas) => Mathf.Abs(p.Altitude((d * p.Rayon + (k == 0 ? b.X : b.Z) * pas).Normalized()) - h);
+                // Au fond de la mer ou dans une merveille, un tombant à pic est voulu : dix fois plus près, l'écart fond s'il s'agit d'une pente, pas d'une déchirure.
+                float e = Ecart(0.05f); if (e > 0.3f && (h < -3f || p.Merveilles.Pres(d, 0)) && Ecart(0.005f) < e * 0.3f) continue;
+                if (e > saut) { saut = e; ou = h; }
+            }
         }
-        V(saut < 0.35f, $"marche de {saut:0.00} m en 5 cm"); V(bas > -95 && haut < 130, $"altitudes de {bas:0} à {haut:0} m");
+        V(saut < 0.35f, $"marche de {saut:0.00} m en 5 cm, à {ou:0} m d'altitude"); V(bas > -95 && haut < 130, $"altitudes de {bas:0} à {haut:0} m");
         // Lieux : variés, à terre, sur un sol aplani, atteignables à pied depuis leur sentier.
         V(p.Lieux.Count >= p.Regions.Count * 0.55f, $"{p.Lieux.Count} lieux pour {p.Regions.Count} régions");
         V(p.Lieux.Select(l => l.Genre).Distinct().Count() >= Math.Min(9, p.Lieux.Count), "genres de lieux trop peu variés");

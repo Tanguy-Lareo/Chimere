@@ -34,6 +34,7 @@ public partial class SonsLieux : Node
         [Zone.Soufre] = (new[] { ("soufre", 1f), ("vent_plaine", 0.25f) }, new[] { "boue", "pierre", "creux" }, 15),
         [Zone.Cristal] = (new[] { ("cristal", 1f) }, new[] { "cristal", "cristal", "glace" }, 13),
         [Zone.Foudre] = (new[] { ("pluie", 1f), ("vent_plaine", 0.7f) }, new[] { "branche", "grince", "pierre" }, 20),
+        [Zone.Montagne] = (new[] { ("vent_glace", 0.7f), ("vent_plaine", 0.7f) }, new[] { "pierre", "avalanche", "corbeaux", "plainte" }, 24),
     };
     static readonly string[] Noyes = { "baleine", "coque", "baleine", "coque", "goutte" };
 

@@ -93,16 +93,19 @@ public static class Bilan
         Mer("Récif", (q, h, l) => q.Recif > 0.8f && l < 0.1f && h < -7f && h > -13f); Mer("Lagon", (q, h, l) => q.Recif > 0.8f && l > 0.9f && h < -4f); Mer("Herbier", (q, h, _) => q.Herbier > 0.85f && h < -4.5f && h > -11f);
         Mer("Varech", (q, h, _) => q.Varech > 0.8f && h < -13f && h > -21f); Mer("Talus", (q, h, _) => q.Roche > 0.6f && h < -14f && h > -32f); Mer("Plaine", (q, h, _) => h < -34f && h > -42f && q.Ossuaire < 0.05f); Mer("Abysse", (q, h, _) => q.Abysse > 0.85f && h < -46f);
 
+        // Dans la montagne creuse : au seuil, dans une galerie, dans la grande salle.
+        var creux = new Dictionary<Vector3, float>(); foreach (var ma in p.Massifs.Take(2)) { var ga = ma.Entrees[0].G; foreach (var (nom, q) in new[] { ("Montagne, seuil", ga.P[3]), ("Montagne, galerie", ga.P[^3]), ("Montagne, salle", ma.Grande.P + new Vector2(ma.Grande.R * 0.6f, 0)), ("Montagne, salle", ma.Grande.P - new Vector2(0, ma.Grande.R * 0.6f)) }) { var d = ma.Plan.De(q); ma.Lit(q, out var c); lieux.Add((nom, d, false)); creux[d] = c.F + 0.3f; } }
+
         var tout = new List<(string nom, Poids p)>(); var cause = new Dictionary<string, Dictionary<string, long>>();
         foreach (var (nom, d, eau) in lieux)
         {
-            g.Rejoint(d); g.Charge(true); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); await images(2);
+            g.Rejoint(d); g.Charge(true); j.Voulu = Vector3.Zero; bool dedans = creux.TryGetValue(d, out float fond); j.Place(new Vector3(0, dedans ? fond : 0, 0), 0, dedans); await images(2);
             if (eau) j.GlobalPosition = j.GlobalPosition with { Y = Mathf.Min(-0.8f - j.HauteurCorps, g.HeightAt(0, 0) + 2.5f) };
             var par = cause.TryGetValue(nom, out var x) ? x : cause[nom] = new();
             for (int c = 0; c < 4; c++)
             {
                 float a = c * Mathf.Pi / 2; var av = new Vector3(Mathf.Sin(a), -0.18f, Mathf.Cos(a)).Normalized(); m.Cam.GlobalTransform = new Transform3D(Basis.LookingAt(av, Vector3.Up), j.GlobalPosition + Vector3.Up * (j.HauteurCorps + 0.6f) - av * 5f);
-                g.SuitFormes(true); tout.Add((nom, Compte(m, par)));
+                if (dedans) await images(1); g.SuitFormes(true); tout.Add((nom, Compte(m, par)));
             }
         }
         long pire = 0; string ou = "";

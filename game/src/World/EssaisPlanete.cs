@@ -32,7 +32,7 @@ public class EssaisPlanete
         if (OS.GetCmdlineUserArgs().Contains("--merveilles")) { if (_m.Sauvages != null) _m.Sauvages.Actives = false; await new EssaisMerveilles(_m, Controle, Images).Lance(); }
         else if (vie) await Vie(); else { if (_m.Sauvages != null) _m.Sauvages.Actives = false; 
             // Un volet à la fois pour qui est pressé : --volet=sols|dangers|balade|vol|faune.
-            string volet = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--volet="))?[8..]; bool V(string n) => volet == null || volet == n;
+            string volet = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--volet="))?[8..]; bool V(string n) => volet == null || volet.Split(',').Contains(n);
             if (V("sols")) { await Sols(); await Aretes(); }
             if (V("dangers")) await Dangers();
             if (V("balade")) await Balade(duree);
@@ -40,6 +40,7 @@ public class EssaisPlanete
             if (V("nage")) await Nage();
             if (volet == "bilan") await Bilan.Lance(_m, Controle, Images);
             if (V("fonds")) await EssaisFonds.Lance(_m, Controle, Images);
+            if (V("creux")) await EssaisCreux.Lance(_m, Controle, Images);
             if (V("faune")) { await Faune(); await Carte(); }
         }
         GD.Print($"[essai] planète {p.Param.Nom} terminée, {_echecs} échec(s)");
@@ -162,7 +163,7 @@ public class EssaisPlanete
             j.Voulu = v; double m0 = montre.Elapsed.TotalMilliseconds; await Images(10); pireImage = Mathf.Max(pireImage, (float)(montre.Elapsed.TotalMilliseconds - m0) / 10);
             float dt = 10f / 60f; t += dt; tBut += dt; tDevie -= dt;
             var d = g.Ici(j.GlobalPosition); float pas = d.DistanceTo(d0) * p.Rayon; d0 = d; chemin += pas;
-            if (pas < 0.25f) { tBloc += dt; pireBloc = Mathf.Max(pireBloc, tBloc); if (tBloc > 2f && tBloc - dt <= 2f) GD.Print($"[essai]       bloqué en {g.ZoneAt(j.GlobalPosition.X, j.GlobalPosition.Z)}, but {but.Genre} à {g.Coeur(but).DistanceTo(j.GlobalPosition):0} m, vitesse {j.VitesseSol:0.0}, sol {j.GlobalPosition.Y - g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z):+0.0}, 2 m devant {g.HeightAt(j.GlobalPosition.X + v.X * 2, j.GlobalPosition.Z + v.Z * 2) - j.GlobalPosition.Y:+0.0} m, détourné {cote:0}, contact {(j.GetSlideCollisionCount() > 0 ? (j.GetSlideCollision(j.GetSlideCollisionCount() - 1).GetCollider() as Node)?.Name : "rien")}, heure {t:0.0}");
+            if (pas < 0.25f) { tBloc += dt; pireBloc = Mathf.Max(pireBloc, tBloc); if (tBloc > 2f && tBloc - dt <= 2f) GD.Print($"[essai]       bloqué en {g.ZoneAt(j.GlobalPosition.X, j.GlobalPosition.Z)}, près de {p.Lieux.Where(l => !l.Marin).Select(l => ($"{l.Genre} {l.Nom}", l.Dir.DistanceTo(d) * p.Rayon)).MinBy(l => l.Item2)}, but {but.Genre} à {g.Coeur(but).DistanceTo(j.GlobalPosition):0} m, vitesse {j.VitesseSol:0.0}, sol {j.GlobalPosition.Y - g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z):+0.0}, 2 m devant {g.HeightAt(j.GlobalPosition.X + v.X * 2, j.GlobalPosition.Z + v.Z * 2) - j.GlobalPosition.Y:+0.0} m, détourné {cote:0}, contact {(j.GetSlideCollisionCount() > 0 ? (j.GetSlideCollision(j.GetSlideCollisionCount() - 1).GetCollider() as Node)?.Name : "rien")}, heure {t:0.0}");
                 if (tDevie <= 0) { signe = -signe; tDevie = 1.1f; j.SautDemande = true; } } else tBloc = 0;
             sousSol = Mathf.Max(sousSol, g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z) - j.GlobalPosition.Y);
             if (g.EnAttente > 12) vides++; parcMax = Math.Max(parcMax, g.Parcelles);
@@ -202,7 +203,15 @@ public class EssaisPlanete
         var g = _m.Globe; var p = g.P; var j = _m.Joueur; var s = _m.Survie; var large = p.EauLibre(p.Depart, 7f); bool eau = j.Aquatique, ouies = j.Bete?.Branchies == true;
         Controle("eau libre", p.Altitude(large) < -7f, $"{-p.Altitude(large):0.0} m de fond, à {large.DistanceTo(p.Depart) * p.Rayon:0} m du départ");
         g.Rejoint(large); j.Place(Vector3.Zero, 0); await Images(90);
-        Controle("flotte", j.Nage && !j.Plonge && Mathf.Abs(j.GlobalPosition.Y + j.HauteurCorps * 0.86f) < 0.25f, $"{j.GlobalPosition.Y:0.00} m, corps à {j.HauteurCorps:0.00} m, posée {j.IsOnFloor()} {(j.GetSlideCollisionCount() > 0 ? j.GetSlideCollision(0).GetCollider() : null)}");
+        Controle("flotte", j.Nage && !j.Plonge && Mathf.Abs(j.GlobalPosition.Y + j.Flottaison) < 0.25f, $"{j.GlobalPosition.Y:0.00} m, corps à {j.HauteurCorps:0.00} m, posée {j.IsOnFloor()} {(j.GetSlideCollisionCount() > 0 ? j.GetSlideCollision(0).GetCollider() : null)}");
+        if (j.Flotte)
+        {
+            s.Endurance = 0.3f * s.EnduranceMax; s.Insensible = false; await Images(240); Controle("repos sur l'eau", s.Endurance > 0.45f * s.EnduranceMax, $"endurance {100 * s.Endurance / s.EnduranceMax:0} % après 4 s");
+            var x = _m.Faune.Betes.Where(b => b.Aliment == "poisson" && b.Absent <= 0 && b.Carcasse <= 0).OrderBy(b => b.Pos.DistanceTo(j.GlobalPosition)).First(); int coups = 0; s.Faim = 30;
+            for (; coups < 25 && x.Carcasse <= 0; coups++) { x.Pos = j.GlobalPosition + j.Avant * (j.Longueur * 0.5f + 0.5f); x.Prof = 0.3f; x.Pos.Y = -0.2f; await Images(4); s.Attaque(); await Images(40); }
+            bool pris = x.Carcasse > 0; await Images(30); s.Agit = true; for (int i = 0; i < 400 && s.Faim < 36f; i++) await Images(1); s.Agit = false;
+            Controle("pêche en surface", pris && s.Faim > 34f && j.Nage && !j.Plonge, $"prise en {coups} coup(s), faim {s.Faim:0}, « {s.Invite} »"); s.Insensible = true; s.Vie = s.VieMax;
+        }
         j.Pique = true; await Images(200); j.Pique = false; float bas = j.Fond;
         Controle("plongée", j.Plonge && bas > 2.5f, $"{bas:0.0} m sous la surface, fond à {j.ProfondeurEau:0.0} m, souffle {s.Souffle:0}/{s.SouffleMax:0} s");
         await Images(60);   // l'élan de la plongée s'éteint
@@ -325,7 +334,7 @@ public class EssaisPlanete
             Controle("naissance", nid != null && nid.Membres.Count >= 2 && sol < 0.3f, $"{v.Betes.Count} bêtes, nid de {nid?.E.Nom} ({nid?.Membres.Count}), écart au sol {sol:0.00} m");
             double t0 = Sauvages.Depart() / 1000.0; await Images(240); double cout = (Sauvages.Depart() / 1000.0 - t0) / 240; int nb = v.Betes.Count; v.Actives = false; foreach (var b in v.Betes) b.C.Walker.Animated = false; t0 = Sauvages.Depart() / 1000.0; await Images(240); double nu = (Sauvages.Depart() / 1000.0 - t0) / 240; v.Actives = true; foreach (var b in v.Betes) b.C.Walker.Animated = true;
             Controle("coût des bêtes", (cout - nu) < 9, $"{cout - nu:0.0} ms par image pour {nb} bêtes");
-            Controle("naissances sans à-coup", v.PireNaissance < 30, $"au pire {v.PireNaissance:0.0} ms sur le fil du jeu ({v.PireEtape}), union d'une espèce nouvelle {v.PireUnion:0} ms, {v.Naissances} naissances");
+            Controle("naissances sans à-coup", v.PireNaissance < 30, $"au pire {v.PireNaissance:0.0} ms sur le fil du jeu ({v.PireEtape}), union faite à l'arrêt {v.PireUnion:0} ms, {v.Naissances} naissances");
             // Fuite devant une charge.
             var proie = nid.Membres[0]; j.Place(proie.Pos + new Vector3(0, 0, 9f), Mathf.Pi); j.Sprint = true; float d0 = 9f, dmax = 0; bool fuit = false;
             for (int i = 0; i < 240; i++) { var d = proie.Pos - j.GlobalPosition; d.Y = 0; j.Voulu = d.Normalized(); await Images(1); fuit |= proie.Etat == Etat.Fuit; dmax = Mathf.Max(dmax, proie.Vitesse); }
