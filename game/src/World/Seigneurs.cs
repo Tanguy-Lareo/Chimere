@@ -92,7 +92,7 @@ public static class Seigneurs
     public static List<string> Juge(Node hote, CreatureBlueprint plan)
     {
         var c = new Chimere.Banc.Coureur { Plan = plan, Cru = true, Visible = false, ProcessMode = Node.ProcessModeEnum.Disabled }; hote.AddChild(c); const double dt = 1 / 60.0;
-        for (int i = 0; i < 6000 && !c.Fini; i++) { c.Bete.Walker._Process(dt); c._Process(dt); }
+        for (int i = 0; i < 6000 && !c.Fini; i++) { c.Bete.Walker._Process(dt); c._Process(dt); if (i % 4 == 0) Sauvages.Moteur(); }
         var d = new List<string>(); var b = c.Bete; if (!c.Fini) d.Add("n'arrive pas au bout de la piste");
         // Les seuils du banc valent pour des pattes de 60 cm : les écarts en centimètres et les à-coups se jugent à la taille de la bête.
         float k = b.Legs.Count == 0 ? 1f : Mathf.Clamp(b.Legs.Average(l => l.Length) / 0.6f, 1f, 2.2f);

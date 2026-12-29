@@ -66,7 +66,10 @@ public partial class Sauvages : Node3D
         _m = m; _g = m.Globe; _j = m.Joueur; Especes.AddRange(World.Especes.Genere(_g.P.Param));
         _regimeJoueur = _j.Bete != null ? Combat.Regime(_j.Bete.Stats) : Regime.Herbivore;
         _matNid = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/solide.gdshader") };
-        PoseNids(); _g.Rejoints += Quitte; Chrono.Marque("espèces, nids"); Maitre = Seigneur.Cree(this, m); Chrono.Marque("seigneur : signes"); PoseTanieres(); Avance();
+        PoseNids(); PoseTanieres(); _g.Rejoints += Quitte; Chrono.Marque("espèces, nids");
+        // Les peaux des voisines mûrissent sur les autres fils pendant que celui du jeu juge le grand prédateur.
+        Avance(Nids.OrderBy(n => n.Dir.DistanceTo(_g.Arrivee)).Select(n => n.E).Distinct()); Maitre = Seigneur.Cree(this, m); Chrono.Marque("seigneur : signes");
+        if (Maitre?.E is { } grand) Avance(new[] { grand }); Recueille(); Voisinage();
     }
 
     /// <summary>Le joueur est ailleurs d'un coup (renaissance) : les bêtes de là-bas y restent, les alliées le retrouvent.</summary>
@@ -125,6 +128,7 @@ public partial class Sauvages : Node3D
 
     void SuitNids(float dt)
     {
+        if (_aLancer) { _aLancer = false; foreach (var q in _enCours) Demarre(q.t); }
         Recolte(Presse); _tNids -= dt; _tNaissance -= dt; var haut = _g.Ici(_j.GlobalPosition);
         if (_tNids <= 0)
         {
@@ -177,25 +181,48 @@ public partial class Sauvages : Node3D
     bool _unie;
 
     /// <summary>
-    /// Pendant le chargement, assemble une bête de chaque espèce de la planète : l'union des volumes, que seul le fil du
-    /// jeu peut demander au moteur, ne coupera aucune promenade. Le reste du calcul se fait sur tous les cœurs à la fois.
+    /// Pendant le chargement, assemble une bête de chaque espèce de la planète. Poser les pièces revient au fil du jeu ; les trier et unir
+    /// leurs volumes, aux autres fils. L'union interroge pourtant le moteur graphique, qui ne répond que depuis ce fil-ci : on le fait
+    /// répondre en attendant. Possible seulement sous l'écran noir, quand rien d'autre ne tourne ; en jeu, <see cref="Leve"/> unit sur place.
     /// </summary>
     const int Voisines = 6;
-    void Avance()
+    void Avance(IEnumerable<Espece> especes)
     {
-        var suite = Nids.OrderBy(n => n.Dir.DistanceTo(_g.Arrivee)).Select(n => n.E).Concat(Maitre?.E is { } grand ? new[] { grand } : Array.Empty<Espece>()).Distinct().Select(e =>
+        foreach (var e in especes)
         {
-            var c = CreatureAssembler.Build(e.Plan, peau: Peau(e), differe: true);
-            return (e, c, t: c.Living.ACalculer ? System.Threading.Tasks.Task.Run(c.Living.Trie) : null);
-        }).ToList(); Chrono.Marque("peaux : pièces");
-        var peaux = suite.Select(q => { if (q.t == null) return null; try { q.t.Wait(); Chrono.Marque("peaux : attente du tri"); q.c.Living.Unit(); Chrono.Marque("peaux : unions"); return new System.Threading.Tasks.Task(q.c.Living.Soude); } catch (AggregateException x) { return System.Threading.Tasks.Task.FromException(x); } }).ToList();
-        for (int i = 0; i < suite.Count; i++) _enCours.Add((suite[i].e, suite[i].c, peaux[i] ?? System.Threading.Tasks.Task.CompletedTask, 0));
-        // Les voisines d'abord, prêtes au premier pas ; les lointaines finissent pendant la promenade.
-        void Lance(IEnumerable<System.Threading.Tasks.Task> l) { foreach (var t in l) if (t is { Status: System.Threading.Tasks.TaskStatus.Created }) t.Start(); }
-        Lance(peaux.Take(Voisines)); for (int i = 0; i < Voisines && _enCours.Count > 0; i++) Leve(0, true); Chrono.Marque("peaux : les six voisines");
-        Lance(peaux);
-        PireNaissance = PireUnion = 0; PireEtape = "";
+            var c = CreatureAssembler.Build(e.Plan, peau: Peau(e), differe: true); bool voisine = _pieces.Count < Voisines; Moteur();
+            _pieces.Add((e, c, !c.Living.ACalculer ? null : System.Threading.Tasks.Task.Factory.StartNew(() => { c.Living.Trie(); if (c.Living.ARelire) return; c.Living.Unit(); if (voisine) c.Living.Soude(); }, default, System.Threading.Tasks.TaskCreationOptions.None, _atelier), voisine));
+        }
+        Chrono.Marque("peaux : pièces");
     }
+    /// <summary>Un cœur reste toujours au fil du jeu : ces calculs attendent souvent le moteur, et sans limite il en naîtrait des dizaines à la fois.</summary>
+    static readonly System.Threading.Tasks.TaskScheduler _atelier = new System.Threading.Tasks.ConcurrentExclusiveSchedulerPair(System.Threading.Tasks.TaskScheduler.Default, Math.Max(1, System.Environment.ProcessorCount - 1)).ConcurrentScheduler;
+    readonly List<(Espece e, Creature c, System.Threading.Tasks.Task t, bool voisine)> _pieces = new();
+
+    /// <summary>Le moteur graphique répond aux questions des autres fils. À appeler souvent, tant que des unions se font sous l'écran noir.</summary>
+    public static void Moteur() => RenderingServer.ForceSync();
+
+    /// <summary>Attend les unions, puis met les bêtes en attente de leur dernière étape.</summary>
+    void Recueille()
+    {
+        while (_pieces.Any(q => q.t is { IsCompleted: false })) { Moteur(); System.Threading.Thread.Yield(); }
+        foreach (var (e, c, t, voisine) in _pieces)
+        {
+            var soude = System.Threading.Tasks.Task.CompletedTask;
+            if (t is { IsFaulted: true }) soude = t; else if (t != null && c.Living.ARelire) { c.Living.Unit(); soude = new System.Threading.Tasks.Task(c.Living.Soude); } else if (t != null && !voisine) soude = new System.Threading.Tasks.Task(c.Living.Soude);
+            _enCours.Add((e, c, soude, 0));
+        }
+        _pieces.Clear(); Chrono.Marque("peaux : unions");
+    }
+
+    /// <summary>Les voisines, prêtes au premier pas. Les lointaines ne partent qu'une fois le monde ouvert, et finissent pendant la promenade.</summary>
+    void Voisinage()
+    {
+        for (int i = 0; i < Voisines && _enCours.Count > 0; i++) Leve(0, true); Chrono.Marque("peaux : les six voisines");
+        _aLancer = true; PireNaissance = PireUnion = 0; PireEtape = "";
+    }
+    bool _aLancer;
+    static void Demarre(System.Threading.Tasks.Task t) { if (t.Status == System.Threading.Tasks.TaskStatus.Created) t.Start(_atelier); }
 
     /// <summary>Bêtes dont la peau se calcule en tâche de fond. Étape 0 : la première peau ; 1 et 2 : la reprise de celles dont deux pièces se la disputent.</summary>
     readonly List<(Espece e, Creature c, System.Threading.Tasks.Task t, int etape)> _enCours = new(); public int EnChantier => _enCours.Count;
@@ -206,7 +233,7 @@ public partial class Sauvages : Node3D
         var (e, c, t, etape) = _enCours[i]; _enCours.RemoveAt(i);
         try
         {
-            t.Wait();
+            Demarre(t); t.Wait();
             if (etape == 0) { CreatureAssembler.Acheve(c, separe: false); if (c.Living.Defait()) (t, etape) = (System.Threading.Tasks.Task.Run(c.Living.Trie), 1); }
             else if (etape == 1) { if (entiere) c.Living.Unit(); else if (!c.Living.UnitUne()) { _enCours.Insert(i, (e, c, t, 1)); return; } (t, etape) = (System.Threading.Tasks.Task.Run(c.Living.Soude), 2); }
             else { c.Living.Finit(); c.Living.Commit(); c.Living.Garde(); etape = 0; }
@@ -261,7 +288,7 @@ public partial class Sauvages : Node3D
         }
     }
 
-    public override void _ExitTree() { foreach (var q in _enCours) { try { q.t.Wait(); } catch (AggregateException) { } q.c.QueueFree(); } _enCours.Clear(); Recolte(true); foreach (var t in _reserve.Values) foreach (var (c, _) in t) if (c.GetParent() == null) c.QueueFree(); LivingSkin.VidePeaux(); }
+    public override void _ExitTree() { foreach (var q in _enCours) { try { if (q.t.Status != System.Threading.Tasks.TaskStatus.Created) q.t.Wait(); } catch (AggregateException) { } q.c.QueueFree(); } _enCours.Clear(); Recolte(true); foreach (var t in _reserve.Values) foreach (var (c, _) in t) if (c.GetParent() == null) c.QueueFree(); LivingSkin.VidePeaux(); }
 
     AnimatableBody3D Habille(Creature c)
     {

@@ -692,3 +692,16 @@ Mesuré sans affichage, sur une machine très chargée ; rien n'est encore mesur
 - **Fermeture** : le jeu a planté une fois en se fermant, après la sauvegarde : le ramasse-miettes rendait un objet pendant que le moteur
   se démontait. On attend maintenant les travaux de fond, puis on arrête le ramasse-miettes. Le plantage n'a pas pu être reproduit
   à volonté (36 fermetures sans échec avant correction) : à surveiller.
+
+## 50. Cuvettes, petites régions, première visite
+
+- **Cuvettes** (`Eboulis.cs`) : toute cuvette au sec reçoit un éboulis praticable, ou un éperon si elle est trop grande. La règle vaut
+  pour toutes les planètes ; l'encoche du canyon de la planète 10 n'est pas une exception. La recette compte les endroits sans sortie.
+- **Régions trop petites** : tout pays couvre au moins 0,6 % de la planète, il s'agrandit sinon. À graine égale, cela change les planètes
+  4, 9 et 13 (et les suivantes dans le même cas).
+- **Relief** : trois fois plus rapide, au bit près. Génération : 277 ms en moyenne sur les planètes 1 à 20.
+- **Première visite** : peaux unies sur les autres fils pendant l'écran noir, sondages sans parcelles, relief compilé d'emblée.
+  Environ un tiers de calcul en moins sur le fil du jeu.
+- **Mycélium jaune** : filaments noirs au lieu de paille.
+- **Contrôles** : `--recette --cuvettes`, `--parts`, `--empreinte` ; capture `eboulis`.
+- **Reste** : l'éboulis n'est pas dessiné sur le sol lointain, il apparaît en approchant. Le jugement du seigneur coûte encore 1,1 à 1,5 s.
