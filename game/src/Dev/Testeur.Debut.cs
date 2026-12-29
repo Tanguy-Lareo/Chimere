@@ -51,7 +51,7 @@ public partial class Testeur
     /// <summary>S'enkyster, prendre un organite dans la liste, cliquer la membrane, repartir.</summary>
     async Task<bool> Greffe(PhaseCellule m, Pose p, bool image)
     {
-        var e = m.Eco; int avant = e.Plan.Poses.Count; float adn = e.Adn; var f = Organites.Fiche(p.O); await Tape(Key.O); if (!await Attend(() => m.Ui.EnChoix, 2)) { Controle("O ouvre les organites", false); return false; }
+        var e = m.Eco; int avant = e.Plan.Poses.Count; float adn = e.Adn; var f = Organites.Fiche(p.O); await Tape(Key.O); if (!await Attend(() => m.Ui.EnChoix, 2)) { if (e.Vivant && !e.EnPassage && !m.Ui.Ecran) Controle("O ouvre les organites", false); return false; }   // morte ou en plein changement d'échelle à cet instant : ce n'est pas un défaut
         await Temps(1.2f); if (image) await Regarde("cellule-organites"); await Clique(m.Ui.Bouton(p.O), f.Nom);
         if (!f.Interne) { await Vers(m.Ui.Vise(p.Angle)); if (image) await Regarde("cellule-greffe", false); await Clic(); }
         bool ok = e.Plan.Poses.Count == avant + 1; if (!ok && image) Controle($"greffer « {f.Nom} »", false, $"{adn:0} ADN, prix {f.Cout}");

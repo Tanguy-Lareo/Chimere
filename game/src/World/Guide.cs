@@ -33,7 +33,7 @@ public partial class Guide : Node
     string Suite()
     {
         var f = _a.L.F; var d = _m.Joueur.Bete?.Stats.Diet; bool M(string x) => d?.Contains(x) == true;
-        if (f.Repas == 0 && _m.Survie.Invite.Contains("Trop haut")) return "Trop haut pour toi : cherche-en un plus bas, ou tombé à terre";
+        if (f.Repas == 0 && _m.Survie.Invite.Contains("Trop haut")) return _m.Joueur.Aisance >= 1f ? "Trop haut : envole-toi jusqu’à lui   (Espace, deux fois)" : "Trop haut pour toi : cherche-en un plus bas, ou tombé à terre";
         if (f.Repas == 0) return M("fruit") ? "Trouve un fruit et mange-le   (E)" : M("proie") ? "Attrape une petite proie : clic pour la tuer, E pour la dévorer" : M("poisson") ? "Attrape un poisson : clic pour le tuer, E pour le dévorer" : M("plante_coriace") ? "Trouve une plante coriace et mange-la   (E)" : "";
         if (!f.Bu && !_m.Joueur.Aquatique) return "Bois à une eau douce   (E). La mer ne désaltère pas";
         if (f.Lieux.Count == 0) return "Suis un trait de lumière : quelque chose t’attend à son pied";
