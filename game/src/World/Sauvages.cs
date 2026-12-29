@@ -142,7 +142,7 @@ public partial class Sauvages : Node3D
         }
         // Une naissance à la fois : assembler une bête prend un instant.
         if (_tNaissance > 0 || Betes.Count >= MaxBetes) return;
-        var nid = Nids.Where(n => n.Noeud != null && n.Membres.Count < n.Effectif - n.Morts).Select(n => (n, d: n.Dir.DistanceTo(haut) * _g.P.Rayon)).Where(x => x.d < Naissance && MemeEtage(x.n) && (x.d > 38f || Age < 2f)).OrderBy(x => x.d).Select(x => x.n).FirstOrDefault();
+        var nid = Nids.Where(n => n.Noeud != null && n.Membres.Count < n.Effectif - n.Morts).Select(n => (n, d: n.Dir.DistanceTo(haut) * _g.P.Rayon)).Where(x => x.d < Naissance && MemeEtage(x.n) && (x.d > 38f || Age < 2f || Cachee(x.n))).OrderBy(x => x.d).Select(x => x.n).FirstOrDefault();
         if (nid == null) { _tNaissance = 0.4f; return; }
         // Assembler une bête prend plusieurs images : cela se fait à côté, elle naît quand elle est prête.
         if (!EnReserve(nid.E)) { if (_tache == null && !_enCours.Any(q => q.e == nid.E)) Prepare(nid.E); _tNaissance = 0.05f; return; }

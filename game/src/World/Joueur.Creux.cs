@@ -18,6 +18,8 @@ public partial class Joueur
     public const float Jeu = 0.96f;
     public float GabaritLarge => Mathf.Max(_rayon, Largeur * 0.42f);
     public float GabaritHaut => Mathf.Max(HauteurCorps + 0.6f * _rayon, Mathf.Min(Sommet * 0.80f, HauteurCorps * 1.9f)) + 0.15f;
+    /// <summary>La galerie autour d'elle (essais).</summary>
+    public bool Boyau(out Passage b) => _ile.Boyau(GlobalPosition, out b);
     /// <summary>Envergure à garder pour voler.</summary>
     float Envergure => Mathf.Max(Largeur, Bete?.BodyLength ?? 1f) * 1.1f;
 
@@ -41,7 +43,13 @@ public partial class Joueur
         float veut = Mathf.Min(GabaritLarge, b.Large * Jeu);
         // Repoussée par les bords d'un passage qui ne la laissera pas entrer : elle s'arrête, au lieu de piétiner.
         if (!Coincee && !EnVol && v > 0.05f && b.Paroi < veut && (plat / v).Dot(b.Dedans) < -0.25f && _ile.Boyau(pos + plat / v * (veut + _rayon + 1f), out var fond) && fond.Paroi > 0 && Aise(fond) < 0) { Coincee = true; vel.X = vel.Z = 0; _vitesse = Mathf.MoveToward(_vitesse, 0, 30f * dt); }
-        else if (b.Paroi < veut && !Nage) vel += b.Dedans * (Mathf.Min((veut - b.Paroi) * 5f, 3.5f) * Bruit.Lisse(1.5f, 6f, b.Profond));   // jamais à la bouche : elle retiendrait celle qui sort
+        else if (b.Paroi < veut && !Nage)
+        {
+            // Jamais à la bouche : elle retiendrait celle qui sort. Et une bosse de la paroi la dévie sans l'arrêter.
+            var pousse = b.Dedans * (Mathf.Min((veut - b.Paroi) * 5f, 3.5f) * Bruit.Lisse(1.5f, 6f, b.Profond));
+            if (v > 0.3f && (plat / v) is var sens && pousse.Dot(sens) < 0 && _ile.Boyau(pos + sens * 2f, out var plus) && plus.Paroi > b.Paroi - 0.7f && plus.Paroi > veut * 0.75f) pousse -= sens * pousse.Dot(sens);
+            vel += pousse;
+        }
         // En vol, la voûte borne la montée ; un boyau oblige à se poser.
         float voute = _ile.Plafond(pos.X, pos.Z, pos.Y);
         if (EnVol)

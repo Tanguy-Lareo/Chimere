@@ -36,6 +36,9 @@ public partial class Sauvages
         var ici = _g.Ici(_j.GlobalPosition); return _g.P.PercePres(ici, 30f);
     }
 
+    /// <summary>Tanière proche mais derrière un tournant : on peut y naître sans être vu.</summary>
+    bool Cachee(Nid n) => n.Sol != null && _g.Antre_(_j.GlobalPosition + Vector3.Up * 0.5f, out var q, out var e) is { } m && m == _g.P.MassifPres(n.Dir, out var p) && !e.EnVue(q, p) && e.Etape(q, p, out float l) is var _ && l > 18f;
+
     bool SousTerre(Vector3 p) => _g.P.Massifs.Count > 0 && _g.Dedans(p + Vector3.Up * 0.5f) > 0.05f;
 
     /// <summary>Distance qu'il faudrait marcher ; infinie si la roche sépare sans passage commode.</summary>

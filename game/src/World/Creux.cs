@@ -265,7 +265,7 @@ public partial class Planete
         foreach (int i in new[] { p1, p2 }) { var o = m.Salles[S(i)]; o.R = Mathf.Max(o.R, 11.5f); o.H = Mathf.Max(o.H, 13f); }
         var fond = Enumerable.Range(0, n).Where(i => !portes.Contains(i)).OrderBy(i => liens.Contains(i)).ToList(); if (fond.Count > 0) m.Salles[S(fond[0])].Fond = true;
         for (int i = 0; i < n; i++) if (i != coupe) Creuse(m, r, S(i), S(i + 1), Entre(r, 2.5f, 3.4f), Entre(r, 3.6f, 5.0f), false, mou);
-        foreach (int i in liens) { bool l = i == p1 || i == p2; Creuse(m, r, S(i), 0, l ? 7f : Entre(r, 2.6f, 3.4f), l ? 11.2f : Entre(r, 3.8f, 5.2f), l, mou); }
+        foreach (int i in liens) { bool l = i == p1 || i == p2; Creuse(m, r, S(i), 0, l ? 7.6f : Entre(r, 2.6f, 3.4f), l ? 11.2f : Entre(r, 3.8f, 5.2f), l, mou); }
         foreach (int i in portes) if (!Perce(m, r, S(i), i == p1 || i == p2, mou)) return false;
         // Piliers de la grande salle : jamais dans le passage des grandes bêtes.
         var g = m.Salles[0]; Amenage(m); var bouts = m.Galeries.Where(q => q.Large && (q.De == 0 || q.Vers == 0)).Select(q => q.De == 0 ? q.P[0] : q.P[^1]).ToList();
@@ -274,7 +274,7 @@ public partial class Planete
         for (int e = 0; e < 140 && g.Colonnes.Count < 5; e++)
         {
             var p = g.P + Polaire(Entre(r, 0, Mathf.Tau), Entre(r, 0.25f, 0.72f) * g.R); float ray = Entre(r, 1.3f, 2.4f);
-            if (g.Colonnes.Any(o => o.p.DistanceTo(p) < 9f) || Allee(p) < ray * 1.2f + 7f || m.AUnAtelier && m.Atelier.DistanceTo(p) < ray + 8.5f || m.Galeries.Any(q => q.P.Any(x => x.DistanceTo(p) < ray + (q.Large ? 8.7f : 4.5f)))) continue;
+            if (g.Colonnes.Any(o => o.p.DistanceTo(p) < 9f) || Allee(p) < ray * 1.2f + 7f || m.AUnAtelier && m.Atelier.DistanceTo(p) < ray + 8.5f || m.Galeries.Any(q => q.P.Any(x => x.DistanceTo(p) < ray + (q.Large ? 9f : 4.5f)))) continue;
             g.Colonnes.Add((p, ray));
         }
         // De la grande salle, on ne voit pas le jour : il faut l'avoir perdu pour que les champignons éclairent.
@@ -341,7 +341,7 @@ public partial class Planete
         }
         if (note > 24f) return false;
         float alt = Brute(m.Plan.De(mieux)); var g = new Galerie { De = -1, Vers = salle, Large = principale };
-        Trace(g, r, mieux, de, 0, o.R * 0.75f, alt - 0.05f, o.F, principale ? 7f : Entre(r, 2.7f, 3.3f), principale ? 11f : Entre(r, 4f, 5f), 0, s => s);
+        Trace(g, r, mieux, de, 0, o.R * 0.75f, alt - 0.05f, o.F, principale ? 7.6f : Entre(r, 2.7f, 3.3f), principale ? 11f : Entre(r, 4f, 5f), 0, s => s);
         // Droite sur les premiers mètres, puis sinueuse : du fond, on ne voit plus le jour.
         float l = g.S[^1], ph = r.NextDouble() < 0.5 ? 1 : -1, am = (principale ? 10f : 6.5f) * mou; var c = new Vector2(-cap.Y, cap.X);
         for (int i = 0; i < g.P.Count; i++) { float t = Mathf.Clamp((g.S[i] - 9f) / Mathf.Max(1f, l - 9f), 0, 1); g.P[i] += c * (am * ph * (principale ? 0.9f * Mathf.Sin(t * Mathf.Pi) + 0.25f * Mathf.Sin(t * Mathf.Tau) : Mathf.Sin(t * Mathf.Pi) * Mathf.Sin(t * 4.4f))); }
