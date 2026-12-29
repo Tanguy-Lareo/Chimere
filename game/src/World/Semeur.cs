@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Godot;
 
@@ -149,10 +150,9 @@ public class Semences
 
     public void Ajoute(int modele, Transform3D t, Color c, int quart = 0)
     {
-        if (!Lots.TryGetValue((modele, quart), out var l)) Lots[(modele, quart)] = l = new();
-        var o = t.Origin - Centre; var b = t.Basis;
-        l.Add(b.X.X); l.Add(b.Y.X); l.Add(b.Z.X); l.Add(o.X); l.Add(b.X.Y); l.Add(b.Y.Y); l.Add(b.Z.Y); l.Add(o.Y); l.Add(b.X.Z); l.Add(b.Y.Z); l.Add(b.Z.Z); l.Add(o.Z);
-        l.Add(c.R); l.Add(c.G); l.Add(c.B); l.Add(c.A);
+        ref var l = ref CollectionsMarshal.GetValueRefOrAddDefault(Lots, (modele, quart), out _); l ??= new();
+        var o = t.Origin - Centre; ref readonly var b = ref t.Basis; int n = l.Count; CollectionsMarshal.SetCount(l, n + 16); var s = CollectionsMarshal.AsSpan(l)[n..];
+        s[15] = c.A; s[0] = b.X.X; s[1] = b.Y.X; s[2] = b.Z.X; s[3] = o.X; s[4] = b.X.Y; s[5] = b.Y.Y; s[6] = b.Z.Y; s[7] = o.Y; s[8] = b.X.Z; s[9] = b.Y.Z; s[10] = b.Z.Z; s[11] = o.Z; s[12] = c.R; s[13] = c.G; s[14] = c.B;
     }
 }
 
@@ -459,19 +459,44 @@ public partial class Semeur
         return _s;
     }
 
+    /// <summary>Ce qui tient déjà le sol, case par case, pour ne comparer un brin qu'à ses voisins.</summary>
+    List<(Vector3 p, float r)>[] _genes;
+    List<(Vector3 p, float r)>[] Genes(int quart)
+    {
+        if (_genes != null) return _genes; _genes = new List<(Vector3, float)>[16];
+        for (int q = 0; q < 16; q++)
+        {
+            // Centre et portée de la case, relief compris : large, jamais juste.
+            Vector3 D(float u, float v) => _p.Direction(_f, (_a + (q % 4 + u) / 4f) / _p.NP * 2 - 1, (_b + (q / 4 + v) / 4f) / _p.NP * 2 - 1);
+            var c = D(0.5f, 0.5f); float r = 0; for (int k = 0; k < 4; k++) r = Mathf.Max(r, c.DistanceTo(D(k & 1, k >> 1))); r *= 1.02f;
+            _genes[q] = _s.Occupe.FindAll(o => c.DistanceTo(o.p.Normalized()) - o.r * 1.1f / (_p.Rayon - 90f) <= r);
+        }
+        return _genes;
+    }
+
+    /// <summary>Part d'herbe rase et d'herbe haute à chaque sommet de la parcelle.</summary>
+    float[] _rase, _haute;
+
     void Herbes(int quart, int essais, int type, int modele)
     {
-        var genes = _s.Occupe;
+        var genes = Genes(quart);
+        if (_rase == null)
+        {
+            const int n = Champs.L * Champs.L; _rase = new float[n]; _haute = new float[n];
+            for (int k = 0; k < n; k++) { var w = _ch.Poids(k); float rase = 0, dense = 0; for (int b = 0; b < Biomes.Nb; b++) { rase += w[b] * Biomes.Tous[b].Rase; dense += w[b] * Biomes.Tous[b].Haute; } _rase[k] = rase; _haute[k] = dense; }
+        }
         for (int i = 0; i < essais; i++)
         {
             var d = Point(out int k, quart); float h = _ch.Alt[k], tir = A(0, 1), s0 = A(0, 1), tour = A(0, Mathf.Tau), t = A(0.72f, 1.15f), ey = A(0.8f, 1.25f);
             if (h < -1.2f || h > 34f || (type == 3 && (h > 1.2f || _ch.Mer[k] > 0.02f))) continue;
-            var w = _ch.Poids(k); float rase = 0, dense = 0;
-            for (int b = 0; b < Biomes.Nb; b++) { rase += w[b] * Biomes.Tous[b].Rase; dense += w[b] * Biomes.Tous[b].Haute; }
+            float rase = _rase[k], dense = _haute[k];
             if (tir > (type == 3 ? 1f : type == 2 ? dense : rase * 1.6f) || (type < 3 && _ch.Aplomb[k] < 0.8f)) continue;
             var p = d * _p.Rayon;
+            float piste = type == 3 ? 1f : Bruit.Lisse(1.2f, 2.6f, _ch.Sentier[k]); if (piste <= 0f) continue;
             float amas = Bruit.Perlin(p / 7f, 301) * 0.5f + 0.5f, large = Bruit.Fbm(p / 26f, 2, 303) * 0.5f + 0.5f, dens, s;
-            float piste = type == 3 ? 1f : Bruit.Lisse(1.2f, 2.6f, _ch.Sentier[k]);
+            // Trop clairsemé ici quelle que soit l'altitude : inutile de la chercher.
+            if (type < 3 && tir > 1.0001f * piste * (type == 2 ? dense * Bruit.Lisse(0.55f, 0.8f, amas) : rase * (0.75f + 0.5f * large) * (0.55f + 0.7f * amas))) continue;
+            var w = _ch.Poids(k);
             h = _p.Altitude(d); if (_merveille && !_p.Merveilles.Herbe(d, h)) continue;
             float vue = _merveille ? _p.Merveilles.Vue(d, h) : h;
             float greve = Bruit.Lisse(1.0f, 1.9f, h + 1.6f * Bruit.Lisse(0.04f, 0f, _ch.Mer[k])) * Bruit.Lisse(34f, 26f, vue);
@@ -481,10 +506,12 @@ public partial class Semeur
             else { dens = rase * (0.75f + 0.5f * large) * (0.55f + 0.7f * amas) * greve * piste; s = Mathf.Lerp(0.65f, 1.3f, s0) * (0.75f + 0.5f * large); }
             if (tir > dens) continue;
             var o = d * (_p.Rayon + h); bool bloque = false;
-            foreach (var (q, r) in genes) if (q.DistanceSquaredTo(o) < r * r * 0.72f) { bloque = true; break; }
+            foreach (var (q, r) in genes[_case]) if (q.DistanceSquaredTo(o) < r * r * 0.72f) { bloque = true; break; }
             if (bloque) continue;
             float u1 = Bruit.Lisse(0.35f, 0.75f, large), u2 = Bruit.Lisse(0.42f, 0.68f, Bruit.Perlin(p / 8f, _p.Param.Graine + 73) * 0.5f + 0.5f) * 0.7f;
-            var col = Biomes.Fond(w, b => b.Herbe1.Lerp(b.Herbe2, u1).Lerp(b.HerbeTache, u2));
+            float cr = 0, cg = 0, cb = 0; var tous = Biomes.Tous;
+            for (int b = 0; b < w.Length; b++) if (w[b] > 0.002f) { var x = tous[b].Herbe1.Lerp(tous[b].Herbe2, u1).Lerp(tous[b].HerbeTache, u2); cr += x.R * w[b]; cg += x.G * w[b]; cb += x.B * w[b]; }
+            var col = new Color(cr, cg, cb);
             if (type == 2) col = col.Lerp(Biomes.Fond(w, b => b.Herbe2), 0.5f);
             if (type == 3) col = new Color(0.40f, 0.46f, 0.20f).Lerp(new Color(0.27f, 0.245f, 0.165f), w[1]);
             col = _p.Flore(col) * t; col.A = (float)_r.NextDouble();

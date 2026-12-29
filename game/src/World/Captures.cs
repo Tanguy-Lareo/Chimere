@@ -177,6 +177,15 @@ public class Captures
         async Task Coup(string nom, float s, int n, float lacet) { if (!Voulue(nom)) return; g.Rejoint(fe, but); Pose(2.6f); await Images(2); var cimes = new System.Collections.Generic.List<Vector3>(); g.Cimes(fe * (p.Rayon + p.Altitude(fe)), 60, cimes); var c = cimes.Where(c => (c.Normalized() - fe).Dot((but - fe).Normalized()) * p.Rayon > 12).OrderByDescending(c => (c.Normalized() - fe).Normalized().Dot((but - fe).Normalized()) * 20 + c.Length() - p.Rayon - p.Altitude(c)).DefaultIfEmpty(but * (p.Rayon + p.Altitude(but))).First(); g.Rejoint(fe, c.Normalized()); x.Annonce(c); await Sur(nom, fe, lacet, 0.02f, 7f, 2.6f, c.Normalized(), n); await Images(100); }
         await Coup("foudre", 0, Mathf.CeilToInt((World.Dangers.PreavisFoudre + 0.02f) / dt) + 2, 0.12f); await Coup("foudre-annonce", 0, (int)(World.Dangers.PreavisFoudre * 0.75f / dt), 0.12f);
         await Net("foudre-calme", fe, 0.9f, 0.05f, 7f, but);
+        // Éboulis des cuvettes : les trois plus gros, vus du fond, puis du dessus.
+        if (Voulue("eboulis"))
+        {
+            var l = new System.Collections.Concurrent.ConcurrentBag<(float h, Vector3 d)>(); int np = p.NP;
+            System.Threading.Tasks.Parallel.For(0, 6 * np * np, k => { int f = k / np / np, a = k / np % np, b = k % np; var q = p.Parcelle(f, a, b); for (int i = 0; i <= World.Planete.C; i += 2) for (int j = 0; j <= World.Planete.C; j += 2) { var v = q[i * (World.Planete.C + 1) + j]; float h = v.Length() - p.Calcule(f, a * World.Planete.C + i, b * World.Planete.C + j).Length(); if (h > 0.6f && p.Marche(v.Normalized()) > 0.6f) l.Add((h, v.Normalized())); } });
+            var pris = new System.Collections.Generic.List<Vector3>(); foreach (var (h, d) in l.OrderByDescending(x => x.h)) { if (pris.Any(o => o.DistanceTo(d) * p.Rayon < 60f)) continue; pris.Add(d); if (pris.Count == 3) break; }
+            GD.Print($"[capture] {l.Count} sommets relevés de plus de 60 cm ; les plus gros : {string.Join(" ; ", pris.Select(d => $"{l.Where(x => x.d == d).Max(x => x.h):0.0} m en {Biomes.Nom(p.ZoneAt(d))}"))}");
+            for (int i = 0; i < pris.Count; i++) { var pl = new Plan(pris[i], p.Rayon); var bas = Vector2.Zero; float m = 1e9f; for (int k = 0; k < 120; k++) { var u = new Vector2(Mathf.Cos(k * 2.4f), Mathf.Sin(k * 2.4f)) * Mathf.Sqrt(k) * 1.1f; float h = p.Altitude(pl.De(u)); if (h < m) { m = h; bas = u; } } await Sur($"eboulis{i}", pl.De(bas), 0.35f, 0.25f, 9f, 2.6f, pris[i], 12); await Sur($"eboulis{i}h", pl.De(-bas * 0.3f), 2.6f, 0.75f, 16f, 2.6f, pris[i], 6); }
+        }
         if (Voulue("foudre-loin")) { var d = await Degage(Loin(fo.Plan, 190f), fo.Plan.Dir, 0.22f); await Sur("foudre-loin", d, 0.22f, 0.0f, 7f, 2.6f, fo.Plan.Dir, 6); x.Eclair(fo.Plan.Dir * (p.Rayon + p.Altitude(fo.Plan.Dir)), 1f); await Images(4); Enregistre("foudre-loin"); }
         if (Voulue("atteinte")) { _m.Hud.Visible = true; await Sur("atteinte", lac.Plan.De(-ul * (lac.Rayon * 0.75f)), 0.12f, 0.1f, 7f, 2.6f, v.Plan.Dir, 14); _m.Hud.Visible = false; }
         _m.Hud.Visible = hud;

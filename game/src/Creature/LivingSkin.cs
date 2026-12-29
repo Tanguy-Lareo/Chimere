@@ -259,6 +259,8 @@ public partial class LivingSkin
     string _cle; bool _sauvage;
     /// <summary>Vrai tant que la peau n'a pas été soudée (assemblage différé).</summary>
     public bool ACalculer => _lus != null || _aLire;
+    /// <summary>Une peau gardée attend d'être relue.</summary>
+    public bool ARelire => _aLire;
 
     /// <summary>Peau déjà soudée d'une créature identique : la souder prend l'essentiel du temps d'assemblage.</summary>
     record Peau(Mesh Maillage, Skin Os, (string key, bool hard)[] Surfaces, bool Soudee, Material Chair, ImageTexture Teinte, ImageTexture Enduit, bool Corne, float Relief);

@@ -26,7 +26,7 @@ public class Signes
             for (int i = 0; i < 8; i++)
             {
                 var b = Planete.Base(d); float a = R(0, Mathf.Tau), l = R(3f, 9f + 5f * i); var e = (d * p.Rayon + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * l).Normalized();
-                if (p.Altitude(e) < 0.7f || p.Aplomb(e) < 0.86f || p.Danger(e) < 2f || p.Lieux.Any(x => x.Dir.DistanceTo(e) * p.Rayon < x.Emprise + 6f) || Sites.Any(x => x.Dir.DistanceTo(e) * p.Rayon < 14f)) continue;
+                if (p.AltitudeNue(e) < 0.7f || p.AplombNu(e) < 0.86f || p.Danger(e) < 2f || p.Lieux.Any(x => x.Dir.DistanceTo(e) * p.Rayon < x.Emprise + 6f) || Sites.Any(x => x.Dir.DistanceTo(e) * p.Rayon < 14f)) continue;
                 var c = Planete.Base(e); var v = vers - e; Sites.Add(new Site { G = q, Dir = e, Cap = Mathf.Atan2(v.Dot(c.X), v.Dot(c.Z)), Graine = r.Next() }); return;
             }
         }

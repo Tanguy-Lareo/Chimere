@@ -11,23 +11,23 @@ namespace Chimere.World;
 public static class Chrono
 {
     public static readonly bool Actif = OS.GetCmdlineUserArgs().Contains("--chrono");
-    static readonly Dictionary<string, (double fil, double montre, int n)> _l = new(); static readonly List<string> _ordre = new();
-    static ulong _fil, _montre;
+    static readonly Dictionary<string, (double fil, double montre, double tous, int n)> _l = new(); static readonly List<string> _ordre = new();
+    static ulong _fil, _montre; static double _tous; static double Tous() => System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime.TotalMilliseconds;
 
-    public static void Debut() { if (!Actif) return; _l.Clear(); _ordre.Clear(); _fil = Sauvages.Depart(); _montre = Time.GetTicksUsec(); }
+    public static void Debut() { if (!Actif) return; _l.Clear(); _ordre.Clear(); _fil = Sauvages.Depart(); _montre = Time.GetTicksUsec(); _tous = Tous(); }
 
     /// <summary>Range sous ce nom ce qui s'est passé depuis la marque précédente.</summary>
     public static void Marque(string nom)
     {
-        if (!Actif) return; ulong f = Sauvages.Depart(), m = Time.GetTicksUsec();
+        if (!Actif) return; ulong f = Sauvages.Depart(), m = Time.GetTicksUsec(); double c = Tous();
         if (!_l.TryGetValue(nom, out var v)) _ordre.Add(nom);
-        _l[nom] = (v.fil + (f - _fil) / 1000.0, v.montre + (m - _montre) / 1000.0, v.n + 1); (_fil, _montre) = (f, m);
+        _l[nom] = (v.fil + (f - _fil) / 1000.0, v.montre + (m - _montre) / 1000.0, v.tous + c - _tous, v.n + 1); (_fil, _montre, _tous) = (f, m, c);
     }
 
     public static void Publie()
     {
         if (!Actif) return;
-        foreach (var n in _ordre) GD.Print($"[chrono] {n,-34} {_l[n].fil,7:0} ms de fil {_l[n].montre,7:0} ms à la montre  ×{_l[n].n}");
+        foreach (var n in _ordre) GD.Print($"[chrono] {n,-34} {_l[n].fil,7:0} ms de fil {_l[n].montre,7:0} ms à la montre {_l[n].tous,7:0} ms tous fils  ×{_l[n].n}");
         GD.Print($"[chrono] ramasse-miettes : {System.GC.GetTotalPauseDuration().TotalMilliseconds:0} ms d'arrêt depuis le lancement, {System.GC.CollectionCount(2)} passes complètes ; {System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime.TotalSeconds:0.0} s de calcul, tous fils réunis ; {Creatures.LivingSkin.Relues} peaux relues");
         GD.Print($"[chrono] {"ENTRÉE",-34} {_l.Values.Sum(v => v.fil),7:0} ms de fil {_l.Values.Sum(v => v.montre),7:0} ms à la montre");
     }
