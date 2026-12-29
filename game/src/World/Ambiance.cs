@@ -91,7 +91,7 @@ public partial class Ambiance : Node3D
         for (int i = 0; i < Biomes.Nb; i++) but.Ajoute(ile.ClimatDe(i), _poids[i]);
         but.Densite = ile.Brume(p.X, p.Z, but.Densite);
         if (Heures is { Active: true } h) { h.Suit(dt, net); but = h.Teinte(but); Oriente(h); }
-        if (Meteo is { Active: true } mt) { mt.Suit((ile as Globe)?.Ici(p) ?? Vector3.Up, dt, net); but = mt.Teinte(but); }
+        if (Meteo is { Active: true } mt) { mt.Suit((ile as Globe)?.Ici(p) ?? Vector3.Up, dt, net); but = mt.Teinte(but, Obscur); }
         // La nuit a déjà pris l'essentiel de la lumière : ce qui passe devant le ciel n'éteint que le reste.
         if (Ombre > 0.001f) but = Climat.Fondu(but, Eclipse(but), Ombre * (1f - 0.35f * Obscur));
         if (!_pose || net) { _climat = but; _tCiel = 0; _pose = true; }

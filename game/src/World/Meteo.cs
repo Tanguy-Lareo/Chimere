@@ -64,9 +64,11 @@ public class Meteo
     static Color C(float r, float g, float b) => new(r, g, b);
 
     /// <summary>Ce que le temps fait du climat, à n'importe quelle heure.</summary>
-    public Climat Teinte(Climat c)
+    public Climat Teinte(Climat c, float nuit = 0)
     {
         for (int i = 1; i < 6; i++) if (Force[i] > 0.002f) c = Climat.Fondu(c, Sous((Temps)i, c), Force[i]);
+        // La nuit, un orage n'éteint pas le sol sous les pattes.
+        float k = nuit * Mathf.Max(Eau, De(Temps.Neige)); c.ForceAmbiante *= 1f + 0.45f * k; c.ForceSoleil *= 1f + 0.5f * k;
         return c;
     }
 

@@ -134,7 +134,7 @@ public class Heures
         c.NuageClair = V(j.NuageClair, C(0.23f, 0.27f, 0.33f), 0.25f); c.NuageSombre = V(j.NuageSombre, C(0.060f, 0.074f, 0.100f), 0.25f);
         c.Astre = C(0.46f, 0.54f, 0.64f); c.Brume = V(j.Brume, C(0.105f, 0.138f, 0.175f), 0.35f);
         c.Soleil = C(0.64f, 0.76f, 0.96f); c.Ambiante = V(j.Ambiante, C(0.42f, 0.53f, 0.72f), 0.30f);
-        c.ForceSoleil = 0.85f; c.ForceAmbiante = 0.62f + 0.12f * j.ForceAmbiante; c.Densite = j.Densite * 1.4f + 0.0085f; c.Saturation = j.Saturation * 0.62f; c.Exposition = j.Exposition * 1.02f;
+        c.ForceSoleil = 0.85f; c.ForceAmbiante = 0.62f + 0.12f * j.ForceAmbiante; c.Densite = j.Densite * 1.4f + 0.0085f; c.Saturation = j.Saturation * 0.62f; c.Exposition = Mathf.Max(1.18f, j.Exposition * 1.02f);
         return c;
     }
 }
