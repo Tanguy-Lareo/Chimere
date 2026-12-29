@@ -45,7 +45,7 @@ public static class Exemples
             }
             bool Vise(string k) => slots.Contains(Slots.Base(k));   // cornes et yeux de plus suivent la tête
             foreach (var k in b.Parts.Keys.Where(Vise).ToList()) b.Parts.Remove(k);
-            foreach (var (k, e) in q.Parts) if (Vise(k)) b.Parts[k] = e;
+            foreach (var (k, e) in q.Parts) if (Vise(k)) { b.Parts[k] = e; if (e.Host == Slots.Tete && slots[0] != Slots.Tete) e.Pos = Chimere.Creatures.CreatureAssembler.SiegeSur(PartRegistry.Get(e.Id), b.Def(Slots.Tete)); }
             foreach (var x in quoi == "pattes" ? new[] { Slots.Avant, Slots.Arriere } : new[] { slots[0] }) { Gonfle(x); Tourne(x); }
         }
         return b;

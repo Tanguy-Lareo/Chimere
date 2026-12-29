@@ -172,17 +172,32 @@ public sealed class Carapace
         if (!de.Bon || !vers.Bon) return;
         // Petits : les anneaux se resserrent sur le haut du dos ; grands : ils s'épaississent et se soulèvent.
         float petit = Mathf.Min(1f, Taille), le_long = Mathf.Lerp(0.55f, 1f, petit), autour = Mathf.Lerp(0.40f, 1f, petit) * (Chez ? 1f : 0.90f), relief = Taille <= 1f ? Mathf.Lerp(0.5f, 1f, petit) : 1f + 0.9f * (Taille - 1f);
-        var vus = new Dictionary<Vector3I, Vector3>();
+        var vus = new Dictionary<Vector3I, Vector3>(); _sous = vers; _angles = new float[Pas * 2]; _s0 = 9; _s1 = -9;
         for (int i = 0; i < p.Length; i++)
         {
             var v = p[i]; var cle = new Vector3I(Mathf.RoundToInt(v.X * 20000), Mathf.RoundToInt(v.Y * 20000), Mathf.RoundToInt(v.Z * 20000));
             if (!vus.TryGetValue(cle, out var q))
             {
                 float s = de.Rang(v); var d = v - de.Centre(s); float a = de.Angle(d), h = d.Length() - de.Rayon(s, a), s2 = 0.52f + (s - 0.52f) * le_long, a2 = a * autour, r = vers.Rayon(Mathf.Clamp(s2, 0.03f, 0.97f), a2);
+                _s0 = Mathf.Min(_s0, s2); _s1 = Mathf.Max(_s1, s2); int c = Mathf.Clamp((int)(s2 * _angles.Length), 0, _angles.Length - 1); _angles[c] = Mathf.Max(_angles[c], Mathf.Abs(a2));
                 q = r <= 0 ? v : vers.Centre(s2) + vers.Dir(a2) * (r + (h > 0 ? h * relief : h) + (Chez ? 0f : 0.008f));
                 vus[cle] = q;
             }
             tuiles[i] = retour * q;
+        }
+    }
+
+    Tronc _sous; float[] _angles; float _s0, _s1;
+
+    /// <summary>Le pelage pris sous les anneaux s'y couche au lieu de les percer. Devant le premier, la crinière retombe librement.</summary>
+    public void Couche(Vector3[] poil)
+    {
+        if (_sous == null) return; var retour = VersModele.AffineInverse().ScaledLocal(Vector3.One / Taille);
+        for (int i = 0; i < poil.Length; i++)
+        {
+            var v = VersModele * poil[i] * Taille; float s = _sous.Rang(v); if (s < _s0 || s > _s1 - 0.015f) continue;
+            var d = v - _sous.Centre(s); float a = _sous.Angle(d); if (Mathf.Abs(a) > _angles[Mathf.Clamp((int)(s * _angles.Length), 0, _angles.Length - 1)] - 0.06f) continue;
+            float r = _sous.Rayon(Mathf.Clamp(s, 0.03f, 0.97f), a); if (r > 0 && d.Length() > r + 0.004f) poil[i] = retour * (_sous.Centre(s) + d.Normalized() * (r + 0.004f));
         }
     }
 

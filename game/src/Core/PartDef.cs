@@ -32,6 +32,9 @@ public partial class PartDef : Resource
     /// <summary>L'animal d'origine a six pattes : il porte cette patte (ou ce pied) au milieu aussi.</summary>
     [Export] public bool AuMilieu { get; set; }
 
+    /// <summary>Pièce de tête qui pousse sur la lèvre (barbillons) : sur une autre tête, elle retrouve la lèvre et non le front.</summary>
+    [Export] public bool Levre { get; set; }
+
     /// <summary>Membre qui nage au lieu de marcher : jamais posé au sol, sans extrémité.</summary>
     public bool Nageoire => Category == "nageoire";
 
