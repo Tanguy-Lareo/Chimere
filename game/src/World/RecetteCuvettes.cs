@@ -12,22 +12,23 @@ namespace Chimere.World;
 /// </summary>
 public static class RecetteCuvettes
 {
-    /// <summary>Pente (tangente) où l'on tient encore : 45 degrés, deux de moins que la bête la moins agile.</summary>
-    public const float Raide = 1f;
     /// <summary>Un endroit d'où l'on ne ressort pas : son point bas, ce qu'il compte de facettes, celles où l'on tient debout, et la région.</summary>
     public record struct Cuvette(Vector3 Dir, float Bas, int Facettes, int Debout, string Ou);
 
-    public static List<Cuvette> Cherche(Planete p, out int total)
+    public static List<Cuvette> Cherche(Planete p, out int total, out int decousus)
     {
-        int n = p.N, m = n + 1, t = 6 * m * m, nt = total = 12 * n * n; var pos = new Vector3[t]; var h = new float[t]; int NF = p.NP * p.NP;
+        int rompus = 0;
+        int n = p.N, m = n + 1, t = 6 * m * m, nt = total = 12 * n * n; var pos = new Vector3[t]; var h = new float[t]; var autre = new bool[t]; int NF = p.NP * p.NP;
         Parallel.For(0, 6 * NF, k =>
         {
             int f = k / NF, a = k / p.NP % p.NP, b = k % p.NP; var q = p.Parcelle(f, a, b); const int c = Planete.C;
+            // Deux parcelles voisines doivent trouver le même bord, chacune de son côté.
+            for (int i = 0; i <= c; i++) { if (a < p.NP - 1 && q[c * (c + 1) + i] != p.Parcelle(f, a + 1, b)[i] || b < p.NP - 1 && q[i * (c + 1) + c] != p.Parcelle(f, a, b + 1)[i * (c + 1)]) System.Threading.Interlocked.Increment(ref rompus); }
             for (int i = 0; i <= c; i++) for (int j = 0; j <= c; j++)
             {
                 if (i == c && a < p.NP - 1 || j == c && b < p.NP - 1) continue; var v = q[i * (c + 1) + j]; float l = v.Length(), alt = l - p.Rayon; var d = v / l;
                 // Dans l'eau on nage : la surface compte, pas le fond.
-                int o = (f * m + a * c + i) * m + b * c + j; float y = Mathf.Max(p.Merveilles?.Marche(d, alt) ?? alt, -0.5f); h[o] = y; pos[o] = d * (p.Rayon + y);
+                int o = (f * m + a * c + i) * m + b * c + j; float y = Mathf.Max(p.Merveilles?.Marche(d, alt) ?? alt, -0.5f); h[o] = y; autre[o] = p.AutreRegle(d); pos[o] = d * (p.Rayon + y);
             }
         });
         // Les arêtes du cube appartiennent à deux faces, les coins à trois : un seul numéro par sommet.
@@ -36,6 +37,7 @@ public static class RecetteCuvettes
         {
             int o = (f * m + i) * m + j; var k = (Vector3I)(pos[o] * 4).Round(); if (!coutures.TryGetValue(k, out int q)) { coutures[k] = q = o; jumeaux[o] = new(); } un[o] = q; jumeaux[q].Add(o);
         }
+        foreach (var l in jumeaux.Values) if (l.Count < 2) rompus++; decousus = rompus;
         // Facettes : deux par maille, coupées comme à l'affichage ; leur point bas, et si l'on y tient.
         var bas = new int[nt]; var tient = new bool[nt];
         (int a, int b, int c) Coins(int x)
@@ -46,7 +48,7 @@ public static class RecetteCuvettes
         Parallel.For(0, nt, x =>
         {
             var (a, b, c) = Coins(x); bas[x] = h[a] <= h[b] && h[a] <= h[c] ? a : h[b] <= h[c] ? b : c; bas[x] = un[bas[x]];
-            var nr = (pos[b] - pos[a]).Cross(pos[c] - pos[a]).Normalized(); float y = Mathf.Abs(nr.Dot(pos[a].Normalized())); tient[x] = y > 1f / Mathf.Sqrt(1f + Raide * Raide);
+            var nr = (pos[b] - pos[a]).Cross(pos[c] - pos[a]).Normalized(); float y = Mathf.Abs(nr.Dot(pos[a].Normalized())); tient[x] = y > 1f / Mathf.Sqrt(1f + Planete.Raide * Planete.Raide);
         });
         void Autour(int o, Action<int> fait)
         {
@@ -56,6 +58,8 @@ public static class RecetteCuvettes
         // À rebours depuis le départ : qui peut venir jusqu'ici ?
         var vu = new bool[nt]; var file = new Queue<int>(); void Prend(int x) { if (!vu[x]) { vu[x] = true; file.Enqueue(x); } }
         p.Maille(p.Depart, out int f0, out float x0, out float y0); Prend(((f0 * n + (int)x0) * n + (int)y0) << 1);
+        // Merveilles et bouches des montagnes creuses : leurs chemins à eux sont essayés à part.
+        for (int o = 0; o < t; o++) if (autre[o]) Autour(o, Prend);
         while (file.TryDequeue(out int x)) { var (a, b, c) = Coins(x); foreach (int o in new[] { a, b, c }) Autour(o, y => { if (!vu[y] && (tient[y] || bas[y] == un[o])) Prend(y); }); }
         var r = new List<Cuvette>(); var dedans = new List<int>();
         for (int x = 0; x < nt; x++)

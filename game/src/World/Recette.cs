@@ -25,7 +25,13 @@ public static class Recette
             if (g % 4 == 1) par.Eau = 1; if (g % 4 == 2) { par.Eau = 0; par.Relief = 1; } if (g % 8 == 3) { par.Temperature = 0; par.Humidite = 0; } if (g % 8 == 7) { par.Temperature = 1; par.Humidite = 1; }
             var t = Stopwatch.StartNew(); ulong f0 = Sauvages.Depart(); var p = new Planete(par); ulong filAvant = (Sauvages.Depart() - f0) / 1000; double ms = t.Elapsed.TotalMilliseconds; somme += ms;
             if (OS.GetCmdlineUserArgs().Contains("--empreinte")) { GD.Print($"[empreinte] {g} : {Empreinte.De(p)} ; planète en {ms:0} ms, {filAvant} ms de fil"); continue; }
-            if (OS.GetCmdlineUserArgs().Contains("--cuvettes")) { t.Restart(); var cu = RecetteCuvettes.Cherche(p, out int tot); GD.Print($"[cuvettes] {g} : {cu.Count} sur {tot} sommets en {t.ElapsedMilliseconds} ms : {string.Join(" ; ", cu.GroupBy(c => c.Ou).Select(q => $"{q.Key} ×{q.Count()}, dont {q.Count(c => c.Debout > 0)} où l'on tient (facettes {string.Join(",", q.Select(c => c.Facettes).OrderByDescending(x => x).Take(6))}, bas {q.Min(c => c.Bas):0.0} à {q.Max(c => c.Bas):0.0})"))}"); continue; }
+            if (OS.GetCmdlineUserArgs().Contains("--parts")) { var pa = Parts(p, out float me); GD.Print($"[parts] {g} : mer {me * 100:0} % ; {string.Join(", ", Biomes.Terres.OrderBy(z => pa[(int)z]).Take(4).Select(z => $"{Biomes.Nom(z)} {pa[(int)z] * 100:0.00} ({p.Regions.Count(q => q.Zone == z)}{(p.Regions.Max(q => q.Zone == z ? q.Elan : 0) is > 0 and var el ? $" élan {el:0} m" : "")})"))}"); continue; }
+            if (OS.GetCmdlineUserArgs().Contains("--eboulis"))
+            {
+                var l = new List<(int k, int n, double t, double f)>(); for (int k = 0; k < 6 * p.NP * p.NP && t.ElapsedMilliseconds < 60000; k += k % 40 == 39 ? 361 : 1) { var (n, tt, ff) = p.MesureEboulis(k / p.NP / p.NP, k / p.NP % p.NP, k % p.NP); l.Add((k, n, tt, ff)); }
+                GD.Print($"[eboulis] {g} : {l.Count} parcelles, terrain {l.Average(x => x.t):0.00} ms, fouille {l.Average(x => x.f):0.00} ms ; retouchées {l.Count(x => x.n > 0)} ; pires {string.Join(", ", l.OrderByDescending(x => x.f).Take(8).Select(x => $"n°{x.k} {x.f:0.0} ms {x.n} sommets"))}"); continue;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--cuvettes")) { t.Restart(); var cu = RecetteCuvettes.Cherche(p, out int tot, out int rompu); GD.Print($"[cuvettes] {g} : {cu.Count} sur {tot} facettes, {rompu} bords décousus, en {t.ElapsedMilliseconds} ms : {string.Join(" ; ", cu.GroupBy(c => c.Ou).Select(q => $"{q.Key} ×{q.Count()}, dont {q.Count(c => c.Debout > 0)} où l'on tient (facettes {string.Join(",", q.Select(c => c.Facettes).OrderByDescending(x => x).Take(6))}, bas {q.Min(c => c.Bas):0.0} à {q.Max(c => c.Bas):0.0})"))}"); continue; }
             var mal = Controle(p); defauts += mal.Count;
             var parts = Parts(p, out float mer);
             GD.Print($"[recette] {(mal.Count == 0 ? "OK   " : "ÉCHEC")} graine {g} « {par.Nom} » r={par.Rayon:0} eau={par.Eau:0.00} chaud={par.Temperature:0.00} humide={par.Humidite:0.00} relief={par.Relief:0.00} : {ms:0} ms, {p.Regions.Count} régions, {p.Lieux.Count} lieux de {p.Lieux.Select(l => l.Genre).Distinct().Count()} genres, mer {mer * 100:0} %, plus rare {Biomes.Nom(Biomes.Terres.MinBy(z => parts[(int)z]))} {Biomes.Terres.Min(z => parts[(int)z]) * 100:0.0} %, spéciaux {string.Join("+", Biomes.Speciaux.Select(z => p.Contrees.Count(c => c.Zone == z)))}{string.Concat(mal.Select(m => "\n           - " + m))}");
@@ -53,7 +59,10 @@ public static class Recette
     {
         var mal = new List<string>(); void V(bool ok, string m) { if (!ok) mal.Add(m); }
         var parts = Parts(p, out float mer);
-        foreach (var z in Biomes.Terres) V(parts[(int)z] > 0.004f, $"{Biomes.Nom(z)} presque absent ({parts[(int)z] * 100:0.0} %)");
+        foreach (var z in Biomes.Terres) V(parts[(int)z] > 0.005f, $"{Biomes.Nom(z)} presque absent ({parts[(int)z] * 100:0.0} %)");
+        // D'où que l'on soit, on ressort à pied ou à la nage ; et deux parcelles voisines ont trouvé les mêmes éboulis.
+        var trous = RecetteCuvettes.Cherche(p, out _, out int decousus); V(decousus == 0, $"{decousus} bords de parcelles décousus");
+        V(trous.Count == 0, $"{trous.Count} endroits sans sortie : {string.Join(", ", trous.Take(6).Select(c => $"{c.Ou} ({c.Facettes} facettes, altitude {c.Bas:0.0}, {c.Dir})"))}");
         Speciaux(p, V); RecetteFonds.Controle(p, V); EssaisCreux.Recette(p, V); if (OS.GetCmdlineUserArgs().Contains("--plan-creux")) foreach (var m in p.Massifs) EssaisCreux.Dessine(p, m);
         float voulu = Mathf.Lerp(0.04f, 0.72f, p.Param.Eau);
         V(Mathf.Abs(mer - voulu) < 0.2f, $"mer {mer:0.00} pour {voulu:0.00} demandé");

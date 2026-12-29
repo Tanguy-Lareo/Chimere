@@ -57,6 +57,8 @@ public class Region
     public string Nom;
     /// <summary>Climat local (0 à 1) et submersion (0 = terre ferme).</summary>
     public float Chaud, Humide, Mer;
+    /// <summary>Mètres gagnés sur les voisines ; nul, sauf pour un pays qui serait trop petit.</summary>
+    public float Elan;
 }
 
 /// <summary>Un lieu à découvrir.</summary>
@@ -128,6 +130,7 @@ public partial class Planete
         Continents(); PlaceRegions(r); Relie(); ChoisitDepart(); PlaceSpeciaux(); PlaceMontagnes(); if (complet) { Merveilles = new Merveilles(this); PlaceLieux(); Merveilles.Inscrit(); }
         PlaceFonds(); if (complet) { PlaceLieuxMarins(); PlaceAteliers(); }
         _lieuxPres = new Voisinages((c, r) => { var l = new List<int>(); for (int i = 0; i < Lieux.Count; i++) if (Lieux[i].Merveille == null && Lieux[i].Fond == null && Lieux[i].Dir.DistanceTo(c) <= r + (Lieux[i].Emprise * 1.9f + 1f) / Rayon) l.Add(i); return l; });
+        if (complet && pas == Pas) _terrain = new Terrain[_parc.Length];
     }
 
     // ---------- Couleurs de la planète ----------
@@ -219,11 +222,43 @@ public partial class Planete
             q.Zone = (Zone)b; compte[b]++;
         }
         foreach (var q in Regions) q.Nom = Noms.Mot(r);
-        _regionsPres = new Voisinages((c, r) =>
+        Voisine(); Agrandit();
+    }
+    void Voisine() => _regionsPres = new Voisinages((c, r) =>
+    {
+        var l = new List<int>(); float min = 9f; foreach (var q in Regions) min = Mathf.Min(min, q.Dir.DistanceTo(c) - q.Elan / Rayon);
+        for (int i = 0; i < Regions.Count; i++) if (Regions[i].Dir.DistanceTo(c) - Regions[i].Elan / Rayon <= min + 2 * r + 140f / Rayon) l.Add(i); return l;
+    });
+
+    /// <summary>Part de la planète que tout pays couvre au moins, mer déduite.</summary>
+    public const float PartMin = 0.006f;
+
+    /// <summary>
+    /// Un pays que la mer a mangé repousse ses voisins jusqu'à couvrir sa part. Sa frontière avance de quelques dizaines de mètres ;
+    /// aucun voisin ne perd son cœur, et une planète où chacun a déjà sa place ne change pas.
+    /// </summary>
+    void Agrandit()
+    {
+        const int n = 6000; var parts = new int[Biomes.Nb];
+        for (int tour = 0; tour < 14; tour++)
         {
-            var l = new List<int>(); float min = 9f; foreach (var q in Regions) min = Mathf.Min(min, q.Dir.DistanceTo(c));
-            for (int i = 0; i < Regions.Count; i++) if (Regions[i].Dir.DistanceTo(c) <= min + 2 * r + 140f / Rayon) l.Add(i); return l;
-        });
+            Array.Clear(parts); System.Threading.Tasks.Parallel.For(0, 24, bloc =>
+            {
+                Span<float> w = stackalloc float[Biomes.Nb]; Span<int> ici = stackalloc int[Biomes.Nb]; ici.Clear();
+                for (int i = bloc; i < n; i += 24) { var d = Fibonacci(i, n, 0); Poids(d, w, out _); int b = 0; for (int k = 1; k < w.Length; k++) if (w[k] > w[b]) b = k; if (Mer(d) <= 0.5f || b == (int)Zone.Lagon) ici[b]++; }
+                for (int k = 0; k < Biomes.Nb; k++) System.Threading.Interlocked.Add(ref parts[k], ici[k]);
+            });
+            bool bouge = false;
+            foreach (var z in Biomes.Terres)
+            {
+                if (parts[(int)z] >= PartMin * n) continue; bool grandit = false;
+                foreach (var q in Regions) if (q.Zone == z) { float place = Regions.Where(o => o != q).Min(o => o.Dir.DistanceTo(q.Dir) * Rayon - o.Elan) * 0.62f; if (q.Elan + 25f <= place) { q.Elan += 25f; grandit = true; } }
+                // Cerné par la mer ou par trop près : il prend la région terrestre la plus proche d'un pays ordinaire qui en a d'autres.
+                if (!grandit && Regions.Where(o => (int)o.Zone < Biomes.NbBase && o.Zone != z && o.Mer < 0.3f && Regions.Count(x => x.Zone == o.Zone) > 1 && parts[(int)o.Zone] > 3 * PartMin * n).MinBy(o => Regions.Where(q => q.Zone == z).Min(q => q.Dir.DistanceSquaredTo(o.Dir))) is { } prise) { prise.Zone = z; grandit = true; }
+                bouge |= grandit;
+            }
+            if (!bouge) return; Voisine();
+        }
     }
     Voisinages _regionsPres, _lieuxPres, _pistesPres;
 
@@ -274,7 +309,7 @@ public partial class Planete
         // Une région plus loin de 135 m que la plus proche ne pèse rien : seules comptent celles du voisinage.
         var pres = _regionsPres.En(gauchi); Span<float> e = stackalloc float[pres.Length];
         int mieux = 0;
-        for (int i = 0; i < e.Length; i++) { e[i] = gauchi.DistanceTo(Regions[pres[i]].Dir) * Rayon; if (e[i] < e[mieux]) mieux = i; }
+        for (int i = 0; i < e.Length; i++) { e[i] = gauchi.DistanceTo(Regions[pres[i]].Dir) * Rayon - Regions[pres[i]].Elan; if (e[i] < e[mieux]) mieux = i; }
         w.Clear(); float s = 0;
         for (int i = 0; i < e.Length; i++)
         {
@@ -447,6 +482,8 @@ public partial class Planete
     {
         int k = Cle(f, a, b); var p = System.Threading.Volatile.Read(ref _parc[k]);
         if (p != null) return p;
+        // Un relief au vrai pas, sur une planète achevée, reçoit ses éboulis ; un aperçu s'en passe.
+        if (_terrain != null) { p = AvecEboulis(f, a, b); System.Threading.Volatile.Write(ref _parc[k], p); return p; }
         p = new Vector3[(C + 1) * (C + 1)];
         for (int i = 0; i <= C; i++) for (int j = 0; j <= C; j++) p[i * (C + 1) + j] = Calcule(f, a * C + i, b * C + j);
         System.Threading.Volatile.Write(ref _parc[k], p);
