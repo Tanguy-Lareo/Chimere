@@ -38,6 +38,12 @@ public partial class Monde : Node3D
     Vector3 _butAuto;
     int _etapeAuto;
 
+    /// <summary>Un essai qui lève une erreur le dit et s'arrête, au lieu de tourner à vide.</summary>
+    async void Surveille(System.Threading.Tasks.Task essai)
+    {
+        try { await essai; } catch (System.Exception e) { GD.Print($"[essai] ÉCHEC essai interrompu : {e}"); GetTree().Quit(1); }
+    }
+
     public override async void _Ready()
     {
         ProcessPriority = -90;   // avant la bête, la caméra et la faune
@@ -62,7 +68,7 @@ public partial class Monde : Node3D
         Hud.LeveNoir();
         _pret = true;
         if (_dossierCaptures != null) { _ = new Captures(this, _dossierCaptures).Lance(); return; }
-        if (_essai) { _ = Globe != null ? new EssaisPlanete(this).Lance() : new Essais(this).Lance(); return; }
+        if (_essai) { Surveille(Globe != null ? new EssaisPlanete(this).Lance() : new Essais(this).Lance()); return; }
         if (!_auto) Input.MouseMode = Input.MouseModeEnum.Captured;
     }
 
@@ -76,7 +82,7 @@ public partial class Monde : Node3D
 
         Joueur = new Joueur();
         AddChild(Joueur);
-        var bp = Session.Current ?? (_animal == "melange" ? Melange() : Exemples.Get(_animal));
+        var bp = Session.Current ?? (_animal == "melange" ? Melange() : _animal.StartsWith("geant-") ? Geant(_animal[6..]) : Exemples.Get(_animal));
         Joueur.Prepare(bp, Sol);
         if (Joueur.Aquatique) Globe?.PartDeLEau();
         Joueur.Place(Sol.PointDepart, Sol.CapDepart);
@@ -158,6 +164,9 @@ public partial class Monde : Node3D
             if (PartRegistry.Get($"{animal}_{slot}") != null) bp.Parts[slot] = new PartEntry { Id = $"{animal}_{slot}", Scale = 1f };
         return bp;
     }
+
+    /// <summary>Bête aux pièces gonflées comme le permet l'atelier (essais des galeries).</summary>
+    static CreatureBlueprint Geant(string animal) { var bp = CreatureBlueprint.Pure(animal); foreach (var e in bp.Parts.Values) e.Scale = PartRegistry.Get(e.Id)?.MaxScale ?? e.Scale; return bp; }
 
     void VersBuilder()
     {
@@ -254,7 +263,7 @@ public partial class Monde : Node3D
         }
         SuiviDecor(); Hud.Etiquettes(Sauvages, Cam, Joueur);
         if (_dossierCaptures == null) Ambiance.Suit(Sol, Joueur.GlobalPosition, dt);
-        Ambiance.Immerge(Sol, Cam, dt);
+        Ambiance.Immerge(Sol, Cam, dt); Ambiance.Enfonce(Sol, Cam.GlobalPosition, dt);
         if (Joueur.Bete?.Walker is { } souffle) Ambiance.Souffle(Sol, souffle.Mouth, Joueur.Plonge && Joueur.Fond > 0.3f && Joueur.Bete.Branchies != true, Survie == null ? 1f : Survie.Souffle / Mathf.Max(1f, Survie.SouffleMax), dt);
         Dangers?.Suit(dt); Bancs?.Suit(dt);
         Hud.Vignette(0.16f + 0.42f * Bruit.Lisse(0.6f, 1f, Ambiance.Lourdeur));

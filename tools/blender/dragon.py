@@ -9,6 +9,8 @@ import numpy as np
 
 from atelier import *
 from atelier import _alea
+from membrane import Voilure, endroit
+from oiseau import Bouclier
 from varan import trou
 
 A = "dragon"
@@ -551,13 +553,27 @@ def _poly(P, u):
     return np.array([np.interp(s, l, P[:, k]) for k in range(3)])
 
 
-def voile(A_, B_, feston, creux, nu=4, nv=6, teinte=0.0):
+# Aile repliée, vue de profil : le poignet en haut de l'épaule, les doigts couchés vers la croupe, l'avant-bras en travers devant
+CONTOUR = dict(avant=((0.06, 0.105), (-0.05, 0.060), (-0.085, -0.04), (-0.05, -0.165), (0.08, -0.265)), haut=((0.06, 0.105), (0.36, 0.080), (0.68, -0.015), (1.0, -0.190)),
+               bas=((0.08, -0.265), (0.36, -0.315), (0.64, -0.310), (0.95, -0.245)), bout=((1.0, -0.190), (0.995, -0.215), (0.95, -0.245)))
+REPLI = Voilure(Bouclier(1.08, bombe=0.20, rentre=(0.10, 0.02), **CONTOUR), {
+    "F1": [(0, 0.03, 0.16), (0.30, 0.30, 0.08), (0.65, 0.68, 0.11), (1, 1.06, 0.45)],
+    "F2": [(0, 0.03, 0.16), (0.30, 0.28, 0.32), (0.65, 0.62, 0.37), (1, 0.97, 0.62)],
+    "F3": [(0, 0.03, 0.16), (0.30, 0.25, 0.54), (0.65, 0.53, 0.64), (1, 0.85, 0.84)],
+    "bord": [(0, 0.03, 0.16), (0.22, 0.13, 0.46), (0.46, 0.27, 0.80), (0.75, 0.45, 0.93), (1, 0.64, 0.99)],
+    "bras": [(0, 0.15, 0.40), (0.5, 0.21, 0.66), (1, 0.30, 0.84)],
+    "avant-bras": [(0, 0.30, 0.86), (0.5, 0.16, 0.50), (0.9, 0.03, 0.15), (1, 0.00, 0.09)]})
+
+
+def voile(A_, B_, feston, creux, nu=4, nv=6, teinte=0.0, noms=None, etage=0.0):
     """Membrane tendue entre deux doigts : bord libre festonné, ventre gonflé vers l'intérieur. Deux faces."""
     g = Geo()
     A_, B_ = lisse(A_, 3), lisse(B_, 3)
     nrm = np.cross(_poly(A_, 0.9) - np.asarray(A_[0]), _poly(B_, 0.9) - np.asarray(B_[0])); nrm /= np.linalg.norm(nrm)
-    if nrm[0] < 0:
+    envers = nrm[0] < 0
+    if envers:
         nrm = -nrm
+    s = REPLI.sens(*noms, envers)
     R = []
     for i in range(nu + 1):
         row = []
@@ -568,8 +584,10 @@ def voile(A_, B_, feston, creux, nu=4, nv=6, teinte=0.0):
         R.append(row)
     bord = lambda i, j: i in (0, nu) or j in (0, nv)
     ids = None
+    place = lambda i, j, cote: REPLI.toile(*noms, i / nu * (1 - feston * (math.sin(math.pi * j / nv) ** 0.65 if 0 < j < nv else 0)), j / nv, 0 if bord(i, j) else cote * s, feston, etage=etage)
     for cote in (1, -1):                                                                           # deux nappes cousues au bord
         ids = [[ids[i][j] if ids and bord(i, j) else g.vert(p + nrm * (0 if bord(i, j) else 0.002 * cote), MEMBRANE) for j, p in enumerate(r)] for i, r in enumerate(R)]
+        g.pli.update({ids[i][j]: place(i, j, cote) for i in range(nu + 1) for j in range(nv + 1)})
         for i in range(nu):
             for j in range(nv):
                 q = (ids[i][j], ids[i + 1][j], ids[i + 1][j + 1], ids[i][j + 1])
@@ -591,15 +609,24 @@ def aile():
     os_ = lambda t, j, p: mix(mix(OLIVE, OLIVE_SOMBRE, 0.25), OLIVE_CLAIR, 0.95 if j in (0, 1) else 0.2)
     g = Geo()
 
+    def pose(o, n, nom, **k):
+        i0 = len(g.v)
+        g.add(o)
+        REPLI.tube(g, i0, n, lambda t: REPLI.en(nom, t), **k)
+
     def doigt(P, r0, r1, n=5, m=2):
         L = lisse(P, m)
         k = len(L) - 1
         return boudin([tuple(p) + (r0 + (r1 - r0) * (i / k) ** 0.8,) for i, p in enumerate(L)], os_, n=n, axe=(0, 0, 1), mat=ROBE, nuance=0.12)
-    g.add(boudin([W0[:2] + (W0[2] - 0.03, 0.078), (0.180, 0.150, 0.735, 0.064), (0.250, 0.070, 0.785, 0.047), W1 + (0.036,), (0.318, -0.005, 0.812, 0.002)], os_, n=7, axe=(0, 0, 1), mat=ROBE, nuance=0.14))
-    g.add(boudin([(0.300, 0.015, 0.785, 0.030), (0.300, 0.080, 0.868, 0.048), (0.290, 0.230, 1.000, 0.037), (0.278, 0.380, 1.110, 0.026), W2[:1] + (0.440, 1.138, 0.030), W2[:1] + (0.480, 1.130, 0.003)], os_, n=7, axe=(1, 0, 0), mat=ROBE, nuance=0.14))
-    g.add(doigt(F1, 0.0230, 0.0035), doigt(F2, 0.0185, 0.0030), doigt(F3, 0.0160, 0.0030))
-    g.add(voile(F1, F2, 0.30, 0.050), voile(F2, F3, 0.24, 0.040, teinte=0.12), voile(F3, BORD, 0.10, 0.030, teinte=0.25))
+    pose(boudin([W0[:2] + (W0[2] - 0.03, 0.078), (0.180, 0.150, 0.735, 0.064), (0.250, 0.070, 0.785, 0.047), W1 + (0.036,), (0.318, -0.005, 0.812, 0.002)], os_, n=7, axe=(0, 0, 1), mat=ROBE, nuance=0.14), 7, "bras", etage=lambda t: 0.004 - 0.10 * max(0.0, 1 - t / 0.55) ** 1.5, gros=lambda t: 0.45 + 0.55 * min(1.0, t / 0.5))
+    pose(boudin([(0.300, 0.015, 0.785, 0.030), (0.300, 0.080, 0.868, 0.048), (0.290, 0.230, 1.000, 0.037), (0.278, 0.380, 1.110, 0.026), W2[:1] + (0.440, 1.138, 0.030), W2[:1] + (0.480, 1.130, 0.003)], os_, n=7, axe=(1, 0, 0), mat=ROBE, nuance=0.14), 7, "avant-bras", etage=0.014, dehors=True)
+    for P, r, nom in ((F1, (0.0230, 0.0035), "F1"), (F2, (0.0185, 0.0030), "F2"), (F3, (0.0160, 0.0030), "F3")):
+        pose(doigt(P, *r), 5, nom, gros=1.35, plat=1.0)
+    g.add(voile(F1, F2, 0.30, 0.050, noms=("F1", "F2")), voile(F2, F3, 0.24, 0.040, teinte=0.12, noms=("F2", "F3")), voile(F3, BORD, 0.10, 0.030, teinte=0.25, noms=("F3", "bord")))
+    i0 = len(g.v)
     g.add(griffe((0.278, 0.470, 1.132), (0.300, 0.560, 1.072), 0.0190, col=CORNE_B, pointe=IVOIRE, courbe_=0.45))
+    REPLI.rigide(g, i0, (0.278, 0.440, 1.128), (0.005, 0.11), 0.020, k=1.2, tangage=10)
+    endroit(g, A)
     return g
 
 

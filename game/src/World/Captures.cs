@@ -240,10 +240,23 @@ public class Captures
             j.Voulu = new Vector3(Mathf.Sin(0.6f), 0, Mathf.Cos(0.6f)); await Images(40); RenderingServer.RenderLoopEnabled = true; await Images(6); Enregistre(nom); j.Voulu = Vector3.Zero;
         }
         await CapturesFonds.Lance(_m, Voulue, Images, Enregistre);
+        await CapturesCreux.Lance(_m, Voulue, Images, Enregistre);
         if (Voulue("carte"))
         {
             for (int i = 0; i < p.Regions.Count; i += 2) _m.Exploration.Carnet.Regions.Add(i); for (int i = 0; i < p.Lieux.Count; i += 5) _m.Exploration.Carnet.Lieux.Add(i);
             _m.OuvreCarte(true); while (_m.Exploration.Carte.Globe.P == null) await Images(1); await Images(4); Enregistre("carte"); _m.OuvreCarte(false);
+        }
+        // En pleine course, la même image juste avant et juste après chaque changement de forme du décor : ce qui diffère est ce que l'œil verrait sauter.
+        foreach (var (nom, zone) in new[] { ("course-bosquet", Zone.Bosquet), ("course-prairie", Zone.Prairie), ("course-neige", Zone.Neige) })
+        {
+            if (!Voulue(nom)) continue; var j = _m.Joueur; if (_m.Sauvages != null) _m.Sauvages.Actives = false; g.Rejoint(Endroit(p, zone)); j.Place(Vector3.Zero, Mathf.Pi); _m.Cam.Cadre(j, g); _m.Cam.Suit = true; _m.Cam.Lacet = 0f; _m.Cam.Tangage = 0.1f; _m.Ambiance.Suit(g, Vector3.Zero, 0, true); _m.Survie.Insensible = true;
+            RenderingServer.RenderLoopEnabled = false; j.Voulu = Vector3.Forward; j.Sprint = true; await Images(70);
+            for (int i = 0; i < 12; i++)
+            {
+                g.FormesFigees = true; await Images(4); _m.GetTree().Paused = true; Engine.TimeScale = 0; RenderingServer.RenderLoopEnabled = true; await Images(3); Enregistre($"{nom}-{i:00}-a");
+                g.FormesFigees = false; g.SuitFormes(true); await Images(3); Enregistre($"{nom}-{i:00}-b"); RenderingServer.RenderLoopEnabled = false; Engine.TimeScale = 1; _m.GetTree().Paused = false;
+            }
+            RenderingServer.RenderLoopEnabled = true; j.Voulu = Vector3.Zero; j.Sprint = false;
         }
         if (Voulue("marche"))
         {

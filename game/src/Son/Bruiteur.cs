@@ -52,7 +52,7 @@ public class Bruiteur
         if (_sol.NormalAt(p.X, p.Z).Y < 0.80f) return "roche";
         var z = _sol.ZoneAt(p.X, p.Z);
         if (h < 0.9f && z is not (Zone.Marais or Zone.Neige) && _sol.Salee(p.X, p.Z)) return "sable";
-        return z switch { Zone.Neige => "neige", Zone.Desert or Zone.Lagon or Zone.Mer => "sable", Zone.Marais => "boue", Zone.Feu or Zone.Soufre or Zone.Cristal or Zone.Foudre => "roche", _ => "herbe" };
+        return z switch { Zone.Neige => "neige", Zone.Desert or Zone.Lagon or Zone.Mer => "sable", Zone.Marais => "boue", Zone.Feu or Zone.Soufre or Zone.Cristal or Zone.Foudre or Zone.Montagne => "roche", _ => "herbe" };
     }
 
     float R(float a, float b) => a + (float)_r.NextDouble() * (b - a);

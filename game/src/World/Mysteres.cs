@@ -1678,7 +1678,7 @@ public static partial class Mysteres
         for (int i = 8; i < n; i++)
         {
             float r = pas * Mathf.Sqrt(i), a = a0 + sens * i * 2.39996f, t = r / (pas * Mathf.Sqrt(n)); if (Mathf.Abs(Mathf.Wrap(a - Allee(r), -Mathf.Pi, Mathf.Pi)) * r < 2.1f) continue;
-            float h = Mathf.Lerp(H * 0.50f, 1.4f, Mathf.Pow(t, 0.75f)) * rng.R(0.7f, 1.25f); var d = (Vector3.Up + Rond(a, 0.10f + 0.35f * t) + rng.Dir() * 0.08f).Normalized(); var p = Rond(a, r, -2.1f); var c = Nu(verre, rng.R(0.85f, 1.1f));
+            float h = Mathf.Lerp(H * 0.50f, 1.4f, Mathf.Pow(t, 0.75f)) * rng.R(0.7f, 1.25f); h = Mathf.Min(h, (17.8f - r) / 0.55f); var d = (Vector3.Up + Rond(a, 0.10f + 0.35f * t) + rng.Dir() * 0.08f).Normalized(); var p = Rond(a, r, -2.1f); var c = Nu(verre, rng.R(0.85f, 1.1f));
             Cristal(m.Solide, rng, p, d, h + 2.1f, h * rng.R(0.055f, 0.095f) + 0.16f, c, rng.Oui(0.55f) ? m.Lueur : null, Alpha(feu, 0.08f));
             int ns = rng.Next(1, 4);
             for (int k = 0; k < ns; k++) { float b = rng.R(0, 6.28f), hs = h * rng.R(0.25f, 0.5f); Cristal(m.Solide, rng, Rond(a, r, -0.4f) + Rond(b, 0.12f * h * 0.6f + 0.1f), (Vector3.Up + Rond(b, 0.65f)).Normalized(), hs + 0.4f, hs * 0.10f + 0.07f, Nu(c, 0.9f)); }

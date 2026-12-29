@@ -120,6 +120,7 @@ public partial class ApercuGlobe : Node3D
             [Zone.Feu] = (new[] { Modeles.Calcine(702, 7f) }, 0.22f, 5.5f),
             [Zone.Soufre] = (new[] { Modeles.Cheminee(762, 3f) }, 0.25f, 3.5f),
             [Zone.Cristal] = (new[] { Modeles.GrandCristal(821, 9f, new Color(0.34f, 0.70f, 0.96f), new Color(0.62f, 0.44f, 0.98f)), Modeles.GrandCristal(824, 9f, new Color(0.62f, 0.44f, 0.96f), new Color(0.36f, 0.80f, 0.96f)) }, 0.7f, 8f),
+            [Zone.Montagne] = (new[] { F(Modeles.Sapin(182, 9f, 0.75f)) }, 0.10f, 5.5f),
             [Zone.Foudre] = (new[] { Modeles.Paratonnerre(922, 9f), Modeles.Fendu(902, 8f) }, 0.32f, 6.5f),
         };
         const int n = 2600; Span<float> w = stackalloc float[Biomes.Nb];

@@ -524,3 +524,19 @@ sur le corps porteur, au lieu d'un éventail resserré par les os. À 250 % elle
 roussette, aux ailes de membrane, suivront.
 
 ![](captures/80-ailes-repliees.jpg)
+
+## 36. Montagnes creuses, première partie
+
+Demande : « un biome de montagne avec des cavernes et galeries pleines de champignons luminescents ».
+
+- **Massifs** : un à trois par planète, trois sommets enneigés de 40 à 70 m, trois ou quatre bouches au pied (`Creux.cs`).
+- **Réseau** tiré de la graine : cinq à huit salles, une grande salle de 45 m à piliers, 450 à 700 m de galeries, toujours deux issues par salle. On y entre à pied, sans chargement.
+- **Sol à deux étages** : `HeightAt(x, z, y)` rend le sol de l'étage où se trouve `y`. Hors des galeries, le résultat est exactement celui d'avant ; `--volet=creux` le vérifie sur 65 000 mesures.
+- **Grandes bêtes** : elles passent par les bouches principales et la grande salle. Devant un boyau trop étroit, elles s'arrêtent et baissent la tête. La mesure tient compte des pièces gonflées.
+- **Vol** : la voûte borne la montée ; une grande voilière se pose dans les boyaux.
+- **Noir** : le jour s'éteint sur 15 m. La lumière des champignons est cuite dans la roche ; quatre vraies lampes au plus suivent la bête, pour elle seule.
+- **Décor** : les changements de forme à 13–66 m se fondent point par point (`fondu.gdshaderinc`). Avant, un arbre changeait d'un coup de silhouette.
+- Essais : `--essai --volet=creux --creature=geant-rhinoceros` (pièces au maximum), `--recette --plan-creux` (plan des réseaux). Captures : `--seul=creux-bouche,creux-grande`.
+- **Reste** (deuxième partie) : champignons plus étranges, lueurs qui réagissent, lac noir, sons, la chose à ne pas réveiller, un lieu au fond.
+
+![](captures/84-montagnes-creuses.jpg)

@@ -93,3 +93,7 @@ dans_eau={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+jour_dehors={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

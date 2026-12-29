@@ -216,7 +216,7 @@ void sky(){
         for (int k = 0; k < Rangs.Length; k++)
         {
             int i = (int)Rangs[k]; var l = _biomes.GetChild(k); var b = (ColorRect)l.GetChild(1).GetChild(0); b.Size = new Vector2(74f * c[i] / max, 7);
-            b.Color = Rangs[k] switch { Zone.Mer => Biomes.EauMer.Lightened(0.15f), Zone.Feu => new Color(0.92f, 0.36f, 0.10f), Zone.Soufre => new Color(0.86f, 0.74f, 0.24f), Zone.Cristal => new Color(0.52f, 0.44f, 0.90f), Zone.Foudre => new Color(0.58f, 0.72f, 0.96f), _ => (Zone)i is Zone.Lagon ? Biomes.Tous[i].Eau : Biomes.Tous[i].Sol1.Lerp(Biomes.Tous[i].Herbe1, Mathf.Min(1, Biomes.Tous[i].Rase)).Lightened(0.12f) };
+            b.Color = Rangs[k] switch { Zone.Mer => Biomes.EauMer.Lightened(0.15f), Zone.Feu => new Color(0.92f, 0.36f, 0.10f), Zone.Soufre => new Color(0.86f, 0.74f, 0.24f), Zone.Cristal => new Color(0.52f, 0.44f, 0.90f), Zone.Foudre => new Color(0.58f, 0.72f, 0.96f), Zone.Montagne => new Color(0.50f, 0.55f, 0.62f), _ => (Zone)i is Zone.Lagon ? Biomes.Tous[i].Eau : Biomes.Tous[i].Sol1.Lerp(Biomes.Tous[i].Herbe1, Mathf.Min(1, Biomes.Tous[i].Rase)).Lightened(0.12f) };
             ((Label)l.GetChild(2)).Text = $"{100f * c[i] / n:0} %";
         }
         if (p.Lieux.Count > 0)
