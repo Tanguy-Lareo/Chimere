@@ -96,7 +96,7 @@ public class EssaisCellule
         int n = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--graines=")) is { } g ? int.Parse(g[10..]) : 24; string seul = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--mesure="))?[9..];
         foreach (bool novice in new[] { true, false }) foreach (var regime in new[] { Regime.Algues, Regime.Chair, Regime.Deux }.Where(r => seul == null || r.ToString().ToLowerInvariant() == seul))
         {
-            var durees = new List<float>(); var morts = new List<int>(); var parPalier = new float[5]; var mortsPalier = new int[5]; var causes = new List<string>(); float alerte = 0, total = 0; int abandons = 0; var premiere = new List<float>();
+            var durees = new List<float>(); var morts = new List<int>(); var parPalier = new float[5]; var mortsPalier = new int[5]; var causes = new List<string>(); float alerte = 0, total = 0; int abandons = 0, proies = 0; var premiere = new List<float>();
             for (int k = 1; k <= n; k++)
             {
                 var e = new Ecosysteme(100 + k, null); e.Commence(PhaseCellule.PlanDe(regime)); var h = new Humain(e, regime, novice, k); bool fini = false; e.Termine += () => fini = true; float mort1 = -1;
@@ -107,9 +107,9 @@ public class EssaisCellule
                     if (++pas % 300 == 0 && h.Envie() is { } p) { e.Adn -= Organites.Fiche(p.O).Cout; e.Plan.Poses.Add(p); h.Achete(p); e.Refait(); }
                     if (pas % 3000 == 0) await _m.ToSignal(_m.GetTree(), SceneTree.SignalName.ProcessFrame);
                 }
-                if (!fini) abandons++; durees.Add(e.Temps / 60); morts.Add(e.Morts); if (mort1 >= 0) premiere.Add(mort1);
+                if (!fini) abandons++; durees.Add(e.Temps / 60); morts.Add(e.Morts); proies += e.Avalees; if (mort1 >= 0) premiere.Add(mort1);
             }
-            GD.Print($"[mesure] {(novice ? "novice " : "habitué")} {regime,-6} : {durees.Average():0.0} min ({durees.Min():0.0} à {durees.Max():0.0}), {morts.Average():0.0} morts ({string.Join(" ", morts)}), en danger {100 * alerte / total:0} %, première mort {(premiere.Count > 0 ? premiere.Average() : 0):0} s, paliers {string.Join(" / ", parPalier.Select(x => $"{x / n:0}"))} s, morts par palier {string.Join(" / ", mortsPalier)}, abandons {abandons} ; {string.Join(", ", causes.GroupBy(c => c).Select(g => $"{g.Key} ×{g.Count()}"))}");
+            GD.Print($"[mesure] {(novice ? "novice " : "habitué")} {regime,-6} : {durees.Average():0.0} min ({durees.Min():0.0} à {durees.Max():0.0}), {morts.Average():0.0} morts ({string.Join(" ", morts)}), {proies / (float)n:0} proies avalées, en danger {100 * alerte / total:0} %, première mort {(premiere.Count > 0 ? premiere.Average() : 0):0} s, paliers {string.Join(" / ", parPalier.Select(x => $"{x / n:0}"))} s, morts par palier {string.Join(" / ", mortsPalier)}, abandons {abandons} ; {string.Join(", ", causes.GroupBy(c => c).Select(g => $"{g.Key} ×{g.Count()}"))}");
         }
     }
 

@@ -761,3 +761,12 @@ Attention : cette section et sa planche dévoilent les secrets.
 - **À recontrôler** : la pente du départ n'a jamais été vérifiée. `Planete.Aplomb` et `Normale` attendent une position ; appelés avec une direction de
   longueur 1, ils répondent « plat » partout. La recette le faisait, et d'autres appels aussi (secrets, aventure, atterrissage, essais). Correction en cours.
 - **Écarté à la fusion** : `HighMemoryPercent=99` dans le projet. Gain en jeu non prouvé, et une petite machine y perdrait sa marge de mémoire.
+
+## 55. Cellule carnivore moins lente
+
+- **Constat** : 40 parties par profil de joueur imité. Une débutante carnivore mettait 17,9 min en moyenne, jusqu'à 24,6, contre 11,7 pour
+  une brouteuse ; 217 s au premier palier contre 60. Une partie entière de l'automate a dépassé 25 min.
+- **Cause** : elle ne mangeait que ses prises, quand la brouteuse a toujours des algues autour d'elle.
+- **Remède** : des lambeaux de chair à la dérive, douze au premier palier, quatre au dernier (`Ecosysteme.Lambeaux`), pour ce seul régime.
+- **Après** : 13,9 min (9,0 à 20,3) pour une débutante, 10,2 pour une habituée. Elle chasse toujours : 44 proies par partie, contre 52.
+- `--mesure` donne aussi les proies avalées ; capture `lambeaux`.
