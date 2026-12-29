@@ -565,7 +565,7 @@ public partial class Planete
 
     public Vector3 Normale(Vector3 p, float e = 0.9f, bool nu = false)
     {
-        var b = Base(p.Normalized());
+        p = p.Normalized() * Rayon; var b = Base(p.Normalized());   // une simple direction convient aussi : l'écart se compte en mètres au sol
         var n = (Sol(p + b.Z * e, nu) - Sol(p - b.Z * e, nu)).Cross(Sol(p + b.X * e, nu) - Sol(p - b.X * e, nu));
         return n.Normalized();
     }

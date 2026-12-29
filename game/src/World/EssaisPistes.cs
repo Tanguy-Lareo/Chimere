@@ -29,7 +29,8 @@ public static class EssaisPistes
         return $"altitude {p.Altitude(de):0.0}, {p.ZoneAt(de)} ; {string.Join(" ; ", dit)} ; lieux à moins de 300 m : {string.Join(", ", p.Lieux.Where(l => l.Dir.DistanceTo(de) * p.Rayon < 300).Select(l => $"{l.Nom} ({l.Genre}{l.Merveille?.Genre}) {l.Dir.DistanceTo(de) * p.Rayon:0} m"))}";
     }
 
-    static string Contre(Monde m)
+    /// <summary>Ce que la bête touche, et ce qu'elle a devant elle à quatre hauteurs.</summary>
+    public static string Contre(Monde m)
     {
         var j = m.Joueur; var s = new List<string>(); for (int i = 0; i < j.GetSlideCollisionCount(); i++) { var c = j.GetSlideCollision(i); s.Add($"{(c.GetCollider() as Node)?.GetPath().ToString().Split("World/")[^1]} {((c.GetColliderShape() as CollisionShape3D)?.Shape)?.GetType().Name} normale {c.GetNormal().Y:0.0}"); }
         foreach (var a in new[] { 0.4f, 1.2f, 2.5f, 5f }) { var o = j.GlobalPosition + Vector3.Up * a; var q = m.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(o, o + j.Avant * 9f, uint.MaxValue, new Godot.Collections.Array<Rid> { j.GetRid() })); s.Add(q.Count == 0 ? $"libre à {a}" : $"à {a} m de haut : {((Node)q["collider"]).Name} à {o.DistanceTo((Vector3)q["position"]):0.0} m, normale {((Vector3)q["normal"]).Y:0.0}"); }

@@ -56,9 +56,11 @@ public partial class Aventure : Node
     /// <summary>Prise sur le grand prédateur : de l'ADN, et ses pièces les plus rares.</summary>
     public void Trophee(int adn, string quoi, CreatureBlueprint plan, int pieces) => Gagne(adn, Suite(quoi, L.Apprend(plan, pieces)));
 
+    Vie Vit => _m.Joueur.Aquatique ? Vie.Eau : _m.Joueur.Aisance >= 1f ? Vie.Air : Vie.Terre;
+
     void Gagne(int adn, string quoi)
     {
-        adn = Rythme.Gain(adn, L.Age, _m.Joueur.Aquatique ? Vie.Eau : _m.Joueur.Aisance >= 1f ? Vie.Air : Vie.Terre); L.Gagne(adn); _m.Hud.Note(string.Join("   ·   ", new[] { adn > 0 ? $"+{adn} ADN" : "", quoi }.Where(x => x != ""))); _tSauve = Mathf.Max(_tSauve, 0.01f);
+        adn = Rythme.Gain(adn, L.Age, Vit); L.Gagne(adn); _m.Hud.Note(string.Join("   ·   ", new[] { adn > 0 ? $"+{adn} ADN" : "", quoi }.Where(x => x != ""))); _tSauve = Mathf.Max(_tSauve, 0.01f);
         if (L.Age > _age)
         {
             _age = L.Age; _m.Sauvages.MaxAllies = L.MaxAllies; Foyer.Effectif = 1 + Mathf.Min(L.Age, 2);
@@ -99,28 +101,28 @@ public partial class Aventure : Node
 
     void Lieu(Lieu l)
     {
-        if (!_lieux.Add(l.Id)) return; L.F.Lieux.Add(l.Id);
+        if (_lieux.Contains(l.Id)) return; float connu = _m.Globe.P.Lieux.Where(x => _lieux.Contains(x.Id)).Select(x => x.Dir).Append(Foyer.Dir).Min(d => d.AngleTo(l.Dir)) * _m.Globe.P.Rayon; int loin = Rythme.Loin(connu, Vit); _lieux.Add(l.Id); L.F.Lieux.Add(l.Id);
         // L'atelier en dit plus que les autres : trois pièces d'un coup.
-        if (l.Fond != null) { var vus = Enumerable.Range(0, 3).Select(i => L.Revele(l.Graine + i * 101)).Where(x => x != null).ToList(); Gagne(Rythme.LieuProfond, vus.Count == 0 ? "" : Appris(vus)); return; }
-        if (LieuNoye(l)) return;
-        var d = L.Revele(l.Graine); Gagne(Rythme.Lieu, d == null ? "" : Appris(new() { d }));
+        if (l.Fond != null) { var vus = Enumerable.Range(0, 3).Select(i => L.Revele(l.Graine + i * 101)).Where(x => x != null).ToList(); Gagne(Rythme.LieuProfond + loin, vus.Count == 0 ? "" : Appris(vus)); return; }
+        if (LieuNoye(l, loin)) return;
+        var d = L.Revele(l.Graine); Gagne(Rythme.Lieu + loin, d == null ? "" : Appris(new() { d }));
     }
 
     /// <summary>Les lieux noyés ne donnent pas tous la même chose : chacun donne ce qu'il est.</summary>
-    bool LieuNoye(Lieu l)
+    bool LieuNoye(Lieu l, int loin)
     {
         var s = _m.Survie;
         switch (l.Genre)
         {
             case GenreMystere.CarcasseHabitee:   // elle nourrit, et une gueule s'y apprend
-                s.Faim = s.FaimMax; Gagne(Rythme.LieuCarcasse, Suite("rassasié", L.Revele(l.Graine, d => d.Type is PartType.Bouche or PartType.Tete) is { } b ? new() { b } : new())); return true;
+                s.Faim = s.FaimMax; Gagne(Rythme.LieuCarcasse + loin, Suite("rassasié", L.Revele(l.Graine, d => d.Type is PartType.Bouche or PartType.Tete) is { } b ? new() { b } : new())); return true;
             case GenreMystere.GouffreQuiRespire:   // il rend le souffle, et beaucoup d'ADN
-                s.Souffle = s.SouffleMax; s.Endurance = s.EnduranceMax; s.Vie = s.VieMax; Gagne(Rythme.LieuGouffre, "son souffle referme tes plaies"); return true;
+                s.Souffle = s.SouffleMax; s.Endurance = s.EnduranceMax; s.Vie = s.VieMax; Gagne(Rythme.LieuGouffre + loin, "son souffle referme tes plaies"); return true;
             case GenreMystere.ChampDOeufs:   // deux corps possibles
-                var p = new[] { L.Revele(l.Graine), L.Revele(l.Graine + 1) }.Where(d => d != null).ToList(); Gagne(Rythme.LieuOeufs, p.Count == 0 ? "" : Appris(p)); return true;
+                var p = new[] { L.Revele(l.Graine), L.Revele(l.Graine + 1) }.Where(d => d != null).ToList(); Gagne(Rythme.LieuOeufs + loin, p.Count == 0 ? "" : Appris(p)); return true;
             case GenreMystere.Enlises:   // ils ont tout vu : les lieux les plus proches paraissent sur la carte
                 var x = _m.Exploration; var v = _m.Globe.P.Lieux.Where(o => o.Id != l.Id && !_lieux.Contains(o.Id) && !x.Carnet.Lieux.Contains(o.Id)).OrderBy(o => o.Dir.DistanceTo(l.Dir) * (o.Marin == _m.Joueur.Aquatique ? 1f : 1.6f)).Take(4).ToList();
-                foreach (var o in v) x.Carnet.Entrevus.Add(o.Id); x.Carnet.Enregistre(); Gagne(Rythme.LieuEnlises, v.Count == 0 ? "" : $"ils regardent {Ou(v[0].Dir)} ; {(v.Count > 1 ? $"{v.Count} lieux paraissent" : "un lieu paraît")} sur ta carte"); return true;
+                foreach (var o in v) x.Carnet.Entrevus.Add(o.Id); x.Carnet.Enregistre(); Gagne(Rythme.LieuEnlises + loin, v.Count == 0 ? "" : $"ils regardent {Ou(v[0].Dir)} ; {(v.Count > 1 ? $"{v.Count} lieux paraissent" : "un lieu paraît")} sur ta carte"); return true;
             default: return false;
         }
     }

@@ -19,8 +19,8 @@ public static class Rythme
     /// À terre, la soif et les falaises rallongent chaque trajet ; en vol, un lieu n'est jamais loin.</summary>
     public static readonly float[][] Elan =
     {
-        new[] { 1f, 1f, 1.6f, 1.7f, 1.9f, 1.9f },   // terre
-        new[] { 1f, 1f, 1.3f, 1.3f, 1.6f, 1.6f },   // eau
+        new[] { 1f, 1f, 1.3f, 1.5f, 1.8f, 1.8f },   // terre
+        new[] { 1f, 1f, 1.2f, 1.2f, 1.5f, 1.5f },   // eau
         new[] { 1f, 1f, 1.0f, 1.1f, 1.3f, 1.3f },   // air
     };
     public static int Gain(int adn, int age, Vie vie = Vie.Terre) { var e = Elan[(int)vie]; return adn <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(adn * e[Mathf.Clamp(age, 0, e.Length - 1)])); }
@@ -35,6 +35,10 @@ public static class Rythme
     public const float Victoire = 2f;
     public const int Lieu = 20, LieuProfond = 45, LieuCarcasse = 15, LieuGouffre = 40, LieuOeufs = 20, LieuEnlises = 15;
     public const int Terre = 5;
+    /// <summary>Un lieu loin de tout ce que l'on connaît (nid et lieux déjà vus) apprend davantage : au-delà de LoinDe mètres, un ADN de plus tous les LoinPas mètres (terre, eau, air), LoinMax au plus.
+    /// Sans cela, un monde aux lieux écartés demande trois fois plus de temps qu'un autre.</summary>
+    public const float LoinDe = 250f; public static readonly float[] LoinPas = { 18f, 18f, 45f }; public const int LoinMax = 30;
+    public static int Loin(float metres, Vie vie) => Mathf.Clamp(Mathf.FloorToInt((metres - LoinDe) / LoinPas[(int)vie]), 0, LoinMax);
 
     // ---------- Mort ----------
 
