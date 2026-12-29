@@ -594,3 +594,15 @@ Mesuré sans affichage, sur une machine très chargée ; rien n'est encore mesur
 - **À-coups en marchant** : pire image 25 ms au lieu de 110 à 163 sur une planète déjà visitée. Le ramasse-miettes attendait trop.
 - **Atelier** : un cran de molette fige 12 à 23 ms au lieu de 180 à 375. L'aperçu s'affiche aussitôt, la peau soudée le remplace.
 - Outils : `World.tscn -- --chrono`, `Builder.tscn -- --essai-atelier`, `E2E.tscn -- --garde`, `--sans-peaux`, `--soudure-directe`.
+
+## 42. La partie entière
+
+- **`tools/partie.sh`** joue trois parties complètes au clavier et à la souris (terre, eau, air), de l'écran titre à la reprise d'une sauvegarde.
+- Corrigé grâce à lui : fin de cellule volée par une mort au même instant, noyade dans 1 m d'eau à trois mètres du bord, mer presque
+  vide de lieux (13 au lieu de 3), carnivore incapable d'approcher (`Ctrl` : pas de loup), aide à l'écran selon AZERTY ou QWERTY.
+- **Durées relevées** : cellule 11 à 16 min, première alliance 1 à 2 min 30 après l'arrivée, première évolution 5 à 10 min.
+- **Limite** : l'automate lit les positions dans le jeu ; il ne dit pas si un inconnu trouve son chemin.
+- **Corrigé aussi** : après une renaissance, les petites proies restaient sur l'ancien terrain, parfois sous l'eau ; un rapace faisait
+  demi-tour dès qu'une rivière le séparait de sa proie.
+
+![](captures/82-partie.jpg)

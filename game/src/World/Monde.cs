@@ -121,8 +121,10 @@ public partial class Monde : Node3D
         AddChild(new Son.SonsMonde(this));
         Hud.Reprendre += () => Pause(false);
         Hud.AutreMonde += () => { GetTree().Paused = false; GetTree().ChangeSceneToFile("res://scenes/Generateur.tscn"); };
+        Hud.Titre += () => { GetTree().Paused = false; GetTree().ChangeSceneToFile("res://scenes/Titre.tscn"); };
         Hud.Quitter += () => GetTree().Quit();
         Hud.RetourBuilder += () => { Session.Lignee = null; VersBuilder(); };
+        if (Aventure != null) Hud.EnPartie();
         Chrono.Marque("visiteurs, carte, sons");
         GD.Print($"[monde] {(Globe == null ? "île" : "planète " + Globe.P.Param.Nom)} {t1 - t0} ms, créature et faune {Time.GetTicksMsec() - t1} ms, {Sol.Ressources.Count} ressources fixes");
     }
@@ -192,6 +194,9 @@ public partial class Monde : Node3D
         Ambiance.Suit(Sol, Joueur.GlobalPosition, 0, true);
     }
 
+    /// <summary>La souris mène le regard : ni menu, ni carte, ni mort. Sans affichage, rien ne peut la capturer : on juge à l'état du jeu.</summary>
+    public bool Prise => Input.MouseMode == Input.MouseModeEnum.Captured || DisplayServer.GetName() == "headless" && !GetTree().Paused && Survie?.Mort != true;
+
     void Attaque() { if (Survie != null) Survie.Attaque(); else Joueur.Frappe(null); }
 
     void Menace() { if (Survie != null) Survie.Menace(); else Joueur.Bete?.Walker.Menace(); }
@@ -216,15 +221,16 @@ public partial class Monde : Node3D
         if (!_pret || _dossierCaptures != null || _essai) return;
         if (e is InputEventKey { Pressed: true, Echo: false } k)
         {
-            if (Exploration != null && !_pause && Survie?.Mort != true && (k.PhysicalKeycode == Key.M || k.PhysicalKeycode == Key.Escape && Exploration.Carte.Ouverte)) { OuvreCarte(!Exploration.Carte.Ouverte); GetViewport().SetInputAsHandled(); return; }
+            if (Exploration != null && !_pause && Survie?.Mort != true && (k.Est(Key.M) || k.PhysicalKeycode == Key.Escape && Exploration.Carte.Ouverte)) { OuvreCarte(!Exploration.Carte.Ouverte); GetViewport().SetInputAsHandled(); return; }
             if (k.PhysicalKeycode == Key.Escape && !_pause && Survie?.Mort != true) { Pause(true); GetViewport().SetInputAsHandled(); }
             else if (k.PhysicalKeycode == Key.Space) Joueur.SautDemande = true;
-            else if (k.PhysicalKeycode == Key.F && !_pause) Attaque();
-            else if (k.PhysicalKeycode == Key.C && !_pause) Survie?.Appelle();
-            else if (k.PhysicalKeycode == Key.X && !_pause) Menace();
-            else if (k.PhysicalKeycode == Key.N && !_pause) Aventure?.Nid();
+            else if (k.Est(Key.F) && !_pause) Attaque();
+            else if (k.Est(Key.C) && !_pause) Survie?.Appelle();
+            else if (k.Est(Key.X) && !_pause) Menace();
+            else if (k.Est(Key.N) && !_pause) Aventure?.Nid();
+            return;
         }
-        if (Input.MouseMode != Input.MouseModeEnum.Captured) return;
+        if (!Prise) return;
         if (e is InputEventMouseMotion m) Cam.Souris(m.ScreenRelative);
         if (e is InputEventMouseButton { Pressed: true } b)
         {

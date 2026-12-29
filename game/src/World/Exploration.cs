@@ -80,7 +80,7 @@ public partial class Carte : CanvasLayer
         _titre = Hud.Texte(38, 10, new Color(0.96f, 0.94f, 0.88f)); _titre.Position = new Vector2(48, 36); AddChild(_titre);
         _bilan = Hud.Texte(18, 1, new Color(0.72f, 0.71f, 0.67f)); _bilan.Position = new Vector2(50, 92); AddChild(_bilan);
         _survol = Hud.Texte(21, 1, new Color(0.96f, 0.94f, 0.88f)); _survol.HorizontalAlignment = HorizontalAlignment.Center; _survol.SetAnchorsPreset(Control.LayoutPreset.BottomWide); _survol.OffsetTop = -84; _survol.OffsetBottom = -54; AddChild(_survol);
-        var aide = Hud.Texte(15, 1, new Color(0.7f, 0.69f, 0.65f)); aide.Text = "Glisser  tourner     Molette  approcher     M ou Échap  fermer"; aide.HorizontalAlignment = HorizontalAlignment.Center; aide.SetAnchorsPreset(Control.LayoutPreset.BottomWide); aide.OffsetTop = -44; aide.OffsetBottom = -18; AddChild(aide);
+        var aide = Hud.Texte(15, 1, new Color(0.86f, 0.85f, 0.80f)); aide.Text = "○  lieu entrevu     ●  lieu découvert     Glisser  tourner     Molette  approcher     M ou Échap  fermer"; aide.HorizontalAlignment = HorizontalAlignment.Center; aide.SetAnchorsPreset(Control.LayoutPreset.BottomWide); aide.OffsetTop = -44; aide.OffsetBottom = -18; AddChild(aide);
     }
 
     public void Montre(bool oui)
@@ -88,7 +88,7 @@ public partial class Carte : CanvasLayer
         Visible = oui; _vue.RenderTargetUpdateMode = oui ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled; _glisse = false; _survol.Text = "";
         if (!oui) return;
         var p = _m.Globe.P; var c = _x.Carnet; _titre.Text = p.Param.Nom.ToUpperInvariant();
-        _bilan.Text = $"{c.Regions.Count} régions vues sur {p.Regions.Count}\n{c.Lieux.Count} lieux découverts sur {p.Lieux.Count}{Seigneur.Bilan(c.F)}";
+        _bilan.Text = $"{c.Regions.Count} {(c.Regions.Count > 1 ? "régions vues" : "région vue")} sur {p.Regions.Count}\n{c.Lieux.Count} {(c.Lieux.Count > 1 ? "lieux découverts" : "lieu découvert")} sur {p.Lieux.Count}{Seigneur.Bilan(c.F)}";
         var d = _m.Globe.Ici(_m.Joueur.GlobalPosition); _lacet = Mathf.Atan2(d.X, d.Z); _tangage = Mathf.Clamp(Mathf.Asin(d.Y) - 0.15f, -1.3f, 1.3f);
         if (_connues != c.Regions.Count) { _connues = c.Regions.Count; _globe.Connues = c.Regions.ToHashSet(); _ = _globe.Montre(p.Param.Copie(), 72); }
         Cadre();
@@ -103,7 +103,7 @@ public partial class Carte : CanvasLayer
     public override void _Input(InputEvent e)
     {
         if (!Visible) return;
-        if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.M or Key.Escape }) { GetViewport().SetInputAsHandled(); _m.OuvreCarte(false); return; }
+        if (e is InputEventKey { Pressed: true, Echo: false } k && (Core.Clavier.Est(k, Key.M) || k.PhysicalKeycode == Key.Escape)) { GetViewport().SetInputAsHandled(); _m.OuvreCarte(false); return; }
         if (e is InputEventMouseButton b)
         {
             if (b.ButtonIndex == MouseButton.Left) _glisse = b.Pressed;
@@ -113,7 +113,7 @@ public partial class Carte : CanvasLayer
         if (e is InputEventMouseMotion m)
         {
             _souris = m.Position;
-            if (_glisse) { float k = 0.0042f * (_dist - 0.9f) / 2.4f; _lacet -= m.Relative.X * k; _tangage = Mathf.Clamp(_tangage + m.Relative.Y * k, -1.35f, 1.35f); }
+            if (_glisse) { float vif = 0.0042f * (_dist - 0.9f) / 2.4f; _lacet -= m.Relative.X * vif; _tangage = Mathf.Clamp(_tangage + m.Relative.Y * vif, -1.35f, 1.35f); }
         }
     }
 

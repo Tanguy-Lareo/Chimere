@@ -104,7 +104,7 @@ public partial class Banc : Node3D
         v.AddChild(_barre);
         _mesures = Ui.Texte("", 14, Ui.Os);
         v.AddChild(_mesures);
-        v.AddChild(Ui.Texte("Échap : retour au builder", 13, Ui.OsTerne));
+        v.AddChild(Ui.Texte("Échap : retour à l’atelier", 13, Ui.OsTerne));
 
         _bilan = new PanelContainer { Visible = false };
         racine.AddChild(_bilan);
@@ -184,7 +184,7 @@ public partial class Banc : Node3D
         var h = new HBoxContainer();
         h.AddThemeConstantOverride("separation", 8);
         var encore = Ui.Bouton_("Recommencer"); encore.Pressed += () => GetTree().ReloadCurrentScene();
-        var retour = Ui.Bouton_("Retour au builder"); retour.Pressed += Retour;
+        var retour = Ui.Bouton_("Retour à l’atelier"); retour.Pressed += Retour;
         h.AddChild(encore); h.AddChild(retour);
         v.AddChild(h);
         _bilan.Visible = true;

@@ -23,6 +23,8 @@ public class Lignee
         public int Repas { get; set; }
         public int Victoires { get; set; }
         public int Morts { get; set; }
+        /// <summary>A bu au moins une fois : le guide des premiers pas passe à la suite.</summary>
+        public bool Bu { get; set; }
         /// <summary>Animal d'origine : toutes ses pièces sont connues d'emblée.</summary>
         public string Origine { get; set; } = "";
         public float[] Nid { get; set; }
@@ -130,8 +132,8 @@ public class Lignee
         F.Apprises.AddRange(l.Select(d => d.Id)); return l;
     }
 
-    /// <summary>Mourir coûte un cinquième de l'ADN que la créature n'a pas encore dépensé.</summary>
-    public int Meurt(CreatureBlueprint b) { int perte = Mathf.Max(0, Reste(b)) / 5; F.Adn -= perte; F.Morts++; Enregistre(); return perte; }
+    /// <summary>Mourir coûte un cinquième de l'ADN que la créature n'a pas encore dépensé, sans jamais faire perdre un âge atteint.</summary>
+    public int Meurt(CreatureBlueprint b) { int perte = Mathf.Clamp(Mathf.Max(0, Reste(b)) / 5, 0, Mathf.Max(0, F.Adn - Seuils[Age])); F.Adn -= perte; F.Morts++; Enregistre(); return perte; }
 
     /// <summary>Une nouvelle génération naît avec ce corps.</summary>
     public bool Evolue(CreatureBlueprint b)
@@ -142,7 +144,7 @@ public class Lignee
 
     // ---------- Fichier ----------
 
-    static string Dossier => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--lignees=")) is { } a ? a[10..] : ProjectSettings.GlobalizePath("user://lignees");
+    static string Dossier => Session.DossierEssai is { } e ? Path.Combine(e, "lignees") : OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--lignees=")) is { } a ? a[10..] : ProjectSettings.GlobalizePath("user://lignees");
     static string Chemin(ParamPlanete p) => Path.Combine(Dossier, p.Cle + ".json");
     public static bool Existe(ParamPlanete p) => File.Exists(Chemin(p));
     public static void Oublie(ParamPlanete p) { if (Existe(p)) File.Delete(Chemin(p)); }

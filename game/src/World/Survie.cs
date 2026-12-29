@@ -14,6 +14,8 @@ public partial class Survie : Node
 {
     public float Vie, VieMax = 100f, Degats = 15f;
     public float Faim, Soif, Endurance;
+    /// <summary>Le fond affleure presque : une bête de terre y touche du bout des pattes et se fatigue bien moins. Une rivière se passe, un lac profond se contourne.</summary>
+    bool Guee => _j.ProfondeurEau < _j.HauteurCorps * 1.8f;
     /// <summary>Souffle (s) : sous l'eau pour qui respire l'air, à l'air libre pour qui a des branchies et pas de pattes.</summary>
     public float Souffle, SouffleMax = 20f;
     bool Etouffe => _j.Nage ? _j.Plonge && !(_j.Bete?.Branchies ?? false) : _j.Echouee;
@@ -140,7 +142,7 @@ public partial class Survie : Node
         var pays = Biomes.De(zone);
         bool effort = _j.EnSprint && _j.VitesseSol > 1f;
         Faim -= dt * 100f / 480f * (effort ? 1.9f : 1f) * (pays?.Faim ?? 1f) * (Trait("Solaire") ? 0.8f : 1f) / (1f + 0.07f * _resistance);
-        Soif -= dt * 100f / 380f * (effort ? 1.7f : 1f) * (_sobre ? 1f : pays?.Soif ?? 1f);
+        Soif -= dt * 100f / 500f * (effort ? 1.7f : 1f) * (_sobre ? 1f : pays?.Soif ?? 1f);
 
         if (_j.Aquatique && _j.Nage) Soif = SoifMax;
         // Souffle : à bout, la vie s'en va vite.
@@ -153,7 +155,7 @@ public partial class Survie : Node
         if (_j.EnGrimpe) gain = -9f;
         else if (_j.EnVol) gain = _j.Bat ? -7.5f / Mathf.Clamp(_j.Aisance, 0.6f, 1.6f) / (1f + 0.04f * _endu) : 3f;
         else if (_j.Nage && _j.Flotte && !_j.Plonge) gain = effort ? -3f : _j.VitesseSol < 0.3f ? 8f : 3f;   // portée par l'eau, elle s'y repose
-        else if (_j.Nage) gain = (_j.Aquatique ? effort ? -3f : 7f : _capNage ? -0.5f : -6f / (1f + 0.22f * _nage)) * (effort ? 2f : 1f) * (zone == Zone.Mer ? 1.6f : 1f);
+        else if (_j.Nage) gain = (_j.Aquatique ? effort ? -3f : 7f : _capNage ? -0.5f : (Guee ? -2f : -4.2f) / (1f + 0.22f * _nage)) * (effort ? 2f : 1f) * (zone == Zone.Mer ? 1.6f : 1f);
         else if (effort) gain = -8.5f;
         Endurance = Mathf.Clamp(Endurance + gain * dt, 0, EnduranceMax);
         if (Endurance <= 0.01f) _essouffle = true;
@@ -252,7 +254,7 @@ public partial class Survie : Node
 
         if (_genre is Genre.Fixe or Genre.Bete) Invite = $"E   manger {Nom(_fixe?.Aliment ?? _bete.Aliment)}";
         else if (_genre == Genre.Carcasse) Invite = $"E   manger la carcasse  ({_carcasse.Viande} bouchée{(_carcasse.Viande > 1 ? "s" : "")})";
-        else if (chasse != null) Invite = $"Clic gauche   attaquer {Nom(chasse.Aliment)}";
+        else if (chasse != null) Invite = $"Clic   attaquer {Nom(chasse.Aliment)}";
         else if (boire && Soif < SoifMax * 0.97f) { _genre = Genre.Eau; Invite = "E   boire"; }
         else if (refus != null) { _genre = Genre.Refus; Invite = refus; }
         else if (Tamise(p + av)) { _genre = Genre.Vase; Invite = "E   filtrer la vase"; }

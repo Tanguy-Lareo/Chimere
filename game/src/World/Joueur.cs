@@ -70,6 +70,8 @@ public partial class Joueur : CharacterBody3D
     public float Altitude { get; private set; }
     /// <summary>Descendre en piqué.</summary>
     public bool Pique;
+    /// <summary>À pas de loup : au sol, la même touche fait avancer lentement et tapie, et les bêtes s'inquiètent plus tard.</summary>
+    public bool Furtive => Pique && !Sprint && !Nage && !EnVol;
     /// <summary>Elle bat des ailes : cela l'épuise.</summary>
     public bool Bat { get; private set; }
     public event Action Envol;
@@ -106,7 +108,8 @@ public partial class Joueur : CharacterBody3D
         if (Bete != null)
         {
             HauteurCorps = Mathf.Max(Bete.StandHeight, 0.2f); Longueur = Mathf.Max(Bete.BodyLength, 0.6f); Largeur = Mathf.Max(Bete.BodyWidth, 0.25f);
-            float vif = Trait("Véloce") ? 1.1f : 1f; Course = Bete.RunSpeed * vif; Marche = Bete.WalkSpeed * vif; VitNage = Bete.SwimSpeed; Saut = Bete.JumpHeight; Portee = Bete.Reach; Sommet = Bete.TopHeight;
+            float vif = Trait("Véloce") ? 1.1f : 1f; Course = Bete.RunSpeed * vif; Marche = Bete.WalkSpeed * vif; VitNage = Bete.Aquatique ? Bete.SwimSpeed : Mathf.Max(1.2f, Bete.SwimSpeed);   // la plus mauvaise nageuse passe une rivière
+            Saut = Bete.JumpHeight; Portee = Bete.Reach; Sommet = Bete.TopHeight;
             Aquatique = Bete.Aquatique; _deFond = Bete.Stats.Has("fond") && Bete.Legs.Count > 0; _grimpe = Bete.Stats.Has("grimpe"); Aisance = Bete.Wings.Count > 0 ? Bete.Stats.Aisance : 0f;
             Flotte = Bete.Stats.Has("flotte") && !Aquatique; Flottaison = HauteurCorps * 0.86f;
             if (Flotte && Bete.Parts.TryGetValue(Slots.Corps, out var tronc))
@@ -228,11 +231,12 @@ public partial class Joueur : CharacterBody3D
             force = 1f; aligne = Mathf.Max(0.75f, aligne);
         }
         else if (AuFond) cible = 0.9f * (EnSprint ? Course : Marche * 1.25f);
-        else if (Nage) cible = VitNage * (EnSprint ? 1.35f : 1f) * (Plonge ? 1.1f * Mathf.Cos(0.7f * _monte) : 1f);
+        // Une bête de mer est chez elle : elle croise et file mieux qu'une bête de terre tombée à l'eau.
+        else if (Nage) cible = VitNage * (EnSprint ? Aquatique ? 1.7f : 1.35f : Aquatique ? 1.2f : 1f) * (Plonge ? 1.1f * Mathf.Cos(0.7f * _monte) : 1f);
         else if (Echouee) cible = !Rampe || EnSprint ? CourseTerre : 0.8f * CourseTerre;
         else
         {
-            cible = EnSprint ? Course : Marche * 1.25f;
+            cible = EnSprint ? Course : Marche * (Furtive ? 0.6f : 1.25f);
             // Patauger ralentit ; monter aussi, sauf pour les grimpeurs.
             cible *= 1f - 0.45f * Mathf.Clamp(ProfondeurEau / Mathf.Max(HauteurCorps, 0.1f), 0, 1);
             if (IsOnFloor())
