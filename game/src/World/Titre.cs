@@ -43,7 +43,7 @@ void sky(){
 	COLOR = mix(vec3(0.040, 0.058, 0.066), vec3(0.008, 0.011, 0.016), smoothstep(-0.12, 0.34, EYEDIR.y)) + vec3(0.9, 0.93, 1.0) * e * 1.3 * smoothstep(0.0, 0.25, EYEDIR.y);
 }" };
         // Le ciel et la planète ont leur propre scène : l'atmosphère se calcule pour un globe de rayon 1.
-        var loin = new SubViewport { OwnWorld3D = true, Size = new Vector2I(1280, 720), RenderTargetUpdateMode = SubViewport.UpdateMode.Always, Msaa3D = Viewport.Msaa.Msaa4X }; AddChild(loin);
+        var loin = new SubViewport { OwnWorld3D = true, Size = new Vector2I(1280, 720), RenderTargetUpdateMode = SubViewport.UpdateMode.Always, Msaa3D = Reglages.Lissage }; AddChild(loin);
         loin.AddChild(new WorldEnvironment { Environment = Ambiance_(new Color(0.20f, 0.30f, 0.42f), 0.16f, ciel) });
         var s = new DirectionalLight3D { LightColor = new Color(1f, 0.88f, 0.72f), LightEnergy = 3.1f, ShadowEnabled = true, DirectionalShadowMaxDistance = 12f, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal };
         loin.AddChild(s); s.LookAtFromPosition(new Vector3(1.0f, 0.62f, -0.95f) * 5f, Vector3.Zero);
@@ -59,7 +59,8 @@ void fragment(){
         loin.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 1.2f, Height = 2.4f, RadialSegments = 96, Rings = 48, Material = mh } });
         var cam = new Camera3D { Fov = 36, Near = 0.02f, Far = 60, Position = new Vector3(-0.62f, -0.62f, 4.1f) }; loin.AddChild(cam); cam.MakeCurrent();
         var toile = new CanvasLayer { Layer = -1 }; AddChild(toile); var image = new TextureRect { Texture = loin.GetTexture(), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered }; image.SetAnchorsPreset(Control.LayoutPreset.FullRect); toile.AddChild(image);
-        void Ajuste() => loin.Size = (Vector2I)GetViewport().GetVisibleRect().Size; Ajuste(); GetViewport().SizeChanged += Ajuste; TreeExiting += () => GetViewport().SizeChanged -= Ajuste;
+        void Ajuste() { loin.Size = (Vector2I)(GetViewport().GetVisibleRect().Size * Reglages.Rendu); loin.Msaa3D = Reglages.Lissage; }
+        Ajuste(); GetViewport().SizeChanged += Ajuste; Reglages.Change += Ajuste; TreeExiting += () => { GetViewport().SizeChanged -= Ajuste; Reglages.Change -= Ajuste; };
 
         // Contre-jour : la même lumière, derrière la bête, ne laisse que des arêtes.
         AddChild(new WorldEnvironment { Environment = Ambiance_(new Color(0.34f, 0.42f, 0.52f), 0.24f, null) });
@@ -133,7 +134,9 @@ void fragment(){
         Choix("Nouvelle lignée", "Commencer au début : une cellule, dans une goutte d’eau", () => Va("Cellule"));
         Choix("Naître sur la terre ferme", "Passer la cellule et choisir tout de suite un monde", () => Va("Generateur"));
         Choix("Atelier libre", "Assembler ce que tu veux, sans compter l’ADN", () => Va("Builder"));
+        Button reglages = null; Choix("Réglages", "Image, caméra, son, touches", () => EcranReglages.Ouvre(this, reglages)); reglages = v.GetChild<Button>(-1);
         Choix("Quitter", "", () => GetTree().Quit());
+        if (OS.GetCmdlineUserArgs().Contains("--reglages")) EcranReglages.Ouvre(this, reglages);
         _noir = new ColorRect { Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore }; _noir.SetAnchorsPreset(Control.LayoutPreset.FullRect); c.AddChild(_noir);
         premier?.CallDeferred(Control.MethodName.GrabFocus);
     }

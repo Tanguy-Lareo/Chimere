@@ -74,6 +74,7 @@ public partial class Monde : Node3D
         Hud.LeveNoir();
         if (_dossierCaptures != null) { _ = new Captures(this, _dossierCaptures).Lance(); return; }
         if (Chrono.Actif) { _ = Chrono.Marche(this); return; }
+        if (Dev.CoutQualites.Dossier != null) { Surveille(Dev.CoutQualites.Lance(this)); return; }
         if (_essai) { Surveille(Globe != null ? new EssaisPlanete(this).Lance() : new Essais(this).Lance()); return; }
         if (!_auto) Input.MouseMode = Input.MouseModeEnum.Captured;
     }

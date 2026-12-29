@@ -23,7 +23,9 @@ public partial class Hud : CanvasLayer
     float _tZone = 99, _tAide, _tNoir = 1;
     bool _mort;
     public VBoxContainer Jauges { get; private set; }
-    public bool AideVisible = true;
+    /// <summary>Rappel des touches : le joueur peut l'éteindre dans les réglages.</summary>
+    public bool AideVisible { get => _aideVoulue && Core.Reglages.Rappel; set => _aideVoulue = value; }
+    bool _aideVoulue = true;
 
     static Font Police(int espace, int graisse = 400)
     {
@@ -131,13 +133,17 @@ public partial class Hud : CanvasLayer
         _btnPrincipal = Bouton("Reprendre", () => { if (_mort) Reapparaitre?.Invoke(); else Reprendre?.Invoke(); });
         _btnAtelier = Bouton("Retour à l’atelier", () => RetourBuilder?.Invoke());
         _btnMonde = Bouton("Autre planète", () => AutreMonde?.Invoke()); _btnMonde.Visible = false;
+        Button reglages = null; _son = reglages = Bouton("Réglages", () => Core.EcranReglages.Ouvre(this, reglages));
         Bouton("Écran titre", () => Titre?.Invoke()); Bouton("Quitter le jeu", () => Quitter?.Invoke());
-        _menu.AddChild(_son = new Son.ReglagesSon());
 
         _noir = new ColorRect { Color = new Color(0.01f, 0.012f, 0.015f), MouseFilter = Control.MouseFilterEnum.Ignore };
         _noir.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_noir);
+        // Sans un mot, un écran noir de quelques secondes ressemble à un plantage.
+        _forme = Texte(24, 3, new Color(0.70f, 0.70f, 0.66f)); _forme.Text = Core.Session.Planete is { } p ? $"{p.Nom} se forme…" : ""; _forme.HorizontalAlignment = HorizontalAlignment.Center; _forme.VerticalAlignment = VerticalAlignment.Center;
+        _forme.SetAnchorsPreset(Control.LayoutPreset.FullRect); _noir.AddChild(_forme);
     }
+    Label _forme;
 
     Button Bouton(string texte, Action action)
     {
@@ -244,6 +250,6 @@ public partial class Hud : CanvasLayer
         _tLieu += dt; float d = Mathf.Min(Bruit.Lisse(0f, 0.8f, _tLieu), Bruit.Lisse(9f, 7.4f, _tLieu)); _panneau.Modulate = new Color(1, 1, 1, d); _invite.Modulate = new Color(1, 1, 1, 1 - d);
         _aide.Modulate = new Color(1, 1, 1, AideVisible ? Mathf.Lerp(0.6f, 1f, Bruit.Lisse(40f, 30f, _tAide)) : 0f); _pied.Modulate = _aide.Modulate;
         if (_tNoir < 1f && _tNoir > 0f) { _tNoir = Mathf.Max(0, _tNoir - dt * 0.8f); _noir.Color = _noir.Color with { A = _tNoir }; }
-        _noir.Visible = _tNoir > 0;
+        _noir.Visible = _tNoir > 0; _forme.Modulate = new Color(1, 1, 1, _tNoir >= 1f ? 1f : Bruit.Lisse(0.6f, 1f, _tNoir));
     }
 }

@@ -17,6 +17,12 @@ public partial class Boot : Node
             GetTree().Quit(PartRegistry.Errors.Count == 0 ? 0 : 1);
             return;
         }
+        Reglages.Charge(GetTree()); ProcessMode = ProcessModeEnum.Always;
         PartRegistry.EnsureLoaded();
+    }
+
+    public override void _UnhandledKeyInput(InputEvent e)
+    {
+        if (e is InputEventKey { Pressed: true, Echo: false } k && (k.Keycode == Key.F11 || k.Keycode == Key.Enter && k.AltPressed)) { Reglages.BasculePleinEcran(); GetViewport().SetInputAsHandled(); }
     }
 }
