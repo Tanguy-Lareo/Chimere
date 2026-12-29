@@ -13,7 +13,7 @@ TYPES = ["corps", "cou", "tete", "bouche", "yeux", "oreilles", "avant", "arriere
 TYPE_LABEL = {"corps": "Corps", "cou": "Cou", "tete": "Tête", "bouche": "Bouche", "yeux": "Yeux",
               "oreilles": "Oreilles", "avant": "Membres avant", "arriere": "Membres arrière",
               "queue": "Queue", "dos": "Dos"}
-ANIMAL_LABEL = {"homard": "homard", "poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "blinde": "blindé", "veilleur": "veilleur", "corolle": "corolle", "souffleur": "souffleur", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène", "casoar": "casoar", "albatros": "albatros", "ara": "ara", "flamant": "flamant", "pelican": "pélican"}
+ANIMAL_LABEL = {"requin_marteau": "requin-marteau", "homard": "homard", "poney": "poney", "crocodile": "crocodile", "dromadaire": "dromadaire", "chimpanze": "chimpanzé", "loup": "loup", "varan": "varan", "dragon": "dragon", "cerf": "cerf", "bouquetin": "bouquetin", "bison": "bison", "lion": "lion", "ours": "ours", "sanglier": "sanglier", "rhinoceros": "rhinocéros", "aigle": "aigle", "gorille": "gorille", "requin": "requin", "corbeau": "corbeau", "vautour": "vautour", "roussette": "roussette", "raie": "raie manta", "hippocampe": "hippocampe", "orque": "orque", "tortue": "tortue", "effraie": "effraie", "toucan": "toucan", "coureur": "coureur d’ailleurs", "blinde": "blindé", "veilleur": "veilleur", "corolle": "corolle", "souffleur": "souffleur", "poulpe": "poulpe", "faucon": "faucon", "serpentaire": "serpentaire", "murene": "murène", "casoar": "casoar", "albatros": "albatros", "ara": "ara", "flamant": "flamant", "pelican": "pélican"}
 ANIMAL_DE = {"albatros": "d’albatros", "ara": "d’ara", "ours": "d’ours", "corolle": "de la corolle", "souffleur": "du souffleur", "blinde": "du blindé", "veilleur": "du veilleur", "hippocampe": "d’hippocampe"}      # élision
 ACCEPT = {"avant": ["avant", "arriere"], "arriere": ["arriere", "avant"], "tete": ["tete", "cou"],
           "pied_avant": ["pied_avant", "pied_arriere"], "pied_arriere": ["pied_arriere", "pied_avant"]}
@@ -79,6 +79,8 @@ NAMES = {
     ("coureur", "corps"): ("", "Corps du coureur"), ("coureur", "cou"): ("", "Cou du coureur"), ("coureur", "tete"): ("", "Tête du coureur"), ("coureur", "bouche"): ("", "Mâchoire du coureur"), ("coureur", "queue"): ("", "Queue du coureur"),
     ("coureur", "yeux"): ("", "Grand œil du coureur"), ("coureur", "yeux2"): ("", "Œil médian du coureur"), ("coureur", "yeux3"): ("", "Œil de museau du coureur"), ("coureur", "oreilles"): ("oreille", "Lame de nuque du coureur"), ("coureur", "cornes"): ("corne", "Lame de front du coureur"),
     ("requin", "avant"): ("nageoire", "Nageoire pectorale de requin"), ("requin", "arriere"): ("nageoire", "Nageoire pelvienne de requin"),
+    ("requin_marteau", "avant"): ("nageoire", "Nageoire pectorale de requin-marteau"), ("requin_marteau", "arriere"): ("nageoire", "Nageoire pelvienne de requin-marteau"),
+    ("requin_marteau", "tete"): ("", "Marteau de requin"), ("requin_marteau", "dos"): ("", "Faux dorsale de requin-marteau"),
     ("orque", "avant"): ("nageoire", "Nageoire pectorale d’orque"),
     ("tortue", "avant"): ("nageoire", "Battoir avant de tortue"), ("tortue", "arriere"): ("nageoire", "Battoir arrière de tortue"),
     ("corbeau", "arriere"): ("jambe", "Patte de corbeau"), ("corbeau", "pied_arriere"): ("pied", "Griffes de corbeau"), ("corbeau", "dos"): ("", "Ailes de corbeau"), ("corbeau", "bouche"): ("", "Bec de corbeau"),
@@ -593,6 +595,19 @@ P["requin"] = {
     "arriere": (1, {"nage": 1, "portance": 0}, [], {}),
     "queue": (16, {"nage": 4, "vitesse": 1}, ["nage"], {}),
     "dos": (4, {"nage": 0.5, "resistance": 0.5}, [], {}),
+}
+
+# Requin-marteau : plus long et plus souple que le blanc, moins puissant ; ses yeux au bout des ailes voient presque tout autour de lui.
+P["requin_marteau"] = {
+    "corps": (74, {"nage": 2, "resistance": 2, "endurance": 2.5}, ["branchies"], {}),
+    "cou": (15, {"nage": 0.5, "resistance": 1}, [], {}),
+    "tete": (22, {"nage": 0.5, "resistance": 1.5, "portee": 0.5}, ["vision_large"], {}),
+    "bouche": (4, {"resistance": 0.5}, [], {"diet": ["proie", "poisson"]}),
+    "yeux": (0.2, {}, ["eau_trouble"], {}),
+    "avant": (4, {"nage": 1, "portance": 0}, [], {}),
+    "arriere": (1, {"nage": 0.5, "portance": 0}, [], {}),
+    "queue": (14, {"nage": 4, "vitesse": 1}, ["nage"], {}),
+    "dos": (6, {"nage": 1, "resistance": 0.5}, [], {}),
 }
 
 # Raie manta : grande nageuse paisible, elle filtre l'eau. Rapide sous la surface, sans défense, échouée à terre.

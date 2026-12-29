@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PartDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/Core/PartDef.cs" id="1"]
+[ext_resource type="PackedScene" path="res://parts/requin_marteau/requin_marteau_cou.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Id = "requin_marteau_cou"
+DisplayName = "Cou de requin-marteau"
+Animal = "requin_marteau"
+Type = 1
+Model = ExtResource("2")
+AcceptedAnchors = PackedStringArray("cou")
+MinScale = 0.4
+MaxScale = 2.5
+Weight = 15.0
+Stats = {"nage": 0.5, "resistance": 1.0}
+Capabilities = PackedStringArray()
+Diet = PackedStringArray()
+Posture = 0
