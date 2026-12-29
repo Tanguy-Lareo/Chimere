@@ -21,7 +21,8 @@ public partial class ProceduralWalker
     void PreparePetales()
     {
         _anneaux = _c.Parts.TryGetValue(Chimere.Core.Slots.Dos, out var dos) && dos.FindChild("Anneaux", true, false) != null;
-        _petales = _c.Volets.Where(v => v.Petale).ToArray(); _ouvrePetale = new Spring[_petales.Length]; _tFleur = 0; _tSonde = 2f + _rng.Randf() * 3f; _sonde = -1;
+        _petales = _c.Volets.Where(v => v.Petale).ToArray(); _ouvrePetale = new Spring[_petales.Length]; _tFleur = 0; _tSonde = _petales.Length == 0 ? 2f : 2f + _rng.Randf() * 3f;   // sans pétales, rien n'est tiré : les gestes des autres bêtes ne bougent pas
+        _sonde = -1;
         // Ordre d'éclosion : deux bras de spirale, pour que l'ouverture ne tourne pas comme une horloge.
         _tourPetale = Enumerable.Range(0, _petales.Length).Select(i => i * 3 % Mathf.Max(1, _petales.Length)).ToArray();
     }
