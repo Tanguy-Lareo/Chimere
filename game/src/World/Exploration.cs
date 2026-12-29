@@ -99,7 +99,7 @@ public partial class Carte : CanvasLayer
         _globe.Tourne.Basis = new Basis(Vector3.Right, _tangage) * new Basis(Vector3.Up, -_lacet);
         _cam.Position = new Vector3(0, 0, _dist);
         // La carte est éclairée à l'heure du lieu qu'on y regarde.
-        if (_m.Ambiance.Heures is { Active: true } h && Heures.Imposee == null)
+        if (_m.Ambiance.Heures is { Active: true } h)
         {
             var (vers, nuit) = h.Carte(_globe.Tourne.Basis.Inverse() * Vector3.Back); _lampe.LookAtFromPosition(vers * 3f, Vector3.Zero);
             _lampe.LightEnergy = Mathf.Lerp(1.7f, 0.85f, nuit); _lampe.LightColor = new Color(1f, 0.94f, 0.84f).Lerp(new Color(0.60f, 0.74f, 1f), nuit);

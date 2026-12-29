@@ -60,7 +60,7 @@ public class Heures
     /// <summary>D'où vient le jour, ou la lune, en un lieu regardé d'en haut (est, nord, vers l'œil), et la part de nuit : la carte.</summary>
     public (Vector3 vers, float nuit) Carte(Vector3 dir)
     {
-        float f = PhaseA(dir); var s = Astre(f); float haut = s.Y + Report; if (haut <= -0.07f) s = Astre(f + Lunaison);
+        float f = Imposee is { } i ? (i - 12f) / 24f : PhaseA(dir); var s = Astre(f); float haut = s.Y + Report; if (haut <= -0.07f) s = Astre(f + Lunaison);
         return (new Vector3(s.X, s.Z, Mathf.Max(0.35f, s.Y + Report)).Normalized(), Bruit.Lisse(0.02f, -0.24f, haut));
     }
 
