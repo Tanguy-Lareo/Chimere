@@ -649,4 +649,4 @@ Mesuré sans affichage, sur une machine très chargée ; rien n'est encore mesur
 - Le pilote de la balade contourne le lieu qu'il quitte : il ne s'enferme plus dans le fer à cheval des Orgues.
 - Essai : `--essai --volet=galeries`. Captures : `creux-atelier`, `-table`, `-lac`, `-taniere`, `-chasse`, `-chose`, `-oeil`, `-nuit`.
 
-![](captures/90-galeries-vivantes.jpg)
+![](captures/93-galeries-vivantes.jpg)
