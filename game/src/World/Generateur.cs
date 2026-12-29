@@ -286,9 +286,23 @@ void sky(){
         var p = _globe.P; if (p == null || _globe.Vise(_cam, ecran) is not { } d) return false;
         float h = p.Hauteur(d);
         if (h < 0.6f) { _etat.Text = Session.Heritage?.Milieu == "eau" ? "Vise une rive : tu naîtras dans l’eau, au plus près." : "On n’arrive pas dans l’eau."; return false; }
-        if (h > 30f || p.Aplomb(d) < 0.8f) { _etat.Text = "Trop escarpé pour arriver là."; return false; }
+        // Un clic sur le globe vise à plusieurs mètres près : on se pose sur le replat le plus proche, et on ne refuse que s'il n'y en a pas.
+        if (h > 30f || Replat(p, d) is not { } pose) { _etat.Text = "Trop escarpé pour arriver là."; return false; }
+        d = pose;
         _p.Arrivee = d; _tCalme = 0; Survole(ecran); _etat.Text = "Arrivée ici : " + _survol.Text;
         return true;
+    }
+
+    /// <summary>Le sol praticable le plus proche de « d », à 30 m au plus ; rien si tout est à pic ou sous l'eau.</summary>
+    static Vector3? Replat(Planete p, Vector3 d)
+    {
+        var b = Planete.Base(d);
+        for (int i = 0; i < 90; i++)
+        {
+            float a = i * 2.39996f, l = 30f * Mathf.Sqrt(i / 90f); var q = (d * p.Rayon + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * l).Normalized();
+            if (p.Hauteur(q) >= 0.6f && p.Aplomb(q) >= 0.8f) return q;
+        }
+        return null;
     }
 
     public override void _Process(double delta)
@@ -352,13 +366,15 @@ void sky(){
         V("garder puis reprendre", Carnet.Toutes().Count == avant + 1 && f != null && f.Param().Cle == gardee.Cle);
         _p = f.Param(); Affiche(); Demande(); await Pret();
         // Arrivée : à terre oui, en mer non.
-        bool terre = false, mer = false;
+        bool terre = false, mer = false; int deplacees = 0, raides = 0, hauts = 0; float loin = 0, plat = 1;
         foreach (var (lac, tan) in Enumerable.Range(0, 60).Select(i => (i * 0.7f, 0.9f * Mathf.Sin(i * 1.3f))))
         {
             _lacet = lac; _tangage = tan; Cadre(); await Images(1); _lacet = lac; _tangage = tan; Cadre();
             var c = GetViewport().GetVisibleRect().Size / 2; var d = _globe.Vise(_cam, c).Value; _p.Arrivee = null; bool ok = Arrive(c); float h = _globe.P.Hauteur(d);
+            if (ok) { var q = _p.Arrivee.Value; float l = q.DistanceTo(d) * _globe.P.Rayon; if (l > 0.5f) deplacees++; loin = Mathf.Max(loin, l); plat = Mathf.Min(plat, _globe.P.Aplomb(q)); } else if (h >= 0.6f) { raides++; if (h > 30f) hauts++; }
             if (ok && h >= 0.6f) terre = true; if (!ok && h < 0.6f) mer = true; if (ok && h < 0.6f) V("arrivée refusée en mer", false);
         }
+        V("arrivée sur un replat", plat >= 0.8f && loin < 31f, $"{deplacees} déplacée(s), {loin:0.0} m au plus, aplomb {plat:0.00} au moins, {raides} refus à terre, dont {hauts} trop haut");
         V("choix de l'arrivée", terre && (mer || _p.Eau < 0.1f), $"à terre {terre}, refus en mer {mer}");
         Carnet.Oublie(gardee); V("oublier un monde", Carnet.Toutes().Count == avant);
         GD.Print($"[essai] générateur terminé, {mal} échec(s)"); GetTree().Quit(mal == 0 ? 0 : 1);

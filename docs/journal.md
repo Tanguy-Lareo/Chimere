@@ -758,8 +758,7 @@ Attention : cette section et sa planche dévoilent les secrets.
   une chaîne de montagnes s'efface sous une cascade ; un monde de mer a toujours une merveille.
 - **Outils** : `--recette --graines=34,110`, `--vite`, `--merveilles`, `--mer` ; captures `eboulis0l` et `eboulis0m`.
 - **Reste** : une passe complète du ramasse-miettes peut encore coûter une image de 30 à 50 ms sur une machine très chargée.
-- **À recontrôler** : la pente du départ n'a jamais été vérifiée. `Planete.Aplomb` et `Normale` attendent une position ; appelés avec une direction de
-  longueur 1, ils répondent « plat » partout. La recette le faisait, et d'autres appels aussi (secrets, aventure, atterrissage, essais). Correction en cours.
+- **Pente du départ** : ce contrôle-là ne contrôlait rien, voir §56.
 - **Écarté à la fusion** : `HighMemoryPercent=99` dans le projet. Gain en jeu non prouvé, et une petite machine y perdrait sa marge de mémoire.
 
 ## 55. Cellule carnivore moins lente
@@ -770,3 +769,14 @@ Attention : cette section et sa planche dévoilent les secrets.
 - **Remède** : des lambeaux de chair à la dérive, douze au premier palier, quatre au dernier (`Ecosysteme.Lambeaux`), pour ce seul régime.
 - **Après** : 13,9 min (9,0 à 20,3) pour une débutante, 10,2 pour une habituée. Elle chasse toujours : 44 proies par partie, contre 52.
 - `--mesure` donne aussi les proies avalées ; capture `lambeaux`.
+
+## 56. La pente mesurée pour de vrai
+
+- **Défaut** : `Planete.Normale` et `Aplomb` attendaient un point du sol. Appelées avec une direction de longueur 1, elles tâtaient le terrain à
+  l'autre bout de la planète et répondaient « plat » partout. La recette, les secrets, l'atterrissage et des essais s'y fiaient.
+- **Correction** : une direction est ramenée au rayon ; un point du sol donne exactement le même résultat qu'avant.
+- **Ce que cela a révélé** : un seul départ en pente de 1 à 200, graine 156, creusé par une carcasse marine posée à 42 m. Un lieu marin garde
+  maintenant ses distances avec le départ ; graines 156 et 173 changées.
+- **Arrivée choisie sur le globe** : le refus « Trop escarpé pour arriver là » n'avait jamais servi pour une pente. Le jeu cherche d'abord un replat à 30 m au plus ;
+  sur trois mondes essayés, l'arrivée glisse de 3 à 6 m et seuls les sommets de plus de 30 m sont encore refusés.
+- **Recette de 1 à 200, cuvettes comprises** : 0 défaut.

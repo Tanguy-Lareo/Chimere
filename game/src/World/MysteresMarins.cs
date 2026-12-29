@@ -104,7 +104,8 @@ public partial class Planete
             int mis = 0;
             foreach (var d in points)
             {
-                if (mis >= combien) break; float h = Hauteur(d); if (h > -15f || h < -42f || Lieux.Any(l => l.Dir.DistanceTo(d) * Rayon < (l.Marin ? ecart : Loin(l))) || Ossuaires.Any(o => o.Plan.Dir.DistanceTo(d) * Rayon < 60f) || Fosses.Any(f => f.Ecart(d) < 1.8f)) continue;
+                if (mis >= combien) break; if (d.DistanceTo(Depart) * Rayon < Large(tour[rang % tour.Length]) * 1.9f + 30f) continue;   // le sol qu'il creuse autour de lui emporterait le départ
+                float h = Hauteur(d); if (h > -15f || h < -42f || Lieux.Any(l => l.Dir.DistanceTo(d) * Rayon < (l.Marin ? ecart : Loin(l))) || Ossuaires.Any(o => o.Plan.Dir.DistanceTo(d) * Rayon < 60f) || Fosses.Any(f => f.Ecart(d) < 1.8f)) continue;
                 if (Parts(d, h, Mer(d), 0).Varech > 0.35f) continue;   // le varech les cacherait
                 var pl = new Plan(d, Rayon); float pire = 0; for (int k = 0; k < 6; k++) pire = Mathf.Max(pire, Mathf.Abs(Hauteur(pl.De(new Vector2(Mathf.Cos(k * 1.047f), Mathf.Sin(k * 1.047f)) * 13f)) - h)); if (pire > 6f) continue;
                 var ge = tour[rang++ % tour.Length]; Ajoute(ge, d, Large(ge)); mis++;
