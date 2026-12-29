@@ -237,9 +237,9 @@ public partial class ProceduralWalker
     /// <summary>Patte trop longue pour la place qui reste, pliée à fond ou pas assez vite : elle se tasse d'un quart au plus, plutôt que d'enfoncer le pied.</summary>
     static void Tasse(LegRig leg, float veut, ref float dist, ref float l1, ref float l2)
     {
-        if (dist <= veut + 0.002f) return;
-        float k = Mathf.Max(0.75f, veut / dist); leg.Etire *= k; l1 *= k; l2 *= k; dist *= k;
-        leg.Lower.Position = leg.Knee * leg.Etire; leg.Foot.Position = leg.Ankle * leg.Etire;
+        veut += 0.02f * leg.Length; if (dist <= veut) return;   // quelques millimètres ne méritent pas qu'on y touche
+        float k = Mathf.Max(0.75f, veut / dist), e = leg.Etire * k; l1 *= k; l2 *= k; dist *= k;
+        leg.Lower.Position = leg.Knee * e; leg.Foot.Position = leg.Ankle * e;   // leg.Etire reste tel quel : le tassement ne dure qu'une image, sinon le pied manque le sol en se posant
     }
 
     bool _greffe;   // un pied d'un autre animal au bout d'une patte : elle n'a plus tout à fait la longueur qu'il faut, elle s'étire un peu
