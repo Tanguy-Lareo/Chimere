@@ -41,6 +41,7 @@ public sealed class Carapace
             var dev = q.Where(v => v.Z >= z1 - 0.2f * (z1 - z0)).ToList(); return dev.Aggregate(Vector3.Zero, (a, v) => a + v) / dev.Count;
         }).ToArray();
         float sol = racines.Min(r => r.Y), z0 = racines.Min(r => r.Z), z1 = racines.Max(r => r.Z);
+        if (racines.All(r => Mathf.Abs(r.X) < 0.03f)) sol -= 1f;   // une seule rangée de lames : toutes sur l'échine, la plus basse aussi
         float Angle(Vector3 r) => Mathf.Atan2(r.Y - sol, Mathf.Abs(r.X));
         // Grossie, la tuile se hérisse plus qu'elle ne s'étale : sinon la bête disparaît sous elle.
         var gonfle = Taille <= 1f ? Vector3.One * Taille : new Vector3(Mathf.Pow(Taille, 0.55f), Mathf.Pow(Taille, 0.55f), Mathf.Pow(Taille, 1.5f));
