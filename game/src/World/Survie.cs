@@ -42,7 +42,7 @@ public partial class Survie : Node
     Joueur _j;
     HashSet<string> _regime = new();
     float _resistance, _nage, _endu, _tCible;
-    bool _sobre, _capNage, _essouffle, _agitAvant;
+    bool _sobre, _capNage, _essouffle, _agitAvant, _aPris;
     readonly List<(PointRessource r, float retour)> _repousse = new();
 
     enum Genre { Rien, Refus, Eau, Herbe, Vase, Fixe, Bete, Carcasse }
@@ -267,7 +267,8 @@ public partial class Survie : Node
     void Action(float dt)
     {
         bool front = Agit && !_agitAvant;
-        _agitAvant = Agit;
+        _agitAvant = Agit; if (!Agit) _aPris = false;
+        bool veut = Agit && !_aPris;   // touche tenue en arrivant : elle prend dès que c'est à portée, une chose par appui
         var w = _j.Bete?.Walker;
         if (w is { Striking: true })
         {
@@ -278,12 +279,13 @@ public partial class Survie : Node
         }
         if (_clouee != null && !front && Ramasse(dt, w)) return;
         _clouee = null;
-        if (front && _priseFixe == null && _priseBete == null && _priseCarcasse == null)
+        if (veut && _priseFixe == null && _priseBete == null && _priseCarcasse == null)
         {
             if (_genre == Genre.Carcasse && _carcasse.Viande > 0) { Repose(); _priseCarcasse = _carcasse; _tPrise = 0; }
             if (_genre == Genre.Fixe && _fixe.Present) { _priseFixe = _fixe; _tPrise = 0; }
             // La proie tenue est d'abord posée, puis mangée.
             else if (_genre == Genre.Bete && _bete.Carcasse > 0) { Repose(); _priseBete = _bete; _tPrise = 0; }
+            _aPris = _priseFixe != null || _priseBete != null || _priseCarcasse != null;
         }
         if (_priseCarcasse != null) { Depece(dt, w); return; }
         if (_priseFixe != null || _priseBete != null) { Saisit(dt, w); return; }

@@ -34,7 +34,7 @@ void fragment() {
 	float fond = smoothstep(5.2, 1.4, ici.y) * smoothstep(4.6, 1.0, length(ici.xz));
 	// Pas une lueur de feu : des vaisseaux qui se remplissent quand elle s'ouvre.
 	float vaisseau = smoothstep(0.07, 0.0, abs(bruit3(ici * vec3(1.3, 0.7, 1.3) + 7.0) - 0.5));
-	EMISSION = vec3(0.30, 0.022, 0.014) * fond * vaisseau * (0.10 + 0.50 * max(souffle, 0.0));
+	EMISSION = vec3(0.30, 0.022, 0.014) * fond * vaisseau * (0.05 + 0.24 * max(souffle, 0.0));
 	EMISSION += c * vec3(0.85, 1.05, 0.98) * caustiques(monde.xz + defile, prof) * max((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.0) * 2.0 * (1.0 - fond);
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 }

@@ -157,7 +157,7 @@ public static partial class Mysteres
             if (i % 7 == 0) { Masse(m.Solide, rng, p, V(0.42f, 0.34f, 0.55f) * rng.R(0.8f, 1.5f), 0.12f, yy => Nu(os, 0.8f + 0.2f * yy), true); } else OsLong(m.Solide, rng, p - t, p + t, 0.055f + 0.04f * l, os, (_, _, c) => c);
         }
         // On l'a recousue une fois : les fils pendent, rompus, de part et d'autre.
-        for (int i = 0; i < 9; i++) { float a = i * 0.7f + rng.R(-0.15f, 0.15f); var p = Rond(a, 5.4f, 6.9f) * V(1, 1, ovale); var q = Rond(a + rng.R(-0.1f, 0.1f), 7.9f, 4.9f + rng.R(-0.2f, 0.2f)); var w = Rond(a + Mathf.Pi / 2, 0.045f); Ruban(m.Lueur, p, p.Lerp(q, 0.5f) + V(0, 0.45f, 0), w, V(0, 1, 0), Alpha(Fil, 0.25f)); Ruban(m.Lueur, p.Lerp(q, 0.5f) + V(0, 0.45f, 0), q + V(0, 0.15f, 0), w, V(0, 1, 0), Alpha(Fil, 0.25f)); }
+        for (int i = 0; i < 9; i++) { float a = i * 0.7f + rng.R(-0.15f, 0.15f); var p = Rond(a, 5.6f, 6.45f) * V(1, 1, ovale); var q = Rond(a + rng.R(-0.1f, 0.1f), 7.9f, 4.9f + rng.R(-0.2f, 0.2f)); var w = Rond(a + Mathf.Pi / 2, 0.045f); Ruban(m.Lueur, p, p.Lerp(q, 0.5f) + V(0, 0.30f, 0), w, V(0, 1, 0), Alpha(Fil, 0.25f)); Ruban(m.Lueur, p.Lerp(q, 0.5f) + V(0, 0.30f, 0), q + V(0, 0.15f, 0), w, V(0, 1, 0), Alpha(Fil, 0.25f)); }
         m.Coeur = V(0, BoucheGouffre + 2.4f, 0);
     }
 

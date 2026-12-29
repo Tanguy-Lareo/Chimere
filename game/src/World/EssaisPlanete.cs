@@ -206,6 +206,13 @@ public class EssaisPlanete
                 j.Pique = false; await Images(30); coup = vie - Reste(); sonnee = nid.Membres.Any(b => b.TAssomme > 0); await Images(60);
             }
             Controle("coup en piqué", c != null && coup > su.Degats * 1.5f && sonnee, $"{coup:0} de dégâts contre {su.Degats:0} à terre, à {vif:0.0} m/s"); j.ToucheSaut = false;
+            // La victime se mange sur place, même si l'on s'est posé dessus.
+            if (c != null && j.Bete.Stats.Diet.Contains("proie"))
+            {
+                sv.Blesse(c, 1e4f, null); await Images(120); j.Voulu = Vector3.Zero; j.GlobalPosition = c.Pos with { Y = g.HeightAt(c.Pos.X, c.Pos.Z) } + new Vector3(9f, 0.4f, 0); await Images(40); int viande = c.Viande; su.Agit = true; await Images(20);   // touche déjà tenue en arrivant
+                j.GlobalPosition = c.Pos with { Y = g.HeightAt(c.Pos.X, c.Pos.Z) } + new Vector3(0.12f, 0.05f, 0); await Images(300); string invite = su.Invite; su.Agit = false;
+                Controle("carcasse sous les pattes", c.Viande < viande, $"« {invite} », {viande} puis {c.Viande} bouchée(s)");
+            }
         }
         // Lâcher les commandes : elle descend et se pose seule, sans choc ni passage sous le sol.
         j.Voulu = Vector3.Zero; int n = 0; float pire = 0; while (j.EnVol && n < 3000) { await Images(5); n += 5; if (j.Altitude < 1.5f) pire = Mathf.Min(pire, j.Velocity.Y); }

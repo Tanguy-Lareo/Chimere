@@ -110,19 +110,19 @@ public partial class Testeur
             {
                 if (!Mangeable("herbe")) { Dit("rien à manger en vue, je marche"); await Va(() => Moi + M.Joueur.Avant * 30, 1, 8, true); continue; }
                 if (!M.Survie.Invite.Contains("brouter")) { await Va(() => Moi + M.Joueur.Avant * 30, 1, 4, false, () => M.Survie.Invite.Contains("brouter")); if (M.Survie.Faim > M.Survie.FaimMax * 0.9f) return true; }
-                float f0 = M.Survie.Faim; Lettre(Key.E, true); await Temps(4); Lettre(Key.E, false); if (M.Survie.Faim > f0) return true; continue;
+                float f0 = M.Survie.Faim; Lettre(Key.E, true); await Temps(4); Lettre(Key.E, false); await Images(2); if (M.Survie.Faim > f0) return true; continue;
             }
-            if (dc <= df && dc <= db) { if (!await Va(() => carcasse.Viande > 0 ? carcasse.Pos : null, allonge + carcasse.Rayon * 0.7f, 40, true)) continue; Lettre(Key.E, true); await Attend(() => M.Aventure.L.F.Repas > repas || Mort, 5); Lettre(Key.E, false); }
+            if (dc <= df && dc <= db) { if (!await Va(() => carcasse.Viande > 0 ? carcasse.Pos : null, allonge + carcasse.Rayon * 0.7f, 40, true)) continue; Lettre(Key.E, true); await Attend(() => M.Aventure.L.F.Repas > repas || Mort, 5); if (_trace && !Mort) Dit($"  carcasse de {carcasse.E.Nom} : {carcasse.Viande} bouchée(s), « {M.Survie.Invite} », je {(M.Joueur.Retenu ? "mange" : "ne mange pas")}, vitesse {M.Joueur.VitesseSol:0.0}, repas {M.Aventure.L.F.Repas - repas}, {Plat(carcasse.Pos, Moi):0.0} m"); Lettre(Key.E, false); await Images(2); }
             else if (df <= db)
             {
                 if (!await Va(() => fixe.Present ? fixe.Position : null, allonge, 60, df > 30, () => M.Survie.Invite.StartsWith("E   manger")) && !M.Survie.Invite.StartsWith("E   manger")) { _boudes.Add(fixe); continue; }
-                Lettre(Key.E, true); if (!await Attend(() => M.Aventure.L.F.Repas > repas || Mort, 4)) _boudes.Add(fixe); Lettre(Key.E, false);
+                Lettre(Key.E, true); if (!await Attend(() => M.Aventure.L.F.Repas > repas || Mort, 4)) _boudes.Add(fixe); Lettre(Key.E, false); await Images(2);
             }
             else
             {
                 // Chasser : approcher, courir, mordre à portée d'élan, puis manger.
                 courses++; await Va(() => bete.Absent <= 0 ? bete.Pos : null, M.Survie.Elan * 0.85f, 14, true, () => bete.Carcasse > 0); if (bete.Absent <= 0 && bete.Carcasse <= 0) { Oriente(bete.Pos, 0.8f); await Clic(); await Temps(0.8f); }
-                if (bete.Carcasse > 0) { await Va(() => bete.Pos, allonge, 8); Lettre(Key.E, true); await Attend(() => M.Aventure.L.F.Repas > repas || Mort, 4); Lettre(Key.E, false); }
+                if (bete.Carcasse > 0) { await Va(() => bete.Pos, allonge, 8); Lettre(Key.E, true); await Attend(() => M.Aventure.L.F.Repas > repas || Mort, 4); Lettre(Key.E, false); await Images(2); }
             }
             if (M.Aventure.L.F.Repas > repas) { Repere("premier repas sur la planète"); return true; }
         }
@@ -169,6 +169,7 @@ public partial class Testeur
         float t0 = Seconde; var vus = new HashSet<Nid>();
         while (Seconde - t0 < max && !Mort)
         {
+            if (M.Survie.Faim < M.Survie.FaimMax * 0.25f && !_soin) { _soin = true; await Mange(60); _soin = false; if (Mort) break; }
             var s = M.Sauvages.Betes.Where(x => x.Libre && x.Nid != M.Aventure.Foyer && f(x)).OrderBy(x => Plat(x.Pos, Moi)).FirstOrDefault(); if (s != null) return s;
             var n = M.Sauvages.Nids.Where(x => x != M.Aventure.Foyer && !vus.Contains(x) && f(new Sauvage { E = x.E }) && Atteignable(x.Dir)).OrderBy(x => M.Globe.Ici(Moi).AngleTo(x.Dir)).FirstOrDefault(); if (n == null) return null; vus.Add(n);
             await Va(() => M.Sauvages.Place(n), 12, Mathf.Min(60, max), true, () => M.Sauvages.Betes.Any(x => x.Libre && x.Nid != M.Aventure.Foyer && f(x))); if (M.Survie.Endurance < 30) await Temps(4);
@@ -219,10 +220,11 @@ public partial class Testeur
         Place(Key.Space, false); bool frappe = false;
         for (int k = 0; k < 9 * Ips && V() && j.EnVol && !(frappe && s.Vie < vie); k++)
         {
-            var d = s.Pos - Moi; float plat = Plat(s.Pos, Moi); Oriente(s.Pos, 0.35f, 0.35f); Place(Key.Ctrl, plat < j.VitesseSol * (-d.Y / Mathf.Max(7f, -j.Velocity.Y)) + 5f && d.Y < -0.5f);
-            if (!frappe && d.Length() - s.Rayon < M.Survie.Elan + 0.16f * j.Velocity.Length()) { frappe = true; Bouton(MouseButton.Left, true); await Images(2); Bouton(MouseButton.Left, false); } await Images(1); if (frappe && !j.EnVol) break;
+            // On vise où elle sera, pas où elle est.
+            float t = Mathf.Clamp(Plat(s.Pos, Moi) / Mathf.Max(4f, j.VitesseSol), 0, 1.6f); var la = s.Pos + new Vector3(Mathf.Sin(s.Cap), 0, Mathf.Cos(s.Cap)) * s.Vitesse * t; var d = la - Moi; float plat = Plat(la, Moi); Oriente(la, 0.35f, 0.35f); Place(Key.Ctrl, plat < j.VitesseSol * (-d.Y / Mathf.Max(7f, -j.Velocity.Y)) + 5f && d.Y < -0.5f);
+            if (!M.Joueur.Bete.Walker.Striking && s.Pos.DistanceTo(Moi) - s.Rayon < M.Survie.Elan + 0.16f * j.Velocity.Length()) { frappe = true; Bouton(MouseButton.Left, true); await Images(2); Bouton(MouseButton.Left, false); } await Images(1); if (frappe && !j.EnVol) break;
         }
-        foreach (var t in new[] { Key.W, Key.Space, Key.Ctrl }) Place(t, false); await Temps(0.35f); bool ok = s.Vie < vie; if (_trace && M != null) Dit($"  piqué {(ok ? "porté" : "manqué")} : {vie:0} puis {s.Vie:0}, force {M.Survie.ForcePique:0.0}"); return ok;
+        foreach (var t in new[] { Key.W, Key.Space, Key.Ctrl }) Place(t, false); await Temps(0.35f); bool ok = s.Vie < vie; if (_trace && M != null) Dit($"  piqué {(ok ? "porté" : frappe ? "manqué" : "sans coup")} : {vie:0} puis {s.Vie:0}, force {M.Survie.ForcePique:0.0} ; reste {s.Pos.DistanceTo(Moi):0.0} m, elle est en {s.Etat} à {s.Vitesse:0.0} m/s, moi {M.Joueur.VitesseSol:0.0}, vol {M.Joueur.EnVol}, endurance {M.Survie.Endurance:0}"); return ok;
     }
 
     async Task Menace()
