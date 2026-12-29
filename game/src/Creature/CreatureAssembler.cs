@@ -427,6 +427,8 @@ public static partial class CreatureAssembler
 
     static readonly Dictionary<string, (float len, float width, float slope)> _jaws = new();
     static readonly Dictionary<(string, string, int), Mesh> _fitted = new();
+    /// <summary>Oublie les mâchoires ajustées, propres aux mélanges de la scène quittée.</summary>
+    public static void Oublie() => _fitted.Clear();
 
     /// <summary>Longueur, largeur et pente d'une mâchoire, de la charnière au menton.</summary>
     static (float len, float width, float slope) JawShape(PartDef def)

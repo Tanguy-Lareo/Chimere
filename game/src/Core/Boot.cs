@@ -18,7 +18,7 @@ public partial class Boot : Node
             return;
         }
         Reglages.Charge(GetTree()); ProcessMode = ProcessModeEnum.Always;
-        PartRegistry.EnsureLoaded();
+        PartRegistry.EnsureLoaded(); if (!args.Contains("--sans-menage")) AddChild(new Menage { Name = "Menage" });
     }
 
     public override void _UnhandledKeyInput(InputEvent e)
