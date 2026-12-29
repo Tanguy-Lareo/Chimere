@@ -312,6 +312,8 @@ public class Cascade : Merveille
     /// <summary>Le pays au pied des chutes : un vallon presque plat où court le ruisseau.</summary>
     float Vallee(Vector2 l, float h0)
     {
+        // Une chaîne de montagnes qui passe là s'efface sous la falaise : plus haute que ses vires, elle en crèverait la roche.
+        h0 = Mathf.Min(h0, 14f + 110f * Lisse(62f, 125f, l.Length()));
         float m = Lisse(118, 60, l.Y) * Lisse(62, 26, Mathf.Abs(l.X)) * Lisse(-60, -30, l.Y); if (m <= 0) return h0;
         float lit = Mathf.Abs(l.X - 5f * Mathf.Sin(l.Y / 15f) * Lisse(16, 36, l.Y)) - 1.2f * Br(l, 12f, 9);
         return Mele(h0, 1.75f + 0.25f * Br(l, 7f, 8) - 2.7f * Lisse(7.6f, 2.4f, lit) * Lisse(8, 14, l.Y), m);

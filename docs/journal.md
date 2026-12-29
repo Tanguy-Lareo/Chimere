@@ -704,7 +704,7 @@ Mesuré sans affichage, sur une machine très chargée ; rien n'est encore mesur
   Environ un tiers de calcul en moins sur le fil du jeu.
 - **Mycélium jaune** : filaments noirs au lieu de paille.
 - **Contrôles** : `--recette --cuvettes`, `--parts`, `--empreinte` ; capture `eboulis`.
-- **Reste** : l'éboulis n'est pas dessiné sur le sol lointain, il apparaît en approchant. Le jugement du seigneur coûte encore 1,1 à 1,5 s.
+- **Reste** : le jugement du seigneur coûte encore 1,1 à 1,5 s, une fois par planète. L'éboulis lointain est réglé (54).
 
 ## 51. Lieux noyés, cellule gardée, élans qui choisissaient à la place du joueur
 
@@ -744,3 +744,29 @@ Attention : cette section et sa planche dévoilent les secrets.
   ventre dans les marches pour un gros corps sur pattes de corbeau.
 
 ![](captures/96-raccords-avant-apres.jpg)
+
+## 54. Marche sans à-coups, recette juste sur toute graine
+
+- **Naissances** : l'union des peaux se fait sur les autres fils, la bête se monte par morceaux. 9 à 13 ms au pire sur le fil du jeu, contre
+  23 à 30. Peaux identiques au bit près. Attendre une peau depuis le fil du jeu passe toujours par `Sauvages.Moteur()`, sinon tout se bloque.
+- **Images longues** : c'était surtout le ramasse-miettes. `Nom.Regle`, `Nom.Partout` et `Rayon.Lance` remplacent les noms et les requêtes
+  recréés à chaque image. `--chrono` dit quel poste prend chaque image de plus de 15 ms.
+- **Éboulis** : dessinés jusqu'à 340 m. À 400 m, les trois plus gros d'une planète ne changent qu'une poignée de pixels.
+- **Recette** : rien ne se sème là où la roche couvre le sol ; une petite planète de mer cherche ses merveilles partout avant de renoncer ;
+  un piège se confirme au mètre ; un lagon compte comme de l'eau, et la mer doit tomber à 5 points près, contre 20.
+- **Recette de 1 à 200** : la lave et les bassins ne mordent plus les sentiers ; un pays de feu étroit reçoit un petit lac, tout volcan coule ;
+  une chaîne de montagnes s'efface sous une cascade ; un monde de mer a toujours une merveille.
+- **Outils** : `--recette --graines=34,110`, `--vite`, `--merveilles`, `--mer` ; captures `eboulis0l` et `eboulis0m`.
+- **Reste** : une passe complète du ramasse-miettes peut encore coûter une image de 30 à 50 ms sur une machine très chargée.
+- **À recontrôler** : la pente du départ n'a jamais été vérifiée. `Planete.Aplomb` et `Normale` attendent une position ; appelés avec une direction de
+  longueur 1, ils répondent « plat » partout. La recette le faisait, et d'autres appels aussi (secrets, aventure, atterrissage, essais). Correction en cours.
+- **Écarté à la fusion** : `HighMemoryPercent=99` dans le projet. Gain en jeu non prouvé, et une petite machine y perdrait sa marge de mémoire.
+
+## 55. Cellule carnivore moins lente
+
+- **Constat** : 40 parties par profil de joueur imité. Une débutante carnivore mettait 17,9 min en moyenne, jusqu'à 24,6, contre 11,7 pour
+  une brouteuse ; 217 s au premier palier contre 60. Une partie entière de l'automate a dépassé 25 min.
+- **Cause** : elle ne mangeait que ses prises, quand la brouteuse a toujours des algues autour d'elle.
+- **Remède** : des lambeaux de chair à la dérive, douze au premier palier, quatre au dernier (`Ecosysteme.Lambeaux`), pour ce seul régime.
+- **Après** : 13,9 min (9,0 à 20,3) pour une débutante, 10,2 pour une habituée. Elle chasse toujours : 44 proies par partie, contre 52.
+- `--mesure` donne aussi les proies avalées ; capture `lambeaux`.

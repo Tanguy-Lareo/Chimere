@@ -67,7 +67,7 @@ public partial class Nocturne : Node3D
             var av = new Vector3(Mathf.Sin(a.Cap), 0, Mathf.Cos(a.Cap)); var p = a.Pos + av * 0.16f * a.Ech + Vector3.Up * 0.17f * a.Ech; float face = Bruit.Lisse(-0.2f, 0.5f, av.Dot((cam - p).Normalized())); if (face < 0.02f) continue; float g = a.Phase * 0.31f; g -= Mathf.Floor(g);
             var co = new Vector3(av.Z, 0, -av.X) * 0.035f; Pose(p + co, 0.014f, g, face * 0.6f, Menu); Pose(p - co, 0.014f, g, face * 0.6f, Menu); Allumees++;
         }
-        _mm.VisibleInstanceCount = k; _n.Visible = k > 0; _mat.SetShaderParameter("part", nuit);
+        _mm.VisibleInstanceCount = k; _n.Visible = k > 0; _mat.Regle("part", nuit);
     }
     static readonly string[] Cles = { Slots.Yeux, Slots.Yeux + "_R" };
 

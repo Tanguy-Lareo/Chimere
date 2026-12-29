@@ -98,6 +98,7 @@ public partial class Seigneur : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        using var _poste = Chrono.Poste("seigneur");
         if (E == null) return; float dt = (float)delta; _temps += dt; _ignore = Mathf.Max(0, _ignore - dt); if (_tirage > 0 && _m.Exploration?.Carnet is { } carnet) { carnet.F.TirageSeigneur = _tirage; _tirage = 0; } var ici = _g.Ici(_j.GlobalPosition);
         Signes.Suit(ici, dt); Signes.Foule(ici); Detache(dt); if (Signes.Croise(ici) is { } trace && !Mort) Devine(trace);
         if (Mort || Ecarte || !_v.Actives) { Silence = Mathf.MoveToward(Silence, 0, dt / 6f); Assombrit(0, dt); if (Ecarte && Bete != null) Rentre(); return; }
@@ -147,7 +148,7 @@ public partial class Seigneur : Node
     {
         if (Bete == null) { _contour = 0.10f; return; }
         float but = Mathf.Lerp(1.5f, 0.10f, Mathf.SmoothStep(1.2f, 1.6f, _m.Ambiance.Soleil.LightEnergy)); if (Mathf.Abs(but - _contour) < 0.004f) return;
-        _contour = Mathf.MoveToward(_contour, but, dt * 0.8f); foreach (var m in Bete.C.Living?.Peintes ?? Array.Empty<ShaderMaterial>()) m.SetShaderParameter("lisere", _contour);
+        _contour = Mathf.MoveToward(_contour, but, dt * 0.8f); foreach (var m in Bete.C.Living?.Peintes ?? Array.Empty<ShaderMaterial>()) m.Regle("lisere", _contour);
     }
 
     void Rentre() { var s = Bete; Bete = null; s.C.Walker.Dort = false; _v.Enleve(s); Etat = Humeur.Patrouille; _t = 60; }

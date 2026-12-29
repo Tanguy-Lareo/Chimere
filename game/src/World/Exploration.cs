@@ -125,6 +125,7 @@ public partial class Carte : CanvasLayer
 
     public override void _Process(double delta)
     {
+        using var _poste = Chrono.Poste("exploration");
         if (!Visible) return;
         Cadre(); _survol.Text = Nomme(_souris); _calque.QueueRedraw();
     }

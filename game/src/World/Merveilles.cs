@@ -517,7 +517,7 @@ public class FalaiseAxe : Falaise
 public class Merveilles
 {
     public readonly List<Merveille> Toutes = new();
-    readonly Planete _p;
+    readonly Planete _p; ILookup<Region, Vector3> _semis;
 
     static readonly Dictionary<GenreMerveille, Zone[]> Pays = new()
     {
@@ -549,22 +549,28 @@ public class Merveilles
         foreach (var g in file) if (Toutes.Count < voulu) Place(g, r);
         // Petite planète déjà prise par ses montagnes : on retente, les moins vastes d'abord.
         if (p.Param.Eau <= 0.9f) for (int k = 0; k < 3 && Toutes.Count < 3; k++) foreach (var g in file.Distinct().OrderBy(g => RayonDe(g, p)).ToList()) if (Toutes.Count < 3 && Toutes.All(m => m.Genre != g)) Place(g, r, 18f + 6f * k);
+        // Terres étroites entre deux mers : le hasard rate les rares places. On les cherche alors partout, les moins vastes d'abord.
+        int moins = p.Param.Eau > 0.9f ? 1 : 3;
+        foreach (var g in file.Distinct().OrderBy(g => RayonDe(g, p)).ToList()) if (Toutes.Count < moins && Toutes.All(m => m.Genre != g)) Place(g, r, 30f, true);
     }
 
     /// <summary>Directions (plan local) par où une merveille débouche de plain-pied.</summary>
     static float[] Sorties(GenreMerveille g) => g switch { GenreMerveille.Canyon => new[] { 0f, Mathf.Pi }, GenreMerveille.Caldeira => new[] { 0f }, GenreMerveille.Cascade => new[] { Mathf.Pi / 2 }, _ => Array.Empty<float>() };
 
-    void Place(GenreMerveille g, Random r, float limite = 14f)
+    void Place(GenreMerveille g, Random r, float limite = 14f, bool partout = false)
     {
         float rayon = RayonDe(g, _p); Vector3 mieux = default; float note = limite; Zone zone = default; int graine = r.Next(); float tour = 0;
         Span<float> w = stackalloc float[Biomes.Nb];
-        foreach (var q in _p.Regions.Where(q => Pays[g].Contains(q.Zone)).OrderBy(q => Array.IndexOf(Pays[g], q.Zone) * 0.35 + r.NextDouble()).Take(14))
+        // Partout : un semis régulier de la planète, chaque point pour la région qui le tient.
+        if (partout) _semis ??= Enumerable.Range(0, 4000).Select(i => Planete.Fibonacci(i, 4000)).Where(d => _p.Mer(d) <= 0.02f).ToLookup(d => { Span<float> x = stackalloc float[Biomes.Nb]; return _p.Regions[_p.Poids(d, x, out _)]; });
+        foreach (var q in _p.Regions.Where(q => Pays[g].Contains(q.Zone)).OrderBy(q => Array.IndexOf(Pays[g], q.Zone) * 0.35 + r.NextDouble()).Take(partout ? 99 : 14))
         {
-            var b = Planete.Base(q.Dir);
-            for (int e = 0; e < (g == GenreMerveille.Canyon ? 40 : 18); e++)
+            var b = Planete.Base(q.Dir); var ici = partout ? _semis[q].ToArray() : null;
+            for (int e = 0; e < (partout ? ici.Length : g == GenreMerveille.Canyon ? 40 : 18); e++)
             {
                 float cap = (float)r.NextDouble() * Mathf.Tau;
                 float a = (float)r.NextDouble() * Mathf.Tau, l = 110f * Mathf.Sqrt((float)r.NextDouble()) / _p.Rayon; var d = (q.Dir + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * l).Normalized();
+                if (partout) d = ici[e];
                 if (d.DistanceTo(_p.Depart) * _p.Rayon < rayon + 95f || _p.Mer(d) > 0.02f) continue;
                 if (Toutes.Any(o => o.Dir.DistanceTo(d) * _p.Rayon < o.Rayon + rayon + 25f) || _p.Massifs.Any(o => o.Plan.Dir.DistanceTo(d) * _p.Rayon < rayon + o.A * 1.2f + 20f)) continue;
                 var c = Planete.Base(d) * new Basis(Vector3.Up, cap); float n = 0, mer = 0;
@@ -621,13 +627,16 @@ public class Merveilles
         float h = m.Relief(l, h0), e = l.Length(); return e > m.Rayon - 16f ? Mathf.Lerp(h, h0, Bruit.Lisse(m.Rayon - 16f, m.Rayon, e)) : h;
     }
     public float Marche(Vector3 d, float terrain) => En(d, out var l) is { } m ? Mathf.Max(terrain, m.Marche(l, terrain)) : terrain;
+    bool Couvert(Merveille m, Vector3 d, Vector2 l) { float h = _p.Altitude(d); return m.Marche(l, h) - h > 0.6f; }
     public bool Libre(Vector3 p, float r)
     {
-        if (En(p.Normalized(), out var l) is not { } m) return true; if (!m.Libre(l, r)) return false; if (r < 3.5f) return true;
+        if (En(p.Normalized(), out var l) is not { } m) return true; if (!m.Libre(l, r)) return false;
+        // Là où la roche recouvre encore le terrain, rien ne se sème : ce serait dessous.
+        if (Couvert(m, p.Normalized(), l)) return false; if (r < 3.5f) return true;
         // Une mesa ou un pic posé sur un flanc laisserait un creux sous son bord aval, où une bête se coince.
         float ici = _p.Altitude(p.Normalized()); for (int i = 0; i < 10; i++) if (Mathf.Abs(_p.Altitude(m.Direction(l + Merveille.Rond(i * 0.628f, r * 1.2f))) - ici) > 0.7f + 0.05f * r) return false; return true;
     }
-    public bool Herbe(Vector3 d, float h) => En(d, out var l) is not { } m || m.Libre(l, 0.4f) || m.Herbe(l, h);
+    public bool Herbe(Vector3 d, float h) => En(d, out var l) is not { } m || m.Libre(l, 0.4f) && m.Marche(l, h) - h < 0.6f || m.Herbe(l, h);
     /// <summary>L'air s'éclaircit à l'approche.</summary>
     public float Brume(Vector3 d, float densite)
     {

@@ -113,8 +113,8 @@ public partial class Ambiance : Node3D
     {
         var l = h.Lumiere; if (l.DistanceSquaredTo(_vers) > 3e-6f) _vers = l; l = _vers; Soleil.LookAtFromPosition(l * 100f, Vector3.Zero); _appoint.LookAtFromPosition(new Vector3(-l.X * 0.96f, 0.75f, -l.Z * 0.96f) * 100f, Vector3.Zero); _appoint.LightEnergy = 0.24f * (1 - 0.45f * h.Nuit);
         var c = h.Haut > -0.07f ? h.Soleil : h.Lune; var s = h.Soleil.Lerp(h.Phases, h.Nuit).Normalized();
-        RenderingServer.GlobalShaderParameterSet("soleil_dir", new Vector4(c.X, c.Y, c.Z, 0)); RenderingServer.GlobalShaderParameterSet("nuit_ciel", new Vector4(s.X, s.Y, s.Z, h.Nuit));
-        RenderingServer.GlobalShaderParameterSet("lune_a", new Vector4(h.Lune.X, h.Lune.Y, h.Lune.Z, Mathf.Cos(0.062f)));
+        Nom.Partout("soleil_dir", new Vector4(c.X, c.Y, c.Z, 0)); Nom.Partout("nuit_ciel", new Vector4(s.X, s.Y, s.Z, h.Nuit));
+        Nom.Partout("lune_a", new Vector4(h.Lune.X, h.Lune.Y, h.Lune.Z, Mathf.Cos(0.062f)));
     }
 
     SousMarin _sousMarin; bool _immerge;
@@ -143,7 +143,7 @@ public partial class Ambiance : Node3D
         Env.FogLightColor = c.Brume.Lerp(new Color(0.030f, 0.046f, 0.052f), Mathf.Sqrt(n)); Env.FogDensity = Mathf.Lerp(c.Densite, 0.013f, n); Env.FogSunScatter = 0.03f * plein; Env.FogAerialPerspective = 0.35f * plein;
         Env.AdjustmentSaturation = Mathf.Lerp(c.Saturation, 0.95f, n); Env.TonemapExposure = Mathf.Lerp(c.Exposition, 1.25f, n);
         // Le dehors, vu du dedans, garde son jour : ses matières rajoutent ce que l'obscurité leur retire.
-        var perdu = Lin(c.Ambiante) * (c.ForceAmbiante * 0.75f * n); RenderingServer.GlobalShaderParameterSet("jour_dehors", new Vector4(perdu.X, perdu.Y, perdu.Z, n));
+        var perdu = Lin(c.Ambiante) * (c.ForceAmbiante * 0.75f * n); Nom.Partout("jour_dehors", new Vector4(perdu.X, perdu.Y, perdu.Z, n));
         Soleil.Visible = !((sol as Globe)?.Clos ?? false);
         _appoint.LightEnergy = 0.24f * plein; if (n > 0.5f) foreach (var (e, _, _) in _airs) e.Visible = false; else if (avant > 0.5f && _airs.Count > 0) Particules();
     }
@@ -156,10 +156,10 @@ public partial class Ambiance : Node3D
         _eclair = force; var c = _climat; var froid = new Color(0.74f, 0.83f, 1f);
         Env.AmbientLightEnergy = c.ForceAmbiante * (1 + 0.8f * force) + 0.9f * force * Obscur; Env.AmbientLightColor = c.Ambiante.Lerp(froid, 0.7f * force);
         Soleil.LightEnergy = c.ForceSoleil * (1 + 0.8f * force); Env.FogLightColor = c.Brume.Lerp(froid, 0.24f * force);
-        RenderingServer.GlobalShaderParameterSet("eclair", new Vector4(dir.X, dir.Y, dir.Z, force));
+        Nom.Partout("eclair", new Vector4(dir.X, dir.Y, dir.Z, force));
     }
 
-    public override void _ExitTree() { foreach (var n in new[] { "soleil_dir", "nuit_ciel" }) RenderingServer.GlobalShaderParameterSet(n, new Vector4(0.5884f, 0.3403f, -0.7337f, 0)); RenderingServer.GlobalShaderParameterSet("eclair", new Vector4(0, 1, 0, 0)); RenderingServer.GlobalShaderParameterSet("aurore", 0f); RenderingServer.GlobalShaderParameterSet("dans_eau", Vector4.Zero); RenderingServer.GlobalShaderParameterSet("jour_dehors", Vector4.Zero); }
+    public override void _ExitTree() { foreach (var n in new[] { "soleil_dir", "nuit_ciel" }) Nom.Partout(n, new Vector4(0.5884f, 0.3403f, -0.7337f, 0)); Nom.Partout("eclair", new Vector4(0, 1, 0, 0)); Nom.Partout("aurore", 0f); Nom.Partout("dans_eau", Vector4.Zero); Nom.Partout("jour_dehors", Vector4.Zero); }
 
     static Vector3 Lin(Color c) { c = c.SrgbToLinear(); return new Vector3(c.R, c.G, c.B); }
 
@@ -175,16 +175,16 @@ public partial class Ambiance : Node3D
         var v = (Lin(c.CielHaut), Lin(c.CielBas), Lin(c.Brume), c.Couvert + 10f * c.Aurore);
         if (v == _cielPose) return;
         _cielPose = v;
-        RenderingServer.GlobalShaderParameterSet("ciel_haut", v.Item1);
-        RenderingServer.GlobalShaderParameterSet("ciel_bas", v.Item2);
-        RenderingServer.GlobalShaderParameterSet("brume_air", v.Item3);
-        RenderingServer.GlobalShaderParameterSet("nuage_clair", Lin(c.NuageClair));
-        RenderingServer.GlobalShaderParameterSet("nuage_sombre", Lin(c.NuageSombre));
-        RenderingServer.GlobalShaderParameterSet("astre", Lin(c.Astre));
-        RenderingServer.GlobalShaderParameterSet("couvert", c.Couvert); RenderingServer.GlobalShaderParameterSet("aurore", c.Aurore);
+        Nom.Partout("ciel_haut", v.Item1);
+        Nom.Partout("ciel_bas", v.Item2);
+        Nom.Partout("brume_air", v.Item3);
+        Nom.Partout("nuage_clair", Lin(c.NuageClair));
+        Nom.Partout("nuage_sombre", Lin(c.NuageSombre));
+        Nom.Partout("astre", Lin(c.Astre));
+        Nom.Partout("couvert", c.Couvert); Nom.Partout("aurore", c.Aurore);
         // Le ciel visible suit à chaque fois ; son reflet, plus coûteux, attend que la différence se voie.
         var w = _refletPose; if (_reflet && v.Item1.DistanceTo(w.Item1) + v.Item2.DistanceTo(w.Item2) + v.Item3.DistanceTo(w.Item3) + 0.05f * Mathf.Abs(v.Item4 - w.Item4) < 0.004f) return; _refletPose = v; _reflet = true; Reflets++;
-        _ciel.SetShaderParameter("energie", 1f + 1e-5f * (++_versionCiel % 2));   // marque le ciel comme changé
+        _ciel.Regle("energie", 1f + 1e-5f * (++_versionCiel % 2));   // marque le ciel comme changé
     }
     (Vector3, Vector3, Vector3, float) _cielPose, _refletPose; bool _reflet;
     /// <summary>Reflets du ciel recalculés depuis le début (essais).</summary>
@@ -206,29 +206,29 @@ public partial class Ambiance : Node3D
             Air(480, 0.030f, new Color(0.95f, 0.76f, 0.52f, 0.55f), new Vector3(3.2f, 0.12f, 1.9f), w => 0.9f * P(w, Zone.Desert) + 0.6f * P(w, Zone.Savane));
             // Biomes spéciaux : cendres et braises, brume jaune, poussière de cristal, pluie.
             Air(1100, 0.050f, new Color(0.50f, 0.46f, 0.45f, 0.85f), new Vector3(0.7f, -0.75f, 0.35f), w => P(w, Zone.Feu));
-            Air(260, 0.036f, new Color(1f, 0.42f, 0.10f, 1f), new Vector3(0.9f, 1.15f, 0.4f), w => P(w, Zone.Feu)).SetShaderParameter("force", 3.4f);
+            Air(260, 0.036f, new Color(1f, 0.42f, 0.10f, 1f), new Vector3(0.9f, 1.15f, 0.4f), w => P(w, Zone.Feu)).Regle("force", 3.4f);
             Air(260, 0.032f, new Color(0.94f, 0.86f, 0.46f, 0.6f), new Vector3(0.8f, 0.25f, 0.5f), w => P(w, Zone.Soufre));
-            var eclat = Air(760, 0.046f, new Color(0.60f, 0.84f, 1f, 1f), new Vector3(0.10f, -0.10f, 0.06f), w => P(w, Zone.Cristal)); eclat.SetShaderParameter("force", 2.6f); eclat.SetShaderParameter("scintille", 1f);
-            Air(1500, 0.011f, new Color(0.62f, 0.68f, 0.80f, 0.30f), new Vector3(2.2f, -13f, 1.2f), w => Mathf.Max(P(w, Zone.Foudre), T(Temps.Orage))).SetShaderParameter("etire", 0.62f);
+            var eclat = Air(760, 0.046f, new Color(0.60f, 0.84f, 1f, 1f), new Vector3(0.10f, -0.10f, 0.06f), w => P(w, Zone.Cristal)); eclat.Regle("force", 2.6f); eclat.Regle("scintille", 1f);
+            Air(1500, 0.011f, new Color(0.62f, 0.68f, 0.80f, 0.30f), new Vector3(2.2f, -13f, 1.2f), w => Mathf.Max(P(w, Zone.Foudre), T(Temps.Orage))).Regle("etire", 0.62f);
             // Le temps qu'il fait, et les lueurs qui sortent la nuit.
             float T(Temps t) => Meteo is { Active: true } mt ? mt.De(t) : 0; float N(float[] w) => Obscur * (1f - (Meteo is { Active: true } mt ? Mathf.Max(mt.Eau, Mathf.Max(mt.De(Temps.Sable), mt.De(Temps.Neige))) : 0));
-            Air(1500, 0.010f, new Color(0.66f, 0.72f, 0.80f, 0.26f), new Vector3(1.0f, -11f, 0.6f), w => T(Temps.Pluie)).SetShaderParameter("etire", 0.48f);
+            Air(1500, 0.010f, new Color(0.66f, 0.72f, 0.80f, 0.26f), new Vector3(1.0f, -11f, 0.6f), w => T(Temps.Pluie)).Regle("etire", 0.48f);
             Air(1500, 0.050f, new Color(0.95f, 0.97f, 1f, 0.9f), new Vector3(2.6f, -1.5f, 1.4f), w => T(Temps.Neige));
-            Air(1900, 0.030f, new Color(0.84f, 0.62f, 0.40f, 0.62f), new Vector3(11f, -0.25f, 6.4f), w => T(Temps.Sable)).SetShaderParameter("etire", 0.34f);
-            var luciole = Air(200, 0.040f, new Color(0.62f, 0.95f, 0.42f, 1f), new Vector3(0.10f, 0.02f, 0.06f), w => N(w) * (0.55f * P(w, Zone.Prairie) + P(w, Zone.Bosquet) + 0.9f * P(w, Zone.Marais) + P(w, Zone.Jungle) + 0.3f * P(w, Zone.Savane) + 0.4f * P(w, Zone.Lagon))); luciole.SetShaderParameter("force", 2.4f); luciole.SetShaderParameter("scintille", 1f); luciole.SetShaderParameter("boite", new Vector3(36f, 5f, 36f));
+            Air(1900, 0.030f, new Color(0.84f, 0.62f, 0.40f, 0.62f), new Vector3(11f, -0.25f, 6.4f), w => T(Temps.Sable)).Regle("etire", 0.34f);
+            var luciole = Air(200, 0.040f, new Color(0.62f, 0.95f, 0.42f, 1f), new Vector3(0.10f, 0.02f, 0.06f), w => N(w) * (0.55f * P(w, Zone.Prairie) + P(w, Zone.Bosquet) + 0.9f * P(w, Zone.Marais) + P(w, Zone.Jungle) + 0.3f * P(w, Zone.Savane) + 0.4f * P(w, Zone.Lagon))); luciole.Regle("force", 2.4f); luciole.Regle("scintille", 1f); luciole.Regle("boite", new Vector3(36f, 5f, 36f));
         }
         foreach (var (n, m, part) in _airs)
         {
             float w = part(_poids);
             n.Visible = w > 0.03f;
-            if (n.Visible) m.SetShaderParameter("part", Mathf.Clamp(w, 0f, 1f));
+            if (n.Visible) m.Regle("part", Mathf.Clamp(w, 0f, 1f));
         }
     }
 
     ShaderMaterial Air(int nombre, float taille, Color col, Vector3 vent, Func<float[], float> part)
     {
         var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/air.gdshader"), RenderPriority = 5 };
-        mat.SetShaderParameter("taille", taille); mat.SetShaderParameter("teinte", col); mat.SetShaderParameter("vent", vent);
+        mat.Regle("taille", taille); mat.Regle("teinte", col); mat.Regle("vent", vent);
         var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = new QuadMesh { Size = Vector2.One, Material = mat }, InstanceCount = nombre };
         var r = new Random(nombre);
         for (int i = 0; i < nombre; i++) { mm.SetInstanceTransform(i, Transform3D.Identity); mm.SetInstanceCustomData(i, new Color((float)r.NextDouble(), (float)r.NextDouble(), (float)r.NextDouble(), (float)r.NextDouble())); }
