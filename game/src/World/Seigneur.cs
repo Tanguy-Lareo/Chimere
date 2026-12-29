@@ -96,7 +96,7 @@ public partial class Seigneur : Node
     public override void _PhysicsProcess(double delta)
     {
         if (E == null) return; float dt = (float)delta; _temps += dt; _ignore = Mathf.Max(0, _ignore - dt); if (_tirage > 0 && _m.Exploration?.Carnet is { } carnet) { carnet.F.TirageSeigneur = _tirage; _tirage = 0; } var ici = _g.Ici(_j.GlobalPosition);
-        Signes.Suit(ici, dt); if (Signes.Croise(ici) is { } trace && !Mort) Devine(trace);
+        Signes.Suit(ici, dt); Signes.Foule(ici); if (Signes.Croise(ici) is { } trace && !Mort) Devine(trace);
         if (Mort || Ecarte || !_v.Actives) { Silence = Mathf.MoveToward(Silence, 0, dt / 6f); Assombrit(0, dt); if (Ecarte && Bete != null) Rentre(); return; }
         if (Bete != null && (!Bete.Vivante || !_v.Betes.Contains(Bete))) { Bete.C.Walker.Dort = false; Bete = null; Etat = Humeur.Patrouille; _t = 60; }
         if (Bete == null) Erre(dt); else { Dir = _g.Ici(Bete.Pos); _repaire.Dir = Dir; }
@@ -224,7 +224,7 @@ public partial class Seigneur : Node
         }
         if (Etat == Humeur.Repas) { Couche(s, R(50, 90)); return; }
         // Toute chair lui est bonne.
-        if (s.Faim > 0.5f && s.Souffle > 0.85f && Proie(s) is { } b) { s.Bete = b; s.Joueur = false; Etat = Humeur.Chasse; Va(s, b.Vivante ? World.Etat.Traque : World.Etat.Mange, 18f); return; }
+        if (s.Faim > 0.5f && s.Souffle > 0.85f && Proie(s) is { } b) { s.Bete = b; s.Joueur = false; Etat = Humeur.Chasse; Va(s, b.Vivante ? World.Etat.Traque : World.Etat.Mange, 16f + Plat(b.Pos, s.Pos) / Mathf.Max(1f, s.Marche)); return; }   // le temps de ramper jusqu'à elle
         if (Etat == Humeur.Chasse) Etat = Humeur.Patrouille;
         // Sa ronde ; coincé, il passe à l'étape suivante.
         _fige += Tic; if (Plat(s.Pos, _temoin) > 3f) { _temoin = s.Pos; _fige = 0; }

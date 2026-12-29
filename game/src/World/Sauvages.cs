@@ -464,7 +464,7 @@ public partial class Sauvages : Node3D
                 voulu = c - s.Pos; voulu.Y = 0; float d = voulu.Length(), portee = Portee(s); regarde = c;
                 // À l'affût d'abord, au galop ensuite.
                 bool fuyarde = s.Bete is { Etat: Etat.Fuit } || s.Proie is { Peur: > 0 }, affut = s.Etat == Etat.Traque && d > (s.Joueur ? 11f : 7f) && !fuyarde;
-                allure = affut ? s.Marche : s.Course * Mathf.Lerp(0.6f, s.Joueur ? 1f : 1.12f, s.Souffle);
+                allure = affut ? s.Marche * (s.E.Unique && !s.Joueur && d > 27f ? 1.9f : 1f) : s.Course * Mathf.Lerp(0.6f, s.Joueur ? 1f : 1.12f, s.Souffle);
                 // La détente : quelques secondes au-dessus de sa vitesse de course, pour les bêtes qui chassent.
                 if (!affut && s.E.Regime == Regime.Carnivore && s.Souffle > 0.6f) allure = Mathf.Max(allure, Mathf.Clamp(s.Course * 1.45f, s.E.Unique && !s.Joueur ? 7.6f : 4.5f, s.Joueur ? Mathf.Max(4.5f, _j.Course * 1.08f) : 8.5f));
                 // Elle arrive à l'allure de sa cible : lancée trop vite, elle la dépasserait et devrait faire demi-tour.

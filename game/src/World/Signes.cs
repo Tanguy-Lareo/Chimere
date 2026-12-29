@@ -12,7 +12,8 @@ namespace Chimere.World;
 public class Signes
 {
     public enum Genre { Carcasse, Troncs, Empreintes }
-    public class Site { public Genre G; public Vector3 Dir; public float Cap; public int Graine; public Node3D N; }
+    public class Site { public Genre G; public Vector3 Dir; public float Cap; public int Graine; public Node3D N; /// <summary>Herbe arrachée : points du site et rayons.</summary>
+        public readonly List<(Vector3 P, float R)> Foulees = new(); }
     public readonly List<Site> Sites = new(); public int Leves => Sites.Count(s => s.N != null);
 
     const float Portee = 165f; readonly Globe _g; readonly float _taille; float _t; readonly HashSet<Genre> _dits = new(); bool _eteint; readonly Material _mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/solide.gdshader") };
@@ -44,6 +45,16 @@ public class Signes
         if (prochain != null) Leve(prochain);
     }
 
+    readonly Vector4[] _foulees = new Vector4[10]; bool _foule;
+    /// <summary>À chaque image : l'herbe manque là où il a marché ou mangé, sur le site le plus proche.</summary>
+    public void Foule(Vector3 ici)
+    {
+        Site s = null; float mieux = 55f; foreach (var o in Sites) if (o.N != null && o.Foulees.Count > 0 && o.Dir.DistanceTo(ici) * _g.P.Rayon is var d && d < mieux) { mieux = d; s = o; }
+        if (s == null) { if (_foule) foreach (var m in _g.Herbes) m.SetShaderParameter("nb_foulees", 0); _foule = false; return; }
+        var t = s.N.GlobalTransform; int n = Mathf.Min(s.Foulees.Count, _foulees.Length); for (int i = 0; i < n; i++) { var q = t * s.Foulees[i].P; _foulees[i] = new Vector4(q.X, q.Y, q.Z, s.Foulees[i].R); }
+        foreach (var m in _g.Herbes) { m.SetShaderParameter("foulees", _foulees); m.SetShaderParameter("nb_foulees", n); } _foule = true;
+    }
+
     /// <summary>Premier signe de chaque sorte rencontré de près : ce qu'on en pense.</summary>
     public string Croise(Vector3 ici)
     {
@@ -61,7 +72,7 @@ public class Signes
         var f = new Facettes(); var r = new Random(s.Graine); var p = _g.P; var b = Planete.Base(s.Dir) * new Basis(Vector3.Up, s.Cap); float y0 = p.Rayon + p.Altitude(s.Dir); var inv = b.Inverse(); s.N = new Node3D { Name = "Signe" + s.G, Transform = new Transform3D(b, s.Dir * y0) };
         // Un point du sol, « h » au-dessus, vu depuis le site : z devant, x à gauche.
         Vector3 S(float x, float z, float h) { var d = (s.Dir * p.Rayon + b.X * x + b.Z * z).Normalized(); return inv * (d * (p.Rayon + p.Altitude(d) + h) - s.Dir * y0); }
-        float R(float a, float c) => a + (c - a) * (float)r.NextDouble(); Color N(Color c, float e = 0.25f) => Facettes.Nuance(c, R(1 - e, 1 + e));
+        float R(float a, float c) => a + (c - a) * (float)r.NextDouble(); s.Foulees.Clear(); Color N(Color c, float e = 0.25f) => Facettes.Nuance(c, R(1 - e, 1 + e));
         void Flaque(float x, float z, float q, Color c, float etire, float h)
         {
             int n = 13; var l = Enumerable.Range(0, n).Select(_ => q * R(0.62f, 1.15f)).ToArray(); var o = S(x, z, h); var sous = new Vector3(0, -20, 0);
@@ -72,7 +83,7 @@ public class Signes
             case Genre.Carcasse:
             {
                 // Couchée sur le dos : l'échine à terre, les côtes dressées comme des crocs, ouvertes par le milieu.
-                float t = R(1.35f, 1.9f) * _taille; Flaque(R(-0.3f, 0.3f), 0.1f, 1.15f * t, Sang, 1.45f, 0.045f); Flaque(R(-0.9f, 0.9f), -2.0f * t, 0.42f * t, Sang, 2.2f, 0.05f); for (int i = 0; i < 6; i++) { float a = R(0, Mathf.Tau); Flaque(Mathf.Cos(a) * R(1.2f, 2f) * t, Mathf.Sin(a) * R(1.4f, 2.4f) * t, R(0.06f, 0.2f) * t, Sang, R(1f, 1.8f), 0.05f); }
+                float t = R(1.35f, 1.9f) * _taille; s.Foulees.Add((S(0, 0, 0), 1.9f * t)); Flaque(R(-0.3f, 0.3f), 0.1f, 1.15f * t, Sang, 1.45f, 0.045f); Flaque(R(-0.9f, 0.9f), -2.0f * t, 0.42f * t, Sang, 2.2f, 0.05f); for (int i = 0; i < 6; i++) { float a = R(0, Mathf.Tau); Flaque(Mathf.Cos(a) * R(1.2f, 2f) * t, Mathf.Sin(a) * R(1.4f, 2.4f) * t, R(0.06f, 0.2f) * t, Sang, R(1f, 1.8f), 0.05f); }
                 int n = 11; var dos = new List<Vector3>(); float courbe = R(0.25f, 0.6f) * (r.Next(2) == 0 ? 1 : -1);
                 for (int i = 0; i <= n + 3; i++) { float u = i / (float)n; dos.Add(S(courbe * t * (u - 0.4f) * (u - 0.4f), Mathf.Lerp(1.35f, -1.35f, u) * t, 0) + Vector3.Up * t * 0.07f); }
                 f.Tube(dos, dos.Select((_, i) => (i > n ? 0.055f : 0.085f) * t).ToArray(), 6, N(Os), r); for (int i = 0; i < dos.Count; i++) foreach (int c in new[] { -1, 1 }) f.Tube(new[] { dos[i], dos[i] + new Vector3(c * 0.17f, 0.05f, 0) * t }, new[] { 0.05f * t, 0.015f * t }, 4, N(Os), r);
@@ -114,7 +125,7 @@ public class Signes
                 float pas = 2.3f * _taille, q0 = 0.42f * _taille;
                 for (int i = -4; i <= 4; i++)
                 {
-                    float c = i % 2 == 0 ? 0.55f : -0.55f, x = c * _taille + 0.25f * Mathf.Sin(i * 0.5f), z = i * pas; Flaque(x, z, q0, Boue, 1.15f, 0.05f);
+                    float c = i % 2 == 0 ? 0.55f : -0.55f, x = c * _taille + 0.25f * Mathf.Sin(i * 0.5f), z = i * pas; Flaque(x, z, q0, Boue, 1.15f, 0.05f); s.Foulees.Add((S(x, z + q0 * 0.7f, 0), q0 * 2.5f));
                     for (int k = -1; k <= 1; k++) { float a = 0.5f * k; float X(float l, float e) => x + Mathf.Sin(a) * l + Mathf.Cos(a) * e; float Z(float l, float e) => z + Mathf.Cos(a) * l * 1.1f - Mathf.Sin(a) * e; float w = 0.15f * _taille; f.TriDehors(S(X(q0 * 0.7f, -w), Z(q0 * 0.7f, -w), 0.055f), S(X(q0 * 0.7f, w), Z(q0 * 0.7f, w), 0.055f), S(X(q0 * 2.35f, 0), Z(q0 * 2.35f, 0), 0.055f), new Vector3(0, -20, 0), N(Boue)); }
                     if (i % 3 == 0) Flaque(x + R(-0.7f, 0.7f), z + R(0.5f, 1.1f), 0.16f, Sang, 1.6f, 0.05f);
                 }

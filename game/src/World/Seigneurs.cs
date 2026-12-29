@@ -121,13 +121,13 @@ public static class Seigneurs
     /// <summary>Un nom propre, puis ce que les autres bêtes en diraient.</summary>
     public static (string nom, string titre) Nomme(int graine, Zone pays)
     {
-        var r = new Random(unchecked(graine * 31337 + 5)); string mot = Noms.Mot(r);
+        var r = new Random(unchecked(graine * 31337 + 5)); string mot = Noms.Mot(r); while (mot is "Mordor" or "Sauron") mot = Noms.Mot(r);   // déjà pris ailleurs
         var ou = pays switch
         {
             Zone.Marais => "des vases", Zone.Desert => "des sables", Zone.Bosquet => "des bois", Zone.Jungle => "des lianes", Zone.Savane => "des braises", Zone.Neige => "des neiges", Zone.Champignons => "des spores",
             Zone.Feu => "des cendres", Zone.Soufre => "du soufre", Zone.Cristal => "des cristaux", Zone.Foudre => "des orages", _ => "des plaines",
         };
-        var t = new[] { $"la Faim {ou}", $"l’Ombre {ou}", $"la Mâchoire {ou}", "le Dernier Cri", "Celui qui reste", "la Fin des troupeaux", $"le Fossoyeur {ou}", "Celle que l’on n’entend pas" };
-        return (mot, t[r.Next(t.Length)]);
+        var t = new[] { $"la Faim {ou}", $"l’Ombre {ou}", $"la Mâchoire {ou}", "le Dernier Cri", "Celui qui reste", "la Fin des troupeaux", $"le Fossoyeur {ou}", "Celle que l’on n’entend pas", "le Roi sans meute", $"la Longue Nuit {ou}", "Celui qui compte les os", "la Dernière Chose vue", $"le Mangeur {ou}", "Celle qui revient", "le Silence qui marche", $"la Vieille Dent {ou}" };
+        return (mot, t[(int)((uint)(graine * 2654435761L) >> 8) % t.Length]);   // deux planètes voisines n'ont pas le même titre
     }
 }
