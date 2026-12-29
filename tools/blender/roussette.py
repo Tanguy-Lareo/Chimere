@@ -12,6 +12,8 @@ from mathutils.bvhtree import BVHTree
 
 from atelier import *
 from atelier import _alea, _unit
+from membrane import Voilure, endroit
+from oiseau import Bouclier
 
 A = "roussette"
 TAILLE = 0.80                 # tout est décrit aux cotes de l'image puis réduit : une pièce de dos ne doit pas dépasser 2 m (PartValidator)
@@ -276,19 +278,34 @@ FLANC = [MAIN, (0.505, 0.120, 0.805), COUDE, (0.210, 0.045, 0.660), (0.098, -0.0
 DEVANT = [(0.085, 0.120, 0.700), (0.260, 0.155, 0.755), (0.480, 0.180, 0.855), MAIN]
 
 
+# Aile repliée, vue de profil : le poignet en bas de l'épaule, contre la poitrine ; l'avant-bras remonte au coude, les doigts filent vers la croupe
+CONTOUR = dict(avant=((0.10, 0.110), (-0.02, 0.070), (-0.075, -0.04), (-0.06, -0.17), (0.05, -0.285)), haut=((0.10, 0.110), (0.36, 0.095), (0.68, 0.020), (0.97, -0.110)),
+               bas=((0.05, -0.285), (0.34, -0.335), (0.66, -0.300), (1.0, -0.170)), bout=((0.97, -0.110), (0.995, -0.140), (1.0, -0.170)))
+REPLI = Voilure(Bouclier(0.42, bombe=0.22, rentre=(0.10, 0.06), **CONTOUR), {
+    "F1": [(0, 0.02, 0.82), (0.30, 0.28, 0.93), (0.65, 0.67, 0.90), (1, 1.06, 0.58)],
+    "F2": [(0, 0.02, 0.82), (0.30, 0.27, 0.70), (0.65, 0.62, 0.64), (1, 0.97, 0.40)],
+    "F3": [(0, 0.02, 0.82), (0.30, 0.25, 0.48), (0.65, 0.53, 0.38), (1, 0.85, 0.18)],
+    "flanc": [(0, 0.02, 0.82), (0.18, 0.13, 0.55), (0.40, 0.31, 0.20), (0.62, 0.45, 0.08), (1, 0.66, 0.02)],
+    "devant": [(0, 0.02, 0.82), (0.5, -0.01, 0.55), (1, 0.05, 0.32)],
+    "coude": [(0, 0.02, 0.82), (0.55, 0.31, 0.18), (1, 0.07, 0.30)],
+    "bras": [(0, 0.06, 0.34), (0.5, 0.18, 0.24), (1, 0.32, 0.16)],
+    "avant-bras": [(0, 0.32, 0.14), (0.5, 0.17, 0.48), (0.92, 0.02, 0.83), (1, 0.00, 0.88)]}, ech=TAILLE)
+
+
 def _le_long(P, u):
     P = np.asarray(P, float)
     l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
     return np.array([np.interp(u * l[-1], l, P[:, k]) for k in range(3)])
 
 
-def toile(A_, B_, feston, creux, nu=4, nv=5, graine=0, sombre=0.0, bords=(1, 1), nerfs=0):
+def toile(A_, B_, feston, creux, nu=4, nv=5, graine=0, sombre=0.0, bords=(1, 1), nerfs=0, noms=None, etage=0.0, plis=2):
     """Membrane tendue de A_ à B_ (deux lignes qui partent du même point), à grands éclats irréguliers. Deux nappes cousues au bord.
 
     feston : creux du bord libre ; creux : ventre de la voile, vers l'arrière."""
     g, rng = Geo(), np.random.default_rng(graine)
     A_, B_ = lisse(A_, 3), lisse(B_, 3)
     nrm = _unit(np.cross(_le_long(A_, 0.9) - A_[0], _le_long(B_, 0.9) - B_[0]))
+    s = REPLI.sens(*noms, nrm[1] < 0)
     nrm = -nrm if nrm[1] < 0 else nrm                                                                           # vers l'avant : le dessous de l'aile
     R = []
     for i in range(nu + 1):
@@ -304,6 +321,7 @@ def toile(A_, B_, feston, creux, nu=4, nv=5, graine=0, sombre=0.0, bords=(1, 1),
     ids = None
     for cote in (1, -1):
         ids = [[ids[i][j] if ids and bord(i, j) else g.vert(q[0] + nrm * (0 if bord(i, j) else 0.0022 * cote), TOILE) for j, q in enumerate(r)] for i, r in enumerate(R)]
+        g.pli.update({ids[i][j]: REPLI.toile(*noms, q[1], q[2], 0 if bord(i, j) else cote * s, feston, plis, etage) for i, r in enumerate(R) for j, q in enumerate(r)})
         for i in range(nu):
             for j in range(nv):
                 q = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))
@@ -322,7 +340,7 @@ def toile(A_, B_, feston, creux, nu=4, nv=5, graine=0, sombre=0.0, bords=(1, 1),
     # nervures : fins cordons sombres couchés sur les facettes, dessus et dessous
     sol = BVHTree.FromPolygons([tuple(p) for p in g.v], [f for f, _ in g.f]) if nerfs else None
     for k in range(nerfs):
-        w, l = (k + 0.5) / nerfs, []
+        w, l, ou = (k + 0.5) / nerfs, [], []
         for i in range(6):
             t = i / 5
             v = min(0.95, max(0.05, 0.5 + (w - 0.5) * (0.35 + 0.75 * t) + 0.035 * math.sin(4.1 * k + 1.9 * i + graine)))
@@ -330,8 +348,12 @@ def toile(A_, B_, feston, creux, nu=4, nv=5, graine=0, sombre=0.0, bords=(1, 1),
             q = _le_long(A_, u) * (1 - v) + _le_long(B_, u) * v - nrm * (creux * math.sin(math.pi * v) * u)
             touche = sol.find_nearest(Vector(q))[0]
             l.append((np.array(touche), 0.0046 - 0.0022 * t))
+            ou.append((u, v))
         for d in (-0.0022, 0.0026):
+            i0 = len(g.v)
             g.add(boudin([tuple(q + nrm * d) + (r,) for q, r in l], lambda t, j, p: mix(TOILE_S, OS, 0.55), n=3, axe=tuple(nrm), mat=ROBE, nuance=0.05))
+            for i in range(i0, len(g.v)):                                                                       # repliées, elles s'effacent dans le fond des plis
+                g.pli[i] = REPLI.toile(*noms, *ou[min(5, (i - i0) // 3)], 0, feston, etage=etage - 0.004)
     return g
 
 
@@ -340,6 +362,11 @@ def aile():
     os_ = lambda t, j, p: mix(OS, OS_C, 0.75 if j in (0, 1) else 0.05)
     bras, main = Geo(), Geo()
 
+    def pose(g, o, n, nom, **k):
+        i0 = len(g.v)
+        g.add(o)
+        REPLI.tube(g, i0, n, lambda t: REPLI.en(nom, t), dehors=True, **k)
+
     def doigt(P, r0, r1):
         L, n = lisse(P, 2), 3 * 2
         k = len(L) - 1
@@ -347,17 +374,21 @@ def aile():
         rs = [(r0 + (r1 - r0) * (i / k) ** 0.8) * (1.35 if i in (2, 4) else 1.0) for i in range(k + 1)]
         return boudin([tuple(p) + (r,) for p, r in zip(L, rs)], os_, n=5, axe=(0, 1, 0), mat=ROBE, nuance=0.12)
     poil = lambda t, j, p: mix(mix(SOMBRE, BRUN, 0.5), FAUVE, 0.45 if j in (0, 1) else 0.0) if t < 0.45 else os_(t, j, p)
-    bras.add(boudin([(0.050, 0.075, 0.640, 0.050), AILE + (0.046,), (0.205, 0.080, 0.692, 0.034), COUDE + (0.026,), (0.368, 0.042, 0.690, 0.002)], poil, n=7, axe=(0, 0, 1), mat=ROBE, nuance=0.14))
-    bras.add(boudin([(0.330, 0.046, 0.674, 0.012), (0.350, 0.054, 0.696, 0.0250), (0.450, 0.100, 0.775, 0.0200), (0.570, 0.153, 0.872, 0.0150), MAIN + (0.0195,), (0.686, 0.206, 0.972, 0.004)], os_, n=7, axe=(0, 1, 0), mat=ROBE, nuance=0.14))
-    bras.add(toile(DEVANT[::-1], [MAIN, (0.505, 0.120, 0.805), COUDE, (0.205, 0.080, 0.692), AILE], 0.0, 0.010, 4, 3, graine=2, sombre=0.25))
-    bras.add(toile(F3, FLANC, 0.30, 0.045, 6, 8, graine=5, nerfs=3))
-    main.add(doigt(F1, 0.0150, 0.0025), doigt(F2, 0.0135, 0.0022), doigt(F3, 0.0130, 0.0022))
-    main.add(toile(F1, F2, 0.22, 0.032, 5, 6, graine=11, nerfs=2), toile(F2, F3, 0.24, 0.036, 5, 6, graine=14, nerfs=2))
+    pose(bras, boudin([(0.050, 0.075, 0.640, 0.050), AILE + (0.046,), (0.205, 0.080, 0.692, 0.034), COUDE + (0.026,), (0.368, 0.042, 0.690, 0.002)], poil, n=7, axe=(0, 0, 1), mat=ROBE, nuance=0.14), 7, "bras", etage=lambda t: 0.004 - 0.16 * max(0.0, 1 - t / 0.55) ** 1.5, gros=lambda t: 0.55 + 0.45 * min(1.0, t / 0.5))
+    pose(bras, boudin([(0.330, 0.046, 0.674, 0.012), (0.350, 0.054, 0.696, 0.0250), (0.450, 0.100, 0.775, 0.0200), (0.570, 0.153, 0.872, 0.0150), MAIN + (0.0195,), (0.686, 0.206, 0.972, 0.004)], os_, n=7, axe=(0, 1, 0), mat=ROBE, nuance=0.14), 7, "avant-bras", etage=0.022)
+    bras.add(toile(DEVANT[::-1], [MAIN, (0.505, 0.120, 0.805), COUDE, (0.205, 0.080, 0.692), AILE], 0.0, 0.010, 4, 3, graine=2, sombre=0.25, noms=("devant", "coude"), etage=-0.012, plis=0))
+    bras.add(toile(F3, FLANC, 0.30, 0.045, 6, 8, graine=5, nerfs=3, noms=("F3", "flanc"), etage=-0.004))
+    for P, r, nom in ((F1, (0.0150, 0.0025), "F1"), (F2, (0.0135, 0.0022), "F2"), (F3, (0.0130, 0.0022), "F3")):
+        pose(main, doigt(P, *r), 5, nom, gros=1.15, plat=1.0)
+    main.add(toile(F1, F2, 0.22, 0.032, 5, 6, graine=11, nerfs=2, noms=("F1", "F2")), toile(F2, F3, 0.24, 0.036, 5, 6, graine=14, nerfs=2, noms=("F2", "F3")))
+    i0 = len(main.v)
     # pouce : crochet dressé au poignet
     o = lambda dx, dy, dz, r: (MAIN[0] + dx, MAIN[1] + dy, MAIN[2] + dz, r)
     main.add(boudin([o(-0.003, 0, 0, 0.012), o(0, 0.010, 0.022, 0.0085), o(0.003, 0.014, 0.036, 0.0075)], os_, n=5, axe=(0, 1, 0), mat=ROBE, nuance=0.1))
     main.add(boudin(lisse([o(0.003, 0.014, 0.034, 0.0075), o(0.004, 0.021, 0.050, 0.0060), o(0.002, 0.036, 0.057, 0.0040), o(0.001, 0.048, 0.048, 0.0004)], 2), lambda t, j, p: GRIFFES, n=5, axe=(1, 0, 0), nuance=0.05))
-    for g in (bras, main):
+    REPLI.rigide(main, i0, MAIN, (0.02, 0.84), 0.025)
+    for g, dit in ((bras, "bras"), (main, "main")):
+        endroit(g, A + " " + dit)
         g.v = [Vector(_serre(p)) for p in g.v]
     return bras, main
 
