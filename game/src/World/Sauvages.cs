@@ -386,7 +386,7 @@ public partial class Sauvages : Node3D
             if (_m.Faune != null) foreach (var q in _m.Faune.Betes) if (q.Aliment == (s.Marine ? "poisson" : "proie") && q.Absent <= 0 && q.Carcasse <= 0 && Plat(q.Pos, s.Pos) is var d && d < mieux) { mieux = d; a = q; }
             if (e.Regime == Regime.Carnivore)
             {
-                foreach (var o in Betes) if (o.Vivante && o.E != e && o.E.Regime == Regime.Herbivore && o.E.Vie < e.Vie * 1.8f && !TropHaut(s, o) && Plat(o.Pos, s.Pos) * 0.75f is var d && d < mieux) { mieux = d; b = o; a = null; }
+                foreach (var o in Betes) if (o.Vivante && o.E != e && o.E.Regime == Regime.Herbivore && o.E.Vie < e.Vie * 1.8f && !TropHaut(s, o) && Plat(o.Pos, s.Pos) * Mathf.Lerp(0.12f, 0.75f, o.Vie / o.E.Vie) is var d && d < mieux) { mieux = d; b = o; a = null; }   // la blessée d'abord
                 if (joueur && !Treve && s.Craint <= 0 && Lien(e) < 0.45f && dj * (Lien(e) < -0.2f ? 0.7f : 1f) < Mathf.Min(mieux, 26f)) { moi = true; b = null; a = null; }
             }
             if (moi || b != null || a != null) { s.Joueur = moi; s.Bete = b; s.Proie = a; Passe(s, Etat.Traque, 16f); return; }
@@ -590,7 +590,7 @@ public partial class Sauvages : Node3D
     {
         if (!s.Vivante) return;
         if (s.Joueur) { if (!HorsPortee(s) && Mathf.Abs(_j.GlobalPosition.Y - s.Pos.Y) < Atteinte && Plat(s.Pos, _j.GlobalPosition) < Portee(s) + 0.7f) { _m.Survie?.Blesse(Maitre?.Retient(s) ?? s.E.Degats * R(0.85f, 1.15f), s); if (_m.Survie?.Trait("Hérissée") == true) Blesse(s, s.E.Vie * 0.08f, null); } }
-        else if (s.Bete is { Vivante: true } b) { if (Plat(s.Pos, b.Pos) < Portee(s) + 0.8f && Mathf.Abs(b.Pos.Y - s.Pos.Y) < Atteinte) Blesse(b, s.E.Degats * R(0.9f, 1.2f), s); }
+        else if (s.Bete is { Vivante: true } b) { if (Plat(s.Pos, b.Pos) < Portee(s) + 0.8f && Mathf.Abs(b.Pos.Y - s.Pos.Y) < Atteinte) Blesse(b, s.E.Degats * R(0.9f, 1.2f) * (s.E.Chasse && b.Etat == Etat.Fuit && !b.Allie ? 1.6f : 1f), s); }   // la fuyarde est prise par l'arrière
         else if (s.Proie is { Carcasse: <= 0, Absent: <= 0 } a && Plat(s.Pos, a.Pos) < Portee(s) + 0.9f)
         { var c = a.Pos - s.Pos; c.Y = 0; _m.Faune.Tue(a, c.Normalized()); _m.Faune.Mange(a); s.Faim = Mathf.Max(0, s.Faim - 0.45f); s.C.Walker.Chew(2.2f); Oublie(s); Passe(s, Etat.Repos, 3.5f); }
     }
