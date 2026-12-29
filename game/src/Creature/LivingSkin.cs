@@ -107,7 +107,7 @@ public partial class LivingSkin
     /// <param name="draw">false : squelette seul, les pièces restent dessinées telles quelles.</param>
     /// <param name="peau">Clé de peau partagée entre créatures identiques (bêtes d'une même espèce) ; nulle : peau propre.</param>
     /// <param name="differe">Laisse la soudure à faire : Trie, Unit, Soude puis Finit. Unit et Finit appellent le moteur, donc sur le fil du jeu seulement.</param>
-    public LivingSkin(Creature c, bool draw, string peau = null, bool differe = false)
+    public LivingSkin(Creature c, bool draw, string peau = null, bool differe = false, bool atelier = false)
     {
         _c = c;
         for (int i = 0; i < Spine; i++) _spine[i] = Transform3D.Identity;
@@ -238,8 +238,8 @@ public partial class LivingSkin
         if (!draw) { Assouplit(); return; }
         Reperes = new Gabarit(c, BackLength);
         if (peau != null && _peaux.TryGetValue(peau, out var deja)) { Partage(deja); return; }
-        _cle = peau; _sauvage = differe;
-        if ((!differe || peau != null) && !GardeRepliees && Trouve()) _aLire = true; else Lis();
+        _cle = peau; _sauvage = differe && !atelier;   // à l'atelier, la peinture garde sa finesse même si la peau se soude à côté
+        if ((!differe || peau != null || atelier) && !GardeRepliees && Trouve()) _aLire = true; else Lis();
         if (differe) return;
         Trie(); Unit(); Soude(); Finit();
     }

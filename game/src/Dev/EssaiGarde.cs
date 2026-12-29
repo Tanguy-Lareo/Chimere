@@ -44,7 +44,7 @@ public static class EssaiGarde
 
     /// <summary>Première différence entre deux peaux, ou rien. Les normales et les poids sont gardés sur 16 bits, les autres nombres au bit près.</summary>
     static int Images, Formes;
-    static string Ecart(Creature a, Creature b)
+    public static string Ecart(Creature a, Creature b)
     {
         if (a.Living.Mesh?.Mesh is not ArrayMesh m || b.Living.Mesh?.Mesh is not ArrayMesh n) return "pas de peau"; if (m.GetSurfaceCount() != n.GetSurfaceCount()) return $"{m.GetSurfaceCount()} surfaces contre {n.GetSurfaceCount()}";
         if (m.GetBlendShapeCount() != n.GetBlendShapeCount()) return "ailes repliées absentes"; if (!a.Living.Surfaces.SequenceEqual(b.Living.Surfaces)) return "pièces dans un autre ordre";

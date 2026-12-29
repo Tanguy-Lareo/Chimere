@@ -193,7 +193,7 @@ public partial class Sauvages : Node3D
             else if (etape == 1) { if (entiere) c.Living.Unit(); else if (!c.Living.UnitUne()) { _enCours.Insert(i, (e, c, t, 1)); return; } (t, etape) = (System.Threading.Tasks.Task.Run(c.Living.Soude), 2); }
             else { c.Living.Finit(); c.Living.Commit(); c.Living.Garde(); etape = 0; }
             if (etape > 0) { _enCours.Insert(i, (e, c, t, etape)); if (entiere) Leve(i, true); return; }
-            var garde = _prepare; _prepare = e; Range(c); _prepare = garde;
+            var garde = (_prepare, _chantier); _prepare = e; Range(c); (_prepare, _chantier) = garde;   // une autre bête peut être en chantier
         }
         catch (AggregateException x) { GD.PushError($"bête non assemblée ({e.Nom}) : {x.InnerException}"); c.QueueFree(); }
     }

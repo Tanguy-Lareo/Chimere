@@ -99,7 +99,9 @@ public partial class LivingSkin
                 {
                     var q = l[i]; w.Write(q.Cle.key); w.Write(q.Cle.hard); w.Write(rangs[i]); w.Write(q.P.Length); w.Write(q.P2 != null);
                     Points(w, q.P); Normales(w, q.N); Couleurs(w, q.C); Colonnes(w, MemoryMarshal.Cast<Vector2, float>(q.U)); Colonnes(w, MemoryMarshal.Cast<Vector2, float>(q.U2)); Os(w, q.OB, q.OW);
-                    var genre = new byte[q.P.Length / 3]; var code = new float[genre.Length]; for (int k = 0; k < genre.Length; k++) (genre[k], code[k]) = ((byte)q.OF[12 * k + 3], q.OP[12 * k + 3]); w.Write(genre); Colonnes(w, code);
+                    var genre = new byte[q.P.Length / 3]; var code = new float[4 * genre.Length];
+                    for (int k = 0, m = genre.Length; k < m; k++) (genre[k], code[k], code[m + k], code[2 * m + k], code[3 * m + k]) = ((byte)q.OF[12 * k + 3], q.OP[12 * k + 3], q.OF[12 * k], q.OF[12 * k + 1], q.OF[12 * k + 2]);
+                    w.Write(genre); Colonnes(w, code);
                     if (q.P2 != null) { Points(w, q.P2); Normales(w, q.N2); }
                 }
             }
@@ -161,12 +163,11 @@ public partial class LivingSkin
             {
                 string cle = r.ReadString(); bool dur = r.ReadBoolean(); mats.Add(r.ReadInt32()); int n = r.ReadInt32(); bool plis = r.ReadBoolean();
                 var p = Points(r, n); var no = Normales(r, n); var c = Couleurs(r, n); var u = new Vector2[n]; Colonnes(r, MemoryMarshal.Cast<Vector2, float>(u.AsSpan())); var u2 = new Vector2[n]; Colonnes(r, MemoryMarshal.Cast<Vector2, float>(u2.AsSpan()));
-                var (os, poids) = Os(r, n); var genre = Octets(r, n / 3); var code = new float[n / 3]; Colonnes(r, code.AsSpan()); var op = new float[4 * n]; var of = new float[4 * n];
+                var (os, poids) = Os(r, n); var genre = Octets(r, n / 3); var code = new float[4 * (n / 3)]; Colonnes(r, code.AsSpan()); var op = new float[4 * n]; var of = new float[4 * n];
                 for (int o = 0; o < n; o++) (op[4 * o], op[4 * o + 1], op[4 * o + 2], op[4 * o + 3]) = (p[o].X, p[o].Y, p[o].Z, code[o / 3]);
                 for (int t = 0; t < n / 3; t++)
                 {
-                    var f = (p[3 * t + 2] - p[3 * t]).Cross(p[3 * t + 1] - p[3 * t]).Normalized();
-                    for (int o = 12 * t; o < 12 * t + 12; o += 4) (of[o], of[o + 1], of[o + 2], of[o + 3]) = (f.X, f.Y, f.Z, genre[t]);
+                    for (int o = 12 * t; o < 12 * t + 12; o += 4) (of[o], of[o + 1], of[o + 2], of[o + 3]) = (code[n / 3 + t], code[2 * (n / 3) + t], code[n + t], genre[t]);
                 }
                 l.Add(new Tissu((cle, dur), null, p, no, c, u, u2, os, poids, op, of, plis ? Points(r, n) : null, plis ? Normales(r, n) : null));
             }

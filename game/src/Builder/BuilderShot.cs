@@ -239,7 +239,7 @@ public partial class BuilderShot : Node
     async Task Shot(string name, double settle = 1.2)
     {
         if (DisplayServer.GetName() == "headless") { _index++; await Frames(4); return; }   // rien n'est dessiné : le signal de rendu n'arriverait jamais
-        await Wait(settle);
+        await Wait(settle); for (int i = 0; i < 2000 && Builder.EnSoudure && Builder.EnCours == Builder.Geste.Aucun; i++) await Frames(1);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         string path = $"{OutDir}/{++_index:00}-{name}.png";
         GetViewport().GetTexture().GetImage().SavePng(path);
