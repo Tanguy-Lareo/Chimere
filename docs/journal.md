@@ -498,7 +498,7 @@ Demande : parmi les lieux à voir, « inventer des formations naturelles comme l
 
 - **Touche X, menacer** : chaque bête menace avec ses pièces (collerette, tuiles, crinière, ailes, cornes, tentacules). Les autres
   fuient, reculent ou ripostent selon le rapport de force, où comptent les tailles choisies à la molette.
-- **Pélican** (planche 16) : il flotte et pêche en surface, et cette capacité suit son corps dans un mélange. Son aile repliée est à refaire.
+- **Pélican** (planche 16) : il flotte et pêche en surface, et cette capacité suit son corps dans un mélange. Son aile repliée a été refaite ensuite (§ 35).
 - **Peaux en couches** : deux pièces qui se traversent ne tendent plus une nappe de peau entre elles.
 - **Naissances** : toutes les espèces sont préparées au chargement. Au pire 27 ms sur le fil du jeu, contre 64 et 260 avant. Une espèce
   rare demande encore une reprise d'environ 90 ms, faite quand le joueur est à l'arrêt.
@@ -516,7 +516,16 @@ Recette de vingt planètes : les sentiers brûlants venaient de lieux mystérieu
 suspendue ; la marge dépend maintenant de la taille du lieu. Les « marches » sous la mer étaient de vrais tombants, continus. Reste la
 planète 13, où la vallée des spores ne couvre que 0,4 % du globe. Pose d'une merveille : 35 ms au pire sur le fil du jeu.
 
-## 35. Montagnes creuses, première partie
+
+## 35. Ailes repliées
+
+Chaque aile d'oiseau a une seconde pose, sculptée dans Blender et rangée dans le modèle : posée, elle devient un bouclier de plumes plaqué
+sur le corps porteur, au lieu d'un éventail resserré par les os. À 250 % elle reste très large et montre quelques jours. Le dragon et la
+roussette, aux ailes de membrane, suivront.
+
+![](captures/80-ailes-repliees.jpg)
+
+## 36. Montagnes creuses, première partie
 
 Demande : « un biome de montagne avec des cavernes et galeries pleines de champignons luminescents ».
 
@@ -530,4 +539,4 @@ Demande : « un biome de montagne avec des cavernes et galeries pleines de champ
 - Essais : `--essai --volet=creux --creature=geant-rhinoceros` (pièces au maximum), `--recette --plan-creux` (plan des réseaux). Captures : `--seul=creux-bouche,creux-grande`.
 - **Reste** (deuxième partie) : champignons plus étranges, lueurs qui réagissent, lac noir, sons, la chose à ne pas réveiller, un lieu au fond.
 
-![](captures/81-montagnes-creuses.jpg)
+![](captures/84-montagnes-creuses.jpg)

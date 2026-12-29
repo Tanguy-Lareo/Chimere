@@ -183,10 +183,10 @@ def ailes():
         [(0.385, -0.120, 0.176), (0.455, -0.140, 0.140), (0.525, -0.165, 0.108), (0.595, -0.185, 0.092), (0.655, -0.195, 0.108), (0.690, -0.190, 0.165), (0.690, -0.170, 0.245), (0.655, -0.120, 0.345)],
         (0.070, 0.060, 0.064),
         dict(sec=lambda t, i: mix(SUIE, CHARBON, 0.45 + 0.35 * (i % 2)), pri=lambda t, i: mix(mix(CHARBON, BRUNI, 0.35), MAUVE, 0.20 * (i % 2)), dessus=sombre(0.25, 0.3),
-             peau=lambda t, j, p: mix(MAUVE, VIOLET, 0.85) if j in (0, 1, 7) else mix(CHARBON, MAUVE, 0.35)),
+             peau=lambda t, j, p: mix(MAUVE, VIOLET, 0.60) if j in (0, 1, 7) else mix(MAUVE, VIOLET, 0.35) if j in (2, 3) else mix(CHARBON, MAUVE, 0.35)),
         [(0.62, 0.52, sombre(0.0, 0.25), lambda t, i: mix(BRUNI, MAUVE, 0.25 + 0.3 * (i % 2)), 1), (0.42, 0.34, sombre(0.15, 0.25), sombre(0.45, 0.35), 1), (0.26, 0.20, sombre(0.35, 0.3), violet(0.1, 0.4), 1),
          (0.58, 0.56, sombre(0.45, 0.3), sombre(0.4, 0.35), -1), (0.38, 0.38, violet(0.0, 0.3), violet(0.1, 0.35), -1), (0.22, 0.22, violet(0.35, 0.3), violet(0.45, 0.35), -1)],
-        [(0.375, -0.118, 0.200), (0.430, -0.125, 0.205), (0.480, -0.125, 0.225)], k=0.75, profil=DOIGT, charniere=(4, 45), alule=((0.372, 0.074, 0.542), (0.520, 0.008, 0.400), mix(MAUVE, VIOLET, 0.5)))
+        [(0.375, -0.118, 0.200), (0.430, -0.125, 0.205), (0.480, -0.125, 0.225)], k=0.75, profil=DOIGT, charniere=(4, 45), alule=((0.372, 0.074, 0.542), (0.520, 0.008, 0.400), mix(MAUVE, VIOLET, 0.5)), pli=Bouclier(0.50))
 
 
 def dos():

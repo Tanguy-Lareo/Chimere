@@ -229,7 +229,7 @@ def ailes():
              peau=lambda t, j, p: mix(GRIS, GRIS_C, 0.35) if j in (0, 1, 2, 7) else mix(GRIS, CREME, 0.4)),
         [(0.58, 0.46, entre(CREME, IVOIRE, 0.4, 0.4), entre(CHARBON, GRIS_S, 0.1, 0.4), 1), (0.42, 0.33, entre(CREME, IVOIRE, 0.1, 0.4), entre(CREME, IVOIRE, 0.3, 0.4), 1), (0.25, 0.20, entre(CREME, IVOIRE, 0.0, 0.3), entre(CREME, IVOIRE, 0.0, 0.3), 1),
          (0.66, 0.40, entre(GRIS_S, GRIS, 0.45, 0.40), entre(GRIS_S, CHARBON, 0.2, 0.4), -1), (0.44, 0.30, entre(GRIS, GRIS_C, 0.10, 0.45), entre(GRIS, GRIS_S, 0.1, 0.4), -1), (0.25, 0.20, entre(GRIS, GRIS_C, 0.45, 0.45), entre(GRIS, GRIS_C, 0.2, 0.4), -1)],
-        [(0.525, -0.091, 0.530), (0.595, -0.099, 0.536), (0.660, -0.097, 0.560)], k=1.12, profil=DOIGT, charniere=(3, 40), alule=((0.535, 0.167, 1.042), (0.725, 0.085, 0.850), mix(GRIS_S, CHARBON, 0.35)))
+        [(0.525, -0.091, 0.530), (0.595, -0.099, 0.536), (0.660, -0.097, 0.560)], k=1.12, profil=DOIGT, charniere=(3, 40), alule=((0.535, 0.167, 1.042), (0.725, 0.085, 0.850), mix(GRIS_S, CHARBON, 0.35)), pli=Bouclier(0.88, biais=0.16, rangs=((0.26, 0.55), (0.16, 0.43), (0.06, 0.32))))
 
 
 def dos():

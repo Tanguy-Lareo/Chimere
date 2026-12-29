@@ -87,6 +87,9 @@ public partial class ProceduralWalker
         float recule = Mathf.Lerp(0f, 0.22f * (1f - descend), force);           // à la remontée, le bras se rapproche du corps
         float serre = Mathf.Lerp(1f, Mathf.Lerp(0.80f, 1f, descend), force);
         var tronc = new Basis(Vector3.Right, -(_pitch + _lifePitch) * 0.9f);    // l'aile reste à plat même si le tronc est cabré
+        // Forme repliée du modèle : la peau y va d'elle-même ; les os ne font plus que tourner. Les plumes se
+        // rassemblent un peu avant que l'aile ne se couche, sinon leurs pointes balaieraient le sol. L'aperçu de l'atelier, sans peau, garde le pli resserré.
+        bool sculptee = _c.Wings[0].Sculptee && _c.Living.Replie(1f - Mathf.Pow(1f - pli * (1f - _wingFly), 1.7f));
         foreach (var a in _c.Wings)
         {
             float s = a.Cote;
@@ -95,10 +98,19 @@ public partial class ProceduralWalker
             var pliee = new Quaternion(Vector3.Back, s * 0.35f * Mathf.Sin(_wingBeat) * 0.05f) * a.Pli;
             var q = pose.Slerp(pliee, pli).Slerp(ouverte, _wingFly);
             float range = pli * (1f - _wingFly);
-            var large = Ailes.Mele(Basis.Identity, Ailes.BrasPlie(a), range);
+            // Entre ouverte et repliée, l'aile passerait la pointe au sol : elle s'écarte un peu du corps en route.
+            if (sculptee) q = new Quaternion(Vector3.Back, s * 2.1f * range * (1f - range)) * q;
+            var large = sculptee ? Basis.Identity : Ailes.Mele(Basis.Identity, Ailes.BrasPlie(a), range);
             // Au repos, les rémiges restent en partie rentrées sous les couvertures : en vol, l'aile de plumes déploie toute son ampleur.
             float ample = a.Main != null && !a.Voile ? 1f + 0.16f * _wingFly : 1f;
             a.Node.Transform = new Transform3D(new Basis(q) * large * Basis.FromScale(Vector3.One * ample), a.Origine + a.Ecart * pli * (1 - _wingFly));
+            if (sculptee && range > 0.5f && !Airborne)
+            {
+                // Bouclier immense, ou bête cabrée : la pointe se relève juste assez pour ne pas entrer dans le sol.
+                var t = PartValidator.RelativeTransform(a.Node, _c); float leveP = 0f;
+                foreach (var p in a.Bas) { var x = t * p; float loin = t.Origin.Z - x.Z; if (x.Y < 0.02f && loin > 0.05f) leveP = Mathf.Max(leveP, Mathf.Min(0.7f, (0.02f - x.Y) / loin)); }
+                if (leveP > 0f) a.Node.Basis = new Basis(Vector3.Right, leveP * Mathf.SmoothStep(0.5f, 1f, range)) * a.Node.Basis;
+            }
             if (a.Main == null) continue;
             // Main : dans le repère du bras, dont on défait le resserrement pour ne pas la cisailler.
             float ferme = Mathf.Lerp(0.25f * geste, a.Plumes ? 0f : ouvre, _wingFly);
@@ -106,7 +118,7 @@ public partial class ProceduralWalker
             float largeMain = Mathf.Lerp(1f, serre, _wingFly);
             // Flexion autour de l'axe des plumes : positive, la pointe monte (l'air la pousse).
             var h = new Basis(Vector3.Up, s * bout) * new Basis(Vector3.Back, s * ferme) * new Basis(Quaternion.Identity.Slerp(a.MainTendue, tendue * _wingFly)) * Basis.FromScale(new Vector3(largeMain, 1, 1));
-            h = new Basis(Quaternion.Identity.Slerp(a.MainPlie, range)) * Ailes.Mele(Basis.Identity, a.DoigtsFermes, range) * h;
+            h = new Basis(Quaternion.Identity.Slerp(a.MainPlie, range)) * (sculptee ? Basis.Identity : Ailes.Mele(Basis.Identity, a.DoigtsFermes, range)) * h;
             a.Main.Basis = large.Inverse() * h;
         }
         if (!_eventail) return;
