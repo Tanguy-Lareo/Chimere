@@ -110,7 +110,7 @@ public partial class Planete
         var mer = Enumerable.Range(0, n).Select(i => Fibonacci(i, n)).Where(d => Mer(d) > 0.9f).ToList(); var melee = mer.OrderBy(_ => r.Next()).ToList();
         Seme(10, 320f, melee);
         // Treize lieux laissaient quatre minutes de nage vide entre deux. En voici d'autres, d'abord autour de l'arrivée ; ajoutés à la fin, ils ne changent le rang d'aucun.
-        Seme(5, 200f, mer.OrderBy(d => d.DistanceTo(Depart))); Seme(12, 230f, melee);
+        Seme(12, 150f, mer.OrderBy(d => d.DistanceTo(Depart))); Seme(14, 190f, melee);
     }
 }
 

@@ -65,7 +65,7 @@ public partial class Testeur
             else if (_vol && (d > 25 || dh > j.Portee && !j.EnVol)) { Place(Key.Ctrl, false); if (!j.EnVol) { if (_i % 12 == 0) Place(Key.Space, true); if (_i % 12 == 4) Place(Key.Space, false); } else Place(Key.Space, j.Altitude < 14 && M.Survie.Endurance > 15); }
             else if (_vol && j.EnVol) { Place(Key.Space, dh > 0.8f && M.Survie.Endurance > 15); Place(Key.Ctrl, dh < -0.6f && d < 14); }
             // Bloquée : un saut, puis un détour.
-            if (k % 45 == 44) { if (Depuis(temoin) < 1.2f && !j.EnVol) { cale++; if (_trace) Dit($"    calée {cale} : {Obstacle(vise)}"); if (!sousEau) { Place(Key.Space, true); await Images(4); Place(Key.Space, false); } if (cale % 3 == 0) await Detour(cale / 3); } temoin = Ici; }
+            if (k % 45 == 44) { if (Depuis(temoin) < 1.2f && !j.EnVol) { cale++; if (_trace) Dit($"    calée {cale} : {Obstacle(vise)}"); if (sousEau) { Place(Key.Ctrl, false); Place(Key.Space, true); await Temps(0.9f); Place(Key.Space, false); } else { Place(Key.Space, true); await Images(4); Place(Key.Space, false); } if (cale % 3 == 0) await Detour(cale / 3); } temoin = Ici; }
             if (_trace && _versRive && _i % 9 == 0) { var u = j.Avant; float S0(float x) => M.Sol.HeightAt(Moi.X + u.X * x, Moi.Z + u.Z * x); Dit($"    berge : d {d:0.0}, y {Moi.Y:0.00}, sol {S0(0):0.00} {S0(1):0.00} {S0(2):0.00} {S0(3):0.00} {S0(4):0.00}, eau {M.Sol.Eau(Moi.X, Moi.Z):0.00}, nage {j.Nage}, sol {j.IsOnFloor()}, mur {j.IsOnWall()}, v {j.VitesseSol:0.0}, vy {j.Velocity.Y:0.0}, écart {ecart:0.0}, endu {M.Survie.Endurance:0}"); }
             if (defend && M.Sauvages != null && _i % 10 == 0) await SeDefend(() => menaces++); tSaut += 1 / Ips; await Images(1);
         }
@@ -234,7 +234,7 @@ public partial class Testeur
             // À forces égales, on s'abstient : la bête doit tomber en moins de coups qu'il ne lui en faut pour nous abattre.
             var s = await Cherche(x => x.E.Stats.Aisance < 1f && Prenable(x) && x.E.Vie * x.E.Degats < m.Survie.Vie * m.Survie.Degats * 0.8f, 90); if (Mort) return; s ??= await Cherche(x => x.E.Stats.Aisance < 1f && Prenable(x), 90); if (s == null && !Mort) s = await Cherche(Prenable, 120); if (Mort) return; if (s == null) { if (n == 0) Controle("trouver une bête à combattre", false); break; }
             float vie = s.Vie, t1 = Seconde; Dit($"combat contre un {s.E.Nom} ({s.E.Humeur}, vie {s.E.Vie:0}, dégâts {s.E.Degats:0}) avec {M.Survie.Vie:0} de vie et {M.Survie.Degats:0} de dégâts");
-            while (s.Vivante && !Mort && Seconde - t1 < (s.Vie < vie ? 90 : 50))   // ce qu'on n'a pas touché en une minute ne se laissera pas prendre
+            while (s.Vivante && !Mort && Seconde - t1 < (_vol && s.Vie >= vie ? 50 : 90))   // ce qu'on n'a pas touché en une minute ne se laissera pas prendre
             {
                 if (M.Survie.Faim < M.Survie.FaimMax * 0.22f && s.Etat != Etat.Attaque) { await Mange(60); if (Mort) break; }
                 // Une ailée qui tourne au-dessus finit par plonger : on l'attend de pied ferme.
