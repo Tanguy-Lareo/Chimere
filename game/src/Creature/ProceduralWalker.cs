@@ -472,7 +472,7 @@ public partial class ProceduralWalker : Node
         bool leaned = false;
         // Geste : l'avant-train plonge, le tronc avance sur ses appuis.
         bool pair = !_affale && _feet.Count > 0 && (_feet.All(f => f.Leg.Front) || _feet.All(f => !f.Leg.Front));
-        float bowed = Bowing * (pair ? 0.55f : 0.26f), dip = Bowing * 0.20f * _legLen;
+        float bowed = Bowing * (pair ? 0.55f : 0.26f), couchee = Affaissement(dt), dip = Bowing * 0.20f * _legLen + couchee;
         if (!Swimming && !Airborne && _feet.Count > 0)
         {
             float oy = xf.Origin.Y;
@@ -578,7 +578,7 @@ public partial class ProceduralWalker : Node
             f.Stretch = Stretch(f.Leg, inv * f.Pos, f.Tilt.X, f.Roll.X, f.Toe);
             need = Mathf.Max(need, f.Leg.Mediane ? Mathf.Min(f.Stretch + _crouch, 0.2f * _c.LegLength) : f.Stretch + _crouch);   // le milieu suit, il ne tire pas le tronc à terre
             // Et il remonte quand une patte serait écrasée (pied déjà sur la marche du dessus).
-            float gap = f.RestGap + 0.4f * Mathf.Max(0f, f.Leg.Length - f.RestGap);
+            float gap = f.RestGap + 0.4f * Mathf.Max(0f, f.Leg.Length - f.RestGap) + couchee;   // couchée, elle plie les pattes à fond
             low = Mathf.Max(low, -f.Stretch - gap - _crouch);
         }
         need = need > 0f ? Mathf.Min(need, (_belly.Count == 0 ? 0.32f : 0.26f) * _c.LegLength) : -Mathf.Min(low, 0.3f * _c.LegLength);

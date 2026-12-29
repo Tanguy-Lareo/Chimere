@@ -521,9 +521,10 @@ planète 13, où la vallée des spores ne couvre que 0,4 % du globe. Pose d'une 
 
 Chaque aile d'oiseau a une seconde pose, sculptée dans Blender et rangée dans le modèle : posée, elle devient un bouclier de plumes plaqué
 sur le corps porteur, au lieu d'un éventail resserré par les os. À 250 % elle reste très large et montre quelques jours. Le dragon et la
-roussette, aux ailes de membrane, suivront.
+roussette ont suivi : doigts couchés vers la croupe, membrane en plis contre le flanc ; les ailes géantes se referment davantage.
 
 ![](captures/80-ailes-repliees.jpg)
+![](captures/83-ailes-membrane.jpg)
 
 ## 36. Montagnes creuses, première partie
 
@@ -540,3 +541,15 @@ Demande : « un biome de montagne avec des cavernes et galeries pleines de champ
 - **Reste** (deuxième partie) : champignons plus étranges, lueurs qui réagissent, lac noir, sons, la chose à ne pas réveiller, un lieu au fond.
 
 ![](captures/84-montagnes-creuses.jpg)
+
+## 37. Le grand prédateur
+
+Demande : des créatures « ultra dark, type dragon, ultra prédatrice, qui bouffe tout le monde ».
+
+- **Une bête unique et nommée par planète**, tirée de six charpentes, deux fois plus grande que les autres. On trouve d'abord ses traces :
+  carcasses, troncs brisés, empreintes, silence des autres bêtes.
+- **Juste** : elle avertit environ 3 s avant de charger, un coup ôte au plus 36 % de la vie, et elle renonce si on recule, se cache ou l'effraie.
+- **Récompense** : 120 ADN et jusqu'à trois pièces ; 40 ADN et une pièce pour la première bouchée volée.
+- **Corrigé au passage** : sur une très grande bête, la numérotation des facettes de la peau dépassait la précision d'un nombre à virgule.
+
+![](captures/81-grand-predateur.jpg)

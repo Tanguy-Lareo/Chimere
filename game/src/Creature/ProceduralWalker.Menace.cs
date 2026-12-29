@@ -47,12 +47,16 @@ public partial class ProceduralWalker
     }
 
     bool Croque => _c.Blueprint.Def(Slots.Bouche)?.Diet.Contains("proie") == true;
+    /// <summary>Un bec s'ouvre grand, langue sifflante ; un grand singe découvre ses canines d'un bâillement.</summary>
+    bool Bec => _bec ??= _c.Blueprint.Def(Slots.Bouche) is { } b && Becs.Contains(b.Animal);
+    bool Singe => _singe ??= _c.Blueprint.Def(Slots.Bouche)?.Animal is "gorille" or "chimpanze";
+    bool? _bec, _singe; static readonly string[] Becs = { "vautour", "aigle", "faucon", "corbeau", "effraie", "serpentaire", "casoar", "toucan" };
     /// <summary>Une bête cornue, un mangeur d'herbe ou un grand singe frappe le sol de l'avant.</summary>
     bool Martelle => _c.Legs.Count >= 4 && _c.Legs.Any(l => l.Front && !l.Souple) && (Attack == AttackKind.Cornes || !Croque || _c.Blueprint.Def(Slots.PiedAvant)?.Category == "main");
 
     void PrepareMenace()
     {
-        _menace = _posture = _tSabot = 0; _garde = default; _marteau = null; _martele = null;
+        _menace = _posture = _tSabot = 0; _garde = default; _marteau = null; _martele = _bec = _singe = null;
         // Un long cou amplifie tout : le même geste lui demande moins d'angle.
         var cou = _c.Neck ?? _c.Head; float bras = cou == null || _c.Head == null ? 0f : (MouthPoint() - PartValidator.RelativeTransform(cou, _c).Origin).Length();
         _porteTete = Mathf.Clamp(0.75f / Mathf.Max(0.1f, bras), 0.45f, 1f);
@@ -71,7 +75,7 @@ public partial class ProceduralWalker
     void GesteMenace(ref float neck, ref float head, ref float bow, ref float lunge, ref float jaw, ref float yaw)
     {
         // Les crocs se montrent même en courant.
-        if (_garde.X > 0.01f && Croque) jaw = Mathf.Max(jaw, _garde.X * (0.62f + 0.07f * Mathf.Sin(_time * 23f)));
+        if (_garde.X > 0.01f && (Croque || Bec || Singe)) jaw = Mathf.Max(jaw, _garde.X * ((Bec ? 1.10f : Singe ? 0.98f : 0.62f) + 0.07f * Mathf.Sin(_time * (Bec ? 15f : 23f))));
         if (_posture < 0.01f) return;
         float k = _porteTete, n, h, b = 0f, l = 0f, y; bool bipede = _feet.Count <= 2;
         if (Attack == AttackKind.Cornes)
@@ -86,7 +90,7 @@ public partial class ProceduralWalker
             n = 0.12f + 0.08f * Mathf.Sin(_time * 4.5f); h = 0.10f; b = -0.10f; l = 0.06f; y = 0.10f * Mathf.Sin(_time * 3.1f); jaw = Mathf.Max(jaw, 0.55f * _posture);
         }
         else if (Croque) { n = 0.26f; h = -0.18f; b = bipede ? 0.15f : 0.42f; l = 0.10f; y = 0.07f * Mathf.Sin(_time * 19f) + 0.10f * Mathf.Sin(_time * 1.7f); }
-        else { n = 0.34f; h = 0.02f; b = 0.22f; y = 0.12f * Mathf.Sin(_time * 2.6f); jaw = Mathf.Max(jaw, _posture * (0.14f + 0.06f * Mathf.Sin(_time * 21f))); }
+        else { n = 0.34f; h = Singe ? -0.26f : 0.02f; b = 0.22f; y = 0.12f * Mathf.Sin(_time * 2.6f); jaw = Mathf.Max(jaw, _posture * (0.14f + 0.06f * Mathf.Sin(_time * 21f))); }
         neck = Mathf.Lerp(neck, n * k, _posture); head = Mathf.Lerp(head, h, _posture); bow = Mathf.Lerp(bow, b, _posture); lunge = Mathf.Lerp(lunge, l, _posture); yaw = Mathf.Lerp(yaw, y * k, _posture);
     }
 

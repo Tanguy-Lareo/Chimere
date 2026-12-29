@@ -133,7 +133,7 @@ public static partial class CreatureAssembler
                 var r = Rel(ferme);
                 float sol = (r * ferme.Upper.Position).Y - Mathf.Max(0.05f, -(ferme.Knee + ferme.Ankle + ferme.TipOffset).Y) * Mathf.Abs(r.Basis.Scale.Y);
                 float epaule = ((Rel(l) * l.Upper.Position).Y - sol) / s, plus = Mathf.Clamp(Mathf.Snapped(0.23f * 2.4f * epaule / haut, 0.05f), 1f, 2.4f);
-                if (plus > 1f) { foreach (var b in l.Bras) Etire(c.Blueprint.Def(l.Front ? Slots.Avant : Slots.Arriere).Id, b, plus); haut *= plus; }
+                if (plus > 1f) { foreach (var b in l.Bras) Etire(c.Blueprint.Def(Slots.Membres[l.Rang]).Id, b, plus); haut *= plus; }
                 haut = Mathf.Clamp(epaule, 0.6f * haut, 3.1f * haut);
             }
             // Genou imaginaire bien plié : un bras a de la réserve, le corps passe marches et côtes sans décoller ses appuis.

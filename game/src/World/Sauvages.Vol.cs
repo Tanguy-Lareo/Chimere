@@ -31,6 +31,8 @@ public partial class Sauvages
     void Envole(Sauvage s, ref Vector3 voulu, ref float allure, float dt)
     {
         if (!s.Ailee) { s.Haut = 0; return; }
+        // Le grand prédateur charge au sol, sauf contre une proie qui vole.
+        if (s.E.Unique && s.Etat is Etat.Traque or Etat.Attaque && !(s.Joueur && _j.EnVol)) { if (!s.EnVol) { s.Haut = 0; return; } s.TPose = 1f; }
         float sol = Mathf.Max(_g.HeightAt(s.Pos.X, s.Pos.Z, s.Pos.Y + 0.5f), _g.Eau(s.Pos.X, s.Pos.Z)), v = s.VitVol, h = 0;
         switch (s.Etat)
         {

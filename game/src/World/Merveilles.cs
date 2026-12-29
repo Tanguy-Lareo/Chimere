@@ -547,14 +547,16 @@ public class Merveilles
         // Une de chaque d'abord, les plus vastes en premier : elles ont le moins de places possibles. Puis des reprises, au hasard.
         var file = Enum.GetValues<GenreMerveille>().OrderBy(g => g == GenreMerveille.Canyon ? -1 : r.NextDouble() - RayonDe(g, p) * 0.004f).ToList(); file.AddRange(Enum.GetValues<GenreMerveille>().OrderBy(_ => r.NextDouble()));
         foreach (var g in file) if (Toutes.Count < voulu) Place(g, r);
+        // Petite planète déjà prise par ses montagnes : on retente, les moins vastes d'abord.
+        if (p.Param.Eau <= 0.9f) for (int k = 0; k < 3 && Toutes.Count < 3; k++) foreach (var g in file.Distinct().OrderBy(g => RayonDe(g, p)).ToList()) if (Toutes.Count < 3 && Toutes.All(m => m.Genre != g)) Place(g, r, 18f + 6f * k);
     }
 
     /// <summary>Directions (plan local) par où une merveille débouche de plain-pied.</summary>
     static float[] Sorties(GenreMerveille g) => g switch { GenreMerveille.Canyon => new[] { 0f, Mathf.Pi }, GenreMerveille.Caldeira => new[] { 0f }, GenreMerveille.Cascade => new[] { Mathf.Pi / 2 }, _ => Array.Empty<float>() };
 
-    void Place(GenreMerveille g, Random r)
+    void Place(GenreMerveille g, Random r, float limite = 14f)
     {
-        float rayon = RayonDe(g, _p); Vector3 mieux = default; float note = 14f; Zone zone = default; int graine = r.Next(); float tour = 0;
+        float rayon = RayonDe(g, _p); Vector3 mieux = default; float note = limite; Zone zone = default; int graine = r.Next(); float tour = 0;
         Span<float> w = stackalloc float[Biomes.Nb];
         foreach (var q in _p.Regions.Where(q => Pays[g].Contains(q.Zone)).OrderBy(q => Array.IndexOf(Pays[g], q.Zone) * 0.35 + r.NextDouble()).Take(14))
         {
@@ -587,7 +589,7 @@ public class Merveilles
             }
             if (note < 3f) break;
         }
-        if (note >= 14f) return;
+        if (note >= limite) return;
         Toutes.Add(Cree(g, _p, mieux, tour, graine, zone));
     }
 

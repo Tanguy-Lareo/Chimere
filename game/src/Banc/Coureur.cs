@@ -68,6 +68,8 @@ public class Releve
 public partial class Coureur : Node3D
 {
     public CreatureBlueprint Plan;
+    /// <summary>Sans souder la peau : la marche est la même, et le jugement bien plus rapide.</summary>
+    public bool Cru;
     public Creature Bete;
     public readonly Releve[] Releves = Piste.Epreuves.Select((e, i) => new Releve { Course = e.Course, Epreuve = i }).ToArray();
     public int Epreuve { get; private set; }
@@ -83,7 +85,7 @@ public partial class Coureur : Node3D
     public override void _Ready()
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        Bete = CreatureAssembler.Build(Plan);
+        Bete = CreatureAssembler.Build(Plan, fuse: !Cru);
         AssemblageMs = sw.Elapsed.TotalMilliseconds;
         Bete.Walker.GroundProbe = p => GlobalPosition.Y + Sol(ToLocal(p));
         AddChild(Bete);

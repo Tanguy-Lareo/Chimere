@@ -293,8 +293,8 @@ public class Cascade : Merveille
             return k switch { 3 => dq - Creux * 0.22f * c, 4 => dq - Creux * 0.43f * c, 5 => dq - Creux * 0.35f * c, 10 => dq * _f.Vire(s, k) * (1 - v) + 9.0f * v, 14 => dq * _f.Vire(s, k) * (1 - v) + 7.5f * v, _ => dq };
         };
         Coeurs.Add(new Vector3(0, 1.7f, -(R0 + 3.5f))); Coeurs.Add(new Vector3(17, 1.7f, 4)); Coeurs.Add(new Vector3(-17, 1.7f, 4)); Coeurs.Add(new Vector3(15, H, -58)); Coeurs.Add(new Vector3(-15, H, -58));
-        var g = new List<Vector2> { new(-13, 96), new(-13, 74), new(-14, 52), new(-15, 32), new(-18.5f, 14) }; for (float a = Fd - 1.15f; a <= Fd + 1.16f; a += 0.13f) { float x = Mathf.Abs(Arc(a)); g.Add(Rond(a, Mele(R0 - 3.6f, R0 + 3.6f, Lisse(15f, 9f, x)))); }
-        g.AddRange(new Vector2[] { new(18.5f, 14), new(15, 32), new(14, 52), new(13, 74) }); Parcours.Add(("passe derrière le rideau", g.ToArray()));
+        var g = new List<Vector2> { new(-13, 96), new(-13, 74), new(-13.5f, 52), new(-14, 32), new(-15.5f, 20), new(-18.5f, 11) }; for (float a = Fd - 1.15f; a <= Fd + 1.16f; a += 0.13f) { float x = Mathf.Abs(Arc(a)); g.Add(Rond(a, Mele(R0 - 3.6f, R0 + 3.6f, Lisse(15f, 9f, x)))); }
+        g.AddRange(new Vector2[] { new(18.5f, 11), new(15.5f, 20), new(14, 32), new(13.5f, 52), new(13, 74) }); Parcours.Add(("passe derrière le rideau", g.ToArray()));
         Parcours.Add(("monte en haut des chutes", new Vector2[] { new(15, -58) }));
         Vues.Add(("face", new Vector3(15, 6, 60), new Vector3(0, 20, -30), 60)); Vues.Add(("derriere", new Vector3(8.5f, 4.0f, -(R0 + 5.0f)), new Vector3(-7, 6.5f, -10), 78)); Vues.Add(("haut", new Vector3(17, H + 6, -52), new Vector3(-6, 14, 12), 72)); Vues.Add(("ciel", new Vector3(70, 105, 125), new Vector3(0, 14, -30), 56)); Vues.Add(("bassin", new Vector3(-17, 4, 8), new Vector3(3, 15, -32), 74));
     }
