@@ -63,7 +63,7 @@ public static class Recette
         // D'où que l'on soit, on ressort à pied ou à la nage ; et deux parcelles voisines ont trouvé les mêmes éboulis.
         var trous = RecetteCuvettes.Cherche(p, out _, out int decousus); V(decousus == 0, $"{decousus} bords de parcelles décousus");
         V(trous.Count == 0, $"{trous.Count} endroits sans sortie : {string.Join(", ", trous.Take(6).Select(c => $"{c.Ou} ({c.Facettes} facettes, altitude {c.Bas:0.0}, {c.Dir})"))}");
-        Speciaux(p, V); RecetteFonds.Controle(p, V); EssaisCreux.Recette(p, V); if (OS.GetCmdlineUserArgs().Contains("--plan-creux")) foreach (var m in p.Massifs) EssaisCreux.Dessine(p, m);
+        Speciaux(p, V); RecetteFonds.Controle(p, V); EssaisCreux.Recette(p, V); PlacesSecrets.Controle(p, V); if (OS.GetCmdlineUserArgs().Contains("--plan-creux")) foreach (var m in p.Massifs) EssaisCreux.Dessine(p, m);
         float voulu = Mathf.Lerp(0.04f, 0.72f, p.Param.Eau);
         V(Mathf.Abs(mer - voulu) < 0.2f, $"mer {mer:0.00} pour {voulu:0.00} demandé");
 
