@@ -102,7 +102,8 @@ def feuille(axe, vers, tige=0.0, graine=1):
         k = j if j < 4 else 7 - j                                   # 0, 3 : contre la nervure ; 1, 2 : le bord
         c = mix(SARC, CREME_C, 0.25 + 0.55 * t) if j in (0, 3, 4, 7) else mix(CREME_C, srgb("#ece7d6"), 0.2 + 0.6 * t)
         c = mix(c, SARC_S, 0.35 * (0.5 + 0.5 * _alea(Vector((i, j, graine)), 7)) * (1 - 0.6 * t))
-        return mix(c, mix(FLANC, DOS_C, 0.35), pas(tige + 0.10, tige - 0.06, t + 0.04 * k)) if tige > 0 else mix(c, SARC_S, 0.5 * pas(0.25, 0.0, t)) if tige == 0 else c
+        lim = tige + (0.24 if j in (0, 3, 4, 7) else -0.24)          # la peau descend en langue le long de la nervure
+        return mix(c, mix(FLANC, DOS_C, 0.35), pas(lim + 0.36, lim - 0.10, t)) if tige > 0 else mix(c, SARC_S, 0.5 * pas(0.25, 0.0, t)) if tige == 0 else c
     return filets(colore(cage(secs), 8, col, 0.10))
 
 
@@ -126,7 +127,7 @@ def rame(axe, vers, tige, k):
     debut = lambda s, m: [(s[0][0], s[0][1] * m, s[0][2] * m, s[0][3] * m)] + s[1:]
     h, b = fin(coupe(axe, 0, k + 0.10), 0.80), debut(coupe(axe, k - 0.03, 1.0), 0.94)
     # la couleur suit l'envergure entière : on repeint chaque tronçon à sa place
-    return feuille(h, vers, 1.2), feuille(b, vers, tige, 4)
+    return feuille(h, vers, 0.98), feuille(b, vers, tige, 4)
 
 
 def dos():
