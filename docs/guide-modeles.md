@@ -186,6 +186,11 @@ Singes (chimpanzé, gorille) :
 - Aile de plumes sans `pli`, et aperçu du builder pendant un geste : `Ailes.PliePlumes` couche les plumes dans la pente du dos et raccourcit le bras. Cet étirement en biais passe par un os « tendeur » (`LivingSkin`) :
   un os de Godot ne garde que rotation et échelle. `plie=1` dans `planche_modele.py` photographie l'oiseau ailes fermées.
 - Bec ou corne à taches nettes (toucan) : `coque`, une grille dont les arêtes suivent les limites de couleur. Découper un volume par `limites` coûtait sept fois plus de triangles, avec des bords déchirés.
+- Cou en S (flamant) : poser dans la pièce « cou » des ancres vides `Vert1`, `Vert2`… le long de la courbe, de la base à la tête. Le jeu en fait un os par vertèbre (`SCou.cs`) : courbe au repos,
+  tendu en vol, déplié d'autant qu'il faut pour toucher le sol ou l'eau. Le maillage suit la ligne : un tube régulier, des plans courts dans les virages.
+- Bec dessiné de profil : `lame(stations, couleur, section=BEC_HAUT|BEC_BAS)`, une station par tranche (bord du dessus, bord du dessous, demi-largeur). Crochu, coudé ou droit, la couleur suit les arêtes. Pied palmé : `palmes`.
+- Aile à trois segments (albatros) : une sous-classe de `Bouclier` fait passer la plaque de l'humérus par-dessus l'avant-bras. Une pièce de plus de 2 m est refusée : ramener l'animal entier par `ECHELLE`.
+- Régime « vase » : la bête filtre debout dans moins de 1,10 m d'eau, douce ou salée (`Survie.Tamise`).
 - Aile lisse, à grands plans (toucan, pélican) : `nappe` pose sur le dos de l'aile une seule feuille facettée. Repliées, des couvertures séparées font des rayures ; la nappe reste unie.
 - Chair molle : un maillage de plus dans la pièce, son origine à la racine. `Mou…` pend et balance (barbillons du casoar) ; `Poche…` reste cousue par le haut et ballotte
   (bec du pélican, origine au milieu de la couture). Rien à déclarer, elle suit sa pièce sur toute créature (`LivingSkin.Mou.cs`, `EssaiChairs`).

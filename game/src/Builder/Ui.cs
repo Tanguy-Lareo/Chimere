@@ -158,7 +158,7 @@ public static class Ui
 
     public static string Aliment(string d) => d switch
     {
-        "herbe" => "herbe", "proie" => "proies", "poisson" => "poissons", "plante_coriace" => "plantes coriaces",
+        "herbe" => "herbe", "proie" => "proies", "poisson" => "poissons", "plante_coriace" => "plantes coriaces", "vase" => "vase (filtrée)",
         "fruit" => "fruits", _ => d.Replace('_', ' '),
     };
 

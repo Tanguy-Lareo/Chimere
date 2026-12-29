@@ -188,6 +188,8 @@ public static partial class CreatureAssembler
         float r = 0; if (PartRegistry.Get(id)?.Model?.Instantiate<Node3D>() is { } n)
         {
             foreach (var m in SeamFuser.OwnMeshes(n)) { var t = m.GetAabb().Size; r = Mathf.Max(r, Mathf.Sqrt(t.X * t.Y)); }
+            // Un cou en S compte pour son tube, pas pour la boîte de sa courbe.
+            if (SCou.Ligne(n) is { } l && SeamFuser.OwnMeshes(n).SelectMany(m => m.Mesh.GetFaces()).Select(p => SCou.Ecart(l, p)).OrderBy(d => d).ToList() is { Count: > 0 } e) r = 2f * e[e.Count / 2];
             n.Free();
         }
         lock (_sections) _sections[id] = r; return r;
@@ -267,7 +269,7 @@ public static partial class CreatureAssembler
         bool pend = Pendant(tete) > 0; float k = Mathf.Clamp(Mathf.Snapped(b / a, 0.02f), pend ? 0.48f : 0.40f, 1.35f);
         if (Mathf.Abs(k - 1f) < 0.05f) return;
         var fin = PartValidator.RelativeTransform(bout, cou).Origin; float l2 = fin.LengthSquared(); if (l2 < 1e-5f) return;
-        int i = 0;
+        int i = 0; var ligne = SCou.Ligne(cou);
         foreach (var m in SeamFuser.OwnMeshes(cou).ToList())
         {
             var key = (def.Id, $"bout {k:0.00}{pend}", i++);
@@ -277,6 +279,7 @@ public static partial class CreatureAssembler
                 _fitted[key] = mesh = SpineCurve.Warp(m.Mesh, v =>
                 {
                     var p = xf * v; float t = p.Dot(fin) / l2; var axe = fin * t;
+                    if (ligne != null) { float q = SCou.Rang(ligne, p); axe = SCou.Point(ligne, q); return back * (axe + (p - axe) * Mathf.Lerp(1f, k, Mathf.SmoothStep(0.35f, 1f, q / (ligne.Length - 1f)))); }
                     // Ce qui dépasse l'ancre était fait pour se perdre dans une grosse tête : une petite s'y noierait.
                     var pose = t > 1f && k < 1f ? fin * (1f + (t - 1f) * k * k * 0.5f) : axe;
                     return back * (pose + (p - axe) * Mathf.Lerp(1f, k, pend ? Mathf.SmoothStep(-0.2f, 1f, t) : Mathf.SmoothStep(0.15f, 0.95f, t)));

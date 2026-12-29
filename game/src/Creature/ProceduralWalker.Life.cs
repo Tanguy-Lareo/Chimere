@@ -10,7 +10,7 @@ namespace Chimere.Creatures;
 public enum AttackKind { Morsure, Cornes, Griffes, Patte }
 
 /// <summary>Ce que la bouche fait au point visé.</summary>
-public enum MouthUse { Saisir, Brouter, Boire, Flairer }
+public enum MouthUse { Saisir, Brouter, Boire, Flairer, Filtrer }
 
 /// <summary>
 /// Le vivant par-dessus la marche : bassin et épaules menés par la place réelle des pattes, tête qui reste
@@ -52,7 +52,7 @@ public partial class ProceduralWalker
     internal const float Windup = 0.20f, Impact = 0.33f, StrikeEnd = 0.72f;
 
     /// <summary>Distance du centre du corps à la proie quand le coup porte (bouche tendue, élan du corps compris).</summary>
-    public float StrikeReach => Attack == AttackKind.Patte ? AllongePatte : Mathf.Max(Mathf.Max(0.35f, AllongeBras), _mouthBind.Z + (Attack == AttackKind.Griffes ? -0.1f : 0.12f) * _legLen);
+    public float StrikeReach => Attack == AttackKind.Patte ? AllongePatte : Mathf.Max(Mathf.Max(0.35f, AllongeBras), _mouthBind.Z + (Attack == AttackKind.Griffes ? -0.1f : 0.12f) * _legLen + (_c.Living.Sinueux is { } s ? 0.5f * (s.Longueur - s.Corde) : 0f));
     /// <summary>La gueule tient quelque chose : elle reste refermée dessus, tête un peu basse.</summary>
     public bool Holding;
 
@@ -79,7 +79,7 @@ public partial class ProceduralWalker
         var xf = _c.GlobalTransform;
         if (neck == null) return xf * new Vector3(0, 0, 0.5f);
         var at = _c.Living.OnBody(_neckBind);
-        float reach = (_mouthBind - _neckBind).Length(), drop = Mathf.Max(0f, at.Y - 0.02f);
+        float reach = (_mouthBind - _neckBind).Length() + (_c.Living.Sinueux is { } s ? 0.92f * (s.Longueur - s.Corde) : 0f), drop = Mathf.Max(0f, at.Y - 0.02f);
         float z = at.Z + Mathf.Max(0.38f * reach, reach > drop ? 0.97f * Mathf.Sqrt(reach * reach - drop * drop) : 0f);
         var p = xf * new Vector3(0, 0, z);
         p.Y = level ?? Ground(p, xf.Origin.Y).Y;
@@ -248,7 +248,8 @@ public partial class ProceduralWalker
     {
         float level = -(bodyPitch + _chestTwist.X) * 0.75f, back = -_chestTwist.Y * 0.9f, roll = -_chestTwist.Z * 0.85f;
         bool supple = _c.Living.HasNeck && _c.Living.Mesh != null;
-        neck += (0.6f + 0.45f * _dive) * _wingFly; head -= (0.5f + 0.75f * _dive) * _wingFly;   // en vol : cou tendu, regard droit devant
+        var s = _c.Living.Sinueux; if (s != null) s.Deplie = Mathf.Clamp(Mathf.Max(_deplie.X, _wingFly), 0, 1);
+        neck += ((s != null ? 0.12f : 0.6f) + 0.45f * _dive) * _wingFly; head -= (0.5f + 0.75f * _dive) * _wingFly;   // en vol : cou tendu, regard droit devant
         if (_c.Neck != null)
         {
             neck -= _grosseTete; head += 0.85f * _grosseTete;
@@ -280,6 +281,7 @@ public partial class ProceduralWalker
         var root = _c.Neck ?? _c.Head;
         if (root == null) return;
         if (_becDessous) { _goalN = _goalH = 0; if (bow) _bow = Mathf.MoveToward(_bow, 0.8f, dt * 2.5f); return; }
+        PoseHead(_pitch + _lifePitch, _goalN, _goalH, 0); Deplie(Flat(target - PartValidator.RelativeTransform(root, _c).Origin).Length(), dt * (Striking ? 5f : 1f));
         for (int i = 0; i < 4; i++)
         {
             PoseHead(_pitch + _lifePitch, _goalN, _goalH, 0);
@@ -313,7 +315,7 @@ public partial class ProceduralWalker
         float perBow = Mathf.Max(0.05f, 0.20f * _legLen + tilt * Mathf.Max(0f, at.Z - _hips.Z - _bodyZ));
         float high = at.Y + now * perBow - ground, most = Mathf.Min(_couMax, _c.Aquatique ? 0.65f : _c.Neck != null ? 1.75f : 0.9f);   // marin dressé : le museau ne rentre pas dans le ventre
         PoseHead(_pitch + _lifePitch, _goalN, _goalH, 0);
-        float len = Flat(MouthPoint() - at).Length();
+        Deplie(_c.Living.Sinueux is { } s ? Mathf.Max(high * 1.10f, s.Corde + 0.4f * (s.Longueur - s.Corde)) : 0f, dt); float len = Flat(MouthPoint() - at).Length();
         // Tête tendue seulement s'il manque de la longueur.
         if (_c.Neck != null) _goalH = Mathf.MoveToward(_goalH, high > len * 0.96f ? -0.55f : 0f, dt * 2.5f);
         float want = can ? Mathf.Clamp((high - len * 0.93f) / perBow + _trim, 0f, _flexionMax) : 0f;
@@ -330,6 +332,17 @@ public partial class ProceduralWalker
         if (_reachTime > 1f) _trim = Mathf.Clamp(_trim + Mathf.Clamp(miss, -0.1f, 0.1f) * 3f * dt / perBow, -0.8f, 0.8f);
     }
     float _trim;
+
+    Spring _deplie; float _goalD;
+    /// <summary>Un cou en S se déplie autant que le but est loin (m), et pas davantage.</summary>
+    void Deplie(float loin, float dt)
+    {
+        if (_c.Living.Sinueux is not { } s) return;
+        // Le ressort du cou traîne derrière son but : on compte la longueur qu'il va encore gagner, sinon le cou oscille.
+        float ici = Flat(MouthPoint() - PartValidator.RelativeTransform(_c.Neck, _c).Origin).Length() + (s.Longueur - s.Corde) * (_goalD - Mathf.Clamp(_deplie.X, 0f, 1f));
+        if (Striking) loin = Mathf.Max(loin, s.Corde + 0.45f * (s.Longueur - s.Corde));   // le coup part toujours loin du poitrail
+        _goalD = Mathf.Clamp(_goalD + Mathf.Clamp((loin * 1.03f - ici) * 4f, -2f, 2f) * dt, 0f, 1f);
+    }
     /// <summary>Bouche dans la pose affichée à l'image précédente (espace créature).</summary>
     Vector3 MouthAt;
 
@@ -360,6 +373,12 @@ public partial class ProceduralWalker
                 jaw = there ? 0.12f + 0.12f * Mathf.Sin(_time * 11f) : 0.05f;
                 if (there) head += 0.03f * Mathf.Sin(_time * 5.5f);
             }
+            else if (_reachUse == MouthUse.Filtrer)
+            {
+                // Bec retourné au ras du fond : la mandibule pompe vite, la tête balaie lentement de droite à gauche.
+                jaw = there ? 0.10f + 0.08f * Mathf.Sin(_time * 24f) : 0.05f;
+                if (there) { yaw += 0.34f * Mathf.Sin(_time * 1.5f); head += 0.05f * Mathf.Sin(_time * 3.1f); }
+            }
             else if (_reachUse == MouthUse.Flairer) head += 0.025f * Mathf.Sin(_time * 14f);
             else if (there)
             {
@@ -372,6 +391,7 @@ public partial class ProceduralWalker
         }
         else
         {
+            if (!Striking) _goalD = 0;
             _goalN = Mathf.Lerp(_goalN, 0, 1 - Mathf.Exp(-5 * dt)); _goalH = Mathf.Lerp(_goalH, 0, 1 - Mathf.Exp(-5 * dt));
             _bow = Mathf.MoveToward(_bow, 0, dt * 2f); _trim = 0;
             if (Holding) { jaw = 0.30f; neck = 0.10f; }
@@ -415,6 +435,8 @@ public partial class ProceduralWalker
         float fast = Striking ? om : 7f;
         if (_becDessous) { neck *= 0.35f; head *= 0.35f; }   // la tête porte le manteau : elle hoche à peine
         if (_c.Poche) head -= 0.26f * Mathf.Clamp(jaw, 0f, 1.2f);
+        // Le S respire à chaque pas, s'ouvre un peu à la course, et se ramasse avant de frapper.
+        if (_c.Living.Sinueux != null) _deplie.Step(Striking ? _strikeT < Windup ? 0f : _strikeT < Impact + 0.06f ? _goalD : 0f : reaching ? _goalD : 0.05f + 0.22f * _effort + 0.03f * Mathf.Sin(_breath), Striking ? om : 5f, dt);
         _neckP.Step(neck, om, dt); _headP.Step(head, om, dt); _aimYaw.Step(yaw, fast, dt);
         _bowS.Step(Mathf.Min(bow, _flexionMax), Striking ? 14f : 6f, dt); _lunge.Step(lunge * Elan(), Striking ? om : 9f, dt);
         if (_serpent && _c.Branchies && !reaching && !Striking && !Holding) jaw = Mathf.Max(jaw, 0.30f + 0.22f * Mathf.Sin(_breath * 0.9f));   // elle respire en bâillant
