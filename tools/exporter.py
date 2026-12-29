@@ -105,7 +105,9 @@ def main():
         else: sans_code = not list(d.glob("data_Chimere*"))
         if code or sans_code or not (d / fichier).exists():
             rates.append(c); print(dit[-4000:]); continue
-        if c == "macos": (d / fichier).replace(o.sortie / "Chimere-macos.zip"); d.rmdir(); fini = o.sortie / "Chimere-macos.zip"
+        if c == "macos":
+            (d / fichier).replace(o.sortie / "Chimere-macos.zip"); d.rmdir(); fini = o.sortie / "Chimere-macos.zip"
+            with zipfile.ZipFile(fini, "a", zipfile.ZIP_DEFLATED) as z: z.write(RACINE / "tools" / "lisez-moi.txt", "LISEZ-MOI.txt")
         else:
             shutil.copy(RACINE / "tools" / "lisez-moi.txt", d / "LISEZ-MOI.txt")
             fini = d

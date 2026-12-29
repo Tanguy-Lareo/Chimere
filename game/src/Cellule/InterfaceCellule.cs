@@ -69,6 +69,7 @@ public partial class InterfaceCellule : CanvasLayer
 
     public override void _Process(double delta)
     {
+        _aide.Visible = Core.Reglages.Rappel;
         if (_m?.Eco == null) return; float dt = (float)delta; var e = _m.Eco; var j = e.Joueur;
         _tNoir = Mathf.Max(0, _tNoir - dt * 0.9f); _noir.Visible = _tNoir > 0; _noir.Color = _noir.Color with { A = _tNoir };
         _croissance.Valeur = e.Croissance; _adn.Text = $"{Mathf.FloorToInt(e.Adn)}  ADN"; if (j != null) { _vie.Valeur = j.Vie / j.VieMax; _souffle.Valeur = j.Souffle / 100f; }
@@ -80,7 +81,7 @@ public partial class InterfaceCellule : CanvasLayer
             _mots[i] = (l, p, t); var q = VersEcran(p + new Vector2(0, t * 1.1f)); l.Position = new Vector2(Mathf.Clamp(q.X - l.Size.X / 2, 12, _racine.Size.X - l.Size.X - 12), q.Y - 30); l.Modulate = new Color(1, 1, 1, Mathf.Min(1, (2.2f - t) * 1.4f));
         }
         _alerte.Text = e.Vivant && e.Betes.Any(b => b.Hote == j) ? "Quelque chose te boit. Élance-toi, encore et encore." : e.Vivant && j.Vie < j.VieMax * 0.3f ? "Ta membrane cède." : e.Vivant && e.Adn >= 12 && e.Temps < 240 && _m.Eco.Plan.Poses.Count < 3 ? "Assez d’ADN pour un organite : touche O." : "";
-        _aide.Visible = Core.Reglages.Rappel; _aide.Modulate = new Color(1, 1, 1, Mathf.Lerp(0.35f, 1f, Bruit.Lisse(26f, 18f, e.Temps))); _calque.QueueRedraw();
+        _aide.Modulate = new Color(1, 1, 1, Mathf.Lerp(0.35f, 1f, Bruit.Lisse(26f, 18f, e.Temps))); _calque.QueueRedraw();
     }
 
     // ---------- Menaces au bord de l'écran, et pastilles de l'écran d'organites ----------
@@ -129,6 +130,7 @@ public partial class InterfaceCellule : CanvasLayer
         h.AddChild(Choix("Chasseresse", "Deux crochets. Ce qui est plus petit que toi est un repas. Le reste te regarde.", "Régime : chair", () => choisi(Regime.Chair)));
         h.AddChild(Choix("Opportuniste", "Une trompe. Algues, lambeaux, vivants : tout passe, mal digéré.", "Régime : les deux, rendement 68 %", () => choisi(Regime.Deux)));
         col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) }); col.AddChild(Ligne("Mange pour grandir. À la cinquième taille, tu choisiras où vivre : l’eau, la terre ou l’air.", 17, 0, Pale));
+        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) }); Bouton(col, "Écran titre", () => GetTree().ChangeSceneToFile("res://scenes/Titre.tscn"));
         Ouvre(v);
     }
 
