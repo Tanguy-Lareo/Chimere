@@ -741,7 +741,7 @@ public partial class LivingSkin
     /// </summary>
     void Plant(List<Part> tufts, SkinWelder.Result weld, float[] mix, List<(string key, Group g)> owners)
     {
-        int nb = _bones.Count;
+        int nb = _bones.Count; float gonflee = Mathf.Clamp((_c.Blueprint.ScaleOf(Slots.Queue) / Mathf.Max(0.1f, _c.Blueprint.ScaleOf(Slots.Corps)) - 1.1f) / 0.5f, 0, 1);
         var skin = weld == null ? null : Enumerable.Range(0, weld.P.Count).GroupBy(v => owners[weld.Own[v]].key).ToDictionary(g => g.Key, g => g.ToArray());
         var tronc = skin == null ? null : new[] { Slots.Corps, Slots.Cou, Slots.Tete }.Where(skin.ContainsKey).SelectMany(k => skin[k]).ToArray();
         // Os le plus lourd de chaque point : il dit quel membre mène la peau à cet endroit.
@@ -792,6 +792,9 @@ public partial class LivingSkin
                 }
                 if (near >= 0) Array.Copy(mix, near * nb, part.Mix, b * nb, nb);
                 else { Weigh(part.G, root, m); for (int k = 0; k < m.N; k++) part.Mix[b * nb + m.I[k]] = m.W[k]; }
+                // Queue gonflée : sa première mèche, longue comme la croupe, naît sur le tronc. Elle suit la queue au lieu de pendre derrière.
+                if (gonflee <= 0 || part.Key != Slots.Queue) continue;
+                m.Clear(); part.G.Base(root, gonflee, m); for (int k = 0; k < nb; k++) part.Mix[b * nb + k] *= 1f - gonflee; for (int k = 0; k < m.N; k++) part.Mix[b * nb + m.I[k]] += m.W[k];
             }
         });
     }
