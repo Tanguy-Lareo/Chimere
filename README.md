@@ -32,7 +32,7 @@ Les concept arts donnent l'intention visuelle. En cas d'écart, la pré-spec fai
 Rien à installer : ouvrir l'archive `Chimere-windows.zip` (ou `linux`, `macos`), puis lancer `Chimere.exe`. Windows prévient que le jeu n'est pas
 signé : « Informations complémentaires », « Exécuter quand même ». Si c'est lent : Réglages, qualité basse. Tout le reste est dans `LISEZ-MOI.txt`.
 
-Ces archives ne sont pas dans le dépôt. Les fabriquer, avec les outils ci-dessous : `python3 tools/exporter.py` (résultat dans `dist/`).
+Ces archives ne sont pas dans le dépôt. Les fabriquer, avec les outils ci-dessous : `python3 tools/exporter.py` (résultat dans `dist/`). Avec une carte graphique, ou `xvfb-run` sur une machine sans écran, les shaders sont préparés d'avance ; sans l'un ni l'autre, l'export marche mais le premier lancement est plus long. L'icône (`game/icone.svg`) est dessinée par `tools/icone.py`, l'image d'ouverture par `Titre.tscn -- --ouverture=fichier.png`.
 
 ## Développer
 
@@ -61,4 +61,5 @@ Commandes dans le monde : ZQSD / WASD, souris = caméra, Maj = sprint, Ctrl = à
 - Valider les pièces : `godot --headless --path game -- --validate-parts`
 - Banc de marche : `godot --headless --fixed-fps 60 --path game res://scenes/Banc.tscn -- --suite` (dans le jeu : bouton « Tester la marche » du builder)
 - **Partie jouée par un automate**, du titre à la reprise d'une partie quittée, uniquement par de vrais événements clavier et souris : `tools/partie.sh` (terre, eau, air ; verdict et temps de chaque étape). Une seule : `godot --headless --fixed-fps 30 --path game res://scenes/Partie.tscn -- --milieu=terre` ; avec écran, `--out=/dossier` garde une image par étape. Options en tête de `game/src/Dev/Testeur.cs`. L'ancien parcours filmé de l'île : `--film --out=/dossier`
+- **Mémoire** : cinq tours titre, cellule, choix du monde, atelier, planète, sans quitter ; échec si elle monte encore après le deuxième : `godot --headless --fixed-fps 60 --path game res://scenes/Memoire.tscn -- --mondes=5`.
 - Scène de test de la marche : `godot --path game res://scenes/Dev.tscn -- --mode=walk` (modes `lineup`, `walk`, `mix`, `legs`)
