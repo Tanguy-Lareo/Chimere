@@ -413,6 +413,38 @@ public static partial class CreatureAssembler
         }
     }
 
+    static readonly Dictionary<string, (float arriere, float avant)> _assises = new();
+
+    /// <summary>
+    /// Crête, bosse ou nageoire agrandie : elle garde toute sa hauteur, mais son pied s'arrête aux bouts du tronc au lieu de déborder
+    /// dans le vide. Jamais plus courte qu'à sa taille d'origine. Ailes, tuiles, voile et vessie ont leurs propres règles.
+    /// </summary>
+    static void AssoitDos(Node3D anchor, Node3D inst, PartDef def, PartDef corps)
+    {
+        float s = PartValidator.RelativeTransform(inst, anchor).Basis.Scale.Z;
+        if (corps == null || s <= 1.001f || def.Category is "carapace" or "voile" or "vessie" || inst.FindChild("Aile_L", true, false) != null) return;
+        if (Bouts(def.Id, false) is not { } pied || Bouts(corps.Id, true) is not { } tronc) return;
+        float k = 1f;
+        if (pied.avant > 0.01f && tronc.avant > 0f) k = Mathf.Min(k, 0.88f * tronc.avant / (s * pied.avant));
+        if (pied.arriere < -0.01f && tronc.arriere < 0f) k = Mathf.Min(k, 0.88f * tronc.arriere / (s * pied.arriere));
+        inst.Scale *= new Vector3(1, 1, Mathf.Max(k, 1f / s));
+    }
+
+    /// <summary>Bouts avant et arrière d'un tronc, ou du pied d'une pièce de dos (son tiers bas), comptés depuis l'ancre du dos.</summary>
+    static (float arriere, float avant)? Bouts(string id, bool tronc)
+    {
+        lock (_assises)
+        {
+            if (_assises.TryGetValue(id, out var r)) return r;
+            if (PartRegistry.Get(id)?.Model?.Instantiate<Node3D>() is not { } n) return null;
+            float o = tronc && n.FindChild("Anchor_" + Slots.Dos, true, false) is Node3D x ? PartValidator.RelativeTransform(x, n).Origin.Z : 0f;
+            var p = SeamFuser.OwnMeshes(n).SelectMany(m => { var xf = PartValidator.RelativeTransform(m, n); return m.Mesh.GetFaces().Select(v => xf * v); }).ToArray(); n.Free();
+            if (p.Length == 0) return null;
+            if (!tronc) { float bas = p.Min(v => v.Y), haut = p.Max(v => v.Y); p = p.Where(v => v.Y < Mathf.Lerp(bas, haut, 0.33f)).ToArray(); }
+            return _assises[id] = (p.Min(v => v.Z) - o, p.Max(v => v.Z) - o);
+        }
+    }
+
     /// <summary>La pièce de dos (bosse, crête, crinière) suit la courbure du corps qui la porte.</summary>
     static void BendBack(Creature c, Node3D anchor, Node3D inst)
     {
@@ -680,6 +712,7 @@ public static partial class CreatureAssembler
             {
                 if (def.Category == "vessie") { float k = MatchWings(def, bp.Def(Slots.Corps)); inst.Scale *= k; AssoitVessie(inst, def, bp.Def(Slots.Corps), scale * k); }
                 if (def.Category == "voile") inst.Scale *= Mathf.Min(1.7f, MatchWings(PartRegistry.Get("loup_corps"), bp.Def(Slots.Corps)));
+                AssoitDos(anchor, inst, def, bp.Def(Slots.Corps));
                 if (def.Category is not ("carapace" or "voile")) BendBack(c, anchor, inst);   // ses tuiles se replantent une à une (Carapace)
                 Ailes.Declare(c, def, inst);
                 if (c.Wings.Count > 0) inst.Scale *= MatchWings(def, bp.Def(Slots.Corps));

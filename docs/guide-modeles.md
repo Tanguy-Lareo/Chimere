@@ -296,6 +296,18 @@ Singes (chimpanzé, gorille) :
 
 - L'aile du marteau est un `fuseau` dont on échange les axes, fondu dans le crâne par `ajoute`. L'ancre des yeux est au bout de l'aile : tout œil s'y pose.
 
+### Phoque, rascasse, narval
+
+- Taches : semées sans symétrie, en éventails de facettes posés à fleur de peau (`_taches`), bien moins chers qu'une peau découpée. Un bord de manteau ou une rayure, au contraire, se découpe dans la peau avec `atelier.coupe(m, fn, colle)` : sans cela il part en marches d'escalier.
+- Grande nageoire à rayons (`rascasse.py`, `lame`, `nappe`, `molle`) : des rayons libres, chacun sa lame, et la toile en panneaux clos et disjoints. D'un seul tenant, la toile devient le plus grand morceau de la pièce, le jeu la prend pour la chair et la soude au corps.
+- Toujours partager les sommets : l'export retourne les faces morceau par morceau, et des triangles isolés tirent leur sens au sort (dent trouée du narval). La couleur se donne par face, `g.fc[index]`.
+- Alpha 0,8 sur le corps, le cou, la tête et la queue : congé étroit entre pièces d'une même bête, les rayures passent la jonction.
+- L'œil se place avec `crane().poser` puis 3 mm le long de la normale ; à la main il finit enfoui.
+- « rive » (palmes du phoque) : hors de l'eau la bête se hisse à coups de reins au lieu de s'échouer. « venin » (épines de la rascasse) : qui mord le porteur est engourdi cinq secondes.
+- Une corne qui pointe déjà droit devant frappe d'estoc (`ProceduralWalker.Lance`), tête droite ; plantée debout, elle donne le coup de bas en haut des autres cornes.
+- Une pièce de dos agrandie garde sa hauteur, mais son pied s'arrête aux bouts du tronc (`AssoitDos`) : le pied est le tiers bas de la pièce, ne rien y mettre qui dépasse.
+- Essayer une corne sur une autre tête sans ôter les oreilles : `loup+cornes@2:narval`.
+
 ### Tête à grandes mèches (dromadaire)
 
 - Relief dessiné point par point (narine ourlée, paupières, cils, sillon) : `dromadaire.bandes`, posé sur la maille elle-même par `_sur` (lancer de rayon).
