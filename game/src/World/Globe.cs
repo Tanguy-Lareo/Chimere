@@ -223,7 +223,7 @@ public partial class Globe : Terrain
     public void Suit(float dt)
     {
         ulong t0 = Time.GetTicksUsec();
-        while (Time.GetTicksUsec() - t0 < 3000 && _faits.TryDequeue(out var fait)) fait();
+        while (Time.GetTicksUsec() - t0 < 3000 && _faits.TryDequeue(out var fait)) { ulong t1 = Sauvages.Depart(); fait(); if (Chrono.Actif && Sauvages.Depart() - t1 > 8000) GD.Print($"[chrono] pose longue : {(Sauvages.Depart() - t1) / 1000} ms, {fait.Method.Name}"); }
         _tTri -= dt;
         if (_tTri <= 0) { _tTri = 0.2f; Trie(); }
         if (_enCours < 3) Lance();

@@ -66,6 +66,8 @@ public partial class Monde : Node3D
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInsideTree()) return;
         Chrono.Debut(); Construit(); Chrono.Publie();
+        // Les premières images de jeu, plus longues, passent encore sous l'écran noir.
+        for (int i = 0; i < 3; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInsideTree()) return; }
         Hud.LeveNoir();
         _pret = true;
         if (_dossierCaptures != null) { _ = new Captures(this, _dossierCaptures).Lance(); return; }

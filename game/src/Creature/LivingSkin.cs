@@ -589,10 +589,14 @@ public partial class LivingSkin
     }
 
     /// <summary>Troisième temps, sur le fil du jeu : union exacte des volumes, faite par le moteur.</summary>
-    public void Unit()
+    public void Unit() { while (!UnitUne()) { } }
+
+    /// <summary>Une couche de l'union, et une seule : en jeu, chacune a son image. Vrai quand toutes sont faites.</summary>
+    public bool UnitUne()
     {
-        if (_aLire) { if (_tissus != null) return; _aLire = false; Lis(); Trie(); }   // fichier abîmé : la peau se calcule
-        _unions = _couches.Select(c => SkinWelder.Union(c.volumes)).ToList();
+        if (_aLire) { if (_tissus != null) return true; _aLire = false; Lis(); Trie(); }   // fichier abîmé : la peau se calcule
+        _unions ??= new(); if (_unions.Count < _couches.Count) _unions.Add(SkinWelder.Union(_couches[_unions.Count].volumes));
+        return _unions.Count >= _couches.Count;
     }
 
     /// <summary>Quatrième temps, le plus long : arrondit les jonctions, plante le poil, répartit les os. Calcul pur, possible sur un autre fil.</summary>

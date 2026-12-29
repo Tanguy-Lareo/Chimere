@@ -77,12 +77,9 @@ public partial class Seigneur : Node
         var p = _g.P; var r = new Random(p.Param.Graine * 47 + 3); var a0 = _g.Arrivee; var b = Planete.Base(a0); float mieux = -1;
         Vector3 Loin(Vector3 de, float angle, float l) { var q = Planete.Base(de); float t = l / p.Rayon; return (de * Mathf.Cos(t) + (q.X * Mathf.Cos(angle) + q.Z * Mathf.Sin(angle)) * Mathf.Sin(t)).Normalized(); }
         bool Sec(Vector3 d) => p.Altitude(d) is > 0.8f and < 30f && p.Danger(d) >= 1f;
-        for (int i = 0; i < 40; i++)
-        {
-            var c = Loin(a0, (float)r.NextDouble() * Mathf.Tau, 520f + 380f * (float)r.NextDouble()); int sec = 0;
-            for (int k = 0; k < 32; k++) if (Sec(Loin(c, k * 2.4f, 40f + 7f * k))) sec++;
-            float note = sec / 32f - 0.0002f * c.AngleTo(a0) * p.Rayon; if (note > mieux) { mieux = note; Centre = c; }
-        }
+        var candidats = Enumerable.Range(0, 40).Select(_ => Loin(a0, (float)r.NextDouble() * Mathf.Tau, 520f + 380f * (float)r.NextDouble())).ToArray(); var secs = new int[candidats.Length];
+        System.Threading.Tasks.Parallel.For(0, candidats.Length, i => { for (int k = 0; k < 32; k++) if (Sec(Loin(candidats[i], k * 2.4f, 40f + 7f * k))) secs[i]++; });
+        for (int i = 0; i < candidats.Length; i++) { float note = secs[i] / 32f - 0.0002f * candidats[i].AngleTo(a0) * p.Rayon; if (note > mieux) { mieux = note; Centre = candidats[i]; } }
         for (int k = 0; k < 12; k++)
             for (int i = 0; i < 12; i++)
             {

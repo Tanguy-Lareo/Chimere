@@ -36,17 +36,18 @@ public static class Chrono
     public static async System.Threading.Tasks.Task Marche(Monde m)
     {
         var l = new List<double>(); ulong avant = Sauvages.Depart(), t0 = Time.GetTicksMsec(); int prets = -1; m.Joueur.Voulu = Vector3.Forward;
+        double arretAvant = System.GC.GetTotalPauseDuration().TotalMilliseconds; int passesAvant = System.GC.CollectionCount(2);
         if (m.Survie != null) m.Survie.Insensible = true;
         for (int i = 0; i < 1800; i++)
         {
             m.Joueur.Voulu = i % 600 < 480 ? Vector3.Forward : Vector3.Zero;   // une halte de deux secondes de temps à autre
             await m.ToSignal(m.GetTree(), SceneTree.SignalName.ProcessFrame);
-            ulong t = Sauvages.Depart(); l.Add((t - avant) / 1000.0); avant = t;
+            ulong t = Sauvages.Depart(); l.Add((t - avant) / 1000.0); avant = t; double arret = System.GC.GetTotalPauseDuration().TotalMilliseconds; int passes = System.GC.CollectionCount(2);
+            if (l[^1] > 25) GD.Print($"[chrono] image n° {i} : {l[^1]:0} ms de fil, dont ramasse-miettes {arret - arretAvant:0} ms ({passes - passesAvant} passe complète)"); (arretAvant, passesAvant) = (arret, passes);
             if (prets < 0 && m.Sauvages is not { EnChantier: > 0 }) { prets = i; GD.Print($"[chrono] toutes les espèces prêtes à l'image {i}, {Time.GetTicksMsec() - t0} ms à la montre après l'entrée"); }
         }
         var tri = l.OrderByDescending(x => x).ToList();
         GD.Print($"[chrono] marche : pires images {string.Join(", ", tri.Take(8).Select(x => $"{x:0}"))} ms de fil, médiane {tri[tri.Count / 2]:0.0} ms, {l.Count(x => x > 30)} au-dessus de 30 ms ; naissance au pire {m.Sauvages?.PireNaissance:0} ms ({m.Sauvages?.PireEtape}), union {m.Sauvages?.PireUnion:0} ms");
-        GD.Print("[chrono] images longues : " + string.Join(", ", l.Select((x, i) => (x, i)).Where(q => q.x > 25).Take(20).Select(q => $"n° {q.i} {q.x:0} ms")));
         m.GetTree().Quit();
     }
 }

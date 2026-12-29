@@ -190,7 +190,7 @@ public partial class Sauvages : Node3D
         {
             t.Wait();
             if (etape == 0) { CreatureAssembler.Acheve(c, separe: false); if (c.Living.Defait()) (t, etape) = (System.Threading.Tasks.Task.Run(c.Living.Trie), 1); }
-            else if (etape == 1) { c.Living.Unit(); (t, etape) = (System.Threading.Tasks.Task.Run(c.Living.Soude), 2); }
+            else if (etape == 1) { if (entiere) c.Living.Unit(); else if (!c.Living.UnitUne()) { _enCours.Insert(i, (e, c, t, 1)); return; } (t, etape) = (System.Threading.Tasks.Task.Run(c.Living.Soude), 2); }
             else { c.Living.Finit(); c.Living.Commit(); c.Living.Garde(); etape = 0; }
             if (etape > 0) { _enCours.Insert(i, (e, c, t, etape)); if (entiere) Leve(i, true); return; }
             var garde = _prepare; _prepare = e; Range(c); _prepare = garde;
