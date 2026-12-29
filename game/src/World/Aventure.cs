@@ -58,7 +58,7 @@ public partial class Aventure : Node
 
     void Gagne(int adn, string quoi)
     {
-        L.Gagne(adn); _m.Hud.Note(string.Join("   ·   ", new[] { adn > 0 ? $"+{adn} ADN" : "", quoi }.Where(x => x != ""))); _tSauve = Mathf.Max(_tSauve, 0.01f);
+        adn = Rythme.Gain(adn, L.Age); L.Gagne(adn); _m.Hud.Note(string.Join("   ·   ", new[] { adn > 0 ? $"+{adn} ADN" : "", quoi }.Where(x => x != ""))); _tSauve = Mathf.Max(_tSauve, 0.01f);
         if (L.Age > _age)
         {
             _age = L.Age; _m.Sauvages.MaxAllies = L.MaxAllies; Foyer.Effectif = 1 + Mathf.Min(L.Age, 2);
@@ -76,10 +76,10 @@ public partial class Aventure : Node
     void Mange(string aliment, Espece e)
     {
         L.F.Repas++;
-        int adn = aliment switch { "fruit" => 2, "plante_coriace" => 3, "proie" => 3, "poisson" => 3, "carcasse" => 3, _ => 0 };
+        int adn = aliment switch { "fruit" => Rythme.Fruit, "plante_coriace" => Rythme.Plante, "proie" => Rythme.Proie, "poisson" => Rythme.Poisson, "carcasse" => Rythme.Carcasse, _ => 0 };
         if (adn == 0 || e == Foyer.E) return;
         // Goûter une espèce pour la première fois apprend quelque chose d'elle.
-        if (e != null && !L.F.Especes.Contains(e.Id)) { L.F.Especes.Add(e.Id); Gagne(adn + 8, Suite($"tu goûtes {(e.Unique ? "à" : "au")} {e.Nom}", L.Apprend(e.Plan, 1))); return; }
+        if (e != null && !L.F.Especes.Contains(e.Id)) { L.F.Especes.Add(e.Id); Gagne(adn + Rythme.Gout, Suite($"tu goûtes {(e.Unique ? "à" : "au")} {e.Nom}", L.Apprend(e.Plan, 1))); return; }
         Gagne(adn, "");
     }
 
@@ -88,22 +88,22 @@ public partial class Aventure : Node
     void Tuee(Sauvage s, bool parJoueur)
     {
         if (!parJoueur || s.E == Foyer.E || s.E.Unique) return;   // le grand prédateur a sa propre récompense
-        L.F.Victoires++; Gagne(s.E.Adn, Suite("", L.Apprend(s.E.Plan, 1)).TrimStart(' ', '·'));
+        L.F.Victoires++; Gagne(Mathf.RoundToInt(s.E.Adn * Rythme.Victoire), Suite("", L.Apprend(s.E.Plan, 1)).TrimStart(' ', '·'));
     }
 
     void Alliance(Espece e)
     {
         if (e == Foyer.E) return; bool neuve = !L.F.Alliees.Contains(e.Id); if (neuve) L.F.Alliees.Add(e.Id);
-        Gagne(neuve ? 25 : 6, Suite($"les {e.Nom} sont tes alliés", L.Apprend(e.Plan, 1)));
+        Gagne(neuve ? Rythme.Alliance : Rythme.AllianceConnue, Suite($"les {e.Nom} sont tes alliés", L.Apprend(e.Plan, 1)));
     }
 
     void Lieu(Lieu l)
     {
         if (!_lieux.Add(l.Id)) return; L.F.Lieux.Add(l.Id);
         // L'atelier en dit plus que les autres : trois pièces d'un coup.
-        if (l.Fond != null) { var vus = Enumerable.Range(0, 3).Select(i => L.Revele(l.Graine + i * 101)).Where(x => x != null).ToList(); Gagne(45, vus.Count == 0 ? "" : Appris(vus)); return; }
+        if (l.Fond != null) { var vus = Enumerable.Range(0, 3).Select(i => L.Revele(l.Graine + i * 101)).Where(x => x != null).ToList(); Gagne(Rythme.LieuProfond, vus.Count == 0 ? "" : Appris(vus)); return; }
         if (LieuNoye(l)) return;
-        var d = L.Revele(l.Graine); Gagne(20, d == null ? "" : Appris(new() { d }));
+        var d = L.Revele(l.Graine); Gagne(Rythme.Lieu, d == null ? "" : Appris(new() { d }));
     }
 
     /// <summary>Les lieux noyés ne donnent pas tous la même chose : chacun donne ce qu'il est.</summary>
@@ -113,21 +113,21 @@ public partial class Aventure : Node
         switch (l.Genre)
         {
             case GenreMystere.CarcasseHabitee:   // elle nourrit, et une gueule s'y apprend
-                s.Faim = s.FaimMax; Gagne(15, Suite("rassasié", L.Revele(l.Graine, d => d.Type is PartType.Bouche or PartType.Tete) is { } b ? new() { b } : new())); return true;
+                s.Faim = s.FaimMax; Gagne(Rythme.LieuCarcasse, Suite("rassasié", L.Revele(l.Graine, d => d.Type is PartType.Bouche or PartType.Tete) is { } b ? new() { b } : new())); return true;
             case GenreMystere.GouffreQuiRespire:   // il rend le souffle, et beaucoup d'ADN
-                s.Souffle = s.SouffleMax; s.Endurance = s.EnduranceMax; s.Vie = s.VieMax; Gagne(40, "son souffle referme tes plaies"); return true;
+                s.Souffle = s.SouffleMax; s.Endurance = s.EnduranceMax; s.Vie = s.VieMax; Gagne(Rythme.LieuGouffre, "son souffle referme tes plaies"); return true;
             case GenreMystere.ChampDOeufs:   // deux corps possibles
-                var p = new[] { L.Revele(l.Graine), L.Revele(l.Graine + 1) }.Where(d => d != null).ToList(); Gagne(20, p.Count == 0 ? "" : Appris(p)); return true;
+                var p = new[] { L.Revele(l.Graine), L.Revele(l.Graine + 1) }.Where(d => d != null).ToList(); Gagne(Rythme.LieuOeufs, p.Count == 0 ? "" : Appris(p)); return true;
             case GenreMystere.Enlises:   // ils ont tout vu : les lieux les plus proches paraissent sur la carte
                 var x = _m.Exploration; var v = _m.Globe.P.Lieux.Where(o => o.Id != l.Id && !_lieux.Contains(o.Id) && !x.Carnet.Lieux.Contains(o.Id)).OrderBy(o => o.Dir.DistanceTo(l.Dir) * (o.Marin == _m.Joueur.Aquatique ? 1f : 1.6f)).Take(4).ToList();
-                foreach (var o in v) x.Carnet.Entrevus.Add(o.Id); x.Carnet.Enregistre(); Gagne(15, v.Count == 0 ? "" : $"ils regardent {Ou(v[0].Dir)} ; {(v.Count > 1 ? $"{v.Count} lieux paraissent" : "un lieu paraît")} sur ta carte"); return true;
+                foreach (var o in v) x.Carnet.Entrevus.Add(o.Id); x.Carnet.Enregistre(); Gagne(Rythme.LieuEnlises, v.Count == 0 ? "" : $"ils regardent {Ou(v[0].Dir)} ; {(v.Count > 1 ? $"{v.Count} lieux paraissent" : "un lieu paraît")} sur ta carte"); return true;
             default: return false;
         }
     }
 
     void Region(int i)
     {
-        bool premiere = _regions.Count == 0; if (!_regions.Add(i)) return; L.F.Regions.Add(i); if (!premiere) Gagne(5, "terre nouvelle");
+        bool premiere = _regions.Count == 0; if (!_regions.Add(i)) return; L.F.Regions.Add(i); if (!premiere) Gagne(Rythme.Terre, "terre nouvelle");
     }
 
     // ---------- Nid ----------
