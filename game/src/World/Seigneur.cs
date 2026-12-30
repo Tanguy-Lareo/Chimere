@@ -23,7 +23,7 @@ public partial class Seigneur : Node
     /// <summary>La bête en chair, quand il est assez près ; nulle : un simple point sur la planète.</summary>
     public Sauvage Bete { get; private set; } public Humeur Etat { get; private set; }
     /// <summary>Où il est, direction sur la planète ; et le cœur de son territoire.</summary>
-    public Vector3 Dir { get; private set; } public Vector3 Centre { get; private set; } public IReadOnlyList<Vector3> Circuit => _circuit;
+    public Vector3 Dir { get; private set; } public Vector3 Centre { get; internal set; } public IReadOnlyList<Vector3> Circuit => _circuit;
     /// <summary>Ce que son approche ôte aux bruits du vivant, de 0 à 1.</summary>
     public float Silence { get; private set; }
     /// <summary>Tenu à l'écart (essais qui portent sur autre chose).</summary>
@@ -193,7 +193,7 @@ public partial class Seigneur : Node
     public bool Pense(Sauvage s, float dj, bool joueur)
     {
         if (Bete == null) return false; if (s == Bete) { Decide(s, dj, joueur); return true; }
-        if (s.Marine || s.Pris) return false; float d = Plat(s.Pos, Bete.Pos), peur = Etat switch { Humeur.Sommeil => 12f, Humeur.Repas => 20f, Humeur.Chasse => Bete.Vitesse > Bete.Marche * 1.4f ? 24f : 9.5f, _ => 29f };
+        if (s.Marine || s.Pris) return false; if (!_v.Joignable(s, Bete)) return false; float d = Plat(s.Pos, Bete.Pos), peur = Etat switch { Humeur.Sommeil => 12f, Humeur.Repas => 20f, Humeur.Chasse => Bete.Vitesse > Bete.Marche * 1.4f ? 24f : 9.5f, _ => 29f };
         // Une alliée tient un peu mieux, tant que le joueur se bat.
         if (s.Allie) { if (d > peur * 0.45f || Bete.Joueur) return false; peur *= 0.45f; }
         if (s.Etat == World.Etat.Fuit && s.Bete == Bete && s.T > 0.4f) return true;
@@ -227,8 +227,10 @@ public partial class Seigneur : Node
         if (pres && _ignore <= 0 && Voit(s, dj, false)) { bool affame = s.Faim > 0.3f && Etat != Humeur.Repas; if (dj < 13f || affame && dj < 34f) { Avertit(s, Preavis); return; } }
         if (s.Etat is World.Etat.Traque or World.Etat.Attaque)
         {
-            if (s.Bete is { Vivante: true } && s.T > 0 && s.Souffle > 0.06f && Plat(s.Bete.Pos, s.Pos) < 70f) { Etat = Humeur.Chasse; if (s.Souffle < 0.95f) s.Souffle += Tic * 0.055f; return; }   // plus de fond qu'aucune autre
-            s.Souffle = Mathf.Min(s.Souffle, 0.4f); s.Faim = Mathf.Max(0, s.Faim - 0.05f); Flane(s); return;
+            // Sur les talons de sa proie, il ne lâche pas pour une seconde ; mais ce qui s'est glissé sous la roche est perdu pour lui.
+            if (s.Bete is { Vivante: true } y && s.T <= 0 && s.Souffle > 0.25f && Plat(y.Pos, s.Pos) < 14f) s.T = 3f;
+            if (s.Bete is { Vivante: true } && s.T > 0 && s.Souffle > 0.06f && Plat(s.Bete.Pos, s.Pos) < 70f && _v.Joignable(s, s.Bete)) { Etat = Humeur.Chasse; if (s.Souffle < 0.95f) s.Souffle += Tic * 0.055f; return; }   // plus de fond qu'aucune autre
+            if (s.Bete is { Vivante: true }) _manquee = s.Bete; s.Souffle = Mathf.Min(s.Souffle, 0.4f); s.Faim = Mathf.Max(0, s.Faim - 0.05f); Flane(s); return;
         }
         if (s.Etat == World.Etat.Mange)
         {
@@ -247,7 +249,9 @@ public partial class Seigneur : Node
 
     void Flane(Sauvage s) { s.Bete = null; s.Joueur = false; s.Proie = null; if (Etat != Humeur.Lache || _ignore <= 0) Etat = Humeur.Patrouille; s.But = Scene(_circuit[_etape]); Va(s, World.Etat.Rentre, 5f); }
 
-    Sauvage Proie(Sauvage s) => _v.Betes.Where(o => o != s && !o.Marine && !o.Pris && !o.Allie && (o.Vivante ? !o.EnVol : o.Viande > 0) && Plat(o.Pos, s.Pos) < 62f && Arc(_g.Ici(o.Pos), Centre) < Territoire).OrderBy(o => Plat(o.Pos, s.Pos) * (o.Vivante ? 1f : 0.7f)).FirstOrDefault();
+    /// <summary>Celle qui vient de lui échapper : à distance égale, il en préfère une autre.</summary>
+    Sauvage _manquee;
+    Sauvage Proie(Sauvage s) => _v.Betes.Where(o => o != s && _v.Joignable(s, o) && Mathf.Abs(o.Pos.Y - s.Pos.Y) < 6f + 0.7f * Plat(o.Pos, s.Pos) && !o.Marine && !o.Pris && !o.Allie && (o.Vivante ? !o.EnVol : o.Viande > 0) && Plat(o.Pos, s.Pos) < 62f && Arc(_g.Ici(o.Pos), Centre) < Territoire).OrderBy(o => Plat(o.Pos, s.Pos) * (o.Vivante ? o == _manquee ? 1.8f : 1f : 0.7f)).FirstOrDefault();
 
     void Couche(Sauvage s, float t) { s.Bete = null; s.Joueur = false; Etat = Humeur.Sommeil; _t = t; _bruit = 0; Va(s, World.Etat.Repos, t); s.C.Walker.Dort = true; s.Vitesse = 0; }
     void Reveille(Sauvage s) { s.C.Walker.Dort = false; if (Etat == Humeur.Sommeil) Etat = Humeur.Patrouille; }

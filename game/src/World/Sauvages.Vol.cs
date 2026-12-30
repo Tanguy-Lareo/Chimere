@@ -24,8 +24,12 @@ public partial class Sauvages
 
     /// <summary>Le joueur est hors d'atteinte de cette bête : trop haut pour celles qui marchent, ou sous l'eau.</summary>
     bool HorsPortee(Sauvage s) => _g.Separe(s.Pos + Vector3.Up * 0.5f, _j.GlobalPosition + Vector3.Up * 0.5f) || (s.Marine ? !_j.Nage : _j.Aquatique && !_j.Echouee || _j.Plonge && _j.Fond > 1f || _j.EnVol && _j.Altitude > 3.2f && !s.Ailee);
+    /// <summary>L'une n'est pas au dehors quand l'autre est au fond d'une montagne : vues de dessus, elles se toucheraient.</summary>
+    public bool Joignable(Sauvage a, Sauvage b) => a.Dessous == b.Dessous || !_g.Separe(a.Pos + Vector3.Up * 0.5f, b.Pos + Vector3.Up * 0.5f);
+    /// <summary>Dans une pente, la gueule atteint plus haut et plus bas : l'écart permis suit la distance et la taille.</summary>
+    float Ecart(Sauvage s, float d) => s.Joueur ? Atteinte : Mathf.Max(Atteinte, Mathf.Max(0.95f * d, s.C.StandHeight));
     /// <summary>Hors d'atteinte : dans les airs, sous l'eau, ou à pied sec pour une bête marine.</summary>
-    bool TropHaut(Sauvage s, Sauvage proie) => s.Marine ? !proie.Marine && _g.Emerge(proie.Pos.X, proie.Pos.Z) > -1.2f : proie.Marine || proie.EnVol && !s.Ailee && proie.Pos.Y - s.Pos.Y > Atteinte;
+    bool TropHaut(Sauvage s, Sauvage proie) => s.Marine ? !proie.Marine && _g.Emerge(proie.Pos.X, proie.Pos.Z) > -1.2f : proie.Marine || !Joignable(s, proie) || proie.EnVol && !s.Ailee && proie.Pos.Y - s.Pos.Y > Atteinte;
 
     /// <summary>Hauteur de vol voulue selon ce que fait la bête ; règle aussi sa route quand elle plane.</summary>
     void Envole(Sauvage s, ref Vector3 voulu, ref float allure, float dt)

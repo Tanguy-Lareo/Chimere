@@ -343,6 +343,8 @@ public partial class ProceduralWalker
             foreach (float a in geants && c.Legs.Contains(l) ? new[] { 0f, -0.7f, -1.4f } : new[] { 0f }) { var tourne = new Basis(Vector3.Right, a); bras = Mathf.Max(bras, Monte(l.Upper, new Transform3D(tourne, h - tourne * h))); }
         }
         float sort = Mathf.Max(bras - poitrail, Mathf.Max(bras, poitrail) - 0.35f * longueur);
+        // Sans cou, la nuque reste dans le tronc : poussée au-delà d'une carapace, la tête ne tiendrait que par un fil. Seul un corps que sa tête coiffe (poulpe) l'enveloppe et doit la laisser sortir.
+        if (c.Neck == null && !geants && CreatureAssembler.Pendant(PartRegistry.Get($"{b.Def(Slots.Corps)?.Animal}_{Slots.Tete}")) <= 0) sort = Mathf.Min(sort, 0.4f * longueur);
         if (sort < 0.03f) return;
         cou.Position += PartValidator.RelativeTransform(cou.GetParent<Node3D>(), c.BodyPivot).Basis.Inverse() * (vers * Mathf.Min(sort, 3f * longueur));
     }
