@@ -352,7 +352,8 @@ public partial class Testeur
         Emoi r = null; bool ok = false; int passes = 0;
         for (int essai = 0; essai < 3 && !ok && !Mort; essai++)
         {
-            var s = await Cherche(x => true, 150); if (s == null) { if (!Mort) Controle("trouver une bête à menacer", false); return; }
+            // Qui nage ou marche ne rattrape pas ce qui plane, et une nageuse ne monte pas sur la rive.
+            bool mer = M.Joueur.Aquatique; var s = await Cherche(x => _vol || (mer ? x.Marine : x.E.Stats.Aisance < 1f), 100) ?? (Mort ? null : await Cherche(x => true, 50)); if (s == null) { if (!Mort) Controle("trouver une bête à menacer", false); return; }
             // On souffle d'abord, on approche ensuite : l'inverse laissait à la bête vingt secondes pour s'éloigner. Et l'on ne crie pas de loin.
             await Attend(() => Mort || M.Survie.Endurance > 45 && Seconde - _tMenace > 5, 20); await Va(() => s.Vivante ? s.Pos : null, 8 + s.Rayon, 40, false, null, false, true, true);
             if (Plat(s.Pos, Moi) > 10 + s.Rayon && passes++ < 4) { essai--; continue; } Oriente(s.Pos, 1); _tMenace = Seconde; var avant = M.Survie.DernierEffet;
