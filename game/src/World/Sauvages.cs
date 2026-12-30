@@ -120,7 +120,9 @@ public partial class Sauvages : Node3D
     {
         var st = CreatureStats.Compute(plan); var p = _g.P;
         var e = new Espece { Id = IdFoyer, Nom = string.IsNullOrWhiteSpace(plan.Name) ? "tien" : plan.Name, Plan = plan.Clone(), Stats = st, Regime = Combat.Regime(st), Humeur = Humeur.Fiere, Pays = p.RegionAt(dir).Zone, Min = 1, Max = 3, Vie = Combat.Vie(st), Degats = Combat.Degats(plan, st) };
-        var n = new Nid { Id = IdFoyer, Dir = dir, E = e, Effectif = effectif }; Liens[e.Id] = 1f; Nids.RemoveAll(o => o.Dir.DistanceTo(dir) * p.Rayon < 45f); Nids.Insert(0, n); return n;
+        var n = new Nid { Id = IdFoyer, Dir = dir, E = e, Effectif = effectif }; Liens[e.Id] = 1f; Nids.RemoveAll(o => o.Dir.DistanceTo(dir) * p.Rayon < 45f); Nids.Insert(0, n);
+        // Les siens d'abord, sous l'écran noir. Leur peau, calculée après celles de vingt autres espèces, arrivait trop tard à la première partie : rien ne naît sous les yeux du joueur, et son nid restait vide.
+        if (!EnReserve(e)) Mene(new Chantier { E = e, Reprises = 2 }); Chrono.Marque("peaux : les siens"); return n;
     }
 
     public Vector3 Place(Nid n) { var v = _g.VersScene(n.Dir * (_g.P.Rayon + (n.Sol ?? 0) + 0.02f)); v.Y = n.Sol is { } ? _g.HeightAt(v.X, v.Z, v.Y + 0.5f) : _g.HeightAt(v.X, v.Z); return v; }
@@ -150,15 +152,16 @@ public partial class Sauvages : Node3D
             }
         }
         // Une naissance à la fois : assembler une bête prend un instant.
-        // Les siens ont dix secondes pour paraître : sur une machine chargée, deux ne suffisaient pas, et le nid restait vide sous les yeux du joueur.
         if (_tNaissance > 0 || Betes.Count >= MaxBetes) return;
-        var nid = Nids.Where(n => n.Noeud != null && n.Membres.Count < n.Effectif - n.Morts).Select(n => (n, d: n.Dir.DistanceTo(haut) * _g.P.Rayon)).Where(x => x.d < Naissance && MemeEtage(x.n) && (x.d > 38f || Age < (x.n.Id == IdFoyer ? 10f : 2f) || Cachee(x.n))).OrderBy(x => x.d).Select(x => x.n).FirstOrDefault();
+        var nid = Nids.Where(n => n.Noeud != null && n.Membres.Count < n.Effectif - n.Morts).Select(n => (n, d: n.Dir.DistanceTo(haut) * _g.P.Rayon)).Where(x => x.d < Naissance && MemeEtage(x.n) && (x.d > 38f || Age < 2f || Cachee(x.n))).OrderBy(x => x.d).Select(x => x.n).FirstOrDefault();
         if (nid == null) { _tNaissance = 0.4f; return; }
         // Assembler une bête prend plusieurs images : cela se fait à côté, elle naît quand elle est prête.
         if (!EnReserve(nid.E)) { if (_travail?.q.E != nid.E && !_enCours.Any(q => q.E == nid.E)) Prepare(nid.E); _tNaissance = 0.05f; return; }
         Nait(nid, null); _tNaissance = 0.25f;
     }
     float Age;
+    /// <summary>Pourquoi un nid n'a encore personne (essais).</summary>
+    public string Attente(Nid n) => $"nid {(n.Noeud != null ? "posé" : "absent")}, {n.Membres.Count}/{n.Effectif}, prête {EnReserve(n.E)}, en travail {(_travail?.q.E == n.E ? "oui" : _travail == null ? "rien" : _travail.Value.q.E.Nom)}, {_enCours.Count} en calcul, {Betes.Count}/{MaxBetes} bêtes, arrivée depuis {Age:0.0} s, cachée {Cachee(n)}, à {n.Dir.DistanceTo(_g.Ici(_j.GlobalPosition)) * _g.P.Rayon:0.0} m";
 
     /// <summary>
     /// Bête qu'on assemble. Ce qui parle à la scène se fait sur le fil du jeu, par morceaux, quelques millisecondes par image ; les calculs, de
