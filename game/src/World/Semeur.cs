@@ -290,6 +290,18 @@ public partial class Semeur
     /// <summary>Points d'arrivée proches. Le talus d'une mésa déborde de deux fois son rayon : une bête posée dedans n'en sortirait plus.</summary>
     readonly List<Vector3> _arrivees = new();
 
+    /// <summary>Le pied d'un grand relief descend sous terre : au-dessus d'une galerie peu profonde, il en percerait la voûte et la barrerait.</summary>
+    bool SurGalerie(Vector3 d, float r, float enfonce)
+    {
+        if (_p.MassifPres(d, out _) == null) return false; var b = Planete.Base(d); float fond = r * 0.6f + 3.5f + enfonce;
+        for (int i = 0; i <= 24; i++)
+        {
+            float a = i * Mathf.Tau / 8, l = i == 24 ? 0 : r * (0.55f * (1 + i / 8)) / _p.Rayon; var v = (d + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * l).Normalized();
+            if (_p.MassifPres(v, out var q) is { } m && m.Lit(q, out var c) && c.W > -2f && c.Voute > _p.Altitude(v) - fond) return true;
+        }
+        return false;
+    }
+
     /// <summary>Grand relief isolé, s'il y a de la place et du plat.</summary>
     // Sur une pente raide, le relief laisserait derrière lui un creux d’où une bête ne sort plus : terrain presque plat seulement.
     void Relief(float chance, int[] m, Func<int, bool> ici, float enfonce)
@@ -298,7 +310,7 @@ public partial class Semeur
         for (int e = 0; e < 5; e++)
         {
             var d = Point(out int k); int q = Un(m); float r = _c.Tous[q].RayonTronc;
-            if (!ici(k) || _ch.Sentier[k] < r * 1.6f + 2f || _ch.Aplomb[k] < 0.92f || !Libre(Sol(d), r * 1.3f) || _arrivees.Exists(a => a.DistanceTo(Sol(d)) < r * 2.3f + 4f)) continue;
+            if (!ici(k) || _ch.Sentier[k] < r * 1.6f + 2f || _ch.Aplomb[k] < 0.92f || !Libre(Sol(d), r * 1.3f) || _arrivees.Exists(a => a.DistanceTo(Sol(d)) < r * 2.3f + 4f) || SurGalerie(d, r, enfonce)) continue;
             var o = Assise(d, r * 0.9f) - d * enfonce; var t = new Transform3D(Tourne(d, A(0, Mathf.Tau)), o);
             _s.Ajoute(q, t, Colors.White); _s.Obstacles.Add((q, t)); _s.Occupe.Add((o, r * 1.25f));
             return;

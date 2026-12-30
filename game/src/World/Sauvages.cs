@@ -634,6 +634,12 @@ public partial class Sauvages : Node3D
         // Chacun garde sa place : on s'écarte des voisins.
         var ecart = Vector3.Zero;
         foreach (var o in Betes) { if (o == s || !o.Vivante && o != s.Bete) continue; var d = s.Pos - o.Pos; d.Y = 0; float l = d.Length(), min = s.Rayon + o.Rayon + 0.35f; if (l < min && l > 0.01f && !(o == s.Bete && s.Etat is (Etat.Attaque or Etat.Traque))) ecart += d / l * (min - l); }
+        // Et l'on cède le passage au joueur qui insiste : couchée en travers d'une galerie étroite, une bête paisible le murait.
+        if (!va && s.Etat is Etat.Repos or Etat.Erre && !s.EnVol && !s.Marine && !s.C.Walker.Striking && _j.Voulu.LengthSquared() > 0.25f)
+        {
+            var d = s.Pos - _j.GlobalPosition; float haut = Mathf.Abs(d.Y); d.Y = 0; float l = d.Length();
+            if (haut < 1.5f && l > 0.01f && l < s.Rayon + _j.RayonCorps + 0.45f && d.Dot(_j.Voulu) > 0.5f * l * _j.Voulu.Length()) { voulu = d / l + _j.Voulu.Normalized() * 0.5f; allure = Mathf.Max(0.9f, s.Marche); va = true; }
+        }
         float cap = s.Cap;
         if (va)
         {

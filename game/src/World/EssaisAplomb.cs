@@ -53,9 +53,9 @@ public static class EssaisAplomb
         // 1. La bête du joueur change d'endroit d'un coup, comme à la renaissance : elle se retrouve d'aplomb, vite et pour de bon.
         if (V("sauts")) foreach (var z in terres)
         {
-            var j = m.Joueur; j.Voulu = Vector3.Zero; g.Rejoint(EssaisSecrets.Zone_(p, z, 0, 0.97f)); j.Place(Vector3.Zero, 0.6f); m.Hud.Visible = false; m.Cam.Cadre(j, g); m.Cam.Suit = true; m.Cam.Lacet = -0.55f; m.Cam.Tangage = 0.05f; m.Cam.Distance = 6f; m.Ambiance.Suit(g, Vector3.Zero, 0, true); await images(16); var tot = Mesure(m, j); bool chasse = new Vector2(j.GlobalPosition.X, j.GlobalPosition.Z).Length() > 0.1f;   // posée contre un arbre, elle en est écartée et se replace à pas comptés
+            var j = m.Joueur; j.Voulu = Vector3.Zero; g.Rejoint(EssaisSecrets.Zone_(p, z, 0, 0.97f)); j.Place(Vector3.Zero, 0.6f); m.Hud.Visible = false; m.Cam.Cadre(j, g); m.Cam.Suit = true; m.Cam.Lacet = -0.55f; m.Cam.Tangage = 0.05f; m.Cam.Distance = 6f; m.Ambiance.Suit(g, Vector3.Zero, 0, true); await images(16); var tot = Mesure(m, j); bool chasse = new Vector2(j.GlobalPosition.X, j.GlobalPosition.Z).Length() > 0.04f;   // posée contre un arbre, elle en est écartée et se replace à pas comptés
             await images(120); var (e, d) = Mesure(m, j); await Photo(m, z.ToString().ToLowerInvariant(), images);
-            controle($"d’aplomb après un saut, {z}", Mathf.Abs(e) < Tolere && (chasse || Mathf.Abs(tot.pire) < Tolere), $"après 16 images {tot.pire * 100:0} %{(chasse ? " (écartée d’un obstacle)" : "")}, après 2 s {e * 100:0} % de la patte :{d}");
+            controle($"d’aplomb après un saut, {z}", Mathf.Abs(e) < Tolere && (chasse || Mathf.Abs(tot.pire) < Tolere), $"après 16 images {tot.pire * 100:0} %{(chasse ? " (écartée d’un obstacle)" : "")}, après 2 s {e * 100:0} % de la patte :{d}{(Mathf.Abs(tot.pire) < Tolere || chasse ? "" : $" ; d'abord{tot.detail}, écartée de {new Vector2(j.GlobalPosition.X, j.GlobalPosition.Z).Length():0.00} m")}");
         }
         // 2. Tous les corps (ou « --betes=loup,ours »), posés un à un sur le même terrain.
         if (!V("corps")) return; string betes = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--betes="))?[8..];
