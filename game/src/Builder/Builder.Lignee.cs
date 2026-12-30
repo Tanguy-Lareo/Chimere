@@ -8,7 +8,7 @@ namespace Chimere.BuilderUi;
 public partial class Builder
 {
     Lignee L => Session.Lignee;
-    PanelContainer _bandeau; Label _adn, _age;
+    PanelContainer _bandeau; Label _adn, _age, _fort;
     /// <summary>Première créature de la lignée : l'animal d'origine peut encore changer.</summary>
     bool Naissance => L != null && L.F.Generation == 0;
 
@@ -19,6 +19,7 @@ public partial class Builder
         var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 0); _bandeau.AddChild(v); _ui.AddChild(_bandeau);
         _adn = Ui.Texte("", 22, Ui.TurquoiseVif); _adn.HorizontalAlignment = HorizontalAlignment.Center; v.AddChild(_adn);
         _age = Ui.Texte("", 13, Ui.OsTerne); _age.HorizontalAlignment = HorizontalAlignment.Center; v.AddChild(_age);
+        _fort = Ui.Texte("", 13, Ui.Turquoise); _fort.HorizontalAlignment = HorizontalAlignment.Center; v.AddChild(_fort);
         _exploreButton.Text = Naissance ? "NAÎTRE" : "RENAÎTRE"; _ileButton.Text = "Renoncer";
         _ileButton.TooltipText = Naissance ? "Revenir au choix du monde" : "Revenir au nid sans changer de corps";
         _loadButton.Visible = false; _nameEdit.PlaceholderText = "Nom de ta lignée";
@@ -35,6 +36,7 @@ public partial class Builder
         if (L == null || _adn == null) return;
         int r = L.Reste(Blueprint); _adn.Text = $"{r} ADN"; _adn.AddThemeColorOverride("font_color", r < 0 ? Ui.Rouge.Lightened(0.2f) : Ui.TurquoiseVif);
         _age.Text = Naissance ? $"à dépenser sur {L.Adn}   ·   choisis d’où tu viens" : $"à dépenser sur {L.Adn}   ·   {L.NomAge}   ·   génération {L.F.Generation}";
+        string fort = L.DitRenfort(Blueprint); _fort.Text = $"Ce que tu gardes te fortifie : {fort}"; _fort.Visible = fort != "";
         _exploreButton.TooltipText = Naissance ? $"Naître sur {L.Planete.Nom}" : $"Renaître au nid, sur {L.Planete.Nom}";
         UpdateLayout();
     }

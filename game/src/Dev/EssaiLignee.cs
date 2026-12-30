@@ -66,6 +66,24 @@ public static class EssaiLignee
         foreach (var g in PartRegistry.All.Where(d => d.Model != null).GroupBy(d => d.Animal)) GD.Print($"[prix] {g.Key,-12} {g.Sum(Lignee.Prix),4}  {string.Join("  ", g.OrderByDescending(Lignee.Prix).Take(6).Select(d => $"{d.Id.Replace(g.Key + "_", "")} {Lignee.Prix(d)}"))}");
     }
 
+    /// <summary>L'ADN gardé fortifie, jusqu'à un plafond ; et même la bête la mieux bâtie du dernier âge reste mortelle face au grand prédateur et aux chasseurs du pays.</summary>
+    static void Force(Monde m, Lignee L)
+    {
+        var s = m.Survie; var b = Session.Current; int adn = L.F.Adn; void Vie(int libre) { L.F.Adn = Lignee.Valeur(b) + libre; s.Fortifie(); } Vie(0); float r0 = L.Renfort(b), r100 = 0, r9 = 0; Vie(100); r100 = L.Renfort(b); Vie(9000); r9 = L.Renfort(b);
+        Rythme.AdnFortifie = false; float coupe = L.Renfort(b); Rythme.AdnFortifie = true; L.F.Adn = adn; s.Fortifie(); V("l'ADN gardé fortifie, sans excès", r0 == 0 && Mathf.IsEqualApprox(r100, Rythme.RenfortPar100) && Mathf.IsEqualApprox(r9, Rythme.RenfortMax) && coupe == 0, $"0 libre : {r0:0.00}, 100 : {r100:0.00}, 9000 : {r9:0.00}, réglage coupé : {coupe:0.00} ; à l'écran « {L.DitRenfort(b)} »");
+        var (fort, _, _, _) = Dev.Etal.Achete(L, b); bool ok = true;
+        foreach (var (nom, c) in new[] { ("la sienne", b), ("la même au mieux de l'atelier", fort) })
+        {
+            var st = CreatureStats.Compute(c); foreach (float k in new[] { L.Vigueur, L.Vigueur + L.Renfort(c) })
+            {
+                float vie = Combat.Vie(st) * k, degats = Combat.Degats(c, st) * k; var q = m.Sauvages.Maitre; var chasseurs = m.Sauvages.Especes.Where(e => e.Chasse && !e.Unique && e.Regime == Regime.Carnivore).OrderByDescending(e => e.Vie * e.Degats).ToList(); var pire = chasseurs.First();
+                int tue = Mathf.CeilToInt(q.E.Vie / degats), meurt = Mathf.CeilToInt(1f / 0.315f), t1 = Mathf.CeilToInt(pire.Vie / degats), m1 = Mathf.CeilToInt(vie / pire.Degats); GD.Print($"[lignee]       {nom}, vigueur {k:0.00} : vie {vie:0}, dégâts {degats:0} ; {q.E.Nom} ({q.E.Vie:0} de vie) tombe en {tue} coups et tue en {meurt} ; {pire.Nom} ({pire.Vie:0} de vie, {pire.Degats:0} de dégâts, en meute de {pire.Max}) tombe en {t1} et tue en {m1}");
+                if (k > L.Vigueur) ok &= tue > meurt * 2 && m1 < 40;
+            }
+        }
+        V("nul n'est invincible au dernier âge", ok, "");
+    }
+
     static Vector3 _chez;   // où elle a changé de corps
 
     static async Task Suite(SceneTree arbre)
@@ -106,6 +124,7 @@ public static class EssaiLignee
         V("elle rouvre les yeux chez ses alliés", m.Globe.Ici(j.GlobalPosition).DistanceTo(_chez) * m.Globe.P.Rayon < 12f && a.AuNid && a.Distance > Aventure.Pres && L.Retour == null, $"à {m.Globe.Ici(j.GlobalPosition).DistanceTo(_chez) * m.Globe.P.Rayon:0.0} m de là, « {m.Hud.DerniereNote} »");
         V("nouvelle génération", L.F.Generation == 2 && L.Age >= 2 && m.Sauvages.MaxAllies == L.MaxAllies, $"génération {L.F.Generation}, {L.NomAge}, vigueur {L.Vigueur:0.00}, vie {s.VieMax:0}");
         L.Gagne(2000); j.Place(m.Sauvages.Place(a.Foyer), 0); m.Sauvages.Blesse(m.Sauvages.Nait(m.Sauvages.Nids.First(n => n != a.Foyer), new Vector3(3, 0, 0)), 9999, null); await Images(m, 3); await Images(m, 60); await Vue(m, "eveil", 4); V("fin de phase", L.F.Finie && L.Prochain == 0, L.NomAge);
+        Force(m, L);
         m.Globe.Rejoint(_chez); j.Place(Vector3.Zero, 0); await Images(m, 5); s.Insensible = false; s.Blesse(99999, (Sauvage)null); await Images(m, 3); m.Hud.Emet(); await Images(m, 10); V("morte chez ses alliés, elle renaît chez elle", !s.Mort && a.Distance < 14f, $"à {a.Distance:0.0} m du nid d'origine");
         GD.Print($"[lignee] terminé, {_mal} échec(s)"); arbre.Quit(_mal == 0 ? 0 : 1);
     }

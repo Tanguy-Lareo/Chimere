@@ -118,7 +118,7 @@ public static class EssaisPistes
         {
             pi.Active = false; g.Rejoint(d); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); s.Insensible = false; s.Faim = s.FaimMax; s.Soif = s.SoifMax; await images(30); pi.Active = true; s.Soif = s.SoifMax * 0.5f; var avant = pi.Eau;
             var t0 = Time.GetTicksUsec(); var c = Pistes.Trouve(p, g.Ici(j.GlobalPosition), false, 3); float ms = (Time.GetTicksUsec() - t0) / 1000f; pire = Mathf.Max(pire, ms); if (c == null) { sans++; continue; }
-            n++; if (!await Attend(() => pi.Eau != null && pi.Eau != avant && pi.Traces > 0.9f, 900, images)) { rates.Add($"traces jamais levées, {c.Long:0} m"); continue; }
+            n++; if (!await Attend(() => pi.Eau != null && pi.Eau != avant && pi.Traces > 0.9f, 900, images)) { rates.Add($"traces jamais levées, {c.Long:0} m, {pi.Etat(g.Ici(j.GlobalPosition))}"); continue; }
             // Elle suit la piste, à l'allure ordinaire, le nez au sol : le point du chemin six mètres plus loin.
             var l = pi.Eau.Pts; longs.Add(pi.Eau.Long); int k = 0, cale = 0; bool ok = false; float t = 0, biais = 0; float max = pi.Eau.Long / Mathf.Max(1f, j.Marche) * 2.2f + 30;
             for (; t < max && !ok; t += 1 / 60f)

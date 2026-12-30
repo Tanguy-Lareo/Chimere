@@ -72,8 +72,7 @@ public partial class Survie : Node
             SouffleMax = _j.Aquatique ? s.Has("fond") ? 150f : 75f : 14f + 4f * _nage + (_capNage ? 10f : 0f);
             SoifMax = 70f + s[StatKeys.ReserveEau] * 14f;
             EnduranceMax = 55f + _endu * 9f;
-            float vigueur = _m.Globe != null ? Session.Lignee?.Vigueur ?? 1f : 1f; VieMax = Combat.Vie(s) * vigueur; Degats = Combat.Degats(_j.Bete.Blueprint, s) * vigueur;
-            if (Trait("Cuirassée")) VieMax *= 1.15f; if (Trait("Venimeuse")) Degats *= 1.15f;
+            _vieNue = Combat.Vie(s) * (Trait("Cuirassée") ? 1.15f : 1f); _degatsNus = Combat.Degats(_j.Bete.Blueprint, s) * (Trait("Venimeuse") ? 1.15f : 1f); Fortifie();
         }
         else _regime.Add("herbe");
         Remplit();
@@ -86,6 +85,13 @@ public partial class Survie : Node
         _jauges[4].barre = Jauge(_jauges[4].nom, _jauges[4].col); _ligneSouffle = _jauges[4].barre.GetParent().GetParent<Control>(); _ligneSouffle.Visible = false;
         m.Hud.Reapparaitre += Renait;
         if (_j.Bete != null) _j.Bete.Walker.StrikeLands += Porte;
+    }
+
+    float _vieNue, _degatsNus;
+    /// <summary>L'âge de la lignée et l'ADN que la bête garde en elle font sa vie et sa force. À rappeler quand l'un ou l'autre change ; les plaies gardent leur part.</summary>
+    public void Fortifie()
+    {
+        if (_vieNue <= 0) return; float f = _m.Globe != null && Session.Lignee is { } l ? l.Vigueur + l.Renfort(Session.Current) : 1f, part = VieMax > 0 ? Vie / VieMax : 1f; VieMax = _vieNue * f; Degats = _degatsNus * f; Vie = part * VieMax;
     }
 
     ColorRect Jauge(string nom, Color col)

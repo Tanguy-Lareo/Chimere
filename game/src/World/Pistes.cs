@@ -58,7 +58,7 @@ public partial class Pistes : Node
         if (_m?.Survie is not { } s) return; float dt = (float)delta; var p = _j.GlobalPosition; var ici = _g.Ici(p); bool dessous = _g.Dedans(p + Vector3.Up * 0.3f) > 0.3f, vit = Active && !s.Mort && !dessous;
         if (_trouve is { } c) { _trouve = null; Pose(c); }
         float soif = _j.Aquatique ? 1f : s.Soif / s.SoifMax, faim = s.Faim / s.FaimMax; bool cherche = vit && !_j.Aquatique && soif < Rythme.SoifTraces;
-        if (cherche && !_cherche && (_tCherche -= dt) <= 0) { _tCherche = 1f; if (Eau == null ? !_rien || ici.DistanceTo(_dici) * _g.P.Rayon > 60f : Ecart(ici) > 90f) Lance(ici); }
+        if (cherche && !_cherche && (_tCherche -= dt) <= 0) { _tCherche = 1f; if (Eau == null ? !_rien || ici.DistanceTo(_dici) * _g.P.Rayon > 60f : Ecart(ici) > Rythme.PisteLoin) Lance(ici); }
         // Bue, l'eau ne se remarque plus ; les traces s'effacent.
         Traces = Mathf.MoveToward(Traces, Eau != null && vit && (cherche || Traces > 0.02f && soif < 0.85f) ? 1f : 0f, dt * 0.4f); _pas.Visible = Traces > 0.01f; _mPas.SetShaderParameter("force", Traces);
         _nuees = Mathf.MoveToward(_nuees, Eau != null && vit && (cherche || soif < 0.85f) ? 1f : 0f, dt * 0.25f); _nuee.Visible = _oiseaux.Visible = _nuees > 0.01f; _mNuee.SetShaderParameter("force", _nuees); _mOiseaux.SetShaderParameter("force", _nuees);
@@ -67,6 +67,9 @@ public partial class Pistes : Node
         _vautours = Mathf.MoveToward(_vautours, _charogne != null ? 1f : 0f, dt * 0.4f); _charognards.Visible = _vautours > 0.01f; _mCharognards.SetShaderParameter("force", _vautours);
         Flaire(ici, soif, faim, vit, dt);
     }
+
+    /// <summary>Où en est la recherche, pour les essais.</summary>
+    public string Etat(Vector3 ici) => $"{(_cherche ? "cherche encore" : _rien ? "rien trouvé" : "trouvé")}, {(Eau == null ? "aucune piste" : $"piste à {Ecart(ici):0} m d'ici")}, visible à {Traces:0.0}";
 
     float Ecart(Vector3 ici) { float m = 9f; foreach (var q in Eau.Pts) m = Mathf.Min(m, q.DistanceTo(ici)); return m * _g.P.Rayon; }
 
@@ -175,7 +178,7 @@ public partial class Pistes : Node
     {
         // De près d'abord, au plus fin ; puis de plus loin ; perchée sur un plateau, la bête finit par en dévaler le bord.
         var pl = new Plan(ici, p.Rayon); var gene = new Gene(pl, durs); var l = Marche(p, pl, gene, Vector2.Zero, 7f, 300f, vole, true) ?? Marche(p, pl, gene, Vector2.Zero, 10f, 620f, vole, true) ?? Marche(p, pl, gene, Vector2.Zero, 18f, Rythme.PorteeEau, vole, true)
-            ?? Marche(p, pl, gene, Vector2.Zero, 10f, 620f, vole, true, true); if (l == null) return null;
+            ?? Marche(p, pl, gene, Vector2.Zero, 10f, 620f, vole, true, true) ?? Marche(p, pl, gene, Vector2.Zero, 4f, 420f, vole, true, true); if (l == null) return null;
         var but = l[0][^1]; if (l[0].Count > 1) { var a = l[0][^2]; for (int i = 1; i <= 24; i++) { var q = a.Lerp(l[0][^1], i / 24f); if (p.Altitude(pl.De(q)) < -0.02f) { but = q; break; } } l[0][^1] = but; }
         var c = new Chemin { But = pl.De(but), Pts = Courbe(l[0], p, pl, gene, vole).Select(pl.De).ToList() }; for (int i = 1; i < c.Pts.Count; i++) c.Long += c.Pts[i].DistanceTo(c.Pts[i - 1]) * p.Rayon;
         // D'où viennent les autres : cinq pistes parties d'ailleurs, qui se fondent en approchant.

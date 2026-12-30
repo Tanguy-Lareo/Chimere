@@ -64,6 +64,12 @@ public class Lignee
     public int MaxAllies => Mathf.Min(1 + Age, 4);
     /// <summary>Une lignée ancienne donne des bêtes plus robustes.</summary>
     public float Vigueur => 1f + 0.08f * Age;
+    /// <summary>Ce que l'ADN non dépensé ajoute à la vie et à la force de cette créature (0,1 pour un dixième).</summary>
+    public float Renfort(CreatureBlueprint b) => Rythme.AdnFortifie && b != null ? Mathf.Clamp(Reste(b) / 100f * Rythme.RenfortPar100, 0f, Rythme.RenfortMax) : 0f;
+    /// <summary>« ils te fortifient, +13 % », ou rien.</summary>
+    public string DitRenfort(CreatureBlueprint b) => Mathf.RoundToInt(Renfort(b) * 100f) is var n && n > 0 ? $"+{n} % de vie et de force" : "";
+    /// <summary>Pièces apprises depuis la « depuis »-ième, plus chères que celle qu'elles remplaceraient, et payables : ce qu'il y a vraiment à changer.</summary>
+    public int Formes(CreatureBlueprint b, int depuis) => F.Apprises.Skip(depuis).Select(PartRegistry.Get).Count(d => d?.Model != null && b.Def(Slots.Natural(d.Type)) is { } d0 && d0 != d && Prix(d) > Prix(d0) + 1 && Prix(d) - Prix(d0) <= Reste(b));
 
     // ---------- Héritage de la cellule ----------
 

@@ -189,7 +189,7 @@ public partial class Aventure : Node
     void Affiche()
     {
         int reste = L.Reste(Session.Current); string age = $"Âge {Romain(L.Age)}  {L.NomAge}";
-        _ligne.Text = $"ADN  {reste} libre{(reste > 1 ? "s" : "")}"; _but.Text = L.Prochain > 0 ? $"{age}    {L.Adn} / {L.Prochain} ADN" : age;
+        _m.Survie.Fortifie(); string fort = L.DitRenfort(Session.Current); _ligne.Text = $"ADN  {reste} libre{(reste > 1 ? "s" : "")}{(fort == "" ? "" : $"   ·   {fort}")}"; _but.Text = L.Prochain > 0 ? $"{age}    {L.Adn} / {L.Prochain} ADN" : age;
     }
 
     public override void _Process(double delta)

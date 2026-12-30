@@ -52,8 +52,13 @@ public static class Rythme
     /// <summary>Part de l'ADN non dépensé que la mort emporte, et ce qu'elle ne dépasse jamais : un lieu à retrouver, pas une demi-heure à refaire.</summary>
     public const float MortPart = 0.2f; public const int MortMax = 25;
 
-    /// <summary>ADN en réserve à partir duquel le conseil rappelle qu'il se perd et se dépense au nid.</summary>
-    public const int Reserve = 120;
+    // ---------- ADN non dépensé (Core/Lignee.cs, Renfort) ----------
+
+    /// <summary>L'ADN qu'une bête garde en elle la fortifie : part de vie et de force gagnée par cent ADN libres, et ce qu'elle ne dépasse jamais. Faux : il dort sans rien faire.
+    /// Les pièces ne coûtent que leur différence avec l'ancienne : dès le troisième âge, il en reste toujours beaucoup.</summary>
+    public static bool AdnFortifie = true; public const float RenfortPar100 = 0.04f, RenfortMax = 0.20f;
+    /// <summary>Nombre de pièces apprises depuis la dernière naissance, plus fortes que celles qu'elle porte, à partir duquel le conseil parle de changer de corps.</summary>
+    public const int FormesNeuves = 3;
 
     // ---------- Besoins ----------
 
@@ -71,6 +76,8 @@ public static class Rythme
 
     /// <summary>Part de la jauge de soif sous laquelle les traces des bêtes qui vont boire, la nuée et les oiseaux se remarquent.</summary>
     public const float SoifTraces = 0.65f;
+    /// <summary>Écart à la piste (m) au-delà duquel la bête en remarque une autre, partie d'où elle est.</summary>
+    public const float PisteLoin = 45f;
     /// <summary>Parts de soif et de faim sous lesquelles une bête arrêtée flaire ce qui lui manque.</summary>
     public const float SoifOdeur = 0.40f, FaimOdeur = 0.35f;
     /// <summary>Immobilité avant de flairer, durée de l'odeur visible, repos avant la suivante (s).</summary>
