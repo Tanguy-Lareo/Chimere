@@ -10,7 +10,7 @@ namespace Chimere.Dev;
 
 /// <summary>
 /// Bêtes sur un plan incliné : à l'arrêt, au pas, en course, en montée, en descente, de travers et de biais. Mesure la semelle entière, pas la seule pointe.
-/// Pentes.tscn -- [--creatures=loup,varan] [--angle=20] [--vues=dossier [--allure=arret|pas|course]]. Avec « --vues », dessine une image par sens (demande --fixed-fps).
+/// Pentes.tscn -- [--creatures=loup,varan] [--angle=20] [--vues=dossier [--allure=arret|pas|course] [--images=8]]. Avec « --vues », dessine une image par sens, ou une suite, toutes les quatre images (demande --fixed-fps).
 /// </summary>
 public partial class Pentes : Node3D
 {
@@ -18,7 +18,7 @@ public partial class Pentes : Node3D
     static readonly string[] Allures = { "arrêt", "pas", "course" };
     static readonly string[] Temoins = { "loup", "poney", "ours", "varan", "crocodile", "gorille", "lion", "bouquetin", "aigle", "casoar", "coureur", "flamant", "homard", "souffleur", "cerf+avant:gorille", "varan+arriere:casoar", "loup+tete:crocodile" };
     const float Dt = 1f / 60f;
-    static bool Trace => OS.GetCmdlineUserArgs().Contains("--trace"); float _angle = 20f; string _vues, _allure = "arret";
+    static bool Trace => OS.GetCmdlineUserArgs().Contains("--trace"); float _angle = 20f; int _images = 1; string _vues, _allure = "arret";
 
     public override async void _Ready()
     {
@@ -27,7 +27,7 @@ public partial class Pentes : Node3D
         {
             if (a.StartsWith("--creatures=")) noms = a[12..] == "toutes" ? PartRegistry.All.Where(d => d.AcceptedAnchors.FirstOrDefault() == Slots.Corps).Select(d => d.Animal).Distinct().OrderBy(n => n).ToArray() : a[12..].Split(',');
             if (a.StartsWith("--angle=")) _angle = float.Parse(a[8..], CultureInfo.InvariantCulture);
-            if (a.StartsWith("--vues=")) _vues = a[7..]; if (a.StartsWith("--allure=")) _allure = a[9..];
+            if (a.StartsWith("--images=")) _images = int.Parse(a[9..]); if (a.StartsWith("--vues=")) _vues = a[7..]; if (a.StartsWith("--allure=")) _allure = a[9..];
         }
         PartRegistry.EnsureLoaded(); if (_vues != null) { await Dessine(noms); GetTree().Quit(); return; }
         GD.Print($"[pentes] {_angle:0}° | allure sens | semelle : jour max, enfoncement (cm) | pied décollé % | glisse cm/m | genou °/image | tronc : tangage, roulis °");
@@ -105,10 +105,15 @@ public partial class Pentes : Node3D
         {
             // Les images inutiles ne sont pas dessinées (demande --fixed-fps ; à revoir si des particules GPU arrivent).
             RenderingServer.RenderLoopEnabled = false; var c = Pose(Exemples.Get(nom), cap, true); float v = 0; for (int i = 0; i < 170; i++) { v = Mathf.MoveToward(v, Vise(c, al), 6f * Dt); Avance(c, cap, v); if (c.Position.Length() > 12f) { var saut = new Transform3D(Basis.Identity, -c.Position); c.Position = Vector3.Zero; c.Walker.Rebase(saut); } }
+            for (int k = 0; k < _images; k++)
+            {
+            if (k > 0) { RenderingServer.RenderLoopEnabled = false; for (int i = 0; i < 4; i++) Avance(c, cap, v); }
             // De profil par rapport à la pente en montée et en descente ; de face quand elle se tient en travers.
             float d = Mathf.Max(c.BodyLength * 2.0f, c.TopHeight * 2.4f); var vise = c.Position + Vector3.Up * c.TopHeight * 0.42f; var cote = new Vector3(sens == "biais" ? 0.8f : 1f, 0.12f, sens == "biais" ? 0.6f : 0f).Normalized();
             cam.Position = vise + cote * d; cam.LookAt(vise); RenderingServer.RenderLoopEnabled = true; for (int i = 0; i < 4; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            GetViewport().GetTexture().GetImage().SavePng($"{_vues}/{nom.Replace(':', '_')}-{sens.Replace('é', 'e')}.png"); c.Free();
+            GetViewport().GetTexture().GetImage().SavePng($"{_vues}/{nom.Replace(':', '_')}-{sens.Replace('é', 'e')}{(_images > 1 ? $"-{k}" : "")}.png");
+            }
+            c.Free();
         }
     }
 }
