@@ -154,7 +154,7 @@ public static class Ui
     {
         "saisie" => "Saisie", "grimpe" => "Grimpe", "nage" => "Nageur endurant", "fond" => "Marche au fond de l’eau", "vole" => "Ailes", "flotte" => "Flotte sur l’eau", "rive" => "Se hisse sur la rive", "venin" => "Épines venimeuses", "suspend" => "Flotte dans l’air", "engourdit" => "Engourdit",
         "eau_trouble" => "Voit en eau trouble", "sobre" => "Sobre", "vision_large" => "Vision large",
-        "vision_precise" => "Vision précise", "alerte" => "Ouïe en alerte", "anti_sable" => "Yeux anti-sable",
+        "vision_precise" => "Vision précise", "alerte" => "Ouïe en alerte", "vision_nocturne" => "Voit la nuit", "anti_sable" => "Yeux anti-sable",
         _ => Majuscule(c.Replace('_', ' ')),
     };
 

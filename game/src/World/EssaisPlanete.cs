@@ -39,6 +39,7 @@ public class EssaisPlanete
             if (V("vol")) await Vol();
             if (V("nage")) await Nage();
             if (volet == "acces") await EssaisAcces.Lance(_m, Controle, Images);
+            if (volet == "aplomb") await EssaisAplomb.Lance(_m, Controle, Images);
             if (volet == "berges") await EssaisAcces.Berges(_m, Controle, Images);
             if (volet == "pistes") await EssaisPistes.Lance(_m, Controle, Images);
             if (volet == "chemins") await Acces.Lance(_m, Controle, Images);
@@ -47,6 +48,8 @@ public class EssaisPlanete
             if (V("creux")) await EssaisCreux.Lance(_m, Controle, Images);
             if (volet != null && V("galeries")) await EssaisCreuxVie.Lance(_m, Controle, Images);
             if (volet != null && V("secrets")) await EssaisSecrets.Lance(_m, Controle, Images);
+            if (volet != null && V("heures")) await EssaisHeures.Lance(_m, Controle, Images);
+            if (volet == "predation") await EssaisPredation.Lance(_m, Controle, Images);
             if (V("faune")) { await Faune(); await Carte(); }
         }
         GD.Print($"[essai] planète {p.Param.Nom} terminée, {_echecs} échec(s)");

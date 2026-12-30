@@ -155,7 +155,7 @@ public partial class Joueur : CharacterBody3D
         p.Y = Mathf.Max(dedans ? _ile.HeightAt(p.X, p.Z, p.Y) : _ile.HeightAt(p.X, p.Z), -Flottaison) + 0.05f;
         GlobalPosition = p; _posAvant = _posApres = _temoin = p; _surPlace = _degage = 0;
         EnVol = Plonge = AuFond = false; _monte = _bond = 0; _roulis = _tangue = 0; _cap = _capAffiche = cap; Velocity = Vector3.Zero; _vitesse = 0;
-        _visuel.GlobalTransform = new Transform3D(new Basis(Vector3.Up, cap), p);
+        _visuel.GlobalTransform = new Transform3D(new Basis(Vector3.Up, cap), p); Bete?.Walker.Arrive();
     }
 
     /// <summary>Sol sous un point : rochers compris (lancer de rayon), sinon carte de hauteur.</summary>

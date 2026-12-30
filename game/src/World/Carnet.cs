@@ -33,6 +33,9 @@ public class Carnet
         /// <summary>Secrets vécus (World.Secret) ; graine de la balafre recousue, zéro si la lignée est intacte.</summary>
         public List<int> Secrets { get; set; } = new();
         public int Couture { get; set; }
+        /// <summary>Où en est le soleil (part de tour) et l'âge du ciel (s) ; nul avant la première visite.</summary>
+        public float? Heure { get; set; }
+        public float AgeCiel { get; set; }
         public DateTime Vue { get; set; }
 
         public ParamPlanete Param() => new() { Graine = Graine, Rayon = Rayon, Eau = Eau, Temperature = Temperature, Humidite = Humidite, Relief = Relief, Etrangete = Etrangete };

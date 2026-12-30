@@ -780,3 +780,36 @@ Attention : cette section et sa planche dévoilent les secrets.
 - **Arrivée choisie sur le globe** : le refus « Trop escarpé pour arriver là » n'avait jamais servi pour une pente. Le jeu cherche d'abord un replat à 30 m au plus ;
   sur trois mondes essayés, l'arrivée glisse de 3 à 6 m et seuls les sommets de plus de 30 m sont encore refusés.
 - **Recette de 1 à 200, cuvettes comprises** : 0 défaut.
+
+## 57. Le jour, la nuit, le temps qu'il fait
+
+- **Cycle** : 34 min par tour, une vingtaine de jour. La première arrivée se fait au lever du soleil ; l'heure est gardée avec la partie.
+  Même heure partout, à 35 min d'horloge près selon la longitude : sur une si petite planète, on dépasserait un vrai soleil en courant.
+- **Temps** : brume, pluie, orage, neige, sable, par masses d'air qui dérivent ; on en sort en marchant. Chaque biome n'a que les siens.
+  La pluie désaltère, le sable assèche ; vue, bruit et odeurs portent moins loin.
+- **Bêtes** : la nuit, les troupeaux se serrent autour du nid, les carnivores rôdent plus large et se rapprochent du joueur. Des yeux luisent dans
+  le noir. Un regard fait pour la nuit (loup, effraie…) y voit mieux.
+- **Danger mesuré**, planète 7, à 40 m d'un nid de chasseurs, sans riposter : 24 approches par heure la nuit contre 6 le jour pour un poney ;
+  environ 0,7 mort par nuit entière passée là. Peu de morts en tout : chiffre approximatif.
+- **Outils** : `--heure=aube|midi|crepuscule|nuit|0 à 24`, `--meteo=…`, `--cycle` ; `--cycle --volet=heures`, `--volet=predation`.
+- **Reste** : le grand prédateur affamé de la planète 7 ne tue souvent rien en 120 s ; aucune chasse entre bêtes n'a abouti d'elle-même pendant ces
+  mesures ; la chimère cabrée au marais sur la planche est corrigée depuis (§58). Fluidité sur une vraie carte graphique non mesurée.
+
+![](captures/97-jour-nuit-meteo.jpg)
+
+## 58. Des pieds qui retrouvent le sol
+
+- **Défaut** : une bête déplacée d'un coup (retour au point de départ, captures) gardait ses pieds à la hauteur de l'ancien sol, à près d'un
+  mètre parfois. À l'arrêt, seul l'écart à plat était surveillé : elle restait cabrée pour toujours. Présent avant les raccords du §53.
+- **Correction** : `Walker.Arrive()` remet pieds et tronc sur le nouveau sol ; au repos, chaque pied relit le sol à tour de rôle et refait un
+  pas s'il le faut (`ProceduralWalker.Appuis.cs`). Des bêtes restées un pied en l'air sur une souche en profitent.
+- **Essai** : `--essai --volet=aplomb`, 14 lieux et 47 corps dont 12 chimères, tolérance de 6 cm.
+- **Reste** : 3 à 5 cm d'écart sur une pente de 28°.
+
+## 59. Naissances sans à-coup, suite
+
+- **Constat** : régler la marche d'une bête neuve prenait 10 à 25 ms d'un bloc sur une machine chargée. Le plus long : le voile des bêtes ailées, 16 ms.
+- **Correction** : `ProceduralWalker.SetupParPas` rend la main entre les étapes, étalées sur plusieurs images. Pire étape : 7 à 8 ms.
+- **Preuve** : la scène `Etapes.tscn` compare au bit près la marche obtenue, réglages et 6 s de vie : identique sur 99 bêtes.
+- **Mesuré à la fusion** : 5,5 à 8,8 ms au pire sur neuf passes, dossier de jeu vierge compris. Une dixième a montré 23 ms à l'étape
+  « contacts », planète 12 ; pas reproduit en cinq reprises, cause inconnue.
