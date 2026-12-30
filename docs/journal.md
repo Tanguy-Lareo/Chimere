@@ -844,3 +844,6 @@ Attention : cette section et sa planche dévoilent les secrets.
   (18,4 cm pour un seuil de 17 ; 13,3 avant), à cause de l'allongement du cou.
 
 ![](captures/99-tetes-bien-portees.jpg)
+- **À la fusion** : la « course vers l'ouest » de l'essai des heures a échoué (514 m pour 720). Les cous n'y sont pour rien : la même version sans eux se
+  coince aussi, selon le hasard du parcours. L'automate de l'essai contournait trop court une falaise en cuvette ; il élargit maintenant son détour tant
+  qu'il bute. Seuils inchangés, quatre bêtes passent dans les deux sens.

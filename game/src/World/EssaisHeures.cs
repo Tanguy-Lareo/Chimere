@@ -77,7 +77,7 @@ static class EssaisHeures
             controle("la même heure partout", (haut - bas) * 24 < 1.2f && couture < 1e-4f && part < 0.51f, $"{(haut - bas) * 24 * 60:0} minutes d'horloge d'un bord à l'autre, {couture * 24 * 60:0.00} à l'antiméridien ; à {Heures.Allure:0} m/s, le temps change d'au plus {100 * part:0} %");
         }
         // Une bête qui court vers l'est, puis vers l'ouest : l'heure, les ombres et la carte la suivent sans se contredire.
-        // Elle part d'où la voie est la plus dégagée, et contourne ce qui l'arrête.
+        // Elle part d'où la voie est la plus dégagée, et contourne ce qui l'arrête, de plus en plus large tant qu'elle bute (falaise en cuvette).
         Vector3 Mieux(int sens)
         {
             float mieux = -1; var ou = p.Depart; for (float lat = -0.9f; lat <= 0.9f; lat += 0.1f) for (float lon = -3.1f; lon < 3.1f; lon += 0.25f)
@@ -91,11 +91,11 @@ static class EssaisHeures
         foreach (int sens in new[] { 1, -1 })
         {
             h.Phase = 0.86f; g.Rejoint(Mieux(sens)); j.Place(Vector3.Zero, 0); await images(5); Vector3 Vers(Vector3 v) => g.VersScene(v) - g.VersScene(Vector3.Zero); (Vector3 est, Vector3 nord) Axes() { var d = g.Ici(j.GlobalPosition); var e = Vector3.Up.Cross(d).Normalized(); return (Vers(e), Vers(d.Cross(e))); }
-            float lent = 9, vif = -9, chemin = 0, ecart = 0, tour = 0, heure0 = h.Heure; int recule = 0; var avant = g.Ici(j.GlobalPosition); float f0 = h.PhaseA(avant), h0 = h.Heure, az0 = 9; const int S = 240; j.Sprint = true; int cote = 1, devie = 0;
+            float lent = 9, vif = -9, chemin = 0, ecart = 0, tour = 0, heure0 = h.Heure; int recule = 0; var avant = g.Ici(j.GlobalPosition); float f0 = h.PhaseA(avant), h0 = h.Heure, az0 = 9; const int S = 240; j.Sprint = true; int cote = 1, devie = 0, bute = 0;
             for (int t = 0; t < S; t++)
             {
-                for (int i = 0; i < 60; i++) { j.Voulu = (Axes().est.Normalized() * sens).Rotated(Vector3.Up, devie > 0 ? cote * 1.2f : 0); if (m.Survie != null) m.Survie.Endurance = m.Survie.EnduranceMax; await images(1); }
-                var ici = g.Ici(j.GlobalPosition); float f = h.PhaseA(ici) + (h.Phase < 0.5f ? 1 : 0); chemin += ici.AngleTo(avant) * p.Rayon; if (--devie <= 0 && ici.AngleTo(avant) * p.Rayon < 2f) { devie = 3; cote = -cote; } float r = (f - f0) * Heures.Tour; lent = Mathf.Min(lent, r); vif = Mathf.Max(vif, r); f0 = f; avant = ici;
+                for (int i = 0; i < 60; i++) { j.Voulu = (Axes().est.Normalized() * sens).Rotated(Vector3.Up, devie > 0 ? cote * (1.2f + 0.35f * Mathf.Min(bute - 1, 4)) : 0); if (m.Survie != null) m.Survie.Endurance = m.Survie.EnduranceMax; await images(1); }
+                var ici = g.Ici(j.GlobalPosition); float f = h.PhaseA(ici) + (h.Phase < 0.5f ? 1 : 0); chemin += ici.AngleTo(avant) * p.Rayon; if (--devie < -8) bute = 0; if (devie <= 0 && ici.AngleTo(avant) * p.Rayon < 2f) { bute++; devie = 1 + 2 * Mathf.Min(bute, 5); cote = -cote; } float r = (f - f0) * Heures.Tour; lent = Mathf.Min(lent, r); vif = Mathf.Max(vif, r); f0 = f; avant = ici;
                 if (Mathf.PosMod(h.Heure - h0 + 12, 24) - 12 <= 0) recule++; h0 = h.Heure;
                 // Dans le repère du terrain : azimut du soleil de la scène contre celui de la carte.
                 var (e, n) = Axes(); float az = Mathf.Atan2(h.Soleil.Dot(n), h.Soleil.Dot(e)); var c = h.Carte(ici).vers; if (h.Haut > 0) ecart = Mathf.Max(ecart, Mathf.Abs(Mathf.AngleDifference(az, Mathf.Atan2(c.Y, c.X)))); if (az0 < 9) tour = Mathf.Max(tour, Mathf.Abs(Mathf.AngleDifference(az, az0))); az0 = az;
