@@ -374,8 +374,8 @@ public partial class ProceduralWalker : Node
         // En côte, la foulée raccourcit et les pieds s'engagent plus haut : derrière, le sol se dérobe et la patte manquerait de longueur.
         _cote.Step(moving ? Mathf.Clamp(Velocity.Y / Mathf.Max(0.5f, new Vector2(Velocity.X, Velocity.Z).Length()), -0.6f, 0.6f) : 0f, 6f, dt);
         float cote = Mathf.Max(_cote.X, -0.4f * _cote.X);
-        half *= 1f - 0.7f * cote;
-        var engage = new Vector3(Velocity.X, 0, Velocity.Z).LimitLength(1f) * (Mathf.Max(0f, _cote.X) * 0.28f * leg);
+        bool deux = _feet.Count <= 2; half *= 1f - (deux ? 1f : 0.75f) * cote;
+        var engage = new Vector3(Velocity.X, 0, Velocity.Z).LimitLength(1f) * (Mathf.Max(0f, _cote.X) * (deux ? 0.40f : 0.30f) * leg);
         if (_six) half = Mathf.Clamp(0.62f * _entraxe, Mathf.Lerp(0.65f, 0.85f, run) * half, half);     // les pattes d'un même flanc ne se marchent pas dessus
         float period = Mathf.Clamp(2f * half / (Mathf.Max(pace, 0.12f) * duty), 0.16f, 1.6f);
         float swing = 1f - duty, stance = duty * period;
