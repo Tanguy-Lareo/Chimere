@@ -93,12 +93,26 @@ public static class EssaisPistes
 
     static async Task<bool> Attend(Func<bool> f, int n, Func<int, Task> images) { for (int i = 0; i < n && !f(); i++) { await images(1); if (i % 10 == 9) OS.DelayMsec(5); } return f(); }
 
+    /// <summary>« --plans » : les chemins de l'eau de cinquante endroits, jugés sur le relief sans les parcourir. Une piste que la bête ne peut pas suivre trahirait le joueur.</summary>
+    static async Task Plans(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
+    {
+        var g = m.Globe; var p = g.P; m.Pistes.Active = false; int n = 0, sans = 0, perdus = 0, mauvais = 0; float pire = 0, somme = 0, loin = 0; var dit = new List<string>();
+        foreach (var d in Endroits(p, p.Depart, 1500f, 5, 50))
+        {
+            g.Rejoint(d); m.Joueur.Place(Vector3.Zero, 0); await images(3); var durs = Pistes.Durs(g, d); var t0 = Time.GetTicksUsec(); var c = Pistes.Trouve(p, d, false, 3, durs); float ms = (Time.GetTicksUsec() - t0) / 1000f; pire = Mathf.Max(pire, ms); somme += ms; n++;
+            if (c == null) { if (Pistes.Trouve(p, d, false, 3) is { } libre) { perdus++; dit.Add($"n° {n} : eau à {libre.Long:0} m, introuvable parmi les obstacles"); } else sans++; continue; }
+            loin = Mathf.Max(loin, c.Long); var (a, b, e, ou) = Pistes.Juge(p, c, durs); if (a + b + e > 0) { mauvais++; dit.Add($"n° {n}, {c.Long:0} m : {a} montée(s), {b} dévers, {e} obstacle(s), {ou}"); }
+        }
+        controle("les chemins de l'eau se suivent", mauvais == 0 && perdus == 0, $"{n} endroits, {sans} sans eau, {perdus} que les obstacles cachent, {mauvais} chemin(s) impraticable(s), {loin:0} m au plus ; recherche {somme / Mathf.Max(1, n):0} ms en moyenne, {pire:0} au pire"); foreach (var x in dit) GD.Print("[plans]   " + x);
+    }
+
     public static async Task Lance(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
     {
         if (OS.GetCmdlineUserArgs().Contains("--pousse=reliefs")) { await Reliefs(m, controle, images); return; }
         foreach (var o in OS.GetCmdlineUserArgs()) if (o.StartsWith("--sonde=")) { var c = o[8..].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); await Sonde(m, new Vector3(c[0], c[1], c[2]).Normalized(), controle, images); return; }
         foreach (var o in OS.GetCmdlineUserArgs()) if (o.StartsWith("--pousse=")) { var c = o[9..].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); await Pousse(m, new Vector3(c[0], c[1], c[2]).Normalized(), images); return; }
         foreach (var o in OS.GetCmdlineUserArgs()) if (o.StartsWith("--la=")) { var c = o[5..].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); GD.Print("[issue] " + Issue(m.Globe.P, new Vector3(c[0], c[1], c[2]).Normalized())); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--plans")) { await Plans(m, controle, images); return; }
         var g = m.Globe; var p = g.P; var j = m.Joueur; var s = m.Survie; var pi = m.Pistes; int n = 0, bu = 0, sans = 0; var rates = new List<string>(); var longs = new List<float>(); var temps = new List<float>(); float pire = 0;
         foreach (var d in Endroits(p, p.Depart, 1500f, 5, 14))
         {
