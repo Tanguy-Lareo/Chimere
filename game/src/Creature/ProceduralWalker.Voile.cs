@@ -28,20 +28,20 @@ public partial class ProceduralWalker
         return 0.45f * Mathf.Clamp(c.Blueprint.ScaleOf(Slots.Corps), 0.6f, 2f);
     }
 
-    void PrepareVoile()
+    IEnumerable<string> PrepareVoile()
     {
-        _tPouls = _pouls = _planeV = 0; _etale = default; if (_c.Voile is not { } v) return;
+        _tPouls = _pouls = _planeV = 0; _etale = default; if (_c.Voile is not { } v) yield break;
         foreach (var n in v.Nerfs) n.Taille = 1f;
         if (_c.Suspendue) { _etale.X = 1f; foreach (var n in v.Nerfs) System.Array.Clear(n.Suaire); }
-        else Suaire(v);
-        PoseVoile();
+        else foreach (var pas in Suaire(v)) yield return pas;
+        PoseVoile(); yield return "marche, voile";
     }
 
     /// <summary>
     /// Suaire : chaque nervure descend aussi bas qu'elle peut sans entrer dans la bête. Le relief est la silhouette vue de dessus du tronc, du cou,
     /// de la queue et des cuisses ; passé son bord, plus rien ne retient la toile.
     /// </summary>
-    void Suaire(Voile v)
+    IEnumerable<string> Suaire(Voile v)
     {
         const int N = 72; float ech = v.Echelle, demi = v.Nerfs.Max(n => n.L.Sum()) + 0.25f * ech, pas = 2f * demi / N; var o = PartValidator.RelativeTransform(v.Piece, _c).Origin;
         var h = new float[N * N]; System.Array.Fill(h, float.MinValue); var crane = new bool[N * N];
@@ -50,25 +50,31 @@ public partial class ProceduralWalker
             string slot = cle.EndsWith("_R") ? cle[..^2] : cle; if (slot == Slots.Dos || Slots.IsDetail(slot) || slot is Slots.Yeux) continue;
             foreach (var m in SeamFuser.OwnMeshes(piece))
             {
-                var t = PartValidator.RelativeTransform(m, _c); var f = Surface.Flesh(m.Mesh);
+                var t = PartValidator.RelativeTransform(m, _c); var f = Surface.Flesh(m.Mesh); yield return "marche, chair du suaire";
                 for (int i = 0; i + 2 < f.Length; i += 3)
                 {
-                    Vector3 a = t * f[i] - o, b = t * f[i + 1] - o, c = t * f[i + 2] - o; float aire = (b.X - a.X) * (c.Z - a.Z) - (b.Z - a.Z) * (c.X - a.X);
-                    int x0 = Case(Mathf.Min(a.X, Mathf.Min(b.X, c.X))), x1 = Case(Mathf.Max(a.X, Mathf.Max(b.X, c.X))), z0 = Case(Mathf.Min(a.Z, Mathf.Min(b.Z, c.Z))), z1 = Case(Mathf.Max(a.Z, Mathf.Max(b.Z, c.Z)));
-                    if (x1 < 0 || z1 < 0 || x0 >= N || z0 >= N) continue;
-                    for (int x = Mathf.Max(0, x0); x <= Mathf.Min(N - 1, x1); x++) for (int z = Mathf.Max(0, z0); z <= Mathf.Min(N - 1, z1); z++)
-                    {
-                        float px = (x + 0.5f) * pas - demi, pz = (z + 0.5f) * pas - demi, y;
-                        if (Mathf.Abs(aire) < 1e-7f) y = Mathf.Max(a.Y, Mathf.Max(b.Y, c.Y));
-                        else
-                        {
-                            float u = ((px - a.X) * (c.Z - a.Z) - (pz - a.Z) * (c.X - a.X)) / aire, w = ((b.X - a.X) * (pz - a.Z) - (b.Z - a.Z) * (px - a.X)) / aire, e = 0.6f * pas * pas / Mathf.Abs(aire);
-                            e = Mathf.Min(e, 0.5f); if (u < -e || w < -e || u + w > 1 + e) continue;
-                            y = Mathf.Clamp(a.Y + (b.Y - a.Y) * u + (c.Y - a.Y) * w, Mathf.Min(a.Y, Mathf.Min(b.Y, c.Y)), Mathf.Max(a.Y, Mathf.Max(b.Y, c.Y)));
-                        }
-                        ref float la = ref h[x * N + z]; if (slot != Slots.Oreilles) la = Mathf.Max(la, y); if (slot is Slots.Tete or Slots.Bouche or Slots.Oreilles) crane[x * N + z] = true;
-                    }
+                    Triangle(slot, t * f[i] - o, t * f[i + 1] - o, t * f[i + 2] - o);
+                    if (i % 1500 == 1497) yield return "marche, suaire";
                 }
+                yield return "marche, suaire";
+            }
+        }
+        void Triangle(string slot, Vector3 a, Vector3 b, Vector3 c)
+        {
+            float aire = (b.X - a.X) * (c.Z - a.Z) - (b.Z - a.Z) * (c.X - a.X);
+            int x0 = Case(Mathf.Min(a.X, Mathf.Min(b.X, c.X))), x1 = Case(Mathf.Max(a.X, Mathf.Max(b.X, c.X))), z0 = Case(Mathf.Min(a.Z, Mathf.Min(b.Z, c.Z))), z1 = Case(Mathf.Max(a.Z, Mathf.Max(b.Z, c.Z)));
+            if (x1 < 0 || z1 < 0 || x0 >= N || z0 >= N) return;
+            for (int x = Mathf.Max(0, x0); x <= Mathf.Min(N - 1, x1); x++) for (int z = Mathf.Max(0, z0); z <= Mathf.Min(N - 1, z1); z++)
+            {
+                float px = (x + 0.5f) * pas - demi, pz = (z + 0.5f) * pas - demi, y;
+                if (Mathf.Abs(aire) < 1e-7f) y = Mathf.Max(a.Y, Mathf.Max(b.Y, c.Y));
+                else
+                {
+                    float u = ((px - a.X) * (c.Z - a.Z) - (pz - a.Z) * (c.X - a.X)) / aire, w = ((b.X - a.X) * (pz - a.Z) - (b.Z - a.Z) * (px - a.X)) / aire, e = 0.6f * pas * pas / Mathf.Abs(aire);
+                    e = Mathf.Min(e, 0.5f); if (u < -e || w < -e || u + w > 1 + e) continue;
+                    y = Mathf.Clamp(a.Y + (b.Y - a.Y) * u + (c.Y - a.Y) * w, Mathf.Min(a.Y, Mathf.Min(b.Y, c.Y)), Mathf.Max(a.Y, Mathf.Max(b.Y, c.Y)));
+                }
+                ref float la = ref h[x * N + z]; if (slot != Slots.Oreilles) la = Mathf.Max(la, y); if (slot is Slots.Tete or Slots.Bouche or Slots.Oreilles) crane[x * N + z] = true;
             }
         }
         int Case(float x) => Mathf.FloorToInt((x + demi) / pas);
@@ -104,6 +110,7 @@ public partial class ProceduralWalker
                 p += (u * Mathf.Cos(mieux) + Vector3.Up * Mathf.Sin(mieux)) * L;
                 float bas = n.Pente[i] - mieux; n.Suaire[i] = bas - avant; avant = bas;
             }
+            yield return "marche, nervures";
         }
     }
 

@@ -85,14 +85,21 @@ public partial class ProceduralWalker : Node
     /// <summary>État des pieds, pour le banc d'essai : patte, pas en cours, point d'appui voulu (monde).</summary>
     public IEnumerable<(LegRig leg, bool stepping, Vector3 target)> Feet => _feet.Select(f => (f.Leg, f.Stepping, f.Pos));
 
-    public void Setup(Creature c)
+    public void Setup(Creature c) { foreach (var _ in SetupParPas(c)) { } }
+
+    /// <summary>Le même réglage, en étapes courtes à étaler sur plusieurs images ; chacune dit son nom. L'ordre compte, et la bête ne doit pas vivre entre deux.</summary>
+    public IEnumerable<string> SetupParPas(Creature c)
     {
         _c = c;
         _feet.Clear();
         // Le joueur a gonflé ou réduit les membres bien plus que le corps : posture et pattes ont droit à plus de souplesse.
         _demesure = c.Basse || Poussees(c.Blueprint);
         _calme = 1f / Mathf.Pow(Mathf.Max(1f, c.Blueprint.ScaleOf(Slots.Tete) * 0.9f), 0.8f);
-        PrepareExtremes(); SolvePosture(); PrepareNage(); PrepareAiles(); PrepareMenace();
+        PrepareExtremes(); yield return "marche, extrêmes";
+        foreach (var pas in SolvePosture()) yield return pas;
+        PrepareNage(); yield return "marche, nage";
+        PrepareAiles(); yield return "marche, ailes";
+        PrepareMenace(); yield return "marche, menace";
         _hips = Vector3.Zero; _crouch = _crouchHold = 0; _crouchS = default;
         foreach (var leg in c.Legs) _hips += PartValidator.RelativeTransform(leg.Root, c.BodyPivot) * leg.Upper.Position / c.Legs.Count;
         _six = c.Legs.Any(l => l.Mediane);
@@ -109,6 +116,7 @@ public partial class ProceduralWalker : Node
             });
         }
         if (_six) EcarteMilieu();
+        yield return "marche, pieds";
         // Une seule paire d'appui : les pieds se placent sous le centre de masse, autant que la longueur des
         // pattes le permet (les genoux plient un peu), et la créature est centrée sur eux pour pivoter autour.
         _bodyZ = 0f; _slant = 0f;
@@ -125,6 +133,7 @@ public partial class ProceduralWalker : Node
             foreach (var f in _feet) f.HomeLocal.Z += _bodyZ;
             c.BodyPivot.Position = new Vector3(0, RestHeight, _bodyZ);
         }
+        yield return "marche, aplomb";
         // Patte repliée (trop longue pour ce corps) : le pied vient sous le genou, sinon le canon part à l'oblique.
         foreach (var f in _feet)
         {
@@ -133,8 +142,19 @@ public partial class ProceduralWalker : Node
             f.HomeLocal.Z += f.Leg.BendSign * 0.5f * Mathf.Min(0.3f * full, 0.5f * Mathf.Sqrt(full * full - dist * dist));
         }
         foreach (var f in _feet) f.RestGap = Mathf.Max(0f, -Stretch(f.Leg, f.HomeLocal));
-        SetupLife(); BorneFlexion(); BorneCou();
-        PrepareTentacules(); PrepareAntennes(); PreparePetales(); PreparePatins(); PrepareFile(); PrepareVoile(); PrepareRive(); PrepareMuseau(); PrepareGreffe();
+        yield return "marche, appuis";
+        foreach (var pas in SetupLife()) yield return pas;
+        BorneFlexion(); yield return "marche, flexion";
+        PorteHaut(); yield return "marche, tête haute";
+        foreach (var pas in BorneCou()) yield return pas;
+        PrepareTentacules(); yield return "marche, tentacules";
+        PrepareAntennes(); PreparePetales(); yield return "marche, antennes";
+        PreparePatins(); yield return "marche, patins";
+        PrepareFile(); yield return "marche, file";
+        foreach (var pas in PrepareVoile()) yield return pas;
+        PrepareRive(); yield return "marche, rive";
+        foreach (var pas in PrepareMuseau()) yield return pas;
+        PrepareGreffe();
         if (_soudee) _flexionMax = Mathf.Min(_flexionMax, 0.32f);   // ses pinces portent la nourriture à la bouche : elle ne bascule pas dessus
     }
 
@@ -162,7 +182,7 @@ public partial class ProceduralWalker : Node
     float RestHip(LegRig l) => (PartValidator.RelativeTransform(l.Root, _c) * l.Upper.Position).Y;
 
     /// <summary>Hauteur et tangage du tronc pour que chaque paire de pattes touche le sol (spec §5.2).</summary>
-    void SolvePosture()
+    IEnumerable<string> SolvePosture()
     {
         var c = _c;
         c.BodyPivot.Transform = Transform3D.Identity;
@@ -195,6 +215,7 @@ public partial class ProceduralWalker : Node
         }
         else height = c.Suspendue ? Suspend() : 0f;   // sans pattes : le ventre repose au sol, sauf sous une voile
 
+        yield return "marche, posture";
         // Le ventre ne doit pas traverser le sol.
         if (c.Parts.TryGetValue(Slots.Corps, out var body))
         {
@@ -208,13 +229,18 @@ public partial class ProceduralWalker : Node
                 // Vrais sommets : la boîte d'un corps incliné descend bien plus bas que le ventre.
                 var t = rot * PartValidator.RelativeTransform(m, c.BodyPivot);
                 for (int k = 0; k < m.Mesh.GetSurfaceCount(); k++)
-                    foreach (var v in m.Mesh.SurfaceGetArrays(k)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
+                {
+                    var pts = m.Mesh.SurfaceGetArrays(k)[(int)Mesh.ArrayType.Vertex].AsVector3Array(); yield return "marche, sommets"; int fait = 0;
+                    foreach (var v in pts)
                     {
                         var p = t * v;
                         low = Mathf.Min(low, p.Y);
                         int bin = Mathf.RoundToInt(p.Z * 7f);
                         if (!under.TryGetValue(bin, out var q) || p.Y < q.Y) under[bin] = p;
+                        if (++fait % 3000 == 0) yield return "marche, ventre";
                     }
+                }
+                yield return "marche, ventre";
             }
             // Sans pattes, la tête repose au sol comme le tronc : plus grosse que lui, c'est elle qui le soulève.
             if (rampe)
@@ -225,15 +251,15 @@ public partial class ProceduralWalker : Node
             }
             else height = Mathf.Max(height, (_demesure ? 0.09f : 0.02f) - low);
             // Corps bas sur pattes : on surveillera ces points sous le ventre pendant la marche.
-            if (_libre) VentreLarge(body, rot);
+            if (_libre) { yield return "marche, hauteur"; foreach (var pas in VentreLarge(body, rot)) yield return pas; }
             else if (height + low < 0.45f) foreach (var p in under.Values) _belly.Add(rot.Inverse() * p);
         }
         PosturePitch = pitch;
         RestHeight = height;
         _bodyY = height; _pitch = pitch; _roll = 0;
         c.BodyPivot.Transform = new Transform3D(new Basis(Vector3.Right, pitch), new Vector3(0, height, 0));
-        ApplyHeadLevel(pitch);
-        LiftTail();
+        ApplyHeadLevel(pitch); yield return "marche, hauteur";
+        LiftTail(); yield return "marche, queue";
     }
 
     /// <summary>Relève la queue si elle traverserait le sol (longue queue sur corps bas ou dressé).</summary>
