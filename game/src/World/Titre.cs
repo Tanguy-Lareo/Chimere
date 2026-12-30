@@ -18,6 +18,18 @@ public partial class Titre : Node3D
 
     public override async void _Ready()
     {
+        try { await Ouvre(); }
+        catch (Exception x)
+        {
+            // Sans décor, le titre reste un écran où l'on choisit : jamais une « Préparation… » sans fin.
+            GD.PushError($"écran titre incomplet : {x}"); if (!Present) return;
+            _montage?.Abandonne(); _montage = null; if (_attente != null) _attente.Visible = false; if (!_menuFait && _menu != null) Menu();
+        }
+    }
+    bool _menuFait;
+
+    async System.Threading.Tasks.Task Ouvre()
+    {
         var args = OS.GetCmdlineUserArgs(); var shot = args.FirstOrDefault(a => a.StartsWith("--shot="));
         if (args.Any(a => a.StartsWith("--gestes=") || a.StartsWith("--vitrine="))) { GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://scenes/Builder.tscn"); return; }
         Session.Lignee = null; Session.Heritage = null; Session.Planete = null; Session.Current = null;
@@ -31,7 +43,7 @@ public partial class Titre : Node3D
         while (!PartRegistry.Avance(8000)) { Avance(0.15f * PartRegistry.Lues); if (!await Images(1)) return; } Marque("pièces lues");
         if (!Lignee.Aucune) { _derniere = Lignee.Toutes().FirstOrDefault(); Menu(); if (!await Images(1)) return; Marque("menu"); }
         if (shot != null) RenderingServer.RenderLoopEnabled = false;
-        Loin(); Dessine(false); if (!await Images(1)) return; Crete(); Marque("décor construit"); if (!await Images(1)) return;
+        Loin(); Dessine(false); if (!await Images(1)) return; Crete(); Marque("décor construit"); Pannes.Passe("titre"); if (!await Images(1)) return;
         // La planète et la bête se calculent en même temps, sur d'autres fils ; ici, quelques millisecondes par image.
         _montage = Montage.De(GetTree(), _derniere?.Creature ?? CreatureBlueprint.Pure("loup")); var globe = _globe.Montre(_derniere?.Planete ?? ParamPlanete.Hasard(3), 72);
         while (!_montage.Fini) { Avance(0.15f + 0.65f * _montage.Avance); if (!await Images(1)) return; }
@@ -55,14 +67,18 @@ public partial class Titre : Node3D
     /// </summary>
     async System.Threading.Tasks.Task<bool> Devoile()
     {
-        var tout = FindChildren("*", "GeometryInstance3D", true, false).Cast<GeometryInstance3D>().Where(g => g.Visible && g.Layers != 0).ToList(); foreach (var g in tout) g.Visible = false;
-        Dessine(true); if (!await Images(2)) return false; int n = 0;
-        foreach (var g in tout)
+        var tout = FindChildren("*", "GeometryInstance3D", true, false).Cast<GeometryInstance3D>().Where(g => g.Visible && g.Layers != 0).ToList(); var ombres = tout.Select(g => g.CastShadow).ToList(); foreach (var g in tout) g.Visible = false;
+        try
         {
-            // La peau de la bête, de loin la plus longue à préparer, entre en deux fois : sans son ombre, puis avec.
-            var ombre = g.CastShadow; bool peau = g is MeshInstance3D { Skin: not null }; if (peau) g.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            g.Visible = true; Avance(0.8f + 0.2f * ++n / tout.Count); if (!await Images(1)) return false; if (peau) { g.CastShadow = ombre; if (!await Images(1)) return false; }
+            Dessine(true); if (!await Images(2)) return false; int n = 0;
+            foreach (var g in tout)
+            {
+                // La peau de la bête, de loin la plus longue à préparer, entre en deux fois : sans son ombre, puis avec.
+                var ombre = g.CastShadow; bool peau = g is MeshInstance3D { Skin: not null }; if (peau) g.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                Pannes.Passe("titre-devoile"); g.Visible = true; Avance(0.8f + 0.2f * ++n / tout.Count); if (!await Images(1)) return false; if (peau) { g.CastShadow = ombre; if (!await Images(1)) return false; }
+            }
         }
+        catch (Exception x) { GD.PushError($"dévoilement du titre interrompu : {x}"); for (int i = 0; i < tout.Count; i++) if (IsInstanceValid(tout[i])) { tout[i].Visible = true; tout[i].CastShadow = ombres[i]; } }   // le décor est là : il se montre d'un coup
         return await Images(1);
     }
 
@@ -183,7 +199,7 @@ void fragment(){
         var v = _menu = new VBoxContainer { AnchorTop = 0.5f, AnchorBottom = 0.5f, OffsetLeft = 92, OffsetRight = 520, OffsetTop = -262 }; v.AddThemeConstantOverride("separation", 8); u.AddChild(v);
         var t = Hud.Texte(74, 16, Ivoire); t.Text = "CHIMÈRE"; v.AddChild(t);
         var s = Hud.Texte(19, 1, Pale); s.Text = "Rien ici ne t’attend. Tout te regarde."; v.AddChild(s); v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 26) });
-        _attente = Hud.Texte(17, 1, Pale); _attente.Text = "Préparation…"; _attente.AnchorTop = _attente.AnchorBottom = 1; _attente.OffsetLeft = 92; _attente.OffsetTop = -74; _attente.OffsetBottom = -44; _attente.GrowVertical = Control.GrowDirection.Begin; u.AddChild(_attente);
+        _attente = Hud.Texte(17, 1, Pale); _attente.Text = "Préparation…"; _attente.AnchorTop = _attente.AnchorBottom = 1; _attente.OffsetLeft = 92; _attente.OffsetTop = -74; _attente.OffsetBottom = -44; _attente.GrowVertical = Control.GrowDirection.Begin; u.AddChild(_attente); Traversee.Previens(u);
         _trait = new ColorRect { Color = Pale with { A = 0.55f }, Position = new Vector2(0, 34), Size = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore }; _attente.AddChild(_trait);
     }
 
@@ -196,7 +212,7 @@ void fragment(){
 
     void Menu()
     {
-        var v = _menu; Button premier = null;
+        _menuFait = true; var v = _menu; Button premier = null;
         void Choix(string nom, string dit, Action a)
         {
             var b = Ui.Bouton_(nom, 19); b.CustomMinimumSize = new Vector2(380, 46); b.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin; b.TooltipText = dit; b.FocusMode = Control.FocusModeEnum.All; b.Pressed += a; v.AddChild(b); premier ??= b;
@@ -221,5 +237,5 @@ void fragment(){
         premier?.CallDeferred(Control.MethodName.GrabFocus);
     }
 
-    void Va(string scene) => GetTree().ChangeSceneToFile($"res://scenes/{scene}.tscn");
+    void Va(string scene) { if (scene != "World") Traversee.Va(GetTree(), scene); else GetTree().ChangeSceneToFile($"res://scenes/{scene}.tscn"); }
 }

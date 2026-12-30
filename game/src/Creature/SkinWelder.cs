@@ -91,10 +91,17 @@ public static class SkinWelder
     public static void Sert(bool attend)
     {
         while (_rendues.TryDequeue(out var r)) r.Free(); while (_racines.Count < Reserve) _racines.Enqueue(Racine());
+        while (_demandes.TryDequeue(out var d)) { try { d.Rend.SetResult(Union(d.Volumes)); } catch (Exception x) { d.Rend.SetException(x); } }
         if (attend) RenderingServer.ForceSync();
     }
     /// <summary>Plus aucune union en cours : rend les racines.</summary>
     public static void Ferme() { while (_rendues.TryDequeue(out var r)) r.Free(); while (_racines.TryDequeue(out var r)) r.Free(); }
+    /// <summary>
+    /// Les unions des autres fils se font sur celui du jeu, dans « Sert ». Sans écran, le moteur range ses maillages sans aucun verrou (RID_Owner du rendu
+    /// factice, Godot 4.5.1) : deux fils qui en créent ensemble y abîment des maillages. Avec un vrai rendu, ce verrou existe et rien ne change.
+    /// </summary>
+    public static bool ParLeJeu;
+    static readonly System.Collections.Concurrent.ConcurrentQueue<(List<Shell> Volumes, System.Threading.Tasks.TaskCompletionSource<List<(Vector3[] p, int shell, int tri)>> Rend)> _demandes = new();
     static bool FilDuJeu => OS.GetThreadCallerId() == OS.GetMainThreadId();
 
     /// <summary>Union exacte des volumes, par le moteur. Hors du fil du jeu, il faut que celui-ci appelle « Sert ».</summary>
@@ -102,7 +109,8 @@ public static class SkinWelder
     {
         // Le module de géométrie constructive de Godot fait l'union ; chaque face garde, dans son UV, le numéro
         // du triangle d'où elle vient, ce qui permet de retrouver couleurs et pièce ensuite.
-        bool ici = FilDuJeu; CsgCombiner3D root; if (ici) root = Racine(); else while (!_racines.TryDequeue(out root)) System.Threading.Thread.Sleep(1);
+        bool ici = FilDuJeu; if (!ici && ParLeJeu) { var d = new System.Threading.Tasks.TaskCompletionSource<List<(Vector3[] p, int shell, int tri)>>(); _demandes.Enqueue((shells, d)); return d.Task.GetAwaiter().GetResult(); }
+        CsgCombiner3D root; if (ici) root = Racine(); else while (!_racines.TryDequeue(out root)) System.Threading.Thread.Sleep(1);
         var starts = new List<int>();
         int n = 0;
         foreach (var s in shells)

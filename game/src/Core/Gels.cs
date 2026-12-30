@@ -41,15 +41,24 @@ public partial class Gels : Node
         Bilan("jusqu'ici"); GetTree().Quit();
     }
 
-    ulong _pret; bool _parti;
-    /// <summary>« 60:World:0 » : une fois le titre prêt, part vers une planète comme si le joueur la choisissait ; « 60:World:2 » : deux secondes après le lancement, titre en plein travail.</summary>
+    ulong _pret; int _etape = -1, _scene; readonly string[] _route = _voulu.Length > 1 ? _voulu[1].Split('+') : Array.Empty<string>();
+    /// <summary>« 60:World:0 » : une fois le titre prêt, part vers une planète comme si le joueur la choisissait ; « 60:World:2 » : deux secondes après le lancement, titre en plein travail.
+    /// « 90:Cellule+Generateur+Builder:0 » : plusieurs scènes à la suite, trois secondes dans chacune une fois qu'elle est prête.</summary>
     void Part()
     {
-        if (_voulu.Length < 2) return; ulong t = Time.GetTicksMsec(); var s = GetTree().CurrentScene;
-        if (_parti) { if (_pret == 0 && s is World.Monde { Ouvert: true }) { _pret = t; Marque("premier pas possible"); Bilan("entrée dans le monde"); } return; }
-        double delai = _voulu.Length > 2 ? double.Parse(_voulu[2], CultureInfo.InvariantCulture) : 0; if (delai > 0 ? t < delai * 1000 : s is not World.Titre { Pret: true }) return;
-        _parti = true; Bilan("titre"); Marque($"départ vers {_voulu[1]}"); if (_voulu[1] == "World") { Session.Planete = World.ParamPlanete.Hasard(7); Session.Current = CreatureBlueprint.Pure("loup"); } GetTree().ChangeSceneToFile($"res://scenes/{_voulu[1]}.tscn");
+        if (_route.Length == 0) return; ulong t = Time.GetTicksMsec(); var s = GetTree().CurrentScene; _scene++;
+        if (_etape < 0) { double delai = _voulu.Length > 2 ? double.Parse(_voulu[2], CultureInfo.InvariantCulture) : 0; if (delai > 0 ? t < delai * 1000 : s is not World.Titre { Pret: true }) return; Bilan("titre"); }
+        else
+        {
+            if (_pret == 0) { if (s?.SceneFilePath == $"res://scenes/{_route[_etape]}.tscn" && Prete(s)) { _pret = t; Marque(s is World.Monde ? "premier pas possible" : $"{_route[_etape]} : prête"); Bilan($"entrée dans {_route[_etape]}"); } return; }
+            if (_etape == _route.Length - 1 || t - _pret < 3000) return; Bilan($"séjour dans {_route[_etape]}");
+        }
+        var vers = _route[++_etape]; (_pret, _scene) = (0, 0); Marque($"départ vers {vers}"); if (vers == "World") { Session.Planete = World.ParamPlanete.Hasard(7); Session.Current = CreatureBlueprint.Pure("loup"); }
+        if (vers == "Cellule") Cellule.Gardee.AReprendre = Cellule.Gardee.Lit();
+        if (vers == "Generateur") { Session.Heritage = new Cellule.Heritage { Milieu = "terre", Regime = "Chair", Adn = 60, Trait = "Véloce" }; Session.Planete = null; Session.Lignee = null; }
+        if (s is World.Generateur g && vers == "Builder") g.Vit(); else if (vers is "Cellule" or "Generateur" or "Builder") World.Traversee.Va(GetTree(), vers); else GetTree().ChangeSceneToFile($"res://scenes/{vers}.tscn");
     }
+    bool Prete(Node s) => !World.Traversee.Ouvert && s switch { World.Monde m => m.Ouvert, Cellule.PhaseCellule c => c.Prete, World.Generateur g => g.Pret, _ => _scene > 6 };
 
     /// <summary>Résume les images depuis le dernier bilan.</summary>
     public static void Bilan(string quoi)

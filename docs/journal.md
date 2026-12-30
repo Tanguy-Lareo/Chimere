@@ -912,3 +912,19 @@ Jeu exporté, dossier vierge, rendu par le processeur (pas de carte graphique ic
 - **Reste** : l'entrée dans la cellule fige environ 5 s ici.
 - **Contrôle complet** : bon, extrêmes 40/40, sauf la partie sur terre : perdue en trois vies au combat (coup d'une bête du même groupe, puis la soif).
   Rejouée deux fois : une sans échec, une bloquée devant « La Voûte vivante ». Ce blocage est antérieur ; l'automate le contourne mal, correction en cours.
+
+## 66. Le parcours d'un joueur, du menu au monde
+
+- **Entrée dans la cellule** : maillages et décor calculés hors du fil du jeu. Ici, sans carte graphique, la plus longue image passe de 3,8 s à 1,0 s ;
+  l'attente totale, de 7,0 à 9,8 s (images en plus, à vérifier sur un vrai PC).
+- **Passages** (`Traversee.cs`) : cellule, choix du monde et atelier arrivent sous un noir avec un mot et un trait. Touches et clics y sont coupés.
+- **Jamais d'écran noir bloqué** : une erreur en route ouvre quand même la scène si seul le dévoilement a échoué, sinon ramène au titre avec un mot.
+  Preuve : 11 pannes provoquées par de vrais clics ; protection retirée, l'essai échoue bien.
+- **Essai `Parcours.tscn`** : joue comme un joueur, vrais événements souris et clavier sur un dossier vierge : titre, cellule, reprise, choix du monde, atelier,
+  monde, pause, reprise. 103 contrôles sans écran, 112 avec, 89 avec `-- --pannes`. La fin de la cellule est posée, non jouée. Les autres essais
+  sautaient ces écrans.
+- **Sans écran**, une erreur du rendu factice de Godot tombe au hasard (« unimplemented base type », 1 fois sur 7) : il range ses maillages sans verrou.
+  Le vrai rendu a ce verrou ; en cas de doute, c'est l'essai avec écran qui fait foi.
+- **Reste** : l'atelier prend un tiers de seconde d'un trait pour assembler la bête ; une image de 4 s ici quand le globe apparaît.
+
+![](captures/101-parcours-joueur.jpg)

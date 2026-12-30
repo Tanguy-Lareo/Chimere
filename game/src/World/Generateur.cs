@@ -12,7 +12,7 @@ namespace Chimere.World;
 /// Outil de génération de mondes : réglages, aperçu tournant, bilan des biomes, point d'arrivée au clic, planètes gardées.
 /// Options : --shot=dossier (captures puis sortie), --graine=n, --essai (vérifie l'écran de bout en bout).
 /// </summary>
-public partial class Generateur : Node3D
+public partial class Generateur : Node3D, ISeMonte
 {
     ParamPlanete _p = new();
     ApercuGlobe _globe; Camera3D _cam; Control _ui; Calque _calque;
@@ -23,6 +23,7 @@ public partial class Generateur : Node3D
     bool _glisse, _bouge, _silence, _versArrivee; Vector2 _clic;
     string _captures; bool _essai;
 
+    public bool Montee { get; private set; }
     public override async void _Ready()
     {
         foreach (var a in OS.GetCmdlineUserArgs())
@@ -32,7 +33,7 @@ public partial class Generateur : Node3D
         }
         if (Session.Planete != null) _p = Session.Planete.Copie();
         Input.MouseMode = Input.MouseModeEnum.Visible;
-        Decor(); Interface(); Affiche(); Garde();
+        Decor(); Interface(); Affiche(); Garde(); Montee = true;
         if (_captures != null) { await Captures(); return; }
         if (_essai) { await Essai(); return; }
         await Calcule(72, true);
@@ -233,12 +234,13 @@ void sky(){
     void Tourne(Vector3 d) { if (_tCalme < 4f) return; _lacet = Mathf.Atan2(d.X, d.Z) - 0.5f; _tangage = Mathf.Clamp(Mathf.Asin(d.Y) * 0.7f, -0.9f, 0.9f); }
 
     /// <summary>Commence ou reprend la lignée de cette planète.</summary>
-    void Vit()
+    public bool Pret => _globe is { EnCalcul: false, P.Lieux.Count: > 0 };
+    public void Vit()
     {
         if (_globe.EnCalcul && _globe.P == null) return;
         var l = Lignee.Ouvre(_p.Copie()); Session.Lignee = l; Session.Planete = l.Planete.Copie();
         if (l.Creature is { IsPlayable: true } c) { Session.Current = c; GetTree().ChangeSceneToFile("res://scenes/World.tscn"); return; }
-        l.F.Generation = 0; l.Herite(Session.Heritage); Session.Current = l.Ancetre(Lignee.AnimalDe(Session.Heritage)); Session.Current.Name = ""; GetTree().ChangeSceneToFile("res://scenes/Builder.tscn");
+        l.F.Generation = 0; l.Herite(Session.Heritage); Session.Current = l.Ancetre(Lignee.AnimalDe(Session.Heritage)); Session.Current.Name = ""; Traversee.Va(GetTree(), "Builder");
     }
 
     void Explore()

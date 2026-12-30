@@ -11,7 +11,7 @@ namespace Chimere.BuilderUi;
 /// Builder de créatures (spec §6) : état et actions. L'interface est construite dans Builder.Interface.cs.
 /// Toutes les actions sont des méthodes publiques, pilotables par le scénario de capture (--shot=).
 /// </summary>
-public partial class Builder : Node3D
+public partial class Builder : Node3D, World.ISeMonte
 {
     public const float ScaleStep = 0.05f;
 
@@ -38,6 +38,9 @@ public partial class Builder : Node3D
         ("Suie", 0.08f, 0.12f, 0.15f), ("Lichen", 0.38f, 0.20f, 0.36f),
     };
 
+    /// <summary>L'atelier est complet.</summary>
+    public bool Montee { get; private set; }
+
     public override void _Ready()
     {
         PartRegistry.EnsureLoaded(); LivingSkin.GardeToile = true;
@@ -52,7 +55,7 @@ public partial class Builder : Node3D
             Blueprint.Parts[Slots.Corps] = body;   // jamais de créature sans corps
         Rebuild(true);
         SnapshotPrevious();
-        RefreshAll();
+        RefreshAll(); Pannes.Passe("atelier"); Montee = true;
 
         if (OS.GetCmdlineUserArgs().Contains("--essai-lignee")) { _ = EssaiLignee.Atelier(this); return; }
         if (OS.GetCmdlineUserArgs().Contains("--essai-pieces")) { _ = EssaiPieces.Atelier(this); return; }

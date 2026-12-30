@@ -100,7 +100,7 @@ public static class Mailles
     public static readonly Vector3[] BoutsAmibe = { new(-0.95f, 1.45f, 0.10f), new(1.75f, -0.20f, 0.05f), new(-1.45f, -0.95f, 0.05f), new(0.35f, -0.95f, 0.15f) };
     static readonly float[] RayonsAmibe = { 0.40f, 0.31f, 0.48f, 0.55f };
 
-    static readonly Dictionary<Forme, Vector2[]> _profils = new();
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<Forme, Vector2[]> _profils = new();
 
     /// <summary>Profil de révolution (x, rayon) du nez à la queue.</summary>
     static Vector2[] Profil(Forme f)
@@ -192,7 +192,7 @@ public static class Mailles
         return Mathf.Lerp(t[i], t[(i + 1) % t.Length], u - Mathf.Floor(u));
     }
 
-    static readonly Dictionary<Forme, float[]> _silhouettes = new();
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<Forme, float[]> _silhouettes = new();
     static float[] Silhouette(Forme f)
     {
         if (_silhouettes.TryGetValue(f, out var t)) return t;
@@ -213,9 +213,12 @@ public static class Mailles
 
     static readonly Dictionary<(Forme, int), ArrayMesh> _corps = new();
 
-    public static ArrayMesh Corps(Forme f, int frequence, int fin = 4)
+    public static ArrayMesh Corps(Forme f, int frequence) => _corps.TryGetValue((f, frequence), out var deja) ? deja : RangeCorps(f, frequence, TailleCorps(f, frequence));
+    public static ArrayMesh RangeCorps(Forme f, int frequence, Toile t) => _corps[(f, frequence)] = t.Maillage();
+
+    /// <summary>Taille un corps ; calcul pur, sans appel au moteur : peut se faire hors du fil du jeu.</summary>
+    public static Toile TailleCorps(Forme f, int frequence, int fin = 4)
     {
-        if (_corps.TryGetValue((f, frequence), out var deja)) return deja;
         var rng = new Random(1234 + (int)f * 7);
         var (v, tris) = f == Forme.Amibe ? Semis(f, frequence, rng) : (null, null); var surface = v;
         if (v == null) (v, tris) = Polyedre(frequence, 50 + (int)f);
@@ -281,7 +284,7 @@ public static class Mailles
                 if (x + y < fin - 1) Tri(S(x + 1, y), S(x + 1, y + 1), S(x, y + 1));
             }
         }
-        return _corps[(f, frequence)] = toile.Maillage();
+        return toile;
     }
 
     /// <summary>Points espacés semés sur une forme étoilée, reliés selon leur direction puis améliorés par bascule d'arêtes.</summary>
@@ -329,9 +332,12 @@ public static class Mailles
     static readonly Dictionary<(int, int), ArrayMesh> _boules = new();
 
     /// <summary>Boule facettée irrégulière de rayon 1, en quelques variantes : noyaux, vacuoles, algues, perles.</summary>
-    public static ArrayMesh Boule(int frequence, int variante = 0)
+    public static ArrayMesh Boule(int frequence, int variante = 0) => _boules.TryGetValue((frequence, variante), out var m) ? m : RangeBoule(frequence, variante, TailleBoule(frequence, variante));
+    public static ArrayMesh RangeBoule(int frequence, int variante, Toile t) => _boules[(frequence, variante)] = t.Maillage();
+
+    /// <summary>Taille une boule ; calcul pur, sans appel au moteur.</summary>
+    public static Toile TailleBoule(int frequence, int variante)
     {
-        if (_boules.TryGetValue((frequence, variante), out var m)) return m;
         var rng = new Random(77 + variante * 131 + frequence);
         var (v, tris) = Polyedre(frequence switch { 1 => 13, 2 => 28, _ => 48 }, 11 + variante * 17 + frequence);
         var toile = new Toile();
@@ -342,7 +348,7 @@ public static class Mailles
             float h = (float)rng.NextDouble();
             toile.Point(a, n, new Color(1, 0, 0, h), default, default, default); toile.Point(b, n, new Color(0, 1, 0, h), default, default, default); toile.Point(c, n, new Color(0, 0, 1, h), default, default, default);
         }
-        return _boules[(frequence, variante)] = toile.Maillage();
+        return toile;
     }
 
     // ---------- Appendices ----------
