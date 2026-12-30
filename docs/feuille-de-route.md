@@ -10,15 +10,15 @@ qui dévore tout le monde est une créature légitime.
 
 Le jeu s'inspire d'un genre. Nom, univers, modèles, interface et textes restent originaux.
 
-## Où en est-on (29 décembre 2026)
+## Où en est-on (30 décembre 2026)
 
 | Chantier | État |
 | --- | --- |
 | Bestiaire des planches 09 à 16 et 18 | Fait : 50 animaux et aliens, toutes leurs pièces détachables et mélangeables |
-| Mélanges et tailles délirantes | Fait pour l'essentiel : la plupart des bêtes tirées au hasard marchent ; petits défauts connus au journal, §53 |
+| Mélanges et tailles délirantes | Fait pour l'essentiel : la plupart des bêtes tirées au hasard marchent, à plat comme en pente (§60). Têtes : 51 mélanges sur 64 jugés bons, défauts connus au journal, §61 et §63 |
 | Atelier de création et de peinture | Prototype avancé |
 | Générateur de planètes | Fait ; contrôlé sans défaut sur 200 planètes (graines 1 à 200) |
-| Vie sauvage, chasse, alliances, seigneurs | Jouable |
+| Vie sauvage, chasse, alliances, seigneurs | Jouable ; les meutes chassent aussi sans le joueur (§62) |
 | Vol, nage, fonds marins | Jouables |
 | Cellule | Jouable de bout en bout, sauvegardée |
 | Biomes spéciaux, montagnes creuses, merveilles, secrets rares | Faits |
