@@ -26,15 +26,19 @@ public partial class Titre : Node3D
         // où la carte graphique prépare ses programmes. Puis le menu, déjà utilisable, et le décor derrière lui.
         Voile(); if (args.FirstOrDefault(a => a.StartsWith("--ouverture=")) is { } vers) { await Ouverture(vers[12..]); return; }
         Marque("titre commencé"); if (!await Images(2)) return; Marque("première image");
-        PartRegistry.EnsureLoaded(); _derniere = Lignee.Toutes().FirstOrDefault(); Marque("pièces lues");
-        Menu(); if (!await Images(2)) return; Marque("menu");
+        // Au tout premier lancement, aucune partie à relire : le menu n'attend pas les pièces.
+        if (Lignee.Aucune) { Menu(); if (!await Images(1)) return; Marque("menu"); }
+        while (!PartRegistry.Avance(8000)) { Avance(0.15f * PartRegistry.Lues); if (!await Images(1)) return; } Marque("pièces lues");
+        if (!Lignee.Aucune) { _derniere = Lignee.Toutes().FirstOrDefault(); Menu(); if (!await Images(1)) return; Marque("menu"); }
         if (shot != null) RenderingServer.RenderLoopEnabled = false;
-        Decor(); Dessine(false); Marque("décor construit"); if (!await Images(1)) return;
-        Bete(); Marque("créature construite"); if (!await Images(1)) return;
-        await _globe.Montre(_derniere?.Planete ?? ParamPlanete.Hasard(3), 72); if (!Present) return;
-        // Rien du décor n'est dessiné avant d'être complet : le menu répond, et les shaders se préparent en une fois, sur leurs propres fils.
-        Marque("planète construite"); Dessine(true); if (!await Images(3)) return;   // les premières images, les plus longues, restent sous le voile
-        _pret = true; Marque("décor montré");
+        Loin(); Dessine(false); if (!await Images(1)) return; Crete(); Marque("décor construit"); if (!await Images(1)) return;
+        // La planète et la bête se calculent en même temps, sur d'autres fils ; ici, quelques millisecondes par image.
+        _montage = Montage.De(GetTree(), _derniere?.Creature ?? CreatureBlueprint.Pure("loup")); var globe = _globe.Montre(_derniere?.Planete ?? ParamPlanete.Hasard(3), 72);
+        while (!_montage.Fini) { Avance(0.15f + 0.65f * _montage.Avance); if (!await Images(1)) return; }
+        Bete(_montage.Faite); _montage.QueueFree(); _montage = null; Marque("créature construite");
+        while (!globe.IsCompleted) if (!await Images(1)) return;
+        await globe; Marque("planète construite"); if (!await Devoile()) return;
+        _pret = true; Marque("décor montré"); Gels.Bilan("jusqu'au décor");
         if (shot == null) return;
         for (int i = 0; i < 90; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         RenderingServer.RenderLoopEnabled = true; for (int i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -45,17 +49,40 @@ public partial class Titre : Node3D
     async System.Threading.Tasks.Task<bool> Images(int n) { for (int i = 0; i < n; i++) { if (!Present) return false; var a = GetTree(); await a.ToSignal(a, SceneTree.SignalName.ProcessFrame); } return Present; }
     bool Present => IsInstanceValid(this) && IsInsideTree();
 
+    /// <summary>
+    /// Rien du décor n'est dessiné avant d'être complet : le menu répond. La carte graphique prépare un programme pour chaque matière la première
+    /// fois qu'elle la voit, et l'image attend. Les objets entrent donc un par un, sous le voile : plusieurs petites attentes au lieu d'une longue.
+    /// </summary>
+    async System.Threading.Tasks.Task<bool> Devoile()
+    {
+        var tout = FindChildren("*", "GeometryInstance3D", true, false).Cast<GeometryInstance3D>().Where(g => g.Visible && g.Layers != 0).ToList(); foreach (var g in tout) g.Visible = false;
+        Dessine(true); if (!await Images(2)) return false; int n = 0;
+        foreach (var g in tout)
+        {
+            // La peau de la bête, de loin la plus longue à préparer, entre en deux fois : sans son ombre, puis avec.
+            var ombre = g.CastShadow; bool peau = g is MeshInstance3D { Skin: not null }; if (peau) g.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            g.Visible = true; Avance(0.8f + 0.2f * ++n / tout.Count); if (!await Images(1)) return false; if (peau) { g.CastShadow = ombre; if (!await Images(1)) return false; }
+        }
+        return await Images(1);
+    }
+
+    Montage _montage; ColorRect _trait;
+    /// <summary>Le trait sous le mot d'attente : seul signe d'avancement. Il ne recule jamais.</summary>
+    void Avance(float part) { _trait.Size = new Vector2(Mathf.Max(_trait.Size.X, Longueur * Mathf.Clamp(part, 0, 1)), 1); }
+    const float Longueur = 150;
+
     SubViewport _loin;
     void Dessine(bool oui) { GetViewport().Disable3D = !oui; _loin.RenderTargetUpdateMode = oui ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled; }
     /// <summary>La scène suivante dessine, elle, dès sa première image.</summary>
-    public override void _ExitTree() => GetViewport().Disable3D = false;
+    public override void _ExitTree() { GetViewport().Disable3D = false; _montage?.Abandonne(); _montage = null; }
 
     static readonly bool Mesure = OS.GetCmdlineUserArgs().Contains("--depart");
-    static void Marque(string quoi) { if (Mesure) GD.Print($"[départ] {Time.GetTicksMsec(),7} ms  {quoi}"); }
+    static void Marque(string quoi) { Gels.Marque(quoi); if (Mesure && !Gels.Actif) GD.Print($"[départ] {Time.GetTicksMsec(),7} ms  {quoi}"); }
 
     // ---------- Scène ----------
 
-    void Decor()
+    /// <summary>Le ciel, la planète et son halo.</summary>
+    void Loin()
     {
         var ciel = new Shader { Code = @"shader_type sky;
 float h(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -83,7 +110,10 @@ void fragment(){
         var toile = new CanvasLayer { Layer = -1 }; AddChild(toile); var image = new TextureRect { Texture = loin.GetTexture(), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered }; image.SetAnchorsPreset(Control.LayoutPreset.FullRect); toile.AddChild(image);
         void Ajuste() { loin.Size = (Vector2I)(GetViewport().GetVisibleRect().Size * Reglages.Rendu); loin.Msaa3D = Reglages.Lissage; }
         Ajuste(); GetViewport().SizeChanged += Ajuste; Reglages.Change += Ajuste; TreeExiting += () => { GetViewport().SizeChanged -= Ajuste; Reglages.Change -= Ajuste; };
+    }
 
+    void Crete()
+    {
         // Contre-jour : la même lumière, derrière la bête, ne laisse que des arêtes.
         AddChild(new WorldEnvironment { Environment = Ambiance_(new Color(0.34f, 0.42f, 0.52f), 0.24f, null) });
         var k0 = new DirectionalLight3D { LightColor = new Color(1f, 0.86f, 0.70f), LightEnergy = 3.4f, ShadowEnabled = true, DirectionalShadowMaxDistance = 24f, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal };
@@ -108,12 +138,11 @@ void fragment(){
 
     }
 
-    void Bete()
+    void Bete(Creature c)
     {
-        var plan = _derniere?.Creature ?? CreatureBlueprint.Pure("loup");
-        _bete = CreatureAssembler.Build(plan); AddChild(_bete); _bete.Position = new Vector3(1.9f, 0, 0); _bete.RotationDegrees = new Vector3(0, -58f, 0);
+        _cam = new Camera3D { Fov = 38, Near = 0.05f, Far = 200 }; AddChild(_cam); _cam.MakeCurrent(); Cadre(); if (c == null) return;
+        _bete = c; AddChild(_bete); _bete.Position = new Vector3(1.9f, 0, 0); _bete.RotationDegrees = new Vector3(0, -58f, 0);
         float k = Mathf.Clamp(2.05f / Mathf.Max(_bete.TopHeight, _bete.BodyLength * 0.75f), 0.5f, 2.2f); _bete.Scale = Vector3.One * k;
-        _cam = new Camera3D { Fov = 38, Near = 0.05f, Far = 200 }; AddChild(_cam); _cam.MakeCurrent(); Cadre();
     }
 
     static Godot.Environment Ambiance_(Color ambiant, float force, Shader ciel)
@@ -155,6 +184,7 @@ void fragment(){
         var t = Hud.Texte(74, 16, Ivoire); t.Text = "CHIMÈRE"; v.AddChild(t);
         var s = Hud.Texte(19, 1, Pale); s.Text = "Rien ici ne t’attend. Tout te regarde."; v.AddChild(s); v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 26) });
         _attente = Hud.Texte(17, 1, Pale); _attente.Text = "Préparation…"; _attente.AnchorTop = _attente.AnchorBottom = 1; _attente.OffsetLeft = 92; _attente.OffsetTop = -74; _attente.OffsetBottom = -44; _attente.GrowVertical = Control.GrowDirection.Begin; u.AddChild(_attente);
+        _trait = new ColorRect { Color = Pale with { A = 0.55f }, Position = new Vector2(0, 34), Size = new Vector2(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore }; _attente.AddChild(_trait);
     }
 
     /// <summary>L'image que le moteur montre avant que le jeu n'existe : « Titre.tscn -- --ouverture=fichier.png ».</summary>

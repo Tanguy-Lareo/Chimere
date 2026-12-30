@@ -76,6 +76,7 @@ public partial class LivingSkin
     /// <summary>La peau est finie, plus rien ne la reprendra : elle part sur le disque, sur un autre fil.</summary>
     public void Garde()
     {
+        _relus = null;   // les pièces telles que lues, quelques mégaoctets par bête, ne servaient qu'à une reprise
         if (_teinteAGarder is { } o) { _teinteAGarder = null; string t = _fichierTeinte; Task.Run(() => EcritTeinte(t, o)); }
         var l = _aGarder; _aGarder = null; if (l == null || _fichier == null || _bones.Count > 256) return;   // un os par octet dans le fichier
         var mats = Dures(); var rangs = l.Select(t => t.Mat == _c.SkinMaterial ? -1 : mats.FindIndex(m => ReferenceEquals(m, t.Mat) || m == t.Mat)).ToList();

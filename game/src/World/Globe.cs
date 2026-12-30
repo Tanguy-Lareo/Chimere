@@ -475,11 +475,11 @@ public partial class Globe : Terrain
         if (l.Marin) PoseLieuMarin(l, q);
         // Ce qui n'en portait pas n'en portera jamais.
         foreach (var e in q.N.GetChildren()) if (e is MeshInstance3D g && g.CastShadow == GeometryInstance3D.ShadowCastingSetting.Off) g.SetMeta("sans_ombre", true);
-        q.Ombre = true; AddChild(q.N);
+        q.Ombre = true; AddChild(q.N); m.Allege();
     }
     ShaderMaterial _appel;
 
-    public Vector3 CoeurLocal(Lieu l) => (_lieux[l.Id].M ??= Modele(l)).Coeur;
+    public Vector3 CoeurLocal(Lieu l) => (_lieux[l.Id].M ??= Modele(l).Allege()).Coeur;
     /// <summary>Position du cœur d'un lieu, dans la scène.</summary>
     public Vector3 Coeur(Lieu l)
     {

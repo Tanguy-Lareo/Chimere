@@ -165,6 +165,9 @@ public class Lignee
         return new Lignee(p, f);
     }
 
+    /// <summary>Aucune partie gardée : premier lancement.</summary>
+    public static bool Aucune => !Directory.Exists(Dossier) || !Directory.EnumerateFiles(Dossier, "*.json").Any();
+
     /// <summary>Parties déjà nées, la plus récente d'abord.</summary>
     public static List<Lignee> Toutes()
     {

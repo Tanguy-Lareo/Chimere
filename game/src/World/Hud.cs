@@ -144,6 +144,8 @@ public partial class Hud : CanvasLayer
         _forme.SetAnchorsPreset(Control.LayoutPreset.FullRect); _noir.AddChild(_forme);
     }
     Label _forme;
+    /// <summary>L'écran noir de l'entrée.</summary>
+    public Control Noir => _noir;
 
     Button Bouton(string texte, Action action)
     {

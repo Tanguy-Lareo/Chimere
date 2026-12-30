@@ -71,6 +71,17 @@ public partial class Facettes
         return m;
     }
 
+    /// <summary>Le même maillage en plusieurs surfaces, une par pas : de quoi étaler un grand relief sur plusieurs images. À poser une fois fini.</summary>
+    public IEnumerable<bool> MailleParPas(ArrayMesh m, Material mat, int sommets = 24000)
+    {
+        for (int i = 0; i < V.Count; i += sommets)
+        {
+            int n = Math.Min(sommets, V.Count - i); var arr = new Godot.Collections.Array(); arr.Resize((int)Mesh.ArrayType.Max);
+            arr[(int)Mesh.ArrayType.Vertex] = V.GetRange(i, n).ToArray(); arr[(int)Mesh.ArrayType.Normal] = N.GetRange(i, n).ToArray(); arr[(int)Mesh.ArrayType.Color] = C.GetRange(i, n).ToArray();
+            m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr); m.SurfaceSetMaterial(m.GetSurfaceCount() - 1, mat); yield return true;
+        }
+    }
+
     public static Color Nuance(Color c, float f) => new(c.R * f, c.G * f, c.B * f, c.A);
 
     // ---------- Primitives ----------
