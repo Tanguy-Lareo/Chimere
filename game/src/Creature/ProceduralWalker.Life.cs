@@ -486,11 +486,11 @@ public partial class ProceduralWalker
             // Un long cou amplifie tout : le même coup d'œil lui demande moins d'angle.
             float reach = _c.Head == null ? 0f : (_mouthBind - PartValidator.RelativeTransform(_c.Neck ?? _c.Head, _c).Origin).Length();
             float calm = Mathf.Min(1f, (_demesure ? 0.5f : 0.75f) / Mathf.Max(0.1f, reach));
-            _lookGoalYaw *= calm; _lookGoalPitch *= calm;
+            _lookGoalYaw *= calm; _lookGoalPitch *= calm * _poseTete;
         }
         float away = Dort || _soudee ? 0f : idle ? 1f : reaching || Striking ? 0f : 0.12f;
         _lookYaw.Step(_lookGoalYaw * away * _calme + Mathf.Clamp(_turn.X * 0.16f, -0.4f, 0.4f), idle ? 4.5f : 7f, dt);
-        _lookPitch.Step(_lookGoalPitch * away * _calme, 4f, dt);
+        _lookPitch.Step(_lookGoalPitch * away * _calme, 4f * _poseTete, dt);
     }
 
     /// <summary>Pose finale de la tête : horizon stable, inertie de la foulée, regard, geste en cours.</summary>
