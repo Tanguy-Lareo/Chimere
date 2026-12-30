@@ -381,3 +381,5 @@ plus de 0,78 fait passer le tronc pour « coupé net »), et pose l'ancre du dos
 godot --path game res://scenes/Melanges.tscn -- --pres=queue "--liste=loup+queue:crocodile,requin+queue:loup!90" --out=/dossier   # tete, cou, avant, arriere, dos
 ```
 - Bête immobile sur le vrai terrain : `World.tscn -- --planete=7 --essai --volet=aplomb [--seul=sauts|corps] [--betes=loup,ours] [--vues=dossier]`. Qui déplace une bête d'un coup prévient sa marche (`Walker.Arrive()`), sinon ses pieds gardent la hauteur de l'ancien sol.
+- Bêtes en pente : `Pentes.tscn -- [--creatures=loup,varan|toutes] [--angle=20]` mesure la semelle entière à l'arrêt, au pas et en course, en montée, en descente, de travers et de biais ; `--vues=dossier --allure=arret|pas|course` les photographie (avec `--fixed-fps 60`).
+- Réglage de la marche (`ProceduralWalker.SetupParPas`) : en étapes de quelques millisecondes, chacune suivie d'un `yield return`. Après toute retouche censée ne rien changer, comparer par `diff` les sorties de `Etapes.tscn -- --tirages=40 --graine=1 --champs` avant et après ; `--temps` donne la durée des étapes.

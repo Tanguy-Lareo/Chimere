@@ -101,7 +101,7 @@ public partial class ProceduralWalker
         return true;
     }
 
-    void SetupLife()
+    IEnumerable<string> SetupLife()
     {
         var c = _c;
         _legLen = c.Legs.Count > 0 ? Mathf.Max(0.12f, c.Legs.Average(l => l.RestDrop)) : 0.4f;
@@ -129,6 +129,7 @@ public partial class ProceduralWalker
             _mouthLocal = new Vector3(0, Mathf.Lerp(tip.Min(p => p.Y), tip.Max(p => p.Y), 0.2f), zMax - 0.04f * (zMax - zMin));
             _mouthBind = head * _mouthLocal;
         }
+        yield return "marche, bouche";
         _ears.Clear();
         bool horns = false; var cornes = new HashSet<string>(); _estoc = 0f;
         foreach (var (key, node) in c.Parts)
@@ -141,9 +142,11 @@ public partial class ProceduralWalker
         // Une bête de proie cornue (dragon) mord d'abord ; ses cornes ne servent d'arme que sur une autre gueule.
         if (horns && c.Blueprint.Def(Slots.Bouche) is { } gueule && gueule.Diet.Contains("proie")) horns = cornes.Any(a => a != gueule.Animal);
         Attack = horns ? AttackKind.Cornes : c.Arms.Any(a => a.Front && !a.Souple && (!a.Replie || Direct(a))) ? AttackKind.Griffes : FrappeDuPied() ? AttackKind.Patte : AttackKind.Morsure;
+        yield return "marche, armes";
         foreach (var f in _feet) f.Toe = ToeLength(f.Leg);
-        PreparePinces();
-        MesureDessous();
+        yield return "marche, orteils";
+        PreparePinces(); yield return "marche, pinces";
+        MesureDessous(); yield return "marche, dessous";
     }
 
     float _estoc;   // 1 : ses cornes sont des lances couchées vers l'avant, comme la dent du narval
@@ -179,7 +182,7 @@ public partial class ProceduralWalker
         float zf = 0, zh = 0, rf = 0, rh = 0, meanF = 0, meanH = 0, upF = 0, upH = 0, side = 0; int nf = 0, nh = 0;
         foreach (var f in _feet)
         {
-            var d = inv * f.Pos - f.HomeLocal;
+            var d = inv * f.Pos - f.Place;
             float s = f.Leg.Left ? 1f : -1f, up = f.Stepping ? Mathf.Sin(Mathf.Clamp(f.T, 0, 1) * Mathf.Pi) : 0f;
             f.Ahead = Mathf.Clamp(d.Z / _legLen, -0.8f, 0.8f);
             if (f.Leg.Front) { zf += s * f.Ahead; rf += s * up; meanF += f.Ahead; upF += up; nf++; }
@@ -502,7 +505,7 @@ public partial class ProceduralWalker
 
         MouthAt = MouthPoint();
         // Quoi qu'elle fasse, sa bouche ne traverse pas le sol.
-        if (_c.Head == null || Swimming || MouthAt.Y > 0.35f && !_libre) return;
+        if (_c.Head == null || Swimming || MouthAt.Y > 0.35f + Mathf.Max(0f, -Mathf.Tan(_pitch)) * Mathf.Max(0f, MouthAt.Z) && !_libre) return;   // en côte, le sol devant elle est plus haut
         var xf = _c.GlobalTransform;
         float under = Ground(xf * MouthAt, xf.Origin.Y).Y - xf.Origin.Y + 0.01f;
         // Tête portée bas : en marche elle voit venir la bosse ou la marche et se relève avant, sans à-coup.

@@ -149,17 +149,20 @@ public partial class ProceduralWalker
     float _jeu; bool _presse;    // place libre sous le ventre (m) ; il va toucher, il faut monter vite
 
     /// <summary>Dessous du tronc : par tranche, le point le plus bas à plat et ceux qui le deviennent quand elle penche d'un côté ou de l'autre.</summary>
-    void VentreLarge(Node3D corps, Transform3D rot)
+    IEnumerable<string> VentreLarge(Node3D corps, Transform3D rot)
     {
         var bas = new Dictionary<(int, int), (float y, Vector3 p)>();
         foreach (var m in SeamFuser.OwnMeshes(corps))
         {
-            var t = PartValidator.RelativeTransform(m, _c.BodyPivot);
-            foreach (var v in m.Mesh.GetFaces())
+            var t = PartValidator.RelativeTransform(m, _c.BodyPivot); int fait = 0;
+            var f = m.Mesh.GetFaces(); yield return "marche, sommets";
+            foreach (var v in f)
             {
                 var p = t * v; var q = rot * p; int tranche = Mathf.RoundToInt(q.Z * 7f);
                 for (int c = -1; c <= 1; c++) { float y = q.Y + 0.15f * c * q.X; if (!bas.TryGetValue((tranche, c), out var b) || y < b.y) bas[(tranche, c)] = (y, p); }
+                if (++fait % 3000 == 0) yield return "marche, ventre large";
             }
+            yield return "marche, ventre large";
         }
         _belly.AddRange(bas.Values.Select(b => b.p).Distinct());
     }
@@ -372,12 +375,12 @@ public partial class ProceduralWalker
 
     float _couMax = 1.75f;   // jusqu'où l'encolure plonge sans que la gueule entre dans le poitrail
 
-    void BorneCou()
+    IEnumerable<string> BorneCou()
     {
-        PorteHaut();
-        _couMax = 1.75f; if (!_libre || _c.Head == null || !_c.Parts.TryGetValue(Slots.Corps, out var corps)) return;
+        _couMax = 1.75f; if (!_libre || _c.Head == null || !_c.Parts.TryGetValue(Slots.Corps, out var corps)) yield break;
         var pose = new Transform3D(new Basis(Vector3.Right, PosturePitch), new Vector3(0, RestHeight, _bodyZ)); var pts = Points(_c, corps).Select(p => pose * p).ToList();
-        if (pts.Count == 0) return; float bande = Mathf.Max(0.05f, 0.12f * (pts.Max(p => p.Y) - pts.Min(p => p.Y)));
+        yield return "marche, cou";
+        if (pts.Count == 0) yield break; float bande = Mathf.Max(0.05f, 0.12f * (pts.Max(p => p.Y) - pts.Min(p => p.Y)));
         // Dedans : du corps devant la gueule, et du corps au-dessous d'elle.
         bool Dedans(Vector3 m) => pts.Any(p => Mathf.Abs(p.Y - m.Y) < bande && p.Z > m.Z - 0.02f) && pts.Any(p => Mathf.Abs(p.Z - m.Z) < bande && p.Y < m.Y);
         _c.BodyPivot.Transform = pose;
@@ -385,8 +388,9 @@ public partial class ProceduralWalker
         {
             PoseHead(PosturePitch, a, 0, 0);
             if (Dedans(MouthPoint())) { _couMax = a < 0.3f ? 1.75f : a - 0.1f; break; }
+            yield return "marche, cou";
         }
-        PoseHead(PosturePitch, 0, 0, 0);
+        PoseHead(PosturePitch, 0, 0, 0); yield return "marche, cou";
     }
 
     float _grosseTete;   // de combien l'encolure porte plus haut une tête démesurée (radians)

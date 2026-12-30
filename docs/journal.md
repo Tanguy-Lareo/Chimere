@@ -805,3 +805,28 @@ Attention : cette section et sa planche dévoilent les secrets.
   pas s'il le faut (`ProceduralWalker.Appuis.cs`). Des bêtes restées un pied en l'air sur une souche en profitent.
 - **Essai** : `--essai --volet=aplomb`, 14 lieux et 47 corps dont 12 chimères, tolérance de 6 cm.
 - **Reste** : 3 à 5 cm d'écart sur une pente de 28°.
+
+## 59. Naissances sans à-coup, suite
+
+- **Constat** : régler la marche d'une bête neuve prenait 10 à 25 ms d'un bloc sur une machine chargée. Le plus long : le voile des bêtes ailées, 16 ms.
+- **Correction** : `ProceduralWalker.SetupParPas` rend la main entre les étapes, étalées sur plusieurs images. Pire étape : 7 à 8 ms.
+- **Preuve** : la scène `Etapes.tscn` compare au bit près la marche obtenue, réglages et 6 s de vie : identique sur 99 bêtes.
+- **Mesuré à la fusion** : 5,5 à 8,8 ms au pire sur neuf passes, dossier de jeu vierge compris. Une dixième a montré 23 ms à l'étape
+  « contacts », planète 12 ; pas reproduit en cinq reprises, cause inconnue.
+
+## 60. Des pattes qui épousent la pente
+
+- **Constat** : tous les pieds restaient à plat en côte, et le ventre prenait une montée pour une marche à franchir. Loup et varan couraient
+  au-dessus du sol : à 20°, 42 % des appuis décollaient en course montée.
+- **Pied** : il s'incline avec le sol, de long et de travers, et sa place se décale d'autant (`Incline`, `ProceduralWalker.Appuis.cs`). Le nez
+  d'une marche n'est pas pris pour une pente.
+- **Tronc** : foulée plus courte en côte ; bêtes hautes plus droites en dévers, bêtes basses couchées avec la pente ; bipèdes penchés vers l'amont en
+  montée, retenus en descente.
+- **Mesures à 20°**, tous les terrestres, avant → après, prises juste avant un dernier réglage qui ne joue qu'au-delà de 31° de dévers :
+  écart semelle-sol à l'arrêt 3,5 à 4,8 → 1,0 à 1,1 cm ; course montée 9,7 → 3,1 cm, appuis décollés 41,6 → 3,1 %. Le glissement monte un peu au
+  pas en descente et de travers (0,5 → 1,2 cm/m ; seuil : 8).
+- **Outil** : `Pentes.tscn` mesure et photographie les bêtes en pente.
+- **Reste** : faucon, 36 % d'appuis décollés en course montée ; ara, lion, cimier, chimpanzé et casoar, 8 à 10 % ; à 35°, un tiers des appuis
+  décollent encore ; crocodile, 7 cm d'écart au lieu le plus raide ; extrême 3321, tête secouée un peu plus qu'avant.
+
+![](captures/98-pentes-avant-apres.jpg)
