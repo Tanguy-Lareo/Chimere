@@ -9,7 +9,7 @@ uniform float approche = 0.0;      // en deçà, la touffe s'efface (relais par 
 uniform vec3 joueur = vec3(0.0, -1000.0, 0.0);
 uniform float rayon = 1.0;        // rayon d'écartement
 uniform float contre_jour = 0.35;
-uniform vec4 foulees[10];          // herbe arrachée par une grosse bête : point (monde) et rayon
+uniform vec4 foulees[24];          // herbe arrachée par une grosse bête, ou couchée par le passage de toutes : point (monde) et rayon
 uniform int nb_foulees = 0;
 
 void vertex() {

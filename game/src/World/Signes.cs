@@ -50,9 +50,9 @@ public class Signes
     public void Foule(Vector3 ici)
     {
         Site s = null; float mieux = 55f; foreach (var o in Sites) if (o.N != null && o.Foulees.Count > 0 && o.Dir.DistanceTo(ici) * _g.P.Rayon is var d && d < mieux) { mieux = d; s = o; }
-        if (s == null) { if (_foule) foreach (var m in _g.Herbes) m.SetShaderParameter("nb_foulees", 0); _foule = false; return; }
+        if (s == null) { if (_foule) _g.Foule(0, _foulees, 0); _foule = false; return; }
         var t = s.N.GlobalTransform; int n = Mathf.Min(s.Foulees.Count, _foulees.Length); for (int i = 0; i < n; i++) { var q = t * s.Foulees[i].P; _foulees[i] = new Vector4(q.X, q.Y, q.Z, s.Foulees[i].R); }
-        foreach (var m in _g.Herbes) { m.SetShaderParameter("foulees", _foulees); m.SetShaderParameter("nb_foulees", n); } _foule = true;
+        _g.Foule(0, _foulees, n); _foule = true;
     }
 
     /// <summary>Premier signe de chaque sorte rencontré de près : ce qu'on en pense.</summary>

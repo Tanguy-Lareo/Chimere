@@ -26,6 +26,7 @@ public partial class Monde : Node3D
     public Bancs Bancs;
     public Sauvages Sauvages;
     public Survie Survie;
+    public Pistes Pistes { get; private set; }
     public Exploration Exploration;
     public Aventure Aventure;
     /// <summary>Lave, geysers, foudre : seulement sur une planète.</summary>
@@ -133,6 +134,7 @@ public partial class Monde : Node3D
             Survie = new Survie { Name = "Survie" };
             AddChild(Survie);
             Survie.Prepare(this);
+            if (Globe != null) { Pistes = new Pistes { Name = "Pistes" }; AddChild(Pistes); Pistes.Prepare(this); }
         }
 
         if (Globe != null) { Bancs = new Bancs(); AddChild(Bancs); Bancs.Peuple(this); }

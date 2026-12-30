@@ -48,7 +48,7 @@ public class Lignee
     /// <summary>À partir de ce prix, une pièce doit d'abord être apprise d'une bête qui la porte, ou d'un lieu.</summary>
     static int Rare(PartDef d) => d.Type switch { PartType.Corps => 27, PartType.MembreAvant or PartType.MembreArriere => 19, PartType.Bouche => 20, _ => 11 };
     /// <summary>Capital d'ADN qui ouvre chaque âge.</summary>
-    public static readonly int[] Seuils = { 0, 220, 360, 560, 840, 1200 };
+    public static int[] Seuils => Rythme.Seuils;
     static readonly string[] Noms = { "Premiers pas", "La faim", "La griffe", "La meute", "Le règne", "L’éveil" };
 
     public readonly Fiche F; public readonly ParamPlanete Planete;
@@ -134,7 +134,7 @@ public class Lignee
     }
 
     /// <summary>Mourir coûte un cinquième de l'ADN que la créature n'a pas encore dépensé, sans jamais faire perdre un âge atteint.</summary>
-    public int Meurt(CreatureBlueprint b) { int perte = Mathf.Clamp(Mathf.Max(0, Reste(b)) / 5, 0, Mathf.Max(0, F.Adn - Seuils[Age])); F.Adn -= perte; F.Morts++; Enregistre(); return perte; }
+    public int Meurt(CreatureBlueprint b) { int perte = Mathf.Clamp(Mathf.Min(Mathf.FloorToInt(Mathf.Max(0, Reste(b)) * Rythme.MortPart), Rythme.MortMax), 0, Mathf.Max(0, F.Adn - Seuils[Age])); F.Adn -= perte; F.Morts++; Enregistre(); return perte; }
 
     /// <summary>Une nouvelle génération naît avec ce corps.</summary>
     public bool Evolue(CreatureBlueprint b)

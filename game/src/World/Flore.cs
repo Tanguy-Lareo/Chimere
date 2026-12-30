@@ -471,7 +471,7 @@ public static partial class Modeles
         var forme = new float[k]; for (int i = 0; i < k; i++) forme[i] = 1f + 0.30f * Bruit.Perlin(Mathf.Cos(i * Mathf.Tau / k) * 1.6f + 5, Mathf.Sin(i * Mathf.Tau / k) * 1.6f, graine) + rng.R(-0.07f, 0.07f);
         // Profil : talus, puis alternance de parois et de corniches.
         (float r, float y)[] prof = { (1.62f, -0.06f), (1.34f, 0.10f), (1.14f, 0.24f), (1.08f, 0.45f), (1.02f, 0.48f), (0.98f, 0.66f), (0.90f, 0.69f), (0.86f, 0.90f), (0.80f, 0.94f), (0.76f, 1f) };
-        var prev = new Vector3[k];
+        var prev = new Vector3[k]; Vector3[] pied = null;
         for (int j = 0; j < prof.Length; j++)
         {
             var an = new Vector3[k];
@@ -486,11 +486,20 @@ public static partial class Modeles
                     else { f.TriDehors(prev[i], an[i], an[i1], ax, c1); f.TriDehors(prev[i], prev[i1], an[i1], ax, c2); }
                 }
             }
-            prev = an;
+            prev = an; pied ??= an;
         }
-        var haut = new Vector3(0, h * 1.015f, 0);
+        Soubassement(f, pied, rayon * 0.6f + 1f, new Color(0.57f, 0.33f, 0.20f)); var haut = new Vector3(0, h * 1.015f, 0);
         for (int i = 0; i < k; i++) f.TriDehors(prev[i], prev[(i + 1) % k], haut, Vector3.Zero, Facettes.Nuance(new Color(0.74f, 0.50f, 0.30f), rng.R(0.92f, 1.08f)));
         return f;
+    }
+
+    /// <summary>Le pied d'un grand relief, prolongé sous terre. Sans lui, posé sur une pente, son bord aval reste en l'air : une bête s'y glisse et y reste coincée.</summary>
+    static void Soubassement(Facettes f, Vector3[] bord, float profond, Color c)
+    {
+        for (int i = 0; i < bord.Length; i++)
+        {
+            Vector3 a = bord[i], b = bord[(i + 1) % bord.Length], c0 = a - Vector3.Up * profond, d = b - Vector3.Up * profond; var axe = new Vector3(0, a.Y - profond * 0.5f, 0); f.TriDehors(a, b, c0, axe, c); f.TriDehors(b, d, c0, axe, c);
+        }
     }
 
     /// <summary>Aiguille rocheuse enneigée : arêtes vives, neige sur tout ce qui n'est pas à pic.</summary>
@@ -506,6 +515,7 @@ public static partial class Modeles
             float arete = 1f + 0.34f * Mathf.Abs(Mathf.Sin(a * 2.5f + graine)) - 0.1f, q = rayon * Mathf.Pow(1 - s, 1.18f) * arete * rng.R(0.86f, 1.14f);
             gr[j, i] = new Vector3(Mathf.Cos(a) * q + rayon * 0.16f * s, s * h * rng.R(0.97f, 1.03f) - 1.5f, Mathf.Sin(a) * q);
         }
+        Soubassement(f, System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.Range(0, k), i => gr[0, i])), rayon * 0.5f + 1f, roche.Darkened(0.15f));
         for (int j = 0; j < nj; j++) for (int i = 0; i < k; i++)
         {
             int i1 = (i + 1) % k; Vector3 a = gr[j, i], b = gr[j, i1], c = gr[j + 1, i], d = gr[j + 1, i1]; var ax = new Vector3(rayon * 0.1f, a.Y - h * 0.25f, 0);

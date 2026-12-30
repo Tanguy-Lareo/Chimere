@@ -24,7 +24,7 @@ Le jeu s'inspire d'un genre. Nom, univers, modèles, interface et textes restent
 | Biomes spéciaux, montagnes creuses, merveilles, secrets rares | Faits |
 | Sons | En place, jamais écoutés par quelqu'un |
 | Jour, nuit, météo | Faits ; à voir sur une vraie carte graphique |
-| Rythme de la partie | À régler : l'âge III est trop long, les suivants sont en cours de mesure |
+| Rythme de la partie | Âge III autour de 15 à 25 min selon la planète, 15 à 20 visés (§67) ; âges IV et suivants à mesurer |
 | Premier lancement et mémoire | Le menu répond pendant le chargement ; durée réelle à mesurer sur une vraie carte graphique (§65) |
 | Essai sur un vrai ordinateur | **À faire** : tout a été contrôlé par des automates, sur Linux, sans carte graphique |
 | Civilisation, packs dinosaures et science-fiction | Plus tard |

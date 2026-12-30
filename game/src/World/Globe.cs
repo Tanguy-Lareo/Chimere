@@ -25,6 +25,27 @@ public partial class Globe : Terrain
     // Portées (m), mesurées au sol depuis le joueur jusqu'au centre d'une parcelle.
     const float PorteeSol = 640f, PorteeFin = 175f, PorteeMoyen = 340f, PorteeDetail = 118f, PorteeCorps = 92f, PorteeLieu = 460f, PorteeAppel = 560f;
 
+    readonly Vector4[][] _foulees = { new Vector4[10], new Vector4[14] }; readonly int[] _nbFoulees = new int[2]; readonly Vector4[] _toutesFoulees = new Vector4[24];
+    /// <summary>Troncs, rochers et grands reliefs déjà semés autour de la bête (jusqu'à la portée du décor) : point de la planète et rayon.</summary>
+    public List<(Vector3 p, float r)> Encombrement()
+    {
+        var l = new List<(Vector3, float)>(); foreach (var p in _actives) if (p.Semis != null) foreach (var (q, t) in p.Semis.Obstacles) { float e = t.Basis.X.Length(), r = Catalogue.Tous[q].RayonTronc; l.Add((t.Origin, r > 0 ? r * e * 1.15f : e * 0.55f)); } return l;
+    }
+
+    /// <summary>Grands reliefs posés près d'ici (mesas, pics, basaltes) : place sur la planète, rayon, modèle. Pour les essais.</summary>
+    public List<(Vector3 o, float r, int id)> Reliefs()
+    {
+        var l = new List<(Vector3, float, int)>(); foreach (var p in _actives) if (p.Semis != null) foreach (var (q, t) in p.Semis.Obstacles) if (Catalogue.Tous[q].Concave) l.Add((t.Origin, Catalogue.Tous[q].RayonTronc, q)); return l;
+    }
+
+    /// <summary>Herbe couchée : par le grand prédateur (0, dix points au plus) ou par les bêtes qui vont boire (1, quatorze). Points de la scène et rayons.</summary>
+    public void Foule(int qui, Vector4[] points, int n)
+    {
+        n = Mathf.Min(n, _foulees[qui].Length); if (n == 0 && _nbFoulees[qui] == 0) return; Array.Copy(points, _foulees[qui], n); _nbFoulees[qui] = n;
+        int k = 0; for (int q = 0; q < 2; q++) for (int i = 0; i < _nbFoulees[q]; i++) _toutesFoulees[k++] = _foulees[q][i];
+        foreach (var m in Herbes) { m.SetShaderParameter("foulees", _toutesFoulees); m.SetShaderParameter("nb_foulees", k); }
+    }
+
     static float PorteeDecor => 275f * Core.Reglages.Decor;
 
     class Parcelle
@@ -120,7 +141,7 @@ public partial class Globe : Terrain
     }
 
     /// <summary>Une bête marine naît au large du rivage le plus proche du départ.</summary>
-    public void PartDeLEau() { _arrivee = P.EauLibre(Arrivee); Rejoint(_arrivee.Value); }
+    public void PartDeLEau() { _arrivee = new Acces.Eaux(P).Ouverte(Arrivee, 5f); Rejoint(_arrivee.Value); }
 
     /// <summary>Point d'arrivée : celui choisi sur le globe, sinon le départ conseillé.</summary>
     public Vector3 Arrivee => _arrivee ??= P.Param.Arrivee is { } a ? P.Sauf(a) : P.Depart;

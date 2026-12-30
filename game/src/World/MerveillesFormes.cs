@@ -550,6 +550,12 @@ public class Geysers : Merveille
         if (e < Rt - 4) h = Base + (Rt - 4 - e) * 0.27f; return Mele(h0, h, m);
     }
     public override float Marche(Vector2 l, float t) { float e = l.DistanceTo(Tertre) + 2.2f; if (e > Rt - 1) return t; for (int k = Niv - 1; k >= 0; k--) if (e < R(k) - 0.6f) return Mathf.Max(t, Mathf.Min(Alt(k) - 0.2f, Rampe(e))); return t; }
+    /// <summary>Les gradins ne se montent que par la rampe ; les petits cônes se contournent.</summary>
+    public override bool Barre(Vector2 l)
+    {
+        float e = l.DistanceTo(Tertre); if (e < Rt + 2f && Mathf.Abs(Mathf.AngleDifference(Acces, (l - Tertre).Angle())) * e > 3.6f) return true;
+        for (int i = 1; i < _cones.Count; i++) if (l.DistanceTo(_cones[i].c) < 5f) return true; return false;
+    }
     static float Rampe(float e) => Mele(Base - 0.05f, Alt(Niv - 1), Mathf.Clamp((Rt + 1.5f - e) / (Rt + 1.5f - 7f), 0, 1));
     public override bool Libre(Vector2 l, float r) => l.Length() > 82 + r;
     public override Color Teinte(Vector2 l, float alt, float plat, Color c)

@@ -27,6 +27,24 @@ public static class Recette
             if (g % 4 == 1) par.Eau = 1; if (g % 4 == 2) { par.Eau = 0; par.Relief = 1; } if (g % 8 == 3) { par.Temperature = 0; par.Humidite = 0; } if (g % 8 == 7) { par.Temperature = 1; par.Humidite = 1; }
             var t = Stopwatch.StartNew(); ulong f0 = Sauvages.Depart(); var p = new Planete(par); ulong filAvant = (Sauvages.Depart() - f0) / 1000; double ms = t.Elapsed.TotalMilliseconds; somme += ms;
             if (OS.GetCmdlineUserArgs().Contains("--empreinte")) { GD.Print($"[empreinte] {g} : {Empreinte.De(p)} ; planète en {ms:0} ms, {filAvant} ms de fil"); continue; }
+            if (OS.GetCmdlineUserArgs().Contains("--etapes"))
+            {
+                // Ce qu'une bête à pattes a autour d'elle : les lieux par distance au départ, et l'eau des pays secs.
+                var secs = Enumerable.Range(0, 6000).Select(i => Planete.Fibonacci(i, 6000)).Where(d => p.Mer(d) < 0.02f && (Biomes.De(ZoneBrute(p, d))?.Soif ?? 1f) > 1.3f).ToList();
+                string Etat(bool avec)
+                {
+                    var l = p.Lieux.Where(x => !x.Marin && x.Fond == null && (avec || x.Id < p.PremiereEtape)).Select(x => x.Dir.AngleTo(p.Depart) * p.Rayon).OrderBy(x => x).ToList(); var eaux = Enumerable.Range(0, 9000).Select(i => Planete.Fibonacci(i, 9000)).Where(d => p.Hauteur(d) < -0.3f && p.Mer(d) < 0.02f && !p.Suintements.Any(x => x.Dir.DistanceTo(d) * p.Rayon < x.Bord)).Concat(avec ? p.Suintements.Select(x => x.Dir) : new List<Vector3>()).ToList();
+                    var e = secs.Select(d => eaux.Count == 0 ? 9999f : eaux.Min(x => x.DistanceTo(d)) * p.Rayon).OrderBy(x => x).ToList(); string E(float q) => e.Count == 0 ? "-" : $"{e[(int)((e.Count - 1) * q)]:0}";
+                    return $"lieux à moins de 300/500/700 m {l.Count(x => x < 300)}/{l.Count(x => x < 500)}/{l.Count(x => x < 700)} sur {l.Count}, neuvième à {(l.Count > 8 ? l[8] : 0):0} m ; eau des pays secs {E(0.5f)}/{E(0.9f)}/{E(1)} m";
+                }
+                GD.Print($"[étapes] {g} r={p.Rayon:0} secs {secs.Count / 60f:0} % : avant {Etat(false)} | après {Etat(true)} ({p.Suintements.Count} points d'eau) ; {ms:0} ms"); continue;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--nage"))
+            {
+                // Ce qu'une bête née dans la mer peut atteindre à la nage : les lieux, du plus proche au plus lointain.
+                var eaux = new Acces.Eaux(p); long t1 = t.ElapsedMilliseconds; var de0 = eaux.Ouverte(p.Depart, 5f); t1 = t.ElapsedMilliseconds - t1; eaux.Depuis(de0); var l = p.Lieux.Where(x => x.Marin && x.Fond == null).Select(x => eaux.Jusqu(x.Dir)).OrderBy(x => x).ToList();
+                GD.Print($"[nage] {g} r={p.Rayon:0} : part à {de0.AngleTo(p.Depart) * p.Rayon:0} m du départ (au plus près : {p.EauLibre(p.Depart).AngleTo(p.Depart) * p.Rayon:0} m), {t1} ms ; {l.Count} lieux, {l.Count(x => x > 1e8f)} hors d'atteinte ; mètres : {string.Join(" ", l.Where(x => x < 1e8f).Select(x => $"{x:0}"))}"); continue;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--parts")) { var pa = Parts(p, out float me); GD.Print($"[parts] {g} : mer {me * 100:0} % ; {string.Join(", ", Biomes.Terres.OrderBy(z => pa[(int)z]).Take(4).Select(z => $"{Biomes.Nom(z)} {pa[(int)z] * 100:0.00} ({p.Regions.Count(q => q.Zone == z)}{(p.Regions.Max(q => q.Zone == z ? q.Elan : 0) is > 0 and var el ? $" élan {el:0} m" : "")})"))}"); continue; }
             if (OS.GetCmdlineUserArgs().Contains("--eboulis"))
             {

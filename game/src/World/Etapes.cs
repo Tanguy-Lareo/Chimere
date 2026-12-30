@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Chimere.Core;
+
+namespace Chimere.World;
+
+/// <summary>De l'eau douce, là où il n'y en avait pas : une cuvette noire dans la cendre, le soufre ou le sable.</summary>
+public readonly record struct Suintement(Vector3 Dir, float Eau, float Bord);
+
+/// <summary>
+/// Ce qui rend une planète praticable à pied sans la rendre douce : des points d'eau dans les pays qui assoiffent, et quelques lieux
+/// de plus autour du premier nid. Tout est posé en dernier : ce qui existait déjà garde son rang et sa place. Réglages : Core/Rythme.cs.
+/// </summary>
+public partial class Planete
+{
+    public readonly List<Suintement> Suintements = new();
+    const float FondSuintement = -1.0f;
+    /// <summary>Rang du premier lieu ajouté autour du nid : eux seuls le suivent dans la liste.</summary>
+    public int PremiereEtape { get; private set; }
+
+    /// <summary>Des lieux de plus entre le nid et le large : sans eux, les deux tiers des lieux demandés sont à plus de six cents mètres.</summary>
+    void PlaceEtapes()
+    {
+        PremiereEtape = Lieux.Count;
+        var r = new Random(_g * 13 + 907); var compte = new int[Enum.GetValues<GenreMystere>().Length]; foreach (var l in Lieux) if (l.Merveille == null && !l.Marin) compte[(int)l.Genre]++;
+        var b = Base(Depart); int pose = 0;
+        for (int e = 0; e < 700 && pose < Rythme.LieuxProches; e++)
+        {
+            float a = (float)r.NextDouble() * Mathf.Tau, loin = Mathf.Lerp(Rythme.ProcheDe, Rythme.ProcheA, Mathf.Sqrt((float)r.NextDouble()));
+            var d = (Depart * Mathf.Cos(loin / Rayon) + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * Mathf.Sin(loin / Rayon)).Normalized(); int ir = Regions.IndexOf(RegionAt(d)); var z = Regions[ir].Zone;
+            float h = Brute(d); if (h < 0.9f || h > 24f || Mer(d) > 0.02f || Merveilles.Pres(d, 45f) || Massifs.Any(m => m.Plan.Dir.DistanceTo(d) * Rayon < m.A * 1.12f + 62f)) continue;
+            Span<float> w = stackalloc float[Biomes.Nb]; Poids(d, w, out _); if (w[(int)z] < 0.8f) continue;
+            var genres = Enum.GetValues<GenreMystere>().Where(g => Mysteres.Biomes(g).Contains(z) || Mysteres.Biomes(g).Contains(Parent(z))).OrderBy(g => compte[(int)g] + r.NextDouble() * 0.9).ToArray(); if (genres.Length == 0) continue;
+            float emprise = Emprises[(int)genres[0]]; if (Danger(d) < emprise * 1.9f + 2f || Lieux.Any(o => o.Dir.DistanceTo(d) * Rayon < Mathf.Max(Rythme.ProcheEcart, (o.Emprise + emprise) * 1.9f + 1f))) continue;
+            float pente = 0; for (int c = 0; c < 6; c++) pente = Mathf.Max(pente, Mathf.Abs(Brute((d + (b.X * Mathf.Cos(c * 1.047f) + b.Z * Mathf.Sin(c * 1.047f)) * 12f / Rayon).Normalized()) - h)); if (pente > 4f) continue;
+            compte[(int)genres[0]]++; pose++; int graine = r.Next(); var rn = new Random(graine); string nom = Mysteres.Nom(genres[0], rn); for (int t = 0; t < 30 && Lieux.Any(l => l.Nom == nom); t++) nom = Mysteres.Nom(genres[0], rn);
+            Lieux.Add(new Lieu { Id = Lieux.Count, Graine = graine, Genre = genres[0], Dir = d, Altitude = h, Emprise = emprise, Region = ir, Nom = nom, Recit = Mysteres.Recit(genres[0], rn) });
+        }
+    }
+
+    /// <summary>Un pays qui assoiffe a toujours de l'eau quelque part, mais loin et bas : jamais plus d'EcartEau mètres sans une mare, si le terrain s'y prête.</summary>
+    void PlaceSuintements()
+    {
+        int n = Mathf.RoundToInt(4 * Mathf.Pi * Rayon * Rayon / 600f); var secs = new List<(Vector3 d, float h)>(); var eaux = new List<Vector3>(); float ecart = Rythme.EcartEau / Rayon; Span<float> w = stackalloc float[Biomes.Nb];
+        for (int i = 0; i < n; i++)
+        {
+            var d = Fibonacci(i, n); if (Mer(d) > 0.02f) continue; Poids(d, w, out _); float soif = 0; for (int k = 0; k < Biomes.Nb; k++) soif += w[k] * Biomes.Tous[k].Soif; bool sec = soif > 1.3f; float h = Hauteur(d);
+            if (h < -0.3f && w[(int)Zone.Lagon] < 0.5f) eaux.Add(d); else if (sec && h is > 0.4f and < 7f) secs.Add((d, h));
+        }
+        // Les plus bas d'abord : l'eau descend.
+        foreach (var (d, h) in secs.OrderBy(x => Mathf.Round(x.h)))
+        {
+            if (eaux.Any(o => o.DistanceTo(d) < ecart)) continue; float eau = 5.5f, bord = eau + (h - FondSuintement) * 3.4f + 2f;
+            if (d.DistanceTo(Depart) * Rayon < bord + 30f || Danger(d) < bord + 8f || Merveilles.Pres(d, bord + 6f) || Lieux.Any(l => l.Dir.DistanceTo(d) * Rayon < l.Emprise * 1.9f + bord + 4f) || Massifs.Any(m => m.Plan.Dir.DistanceTo(d) * Rayon < m.Portee + bord)) continue;
+            // Ni rivage, ni falaise au bord : la cuvette descend en pente douce, on en ressort de tous côtés.
+            var b = Base(d); bool ok = true; for (int k = 0; k < 12 && ok; k++) { float a = k * Mathf.Tau / 12; var q = (d * Rayon + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * bord * (k % 2 == 0 ? 1f : 0.55f)).Normalized(); float hq = Hauteur(q); ok = Mer(q) < 0.01f && hq > 0.3f && hq < h + 2.5f; }
+            if (!ok) continue; Suintements.Add(new(d, eau, bord)); eaux.Add(d);
+        }
+    }
+
+    float Suinte(in Suintement s, Vector3 d, float h) { float e = d.DistanceTo(s.Dir) * Rayon; return e >= s.Bord ? h : Mathf.Lerp(FondSuintement, h, Bruit.Lisse(s.Eau * 0.6f, s.Bord, e)); }
+}

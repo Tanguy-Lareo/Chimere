@@ -73,8 +73,8 @@ public static class EssaiLignee
         await Images(m, 30); var a = m.Aventure; var L = a.L; var j = m.Joueur; var s = m.Survie; s.Insensible = true; m.Sauvages.Presse = true; m.Exploration.Carnet.Lieux.Clear();
         if (_phase == 2)
         {
-            _phase = 3; for (int i = 0; i < 240 && a.Foyer.Membres.Count == 0; i++) await Images(m, 1);
-            V("nid et famille", a.Distance < 14f && a.Foyer.Membres.Count > 0, $"à {a.Distance:0.0} m, {a.Foyer.Membres.Count} des siens");
+            _phase = 3; int im = 0; var mt = System.Diagnostics.Stopwatch.StartNew(); for (; im < 240 && a.Foyer.Membres.Count == 0; im++) await Images(m, 1);
+            V("nid et famille", a.Distance < 14f && a.Foyer.Membres.Count > 0, $"à {a.Distance:0.0} m, {a.Foyer.Membres.Count} des siens après {im + 30} images et {mt.Elapsed.TotalSeconds:0.0} s de machine ; {m.Sauvages.Attente(a.Foyer)}");
             await Images(m, 60); await Vue(m, "nid", 5); int d0 = L.Adn; m.Survie.Appelle(); await Images(m, 5); V("les siens suivent", m.Sauvages.Betes.Any(b => b.Allie && b.E == a.Foyer.E) && L.Adn == d0, $"ADN {d0} -> {L.Adn}, siens {string.Join(", ", a.Foyer.Membres.Select(q => $"{q.Etat} à {q.Pos.DistanceTo(j.GlobalPosition):0} m"))}, « {m.Hud.DerniereNote} »");
             // Un lieu, une victoire, une alliance.
             var l = m.Globe.P.Lieux.First(); m.Globe.Rejoint(l.Dir); j.Place(m.Globe.Coeur(l), 0); await Images(m, 40); V("lieu payé", L.Adn >= d0 + 20 && L.F.Apprises.Count >= 1, $"{d0} -> {L.Adn}, {string.Join(" ", L.F.Apprises)}"); d0 = L.Adn;
@@ -86,9 +86,10 @@ public static class EssaiLignee
             V("alliance payée", L.F.Alliees.Count == 1 && L.Adn >= d0 + 25, $"+{L.Adn - d0} ADN"); int age = L.Age; L.Gagne(400); await Images(m, 2);
             // Loin du nid, N indique le chemin ; mourir coûte.
             a.Nid(); V("le nid se retrouve", m.Hud.DerniereNote.StartsWith("Ton nid est"), m.Hud.DerniereNote);
-            // La règle : un cinquième de l'ADN non dépensé. On se place assez loin du dernier seuil pour que le cinquième tienne en entier.
-            while (L.Adn - Lignee.Seuils[L.Age] < L.Reste(Session.Current) / 5 + 10) L.Gagne(5); int ageMort = L.Age;
-            int r = L.Reste(Session.Current); s.Insensible = false; s.Blesse(99999, (Sauvage)null); await Images(m, 3); V("mourir coûte", s.Mort && L.Reste(Session.Current) is var rr && rr >= r - r / 5 && rr <= r - r / 5 + 5 && L.Age == ageMort, $"{r} -> {L.Reste(Session.Current)}, un cinquième = {r / 5}");
+            // La règle : une part de l'ADN non dépensé, plafonnée (Core/Rythme.cs). On se place assez loin du dernier seuil pour que ce prix tienne en entier.
+            int Prix(int reste) => Mathf.Min(Mathf.FloorToInt(reste * Rythme.MortPart), Rythme.MortMax);
+            while (L.Adn - Lignee.Seuils[L.Age] < Prix(L.Reste(Session.Current)) + 10) L.Gagne(5); int ageMort = L.Age;
+            int r = L.Reste(Session.Current); s.Insensible = false; s.Blesse(99999, (Sauvage)null); await Images(m, 3); V("mourir coûte", s.Mort && L.Reste(Session.Current) is var rr && rr >= r - Prix(r) && rr <= r - Prix(r) + Rythme.Gain(Rythme.Terre, L.Age) && L.Age == ageMort, $"{r} -> {L.Reste(Session.Current)}, prix = {Prix(r)}");
             // L'autre moitié de la règle : à peine passé un âge, la mort ne le reprend pas.
             { int garde = L.F.Adn, morts = L.F.Morts; L.F.Adn = Lignee.Seuils[ageMort] + 3; int perte = L.Meurt(Session.Current); V("mourir ne reprend pas un âge", L.Reste(Session.Current) + perte >= 20 && perte == 3 && L.Age == ageMort, $"perte {perte}, âge {L.Age}, reste {L.Reste(Session.Current)}"); L.F.Adn = garde; L.F.Morts = morts; } m.Hud.Emet(); await Images(m, 10); s.Insensible = true;
             V("renaître au nid", !s.Mort && a.Distance < 14f, $"à {a.Distance:0.0} m"); j.Place(m.Sauvages.Place(a.Foyer), 0); await Images(m, 20); int adn = L.Adn; a.Nid();

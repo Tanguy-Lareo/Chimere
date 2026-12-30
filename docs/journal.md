@@ -928,3 +928,27 @@ Jeu exporté, dossier vierge, rendu par le processeur (pas de carte graphique ic
 - **Reste** : l'atelier prend un tiers de seconde d'un trait pour assembler la bête ; une image de 4 s ici quand le globe apparaît.
 
 ![](captures/101-parcours-joueur.jpg)
+
+## 67. Rythme du troisième âge, eau des pays secs, pièges du terrain
+
+- **Durée de l'âge III**, jouée par l'automate, une partie par case (le hasard fait varier une même graine de 5 à 10 min) :
+
+| Graine | Terre | Eau | Air |
+|---|---|---|---|
+| 3, aride | 23,5 puis 13,2 min | 12,3 (version d'avant) | 20,0 |
+| 7 | 29,7 puis 24,2 | 22,7 | 13,5 (version d'avant) |
+| 11 | 16,4 | 14,7 (version d'avant) | 14,1 |
+| 23 | 19,6 | non mesuré | non mesuré |
+
+- **Visé : 15 à 20 min. Atteint en partie** : la graine 7 reste trop longue, à cause des retours au nid (600 m). Aucune mort dans ces six parties à terre.
+- **Réglages** : tous dans `Core/Rythme.cs` (gains selon le milieu, seuils, soif, mort). La mort coûte 25 ADN au plus ; une victoire compte double ;
+  un lieu loin du nid rapporte davantage.
+- **Distances** : neuvième lieu à 550 m du départ au lieu de 800 ; eau des pays secs à 270 m au lieu de 480, neuf fois sur dix.
+- **Indices** (`Pistes.cs`) : assoiffée, la bête remarque les traces de celles qui vont boire, une nuée au-dessus de l'eau ; arrêtée, elle flaire.
+- **Pièges corrigés** : bête poussée à travers le terrain et murée dans une galerie ; bête clouée entre un versant et un rocher, entre des cristaux ou dans
+  60 cm d'eau (elle s'arrache) ; nid vide à la toute première partie ; naissance marine dans un étang fermé.
+- **Essais** : `--volet=pistes`, `--sonde`, `--pousse=reliefs`, `Partie --vers=Voûte` (Voûte vivante atteinte en 31 s), voir `spec-poc.md` 7.2.
+- **Reste** : graine 7 trop longue ; 200 à 330 ADN non dépensés par l'automate ; âges IV et suivants non mesurés. Une partie « chair » a duré 36 min :
+  un quart d'heure à courir après des proies.
+
+![](captures/102-eau-des-pays-secs.jpg)

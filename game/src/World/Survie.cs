@@ -41,6 +41,8 @@ public partial class Survie : Node
     Monde _m;
     Joueur _j;
     HashSet<string> _regime = new();
+    /// <summary>Ce que cette bouche peut manger.</summary>
+    public IReadOnlySet<string> Mangeables => _regime;
     float _resistance, _nage, _endu, _tCible;
     bool _sobre, _capNage, _essouffle, _agitAvant, _aPris;
     readonly List<(PointRessource r, float retour)> _repousse = new();
@@ -142,8 +144,8 @@ public partial class Survie : Node
         var zone = _m.Sol.ZoneAt(p.X, p.Z);
         var pays = Biomes.De(zone);
         bool effort = _j.EnSprint && _j.VitesseSol > 1f;
-        Faim -= dt * 100f / 480f * (effort ? 1.9f : 1f) * (pays?.Faim ?? 1f) * (Trait("Solaire") ? 0.8f : 1f) / (1f + 0.07f * _resistance);
-        Soif -= dt * 100f / 500f * (effort ? 1.7f : 1f) * (_sobre ? 1f : pays?.Soif ?? 1f) * (_m.Ambiance?.Meteo?.Soif ?? 1f);
+        Faim -= dt * 100f / Rythme.FaimVide * (effort ? Rythme.FaimEffort : 1f) * (pays?.Faim ?? 1f) * (Trait("Solaire") ? 0.8f : 1f) / (1f + 0.07f * _resistance);
+        Soif -= dt * 100f / Rythme.SoifVide * (effort ? Rythme.SoifEffort : 1f) * (_sobre ? 1f : pays?.Soif ?? 1f) * (_m.Ambiance?.Meteo?.Soif ?? 1f);
 
         if (_j.Aquatique && _j.Nage) Soif = SoifMax;
         // Souffle : à bout, la vie s'en va vite.
@@ -166,7 +168,8 @@ public partial class Survie : Node
 
         if (Faim <= 0) { Meurt(zone == Zone.Neige ? "Morte de faim et de froid." : "Morte de faim."); return; }
         if (Soif <= 0) { Meurt(zone == Zone.Desert ? "Morte de soif dans le désert." : "Morte de soif."); return; }
-        if (Endurance <= 0 && _j.Nage && !_j.Aquatique) { Meurt(zone == Zone.Mer ? "Engloutie par la mer." : "Noyée, à bout de forces."); return; }
+        if (Endurance <= 0 && _j.Nage && !_j.Aquatique && !_j.IsOnFloor()) {   // on ne se noie pas là où l'on a pied
+            Meurt(zone == Zone.Mer ? "Engloutie par la mer." : "Noyée, à bout de forces."); return; }
 
         _tCible -= dt;
         if (_tCible <= 0) { _tCible = 0.1f; Cherche(p, zone); }

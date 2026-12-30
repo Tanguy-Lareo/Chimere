@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Chimere.Core;
+using Chimere.World;
 
 namespace Chimere.Dev;
 
@@ -14,9 +15,11 @@ namespace Chimere.Dev;
 /// contrôle aussi que les textes tiennent dans la fenêtre et ne se recouvrent pas.
 ///
 ///   godot --headless --path game --fixed-fps 30 res://scenes/Partie.tscn -- [--milieu=terre|eau|air] [--bouche=algues|chair|deux]
-///         [--clavier=azerty|qwerty] [--out=dossier] [--vues=nom,nom] [--reprise] [--sans-cellule] [--quitte-cellule] [--ages=60] [--graine=7]
+///         [--clavier=azerty|qwerty] [--out=dossier] [--vues=nom,nom] [--reprise] [--sans-cellule] [--quitte-cellule] [--ages=60] [--depuis=4] [--un-age] [--graine=7] [--vers=Voûte]
 ///
-/// « --out » demande un affichage (xvfb) et garde une image par étape, ou seulement celles que « --vues » nomme. « --reprise » relance le jeu et reprend la partie quittée ; « --ages » : voir Testeur.Ages.cs ; « --quitte-cellule » s'arrête en pleine cellule, et avec « --reprise » la retrouve.
+/// « --out » demande un affichage (xvfb) et garde une image par étape, ou seulement celles que « --vues » nomme. « --reprise » relance le jeu et reprend la partie quittée ; « --ages » et « --depuis » : voir Testeur.Ages.cs ; « --quitte-cellule » s'arrête en pleine cellule, et avec « --reprise » la retrouve.
+/// Tout ce qui se passe est écrit dans un journal, qu'on l'ait demandé ou non (« --journal=fichier », sinon user://partie-essai/journaux, les vingt derniers) :
+/// chaque trajet, chaque coup, et l'état de la bête toutes les cinq secondes. Au premier échec, la sortie en recopie la dernière minute. « --trace » le montre aussi à l'écran.
 /// Code de sortie 0 si tout a marché. Les parties vont dans user://partie-essai, jamais dans celles du joueur.
 /// </summary>
 public partial class Testeur : Node
@@ -31,19 +34,19 @@ public partial class Testeur : Node
         ProcessMode = ProcessModeEnum.Always; bool azerty = true;
         foreach (var a in OS.GetCmdlineUserArgs())
         {
-            if (a == "--trace") _trace = true; if (a.StartsWith("--out=")) _out = a[6..]; if (a.StartsWith("--milieu=")) _milieu = a[9..]; if (a.StartsWith("--bouche=")) _regime = a[9..]; if (a.StartsWith("--graine=")) _graine = int.Parse(a[9..]);
-            if (a.StartsWith("--vues=")) _vues = a[7..].Split(',').ToHashSet(); if (a == "--clavier=qwerty") azerty = false; if (a == "--reprise") _reprise = true; if (a == "--sans-cellule") _sansCellule = true; if (a.StartsWith("--ages=")) _ages = float.Parse(a[7..], System.Globalization.CultureInfo.InvariantCulture); if (a == "--quitte-cellule") _quitteCellule = true;
+            if (a == "--trace") _trace = true; if (a.StartsWith("--vers=")) _vers = a[7..]; if (a.StartsWith("--out=")) _out = a[6..]; if (a.StartsWith("--milieu=")) _milieu = a[9..]; if (a.StartsWith("--bouche=")) _regime = a[9..]; if (a.StartsWith("--graine=")) _graine = int.Parse(a[9..]);
+            if (a.StartsWith("--vues=")) _vues = a[7..].Split(',').ToHashSet(); if (a == "--clavier=qwerty") azerty = false; if (a == "--reprise") _reprise = true; if (a == "--sans-cellule") _sansCellule = true; if (a.StartsWith("--ages=")) _ages = float.Parse(a[7..], System.Globalization.CultureInfo.InvariantCulture); if (a == "--quitte-cellule") _quitteCellule = true; if (a == "--un-age") _unAge = true; if (a.StartsWith("--depuis=")) _depuis = int.Parse(a[9..]);
         }
         Clavier.Impose(azerty); var dossier = ProjectSettings.GlobalizePath($"user://partie-essai/{_milieu}");
         if (!_reprise && Directory.Exists(dossier)) Directory.Delete(dossier, true); Directory.CreateDirectory(dossier);
         Session.DossierEssai = dossier; Cellule.Heritage.Chemin = $"user://partie-essai/{_milieu}/cellule.json";
         if (_out != null) { DirAccess.MakeDirRecursiveAbsolute(_out); GetViewport().Msaa3D = Viewport.Msaa.Disabled; GetViewport().Scaling3DScale = 0.7f; }
-        Dessine(false);   // demande --fixed-fps
+        OuvreJournal(); Dessine(false);   // demande --fixed-fps
         GetTree().ChangeSceneToFile("res://scenes/Titre.tscn"); await Images(3);
         try { if (_reprise) await Reprend(); else await JoueTout(); }
         catch (Abandon x) { Controle(x.Message, false, "la partie s'arrête là"); }
-        catch (Exception x) { _echecs++; GD.PrintErr("[partie] ÉCHEC exception " + x); }
-        Relache(); foreach (var t in _temps) GD.Print("[partie] " + t);
+        catch (Exception x) { _echecs++; GD.PrintErr("[partie] ÉCHEC exception " + x); Note("ÉCHEC exception " + x); Recopie("exception"); }
+        Relache(); foreach (var t in _temps) GD.Print("[partie] " + t); if (_echecs > 0) GD.Print($"[partie] journal complet : {_cheminJournal}");
         GD.Print($"[partie] {_milieu}{(_reprise ? ", reprise" : "")} : {_echecs} échec(s) en {_i / Ips / 60:0.0} min de jeu");
         if (_echecs == 0 && _fin != null) { await _fin(); await Temps(3); GD.Print("[partie] ÉCHEC le bouton « Quitter » ne ferme pas le jeu"); GetTree().Quit(1); return; }
         GetTree().Quit(_echecs == 0 ? 0 : 1);
@@ -56,19 +59,46 @@ public partial class Testeur : Node
     {
         await ÉcranTitre();
         if (!_sansCellule) await PhaseCellule(); if (_quitteCellule) { await Temps(1); _fin = () => Clique("Quitter"); return; }   // le jeu se ferme ; « --reprise --quitte-cellule » le relance
-        await ChoisitMonde(); await PremièreCréature(); await VitSurPlanète(); if (_ages > 0) { await Prospère(); _fin = async () => { await Tape(Key.Escape); await Temps(0.5f); await Clique("Quitter le jeu"); }; return; } await MeurtEtRenaît(); await QuitteEtReprend();
+        await ChoisitMonde(); await PremièreCréature(); if (_depuis > 1) { await Arrive(); await Vieillit(_depuis); } else await VitSurPlanète(); if (_ages > 0) { await Prospère(); _fin = async () => { await Tape(Key.Escape); await Temps(0.5f); await Clique("Quitter le jeu"); }; return; } await MeurtEtRenaît(); await QuitteEtReprend();
     }
 
     // ---------------------------------------------------------------- verdict et temps
 
     float Seconde => _i / Ips;
-    void Controle(string nom, bool ok, string detail = "") { if (_souple) { if (_trace || !ok) Dit($"({nom} : {(ok ? "oui" : "non")}{(detail == "" ? "" : ", " + detail)})"); return; } if (!ok) _echecs++; GD.Print($"[partie] {(ok ? "OK   " : "ÉCHEC")} {Horloge} {nom}{(detail == "" ? "" : " : " + detail)}"); }
+    void Controle(string nom, bool ok, string detail = "") { if (_souple) { string dit = $"({nom} : {(ok ? "oui" : "non")}{(detail == "" ? "" : ", " + detail)})"; if (ok) Suit(dit); else Dit(dit); return; } if (!ok) _echecs++; string l = $"{(ok ? "OK   " : "ÉCHEC")} {Horloge} {nom}{(detail == "" ? "" : " : " + detail)}"; Note(l); GD.Print("[partie] " + l); if (!ok) Recopie(nom); }
     void Exige(string nom, bool ok, string detail = "") { if (!ok) throw new Abandon(nom + (detail == "" ? "" : " : " + detail)); Controle(nom, true, detail); }
-    void Dit(string t) => GD.Print($"[partie]       {Horloge} {t}");
+    void Dit(string t) { Note($"      {Horloge} {t}"); GD.Print($"[partie]       {Horloge} {t}"); }
+    /// <summary>Un détail : toujours au journal, à l'écran seulement avec « --trace ».</summary>
+    void Suit(string t) { Note($"      {Horloge} {t}"); if (_trace) GD.Print($"[partie]       {Horloge} {t}"); }
+
+    // ---------------------------------------------------------------- journal
+
+    const long JournalMax = 24_000_000; StreamWriter _journal; string _cheminJournal; long _ecrit; int _recopies; readonly Queue<(int i, string t)> _derniers = new();
+    void OuvreJournal()
+    {
+        _cheminJournal = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--journal=")) is { } j ? Path.GetFullPath(j[10..]) : Path.Combine(ProjectSettings.GlobalizePath("user://partie-essai/journaux"), $"{DateTime.Now:yyyyMMdd-HHmmss}-{_milieu}{(_reprise ? "-reprise" : "")}-{System.Environment.ProcessId}.log");
+        var d = Path.GetDirectoryName(_cheminJournal); Directory.CreateDirectory(d); if (!OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--journal="))) foreach (var v in Directory.GetFiles(d, "*.log").OrderByDescending(f => f, StringComparer.Ordinal).Skip(19)) File.Delete(v);
+        _journal = new StreamWriter(_cheminJournal, false) { AutoFlush = true }; Note("options : " + string.Join(" ", OS.GetCmdlineUserArgs()));
+    }
+    void Note(string t)
+    {
+        _derniers.Enqueue((_i, t)); while (_derniers.Count > 400 || _derniers.Count > 0 && _i - _derniers.Peek().i > 60 * Ips) _derniers.Dequeue();
+        if (_journal == null || _ecrit > JournalMax) return; _ecrit += t.Length; _journal.WriteLine(_ecrit > JournalMax ? "(journal plein, la suite manque)" : t);
+    }
+    /// <summary>La dernière minute, recopiée à la suite d'un échec : la cause est presque toujours dedans.</summary>
+    void Recopie(string quoi) { if (_trace || _recopies++ >= 4) return; GD.Print($"[partie]   ┌ la minute avant « {quoi} »"); foreach (var (_, t) in _derniers.TakeLast(60)) GD.Print("[partie]   │ " + t); GD.Print("[partie]   └"); }
+
+    /// <summary>L'état de la bête, toutes les cinq secondes.</summary>
+    void Etat5()
+    {
+        if (_i % (5 * (int)Ips) != 0 || M is not { Survie: { } s, Joueur: { Bete: not null } j } m || GetTree().Paused) return; var d = m.Globe.Ici(j.GlobalPosition);
+        string bete(Sauvage x) => $"{x.E.Nom} à {x.Pos.DistanceTo(j.GlobalPosition):0} m {x.Etat}{(x.Joueur ? " contre moi" : "")} {x.Vie:0}";
+        Note($"      {Horloge} · ({d.X:0.0000} {d.Y:0.0000} {d.Z:0.0000}) {m.Sol.ZoneAt(j.GlobalPosition.X, j.GlobalPosition.Z)}, {(j.EnVol ? $"vole à {j.Altitude:0} m" : j.Plonge ? "plonge" : j.Nage ? "nage" : j.IsOnFloor() ? "au sol" : "en l'air")}, {j.VitesseSol:0.0} m/s | vie {s.Vie:0}/{s.VieMax:0} faim {s.Faim:0} soif {s.Soif:0} souffle {s.Souffle:0} endu {s.Endurance:0} | ADN {m.Aventure?.L.Adn} | touches {string.Join("+", _tenues)} | « {s.Invite} » « {m.Aventure?.Guide.Conseil} » | {string.Join(" ; ", m.Sauvages.Betes.Where(x => x.Vivante).OrderBy(x => x.Pos.DistanceTo(j.GlobalPosition)).Take(3).Select(bete))}");
+    }
     void Repere(string quoi) { if (_vus.Add(quoi)) _temps.Add($"{Horloge}  {quoi}"); }
     string Horloge => $"{(int)(Seconde / 60)}:{(int)Seconde % 60:00}";
 
-    async Task Images(int n) { for (int k = 0; k < n; k++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); _i++; Releve(); } }
+    async Task Images(int n) { for (int k = 0; k < n; k++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); _i++; Releve(); Etat5(); } }
     Task Temps(float s) => Images(Mathf.Max(1, Mathf.RoundToInt(s * Ips)));
     async Task<bool> Attend(Func<bool> f, float s) { for (int k = 0; k < s * Ips; k++) { if (f()) return true; await Images(1); } return f(); }
     /// <summary>Attend un travail de fond, qui prend du temps réel et non du temps de jeu.</summary>
