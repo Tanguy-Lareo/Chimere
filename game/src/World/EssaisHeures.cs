@@ -40,15 +40,16 @@ static class EssaisHeures
         {
             Meteo.Impose = (Temps.Orage, 1f); w.Suit(Vector3.Up, 0, true); await images(3); controle("l'orage couvre les pas et les odeurs", v.Bruit_ < 0.75f && v.Odeur < 0.75f && v.Vue < 1f, $"bruit {v.Bruit_:0.00}, odeur {v.Odeur:0.00}, vue {v.Vue:0.00}");
             int foudre = m.Nocturne.Eclairs, tombes = m.Dangers.Tombes; await images(60 * 50); controle("orage de passage", m.Nocturne.Eclairs > foudre && m.Dangers.Tombes == tombes, $"{m.Nocturne.Eclairs - foudre} éclairs au loin en 50 s, aucun sur la bête"); Meteo.Impose = (Temps.Clair, 0);
-            // Le troupeau : dispersé le jour, serré la nuit.
+            // Le troupeau : dispersé le jour, serré la nuit. Au calme : une meute de passage l'éparpillerait.
+            v.SansMeute = true;
             var nid = v.Nids.Where(n => n.E.Regime == Regime.Herbivore && n.E.Pays != Zone.Mer && n.Sol == null && n.Effectif >= 2).OrderBy(n => n.Dir.DistanceTo(p.Depart)).First(); var ecarts = new List<float>(); int yeux = 0, autour = 0;
             foreach (float heure in new[] { 12f, 0f })
             {
                 Heures.Imposee = heure; var b = Planete.Base(nid.Dir); g.Rejoint((nid.Dir * p.Rayon + b.X * 46f).Normalized()); j.Place(Vector3.Zero, Mathf.Pi); m.Cam.Cadre(j, g); v.Presse = true; v.Actives = true; for (int i = 0; i < 600 && nid.Membres.Count < Math.Min(2, nid.Effectif - nid.Morts); i++) await images(1);
                 v.Presse = false; float somme = 0; int n = 0; for (int i = 0; i < 60 * 80; i++) { await images(1); if (i < 60 * 25 || i % 30 != 0) continue; foreach (var s in nid.Membres) if (s.Vivante && s.Etat is not (Etat.Fuit or Etat.Recule)) { somme += (s.Pos - v.Place(nid)).Length(); n++; } yeux = Math.Max(yeux, m.Nocturne.Allumees); autour = Math.Max(autour, v.Betes.Count); }
-                ecarts.Add(n > 0 ? somme / n : -1);
+                ecarts.Add(n > 0 ? somme / n : -1); GD.Print($"[essai]     troupeau à {heure:0} h : {nid.Membres.Count} bêtes, {string.Join(", ", nid.Membres.Select(s => $"{s.Etat} à {(s.Pos - v.Place(nid)).Length():0.0} m"))} ; meutes parties {v.Meutes}");
             }
-            controle("la nuit resserre le troupeau", ecarts[1] >= 0 && ecarts[1] < 8f && ecarts[1] < ecarts[0], $"{nid.E.Nom} : à {ecarts[0]:0.0} m du nid le jour, {ecarts[1]:0.0} m la nuit"); controle("yeux dans le noir", yeux > 0, $"{yeux} paire(s) pour {autour} bêtes"); v.Actives = false;
+            controle("la nuit resserre le troupeau", ecarts[1] >= 0 && ecarts[1] < 8f && ecarts[1] < ecarts[0], $"{nid.E.Nom} : à {ecarts[0]:0.0} m du nid le jour, {ecarts[1]:0.0} m la nuit"); v.SansMeute = false; controle("yeux dans le noir", yeux > 0, $"{yeux} paire(s) pour {autour} bêtes"); v.Actives = false;
         }
 
         // Des yeux de nuit.

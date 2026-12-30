@@ -48,6 +48,7 @@ public class EssaisPlanete
             if (volet != null && V("secrets")) await EssaisSecrets.Lance(_m, Controle, Images);
             if (volet != null && V("heures")) await EssaisHeures.Lance(_m, Controle, Images);
             if (volet == "predation") await EssaisPredation.Lance(_m, Controle, Images);
+            if (volet == "arrivees") await EssaisPredation.Arrivees(_m, Controle, Images);
             if (V("faune")) { await Faune(); await Carte(); }
         }
         GD.Print($"[essai] planète {p.Param.Nom} terminée, {_echecs} échec(s)");
@@ -103,11 +104,11 @@ public class EssaisPlanete
         var g = _m.Globe; var p = g.P; var j = _m.Joueur; var x = _m.Dangers; if (x == null) { Controle("dangers", false, "absents"); return; }
         x.FoudreSurOrdre = true;
         async Task<float> Subit(Vector3 d, int n) { g.Rejoint(d); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); await Images(3); float s = x.Subi; await Images(n); return x.Subi - s; }
-        // Le bord franchissable le plus proche d'une nappe : à pied sec, puis dedans.
+        // La rive la plus plate d'une nappe : à pied sec, puis dedans. Au fond d'un cratère, aucune n'est vraiment plane.
         async Task Bord(string nom, Nappe n, string cause)
         {
-            Vector3 sec = default; for (int i = 0; i < 72 && sec == default; i++) { float a = i * 0.0873f; Vector2 u = new(Mathf.Cos(a), Mathf.Sin(a)); var d = n.Plan.De(u * (n.Rive(u.X, u.Y) + 2.2f)); if (p.Aplomb(d) > 0.9f && p.Danger(d) > 1.7f) sec = d; }
-            if (sec == default) { Controle(nom, false, "aucune rive plane"); return; }
+            Vector3 sec = default; float plate = 0.77f; for (int i = 0; i < 72; i++) { float a = i * 0.0873f; Vector2 u = new(Mathf.Cos(a), Mathf.Sin(a)); var d = n.Plan.De(u * (n.Rive(u.X, u.Y) + 2.2f)); if (p.Danger(d) > 1.7f && p.Aplomb(p.Sol(d)) is var q && q > plate) { plate = q; sec = d; } }
+            if (sec == default) { Controle(nom, false, "aucune rive praticable (40°)"); return; }
             float hors = await Subit(sec, 50), dans = await Subit(n.Plan.Dir, 30); Controle(nom, hors == 0 && dans > 3f && x.Derniere.Contains(cause), $"au bord {hors:0.0}, dedans {dans:0.0} en une demi-seconde");
         }
         var feu = p.Contrees.First(c => c.Zone == Zone.Feu); var soufre = p.Contrees.First(c => c.Zone == Zone.Soufre);
@@ -316,7 +317,9 @@ public class EssaisPlanete
         if (volet == "mer") { await Large(); return; }
         if (volet == "visiteur") { await Visite(); return; }
         if (volet == "robes") { await Robes(); return; }
-        if (_m.Sauvages.Maitre is { } grand) grand.Ecarte = volet != "seigneur";   // les autres essais se passent sans lui
+        if (_m.Sauvages.Maitre is { } grand) grand.Ecarte = volet is not ("seigneur" or "curee" or "chasses");   // les autres essais se passent sans lui
+        if (volet == "chasses") { await EssaisChasses.Alentour(_m, Controle, Images); return; }
+        if (volet == "curee") { await EssaisChasses.Curee(_m, Controle, Images); return; }
         if (volet == "seigneur") { await EssaisSeigneur.Lance(_m, Controle, Images, Chez); return; }
         if (volet == "menace") { await EssaisMenace.Lance(_m, Controle, Images, Chez); return; }
         if (volet != "alliance") loup = await Chasses();

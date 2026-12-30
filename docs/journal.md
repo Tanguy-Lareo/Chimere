@@ -847,3 +847,18 @@ Attention : cette section et sa planche dévoilent les secrets.
 - **À la fusion** : la « course vers l'ouest » de l'essai des heures a échoué (514 m pour 720). Les cous n'y sont pour rien : la même version sans eux se
   coince aussi, selon le hasard du parcours. L'automate de l'essai contournait trop court une falaise en cuvette ; il élargit maintenant son détour tant
   qu'il bute. Seuils inchangés, quatre bêtes passent dans les deux sens.
+
+## 62. Le monde chasse sans le joueur
+
+- **Grand prédateur** : affamé sur la planète 7, il ne tuait souvent rien. Sa proie était dans une galerie, 16 à 33 m sous ses pattes ; vue de dessus
+  elle semblait à 2 m. `Sauvages.Joignable` écarte ce qui est de l'autre côté de la roche, et il préfère une autre bête à celle qui vient de lui échapper.
+  Trois tués sur trois sur les planètes 7, 5 et 12.
+- **Meutes** : 1 % des tanières ont un troupeau à moins de 60 m, donc rien ne se passait sous les yeux du joueur. Toutes les 4 à 8 min environ, la
+  tanière la plus proche d'un troupeau en vue envoie sa meute (`Sauvages.Chasse.cs`). Mesuré : 7, 10 et 4 chasses par heure (planètes 7, 5, 12), dont 6, 4
+  et 1 réussies ; aucun nid d'herbivores vidé en une heure.
+- **Joueur** : de jour, une meute partie pour un troupeau ne l'attaque qu'à moins de 9 m. Approches par heure : 3,3 le jour, 30 la nuit (12 lieux).
+- **Arrivées** : un point choisi sur le globe ou un nid où l'on renaît pouvait tomber dans le talus d'une mésa, sans issue : 40 cas sur 40 posés exprès,
+  0 après (`Semeur.cs`).
+- **Essais** : `--vie --volet=curee`, `--vie --cycle --volet=chasses`, `--cycle --volet=arrivees`. Le volet `dangers` exigeait une rive à moins de 26° au
+  lac de lave du cratère ; il prend maintenant la plus plate, 40° au plus. Il manquait au contrôle complet, comme `sols` et `faune` : ajoutés.
+- **Reste** : les meutes ne partent jamais après les herbivores ailés ; 6 chasses réussies sur 7 sur la planète 7, un peu facile.
