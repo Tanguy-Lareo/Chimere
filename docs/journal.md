@@ -874,3 +874,15 @@ Attention : cette section et sa planche dévoilent les secrets.
 - **Originaux** : les 50 peaux à 100 % sont identiques ; temps d'assemblage stable.
 
 ![](captures/100-jonctions-de-tete.jpg)
+
+## 64. Un plantage du moteur, corrigé à l'export
+
+- **Vu** : une partie de cellule arrêtée net (signal 11) au contrôle complet. La cause est dans Godot 4.5.1, pas dans le jeu : GodotSharp confie au
+  moteur l'adresse brute d'un objet que le ramasse-miettes de .NET peut déplacer au même instant.
+- **Reproduit** dans un projet vide, passages du ramasse-miettes forcés : 4 plantages sur 7 essais de 150 s, avec le même message. Avec le remède :
+  0 sur 10. En jeu, une seule fois à notre connaissance.
+- **Remède** : `tools/godotsharp` épingle ces adresses dans la bibliothèque livrée. `Chimere.csproj` le lance à chaque export ; si la bibliothèque n'a pas
+  la forme attendue (autre version de Godot), l'export échoue au lieu de partir sans lui. Vérifié sur de vrais exports Linux et Windows ; macOS non essayé.
+- **Reste** : le jeu lancé depuis l'éditeur garde la bibliothèque d'origine. À signaler au projet Godot.
+- **Hasard des essais** : `chasses` a compté une fois 0 réussie sur 9 (planète 5), puis 4 sur 11 à la relance ; `creux`, un loup arrêté une fois par
+  une bête dans un boyau, puis deux passages sans défaut. Seuils inchangés.

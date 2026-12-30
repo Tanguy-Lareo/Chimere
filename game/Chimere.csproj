@@ -8,4 +8,8 @@
     <!-- Le code est optimisé même lancé depuis l'éditeur : la soudure des créatures est du calcul pur. -->
     <Optimize>true</Optimize>
   </PropertyGroup>
+  <!-- Le jeu exporté emporte une bibliothèque de Godot corrigée d'un plantage rare : voir tools/godotsharp/Epingle.cs. -->
+  <Target Name="EpingleGodotSharp" AfterTargets="Publish" Condition="$(Configuration.StartsWith('Export'))">
+    <Exec Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/../tools/godotsharp&quot; -- &quot;$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(PublishDir)', 'GodotSharp.dll'))&quot;" />
+  </Target>
 </Project>
