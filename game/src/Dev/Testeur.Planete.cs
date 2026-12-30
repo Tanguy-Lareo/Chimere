@@ -124,10 +124,22 @@ public partial class Testeur
     async Task SeDefend(Action compte)
     {
         var a = M.Sauvages.Betes.Where(s => s.Vivante && s.Joueur && s.Etat is Etat.Attaque && s.Pos.DistanceTo(Moi) < 7).OrderBy(s => s.Pos.DistanceTo(Moi)).FirstOrDefault(); if (a == null) return; Repere("première attaque subie");
+        if (_souple && !_fuit && M.Survie.Vie < M.Survie.VieMax * 0.45f && M.Survie.Endurance > 15) { await Fuit(); return; }
         if (Seconde - _tMenace > 6 && M.Survie.Endurance > 20) { _tMenace = Seconde; compte(); await Tape(Key.X); return; }
         if (a.Pos.DistanceTo(Moi) - a.Rayon < 2.5f) { Oriente(a.Pos, 0.6f); await Clic(); }
     }
-    float _tMenace = -99;
+    float _tMenace = -99; bool _fuit;
+
+    /// <summary>Mal en point, on ne discute plus : on file à l'opposé de ce qui mord, quelques secondes, comme n'importe quel joueur.</summary>
+    async Task Fuit()
+    {
+        _fuit = true; float v0 = M.Survie.Vie, t0 = Seconde; Sauvage Pire() => M.Sauvages.Betes.Where(s => s.Vivante && s.Joueur && s.Etat is Etat.Attaque && s.Pos.DistanceTo(Moi) < 25).OrderBy(s => s.Pos.DistanceTo(Moi)).FirstOrDefault();
+        while (!Mort && Seconde - t0 < 10 && M.Survie.Endurance > 5 && Pire() is { } s) { var d = Moi - s.Pos; d.Y = 0; var but = M.Globe.VersPlanete(Moi + d.Normalized() * 14f); await Va(() => M.Globe.VersScene(but), 2f, 2.5f, true, null, false, false); }
+        Suit($"  fuite de {Seconde - t0:0} s, vie {v0:0} puis {M.Survie.Vie:0}"); _fuit = false;
+    }
+
+    /// <summary>Attendre sur place, mais les yeux ouverts : si l'on est attaquée, on réagit.</summary>
+    async Task Veille(float s) { float t0 = Seconde; while (!Mort && Seconde - t0 < s) { await SeDefend(() => { }); await Temps(0.3f); } }
 
     // ---------------------------------------------------------------- besoins
 
@@ -425,7 +437,7 @@ public partial class Testeur
         float patience = _souple ? Seconde - t0 + 150 : 300;   // en longue partie, deux minutes et demie sur place, pas davantage
         while (Seconde - t0 < patience && !Mort && a.Lieux.Count == n0) { bool la = await Va(() => g.Coeur(l), 1.5f, 60, true, () => a.Lieux.Count > n0); if (la && a.Lieux.Count == n0) await Detour(_i % 2);   // dessus ou dessous, mais rien : on en fait le tour
             if (a.Lieux.Count == n0 && M.Survie.Endurance < 40) await Temps(3); }
-        bool ok = a.Lieux.Count > n0; if (Mort && !ok) return; if (!ok) _introuvables.Add(l.Id); Controle("découvrir un lieu", ok, $"{l.Nom}, {dist:0} m en {Seconde - t0:0} s{(ok ? "" : $" ; {g.P.Param.Nom}, lieu {l.Id}, région {l.Region}, reste {Plat(g.Coeur(l), Moi):0} m et {g.Coeur(l).Y - Moi.Y:0} m de haut, nage {M.Joueur.Nage}, obstacle : {Obstacle(g.Coeur(l))}")}"); if (ok) { Repere("premier lieu découvert"); await Temps(1.2f); await Regarde("decouverte"); await Temps(8); if (_souple && !Mort) await Ressort(l); }
+        bool ok = a.Lieux.Count > n0; if (Mort && !ok) return; if (!ok) _introuvables.Add(l.Id); Controle("découvrir un lieu", ok, $"{l.Nom}, {dist:0} m en {Seconde - t0:0} s{(ok ? "" : $" ; {g.P.Param.Nom}, lieu {l.Id}, région {l.Region}, reste {Plat(g.Coeur(l), Moi):0} m et {g.Coeur(l).Y - Moi.Y:0} m de haut, nage {M.Joueur.Nage}, obstacle : {Obstacle(g.Coeur(l))}")}"); if (ok) { Repere("premier lieu découvert"); await Temps(1.2f); await Regarde("decouverte"); await Veille(8); if (_souple && !Mort) await Ressort(l); }
     }
 
     // ---------------------------------------------------------------- la partie
