@@ -235,7 +235,7 @@ public partial class Sauvages : Node3D
     readonly List<(Chantier q, bool voisine)> _pieces = new();
 
     /// <summary>Le moteur graphique répond aux questions des autres fils. À appeler souvent, tant que des unions se font sous l'écran noir.</summary>
-    public static void Moteur() => SkinWelder.Sert(true);
+    public static void Moteur() { SkinWelder.Sert(true); Patience.Souffle(); }
 
     /// <summary>Attend un calcul en répondant aux autres fils : l'attendre simplement bloquerait le jeu, une union attend elle-même ce fil-ci.</summary>
     static void Attend(System.Threading.Tasks.Task t) { Demarre(t); while (!t.IsCompleted) { Moteur(); System.Threading.Thread.Yield(); } }

@@ -18,7 +18,17 @@ public partial class Menage : Node
     /// <summary>Ce qu'une planète peut jeter avant qu'une passe complète parte, sur son propre fil.</summary>
     const long Jete = 160L << 20;
 
-    ulong _prochaine; bool _dansScene;
+    /// <summary>Croissance admise au-dessus de la plus petite mémoire utile relevée, avant de juger la dernière mesure gonflée par un travail en cours.</summary>
+    const long Jeu = 40L << 20;
+
+    /// <summary>Trous que l'on laisse au ramasse-miettes avant de profiter d'une pause pour tasser, et délai entre deux tassements (ms).</summary>
+    const long Trous = 128L << 20; const ulong Delai = 60000;
+    static int _repos; ulong _tassee;
+
+    /// <summary>Le joueur s'arrête (pause, carte) : un dixième de seconde d'arrêt ne se voit pas. En jeu, les passes ne tassent jamais.</summary>
+    public static void Repos() => _repos = 3;
+
+    ulong _prochaine; bool _dansScene; static long _plancher = long.MaxValue;
 
     public override void _Ready()
     {
@@ -32,11 +42,19 @@ public partial class Menage : Node
     {
         ulong t0 = Time.GetTicksMsec(); long avant = GC.GetTotalMemory(false);
         GCSettings.LatencyMode = GCLatencyMode.Interactive;   // la planète demandera de nouveau des pauses courtes
-        World.Modele.Oublie(); Creatures.LivingSkin.Oublie(); Creatures.SeamFuser.Oublie(); Creatures.SoftNormals.Oublie(); Creatures.CreatureAssembler.Oublie(); BuilderUi.Builder.Oublie();
+        _plancher = long.MaxValue; World.Modele.Oublie(); Creatures.LivingSkin.Oublie(); Creatures.SeamFuser.Oublie(); Creatures.SoftNormals.Oublie(); Creatures.CreatureAssembler.Oublie(); BuilderUi.Builder.Oublie();
         // Deux tours : le premier rend les objets du moteur, le second ce qu'ils retenaient.
         for (int i = 0; i < 2; i++) { GC.Collect(2, GCCollectionMode.Aggressive, true, true); GC.WaitForPendingFinalizers(); }
         Rend(); _prochaine = Time.GetTicksMsec() + 3000;
         if (OS.GetCmdlineUserArgs().AsSpan().Contains("--menage")) GD.Print($"[ménage] {(avant - GC.GetTotalMemory(false)) >> 20} Mo de C# rendus en {Time.GetTicksMsec() - t0} ms");
+    }
+
+    /// <summary>Un long chargement s'achève sous l'écran noir : tout ce qu'il a jeté retourne au système.</summary>
+    public static void Tasse()
+    {
+        _plancher = long.MaxValue;
+        GCSettings.LatencyMode = GCLatencyMode.Interactive; for (int i = 0; i < 2; i++) { GC.Collect(2, GCCollectionMode.Aggressive, true, true); GC.WaitForPendingFinalizers(); }
+        Rend();
     }
 
     /// <summary>
@@ -65,17 +83,25 @@ public partial class Menage : Node
 
     public override void _Process(double delta)
     {
-        ulong t = Time.GetTicksMsec(); if (t < _prochaine) return;
-        if (GC.GetTotalMemory(false) - Vivant() < Jete) { _prochaine = t + 250; return; }
+        ulong t = Time.GetTicksMsec();
+        if (_repos > 0 && --_repos == 0)   // l'écran de pause a eu le temps de s'afficher
+        {
+            if (t - _tassee > Delai && GC.GetGCMemoryInfo().TotalCommittedBytes - Vivant() > Trous) { var latence = GCSettings.LatencyMode; Tasse(); GCSettings.LatencyMode = latence; _tassee = t; if (OS.GetCmdlineUserArgs().AsSpan().Contains("--menage")) GD.Print($"[ménage] tassé en {Time.GetTicksMsec() - t} ms"); return; }
+        }
+        if (t < _prochaine) return;
+        // Une passe tombée pendant l'assemblage d'une bête compte ses brouillons comme utiles, et repousserait la suivante d'autant.
+        long utile = Vivant(); _plancher = Math.Min(utile, _plancher); if (utile > _plancher + Jeu) utile = _plancher + Jeu;
+        if (GC.GetTotalMemory(false) - utile < Jete) { _prochaine = t + 250; return; }
+        _plancher += 8L << 20;   // une planète qui demande vraiment plus n'en paie pas une passe toutes les trois secondes
         GC.Collect(2, GCCollectionMode.Default, false); _prochaine = t + 3000;   // sur son propre fil : pas d'arrêt sensible
     }
 
-    [DllImport("libc", EntryPoint = "malloc_trim")] static extern int Tasse(nuint garde);
+    [DllImport("libc", EntryPoint = "malloc_trim")] static extern int Coupe(nuint garde);
 
     /// <summary>Sous Linux, la bibliothèque C garde pour elle ce que le moteur a libéré ; Windows et macOS le rendent d'eux-mêmes.</summary>
     static void Rend()
     {
         if (!OperatingSystem.IsLinux()) return;
-        try { Tasse(0); } catch (EntryPointNotFoundException) { } catch (DllNotFoundException) { }
+        try { Coupe(0); } catch (EntryPointNotFoundException) { } catch (DllNotFoundException) { }
     }
 }

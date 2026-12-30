@@ -34,17 +34,32 @@ public static class PartRegistry
     public static bool OuvreMilieu(PartDef corps) => corps != null && All.Any(d => d.Animal == corps.Animal && d.Type == PartType.MembreArriere && d.Category == "jambe")
         && All.Any(d => d.Animal == corps.Animal && d.Type == PartType.MembreAvant && d.Category is "jambe" or "bras");
 
-    public static void EnsureLoaded() { if (!_loaded) Reload(); }
+    /// <summary>Toutes les pièces, tout de suite. Une lecture commencée par morceaux se finit d'un trait.</summary>
+    public static void EnsureLoaded() { if (_loaded || _dedans) return; _lecture ??= Lit().GetEnumerator(); while (Pas()) { } }
 
-    public static void Reload()
+    public static void Reload() { (_loaded, _lecture) = (false, null); EnsureLoaded(); }
+
+    static IEnumerator<bool> _lecture; static bool _dedans;
+    /// <summary>Part des pièces déjà lues, de 0 à 1.</summary>
+    public static float Lues { get; private set; }
+
+    /// <summary>Lit quelques pièces de plus, pendant le temps donné (µs du fil du jeu) ; vrai quand toutes sont lues. L'écran ne s'arrête pas.</summary>
+    public static bool Avance(ulong part)
     {
-        _loaded = true;
-        _byId.Clear(); _all.Clear(); Errors.Clear();
+        if (_loaded) return true; _lecture ??= Lit().GetEnumerator(); ulong t0 = Time.GetTicksUsec(); while (Time.GetTicksUsec() - t0 < part) if (!Pas()) return true; return false;
+    }
+
+    static bool Pas() { _dedans = true; try { if (_lecture.MoveNext()) return true; (_loaded, _lecture, Lues) = (true, null, 1f); return false; } finally { _dedans = false; } }
+
+    static IEnumerable<bool> Lit()
+    {
+        _byId.Clear(); _all.Clear(); Errors.Clear(); int faites = 0;
         var paths = new List<string>();
         Scan(Root, paths);
         paths.Sort();
         foreach (var path in paths)
         {
+            Lues = faites++ / (float)paths.Count; yield return true;
             var def = ResourceLoader.Load(path) as PartDef;
             if (def == null) { Errors.Add($"{path} : n'est pas une fiche PartDef"); continue; }
             var errs = PartValidator.Validate(def);

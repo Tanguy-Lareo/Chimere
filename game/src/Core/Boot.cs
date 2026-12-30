@@ -17,6 +17,7 @@ public partial class Boot : Node
             GetTree().Quit(PartRegistry.Errors.Count == 0 ? 0 : 1);
             return;
         }
+        if (Gels.Actif) AddChild(new Gels { Name = "Gels" });
         Reglages.Charge(GetTree()); ProcessMode = ProcessModeEnum.Always;
         // Le titre lit les pièces lui-même, après avoir montré une image ; les autres scènes les lisent à leur premier besoin.
         if (Reglages.Automate && !args.Contains("--depart")) PartRegistry.EnsureLoaded();

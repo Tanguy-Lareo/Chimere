@@ -39,6 +39,11 @@ public partial class Monde : Node3D
     Vector3 _butAuto;
     int _etapeAuto;
 
+    /// <summary>Un essai venu d'ailleurs tient la bête : le clavier ne la commande plus.</summary>
+    public bool Pilotee;
+    /// <summary>L'écran noir se lève : le joueur a la main.</summary>
+    public bool Ouvert { get; private set; }
+
     /// <summary>Un essai qui lève une erreur le dit et s'arrête, au lieu de tourner à vide.</summary>
     async void Surveille(System.Threading.Tasks.Task essai)
     {
@@ -70,13 +75,15 @@ public partial class Monde : Node3D
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInsideTree()) return;
-        Chrono.Debut(); Construit();
+        Chrono.Debut(); Patience.Ouvre(Hud.Noir); try { Construit(); } finally { Patience.Ferme(); }
         // Tout ce que la génération a laissé se ramasse ici, sous le noir ; en jeu, les grandes passes travaillent sur leur propre fil.
-        System.GC.Collect(); System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; Chrono.Marque("ramasse-miettes"); Chrono.Publie();
+        // La passe tasse aussi : la génération laisse des centaines de mégaoctets de trous, que rien d'autre ne rendrait au système.
+        Menage.Tasse(); System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; Chrono.Marque("ramasse-miettes"); Chrono.Publie();
         // Les premières images de jeu, plus longues, passent encore sous l'écran noir.
+        await Patience.Devoile(Cam); if (!IsInsideTree()) return;
         _pret = true;
         for (int i = 0; i < 3; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInsideTree()) return; }
-        Hud.LeveNoir();
+        Patience.Eteint(); Hud.LeveNoir(); Ouvert = true;
         if (_dossierCaptures != null) { _ = new Captures(this, _dossierCaptures).Lance(); return; }
         if (Chrono.Actif) { _ = Chrono.Marche(this); return; }
         if (Dev.CoutQualites.Dossier != null) { Surveille(Dev.CoutQualites.Lance(this)); return; }
@@ -216,14 +223,14 @@ public partial class Monde : Node3D
     {
         _pause = oui;
         GetTree().Paused = oui;
-        Hud.MontrePause(oui);
+        Hud.MontrePause(oui); if (oui) Menage.Repos();
         Input.MouseMode = oui ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
     }
 
     /// <summary>La carte arrête le temps, comme la pause.</summary>
     public void OuvreCarte(bool oui)
     {
-        GetTree().Paused = oui; Hud.Visible = !oui; Exploration.Carte.Montre(oui);
+        GetTree().Paused = oui; Hud.Visible = !oui; Exploration.Carte.Montre(oui); if (oui) Menage.Repos();
         if (_dossierCaptures == null && !_essai) Input.MouseMode = oui ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
     }
 
@@ -263,7 +270,7 @@ public partial class Monde : Node3D
         if (!_pret) return;
         float dt = (float)delta;
         Ramasse(); Roule(dt);
-        if (_dossierCaptures == null && !_essai)
+        if (_dossierCaptures == null && !_essai && !Pilotee)
         {
             if (_auto) MarcheAuto();
             else

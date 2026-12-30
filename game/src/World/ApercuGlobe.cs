@@ -49,14 +49,24 @@ public partial class ApercuGlobe : Node3D
             return (p, Globe(p, maille, connues), b, v, u);
         });
         if (p == null || id != _demande || _parti) return;
+        // Les maillages se créent sur le fil du jeu : par morceaux, quelques millisecondes par image, puis tout se montre d'un coup.
+        var sol = new ArrayMesh(); var bosquets = new List<ArrayMesh>(); ulong t0 = Sauvages.Depart();
+        foreach (var (g, m) in new[] { (f, sol), (bois, new ArrayMesh()), (feuilles, new ArrayMesh()) })
+        {
+            if (g == null || g.V.Count == 0) continue; if (m != sol) bosquets.Add(m);
+            foreach (var _ in g.MailleParPas(m, _matSol)) if (Sauvages.Depart() - t0 > 4000) { if (!await Souffle(id)) return; t0 = Sauvages.Depart(); }
+        }
         P = p; EnCalcul = false;
-        _sol.Mesh = f.Maillage(_matSol);
+        _sol.Mesh = sol;
         foreach (var n in _decor.GetChildren()) n.QueueFree();
-        if (bois != null) foreach (var g in new[] { bois, feuilles }) if (g.V.Count > 0) _decor.AddChild(new MeshInstance3D { Mesh = g.Maillage(_matSol) });
+        foreach (var g in bosquets) _decor.AddChild(new MeshInstance3D { Mesh = g });
         if (lueurs?.V.Count > 0) _decor.AddChild(new MeshInstance3D { Mesh = lueurs.Maillage(_matLueur ??= Mat("lueur")), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         var c = p.Climats[0]; _matAir.SetShaderParameter("teinte", c.CielHaut.Lerp(c.CielBas, 0.35f)); _matNuages.SetShaderParameter("graine", param.Graine % 97 * 1.7f); _matNuages.SetShaderParameter("part", Mathf.Lerp(0f, 0.6f, param.Humidite)); _matNuages.SetShaderParameter("teinte", c.NuageClair.Lerp(new Color(0.93f, 0.96f, 1f), 0.75f));
         Pret?.Invoke();
     }
+
+    /// <summary>Laisse passer une image ; faux si l'aperçu n'est plus là ou montre déjà autre chose.</summary>
+    async Task<bool> Souffle(int id) { if (IsInsideTree()) { var a = GetTree(); await a.ToSignal(a, SceneTree.SignalName.ProcessFrame); } return id == _demande && !_parti; }
 
     /// <summary>Nuages et halo d'air.</summary>
     public bool AirVisible { set => _nuages.Visible = _air.Visible = value; }

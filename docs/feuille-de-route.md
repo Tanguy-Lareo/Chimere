@@ -25,6 +25,7 @@ Le jeu s'inspire d'un genre. Nom, univers, modèles, interface et textes restent
 | Sons | En place, jamais écoutés par quelqu'un |
 | Jour, nuit, météo | Faits ; à voir sur une vraie carte graphique |
 | Rythme de la partie | À régler : l'âge III est trop long, les suivants sont en cours de mesure |
+| Premier lancement et mémoire | Le menu répond pendant le chargement ; durée réelle à mesurer sur une vraie carte graphique (§65) |
 | Essai sur un vrai ordinateur | **À faire** : tout a été contrôlé par des automates, sur Linux, sans carte graphique |
 | Civilisation, packs dinosaures et science-fiction | Plus tard |
 
