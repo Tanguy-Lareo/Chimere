@@ -40,7 +40,7 @@ public partial class Titre : Node3D
         await globe; Marque("planète construite"); if (!await Devoile()) return;
         _pret = true; Marque("décor montré"); Gels.Bilan("jusqu'au décor");
         if (shot == null) return;
-        for (int i = 0; i < 90; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (int i = 0; i < 90 || _noir.Visible; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         RenderingServer.RenderLoopEnabled = true; for (int i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         DirAccess.MakeDirRecursiveAbsolute(shot[7..]); GetViewport().GetTexture().GetImage().SavePng($"{shot[7..]}/titre.png"); GetTree().Quit();
     }

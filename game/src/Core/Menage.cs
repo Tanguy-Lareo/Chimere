@@ -22,7 +22,7 @@ public partial class Menage : Node
     const long Jeu = 40L << 20;
 
     /// <summary>Trous que l'on laisse au ramasse-miettes avant de profiter d'une pause pour tasser, et délai entre deux tassements (ms).</summary>
-    const long Trous = 160L << 20; const ulong Delai = 120000;
+    const long Trous = 128L << 20; const ulong Delai = 60000;
     static int _repos; ulong _tassee;
 
     /// <summary>Le joueur s'arrête (pause, carte) : un dixième de seconde d'arrêt ne se voit pas. En jeu, les passes ne tassent jamais.</summary>

@@ -115,10 +115,10 @@ public partial class EssaiMemoire : Node
                 if (s % 60 == 0 && m.Globe is { } g) { for (int k = 0; k < 40; k++) { var d = new Vector3((float)r.NextDouble() - 0.5f, (float)r.NextDouble() - 0.5f, (float)r.NextDouble() - 0.5f).Normalized(); if (g.P.Hauteur(d) is > 2f and < 30f) { g.Rejoint(d); m.Joueur.Place(Vector3.Zero, 0); portees++; pays.Add(g.ZoneAt(0, 0)); break; } } }
                 var avant = m.Globe.Ici(m.Joueur.GlobalPosition); await Images(240); chemin += m.Globe.Ici(m.Joueur.GlobalPosition).AngleTo(avant) * m.Globe.P.Rayon;
                 if (m.Survie != null) m.Survie.Insensible = true; if (GetTree().Paused) GetTree().Paused = false;
+                // Un joueur ouvre sa carte ou se met en pause de temps en temps : le jeu en profite pour tasser.
+                if ((s + 4) % 1200 == 0 && m.Exploration != null) { m.OuvreCarte(true); await Images(30); m.OuvreCarte(false); await Images(4); }
                 if ((s + 4) % 300 == 0) { GC.Collect(); GC.WaitForPendingFinalizers(); await Images(4); l.Add(Releve()); Dit($"balade, {(s + 4) / 60} min", l[^1]); }
             }
-            // Carte ouverte : le jeu en profite pour tasser.
-            if (m.Exploration != null) { m.OuvreCarte(true); await Images(30); m.OuvreCarte(false); await Images(4); Dit("balade, après la carte", Releve()); }
             GD.Print($"[mémoire] balade : {minutes} min, {chemin:0} m de marche, {portees} endroits de la planète, {pays.Count} milieux");
             if (l.Count > 5) { int n = l.Count / 3; double a = l.Skip(n).Take(n).Average(x => x.Anonyme), b = l.TakeLast(n).Average(x => x.Anonyme); GD.Print($"[mémoire] {(b - a < 60 ? "OK   " : "ÉCHEC")} balade : {b - a:+0;-0;0} Mo entre le deuxième et le dernier tiers (toléré 60)"); if (b - a >= 60) _echecs++; }
         }
