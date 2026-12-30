@@ -830,3 +830,17 @@ Attention : cette section et sa planche dévoilent les secrets.
   décollent encore ; crocodile, 7 cm d'écart au lieu le plus raide ; extrême 3321, tête secouée un peu plus qu'avant.
 
 ![](captures/98-pentes-avant-apres.jpg)
+
+## 61. Des têtes bien portées
+
+- **Constat** : une tête d'origine agrandie laissait le cou tel quel ; une tête étrangère, trop grosse ou trop petite, semblait posée dessus.
+- **Cou** : il prend peu à peu la largeur du crâne (`Effile`). Grosse tête : la racine s'élargit aussi, les mèches grandissent moins que la chair.
+  Petite tête : l'affinage part de plus bas, un cou trapu s'étire un peu. Un crâne à base plate redescend en grandissant (`Enchasse`).
+- **Preuve** : la peau soudée des 50 animaux d'origine à 100 % est identique avant et après (`Etapes.tscn -- --maillages`). Pas de hausse mesurable
+  du temps d'assemblage.
+- **Faucon** : en course montée, 36 % → 0 % d'appuis décollés.
+- **Reste** : ours à tête de corbeau, le poitrail fait une boule sous l'attache ; flamant à tête de corbeau ×2,5, le crâne reste posé ; loup à tête
+  d'ours ×2,5, toupet derrière la tête ; homard à tête de poney, la tête pend sous la carapace. Extrême 3641 : sa tête bouge trop à l'arrêt
+  (18,4 cm pour un seuil de 17 ; 13,3 avant), à cause de l'allongement du cou.
+
+![](captures/99-tetes-bien-portees.jpg)
