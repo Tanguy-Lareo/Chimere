@@ -16,7 +16,7 @@ public static class Robes
 
     public static void Mele(List<Pan> pans)
     {
-        var chairs = pans.Where(p => !p.Poil && p.Vert != null).ToList();
+        var chairs = pans.Where(p => !p.Poil && p.Vert != null).ToList(); bool cou = chairs.Any(p => p.Cle == Core.Slots.Cou);
         for (int i = 0; i < chairs.Count; i++)
             for (int j = i + 1; j < chairs.Count; j++)
             {
@@ -26,6 +26,8 @@ public static class Robes
                 var raccord = b.Vert.Distinct().Where(ici.ContainsKey).Select(v => ici[v]).ToArray(); if (raccord.Length < 4) continue;
                 var centre = raccord.Aggregate(Vector3.Zero, (s, p) => s + p) / raccord.Length;
                 float portee = Mathf.Clamp(raccord.Average(p => p.DistanceTo(centre)) * 1.25f, 0.05f, 0.38f);
+                // Une tête renversée qui touche l'épaule n'y est pas attachée : le cou les sépare, et leurs robes se rencontrent sans se mêler.
+                if (cou && (a.Cle, b.Cle) is (Core.Slots.Tete, not Core.Slots.Cou) or (not Core.Slots.Cou, Core.Slots.Tete)) portee = Mathf.Min(portee, 0.05f);
                 var chezA = Echantillon(pans, a.Cle, raccord, portee); var chezB = Echantillon(pans, b.Cle, raccord, portee); if (chezA.Count == 0 || chezB.Count == 0) continue;
                 float chezLuiA = Mathf.Min(Portee(a.Cle, portee), 0.42f * Etendue(pans, a.Cle, raccord)), chezLuiB = Mathf.Min(Portee(b.Cle, portee), 0.42f * Etendue(pans, b.Cle, raccord));
                 foreach (var p in pans) if (p.Cle == a.Cle) Teinte(p, raccord, chezLuiA, chezB); else if (p.Cle == b.Cle) Teinte(p, raccord, chezLuiB, chezA);

@@ -76,23 +76,46 @@ def robe(p, n=None):
 
 
 def _semis(vol, n, cadre, graine, dense=None, cote=1, taille_=(0.030, 0.052), long=1.0):
-    """Taches irrégulières semées au hasard, sans se toucher : [contours (y, z)] sur un flanc."""
+    """Taches semées au hasard, sans se toucher : [contours (y, z)] sur un flanc. Beaucoup de petites, quelques grandes soudées en rosettes de
+    deux à quatre lobes, plus serrées vers l'échine : une robe de phoque n'est pas un semis de pois."""
     r = random.Random(graine)
     y0, y1, z0, z1 = cadre
     C, out = [], []
-    for _ in range(6000):
+    for _ in range(9000):
         if len(out) == n:
             break
         y, z = r.uniform(y0, y1), r.uniform(z0, z1)
-        t = r.uniform(*taille_)
+        # les grandes d'abord : elles trouvent encore la place
+        gros = max(0.0, 1.0 - len(out) / (0.45 * n))
+        t = taille_[0] * 0.62 + (taille_[1] * 1.25 - taille_[0] * 0.62) * r.uniform(0.45, 1.0) * gros + (taille_[1] - taille_[0]) * 0.55 * r.random() * (1 - gros)
         if dense and r.random() > dense(y, z):
             continue
-        if any(math.hypot((y - a) / long, z - b) < 1.05 * (t + s) for a, b, s in C):
+        lobes = [(0.0, 0.0, t * 0.80)]
+        for _k in range(r.choice((1, 2, 3)) if gros > 0.15 else r.choice((0, 0, 1))):
+            a, q = r.uniform(0, math.tau), t * r.uniform(0.55, 0.95)
+            lobes.append((q * math.cos(a), q * math.sin(a), t * r.uniform(0.42, 0.72)))
+        R = max(math.hypot(a, b) + c for a, b, c in lobes)
+        if any(math.hypot((y - a) / long, z - b) < 0.90 * (R + s) for a, b, s in C):
             continue
-        C.append((y, z, t))
-        k = r.choice((7, 8, 9))
+        C.append((y, z, R))
+        k = 11 if len(lobes) > 1 else 7
         a0 = r.uniform(0, 6)
-        out.append([(y + long * t * q * math.cos(a), z + t * q * math.sin(a)) for a, q in ((a0 + math.tau * (j + r.uniform(-0.22, 0.22)) / k, r.uniform(0.66, 1.22)) for j in range(k))])
+        pts = []
+        for m in range(k):
+            a = a0 + math.tau * (m + r.uniform(-0.22, 0.22)) / k
+            ca, sa = math.cos(a), math.sin(a)
+            # jusqu'où va la rosette dans cette direction : la sortie du lobe le plus lointain
+            loin = 0.0
+            for lx, ly, lr in lobes:
+                b = lx * ca + ly * sa
+                d = lr * lr - (lx * lx + ly * ly - b * b)
+                if d > 0:
+                    loin = max(loin, b + math.sqrt(d))
+            loin *= r.uniform(0.84, 1.10)
+            # couchée le long du corps, un peu vers le bas de la croupe
+            dy, dz = long * loin * ca, loin * sa
+            pts.append((y + dy * 0.96 + dz * 0.28, z + dz * 0.96 - dy * 0.10))
+        out.append(pts)
     return out
 
 
@@ -101,11 +124,32 @@ def _taches(vol, listes, col, haut_=0.0045, pas_=0.075):
     g = Geo()
     for cote, l in zip((1, -1), listes):
         for i, q in enumerate(l):
-            m = tache(vol, q, col, haut=haut_, pas_=pas_, graine=3 + i, nuance=0.12)
+            c = np.mean(q, axis=0)
+            petite = max(math.hypot(y - c[0], z - c[1]) for y, z in q) < 0.047
+            m = _eclat(vol, q, col, haut_, i) if petite else tache(vol, q, col, haut=haut_, pas_=max(pas_, 0.09), graine=3 + i, nuance=0.12)
             if cote < 0:
                 m = _reflet(m)
             g.add(m)
     return g
+
+
+def _eclat(vol, q, col, haut_, i):
+    """Une petite tache : un éventail de facettes à fleur de peau, cinq fois moins cher qu'une plaque."""
+    g = Geo()
+
+    def pt(y, z, h):
+        p, n = vol.poser((0.6, y, z))
+        for _ in range(3):
+            p, n = vol.poser((p[0], y, z))
+        return tuple(np.array((p[0], y, z)) + np.asarray(n) * h)
+    o = g.vert(pt(*np.mean(q, axis=0), haut_ * 1.2), (1, 1, 1))
+    r = [g.vert(pt(*p, haut_ * 0.6), (1, 1, 1)) for p in q]
+    c = col(g.v[o])
+    for k in range(len(r)):
+        a, b = r[k], r[(k + 1) % len(r)]
+        g.fc[len(g.f)] = tuple(min(1.0, x * (1 + 0.10 * math.sin(5.1 * k + i))) for x in c[:3])
+        g.face((o, a, b) if (g.v[a] - g.v[o]).cross(g.v[b] - g.v[o]).x > 0 else (o, b, a), ROBE)
+    return pose(g)
 
 
 def _reflet(m):
@@ -127,9 +171,9 @@ def corps():
     v.chain([(p, r * 0.93) for p, r in AXE[:2]], k=0.07, sx=0.98)          # le départ du cou : aucune arête au poitrail
     m = filets(taille(v, 95, 0.0120, robe, zone, nuance=0.17, compact=0.10, doux=0.4, tol=0.10))
     sombre = lambda p: mix(TACHE, DOS, 0.25 + 0.4 * _al(p, 2))
-    d = lambda y, z: 0.25 + 0.9 * _part((0, y, z))
-    bon = lambda y, z: (d(y, z) if 0.10 < _part((0, y, z)) < 0.80 else 0)
-    m.add(_taches(v, [_semis(v, 18, (-0.46, 0.46, 0.36, 0.84), g, bon, long=1.25) for g in (4, 11)], sombre))
+    d = lambda y, z: 0.12 + 1.1 * _part((0, y, z)) ** 1.5
+    bon = lambda y, z: (d(y, z) if 0.10 < _part((0, y, z)) < 0.84 else 0)
+    m.add(_taches(v, [_semis(v, 34, (-0.46, 0.46, 0.36, 0.86), g, bon, long=1.25) for g in (4, 11)], sombre))
     # sur le dos sombre, quelques jours de robe claire
     jour = lambda y, z: 1 if 0.70 < _part((0, y, z)) < 0.88 else 0
     m.add(_taches(v, [_semis(v, 5, (-0.40, 0.34, 0.50, 0.88), g, jour, taille_=(0.024, 0.042), long=1.7) for g in (7, 23)], lambda p: mix(CLAIR, TAUPE, 0.80 + 0.2 * _al(p, 5)), haut_=0.0030))
@@ -155,7 +199,7 @@ def cou():
     v.plane((0, 0.640, 0.975), (0, 0.75, 0.66), k=0.04)
     m = filets(taille(v, 52, 0.0110, robe_c, lambda p, n: "nuque" if (p.z - 0.93) - 0.95 * (p.y - 0.59) > 0.07 else "gorge", nuance=0.15, compact=0.12, doux=0.4, tol=0.10))
     bon = lambda y, z: 1 if -0.20 < (z - 0.93) - 0.95 * (y - 0.59) < 0.10 else 0
-    m.add(_taches(v, [_semis(v, 9, (0.36, 0.66, 0.60, 0.98), g, bon, taille_=(0.024, 0.038)) for g in (5, 17)], lambda p: mix(TACHE, DOS, 0.3 + 0.4 * _al(p, 2))))
+    m.add(_taches(v, [_semis(v, 15, (0.36, 0.66, 0.60, 0.98), g, bon, taille_=(0.020, 0.038)) for g in (5, 17)], lambda p: mix(TACHE, DOS, 0.3 + 0.4 * _al(p, 2))))
     return m
 
 

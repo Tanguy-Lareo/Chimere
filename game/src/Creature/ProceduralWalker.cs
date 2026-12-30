@@ -398,10 +398,11 @@ public partial class ProceduralWalker : Node
         float duty = _six ? Mathf.Lerp(Mathf.Lerp(0.72f, 0.60f, trot), 0.40f, run) : Mathf.Lerp(Mathf.Lerp(0.66f, 0.54f, trot), 0.32f, run);   // part du cycle au sol
         float half = leg * Mathf.Min(0.52f, 0.20f + 0.20f * gait) * (1f - _slant);             // demi-longueur d'appui
         // En côte, la foulée raccourcit et les pieds s'engagent plus haut : derrière, le sol se dérobe et la patte manquerait de longueur.
-        _cote.Step(moving ? Mathf.Clamp(Velocity.Y / Mathf.Max(0.5f, new Vector2(Velocity.X, Velocity.Z).Length()), -0.6f, 0.6f) : 0f, 6f, dt);
-        bool deux = _feet.Count <= 2; float cote = Mathf.Max(_cote.X, (deux ? -1.1f : -0.4f) * _cote.X);   // sur deux pattes, elle descend à petits pas
+        // En forte descente c'est devant qu'il se dérobe : à quatre pattes, les pieds se posent plus près de l'aplomb.
+        _cote.Step(moving ? Mathf.Clamp(Velocity.Y / Mathf.Max(0.5f, new Vector2(Velocity.X, Velocity.Z).Length()), -0.9f, 0.9f) : 0f, 6f, dt);
+        bool deux = _feet.Count <= 2; float pente = Mathf.Clamp(_cote.X, -0.6f, 0.6f), cote = Mathf.Max(pente, (deux ? -1.1f : -0.4f) * pente);   // sur deux pattes, elle descend à petits pas
         half *= 1f - (deux ? 1f : 0.75f) * cote;
-        var engage = new Vector3(Velocity.X, 0, Velocity.Z).LimitLength(1f) * (Mathf.Max(0f, _cote.X) * (deux ? 0.40f : 0.30f) * leg);
+        var engage = new Vector3(Velocity.X, 0, Velocity.Z).LimitLength(1f) * ((deux ? 0.40f * Mathf.Max(0f, pente) : 0.30f * Mathf.Max(0f, pente) + 0.60f * Mathf.Min(0f, pente + 0.30f)) * leg);
         if (_six) half = Mathf.Clamp(0.62f * _entraxe, Mathf.Lerp(0.65f, 0.85f, run) * half, half);     // les pattes d'un même flanc ne se marchent pas dessus
         float period = Mathf.Clamp(2f * half / (Mathf.Max(pace, 0.12f) * duty), 0.16f, 1.6f);
         // Course d'un petit bipède en côte : la cadence plafonne, et le pied resterait planté plus loin que la patte n'atteint. Il se relève plus tôt.
@@ -513,11 +514,11 @@ public partial class ProceduralWalker : Node
         float bowed = Bowing * (pair ? 0.55f : 0.26f), couchee = Affaissement(dt), dip = Bowing * (_soudee ? 1.55f : 0.20f) * _legLen + couchee;
         if (!Swimming && !Airborne && _feet.Count > 0)
         {
-            float oy = xf.Origin.Y;
+            float oy = xf.Origin.Y; LitLaMontee();
             float Avg(Func<FootState, bool> sel)
             {
                 float s = 0; int n = 0;
-                foreach (var f in _feet) if (sel(f)) { s += (f.Stepping ? f.To.Y : f.Pos.Y) - oy; n++; }
+                foreach (var f in _feet) if (sel(f)) { s += SousSaPlace(f, xf) - oy; n++; }
                 return n > 0 ? s / n : float.NaN;
             }
             float all = Avg(_ => true);

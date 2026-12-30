@@ -340,7 +340,8 @@ public partial class ProceduralWalker
         {
             float tend = high > len * 0.96f ? -0.55f : 0f;
             // Un bec courbé se pose sur la pointe, il ne se retourne pas sous la gorge. Celui qui filtre la vase, si.
-            if (_reachUse != MouthUse.Filtrer) tend = Mathf.Min(tend, Mathf.Max(-1.4f, TientLeMuseau(_goalN, tend, -1.45f)));
+            float crochu = pair ? Mathf.Min(1f, 1.4f * _crochet) : 0f;   // sur deux pattes, tout le corps bascule avec la tête : un bec d'ara se relève d'autant
+            if (_reachUse != MouthUse.Filtrer) tend = Mathf.Min(tend, Mathf.Max(-1.4f - 0.6f * crochu, TientLeMuseau(_goalN, tend, -1.45f + 0.35f * crochu)));
             _goalH = Mathf.MoveToward(_goalH, tend, dt * 4f); PoseHead(_pitch + _lifePitch, _goalN, _goalH, 0);
         }
         float want = can ? Mathf.Clamp((high - len * 0.93f) / perBow + _trim, 0f, _flexionMax) : 0f;
@@ -511,7 +512,7 @@ public partial class ProceduralWalker
         // Tête portée bas : en marche elle voit venir la bosse ou la marche et se relève avant, sans à-coup.
         float vient = under;
         if (_reachHold <= 0 && !Striking && Velocity.Length() > 0.3f)
-            for (int i = 1; i <= 3; i++) vient = Mathf.Max(vient, Ground(xf * MouthAt + ElanBouche(xf) * ((_libre ? 0.18f : 0.1f) * i), xf.Origin.Y).Y - xf.Origin.Y + 0.01f - (_libre ? 0.18f * i * Mathf.Clamp(Velocity.Y, 0f, 0.5f * Velocity.Length()) : 0f));   // la côte déjà prise ne compte pas
+            for (int i = 1; i <= 3; i++) vient = Mathf.Max(vient, Ground(xf * MouthAt + ElanBouche(xf) * ((_libre ? 0.18f : 0.1f) * i), xf.Origin.Y).Y - xf.Origin.Y + 0.01f - (_libre ? 0.18f : 0.1f) * i * Mathf.Clamp(Velocity.Y, 0f, 0.7f * Velocity.Length()));   // la côte déjà prise ne compte pas
         if (_solTete.X < under - 0.5f) _solTete.X = under;
         _solTete.Step(vient, _libre ? 11f : 14f, dt);
         under = Mathf.Max(_libre && !Striking && _reachHold <= 0 ? under - 0.06f : under, _solTete.X);   // un très long cou effleure l'arête d'une marche plutôt que de sursauter

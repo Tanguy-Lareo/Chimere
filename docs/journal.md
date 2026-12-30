@@ -974,3 +974,18 @@ En plus : une bête paisible au repos se pousse quand le joueur insiste (elle po
   fortifie : +4 % de vie et de force par cent, 20 % au plus (`Rythme.AdnFortifie`). Le conseil ne parle plus que de formes vraiment plus fortes.
 - **Chasse** (`--volet=gibier`) : un loup de départ prend 11 ou 12 petites proies sur 12, en 7 à 21 s. La partie « chair » de 36 min venait de l'automate ; 17 à 24 min.
 - **À juger en jouant** : à l'âge VI, un corps acheté au mieux encaisse 25 morsures du pire chasseur ordinaire (calculé, pas joué). Le seigneur tue toujours en 4 coups.
+
+**Contrôle complet du §68** : aucun échec (parcours, 27 essais du monde, 66 mélanges, 40 extrêmes, quatre parties, 24 fermetures). La partie terre a duré 43,7 min
+contre 21,8 au contrôle précédent : l'automate cherche son combat loin du nid, dans un pays pauvre en proies, et meurt deux fois de faim. À éclaircir.
+
+## 69. Appuis en pente, mélanges moyens, phoque et narval
+
+- **Appuis** : la hauteur du tronc se lisait aussi sur les pieds levés, qui visent plus haut en côte. Course montée à 35°, appuis décollés en moyenne :
+  42,8 % puis 0,5 ; de biais, 18,9 puis 0,2. Cas à plus de 5 % : 70 puis 0 à 35°, 6 puis 0 à 20°. Crocodile et varan ne dressent plus la gueule au ciel.
+- **Mélanges** : une tête étrangère peut se réduire jusqu'à 0,42 (0,75 avant), une tête ronde reprend un peu de volume, une nageoire étrangère fait près de la
+  moitié du tronc. Seule la taille d'origine change ; la molette s'y multiplie.
+- **Pièces** : taches du phoque inégales, échine du narval à peine cambrée, ara qui mange la pointe du bec au sol.
+- **Reste** : mentons au ras du sol de quelques têtes agrandies plus de deux fois ; nageoires de narval invisibles sur le gorille ; extrême 2713 à 64 % d'appuis décollés
+  à 35° ; effraie à tête de rascasse qui sautille en montée ; faucon en travers à 35°, 5 %.
+
+![](captures/103-appuis-et-melanges.jpg)
