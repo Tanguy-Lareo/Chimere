@@ -47,6 +47,7 @@ public class EssaisPlanete
             if (volet != null && V("secrets")) await EssaisSecrets.Lance(_m, Controle, Images);
             if (volet != null && V("heures")) await EssaisHeures.Lance(_m, Controle, Images);
             if (volet == "predation") await EssaisPredation.Lance(_m, Controle, Images);
+            if (volet == "arrivees") await EssaisPredation.Arrivees(_m, Controle, Images);
             if (V("faune")) { await Faune(); await Carte(); }
         }
         GD.Print($"[essai] planète {p.Param.Nom} terminée, {_echecs} échec(s)");
@@ -315,7 +316,9 @@ public class EssaisPlanete
         if (volet == "mer") { await Large(); return; }
         if (volet == "visiteur") { await Visite(); return; }
         if (volet == "robes") { await Robes(); return; }
-        if (_m.Sauvages.Maitre is { } grand) grand.Ecarte = volet != "seigneur";   // les autres essais se passent sans lui
+        if (_m.Sauvages.Maitre is { } grand) grand.Ecarte = volet is not ("seigneur" or "curee" or "chasses");   // les autres essais se passent sans lui
+        if (volet == "chasses") { await EssaisChasses.Alentour(_m, Controle, Images); return; }
+        if (volet == "curee") { await EssaisChasses.Curee(_m, Controle, Images); return; }
         if (volet == "seigneur") { await EssaisSeigneur.Lance(_m, Controle, Images, Chez); return; }
         if (volet == "menace") { await EssaisMenace.Lance(_m, Controle, Images, Chez); return; }
         if (volet != "alliance") loup = await Chasses();

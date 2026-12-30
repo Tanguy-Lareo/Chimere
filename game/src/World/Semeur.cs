@@ -239,7 +239,9 @@ public partial class Semeur
         foreach (var m in _p.Massifs) foreach (var e in m.Entrees) if (e.Dir.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 90f) for (int i = 0; i <= e.Fleur; i += 2) _s.Occupe.Add((_p.Sol(m.Plan.De(e.G.P[i])), e.G.L[i] + (i == 0 ? 6.5f : 4.5f)));
         // Le devant des bouches reste libre : on doit les voir, et une grande bête doit pouvoir en sortir.
         foreach (var m in _p.Massifs) foreach (var e in m.Entrees) if (e.Dir.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 90f) for (int i = 1; i < 4; i++) _s.Occupe.Add((_p.Sol(m.Plan.De(e.P - e.U * (7f * i))), e.Principale ? 7f : 5f));
-        if (_p.Depart.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 80f) _s.Occupe.Add((_p.Sol(_p.Depart), 3.4f));
+        // Là où l'on arrive : le départ conseillé, et le point choisi sur le globe ou le nid où l'on renaît.
+        _arrivees.Clear(); _arrivees.Add(_p.Sol(_p.Depart)); if (_p.Param.Arrivee is { } choisi) _arrivees.Add(_p.Sol(_p.Sauf(choisi.Normalized())));
+        _arrivees.RemoveAll(a => a.DistanceTo(_s.Centre) > 130f); foreach (var a in _arrivees) _s.Occupe.Add((a, 3.4f));
         foreach (var (d, r) in _p.Secrets.Vides) if (d.DistanceTo(_s.Centre / _p.Rayon) * _p.Rayon < 75f + r) _s.Occupe.Add((_p.Sol(d), r));
         return _s;
     }
@@ -285,6 +287,9 @@ public partial class Semeur
         }
     }
 
+    /// <summary>Points d'arrivée proches. Le talus d'une mésa déborde de deux fois son rayon : une bête posée dedans n'en sortirait plus.</summary>
+    readonly List<Vector3> _arrivees = new();
+
     /// <summary>Grand relief isolé, s'il y a de la place et du plat.</summary>
     // Sur une pente raide, le relief laisserait derrière lui un creux d’où une bête ne sort plus : terrain presque plat seulement.
     void Relief(float chance, int[] m, Func<int, bool> ici, float enfonce)
@@ -293,7 +298,7 @@ public partial class Semeur
         for (int e = 0; e < 5; e++)
         {
             var d = Point(out int k); int q = Un(m); float r = _c.Tous[q].RayonTronc;
-            if (!ici(k) || _ch.Sentier[k] < r * 1.6f + 2f || _ch.Aplomb[k] < 0.92f || !Libre(Sol(d), r * 1.3f)) continue;
+            if (!ici(k) || _ch.Sentier[k] < r * 1.6f + 2f || _ch.Aplomb[k] < 0.92f || !Libre(Sol(d), r * 1.3f) || _arrivees.Exists(a => a.DistanceTo(Sol(d)) < r * 2.3f + 4f)) continue;
             var o = Assise(d, r * 0.9f) - d * enfonce; var t = new Transform3D(Tourne(d, A(0, Mathf.Tau)), o);
             _s.Ajoute(q, t, Colors.White); _s.Obstacles.Add((q, t)); _s.Occupe.Add((o, r * 1.25f));
             return;
