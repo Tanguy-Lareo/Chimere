@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Chimere.Core;
@@ -153,9 +154,42 @@ public partial class Joueur : CharacterBody3D
     public void Place(Vector3 p, float cap, bool dedans = false)
     {
         p.Y = Mathf.Max(dedans ? _ile.HeightAt(p.X, p.Z, p.Y) : _ile.HeightAt(p.X, p.Z), -Flottaison) + 0.05f;
-        GlobalPosition = p; _posAvant = _posApres = _temoin = p; _surPlace = _degage = 0;
+        GlobalPosition = p; _posAvant = _posApres = _temoin = p; _surPlace = _degage = _clouee = 0; _issue = null; _libres.Clear();
         EnVol = Plonge = AuFond = false; _monte = _bond = 0; _roulis = _tangue = 0; _cap = _capAffiche = cap; Velocity = Vector3.Zero; _vitesse = 0;
         _visuel.GlobalTransform = new Transform3D(new Basis(Vector3.Up, cap), p); Bete?.Walker.Arrive();
+    }
+
+    // ---------- Clouée ----------
+    // Entre un versant et le bord d'un rocher, le corps se prend dans deux surfaces à la fois et le moteur physique ne sait plus l'en sortir :
+    // ni marche, ni saut, ni recul. Une bête qui pousse sans bouger du tout s'arrache alors vers le dernier endroit où elle allait librement.
+
+    readonly List<Vector3> _libres = new(); float _clouee; Vector3? _issue; float _tIssue;
+    /// <summary>Fois où elle a dû s'arracher (essais).</summary>
+    public int Arrachees { get; private set; }
+
+    void Temoigne(Vector3 pos, float force)
+    {
+        if (_ile is not Globe g) return; float fait = pos.DistanceTo(_temoin);
+        if (fait > 0.5f && (IsOnFloor() || Nage)) { _libres.Add(g.VersPlanete(pos)); if (_libres.Count > 8) _libres.RemoveAt(0); }
+        _clouee = force > 0.5f && fait < 0.03f && (!Nage || !Plonge && IsOnFloor()) && !EnVol && !EnGrimpe && !Retenu && !Coincee && _frappe < 0 && Porte <= 0 ? _clouee + _tTemoin : 0;
+        if (_clouee > 1.5f) { _clouee = 0; _issue = Issue(g, pos); _tIssue = 0; if (_issue != null) Arrachees++; }
+    }
+
+    /// <summary>Un endroit proche où le corps tient sans rien toucher : sur ses pas si possible, sinon le plus près.</summary>
+    Vector3? Issue(Globe g, Vector3 pos)
+    {
+        var essai = new PhysicsShapeQueryParameters3D { Shape = new CapsuleShape3D { Radius = _rayon * 0.9f, Height = Mathf.Max(_rayon * 1.8f + 0.02f, HauteurCorps + _rayon * 0.4f) }, CollisionMask = CollisionMask, Exclude = new Godot.Collections.Array<Rid> { GetRid() } }; var espace = GetWorld3D().DirectSpaceState;
+        bool Tient(Vector3 q) { essai.Transform = new Transform3D(Basis.Identity, q + Vector3.Up * (0.25f + 0.5f * ((CapsuleShape3D)essai.Shape).Height)); return espace.IntersectShape(essai, 1).Count == 0; }
+        for (int i = _libres.Count - 1; i >= 0; i--) { var q = g.VersScene(_libres[i]); if (q.DistanceTo(pos) is > 0.8f and < 9f && Tient(q)) return _libres[i]; }
+        for (float l = 0.8f; l < 8f; l += 0.6f) for (int k = 0; k < 12; k++) { var q = pos + new Vector3(Mathf.Sin(k * 0.5236f), 0, Mathf.Cos(k * 0.5236f)) * l; q.Y = Mathf.Max(g.HeightAt(q.X, q.Z, pos.Y + 1f), Nage ? pos.Y : -99f) + 0.05f; if (Mathf.Abs(q.Y - pos.Y) < l + 1f && Tient(q)) return g.VersPlanete(q); }
+        return null;
+    }
+
+    /// <summary>Elle s'extrait, en un instant mais sans saut d'image. Rend vrai tant que cela dure.</summary>
+    bool Arrache(float dt)
+    {
+        if (_issue is not { } but || _ile is not Globe g) return false; var la = g.VersScene(but); _tIssue += dt; GlobalPosition = GlobalPosition.MoveToward(la, 5f * dt); Velocity = Vector3.Zero; _vitesse = VitesseSol = 0; _surPlace = _degage = 0; _enAir = 0; _posApres = _temoin = GlobalPosition;
+        if (GlobalPosition.DistanceTo(la) < 0.02f || _tIssue > 2.5f) _issue = null; return true;
     }
 
     /// <summary>Sol sous un point : rochers compris (lancer de rayon), sinon carte de hauteur.</summary>
@@ -346,7 +380,7 @@ public partial class Joueur : CharacterBody3D
         if (Porte > 0) { _enAir = 1f; vel.Y = Porte; var vers = Attire - pos; vel.X = vers.X * 1.5f; vel.Z = vers.Z * 1.5f; }
         // Calée contre un obstacle : on juge le chemin vraiment fait, car une bête coincée tremble sans avancer.
         _tTemoin += dt;
-        if (_tTemoin > 0.35f) { float fait = new Vector2(pos.X - _temoin.X, pos.Z - _temoin.Z).Length(); _surPlace = force > 0.5f && !Nage && !EnVol && !EnGrimpe && !Retenu && _frappe < 0 && fait < 0.5f ? _surPlace + (fait < 0.13f ? _tTemoin : 0) : 0; _temoin = pos; _tTemoin = 0; }
+        if (_tTemoin > 0.35f) { Temoigne(pos, force); float fait = new Vector2(pos.X - _temoin.X, pos.Z - _temoin.Z).Length(); _surPlace = force > 0.5f && !Nage && !EnVol && !EnGrimpe && !Retenu && _frappe < 0 && fait < 0.5f ? _surPlace + (fait < 0.13f ? _tTemoin : 0) : 0; _temoin = pos; _tTemoin = 0; }
         if (Coincee) _surPlace = _degage = 0;   // arrêtée exprès devant un boyau : elle ne cherche pas à se dégager
         if (_surPlace > 0.3f && _degage <= 0 && aligne > 0.5f && (IsOnFloor() || IsOnWall()))
         {
@@ -359,6 +393,7 @@ public partial class Joueur : CharacterBody3D
         SautDemande = false;
         _grimpeTemps -= dt;
 
+        if (Arrache(dt)) { SautDemande = false; return; }
         Velocity = _ile.Boyau(pos, out var boyau) ? Serre(vel, boyau, dt) : vel; if (boyau.Haut <= 0) Coincee = _souterrain = false;
         MoveAndSlide();
         // Vitesse réelle (bloqué contre un obstacle : l'élan retombe).

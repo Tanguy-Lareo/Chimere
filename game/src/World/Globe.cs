@@ -32,6 +32,12 @@ public partial class Globe : Terrain
         var l = new List<(Vector3, float)>(); foreach (var p in _actives) if (p.Semis != null) foreach (var (q, t) in p.Semis.Obstacles) { float e = t.Basis.X.Length(), r = Catalogue.Tous[q].RayonTronc; l.Add((t.Origin, r > 0 ? r * e * 1.15f : e * 0.55f)); } return l;
     }
 
+    /// <summary>Grands reliefs posés près d'ici (mesas, pics, basaltes) : place sur la planète, rayon, modèle. Pour les essais.</summary>
+    public List<(Vector3 o, float r, int id)> Reliefs()
+    {
+        var l = new List<(Vector3, float, int)>(); foreach (var p in _actives) if (p.Semis != null) foreach (var (q, t) in p.Semis.Obstacles) if (Catalogue.Tous[q].Concave) l.Add((t.Origin, Catalogue.Tous[q].RayonTronc, q)); return l;
+    }
+
     /// <summary>Herbe couchée : par le grand prédateur (0, dix points au plus) ou par les bêtes qui vont boire (1, quatorze). Points de la scène et rayons.</summary>
     public void Foule(int qui, Vector4[] points, int n)
     {

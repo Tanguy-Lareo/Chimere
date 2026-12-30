@@ -102,6 +102,8 @@ public abstract class Merveille
     public abstract float Relief(Vector2 l, float h0);
     /// <summary>Altitude où l'on marche quand un maillage recouvre le terrain ; jamais au-dessus de lui.</summary>
     public virtual float Marche(Vector2 l, float terrain) => terrain;
+    /// <summary>Paroi posée sur le terrain, que le relief seul ne montre pas : on la contourne à pied.</summary>
+    public virtual bool Barre(Vector2 l) => false;
     /// <summary>Peut-on y semer un objet de ce rayon ?</summary>
     public abstract bool Libre(Vector2 l, float r);
     /// <summary>Herbe rase jusqu'au bord du vide, là où rien de plus gros ne se sème.</summary>

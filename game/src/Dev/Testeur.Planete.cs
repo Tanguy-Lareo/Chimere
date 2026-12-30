@@ -42,7 +42,7 @@ public partial class Testeur
         var j = M.Joueur; var temoin = Ici; int cale = 0, rives = 0; bool ok = false; float tSaut = 0; int menaces = 0;
         for (int k = 0; k < max * Ips; k++)
         {
-            if (Mort || M == null) break; if (fini?.Invoke() == true) break; if (but() is not { } p) break; float d = Plat(p, Moi), dh = p.Y - Moi.Y; bool sousEau = j.Aquatique && j.Nage;
+            if (Mort || M == null) break; if (k % 15 == 0 && !j.EnVol && (_pas.Count == 0 || Depuis(_pas[^1]) > 2f)) { _pas.Add(Ici); if (_pas.Count > 300) _pas.RemoveRange(0, 100); } if (fini?.Invoke() == true) break; if (but() is not { } p) break; float d = Plat(p, Moi), dh = p.Y - Moi.Y; bool sousEau = j.Aquatique && j.Nage;
             if (respire && j.Nage && !j.Aquatique && M.Survie.Endurance < M.Survie.EnduranceMax * 0.6f && !_versRive && Rive(p) is { } rive)
             {
                 // Comme le dit le conseil : au plus court vers la terre, et l'on se repose.
@@ -207,6 +207,16 @@ public partial class Testeur
     {
         // Raté une première fois (la rive est raide, l'élan emporte) : on se replace, comme tout le monde.
         for (int n = 0; n < 3 && !Mort; n++) if (await Gorgee()) return true; return false;
+    }
+
+    /// <summary>Les points par où l'on est passé, un tous les deux mètres environ.</summary>
+    readonly List<Vector3> _pas = new();
+    /// <summary>On ressort d'un lieu par où l'on y est entré : ses murs penchent, l'automate ne les voit pas.</summary>
+    async Task Ressort(Lieu l)
+    {
+        if (_vol || M.Joueur.Aquatique || l.Merveille != null || l.Fond != null) return; float t0 = Seconde; bool Dehors() => l.Dir.DistanceTo(Ici) * M.Globe.P.Rayon > l.Emprise + 2f; var trace = _pas.ToList();
+        for (int i = trace.Count - 1; i >= 0 && !Mort && !Dehors() && Seconde - t0 < 40; i--) { var q = trace[i] * M.Globe.P.Rayon; if (Depuis(trace[i]) < 2.5f) continue; await Va(() => M.Globe.VersScene(q), 1.5f, 5, false, Dehors, false); }
+        Suit($"  ressortie de « {l.Nom} » en {Seconde - t0:0} s : {(Dehors() ? "oui" : "non")}");
     }
 
     /// <summary>On ne reprend pas haleine à la nage : on s'y épuise. Retour à la rive d'abord.</summary>
@@ -410,9 +420,10 @@ public partial class Testeur
             _voyage = route; _iVoyage = 0; _arrets = 0; await Suis(route, () => a.Lieux.Count > n0 || _arrets > 1); _voyage = null;
             if (_arrets > 1 && a.Lieux.Count == n0 && !Mort) { _introuvables.Add(l.Id); Dit($"« {l.Nom} » est trop loin pour ma gourde : j'y renonce après {Seconde - t0:0} s"); return; }
         }
-        while (Seconde - t0 < (_souple ? 540 : 300) && !Mort && a.Lieux.Count == n0) { bool la = await Va(() => g.Coeur(l), 1.5f, 60, true, () => a.Lieux.Count > n0); if (la && a.Lieux.Count == n0) await Detour(_i % 2);   // dessus ou dessous, mais rien : on en fait le tour
+        float patience = _souple ? Seconde - t0 + 150 : 300;   // en longue partie, deux minutes et demie sur place, pas davantage
+        while (Seconde - t0 < patience && !Mort && a.Lieux.Count == n0) { bool la = await Va(() => g.Coeur(l), 1.5f, 60, true, () => a.Lieux.Count > n0); if (la && a.Lieux.Count == n0) await Detour(_i % 2);   // dessus ou dessous, mais rien : on en fait le tour
             if (a.Lieux.Count == n0 && M.Survie.Endurance < 40) await Temps(3); }
-        bool ok = a.Lieux.Count > n0; if (Mort && !ok) return; if (!ok) _introuvables.Add(l.Id); Controle("découvrir un lieu", ok, $"{l.Nom}, {dist:0} m en {Seconde - t0:0} s{(ok ? "" : $" ; {g.P.Param.Nom}, lieu {l.Id}, région {l.Region}, reste {Plat(g.Coeur(l), Moi):0} m et {g.Coeur(l).Y - Moi.Y:0} m de haut, nage {M.Joueur.Nage}, obstacle : {Obstacle(g.Coeur(l))}")}"); if (ok) { Repere("premier lieu découvert"); await Temps(1.2f); await Regarde("decouverte"); await Temps(8); }
+        bool ok = a.Lieux.Count > n0; if (Mort && !ok) return; if (!ok) _introuvables.Add(l.Id); Controle("découvrir un lieu", ok, $"{l.Nom}, {dist:0} m en {Seconde - t0:0} s{(ok ? "" : $" ; {g.P.Param.Nom}, lieu {l.Id}, région {l.Region}, reste {Plat(g.Coeur(l), Moi):0} m et {g.Coeur(l).Y - Moi.Y:0} m de haut, nage {M.Joueur.Nage}, obstacle : {Obstacle(g.Coeur(l))}")}"); if (ok) { Repere("premier lieu découvert"); await Temps(1.2f); await Regarde("decouverte"); await Temps(8); if (_souple && !Mort) await Ressort(l); }
     }
 
     // ---------------------------------------------------------------- la partie

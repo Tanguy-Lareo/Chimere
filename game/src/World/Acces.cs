@@ -24,7 +24,8 @@ public static class Acces
     /// <summary>Le chemin le moins raide de « de » à moins de « touche » mètres de « but », en directions de la planète ; null s'il n'y en a pas.</summary>
     public static List<Vector3> Chemin(Planete p, Vector3 de, Vector3 but, float touche = 6f, float pas = 4f, float pente = Pente, int max = 60000, bool contourne = false)
     {
-        var pl = new Plan(de, p.Rayon); var fin = pl.Vers(but); var bati = contourne ? Bati(p, de, but) : null; Func<Vector2, bool> gene = bati == null ? null : v => bati(pl.De(v)); var l = Avance(p, pl, Vector2.Zero, v => v.DistanceTo(fin) < touche, v => v.DistanceTo(fin), pas, pente, max, false, out _, gene); return l?.Select(v => pl.De(v)).ToList();
+        var pl = new Plan(de, p.Rayon); var fin = pl.Vers(but); var bati = contourne ? Bati(p, de, but) : null; var murs = p.Merveilles?.Toutes.Where(m => (de.DistanceTo(m.Dir) < de.DistanceTo(but) + m.Rayon / p.Rayon) && !m.Barre(m.Local(de)) && !m.Barre(m.Local(but))).ToList() ?? new();
+        Func<Vector2, bool> gene = bati == null && murs.Count == 0 ? null : v => { var d = pl.De(v); if (bati?.Invoke(d) == true) return true; foreach (var m in murs) if (m.Dir.DistanceTo(d) * p.Rayon < m.Rayon && m.Barre(m.Local(d))) return true; return false; }; var l = Avance(p, pl, Vector2.Zero, v => v.DistanceTo(fin) < touche, v => v.DistanceTo(fin), pas, pente, max, false, out _, gene); return l?.Select(v => pl.De(v)).ToList();
     }
 
     /// <summary>Ce que l'on contourne en chemin : les autres lieux, leurs os et leurs murs. Pas celui où l'on va, ni celui dont on part.</summary>

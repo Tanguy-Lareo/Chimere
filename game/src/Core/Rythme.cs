@@ -19,9 +19,9 @@ public static class Rythme
     /// En vol, un lieu n'est jamais loin : chacun apprend moins.</summary>
     public static readonly float[][] Elan =
     {
-        new[] { 1f, 1f, 1.0f, 1.2f, 1.4f, 1.4f },   // terre
+        new[] { 1f, 1f, 0.75f, 1.2f, 1.4f, 1.4f },   // terre
         new[] { 1f, 1f, 1.0f, 1.1f, 1.3f, 1.3f },   // eau
-        new[] { 1f, 0.8f, 0.5f, 0.6f, 0.75f, 0.75f },   // air
+        new[] { 1f, 0.8f, 0.4f, 0.6f, 0.75f, 0.75f },   // air
     };
     public static int Gain(int adn, int age, Vie vie = Vie.Terre) { var e = Elan[(int)vie]; return adn <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(adn * e[Mathf.Clamp(age, 0, e.Length - 1)])); }
 

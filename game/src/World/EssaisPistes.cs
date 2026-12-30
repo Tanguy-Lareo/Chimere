@@ -46,17 +46,41 @@ public static class EssaisPistes
             var d = pl.De(new Vector2(x, z) * 3f); string faits = ""; float mieux = 0; string contre = "";
             for (int k = 0; k < 8; k++)
             {
-                g.Rejoint(d); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); await images(6); var ici = g.Ici(j.GlobalPosition); j.Voulu = Vector3.Forward.Rotated(Vector3.Up, k * Mathf.Pi / 4); await images(120); float f = g.Ici(j.GlobalPosition).DistanceTo(ici) * p.Rayon; faits += $" {f:0.0}"; mieux = Mathf.Max(mieux, f); if (f < 0.4f && contre == "") contre = $"nage {j.Nage}, y {j.GlobalPosition.Y - p.Altitude(g.Ici(j.GlobalPosition)):0.00} au-dessus du sol, au sol {j.IsOnFloor()}, mur {j.IsOnWall()}, vitesse {j.Velocity} ; {Contre(m)}";
+                g.Rejoint(d); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); await images(6); var ici = g.Ici(j.GlobalPosition); j.Voulu = Vector3.Forward.Rotated(Vector3.Up, k * Mathf.Pi / 4); await images(240); float f = g.Ici(j.GlobalPosition).DistanceTo(ici) * p.Rayon; faits += $" {f:0.0}"; mieux = Mathf.Max(mieux, f); if (f < 0.4f && contre == "") contre = $"nage {j.Nage}, y {j.GlobalPosition.Y - p.Altitude(g.Ici(j.GlobalPosition)):0.00} au-dessus du sol, au sol {j.IsOnFloor()}, mur {j.IsOnWall()}, vitesse {j.Velocity} ; {Contre(m)}";
             }
             j.Voulu = Vector3.Zero; vus++; if (contre != "") { pris++; GD.Print($"[pousse] {x * 3},{z * 3} alt {p.Altitude(d):0.00} :{faits} ; {contre}"); }
         }
-        GD.Print($"[pousse] {vus} points, {pris} où elle reste sur place dans une direction au moins ; corps {j.HauteurCorps:0.00} m de haut, {j.Longueur:0.00} de long");
+        GD.Print($"[pousse] {vus} points, {pris} où elle reste sur place dans une direction au moins ; {j.Arrachees} fois elle a dû s'arracher ; corps {j.HauteurCorps:0.00} m de haut, {j.Longueur:0.00} de long");
+    }
+
+    /// <summary>« --pousse=reliefs » : la bête fonce sur chaque grand relief du voisinage, de douze côtés, en sautant, puis tente de repartir dans les huit directions. Rien ne doit la retenir.</summary>
+    static async Task Reliefs(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
+    {
+        var g = m.Globe; var p = g.P; var j = m.Joueur; m.Survie.Insensible = true; m.Sauvages.Actives = false; if (m.Sauvages.Maitre is { } grand) grand.Ecarte = true; int essais = 0; var pris = new List<string>(); var vus = new HashSet<Vector3>();
+        foreach (var d0 in Endroits(p, p.Depart, 1500f, 60, 14))
+        {
+            if (vus.Count >= 10) break; g.Rejoint(d0); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); await images(20);
+            foreach (var (o, r, id) in g.Reliefs().Where(x => vus.All(v => v.DistanceTo(x.o) > 5f)).OrderBy(x => x.o.DistanceTo(d0 * p.Rayon)).Take(2).ToList())
+            {
+                if (vus.Count >= 10) break; vus.Add(o); var centre = o.Normalized(); var pl = new Plan(centre, p.Rayon);
+                for (int k = 0; k < 12; k++)
+                {
+                    var cap = Vector2.Right.Rotated(k * Mathf.Tau / 12); var de = pl.De(cap * (r * 2.3f + 5f)); if (p.Altitude(de) < 0.5f || p.Aplomb(de) < 0.8f || p.Danger(de) < 4f) continue;
+                    g.Rejoint(de); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); await images(10); essais++; Vector3 Vers(Vector3 u) { var v = g.VersScene(u * p.Rayon) - j.GlobalPosition; v.Y = 0; return v.Normalized(); }
+                    for (int i = 0; i < 60 * 9; i++) { m.Survie.Endurance = m.Survie.EnduranceMax; j.Sprint = true; j.ToucheSaut = i % 70 < 8; if (i % 70 == 0) j.SautDemande = true; j.Voulu = Vers(centre).Rotated(Vector3.Up, 0.5f * Mathf.Sin(i * 0.011f)); await images(1); }
+                    j.Sprint = false; j.ToucheSaut = false; float mieux = 0; var ici = g.Ici(j.GlobalPosition); for (int q = 0; q < 8 && mieux < 1.5f; q++) for (int i = 0; i < 160 && mieux < 1.5f; i++) { if (i % 50 == 25) j.SautDemande = true; j.Voulu = Vector3.Forward.Rotated(Vector3.Up, q * Mathf.Pi / 4); await images(1); mieux = Mathf.Max(mieux, g.Ici(j.GlobalPosition).DistanceTo(ici) * p.Rayon); }
+                    if (mieux < 1.5f) pris.Add($"relief {id} (rayon {r:0}) côté {k} : {mieux:0.0} m, en {ici}");
+                }
+            }
+        }
+        j.Voulu = Vector3.Zero; controle("aucun grand relief ne retient la bête", pris.Count == 0 && essais > 0, $"{vus.Count} reliefs, {essais} assauts, {pris.Count} où elle reste prise, {j.Arrachees} où elle s'est arrachée ; {string.Join(" | ", pris.Take(6))}");
     }
 
     static async Task<bool> Attend(Func<bool> f, int n, Func<int, Task> images) { for (int i = 0; i < n && !f(); i++) { await images(1); if (i % 10 == 9) OS.DelayMsec(5); } return f(); }
 
     public static async Task Lance(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
     {
+        if (OS.GetCmdlineUserArgs().Contains("--pousse=reliefs")) { await Reliefs(m, controle, images); return; }
         foreach (var o in OS.GetCmdlineUserArgs()) if (o.StartsWith("--pousse=")) { var c = o[9..].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); await Pousse(m, new Vector3(c[0], c[1], c[2]).Normalized(), images); return; }
         foreach (var o in OS.GetCmdlineUserArgs()) if (o.StartsWith("--la=")) { var c = o[5..].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); GD.Print("[issue] " + Issue(m.Globe.P, new Vector3(c[0], c[1], c[2]).Normalized())); return; }
         var g = m.Globe; var p = g.P; var j = m.Joueur; var s = m.Survie; var pi = m.Pistes; int n = 0, bu = 0, sans = 0; var rates = new List<string>(); var longs = new List<float>(); var temps = new List<float>(); float pire = 0;
