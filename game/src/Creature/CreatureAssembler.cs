@@ -275,24 +275,37 @@ public static partial class CreatureAssembler
     }
 
     /// <summary>
-    /// Effile ou évase le bout d'un cou vers la tête étrangère qu'il porte : sa base garde la mesure du corps, sa section rejoint
-    /// peu à peu celle du cou d'origine de la tête. Sans cela, un bec de toucan disparaît dans l'encolure d'un gorille.
+    /// Effile ou évase un cou vers la tête qu'il porte, étrangère ou changée de taille : sa base garde la mesure du corps, son bout prend peu à
+    /// peu la largeur du crâne posé. Sans cela, un bec de toucan disparaît dans l'encolure d'un gorille et une gueule géante flotte sur un
+    /// cou de cerf. Un animal d'origine à sa taille n'est pas touché.
     /// </summary>
     static void Effile(Node3D cou, PartDef def, PartDef tete, float echelle)
     {
         bool propre = tete?.Animal == def.Animal;
-        // Tête d'origine changée de taille : un cou aussi large qu'elle (murène) la suit, sinon elle s'y noie ou s'y pose comme un chapeau.
-        if (tete == null || propre && (echelle == 1f || Section($"{def.Animal}_{Slots.Cou}") < 0.9f * Section($"{def.Animal}_{Slots.Tete}")) || cou.FindChild("Anchor_tete", true, false) is not Node3D bout) return;
+        if (tete == null || propre && echelle == 1f || cou.FindChild("Anchor_tete", true, false) is not Node3D bout) return;
         // Rapport entre la tête posée et celle pour laquelle ce cou a été dessiné, dans l'échelle du cou.
-        float a = Section($"{def.Animal}_{Slots.Tete}"), b = (Pendant(tete) is > 0 and var bas ? bas : Section($"{tete.Animal}_{Slots.Tete}")) * Accorde(Slots.Tete, tete, def) * echelle;
+        float taille = Accorde(Slots.Tete, tete, def) * echelle, a = Section($"{def.Animal}_{Slots.Tete}"), b = (Pendant(tete) is > 0 and var bas ? bas : Section($"{tete.Animal}_{Slots.Tete}")) * taille;
         if (a < 0.01f || b < 0.01f) return;
-        bool pend = Pendant(tete) > 0; float k = Mathf.Clamp(Mathf.Snapped(b / a, 0.02f), pend ? 0.48f : 0.40f, 1.8f);
-        // Un cou ne finit jamais plus gros que l'arrière de la tête : sinon il l'avale (crâne de loup dans l'encolure du crocodile).
-        if (!pend && !propre && BordDe(def.Id, Slots.Tete).Gros is > 0.01f and var collet && BordDe(tete.Id, null).Gros is > 0.01f and var crane)
-            k = Mathf.Clamp(Mathf.Snapped(Mathf.Min(k, 0.94f * crane * Accorde(Slots.Tete, tete, def) * echelle / collet), 0.02f), 0.36f, 1.8f);
+        bool pend = Pendant(tete) > 0; float k = b / a; var ligne = SCou.Ligne(cou);
+        if (!pend && !propre)
+        {
+            Bord collet = BordDe(def.Id, Slots.Tete), crane = BordDe(tete.Id, null);
+            // Un cou ne finit jamais plus gros que l'arrière de la tête : sinon il l'avale (crâne de loup dans l'encolure du crocodile).
+            if (collet.Gros > 0.01f && crane.Gros > 0.01f) k = Mathf.Min(k, 0.94f * crane.Gros * taille / collet.Gros);
+            // Les largeurs tranchent : une coupe droite grossit un cou dressé, et laisserait une grosse tête posée sur un fil.
+            if (collet.Large > 0.01f && crane.Large > 0.01f) { float r = crane.Large * taille / collet.Large; k = Mathf.Clamp(k, 0.85f * r, 1.2f * r); }
+        }
+        k = Mathf.Clamp(Mathf.Snapped(k, 0.02f), pend ? 0.48f : 0.22f, ligne != null ? 2.2f : 3.2f);
         if (Mathf.Abs(k - 1f) < 0.05f) return;
         var fin = PartValidator.RelativeTransform(bout, cou).Origin; float l2 = fin.LengthSquared(); if (l2 < 1e-5f) return;
-        int i = 0; var ligne = SCou.Ligne(cou);
+        // Grosse tête : la racine s'élargit un peu aussi, l'encolure monte en cône au lieu de s'ouvrir en trompette. Petite tête : l'affinage
+        // part de plus bas, et un cou trapu s'étire pour que la pente reste douce.
+        float racine = k > 1f ? Mathf.Min(1.45f, 1f + 0.22f * (k - 1f)) : 1f, debut = k > 1f ? 0.15f - 0.35f * Mathf.Min(1f, k - 1f) : 0.15f - 0.35f * Mathf.Clamp((0.7f - k) / 0.3f, 0f, 1f);
+        float trapu = Mathf.Clamp(1.6f * BordDe(def.Id, null).Large / Mathf.Sqrt(l2) - 0.6f, 0f, 1f), tire = pend || ligne != null ? 1f : 1f + trapu * Mathf.Clamp(0.9f * (0.7f - k), 0f, 0.35f);
+        // Seule la chair suit une grosse tête : les mèches s'écartent avec elle sans grandir autant, sinon une crinière devient une bosse.
+        float pied = 1.3f * BordDe(def.Id, null).Large, col = 1.3f * BordDe(def.Id, Slots.Tete).Large;
+        float Ecarte(float r, float e, float t) { float chair = Mathf.Lerp(pied, col, Mathf.Clamp(t, 0f, 1f)); return e <= 1f || r <= chair || chair < 0.01f ? e : (chair * e + (r - chair) * Mathf.Pow(e, 0.25f)) / r; }
+        int i = 0;
         foreach (var m in SeamFuser.OwnMeshes(cou).ToList())
         {
             var key = (def.Id, $"bout {k:0.00}{pend}", i++);
@@ -302,14 +315,26 @@ public static partial class CreatureAssembler
                 _fitted[key] = mesh = SoftNormals.Nomme(SpineCurve.Warp(m.Mesh, v =>
                 {
                     var p = xf * v; float t = p.Dot(fin) / l2; var axe = fin * t;
-                    if (ligne != null) { float q = SCou.Rang(ligne, p); axe = SCou.Point(ligne, q); return back * (axe + (p - axe) * Mathf.Lerp(1f, k, Mathf.SmoothStep(0.35f, 1f, q / (ligne.Length - 1f)))); }
+                    if (ligne != null) { float q = SCou.Rang(ligne, p); axe = SCou.Point(ligne, q); return back * (axe + (p - axe) * Mathf.Lerp(1f, k, Mathf.SmoothStep(k > 1f ? 0f : 0.35f, 1f, q / (ligne.Length - 1f)))); }
                     // Ce qui dépasse l'ancre était fait pour se perdre dans une grosse tête : une petite s'y noierait.
-                    var pose = t > 1f && k < 1f ? fin * (1f + (t - 1f) * k * k * 0.5f) : axe;
-                    return back * (pose + (p - axe) * Mathf.Lerp(1f, k, pend ? Mathf.SmoothStep(-0.2f, 1f, t) : Mathf.SmoothStep(0.15f, 0.95f, t)));
+                    var pose = t > 1f && k < 1f ? fin * (tire + (t - 1f) * k * k * 0.5f) : t > 0f ? axe * tire : axe;
+                    return back * (pose + (p - axe) * Ecarte((p - axe).Length(), Mathf.Lerp(racine, k, pend ? Mathf.SmoothStep(-0.2f, 1f, t) : Mathf.SmoothStep(debut, 0.95f, t)), t));
                 }), $"{key}");
             }
             m.Mesh = mesh;
         }
+        if (tire > 1f) bout.Position += PartValidator.RelativeTransform(bout.GetParent<Node3D>(), cou).Basis.Inverse() * (fin * (tire - 1f));
+    }
+
+    /// <summary>
+    /// Une tête agrandie grandit depuis son attache : un crâne qui n'a presque rien sous elle (corbeau, crocodile) finirait perché sur la
+    /// nuque. Il redescend de ce qu'il a gagné, pour que le cou entre au milieu de son arrière.
+    /// </summary>
+    static void Enchasse(Creature c, Node3D tete, PartDef def)
+    {
+        float s = tete.Scale.Y; var crane = BordDe(def.Id, null); float monte = 0.5f * (crane.Haut - crane.Bas) * (s - 1f);
+        if (c.Neck == null || s <= 1.001f || monte <= 0f || Pendant(def) > 0) return;
+        tete.Position += PartValidator.RelativeTransform(tete.GetParent<Node3D>(), c.BodyPivot).Basis.Inverse() * (Vector3.Down * monte * PartValidator.RelativeTransform(c.Neck, c.BodyPivot).Basis.Scale.Y);
     }
 
     /// <summary>
@@ -750,7 +775,7 @@ public static partial class CreatureAssembler
                 Effile(inst, def, bp.Def(Slots.Tete), bp.ScaleOf(Slots.Tete));
                 if (SCou.Ligne(inst) == null && inst.FindChild("Anchor_tete", true, false) is Node3D nuque) AccordeRacine(bp, Slots.Cou, inst, new[] { Vector3.Zero, PartValidator.RelativeTransform(nuque, inst).Origin }, 0.8f);
             }
-            if (slot == Slots.Tete) inst.Scale *= Accorde(slot, def, bp.Def(Slots.Cou));
+            if (slot == Slots.Tete) { inst.Scale *= Accorde(slot, def, bp.Def(Slots.Cou)); Enchasse(c, inst, def); }
             if (slot == Slots.Cou) { c.Neck = inst; c.NeckBase = Level(c, 0.45f) * bp.RotOf(slot); ApplyRotation(inst, c.NeckBase); }
             if (slot == Slots.Tete) { c.Head = inst; c.HeadBase = Level(c, 0.55f) * bp.RotOf(slot) * Coiffe(c, inst, def); ApplyRotation(inst, c.HeadBase); }
             if (slot == Slots.Queue) c.TailBase = bp.RotOf(slot);
