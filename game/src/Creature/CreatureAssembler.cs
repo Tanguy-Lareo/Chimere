@@ -202,6 +202,16 @@ public static partial class CreatureAssembler
     static readonly System.Collections.Generic.Dictionary<string, float> _sections = new();
 
     /// <summary>Section d'une pièce d'origine (« lion_cou ») : moyenne de sa largeur et de sa hauteur ; 0 si l'animal n'en a pas.</summary>
+    static readonly System.Collections.Generic.Dictionary<string, float> _profondeurs = new();
+
+    /// <summary>Longueur d'une pièce d'origine, d'avant en arrière.</summary>
+    static float Profondeur(string id)
+    {
+        lock (_sections) if (_profondeurs.TryGetValue(id, out float v)) return v;
+        float r = 0; if (PartRegistry.Get(id)?.Model?.Instantiate<Node3D>() is { } n) { foreach (var m in SeamFuser.OwnMeshes(n)) r = Mathf.Max(r, m.GetAabb().Size.Z); n.Free(); }
+        lock (_sections) return _profondeurs[id] = r;
+    }
+
     static float Section(string id)
     {
         lock (_sections) if (_sections.TryGetValue(id, out float v)) return v;
@@ -224,7 +234,10 @@ public static partial class CreatureAssembler
     {
         if (porteuse == null || piece.Animal == porteuse.Animal) return 1f;
         float a = Section($"{piece.Animal}_{slot}"), b = Section($"{porteuse.Animal}_{slot}");
-        return a < 0.01f || b < 0.01f ? 1f : Mathf.Clamp(Mathf.Sqrt(b / a), 0.75f, slot == Slots.Tete ? 1.9f : 1.55f);
+        if (a < 0.01f || b < 0.01f) return 1f;
+        // Une tête ronde vue de face paraît aussi grosse qu'une longue ; de profil elle se perd sur le corps d'un rhinocéros. On lui rend une part du volume.
+        float rond = slot == Slots.Tete ? Mathf.Clamp(Mathf.Pow(Profondeur($"{porteuse.Animal}_{slot}") / b / Mathf.Max(0.8f, Profondeur($"{piece.Animal}_{slot}") / a), 0.45f), 1f, 1.35f) : 1f;
+        return Mathf.Clamp(Mathf.Sqrt(b / a) * rond, 0.42f, slot == Slots.Tete ? 1.9f : 1.55f);   // une tête d’orque sur un corbeau : deux fois celle du corbeau, pas quatre
     }
 
     static readonly System.Collections.Generic.Dictionary<string, float> _pendants = new();

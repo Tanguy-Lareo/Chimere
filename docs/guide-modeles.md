@@ -273,6 +273,8 @@ Singes (chimpanzé, gorille) :
   un serpent n'a qu'à ne pas avoir de `avant`. Sur une bête à pattes, la queue descend au sol et suit.
 - Un nœud vide `Spire` dans une telle queue : elle se love en crosse au calme, se dresse au-dessus de l'échine à la menace et fouette (`ProceduralWalker.Spire.cs`). La modeler droite, une bague de couleur par os.
 - Racine de queue et bout de cou s'accordent seuls à la pièce voisine, même gonflée (`Raccorde`, `Effile`).
+- Tailles d'origine d'un mélange : une tête étrangère se rapproche de celle qu'elle remplace (`Accorde`, de 0,42 à 1,9 ; une tête ronde compte par son volume), et une
+  nageoire étrangère fait près de la moitié du tronc (`SortNageoires`). La taille choisie par le joueur s'y multiplie, elle n'est jamais corrigée.
 - Tronc, cou et queue : mêmes courbes `haut`, `bas`, `large`, en `cuirasse_` (alpha 0,8 ou 0,7), pour que rien ne marque leur limite.
 - `murene.mouchetures` : taches rognées au bord des facettes, à 1,2 mm de la peau ; plus haut, elles flottent près des soudures.
 - Planche : clé `gueule` (degrés) pour ouvrir la mâchoire comme sur l'artwork. `flotte` prend le corps lové.
@@ -382,6 +384,7 @@ godot --path game res://scenes/Melanges.tscn -- --pres=queue "--liste=loup+queue
 ```
 - Bête immobile sur le vrai terrain : `World.tscn -- --planete=7 --essai --volet=aplomb [--seul=sauts|corps] [--betes=loup,ours] [--vues=dossier]`. Qui déplace une bête d'un coup prévient sa marche (`Walker.Arrive()`), sinon ses pieds gardent la hauteur de l'ancien sol.
 - Bêtes en pente : `Pentes.tscn -- [--creatures=loup,varan|toutes] [--angle=20]` mesure la semelle entière à l'arrêt, au pas et en course, en montée, en descente, de travers et de biais ; `--vues=dossier --allure=arret|pas|course` les photographie (avec `--fixed-fps 60`).
+  En côte, la hauteur d'un pied se lit à l'aplomb de sa place (`SousSaPlace`) : un pied levé vise loin devant, donc plus haut, et soulèverait le tronc.
 - Têtes agrandies ou réduites : `CreatureAssembler.Effile` donne au bout du cou la largeur du crâne posé, `Enchasse` redescend un crâne à base plate. Les
   deux lisent la largeur du modèle à l'ancre `tete` et à la racine de la tête : garder ces deux coupes franches et sans mèche. À 100 %, l'animal d'origine n'est pas touché ;
   `Etapes.tscn -- --maillages` le prouve (empreinte de chaque peau soudée, à comparer avant et après) et donne le temps d'assemblage.

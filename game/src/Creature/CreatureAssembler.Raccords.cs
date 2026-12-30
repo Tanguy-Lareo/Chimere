@@ -246,6 +246,13 @@ public static partial class CreatureAssembler
 
     // ------------------------------------------------------------------ nageoires
 
+    /// <summary>Longueur d'une nageoire, de son attache à son point le plus loin.</summary>
+    static float Envergure(LegRig l, Node3D pivot)
+    {
+        var o = PartValidator.RelativeTransform(l.Root, pivot) * l.Upper.Position;
+        return new[] { l.Upper, l.Lower, l.Foot }.Distinct().SelectMany(SeamFuser.OwnMeshes).Distinct().SelectMany(m => { var xf = PartValidator.RelativeTransform(m, pivot); return m.Mesh.GetFaces().Select(v => (xf * v).DistanceTo(o)); }).DefaultIfEmpty(1f).Max();
+    }
+
     /// <summary>Une petite nageoire sur un gros corps se noierait dans le flanc : elle grandit un peu, et sa racine rejoint la surface.</summary>
     static void SortNageoires(Creature c, CreatureBlueprint bp, Node3D body)
     {
@@ -253,8 +260,11 @@ public static partial class CreatureAssembler
         foreach (var l in c.Fins)
         {
             string slot = Slots.Membres[l.Rang]; var def = bp.Def(slot); if (l.Souple || def == null || def.Animal == bp.Def(Slots.Corps)?.Animal) continue;
-            float k = Mathf.Min(1.8f, MatchWings(def, bp.Def(Slots.Corps))); if (k > 1.02f) l.Root.Basis = l.Root.Basis.Scaled(Vector3.One * k);
             chair ??= SeamFuser.OwnMeshes(body).SelectMany(m => { var xf = PartValidator.RelativeTransform(m, c.BodyPivot); return m.Mesh.GetFaces().Select(v => xf * v); }).ToArray();   // poil et plumes compris
+            float k = Mathf.Min(1.8f, MatchWings(def, bp.Def(Slots.Corps)));
+            // Une palme de phoque sous un bison reste une palme qui porte : sa lame fait près de la moitié du tronc. La taille voulue par le joueur s'y ajoute.
+            float voulu = Mathf.Max(0.05f, bp.ScaleOf(slot) / Mathf.Max(0.05f, bp.ScaleOf(Slots.Corps)));
+            k = Mathf.Max(k, Mathf.Min(2.6f, 0.46f * (chair.Max(v => v.Z) - chair.Min(v => v.Z)) * voulu / Mathf.Max(0.05f, Envergure(l, c.BodyPivot)))); if (k > 1.02f) l.Root.Basis = l.Root.Basis.Scaled(Vector3.One * k);
             // De combien ses points s'enfoncent sous le flanc : une nageoire couchée vers l'arrière y disparaît tout entière.
             float cote = (PartValidator.RelativeTransform(l.Root, c.BodyPivot) * l.Upper.Position).X < 0 ? -1f : 1f;
             float Flanc(Vector3 o)

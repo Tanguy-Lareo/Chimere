@@ -50,6 +50,19 @@ large = _c((-1.32, 0.042), (-1.15, 0.060), (-0.95, 0.105), (-0.65, 0.190), (-0.3
 milieu = _c((-1.32, 0.485), (-1.10, 0.545), (-0.766, 0.625), (-0.40, 0.640), (0.10, 0.640), (0.60, 0.635), (0.90, 0.650), (1.115, 0.660))
 
 
+def cambre(q):
+    """L'échine de l'artwork est un arc : la queue plonge, la tête se lève. Tout est modelé droit, puis cambré à la fin, attaches comprises ;
+    le crâne monte d'un bloc, pour que la dent garde son siège. Pas davantage : échouée, la caudale s'enfoncerait dans la grève."""
+    y = q[1]
+    dz = 0.080 * pas(-0.10, 0.60, y) - 0.170 * max(0.0, (-0.10 - y) / 1.30) ** 1.6
+    return (q[0], y, q[2] + dz)
+
+
+def _arc(m):
+    m.v = [Vector(cambre(p)) for p in m.v]
+    return m
+
+
 def _al(p, g):
     x, a = abs(p[0]), g * 1.7
     return 0.5 * (math.sin(15 * p[1] + 11 * p[2] + a) * math.cos(14 * p[2] - 12 * x + 2.1 * a) + math.sin(29 * p[1] - 25 * p[2] + 3.3 * a + 17 * x))
@@ -360,30 +373,31 @@ def queue():
 def animal(seulement=None):
     a = Animal(A)
     p, n = crane().poser(OEIL)
-    ou = tuple(p + n * 0.006)
+    ou = cambre(p + n * 0.006)
+    cou_, tete_, queue_, dos_, epaule, coude, hanche, machoire, siege, q2, q3 = map(cambre, (COU, TETE, QUEUE, DOS_A, EPAULE, COUDE, HANCHE, MACHOIRE, SIEGE, Q2, Q3))
     regard = a.pose("yeux", ou, pitch=0, yaw=22, roll=2)
     veut = lambda t: not seulement or t in seulement
     if veut("corps"):
-        a.piece("corps", CORPS, [("Corps", corps(), CORPS, None)], [
-            ("Anchor_cou", COU), ("Anchor_queue", QUEUE), ("Anchor_dos", DOS_A), ("Anchor_avant_L", EPAULE), ("Anchor_arriere_L", HANCHE)])
+        a.piece("corps", CORPS, [("Corps", _arc(corps()), CORPS, None)], [
+            ("Anchor_cou", cou_), ("Anchor_queue", queue_), ("Anchor_dos", dos_), ("Anchor_avant_L", epaule), ("Anchor_arriere_L", hanche)])
     if veut("cou"):
-        a.piece("cou", COU, [("Cou", cou(), COU, None)], [("Anchor_tete", TETE)])
+        a.piece("cou", cou_, [("Cou", _arc(cou()), cou_, None)], [("Anchor_tete", tete_)])
     if veut("tete") or veut("cornes"):
-        t = tete()
+        t = _arc(tete())
         if veut("tete"):
-            a.piece("tete", TETE, [("Tete", t, TETE, None)], [("Anchor_bouche", MACHOIRE), ("Anchor_yeux_L", ou, None, regard), ("Anchor_oreilles_L", (0.200, 0.800, 0.700))])
+            a.piece("tete", tete_, [("Tete", t, tete_, None)], [("Anchor_bouche", machoire), ("Anchor_yeux_L", ou, None, regard), ("Anchor_oreilles_L", cambre((0.200, 0.800, 0.700)))])
         if veut("cornes"):
-            a.cornes("cornes", dent_torse(), t, SIEGE, TETE)
+            a.cornes("cornes", _arc(dent_torse()), t, siege, tete_)
     if veut("bouche"):
-        a.piece("bouche", MACHOIRE, [("Jaw", bouche(), MACHOIRE, None)])
+        a.piece("bouche", machoire, [("Jaw", _arc(bouche()), machoire, None)])
     if veut("yeux"):
         a.piece("yeux", (0, 0, 0), [("Oeil", yeux(), (0, 0, 0), None)])
     if veut("avant"):
         h, b = avant()
-        a.piece("avant", EPAULE, [("Upper", h, EPAULE, None), ("Lower", b, COUDE, "Upper")])
+        a.piece("avant", epaule, [("Upper", _arc(h), epaule, None), ("Lower", _arc(b), coude, "Upper")])
     if veut("queue"):
         s1, s2, s3 = queue()
-        a.piece("queue", QUEUE, [("Seg1", s1, QUEUE, None), ("Seg2", s2, Q2, "Seg1"), ("Seg3", s3, Q3, "Seg2")])
+        a.piece("queue", queue_, [("Seg1", _arc(s1), queue_, None), ("Seg2", _arc(s2), q2, "Seg1"), ("Seg3", _arc(s3), q3, "Seg2")])
     return a
 
 
