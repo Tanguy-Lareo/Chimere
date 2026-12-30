@@ -481,7 +481,9 @@ public partial class Sauvages : Node3D
             if (e.Regime == Regime.Carnivore)
             {
                 foreach (var o in Betes) if (o.Vivante && o.E != e && o.E.Regime == Regime.Herbivore && ASaTaille(s, o) && !TropHaut(s, o) && Mathf.Lerp(0.12f, 0.75f, o.Vie / o.E.Vie) is var k && Plat(o.Pos, s.Pos) * k < mieux && s.Dessous == o.Dessous && Marche(s, o.Pos) * k is var d && d < mieux) { mieux = d; b = o; a = null; }   // la blessée d'abord
-                if (joueur && !Treve && s.Craint <= 0 && Lien(e) < 0.45f && (s.Piste == null || dj < 9f) && dj * (Lien(e) < -0.2f ? 0.7f : 1f) * (e.Aveugle ? 1f - 0.65f * Mathf.Min(1, _j.Tapage) : 1f) < Mathf.Min(mieux, 26f * vue * (1f + 0.4f * rode))) { moi = true; b = null; a = null; }
+                // Une meute partie pour un troupeau ne se rabat pas sur le joueur en plein jour, sauf s'il lui passe sous le nez ; la nuit, si.
+                bool ailleurs = s.Piste != null || rode < 0.5f && s.Nid.TChasse > 10f;
+                if (joueur && !Treve && s.Craint <= 0 && Lien(e) < 0.45f && (!ailleurs || dj < 9f) && dj * (Lien(e) < -0.2f ? 0.7f : 1f) * (e.Aveugle ? 1f - 0.65f * Mathf.Min(1, _j.Tapage) : 1f) < Mathf.Min(mieux, 26f * vue * (1f + 0.4f * rode))) { moi = true; b = null; a = null; }
             }
             if (moi || b != null || a != null) { s.Joueur = moi; s.Bete = b; s.Proie = a; Passe(s, Etat.Traque, 16f + (b != null ? Plat(b.Pos, s.Pos) / Mathf.Max(1f, s.Marche) : 0)); if (b != null) Lance(s); return; }   // le temps de ramper jusqu'au troupeau
         }

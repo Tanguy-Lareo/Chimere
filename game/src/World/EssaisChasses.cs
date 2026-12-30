@@ -53,7 +53,7 @@ static class EssaisChasses
         temps.Sort(); controle("affamé, il tue partout sur sa ronde", rates.Count == 0, $"{temps.Count} chasses sur {q.Circuit.Count}, {(temps.Count > 0 ? $"de {temps[0]:0} à {temps[^1]:0} s, médiane {temps[temps.Count / 2]:0} s" : "")} ; {string.Join(", ", rates)}");
     }
 
-    class Poursuite { public string Qui, Quoi; public bool Grand, Petite; public float De, Duree, Pres = 99, Loin; public string Fin = "en cours"; public int Vu; }
+    class Poursuite { public string Qui, Quoi; public (object, object) Cle; public bool Grand, Petite; public float De, Duree, Pres = 99, Loin; public string Fin = "en cours"; public int Vu; }
 
     /// <summary>Un joueur se promène, sans chasser ni être mordu : combien de chasses entre bêtes commencent à moins de soixante mètres de lui, et comment finissent-elles ?</summary>
     public static async Task Alentour(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
@@ -77,7 +77,7 @@ static class EssaisChasses
                 foreach (var s in v.Betes.Where(s => s.Vivante && !s.Marine && !s.Allie && s.Etat is Etat.Traque or Etat.Attaque && !s.Joueur && s.E.Chasse && (s.Bete is { Vivante: true } || s.Proie != null)))
                 {
                     object cible = s.Bete != null ? s.Bete : s.Proie; if (cours.TryGetValue(s, out var c)) continue; if (Plat(s.Pos, ici) > 60f) continue;
-                    var pc = s.Bete?.Pos ?? s.Proie.Pos; cours[s] = new Poursuite { Qui = s.E.Nom, Quoi = s.Bete?.E.Nom ?? "petite proie", Petite = s.Bete == null, Grand = s.E.Unique, De = Plat(s.Pos, pc), Loin = Plat(s.Pos, ici) }; c = cours[s]; cibles[s] = (s.Bete, s.Proie);
+                    var pc = s.Bete?.Pos ?? s.Proie.Pos; cours[s] = new Poursuite { Cle = (s.Nid, (object)s.Bete ?? s.Proie), Qui = s.E.Nom, Quoi = s.Bete?.E.Nom ?? "petite proie", Petite = s.Bete == null, Grand = s.E.Unique, De = Plat(s.Pos, pc), Loin = Plat(s.Pos, ici) }; c = cours[s]; cibles[s] = (s.Bete, s.Proie);
                 }
                 foreach (var (s, c) in cours.ToArray())
                 {
@@ -97,10 +97,12 @@ static class EssaisChasses
             }
             nids += vus.Count; nidsVides += vus.Count(x => x.Morts >= x.Effectif); GD.Print($"[essai]   lieu {n + 1}, {Biomes.Nom(p.ZoneAt(lieux[n]))} : {faites.Count - avant} chasses, dont {faites.Skip(avant).Count(f => f.Fin == "tuée")} réussies ({faites.Skip(avant).Count(f => !f.Petite)} après une bête, {faites.Skip(avant).Count(f => !f.Petite && f.Fin == "tuée")} réussies)");
         }
-        j.Voulu = Vector3.Zero; v.Tuee -= Tombe; var gros = faites.Where(f => !f.Petite).ToList(); var petites = faites.Where(f => f.Petite).ToList(); float H = (float)heures;
+        j.Voulu = Vector3.Zero; v.Tuee -= Tombe; var poursuivants = faites.Count(f => !f.Petite); var gros = Chasses(faites.Where(f => !f.Petite)); var petites = Chasses(faites.Where(f => f.Petite)); float H = (float)heures;
+        // Une meute sur une bête, c'est une chasse, non une par gueule ; réussie si l'une d'elles la tue.
+        static List<Poursuite> Chasses(IEnumerable<Poursuite> l) => l.GroupBy(f => f.Cle).Select(q => q.FirstOrDefault(f => f.Fin == "tuée") ?? q.Last()).ToList();
         string Bilan(List<Poursuite> l) => $"{l.Count / H:0.0} chasses/h, {l.Count(f => f.Fin == "tuée") / H:0.0} réussies/h [{string.Join(", ", l.GroupBy(f => f.Fin).OrderByDescending(x => x.Count()).Select(x => $"{x.Key} {x.Count()}"))}]";
         GD.Print($"[essai]   alentour : {betes / (float)mesures:0.0} bêtes en moyenne, {herb / (float)mesures:0.0} herbivores, {carn / (float)mesures:0.0} chasseurs ; {v.Meutes / H:0.0} meutes parties/h ; {tuees.Count / H:0.0} bêtes mortes/h ; le grand prédateur : {gros.Count(f => f.Grand)} chasses");
-        controle("on voit chasser entre bêtes", gros.Count / H is > 2f and < 40f && gros.Count(f => f.Fin == "tuée") is var ok && ok / H is > 0.9f and < 12f, $"en {H:0.0} h, après une bête : {Bilan(gros)} ; après une petite proie : {Bilan(petites)}");
+        controle("on voit chasser entre bêtes", gros.Count / H is > 2f and < 40f && gros.Count(f => f.Fin == "tuée") is var ok && ok / H is > 0.9f and < 12f, $"en {H:0.0} h, après une bête : {Bilan(gros)}, {poursuivants / H:0.0} poursuivants/h ; après une petite proie : {Bilan(petites)}");
         controle("les troupeaux tiennent", nidsVides <= nids * 0.1f, $"{nidsVides} nids d'herbivores vidés sur {nids} approchés");
     }
     static readonly Dictionary<Sauvage, (Sauvage, Animal)> cibles = new();
