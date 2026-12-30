@@ -209,12 +209,19 @@ public partial class Testeur
         for (int n = 0; n < 3 && !Mort; n++) if (await Gorgee()) return true; return false;
     }
 
+    /// <summary>On ne reprend pas haleine à la nage : on s'y épuise. Retour à la rive d'abord.</summary>
+    async Task AuSec()
+    {
+        if (Mort || M.Joueur.Aquatique || !M.Joueur.Nage || Rive() is not { } r) return; _versRive = true; var bord = M.Globe.VersPlanete(r);
+        await Va(() => M.Globe.VersScene(bord), 0.8f, 20, false, () => !M.Joueur.Nage && M.Joueur.ProfondeurEau < 0.02f, false); _versRive = false;
+    }
+
     async Task<bool> Gorgee()
     {
         if (M.Joueur.Aquatique) return true; if ((Eau() ?? (M.Pistes?.Eau is { } loin ? M.Globe.VersScene(loin.But * M.Globe.P.Rayon) : null)) is not { } p0) { Dit("pas d'eau douce à 260 m"); return false; }
         if (!_vol && M.Pistes?.Eau is { } piste && M.Pistes.Traces > 0.5f) { await Suis(piste.Pts, () => M.Survie.Invite.Contains("boire")); if (Mort) return false; p0 = Eau(false, 60) ?? M.Globe.VersScene(piste.But * M.Globe.P.Rayon); }   // la scène a bougé sous elle : le point d'eau se relit
         var dir = M.Globe.VersPlanete(p0); if (!M.Survie.Invite.Contains("boire")) await Va(() => M.Globe.VersScene(dir), 0.5f, 90, true, () => !M.Joueur.EnVol && M.Survie.Invite.Contains("boire")); await Temps(0.6f);
-        float s0 = M.Survie.Soif; Lettre(Key.E, true); await Attend(() => M.Survie.Soif > M.Survie.SoifMax * 0.95f || Mort || !M.Survie.Invite.Contains("boire") && M.Survie.Soif > s0 + 3, 9); Lettre(Key.E, false); return M.Survie.Soif > s0;
+        float s0 = M.Survie.Soif; Lettre(Key.E, true); await Attend(() => M.Survie.Soif > M.Survie.SoifMax * 0.95f || Mort || !M.Survie.Invite.Contains("boire") && M.Survie.Soif > s0 + 3, 9); Lettre(Key.E, false); bool bu = M.Survie.Soif > s0; await AuSec(); return bu;
     }
 
     /// <summary>Suit les traces des bêtes qui vont boire, comme un joueur : le regard une dizaine de mètres devant.</summary>
@@ -355,7 +362,7 @@ public partial class Testeur
             // Qui nage ou marche ne rattrape pas ce qui plane, et une nageuse ne monte pas sur la rive.
             bool mer = M.Joueur.Aquatique; var s = await Cherche(x => _vol || (mer ? x.Marine : x.E.Stats.Aisance < 1f), 100) ?? (Mort ? null : await Cherche(x => true, 50)); if (s == null) { if (!Mort) Controle("trouver une bête à menacer", false); return; }
             // On souffle d'abord, on approche ensuite : l'inverse laissait à la bête vingt secondes pour s'éloigner. Et l'on ne crie pas de loin.
-            await Attend(() => Mort || M.Survie.Endurance > 45 && Seconde - _tMenace > 5, 20); await Va(() => s.Vivante ? s.Pos : null, 8 + s.Rayon, 40, false, null, false, true, true);
+            await AuSec(); await Attend(() => Mort || M.Survie.Endurance > 45 && Seconde - _tMenace > 5, 20); await Va(() => s.Vivante ? s.Pos : null, 8 + s.Rayon, 40, false, null, false, true, true);
             if (Plat(s.Pos, Moi) > 10 + s.Rayon && passes++ < 4) { essai--; continue; } Oriente(s.Pos, 1); _tMenace = Seconde; var avant = M.Survie.DernierEffet;
             Suit($"  X sur {s.E.Nom} ({s.E.Humeur}) à {Plat(s.Pos, Moi):0.0} m, état {s.Etat}, moi {M.Joueur.VitesseSol:0.0} m/s, furtive {M.Joueur.Furtive}");
             await Tape(Key.X); await Temps(0.9f); r = M.Survie.DernierEffet; ok = r != null && r != avant && r.Total > 0;
