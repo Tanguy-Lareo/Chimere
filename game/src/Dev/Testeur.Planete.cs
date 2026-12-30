@@ -446,13 +446,16 @@ public partial class Testeur
         else
         {
             if (await Vignette(piece.Id) is { } r) { await Vers(r); await Images(3); await Clic(); await Images(6); } Controle("acheter une pièce", b.Blueprint.Def(Slots.Queue) == piece, $"{piece.DisplayName}, {reste} puis {l.Reste(b.Blueprint)} ADN libres"); Repere("première pièce achetée");
-            float t0 = b.Blueprint.ScaleOf(Slots.Queue); await MoletteSur(Slots.Queue, 2); Controle("la molette grossit la pièce", b.Blueprint.ScaleOf(Slots.Queue) > t0 || l.Reste(b.Blueprint) < 3, $"{t0:0.00} puis {b.Blueprint.ScaleOf(Slots.Queue):0.00}"); await Regarde("achat");
+            float t0 = b.Blueprint.ScaleOf(Slots.Queue); var gros = b.Blueprint.Clone(); gros.Parts[Slots.Queue].Scale = t0 + 0.2f;
+            if (_vol && CreatureStats.Compute(gros).Aisance < 1.05f) Dit("plus grosse, cette queue me clouerait au sol : je la laisse");
+            else { await MoletteSur(Slots.Queue, 2); Controle("la molette grossit la pièce", b.Blueprint.ScaleOf(Slots.Queue) > t0 || l.Reste(b.Blueprint) < 3, $"{t0:0.00} puis {b.Blueprint.ScaleOf(Slots.Queue):0.00}"); } await Regarde("achat");
         }
         if (_souple) await Etoffe();
         // Repeindre : l'onglet, le pot, une teinte proposée, un clic sur la bête.
         await Clique("PEINTURE"); await Temps(0.8f); Controle("l'onglet Peinture s'ouvre", b.ModePeinture); int c0 = b.Blueprint.Peinture.Couches.Count; await Clique("Pinceau"); var corps = b.PartScreenRects(Slots.Corps);
         if (corps.Count > 0) { var c = corps[0].GetCenter(); await Vers(c + new Vector2(-40, 0)); Bouton(MouseButton.Left, true); await Vers(c + new Vector2(40, 6), 0.6f, MouseButtonMask.Left); Bouton(MouseButton.Left, false); await Temps(0.6f); } Controle("un trait de pinceau se pose", b.Blueprint.Peinture.Couches.Count > c0, $"{b.Blueprint.Peinture.Couches.Count} couche(s)"); await Regarde("peinture");
         int gen = l.F.Generation; await Clique("RENAÎTRE"); await Arrive(); Controle("une nouvelle génération naît", M.Aventure.L.F.Generation == gen + 1 && Session.Current.Peinture.Couches.Count > c0, $"génération {M.Aventure.L.F.Generation}"); await Regarde("renaissance"); Repere("première évolution");
+        if (_vol && M.Joueur.Aisance < 1f) { var st = M.Joueur.Bete.Stats; Dit($"ATTENTION : elle ne vole plus : aisance {M.Joueur.Aisance:0.00}, voilure {st.Voilure:0.0} pour {st.Weight:0.0} de poids, {M.Joueur.Bete.Wings.Count} aile(s) ; {string.Join(", ", Session.Current.Parts.Select(x => $"{x.Key} {x.Value.Id} {x.Value.Scale:0.00}"))}"); }
         _vol = M.Joueur.Aisance >= 1f;
     }
 
