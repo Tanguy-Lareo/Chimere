@@ -70,11 +70,16 @@ public static partial class CreatureAssembler
     /// <summary>Affinage du tronc vers une pièce plus fine que lui, dans le repère du corps avant qu'il ne plie ; null s'il n'y a rien à faire.</summary>
     static System.Func<Vector3, Vector3> Affinage(CreatureBlueprint bp, Node3D body, string slot, out string cle)
     {
-        var (b, k, net) = Bout(bp, slot); cle = $"{slot} {k:0.00}"; if (!net || k > 0.95f || body.FindChild("Anchor_" + slot, true, false) is not Node3D ancre) return null;
+        var (b, bout, net) = Bout(bp, slot); float k = net ? bout : 1f, brut = b.Gros / bout;
+        // Tête bien trop petite : le tronc se resserre avec la racine du cou, même entre pièces d’un même animal.
+        if (slot == Slots.Cou && Mathf.Snapped(Resserre(bp), 0.02f) is < 0.95f and var serre) { k = Mathf.Min(k, serre); brut = BordDe(bp.Def(Slots.Corps).Id, slot).Gros; }
+        cle = $"{slot} {k:0.00}"; if (k > 0.95f || body.FindChild("Anchor_" + slot, true, false) is not Node3D ancre) return null;
         Transform3D Repos(Node3D a) => a.HasMeta("rest") ? a.GetMeta("rest").AsTransform3D() : a.Transform;
-        var o = Repos(ancre).Origin; float sens = slot == Slots.Queue ? -1f : 1f, gros = b.Gros / k, loin = 2.2f * gros;
+        var o = Repos(ancre).Origin; float sens = slot == Slots.Queue ? -1f : 1f, gros = brut, loin = 2.2f * gros;
         // Jamais plus loin que les pattes, sauf si elles touchent le bout (nageoires pelviennes) : elles suivent alors le mouvement.
         if (body.FindChild(slot == Slots.Queue ? "Anchor_arriere_L" : "Anchor_avant_L", true, false) is Node3D patte && sens * (o.Z - Repos(patte).Origin.Z) is var d && d > 0.5f * gros) loin = Mathf.Min(loin, d);
+        // Sans cou pour adoucir la pente, une petite tête sortirait d’un mur : l’affinage court plus loin, les pattes suivent.
+        if (slot == Slots.Cou && bp.Def(slot) == null) loin = Mathf.Max(loin, 1.8f * gros * Mathf.Clamp((0.9f - k) / 0.4f, 0f, 1f));
         return v => { float t = Mathf.SmoothStep(0f, 1f, 1f + sens * (v.Z - o.Z) / loin), e = Mathf.Lerp(1f, k, t); return new Vector3(o.X + (v.X - o.X) * e, o.Y + (v.Y - o.Y) * e, v.Z); };
     }
 

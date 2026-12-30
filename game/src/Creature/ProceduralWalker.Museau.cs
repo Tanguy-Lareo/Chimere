@@ -16,14 +16,20 @@ public partial class ProceduralWalker
     float _crochet;            // bec crochu : de combien sa pointe regarde plus bas que la bouche (rad)
     float _epaules = 9f;       // jusqu'où l'encolure plonge sans que la tête s'enfonce entre des bras géants
     float _ailesDevant;        // 0 à 1 : les griffes des ailes ouvertes passent devant la gueule
+    float _poseTete = 1f;   // bête démesurée : un cou étiré ou une tête lourde se lèvent moins, et plus lentement
     float _souffleTete = 1f;   // un très long cou amplifie le souffle : il lui faut moins d'angle
 
     IEnumerable<string> PrepareMuseau()
     {
-        _museauRepos = _crochet = 0f; _epaules = 9f; _ailesDevant = 0f; _souffleTete = 1f; if (_c.Head == null) yield break;
+        _museauRepos = _crochet = 0f; _epaules = 9f; _ailesDevant = 0f; _souffleTete = _poseTete = 1f; if (_c.Head == null) yield break;
         _c.BodyPivot.Transform = new Transform3D(new Basis(Vector3.Right, PosturePitch), new Vector3(0, RestHeight, _bodyZ));
         PoseHead(PosturePitch, 0, 0, 0); _crochet = Crochu(); _museauRepos = Museau(); yield return "marche, museau";
         var bouche = MouthPoint();
+        if (_libre)
+        {
+            float portee = (bouche - PartValidator.RelativeTransform(_c.Neck ?? _c.Head, _c).Origin).Length(), crane = SeamFuser.OwnMeshes(_c.Head).Select(m => (PartValidator.RelativeTransform(m, _c) * m.GetAabb()).Size.Length()).DefaultIfEmpty(0f).Max();
+            _poseTete = Mathf.Clamp(Mathf.Min(0.75f / Mathf.Max(0.1f, portee), 0.7f * _c.BodyLength / Mathf.Max(0.1f, crane)), 0.35f, 1f);
+        }
         _souffleTete = Mathf.Min(1f, 1.1f / Mathf.Max(0.1f, (bouche - PartValidator.RelativeTransform(_c.Neck ?? _c.Head, _c).Origin).Length()));
         MesureEpaules(); PoseHead(PosturePitch, 0, 0, 0); yield return "marche, épaules";
         // Ailes ouvertes, telles que modelées : jusqu'où vont-elles vers l'avant, près de l'axe et plus haut que le sol ?

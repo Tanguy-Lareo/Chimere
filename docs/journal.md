@@ -862,3 +862,15 @@ Attention : cette section et sa planche dévoilent les secrets.
 - **Essais** : `--vie --volet=curee`, `--vie --cycle --volet=chasses`, `--cycle --volet=arrivees`. Le volet `dangers` exigeait une rive à moins de 26° au
   lac de lave du cratère ; il prend maintenant la plus plate, 40° au plus. Il manquait au contrôle complet, comme `sols` et `faune` : ajoutés.
 - **Reste** : les meutes ne partent jamais après les herbivores ailés ; 6 chasses réussies sur 7 sur la planète 7, un peu facile.
+
+## 63. Jonctions de tête, suite
+
+- **Petite tête** : le bout du tronc se resserre avec la racine du cou (`Resserre`) ; plus de boule sous la gorge de l'ours à tête de corbeau.
+- **Tête géante** : le cou entre par l'arrière du crâne, et ses mèches restent dans l'enveloppe du crâne : ni toupet ni goitre.
+- **Sans cou** : une tête d'animal à encolure se redresse (`Redresse`) et sa nuque reste dans le tronc (homard à tête de poney).
+- **À l'arrêt** : une bête démesurée se redresse d'un trait et lève moins la tête. Extrême 3641 : 18,4 → 5,5 cm, seuil inchangé.
+- **Revue** : 64 mélanges au hasard, jugés à l'œil sous un angle : 51 bons, 10 moyens, 3 mauvais dont 2 corrigés ensuite. Reste le poulpe ×2,6 sur linceul.
+  Moyens restants : têtes marines géantes sur petits oiseaux, corolle ou poulpe sur rhinocéros, mentons au ras du sol.
+- **Originaux** : les 50 peaux à 100 % sont identiques ; temps d'assemblage stable.
+
+![](captures/100-jonctions-de-tete.jpg)

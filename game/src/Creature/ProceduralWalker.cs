@@ -628,7 +628,7 @@ public partial class ProceduralWalker : Node
         }
         need = need > 0f ? Mathf.Min(need, (_belly.Count == 0 ? 0.32f : 0.26f) * _c.LegLength) : -Mathf.Min(low, 0.3f * _c.LegLength);
         // La flexion tient d'une foulée à l'autre au lieu de céder à chaque pose : le tronc file droit.
-        _crouchHold = need >= _crouchHold ? need : Mathf.Lerp(_crouchHold, need, 1f - Mathf.Exp(-1.6f * dt));
+        _crouchHold = need >= _crouchHold ? need : Mathf.Lerp(_crouchHold, need, 1f - Mathf.Exp((_libre && Velocity.Length() < 0.05f ? -4f : -1.6f) * dt));   // arrêtée, une bête démesurée se redresse d’un trait
         if (low > 0f) _crouchHold = Mathf.Min(_crouchHold, Mathf.Max(need, 0f));
         need = low > 0f ? need : _crouchHold;
         // Ni plus bas que la patte la plus repliée : au-delà, c'est le pied qui passerait sous le sol.
