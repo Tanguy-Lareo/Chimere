@@ -235,7 +235,7 @@ public partial class Testeur
             while (k < pts.Count - 1 && pts[k].DistanceTo(Ici) * g.P.Rayon < 9f) k++; if (_voyage == pts) _iVoyage = k;
             // De l'eau en travers : on y entre reposée et sans courir, sinon l'endurance manque avant l'autre rive.
             bool gue = !_vol && !M.Joueur.Aquatique && !M.Joueur.Nage && pts.Skip(k).TakeWhile(q => q.DistanceTo(Ici) * g.P.Rayon < 32f).Any(q => g.P.Altitude(q) < -0.4f);
-            if (gue && M.Survie.Endurance < M.Survie.EnduranceMax * 0.85f) await Attend(() => Mort || M.Survie.Endurance > M.Survie.EnduranceMax * 0.95f || fini(), 12);
+            if (gue && M.Survie.Endurance < M.Survie.EnduranceMax * 0.85f) { await Attend(() => Mort || M.Joueur.VitesseSol < 0.3f || M.Joueur.Nage, 1); await Attend(() => Mort || M.Joueur.Nage || M.Survie.Endurance > M.Survie.EnduranceMax * 0.95f || fini(), 12); }
             var but = pts[k] * g.P.Rayon; if (!await Va(() => g.VersScene(but), 3f, 12, !gue, fini) && !fini()) k = Mathf.Min(k + 3, pts.Count - 1);
         }
         Suit($"  chemin de {long0:0} m suivi en {Seconde - t0:0} s, {(fini() ? "but atteint" : k >= pts.Count - 1 ? "jusqu'au bout" : "abandonné")}");
