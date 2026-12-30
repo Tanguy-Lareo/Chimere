@@ -221,5 +221,5 @@ void fragment(){
         premier?.CallDeferred(Control.MethodName.GrabFocus);
     }
 
-    void Va(string scene) => GetTree().ChangeSceneToFile($"res://scenes/{scene}.tscn");
+    void Va(string scene) { if (scene != "World") Traversee.Va(GetTree(), scene); else GetTree().ChangeSceneToFile($"res://scenes/{scene}.tscn"); }
 }

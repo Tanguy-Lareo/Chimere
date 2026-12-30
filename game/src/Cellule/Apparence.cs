@@ -23,8 +23,16 @@ public partial class Apparence : Node3D
     Vector2 _vitAvant;
     public float Fondu = 1f;
 
-    /// <summary>Fabrique d'avance les maillages de toutes les espèces : aucun à-coup quand l'une d'elles apparaît.</summary>
-    public static void Precharge() { foreach (var e in Bestiaire.Tous) { Mailles.Corps(e.Forme, e.Frequence); if (!_garnitures.ContainsKey(e)) _garnitures[e] = Garnit(e, e.Plan); } Mailles.Corps(Forme.Fuseau, Bestiaire.Joueur.Frequence); for (int v = 0; v < 8; v++) for (int f = 1; f <= 3; f++) Mailles.Boule(f, v); }
+    /// <summary>Un maillage à fabriquer : le calcul, pur, peut se faire hors du fil du jeu ; la pose appelle le moteur.</summary>
+    public record Piece(Func<Mailles.Toile> Taille, Action<Mailles.Toile> Range);
+
+    /// <summary>Les maillages de toutes les espèces, fabriqués d'avance : aucun à-coup quand l'une d'elles apparaît.</summary>
+    public static IEnumerable<Piece> Pieces()
+    {
+        foreach (var (f, n) in Bestiaire.Tous.Select(e => (e.Forme, e.Frequence)).Append((Forme.Fuseau, Bestiaire.Joueur.Frequence)).Distinct()) yield return new(() => Mailles.TailleCorps(f, n), t => Mailles.RangeCorps(f, n, t));
+        foreach (var e in Bestiaire.Tous) yield return new(() => Garnit(e, e.Plan), t => _garnitures[e] = t.Maillage());
+        for (int v = 0; v < 8; v++) for (int f = 1; f <= 3; f++) { int a = f, b = v; yield return new(() => Mailles.TailleBoule(a, b), t => Mailles.RangeBoule(a, b, t)); }
+    }
 
     public static void Libere() => _garnitures.Clear();
 
@@ -40,7 +48,7 @@ public partial class Apparence : Node3D
             m.SetShaderParameter("dessous", Matieres.V(_t.Dessous)); m.SetShaderParameter("opacite", _t.Opacite);
         }
         _mMembrane.SetShaderParameter("epaisseur", (float)plan.Nombre(Organite.Paroi));
-        if (!partage || !_garnitures.TryGetValue(e, out var g)) { g = Garnit(e, plan); if (partage) _garnitures[e] = g; }
+        if (!partage || !_garnitures.TryGetValue(e, out var g)) { g = Garnit(e, plan).Maillage(); if (partage) _garnitures[e] = g; }
         _mAppendices = Matieres.Neuve("appendice"); if (g.GetSurfaceCount() > 0) _appendices = Ajoute(g, _mAppendices, 0);
         Organes(e, plan);
         foreach (var m in new[] { _mParoi, _mMembrane, _mAppendices }) m.SetShaderParameter("nb_bras", e.Forme == Forme.Amibe ? Mailles.BoutsAmibe.Length : 0);
@@ -94,8 +102,8 @@ public partial class Apparence : Node3D
         }
     }
 
-    /// <summary>Cils, flagelles, piquants, bouche : un seul maillage.</summary>
-    static ArrayMesh Garnit(Espece e, Plan plan)
+    /// <summary>Cils, flagelles, piquants, bouche : un seul maillage. Calcul pur, sans appel au moteur.</summary>
+    static Mailles.Toile Garnit(Espece e, Plan plan)
     {
         var t = new Mailles.Toile(); var f = e.Forme; var c = e.Teintes.Cil; var sombre = c * 0.86f; var rng = new Random(31);
         float R(float a, float b) => a + (b - a) * (float)rng.NextDouble();
@@ -127,7 +135,7 @@ public partial class Apparence : Node3D
                 case Organite.Trompe: Mailles.Flagelle(t, f, a, f == Forme.Larve ? 0.9f : 0.95f, 0.13f, 0, new Color(0.80f, 0.60f, 0.52f), new Color(0.62f, 0.34f, 0.30f), Mailles.Genre.Trompe, 6); break;
             }
         }
-        return t.Maillage();
+        return t;
     }
 
     /// <summary>Recopie l'état de l'organisme ; « t » en secondes de jeu.</summary>

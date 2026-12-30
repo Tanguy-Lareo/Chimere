@@ -233,12 +233,13 @@ void sky(){
     void Tourne(Vector3 d) { if (_tCalme < 4f) return; _lacet = Mathf.Atan2(d.X, d.Z) - 0.5f; _tangage = Mathf.Clamp(Mathf.Asin(d.Y) * 0.7f, -0.9f, 0.9f); }
 
     /// <summary>Commence ou reprend la lignée de cette planète.</summary>
-    void Vit()
+    public bool Pret => _globe is { EnCalcul: false, P.Lieux.Count: > 0 };
+    public void Vit()
     {
         if (_globe.EnCalcul && _globe.P == null) return;
         var l = Lignee.Ouvre(_p.Copie()); Session.Lignee = l; Session.Planete = l.Planete.Copie();
         if (l.Creature is { IsPlayable: true } c) { Session.Current = c; GetTree().ChangeSceneToFile("res://scenes/World.tscn"); return; }
-        l.F.Generation = 0; l.Herite(Session.Heritage); Session.Current = l.Ancetre(Lignee.AnimalDe(Session.Heritage)); Session.Current.Name = ""; GetTree().ChangeSceneToFile("res://scenes/Builder.tscn");
+        l.F.Generation = 0; l.Herite(Session.Heritage); Session.Current = l.Ancetre(Lignee.AnimalDe(Session.Heritage)); Session.Current.Name = ""; Traversee.Va(GetTree(), "Builder");
     }
 
     void Explore()

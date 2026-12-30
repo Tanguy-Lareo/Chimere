@@ -39,7 +39,8 @@ public partial class Eau : Node3D
     static ShaderMaterial Priorite(ShaderMaterial m, int p) { m.RenderPriority = p; return m; }
     float R(float a, float b) => a + (b - a) * (float)_rng.NextDouble();
 
-    public void Pose(int palier) { _de = _vers = Paliers.Tous[palier]; _mel = 1; Jette(ref _actuel); Jette(ref _ancien); _actuel = Neuf(palier); }
+    /// <summary>Le même décor, déjà en place, reste : il serait refait à l'identique.</summary>
+    public void Pose(int palier) { if (_actuel != null && _actuel.Palier == palier && _ancien == null && _mel >= 1 && _actuel.Echelle == 1) return; _de = _vers = Paliers.Tous[palier]; _mel = 1; Jette(ref _actuel); Jette(ref _ancien); _actuel = Neuf(palier); }
 
     /// <summary>Amorce le fondu vers une nouvelle échelle autour d'un point.</summary>
     public void Passe(int palier, Vector2 centre)
@@ -79,7 +80,7 @@ public partial class Eau : Node3D
             d.N.Scale = Vector3.One * d.Echelle; d.N.Position = new Vector3(d.Centre.X * (1 - d.Echelle), d.Centre.Y * (1 - d.Echelle), 0); d.Mat.SetShaderParameter("fondu", d.Fondu);
             // Les premières tranches tout de suite ; ensuite, taillées sur un autre fil pour ne jamais faire d'à-coup.
             int c = Mathf.RoundToInt(cam.Position.X / Tranche); bool vide = d.T.Count == 0;
-            for (int i = c - 2; i <= c + 2; i++) { if (d.T.ContainsKey(i) || d.Chantiers.ContainsKey(i)) continue; int n = i, p = d.Palier; if (vide) Place(d, i, Taille(p, i)); else d.Chantiers[i] = Task.Run(() => Taille(p, n)); }
+            for (int i = c - Autour; i <= c + Autour; i++) { if (d.T.ContainsKey(i) || d.Chantiers.ContainsKey(i)) continue; int n = i, p = d.Palier; if (vide) Place(d, i, Taille(p, i)); else d.Chantiers[i] = Task.Run(() => Taille(p, n)); }
             foreach (int i in new List<int>(d.Chantiers.Keys)) if (d.Chantiers[i].IsCompleted) { Place(d, i, d.Chantiers[i].Result); d.Chantiers.Remove(i); break; }
             foreach (int i in new List<int>(d.T.Keys)) if (Mathf.Abs(i - c) > 3) { d.T[i].QueueFree(); d.T.Remove(i); }
         }
@@ -97,6 +98,10 @@ public partial class Eau : Node3D
 
     static float HauteurVase(float x, float z) => Sol - 1.2f + World.Bruit.Fbm(x * 0.045f, z * 0.06f, 3, 5) * 3.4f * World.Bruit.Lisse(9, -3, z) + Mathf.Max(0, -z - 14) * 0.10f - Mathf.Max(0, z + 1) * 0.62f;
 
+    /// <summary>Tranches visibles au départ, autour du centre : taillées d'avance hors du fil du jeu, posées une par une.</summary>
+    public const int Autour = 2;
+    public void Pose(int i, Mailles.Toile t) { if (!_actuel.T.ContainsKey(i)) Place(_actuel, i, t); }
+
     void Place(Decor d, int i, Mailles.Toile t)
     {
         ulong debut = Time.GetTicksUsec(); var n = new MeshInstance3D { Mesh = t.Maillage(), MaterialOverride = d.Mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 3 }; d.N.AddChild(n); d.T[i] = n;
@@ -104,7 +109,7 @@ public partial class Eau : Node3D
     }
 
     /// <summary>Taille une tranche du paysage ; calcul pur, sans appel au moteur.</summary>
-    static Mailles.Toile Taille(int palier, int i)
+    public static Mailles.Toile Taille(int palier, int i)
     {
         var t = new Mailles.Toile(); var rng = new Random(i * 7919 + palier * 104729 + 3); float x0 = (i - 0.5f) * Tranche;
         float A(float a, float b) => a + (b - a) * (float)rng.NextDouble();
