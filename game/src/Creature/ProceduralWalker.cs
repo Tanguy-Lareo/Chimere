@@ -534,7 +534,7 @@ public partial class ProceduralWalker : Node
             {
                 float zf = _feet.Where(f => f.Leg.Front).Average(f => f.HomeLocal.Z);
                 float zh = _feet.Where(f => f.Leg.Hind).Average(f => f.HomeLocal.Z);
-                if (Mathf.Abs(zf - zh) > 0.05f) pitch -= Mathf.Clamp(Mathf.Atan((fr - hd) / (zf - zh)), -0.5f, 0.5f);
+                if (Mathf.Abs(zf - zh) > 0.05f) pitch -= Mathf.Clamp(Mathf.Atan((fr - hd) / (zf - zh)), -0.75f, 0.75f);
             }
             if (!float.IsNaN(lf) && !float.IsNaN(rt))
             {
@@ -543,7 +543,7 @@ public partial class ProceduralWalker : Node
                 // Le dévers se lit donc sous les places de repos, à la même hauteur de pente.
                 float side = _feet.Count > 2 ? lf - rt
                     : _feet.Sum(f => (f.Leg.Left ? 1f : -1f) * Ground(xf * f.HomeLocal, oy).Y);
-                roll = Mathf.Clamp(Mathf.Atan(side / w), -0.35f, 0.35f) * Devers;
+                roll = Mathf.Clamp(Mathf.Atan(side / w), -0.55f, 0.55f) * Devers;
             }
             if (_feet.Count <= 2) pitch += PenteBipede(xf);
             // La pente du sol ne se lit qu'une fois : portée aussi par ses nageoires, elle la lit entre elles et ses pattes. Au bout du compte,

@@ -57,7 +57,7 @@ public partial class ProceduralWalker
         if (!leve && !f.Lue) { f.Pente = Penche(f.Stepping ? f.To : f.Pos, Mathf.Clamp(f.Toe * l.Scale, 0.05f, 0.11f), xf.Origin.Y); f.Lue = true; }
         // Du monde à la créature : le corps peut tourner sur un pied planté.
         var x = xf.Basis.X; var z = xf.Basis.Z; float dx = leve ? 0f : f.Pente.X * x.X + f.Pente.Y * x.Z, dz = leve ? 0f : f.Pente.X * z.X + f.Pente.Y * z.Z;
-        const float max = 0.55f; f.Tilt.Step(Mathf.Clamp(dz, -max, max), 30f, dt); f.Travers.Step(Mathf.Clamp(dx, -max, max), 30f, dt);
+        const float max = 0.8f; f.Tilt.Step(Mathf.Clamp(dz, -max, max), 30f, dt); f.Travers.Step(Mathf.Clamp(dx, -max, max), 30f, dt);
         if (Mathf.Abs(f.Tilt.X) + Mathf.Abs(f.Travers.X) < 1e-4f) { f.Assise = Basis.Identity; f.Place = f.HomeLocal; return; }
         // Normale du sol, ramenée dans le repère à plat de la patte (miroir du côté droit, puis lacet).
         var n = new Basis(Vector3.Up, -l.Lacet) * new Vector3(-f.Travers.X * l.Mirror, 1f, -f.Tilt.X).Normalized();
