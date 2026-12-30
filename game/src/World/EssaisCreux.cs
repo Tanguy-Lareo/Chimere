@@ -33,7 +33,7 @@ public static class EssaisCreux
     /// <summary>Entre par une porte, traverse la montagne à pied et ressort par une autre ; vérifie sols, voûtes, caméra, gabarit et vol.</summary>
     public static async Task Lance(Monde mo, Action<string, bool, string> controle, Func<int, Task> images)
     {
-        var g = mo.Globe; var p = g.P; var j = mo.Joueur; if (mo.Sauvages != null) mo.Sauvages.Actives = false; int n0 = p.Massifs.Count; if (n0 == 0) { controle("montagne creuse", false, "aucune"); return; }
+        var g = mo.Globe; var p = g.P; var j = mo.Joueur; if (mo.Sauvages != null) { mo.Sauvages.Actives = false; foreach (var s in mo.Sauvages.Betes) s.Corps.CollisionLayer = 0; /* figées, elles barreraient les boyaux */ } int n0 = p.Massifs.Count; if (n0 == 0) { controle("montagne creuse", false, "aucune"); return; }
         var m = p.Massifs.OrderBy(o => o.Plan.Dir.DistanceTo(p.Depart)).First(); GD.Print($"[essai]       {p.Regions[m.Region].Nom} : {m.Salles.Count} salles, {m.Entrees.Count} entrées ; bête : {2 * j.GabaritLarge:0.0} m de large, {j.GabaritHaut:0.0} m de haut (corps {j.HauteurCorps:0.0}, sommet {j.Sommet:0.0})");
         DehorsInchange(p, g, controle);
         await Surfaces(mo, m, controle, images); await Seuils(mo, m, controle, images);

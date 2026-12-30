@@ -952,3 +952,12 @@ Jeu exporté, dossier vierge, rendu par le processeur (pas de carte graphique ic
   un quart d'heure à courir après des proies.
 
 ![](captures/102-eau-des-pays-secs.jpg)
+
+**Contrôle complet de cette fusion** : parcours, recettes, 66 mélanges, 40 extrêmes et quatre parties sans échec. Trois essais en échec, reproduits à chaque relance :
+
+- **Boyaux** : le nouveau pied souterrain des grands reliefs perçait la voûte d'une galerie et la barrait. Plus de grand relief au-dessus d'une galerie peu profonde
+  (`Semeur.SurGalerie`). Traversée réussie, 10 sur 10.
+- **Aplomb après un saut** : bête apparue contre un obstacle, écartée de 6 cm, un pas pour se replacer. L'essai ne l'admettait qu'à partir de 10 cm ; il l'admet dès 4.
+- **Traces vers l'eau, planète 3** : 11 trajets sur 13. **Non corrigé à ce stade** : une pente que la bête ne monte pas, et des traces jamais apparues.
+
+En plus : une bête paisible au repos se pousse quand le joueur insiste (elle pouvait murer un boyau). Essai « cède le passage », planètes 5, 7 et 12.

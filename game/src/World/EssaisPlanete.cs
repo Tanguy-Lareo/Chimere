@@ -401,6 +401,10 @@ public class EssaisPlanete
             double t0 = Sauvages.Depart() / 1000.0; await Images(240); double cout = (Sauvages.Depart() / 1000.0 - t0) / 240; int nb = v.Betes.Count; v.Actives = false; foreach (var b in v.Betes) b.C.Walker.Animated = false; t0 = Sauvages.Depart() / 1000.0; await Images(240); double nu = (Sauvages.Depart() / 1000.0 - t0) / 240; v.Actives = true; foreach (var b in v.Betes) b.C.Walker.Animated = true;
             Controle("coût des bêtes", (cout - nu) < 9, $"{cout - nu:0.0} ms par image pour {nb} bêtes");
             Controle("naissances sans à-coup", v.PireNaissance < 20, $"au pire {v.PireNaissance:0.0} ms sur le fil du jeu ({v.PireEtape}), {v.Naissances} naissances");
+            // Au repos en travers du chemin, elle se pousse quand le joueur insiste.
+            var couchee = nid.Membres[0]; j.Place(couchee.Pos + new Vector3(0, 0, couchee.Rayon + j.RayonCorps + 0.1f), Mathf.Pi); var la = g.Ici(couchee.Pos);
+            for (int i = 0; i < 150; i++) { couchee.Etat = Etat.Repos; couchee.T = 5; couchee.Pense = 5; var d = couchee.Pos - j.GlobalPosition; d.Y = 0; j.Voulu = d.Normalized() * 0.7f; await Images(1); }
+            j.Voulu = Vector3.Zero; float cede = g.Ici(couchee.Pos).DistanceTo(la) * g.P.Rayon; Controle("cède le passage", cede > 0.8f, $"{couchee.E.Nom} poussée {2.5f:0.0} s, {cede:0.0} m plus loin"); couchee.Pense = 0; couchee.T = 0;
             // Fuite devant une charge.
             var proie = nid.Membres[0]; j.Place(proie.Pos + new Vector3(0, 0, 9f), Mathf.Pi); j.Sprint = true; float d0 = 9f, dmax = 0; bool fuit = false;
             for (int i = 0; i < 240; i++) { var d = proie.Pos - j.GlobalPosition; d.Y = 0; j.Voulu = d.Normalized(); await Images(1); fuit |= proie.Etat == Etat.Fuit; dmax = Mathf.Max(dmax, proie.Vitesse); }

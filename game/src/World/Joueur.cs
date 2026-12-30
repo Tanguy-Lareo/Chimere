@@ -91,6 +91,8 @@ public partial class Joueur : CharacterBody3D
     // Mesures de la créature, avec secours si elle est vide.
     public float HauteurCorps = 0.9f, Longueur = 1.8f, Largeur = 0.7f, Course = 5f, Marche = 2.3f, VitNage = 1.5f, Saut = 0.8f, Portee = 1.2f, Sommet = 1.4f;
     bool _grimpe;
+    /// <summary>Rayon du corps solide (m).</summary>
+    public float RayonCorps => _rayon;
     float _rayon, _cap, _capAffiche, _tourMax, _vitesse, _enAir, _grimpeTemps, _mouillee, _surPlace, _tTemoin, _degage; Vector3 _temoin, _fuite; int _cote = 1;
     Vector3 _posAvant, _posApres;
     float _monte;
