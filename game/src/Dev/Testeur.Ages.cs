@@ -40,7 +40,7 @@ public partial class Testeur
     async Task Prospère()
     {
         var F = M.Aventure.L.F; _compte[0] = F.Lieux.Count; _compte[1] = F.Regions.Count; _compte[2] = F.Especes.Count; _compte[3] = F.Apprises.Count; _compte[4] = F.Alliees.Count; _compte[5] = _ageVu = M.Aventure.L.Age; _bandeau = M.Hud.Bandeau; _tAge = _tNeuf = Seconde; _souple = true; _adnVu = M.Aventure.L.Adn; int ageDebut = _ageVu; float debut = Seconde;
-        float fin = Seconde + _ages * 60; float sansEau = 0; int tour = 0, evolue = _ageVu, morts = F.Morts, renonce = 0; var parts = new Dictionary<string, float>(); Dit($"— la suite : {M.Aventure.L.Adn} ADN, âge {_ageVu + 1} —");
+        float fin = Seconde + _ages * 60; float sansEau = 0; int tour = 0, evolue = _ageVu, morts = F.Morts, renonce = F.Apprises.Count + 6; var parts = new Dictionary<string, float>(); Dit($"— la suite : {M.Aventure.L.Adn} ADN, âge {_ageVu + 1} —");
         async Task Fait(string quoi, Func<Task> f) { float t = Seconde; int adn = M.Aventure.L.Adn; _fait = quoi; await f(); parts[quoi] = parts.GetValueOrDefault(quoi) + Seconde - t; if (M != null) Suit($"  {quoi} : {Seconde - t:0} s, {M.Aventure.L.Adn - adn:+0;-0;0} ADN"); }
         while (Seconde < fin && M.Aventure.L.Age < Lignee.Seuils.Length - 1 && !(_unAge && M.Aventure.L.Age > ageDebut))
         {
@@ -48,7 +48,7 @@ public partial class Testeur
             var s = M.Survie; await Images(1);
             if (Assoiffee && Seconde > sansEau) await Fait("boire", async () => { if (!await Boit()) sansEau = Seconde + 45; });
             else if (s.Faim < s.FaimMax * 0.5f) await Fait("manger", async () => await Mange(120));
-            else if ((M.Aventure.L.Age > evolue || M.Aventure.L.Reste(Session.Current) >= Mathf.Max(Rythme.Reserve, M.Aventure.L.Adn / 4 + renonce)) && M.Aventure.Distance < 700 && (M.Aventure.Distance < 150 || Meilleure(M.Aventure.L, Session.Current, _vol) != null)) { evolue = M.Aventure.L.Age; int libre = M.Aventure.L.Reste(Session.Current); await Fait("évoluer", Évolue); if (M != null) renonce = Mathf.Max(0, M.Aventure.L.Reste(Session.Current) + (libre - M.Aventure.L.Reste(Session.Current) < 15 ? 150 : 40) - M.Aventure.L.Adn / 4); Suit($"  au nid : {libre} ADN libres, puis {M?.Aventure.L.Reste(Session.Current)}"); }   // qui porte beaucoup d'ADN le perd en mourant : on rentre le dépenser, pas seulement au changement d'âge
+            else if ((M.Aventure.L.Age > evolue || M.Aventure.L.F.Apprises.Count >= renonce) && M.Aventure.DistanceNid < 700 && (M.Aventure.DistanceNid < 150 || Meilleure(M.Aventure.L, Session.Current, _vol) != null)) { evolue = M.Aventure.L.Age; int libre = M.Aventure.L.Reste(Session.Current); await Fait("évoluer", Évolue); if (M != null) renonce = M.Aventure.L.F.Apprises.Count + 6; Suit($"  au nid : {libre} ADN libres, puis {M?.Aventure.L.Reste(Session.Current)}"); }   // de nouvelles formes apprises : on rentre les prendre, pas seulement au changement d'âge
             else switch (tour++ % 5) { case 0: case 2: case 4: await Fait("chercher un lieu", Découverte); break; case 1: await Fait("s'allier", Alliance); break; default: await Fait("combattre", Combat); break; }
         }
         Neuf("fin du relevé"); _tNeuf = -1; var l = M.Aventure.L; _duree.Add($"âge {_ageVu + 1} : {(Seconde - _tAge) / 60:0.0} min{(l.Age < Lignee.Seuils.Length - 1 ? " et plus" : "")}");

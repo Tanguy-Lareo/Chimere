@@ -168,6 +168,11 @@ public partial class Carte : CanvasLayer
                 var or1 = new Color(0.95f, 0.72f, 0.38f); DrawCircle(en, 9f, new Color(0, 0, 0, 0.65f)); DrawArc(en, 6f, 0, Mathf.Tau, 24, or1, 2f, true); DrawCircle(en, 2.4f, or1);
                 DrawString(Ui.Capitales, en + new Vector2(-60, -14), "NID", HorizontalAlignment.Center, 120, 12, or1);
             }
+            // Le nid d'alliés le plus proche, celui que dit la touche N.
+            if (C._m.Aventure?.ChezAllies is { } chez && C.Ecran(chez.Dir) is { } ea)
+            {
+                var vert = Ui.TurquoiseVif; DrawCircle(ea, 8f, new Color(0, 0, 0, 0.65f)); DrawArc(ea, 5f, 0, Mathf.Tau, 24, vert, 2f, true); DrawCircle(ea, 2f, vert); DrawString(Ui.Capitales, ea + new Vector2(-60, -13), "ALLIÉS", HorizontalAlignment.Center, 120, 12, vert);
+            }
             var d = C._m.Globe.Ici(C._m.Joueur.GlobalPosition);
             if (C.Ecran(d) is { } j)
             {

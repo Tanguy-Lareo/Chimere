@@ -18,7 +18,7 @@ public partial class Aventure : Node
     public Guide Guide { get; private set; }
     /// <summary>Rayon autour du nid où l'on peut évoluer.</summary>
     public const float Pres = 8f;
-    Monde _m; Label _ligne, _but; float _t; int _age; bool _presNid; readonly HashSet<int> _lieux, _regions; float _tSauve;
+    Monde _m; Label _ligne, _but; float _t; int _age; Nid _nidIci; readonly HashSet<int> _lieux, _regions; float _tSauve;
 
     /// <summary>Lieux déjà vus par cette lignée : le carnet de la planète peut en connaître d'autres.</summary>
     public HashSet<int> Lieux => _lieux;
@@ -96,7 +96,7 @@ public partial class Aventure : Node
     void Alliance(Espece e)
     {
         if (e == Foyer.E) return; bool neuve = !L.F.Alliees.Contains(e.Id); if (neuve) L.F.Alliees.Add(e.Id);
-        Gagne(neuve ? Rythme.Alliance : Rythme.AllianceConnue, Suite($"les {e.Nom} sont tes alliés", L.Apprend(e.Plan, 1)));
+        Gagne(neuve ? Rythme.Alliance : Rythme.AllianceConnue, Suite($"les {e.Nom} sont tes alliés{(neuve && _m.Sauvages.Nids.Any(n => n.E == e && Accueille(n)) ? ", leur nid t’est ouvert" : "")}", L.Apprend(e.Plan, 1)));
     }
 
     void Lieu(Lieu l)
@@ -136,12 +136,26 @@ public partial class Aventure : Node
 
     public float Distance => Foyer == null ? 1e9f : new Vector2(_m.Sauvages.Place(Foyer).X - _m.Joueur.GlobalPosition.X, _m.Sauvages.Place(Foyer).Z - _m.Joueur.GlobalPosition.Z).Length();
 
-    /// <summary>Touche N : au nid, la lignée évolue ; ailleurs, l'instinct dit où il se trouve.</summary>
+    float Loin(Nid n) { var v = _m.Sauvages.Place(n) - _m.Joueur.GlobalPosition; return new Vector2(v.X, v.Z).Length(); }
+
+    /// <summary>Ce nid laisse-t-il la lignée changer de corps ? Le sien toujours ; celui d'une espèce alliée tant que le lien est plein et qu'il y reste quelqu'un. Les tanières du fond des montagnes, non.</summary>
+    public bool Accueille(Nid n) => n == Foyer || Rythme.EvolueChezAllies && n.Sol == null && !n.E.Unique && n.Effectif > n.Morts && _m.Sauvages.Lien(n.E) >= 0.999f;
+
+    /// <summary>Le nid d'alliés le plus proche où l'on puisse changer de corps, ou rien.</summary>
+    public Nid ChezAllies { get { var h = _m.Globe.Ici(_m.Joueur.GlobalPosition); Nid mieux = null; float d = 9f; foreach (var n in _m.Sauvages.Nids) if (n != Foyer && n.Dir.DistanceTo(h) is var l && l < d && Accueille(n)) { d = l; mieux = n; } return mieux; } }
+
+    /// <summary>Le plus proche des nids où l'on peut changer de corps, et ce qui en sépare (m, à plat).</summary>
+    public Nid Proche => ChezAllies is { } a && Loin(a) < Distance ? a : Foyer;
+    public float DistanceNid => Foyer == null ? 1e9f : Loin(Proche);
+    public bool AuNid => DistanceNid < Pres;
+
+    /// <summary>Touche N : au nid, le sien ou celui d'alliés, la lignée évolue ; ailleurs, l'instinct dit où il se trouve.</summary>
     public void Nid()
     {
-        if (_m.Survie.Mort) return;
-        if (Distance < Pres) { Evolue(); return; }
-        _m.Hud.Note($"Ton nid est {Ou(Foyer.Dir)}");
+        if (_m.Survie.Mort) return; var n = Proche;
+        // Changée chez des alliés, la bête y rouvre les yeux ; morte, elle renaît chez elle.
+        if (Loin(n) < Pres) { L.Retour = n == Foyer ? null : _m.Globe.Ici(_m.Joueur.GlobalPosition); Evolue(); return; }
+        _m.Hud.Note($"Ton nid est {Ou(Foyer.Dir)}{(n == Foyer ? "" : $"   ·   celui des {n.E.Nom}, tes alliés, {Ou(n.Dir)}")}");
     }
 
     /// <summary>« sur ta gauche, à 230 m » : où se trouve ce point de la planète, vu de la caméra.</summary>
@@ -175,14 +189,14 @@ public partial class Aventure : Node
     void Affiche()
     {
         int reste = L.Reste(Session.Current); string age = $"Âge {Romain(L.Age)}  {L.NomAge}";
-        _ligne.Text = $"ADN  {reste} libre{(reste > 1 ? "s" : "")}"; _but.Text = L.Prochain > 0 ? $"{age}    {L.Adn} / {L.Prochain} ADN" : age;
+        _m.Survie.Fortifie(); string fort = L.DitRenfort(Session.Current); _ligne.Text = $"ADN  {reste} libre{(reste > 1 ? "s" : "")}{(fort == "" ? "" : $"   ·   {fort}")}"; _but.Text = L.Prochain > 0 ? $"{age}    {L.Adn} / {L.Prochain} ADN" : age;
     }
 
     public override void _Process(double delta)
     {
         float dt = (float)delta; _t -= dt;
         if (_tSauve > 0) { _tSauve += dt; if (_tSauve > 6f) Garde(); }
-        if (_t > 0) return; _t = 0.2f; bool pres = Distance < Pres;
-        if (pres != _presNid) { _presNid = pres; _m.Hud.AideNid(pres ? "N  évoluer" : "N  nid"); if (pres && L.Reste(Session.Current) >= 10) _m.Hud.Note("Au nid, ta lignée peut changer de corps   (N)"); }
+        if (_t > 0) return; _t = 0.2f; var ici = Proche; if (Loin(ici) >= Pres) ici = null;
+        if (ici != _nidIci) { _nidIci = ici; _m.Hud.AideNid(ici != null ? "N  évoluer" : "N  nid"); if (ici != null && L.Reste(Session.Current) >= 10) _m.Hud.Note(ici == Foyer ? "Au nid, ta lignée peut changer de corps   (N)" : $"Les {ici.E.Nom} te laissent leur nid : ta lignée peut y changer de corps   (N)"); }
     }
 }

@@ -961,3 +961,16 @@ Jeu exporté, dossier vierge, rendu par le processeur (pas de carte graphique ic
 - **Traces vers l'eau, planète 3** : 11 trajets sur 13. **Non corrigé à ce stade** : une pente que la bête ne monte pas, et des traces jamais apparues.
 
 En plus : une bête paisible au repos se pousse quand le joueur insiste (elle pouvait murer un boyau). Essai « cède le passage », planètes 5, 7 et 12.
+
+## 68. Pistes de l'eau praticables, nid allié, ADN qui fortifie
+
+- **Pistes vers l'eau** (`Pistes.cs`) : la recherche ignorait le dévers des versants, l'adoucissement coupait les virages à travers les rochers, et une ancienne piste
+  à moins de 90 m empêchait d'en chercher une autre. Sur les graines 3, 7 et 11, 47 chemins sur 150 étaient impraticables ou frôlaient un obstacle ; plus aucun
+  (`--volet=pistes --plans`, graines 7 et 11 mesurées avant la dernière retouche). Suivis en vrai : 13 sur 13 (graine 3, 11 avant) et 14 sur 14 (graine 7).
+  Prix : des chemins plus longs, 73 s de marche en moyenne contre 48 sur la graine 3.
+- **Nid allié** : `N` change de corps chez une espèce alliée (lien plein, nid habité). La bête y rouvre les yeux ; morte, elle renaît au nid d'origine.
+  Interrupteur `Rythme.EvolueChezAllies`. Graine 7 : 19,9 à 26,6 min contre 24,2 et 29,7, un gain qui reste dans le bruit.
+- **ADN non dépensé** : dès l'âge III, la moitié ne trouvait pas d'emploi (`World.tscn -- --etal`), car une pièce ne coûte que la différence avec l'ancienne. Gardé, il
+  fortifie : +4 % de vie et de force par cent, 20 % au plus (`Rythme.AdnFortifie`). Le conseil ne parle plus que de formes vraiment plus fortes.
+- **Chasse** (`--volet=gibier`) : un loup de départ prend 11 ou 12 petites proies sur 12, en 7 à 21 s. La partie « chair » de 36 min venait de l'automate ; 17 à 24 min.
+- **À juger en jouant** : à l'âge VI, un corps acheté au mieux encaisse 25 morsures du pire chasseur ordinaire (calculé, pas joué). Le seigneur tue toujours en 4 coups.

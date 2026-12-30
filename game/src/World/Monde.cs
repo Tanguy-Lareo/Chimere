@@ -70,6 +70,7 @@ public partial class Monde : Node3D
             if (a.StartsWith("--shot=")) _dossierCaptures = a[7..];
             if (a == "--autowalk") _auto = true;
             if (a.StartsWith("--creature=")) _animal = a[11..];
+            if (a == "--etal") { Dev.Etal.Lance(); GetTree().Quit(); return; }
             if (a == "--recette") { GetTree().Quit(Recette.Lance() == 0 ? 0 : 1); return; }
             if (a == "--planete") Session.Planete ??= new ParamPlanete();
             if (a.StartsWith("--planete=")) Session.Planete = int.Parse(a[10..]) is var g && g == new ParamPlanete().Graine ? new ParamPlanete() : ParamPlanete.Hasard(g);
@@ -117,6 +118,8 @@ public partial class Monde : Node3D
         var bp = Session.Current ?? (_animal == "melange" ? Melange() : _animal.StartsWith("geant-") ? Geant(_animal[6..]) : Exemples.Get(_animal));
         Joueur.Prepare(bp, Sol);
         if (Joueur.Aquatique) Globe?.PartDeLEau();
+        // La lignée vient de changer de corps chez des alliés : elle y rouvre les yeux, si ce corps y respire.
+        if (Globe != null && Session.Lignee is { } lignee) { if (lignee.Retour is { } chez && Globe.P.Altitude(chez) < 0 == Joueur.Aquatique) Globe.Rejoint(chez); lignee.Retour = null; }
         Joueur.Place(Sol.PointDepart, Sol.CapDepart);
         Joueur.AuLarge += () => { if (_tLarge <= 0) Hud.AnnonceZone("Le courant te ramène"); _tLarge = 6f; };
         Cam = new CameraSuivi { Name = "Camera" };

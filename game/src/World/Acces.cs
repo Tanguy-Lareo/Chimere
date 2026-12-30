@@ -31,7 +31,7 @@ public static class Acces
     /// <summary>Ce que l'on contourne en chemin : les autres lieux, leurs os et leurs murs. Pas celui où l'on va, ni celui dont on part.</summary>
     static Func<Vector3, bool> Bati(Planete p, Vector3 de, Vector3 but)
     {
-        var l = p.Lieux.Where(x => x.Merveille == null && x.Fond == null && !x.Marin && x.Dir.DistanceTo(de) * p.Rayon > x.Emprise && x.Dir.DistanceTo(but) * p.Rayon > x.Emprise).ToList(); return d => l.Any(x => x.Dir.DistanceTo(d) * p.Rayon < x.Emprise * 0.85f);
+        var l = p.Lieux.Where(x => x.Merveille == null && x.Fond == null && !x.Marin && x.Dir.DistanceTo(de) * p.Rayon > x.Emprise && x.Dir.DistanceTo(but) * p.Rayon > x.Emprise).ToList(); return d => l.Any(x => x.Dir.DistanceTo(d) * p.Rayon < x.Emprise * 0.97f);
     }
 
     /// <summary>Les eaux d'une planète, en points espacés d'une quinzaine de mètres : par où passer à la nage d'un bout à l'autre du monde, là où un plan ne suffit plus.</summary>

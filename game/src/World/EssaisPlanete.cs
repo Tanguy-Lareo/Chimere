@@ -49,6 +49,7 @@ public class EssaisPlanete
             if (volet != null && V("galeries")) await EssaisCreuxVie.Lance(_m, Controle, Images);
             if (volet != null && V("secrets")) await EssaisSecrets.Lance(_m, Controle, Images);
             if (volet != null && V("heures")) await EssaisHeures.Lance(_m, Controle, Images);
+            if (volet == "gibier") await EssaisGibier.Lance(_m, Controle, Images);
             if (volet == "predation") await EssaisPredation.Lance(_m, Controle, Images);
             if (volet == "arrivees") await EssaisPredation.Arrivees(_m, Controle, Images);
             if (V("faune")) { await Faune(); await Carte(); }
