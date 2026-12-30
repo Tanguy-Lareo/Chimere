@@ -14,6 +14,7 @@ namespace Chimere.Dev;
 /// Preuve que le réglage de la marche ne dépend pas de son découpage : pour chaque bête, l'empreinte exacte de son état, puis de six secondes de
 /// marche, course, saut, nage et attaque. Deux versions du code se comparent par « diff ». Donne aussi le temps du fil, étape par étape.
 /// Etapes.tscn -- [--creatures=a,b] [--tirages=40 --graine=1] [--champs] [--temps]
+/// « --maillages » : à la place, l'empreinte de la peau soudée de chaque bête et le temps de son assemblage complet.
 /// </summary>
 public partial class EssaiEtapes : Node3D
 {
@@ -27,6 +28,7 @@ public partial class EssaiEtapes : Node3D
         foreach (var n in V("creatures")?.Split(',') ?? PartRegistry.All.Where(d => d.AcceptedAnchors.FirstOrDefault() == Slots.Corps).Select(d => d.Animal).Distinct().OrderBy(n => n).Concat(new[] { "melange", "centaure", "loup+tete:crocodile", "loup+avant:gorille", "varan+arriere:casoar", "cerf+pattes@2", "loup+tete@2", "ours+corps@2", "poney+pattes@0.4" })) plans.Add((n, () => Exemples.Get(n)));
         int tirages = (V("tirages") ?? "0").ToInt(), graine = (V("graine") ?? "1").ToInt();
         for (int i = 0; i < tirages; i++) { int g = graine + i; plans.Add(($"tirage{g}", () => Exemples.Extreme(g))); }
+        if (args.Contains("--maillages")) { Maillages(plans); GetTree().Quit(); return; }
         foreach (var (nom, plan) in plans)
         {
             // Une première pose chauffe les caches des pièces, comme en jeu où l'espèce est déjà connue.
@@ -39,6 +41,30 @@ public partial class EssaiEtapes : Node3D
         }
         if (args.Contains("--temps")) foreach (var (k, l) in _temps.OrderByDescending(t => t.Value.Max())) { l.Sort(); GD.Print(FormattableString.Invariant($"[temps] {k,-14} pire {l[^1]:0.0} ms, 95 % sous {l[(int)(l.Count * 0.95)]:0.0}, milieu {l[l.Count / 2]:0.0}")); }
         GetTree().Quit();
+    }
+
+    static void Maillages(List<(string nom, Func<CreatureBlueprint> plan)> plans)
+    {
+        var temps = new List<double>();
+        foreach (var (nom, plan) in plans)
+        {
+            // La première pose lit les fichiers ; les deux suivantes, refaites de zéro, donnent le temps (le meilleur des deux).
+            CreatureAssembler.Build(plan()).Free(); double ms = double.MaxValue; ulong h = 17; int n = 0;
+            for (int k = 0; k < 2; k++)
+            {
+                CreatureAssembler.Oublie(); ulong t = World.Sauvages.Depart(); var c = CreatureAssembler.Build(plan()); ms = Math.Min(ms, (World.Sauvages.Depart() - t) / 1000.0);
+                h = 17; n = 0;
+                foreach (var m in c.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().Where(m => m.Mesh != null))
+                    for (int s = 0; s < m.Mesh.GetSurfaceCount(); s++)
+                    {
+                        var a = m.Mesh.SurfaceGetArrays(s); foreach (var v in a[(int)Mesh.ArrayType.Vertex].AsVector3Array()) { Fond(v, ref h, 0); n++; }
+                        if (a[(int)Mesh.ArrayType.Color].VariantType != Variant.Type.Nil) foreach (var q in a[(int)Mesh.ArrayType.Color].AsColorArray()) Fond(q, ref h, 0);
+                    }
+                h = Mele(h, Pose(c)); c.Free();
+            }
+            temps.Add(ms); GD.Print($"[peau] {nom} {n} sommets {h:x16}"); GD.Print(FormattableString.Invariant($"[assemblage] {nom} {ms:0.0} ms"));
+        }
+        temps.Sort(); GD.Print(FormattableString.Invariant($"[assemblage] TOTAL {temps.Sum():0} ms, milieu {temps[temps.Count / 2]:0.0}, pire {temps[^1]:0.0}"));
     }
 
     /// <summary>Règle la marche par étapes si le code sait le faire, d'un bloc sinon.</summary>

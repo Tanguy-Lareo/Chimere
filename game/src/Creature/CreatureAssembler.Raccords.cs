@@ -50,7 +50,7 @@ public static partial class CreatureAssembler
 
     /// <summary>Taille qu'aura une pièce au bout du tronc, rapportée au tronc.</summary>
     static float TailleSur(CreatureBlueprint bp, string slot) =>
-        bp.ScaleOf(slot) / Mathf.Max(0.05f, bp.ScaleOf(Slots.Corps)) * (slot == Slots.Cou ? Accorde(slot, bp.Def(slot), bp.Def(Slots.Corps)) : 1f);
+        bp.ScaleOf(slot) / Mathf.Max(0.05f, bp.ScaleOf(Slots.Corps)) * (slot is Slots.Cou or Slots.Tete ? Accorde(slot, bp.Def(slot), bp.Def(Slots.Corps)) : 1f);
 
     /// <summary>
     /// Bord du tronc tel qu'il se présente à une pièce étrangère. Un tronc coupé net (requin, crocodile) attend une pièce aussi grosse que
@@ -58,8 +58,10 @@ public static partial class CreatureAssembler
     /// </summary>
     static (Bord bord, float k, bool net) Bout(CreatureBlueprint bp, string slot)
     {
-        var corps = bp.Def(Slots.Corps); var piece = bp.Def(slot); if (corps == null || piece?.Model == null || corps.Animal == piece.Animal) return (default, 1f, false);
-        var b = BordDe(corps.Id, slot); float a = BordDe(piece.Id, null).Gros * TailleSur(bp, slot), natif = BordDe($"{corps.Animal}_{slot}", null).Gros;
+        // Sans cou, c'est la tête qui se présente au bout du tronc.
+        string pose = slot == Slots.Cou && bp.Def(slot) == null ? Slots.Tete : slot;
+        var corps = bp.Def(Slots.Corps); var piece = bp.Def(pose); if (corps == null || piece?.Model == null || corps.Animal == piece.Animal) return (default, 1f, false);
+        var b = BordDe(corps.Id, slot); float a = BordDe(piece.Id, null).Gros * TailleSur(bp, pose), natif = BordDe($"{corps.Animal}_{pose}", null).Gros;
         if (b.Gros < 0.01f || a < 0.005f) return (default, 1f, false);
         bool net = natif > 0.78f * b.Gros; float k = net && a < 0.9f * b.Gros ? Mathf.Max(0.40f, Mathf.Snapped(Mathf.Pow(a / b.Gros, 0.75f), 0.02f)) : 1f;
         return (b * k, k, net);

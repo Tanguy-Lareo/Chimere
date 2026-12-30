@@ -404,6 +404,8 @@ public partial class ProceduralWalker : Node
         var engage = new Vector3(Velocity.X, 0, Velocity.Z).LimitLength(1f) * (Mathf.Max(0f, _cote.X) * (deux ? 0.40f : 0.30f) * leg);
         if (_six) half = Mathf.Clamp(0.62f * _entraxe, Mathf.Lerp(0.65f, 0.85f, run) * half, half);     // les pattes d'un même flanc ne se marchent pas dessus
         float period = Mathf.Clamp(2f * half / (Mathf.Max(pace, 0.12f) * duty), 0.16f, 1.6f);
+        // Course d'un petit bipède en côte : la cadence plafonne, et le pied resterait planté plus loin que la patte n'atteint. Il se relève plus tôt.
+        if (deux && moving && _cote.X > 0.02f) duty = Mathf.Lerp(duty, Mathf.Clamp(2f * half / (pace * period), Mathf.Min(duty, 0.034f / period), duty), Mathf.SmoothStep(0.02f, 0.2f, _cote.X));
         float swing = 1f - duty, stance = duty * period;
         if (moving) _phase = Mathf.PosMod(_phase + dt / period, 1f);
 
