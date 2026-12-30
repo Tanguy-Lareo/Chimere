@@ -240,7 +240,7 @@ public partial class Testeur
     /// <summary>Un chemin qu'un joueur verrait sur sa carte : au sec pour une bête à pattes (un bras d'eau peu profond ou étroit se passe), dans l'eau pour une bête de mer. Rien au-delà de mille cinq cents mètres.</summary>
     List<Vector3> Route(Vector3 but)
     {
-        var p = M.Globe.P; bool mer = M.Joueur.Aquatique; if (mer && _souple) return Nage().Chemin(but); const float pas = 12f; var pl = new Plan(Ici, p.Rayon); var fin = pl.Vers(but); if (fin.Length() > 1000) return null;
+        var p = M.Globe.P; bool mer = M.Joueur.Aquatique; if (mer && _souple) return Nage().Chemin(but); if (!mer && _souple && new Plan(Ici, p.Rayon).Vers(but).Length() < 1000 && (Acces.Chemin(p, Ici, but, contourne: true) ?? Acces.Chemin(p, Ici, but)) is { Count: > 1 } sur) return sur; const float pas = 12f; var pl = new Plan(Ici, p.Rayon); var fin = pl.Vers(but); if (fin.Length() > 1000) return null;
         var alt = new Dictionary<(int, int), float>(); var cout = new Dictionary<(int, int), float>(); var vient = new Dictionary<(int, int), (int, int)>(); var pris = new HashSet<(int, int)>(); var q = new PriorityQueue<(int, int), float>();
         Vector2 V((int x, int y) c) => new Vector2(c.x, c.y) * pas; float A((int, int) c) { if (!alt.TryGetValue(c, out float h)) alt[c] = h = p.Altitude(pl.De(V(c))); return h; }
         cout[(0, 0)] = 0; q.Enqueue((0, 0), 0);
@@ -364,9 +364,10 @@ public partial class Testeur
 
     async Task Alliance()
     {
-        var m = M; int a0 = M.Aventure.L.F.Alliees.Count; float t0 = Seconde; var s = await Cherche(x => x.E.Humeur != Humeur.Predatrice && m.Sauvages.Lien(x.E) > -0.3f && (!_souple || !m.Aventure.L.F.Alliees.Contains(x.E.Id)), 150); if (s == null) { if (!Mort) Controle("trouver une bête à apprivoiser", false); return; }
+        var m = M; int a0 = M.Aventure.L.F.Alliees.Count; float t0 = Seconde; var s = await Cherche(x => x.E.Humeur != Humeur.Predatrice && m.Sauvages.Lien(x.E) > -0.3f && (!_souple || !m.Aventure.L.F.Alliees.Contains(x.E.Id) && (_vol || m.Joueur.Aquatique || x.E.Stats.Aisance < 1f)), 150);   // qui marche n'appelle pas ce qui plane
+         if (s == null) { if (!Mort) Controle("trouver une bête à apprivoiser", false); return; }
         var e = s.E; int cris = 0; Dit($"j'appelle les {e.Nom} ({e.Humeur}, {e.Regime})");
-        while (Seconde - t0 < 240 && !Mort && M.Aventure.L.F.Alliees.Count == a0)
+        while (Seconde - t0 < (_souple ? 150 : 240) && !Mort && M.Aventure.L.F.Alliees.Count == a0)
         {
             if (M.Survie.Souffle < M.Survie.SouffleMax * 0.4f && M.Joueur.Plonge) await Respire(); await SeDefend(() => { });
             var p = M.Sauvages.Betes.Where(x => x.Libre && x.E == e).OrderBy(x => Plat(x.Pos, Moi)).FirstOrDefault() ?? await Cherche(x => x.E == e, 60); if (p == null) break;

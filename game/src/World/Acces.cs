@@ -22,9 +22,15 @@ public static class Acces
     public const float Pays = 150f;
 
     /// <summary>Le chemin le moins raide de « de » à moins de « touche » mètres de « but », en directions de la planète ; null s'il n'y en a pas.</summary>
-    public static List<Vector3> Chemin(Planete p, Vector3 de, Vector3 but, float touche = 6f, float pas = 4f, float pente = Pente, int max = 60000)
+    public static List<Vector3> Chemin(Planete p, Vector3 de, Vector3 but, float touche = 6f, float pas = 4f, float pente = Pente, int max = 60000, bool contourne = false)
     {
-        var pl = new Plan(de, p.Rayon); var fin = pl.Vers(but); var l = Avance(p, pl, Vector2.Zero, v => v.DistanceTo(fin) < touche, v => v.DistanceTo(fin), pas, pente, max, false, out _); return l?.Select(v => pl.De(v)).ToList();
+        var pl = new Plan(de, p.Rayon); var fin = pl.Vers(but); var bati = contourne ? Bati(p, de, but) : null; Func<Vector2, bool> gene = bati == null ? null : v => bati(pl.De(v)); var l = Avance(p, pl, Vector2.Zero, v => v.DistanceTo(fin) < touche, v => v.DistanceTo(fin), pas, pente, max, false, out _, gene); return l?.Select(v => pl.De(v)).ToList();
+    }
+
+    /// <summary>Ce que l'on contourne en chemin : les autres lieux, leurs os et leurs murs. Pas celui où l'on va, ni celui dont on part.</summary>
+    static Func<Vector3, bool> Bati(Planete p, Vector3 de, Vector3 but)
+    {
+        var l = p.Lieux.Where(x => x.Merveille == null && x.Fond == null && !x.Marin && x.Dir.DistanceTo(de) * p.Rayon > x.Emprise && x.Dir.DistanceTo(but) * p.Rayon > x.Emprise).ToList(); return d => l.Any(x => x.Dir.DistanceTo(d) * p.Rayon < x.Emprise * 0.85f);
     }
 
     /// <summary>Les eaux d'une planète, en points espacés d'une quinzaine de mètres : par où passer à la nage d'un bout à l'autre du monde, là où un plan ne suffit plus.</summary>

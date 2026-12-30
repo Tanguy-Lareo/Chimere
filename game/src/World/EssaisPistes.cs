@@ -37,10 +37,27 @@ public static class EssaisPistes
         return string.Join(", ", s);
     }
 
+    /// <summary>« --pousse=x,y,z » : la bête posée là, et tous les trois mètres alentour, marche deux secondes dans huit directions. Dit où elle reste sur place, et contre quoi.</summary>
+    static async Task Pousse(Monde m, Vector3 la, Func<int, Task> images)
+    {
+        var g = m.Globe; var p = g.P; var j = m.Joueur; m.Survie.Insensible = true; if (m.Sauvages.Maitre is { } grand) grand.Ecarte = true; var pl = new Plan(la, p.Rayon); int pris = 0, vus = 0;
+        for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++)
+        {
+            var d = pl.De(new Vector2(x, z) * 3f); string faits = ""; float mieux = 0; string contre = "";
+            for (int k = 0; k < 8; k++)
+            {
+                g.Rejoint(d); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); await images(6); var ici = g.Ici(j.GlobalPosition); j.Voulu = Vector3.Forward.Rotated(Vector3.Up, k * Mathf.Pi / 4); await images(120); float f = g.Ici(j.GlobalPosition).DistanceTo(ici) * p.Rayon; faits += $" {f:0.0}"; mieux = Mathf.Max(mieux, f); if (f < 0.4f && contre == "") contre = $"nage {j.Nage}, y {j.GlobalPosition.Y - p.Altitude(g.Ici(j.GlobalPosition)):0.00} au-dessus du sol, au sol {j.IsOnFloor()}, mur {j.IsOnWall()}, vitesse {j.Velocity} ; {Contre(m)}";
+            }
+            j.Voulu = Vector3.Zero; vus++; if (contre != "") { pris++; GD.Print($"[pousse] {x * 3},{z * 3} alt {p.Altitude(d):0.00} :{faits} ; {contre}"); }
+        }
+        GD.Print($"[pousse] {vus} points, {pris} où elle reste sur place dans une direction au moins ; corps {j.HauteurCorps:0.00} m de haut, {j.Longueur:0.00} de long");
+    }
+
     static async Task<bool> Attend(Func<bool> f, int n, Func<int, Task> images) { for (int i = 0; i < n && !f(); i++) { await images(1); if (i % 10 == 9) OS.DelayMsec(5); } return f(); }
 
     public static async Task Lance(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
     {
+        foreach (var o in OS.GetCmdlineUserArgs()) if (o.StartsWith("--pousse=")) { var c = o[9..].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); await Pousse(m, new Vector3(c[0], c[1], c[2]).Normalized(), images); return; }
         foreach (var o in OS.GetCmdlineUserArgs()) if (o.StartsWith("--la=")) { var c = o[5..].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); GD.Print("[issue] " + Issue(m.Globe.P, new Vector3(c[0], c[1], c[2]).Normalized())); return; }
         var g = m.Globe; var p = g.P; var j = m.Joueur; var s = m.Survie; var pi = m.Pistes; int n = 0, bu = 0, sans = 0; var rates = new List<string>(); var longs = new List<float>(); var temps = new List<float>(); float pire = 0;
         foreach (var d in Endroits(p, p.Depart, 1500f, 5, 14))

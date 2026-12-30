@@ -168,7 +168,8 @@ public partial class Survie : Node
 
         if (Faim <= 0) { Meurt(zone == Zone.Neige ? "Morte de faim et de froid." : "Morte de faim."); return; }
         if (Soif <= 0) { Meurt(zone == Zone.Desert ? "Morte de soif dans le désert." : "Morte de soif."); return; }
-        if (Endurance <= 0 && _j.Nage && !_j.Aquatique) { Meurt(zone == Zone.Mer ? "Engloutie par la mer." : "Noyée, à bout de forces."); return; }
+        if (Endurance <= 0 && _j.Nage && !_j.Aquatique && !_j.IsOnFloor()) {   // on ne se noie pas là où l'on a pied
+            Meurt(zone == Zone.Mer ? "Engloutie par la mer." : "Noyée, à bout de forces."); return; }
 
         _tCible -= dt;
         if (_tCible <= 0) { _tCible = 0.1f; Cherche(p, zone); }

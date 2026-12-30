@@ -321,6 +321,8 @@ public partial class Joueur : CharacterBody3D
             else { _monte = 0; vel.Y = Mathf.Lerp(vel.Y, (Mathf.Max(flotte, sol) - pos.Y) * 5f, 1f - Mathf.Exp(-6f * dt)); }
             // Sortir sur une berge un peu haute.
             if (IsOnWall() && force > 0.1f) vel.Y = Mathf.Max(vel.Y, 1.6f);
+            // Le ventre sur un pli du fond, dans un pied d'eau, la nage est trop molle pour l'en arracher : elle pousse des pattes.
+            else if (!Plonge && force > 0.3f && IsOnFloor() && VitesseSol < 0.3f) { vel.Y = Mathf.Max(vel.Y, 1.2f); _vitesse = Mathf.Max(_vitesse, 0.8f); vel.X = avant.X * _vitesse; vel.Z = avant.Z * _vitesse; }
             if (Nage) _enAir = 0;
         }
         else
