@@ -20,7 +20,7 @@ static class EssaisChasses
     {
         var v = m.Sauvages; var j = m.Joueur; var g = m.Globe; var p = g.P; if (v.Maitre is not { } q) { controle("grand prédateur", false, "aucun sur cette planète"); return; }
         m.Survie.Insensible = true; var temps = new List<float>(); var rates = new List<string>(); int id = 98000;
-        for (int e = 0; e < q.Circuit.Count; e++)
+        for (int e = Dit("--montagne") ? 99 : 0; e < q.Circuit.Count; e++)
         {
             var d = q.Circuit[e]; q.Ecarte = true; await images(3); var b = Planete.Base(d); g.Rejoint((d + b.X * 40f / p.Rayon).Normalized(), d); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, Mathf.Pi); await images(10); q.Ecarte = false;
             var ou = g.VersScene(d * p.Rayon); ou.Y = g.HeightAt(ou.X, ou.Z); q.Place(d); foreach (var o in v.Betes.Where(o => o != q.Bete).ToList()) v.Enleve(o); var s = q.Bete ?? q.Prend(ou); s.Pos = ou; s.Vie = s.E.Vie; s.Souffle = 1; s.Vitesse = 0; q.Essaie(Seigneur.Humeur.Patrouille); s.Faim = 1;
@@ -43,9 +43,11 @@ static class EssaisChasses
         if (v.Nids.Where(n => n.Sol != null).OrderBy(n => n.Dir.DistanceTo(q.Centre)).FirstOrDefault(n => { var d = n.Dir; return p.Altitude(d) > n.Sol + 9f; }) is { } fond)
         {
             q.Ecarte = true; await images(3); var b = Planete.Base(fond.Dir); g.Rejoint((fond.Dir + b.X * 40f / p.Rayon).Normalized(), fond.Dir); j.Place(Vector3.Zero, Mathf.Pi); await images(10); q.Ecarte = false; foreach (var o in v.Betes.Where(o => o != q.Bete).ToList()) v.Enleve(o);
-            var dessous = v.Place(fond); var ou = dessous; ou.Y = g.HeightAt(ou.X, ou.Z); q.Place(fond.Dir); var s = q.Bete ?? q.Prend(ou); s.Pos = ou; s.Souffle = 1; q.Essaie(Seigneur.Humeur.Patrouille); s.Faim = 1; var esp = v.Especes.First(x => x.Regime == Regime.Herbivore && x.Pays != Zone.Mer && x.Stats.Aisance < 1f);
+            var dessous = v.Place(fond); var ou = dessous; ou.Y = g.HeightAt(ou.X, ou.Z); var chezLui = q.Centre; q.Centre = fond.Dir; /* hors de son territoire, il ne prend rien */ q.Place(fond.Dir); var s = q.Bete ?? q.Prend(ou); s.Pos = ou; s.Souffle = 1; q.Essaie(Seigneur.Humeur.Patrouille); s.Faim = 1; var esp = v.Especes.First(x => x.Regime == Regime.Herbivore && x.Pays != Zone.Mer && x.Stats.Aisance < 1f);
             var cachee = v.Nait(new Nid { Id = id++, Dir = fond.Dir, Sol = fond.Sol, E = esp, Effectif = 0 }, dessous); for (int i = 0, n = 0; i < 40 && n < 3; i++) { float a = i * 2.4f; var c = s.Pos + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 30f; c.Y = g.HeightAt(c.X, c.Z); if (g.Emerge(c.X, c.Z) > 0.4f) { v.Nait(new Nid { Id = id++, Dir = g.Ici(c), E = esp, Effectif = 0 }, c with { Y = 1e4f }); n++; } }
-            Sauvage mort = null; void Note(Sauvage o, bool moi) { if (!moi && o != s) mort ??= o; } v.Tuee += Note; int t = 0, vain = 0; for (; t < 7200 && mort == null; t++) { if (t % 30 == 0) { q.Oublie(); float l = Plat(j.GlobalPosition, s.Pos); if (l is > 60f or < 24f) { var x = s.Pos + new Vector3(40f, 0, 0); x.Y = g.HeightAt(x.X, x.Z); j.Place(x, 0); } } await images(1); if (s.Bete == cachee) vain++; } v.Tuee -= Note;
+            Sauvage mort = null; void Note(Sauvage o, bool moi) { if (!moi && o != s) mort ??= o; } v.Tuee += Note; int t = 0, vain = 0; for (; t < 7200 && mort == null; t++) { if (t % 30 == 0) { q.Oublie(); float l = Plat(j.GlobalPosition, s.Pos); if (l is > 60f or < 24f) { var x = s.Pos + new Vector3(40f, 0, 0); x.Y = g.HeightAt(x.X, x.Z); j.Place(x, 0); } } await images(1); if (s.Bete == cachee) vain++;
+                if (Dit("--trace") && t % 300 == 0) GD.Print($"[essai]     {t / 60} s : {q.Etat}/{s.Etat} faim {s.Faim:0.00} souffle {s.Souffle:0.00} vite {s.Vitesse:0.0} suit {(s.Bete == null ? "personne" : s.Bete.E.Nom)} ; bêtes : {string.Join(", ", v.Betes.Where(o => o != s).Select(o => $"{(o == cachee ? "cachée" : o.E.Nom)} à {Plat(o.Pos, s.Pos):0} m, dénivelé {o.Pos.Y - s.Pos.Y:0}, {o.Etat}, dessous {o.Dessous}"))}"); } v.Tuee -= Note;
+            q.Centre = chezLui;
             controle("il ne chasse pas à travers la montagne", vain < 60 && mort != null && mort != cachee, $"{(mort == null ? "rien" : mort.E.Nom)} en {t / 60} s, {vain / 60f:0.0} s à suivre la bête cachée {ou.Y - dessous.Y:0} m plus bas");
         }
         temps.Sort(); controle("affamé, il tue partout sur sa ronde", rates.Count == 0, $"{temps.Count} chasses sur {q.Circuit.Count}, {(temps.Count > 0 ? $"de {temps[0]:0} à {temps[^1]:0} s, médiane {temps[temps.Count / 2]:0} s" : "")} ; {string.Join(", ", rates)}");

@@ -40,15 +40,16 @@ static class EssaisHeures
         {
             Meteo.Impose = (Temps.Orage, 1f); w.Suit(Vector3.Up, 0, true); await images(3); controle("l'orage couvre les pas et les odeurs", v.Bruit_ < 0.75f && v.Odeur < 0.75f && v.Vue < 1f, $"bruit {v.Bruit_:0.00}, odeur {v.Odeur:0.00}, vue {v.Vue:0.00}");
             int foudre = m.Nocturne.Eclairs, tombes = m.Dangers.Tombes; await images(60 * 50); controle("orage de passage", m.Nocturne.Eclairs > foudre && m.Dangers.Tombes == tombes, $"{m.Nocturne.Eclairs - foudre} éclairs au loin en 50 s, aucun sur la bête"); Meteo.Impose = (Temps.Clair, 0);
-            // Le troupeau : dispersé le jour, serré la nuit.
+            // Le troupeau : dispersé le jour, serré la nuit. Au calme : une meute de passage l'éparpillerait.
+            v.SansMeute = true;
             var nid = v.Nids.Where(n => n.E.Regime == Regime.Herbivore && n.E.Pays != Zone.Mer && n.Sol == null && n.Effectif >= 2).OrderBy(n => n.Dir.DistanceTo(p.Depart)).First(); var ecarts = new List<float>(); int yeux = 0, autour = 0;
             foreach (float heure in new[] { 12f, 0f })
             {
                 Heures.Imposee = heure; var b = Planete.Base(nid.Dir); g.Rejoint((nid.Dir * p.Rayon + b.X * 46f).Normalized()); j.Place(Vector3.Zero, Mathf.Pi); m.Cam.Cadre(j, g); v.Presse = true; v.Actives = true; for (int i = 0; i < 600 && nid.Membres.Count < Math.Min(2, nid.Effectif - nid.Morts); i++) await images(1);
                 v.Presse = false; float somme = 0; int n = 0; for (int i = 0; i < 60 * 80; i++) { await images(1); if (i < 60 * 25 || i % 30 != 0) continue; foreach (var s in nid.Membres) if (s.Vivante && s.Etat is not (Etat.Fuit or Etat.Recule)) { somme += (s.Pos - v.Place(nid)).Length(); n++; } yeux = Math.Max(yeux, m.Nocturne.Allumees); autour = Math.Max(autour, v.Betes.Count); }
-                ecarts.Add(n > 0 ? somme / n : -1);
+                ecarts.Add(n > 0 ? somme / n : -1); GD.Print($"[essai]     troupeau à {heure:0} h : {nid.Membres.Count} bêtes, {string.Join(", ", nid.Membres.Select(s => $"{s.Etat} à {(s.Pos - v.Place(nid)).Length():0.0} m"))} ; meutes parties {v.Meutes}");
             }
-            controle("la nuit resserre le troupeau", ecarts[1] >= 0 && ecarts[1] < 8f && ecarts[1] < ecarts[0], $"{nid.E.Nom} : à {ecarts[0]:0.0} m du nid le jour, {ecarts[1]:0.0} m la nuit"); controle("yeux dans le noir", yeux > 0, $"{yeux} paire(s) pour {autour} bêtes"); v.Actives = false;
+            controle("la nuit resserre le troupeau", ecarts[1] >= 0 && ecarts[1] < 8f && ecarts[1] < ecarts[0], $"{nid.E.Nom} : à {ecarts[0]:0.0} m du nid le jour, {ecarts[1]:0.0} m la nuit"); v.SansMeute = false; controle("yeux dans le noir", yeux > 0, $"{yeux} paire(s) pour {autour} bêtes"); v.Actives = false;
         }
 
         // Des yeux de nuit.
@@ -91,11 +92,12 @@ static class EssaisHeures
         foreach (int sens in new[] { 1, -1 })
         {
             h.Phase = 0.86f; g.Rejoint(Mieux(sens)); j.Place(Vector3.Zero, 0); await images(5); Vector3 Vers(Vector3 v) => g.VersScene(v) - g.VersScene(Vector3.Zero); (Vector3 est, Vector3 nord) Axes() { var d = g.Ici(j.GlobalPosition); var e = Vector3.Up.Cross(d).Normalized(); return (Vers(e), Vers(d.Cross(e))); }
-            float lent = 9, vif = -9, chemin = 0, ecart = 0, tour = 0, heure0 = h.Heure; int recule = 0; var avant = g.Ici(j.GlobalPosition); float f0 = h.PhaseA(avant), h0 = h.Heure, az0 = 9; const int S = 240; j.Sprint = true; int cote = 1, devie = 0;
+            float lent = 9, vif = -9, chemin = 0, ecart = 0, tour = 0, heure0 = h.Heure; int recule = 0; var avant = g.Ici(j.GlobalPosition); float f0 = h.PhaseA(avant), h0 = h.Heure, az0 = 9; const int S = 240; j.Sprint = true; int cote = 1, devie = 0, insiste = 0, dernier = -99;
             for (int t = 0; t < S; t++)
             {
                 for (int i = 0; i < 60; i++) { j.Voulu = (Axes().est.Normalized() * sens).Rotated(Vector3.Up, devie > 0 ? cote * 1.2f : 0); if (m.Survie != null) m.Survie.Endurance = m.Survie.EnduranceMax; await images(1); }
-                var ici = g.Ici(j.GlobalPosition); float f = h.PhaseA(ici) + (h.Phase < 0.5f ? 1 : 0); chemin += ici.AngleTo(avant) * p.Rayon; if (--devie <= 0 && ici.AngleTo(avant) * p.Rayon < 2f) { devie = 3; cote = -cote; } float r = (f - f0) * Heures.Tour; lent = Mathf.Min(lent, r); vif = Mathf.Max(vif, r); f0 = f; avant = ici;
+                var ici = g.Ici(j.GlobalPosition); float f = h.PhaseA(ici) + (h.Phase < 0.5f ? 1 : 0); chemin += ici.AngleTo(avant) * p.Rayon; if (--devie <= 0 && ici.AngleTo(avant) * p.Rayon < 2f) { if (t - dernier > 20) insiste = 0; dernier = t; devie = 3 + 3 * insiste++; cote = -cote; }   // bloquée encore au même endroit : elle longe l'obstacle plus longtemps
+                if (OS.GetCmdlineUserArgs().Contains("--trace") && ici.AngleTo(avant) * p.Rayon < 2f) GD.Print($"[essai]     {t} s : {ici.AngleTo(avant) * p.Rayon:0.0} m, chemin {chemin:0}, {Biomes.Nom(p.ZoneAt(ici))}, pente {p.Aplomb(ici):0.00}, y {j.GlobalPosition.Y:0.0} sol {g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z):0.0}, nage {j.Nage}, coincée {j.Coincee}, mur {j.IsOnWall()}, libre {!j.TestMove(j.GlobalTransform, Vector3.Up * 0.3f)}, vise {j.Vise != null}, touche {string.Join(" | ", Enumerable.Range(0, j.GetSlideCollisionCount()).Select(j.GetSlideCollision).Select(x => $"{(x.GetCollider() as Node)?.Name} {string.Join(",", (x.GetCollider() as Node)?.GetGroups() ?? new())} {x.GetNormal():0.0}").Distinct())}"); float r = (f - f0) * Heures.Tour; lent = Mathf.Min(lent, r); vif = Mathf.Max(vif, r); f0 = f; avant = ici;
                 if (Mathf.PosMod(h.Heure - h0 + 12, 24) - 12 <= 0) recule++; h0 = h.Heure;
                 // Dans le repère du terrain : azimut du soleil de la scène contre celui de la carte.
                 var (e, n) = Axes(); float az = Mathf.Atan2(h.Soleil.Dot(n), h.Soleil.Dot(e)); var c = h.Carte(ici).vers; if (h.Haut > 0) ecart = Mathf.Max(ecart, Mathf.Abs(Mathf.AngleDifference(az, Mathf.Atan2(c.Y, c.X)))); if (az0 < 9) tour = Mathf.Max(tour, Mathf.Abs(Mathf.AngleDifference(az, az0))); az0 = az;

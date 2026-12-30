@@ -23,7 +23,7 @@ public partial class Seigneur : Node
     /// <summary>La bête en chair, quand il est assez près ; nulle : un simple point sur la planète.</summary>
     public Sauvage Bete { get; private set; } public Humeur Etat { get; private set; }
     /// <summary>Où il est, direction sur la planète ; et le cœur de son territoire.</summary>
-    public Vector3 Dir { get; private set; } public Vector3 Centre { get; private set; } public IReadOnlyList<Vector3> Circuit => _circuit;
+    public Vector3 Dir { get; private set; } public Vector3 Centre { get; internal set; } public IReadOnlyList<Vector3> Circuit => _circuit;
     /// <summary>Ce que son approche ôte aux bruits du vivant, de 0 à 1.</summary>
     public float Silence { get; private set; }
     /// <summary>Tenu à l'écart (essais qui portent sur autre chose).</summary>

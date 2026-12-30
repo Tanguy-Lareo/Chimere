@@ -44,6 +44,8 @@ public partial class Sauvages
     // ---------- Les meutes de passage ----------
 
     float _tMeute = 90f; Nid _meute; Sauvage _visee; int _reste; Vector3 _dou;   // direction sur la planète : la scène, elle, roule sous le joueur
+    /// <summary>Aucune meute de passage (essais).</summary>
+    internal bool SansMeute;
     /// <summary>Meutes parties en chasse depuis le début (essais).</summary>
     public int Meutes { get; private set; }
 
@@ -54,7 +56,7 @@ public partial class Sauvages
     /// </summary>
     void EnvoieMeute(bool profond)
     {
-        if (_m.Ambiance?.Heures is not { Active: true } h || !Actives) return;   // essais et captures : seulement à la demande
+        if (_m.Ambiance?.Heures is not { Active: true } h || !Actives || SansMeute) return;   // essais et captures : seulement à la demande
         if (_meute != null)
         {
             if (_visee is not { Vivante: true } || !Betes.Contains(_visee) || _reste <= 0) { _meute = null; return; }
