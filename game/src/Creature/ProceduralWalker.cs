@@ -543,7 +543,7 @@ public partial class ProceduralWalker : Node
                 // Le dévers se lit donc sous les places de repos, à la même hauteur de pente.
                 float side = _feet.Count > 2 ? lf - rt
                     : _feet.Sum(f => (f.Leg.Left ? 1f : -1f) * Ground(xf * f.HomeLocal, oy).Y);
-                roll = Mathf.Clamp(Mathf.Atan(side / w), -0.55f, 0.55f) * Devers;
+                roll = Mathf.Clamp(Mathf.Atan(side / w), -0.75f, 0.75f) * Devers;
             }
             if (_feet.Count <= 2) pitch += PenteBipede(xf);
             // La pente du sol ne se lit qu'une fois : portée aussi par ses nageoires, elle la lit entre elles et ses pattes. Au bout du compte,
