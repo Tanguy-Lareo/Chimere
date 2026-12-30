@@ -143,6 +143,9 @@ public class Lignee
         F.Creature = b.ToJson(); F.Generation++; if (Planete.Arrivee is { } a) F.Nid ??= new[] { a.X, a.Y, a.Z }; Enregistre(); return true;
     }
 
+    /// <summary>Où la prochaine génération ouvrira les yeux, quand elle a changé de corps chez des alliés ; nul : au nid d'origine. Vaut une fois, et ne se garde pas.</summary>
+    public Vector3? Retour;
+
     // ---------- Fichier ----------
 
     static string Dossier => Session.DossierEssai is { } e ? Path.Combine(e, "lignees") : OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--lignees=")) is { } a ? a[10..] : ProjectSettings.GlobalizePath("user://lignees");

@@ -156,7 +156,7 @@ public partial class Testeur
             if (Mangeable("herbe") && M.Survie.Invite.Contains("brouter")) { float f1 = M.Survie.Faim; Relache(); Lettre(Key.E, true); await Attend(() => Mort || M.Survie.Faim > M.Survie.FaimMax * 0.92f, 14); Lettre(Key.E, false); await Images(2); if (M.Survie.Faim > f1 + 8) return true; }
             float allonge = 0.6f + M.Joueur.Longueur * 0.5f; var m = M;
             var fixe = m.Sol.Ressources.Where(r => r.Present && Mangeable(r.Aliment) && (_vol || r.Position.Y - Mathf.Max(m.Sol.HeightAt(r.Position.X, r.Position.Z), m.Sol.Eau(r.Position.X, r.Position.Z)) < m.Joueur.Portee) && !_boudes.Contains(r)).OrderBy(r => Plat(r.Position, Moi)).FirstOrDefault();
-            var bete = m.Faune.Betes.Where(a => a.Absent <= 0 && Mangeable(a.Aliment) && (_vol || m.Joueur.Aquatique || a.Pos.Y - Moi.Y < m.Joueur.Portee + 0.6f) && (m.Joueur.Aquatique || m.Sol.Eau(a.Pos.X, a.Pos.Z) - m.Sol.HeightAt(a.Pos.X, a.Pos.Z) < 0.5f)).OrderBy(a => Plat(a.Pos, Moi) + (_boudees.Contains(a) ? 60 : 0)).FirstOrDefault(); var carcasse = Mangeable("proie") ? m.Sauvages.Betes.Where(s => !s.Vivante && s.Viande > 0).OrderBy(s => Plat(s.Pos, Moi)).FirstOrDefault() : null;
+            var bete = m.Faune.Betes.Where(a => a.Absent <= 0 && Mangeable(a.Aliment) && (_vol || m.Joueur.Aquatique || a.Pos.Y - Moi.Y < m.Joueur.Portee + 0.6f) && (m.Joueur.Aquatique || m.Sol.Eau(a.Pos.X, a.Pos.Z) - m.Sol.HeightAt(a.Pos.X, a.Pos.Z) < 0.5f)).OrderBy(a => Plat(a.Pos, Moi) + (_boudees.Contains(a) ? 60 : 0) + (Coupee(a.Pos) ? 40 : 0)).FirstOrDefault(); var carcasse = Mangeable("proie") ? m.Sauvages.Betes.Where(s => !s.Vivante && s.Viande > 0).OrderBy(s => Plat(s.Pos, Moi)).FirstOrDefault() : null;
             float df = fixe == null ? 1e9f : Plat(fixe.Position, Moi), db = bete == null || courses > 3 && fixe != null ? 1e9f : Plat(bete.Pos, Moi) * (1.3f + courses * 2), dc = carcasse == null ? 1e9f : Plat(carcasse.Pos, Moi) * 0.8f;
             if (Mathf.Min(df, Mathf.Min(db, dc)) > 400)
             {
@@ -174,13 +174,19 @@ public partial class Testeur
             else
             {
                 // Chasser : approcher, courir, mordre à portée d'élan, puis manger.
-                courses++; if (_vol && !_boudees.Contains(bete) && M.Survie.Endurance > M.Survie.EnduranceMax * 0.45f) { if (!await Piqué(bete) && courses % 2 == 0) _boudees.Add(bete); } else await Va(() => bete.Absent <= 0 ? bete.Pos : null, M.Survie.Elan * 0.85f, 14, true, () => bete.Carcasse > 0); if (!Mort && bete.Absent <= 0) { var q = bete.Pos; string prof = string.Join(" ", Enumerable.Range(0, 6).Select(i => { var x = Moi.Lerp(q, i / 5f); return $"{M.Sol.HeightAt(x.X, x.Z) - Moi.Y:0.0}"; })); Suit($"  proie ({bete.Aliment}, en l'air {bete.Noeud.Position.Y - M.Sol.HeightAt(q.X, q.Z):0.0}) à {Plat(q, Moi):0.0} m, {q.Y - Moi.Y:0.0} plus haut ; sol de moi à elle {prof} ; vitesses {M.Joueur.VitesseSol:0.0} et {bete.Vitesse:0.0}, peur {bete.Peur:0.0}, essoufflée {bete.Souffle:0.0}"); }
+                courses++; if (_vol && !_boudees.Contains(bete) && M.Survie.Endurance > M.Survie.EnduranceMax * 0.45f) { if (!await Piqué(bete) && courses % 2 == 0) _boudees.Add(bete); } else await Va(() => bete.Absent <= 0 ? bete.Pos : null, M.Survie.Elan * 0.85f, 14, true, () => bete.Carcasse > 0); if (!_vol && bete.Carcasse <= 0 && Plat(bete.Pos, Moi) > 6) _boudees.Add(bete); if (!Mort && bete.Absent <= 0) { var q = bete.Pos; string prof = string.Join(" ", Enumerable.Range(0, 6).Select(i => { var x = Moi.Lerp(q, i / 5f); return $"{M.Sol.HeightAt(x.X, x.Z) - Moi.Y:0.0}"; })); Suit($"  proie ({bete.Aliment}, en l'air {bete.Noeud.Position.Y - M.Sol.HeightAt(q.X, q.Z):0.0}) à {Plat(q, Moi):0.0} m, {q.Y - Moi.Y:0.0} plus haut ; sol de moi à elle {prof} ; vitesses {M.Joueur.VitesseSol:0.0} et {bete.Vitesse:0.0}, peur {bete.Peur:0.0}, essoufflée {bete.Souffle:0.0}"); }
                 if (bete.Absent <= 0 && bete.Carcasse <= 0) { Oriente(bete.Pos, 0.8f); Place(Key.W, true); Place(Key.Shift, M.Survie.Endurance > 25); await Clic(); await Temps(0.5f); Place(Key.W, false); Place(Key.Shift, false); await Temps(0.3f); }   // on mord dans l'élan, sans s'arrêter
                 if (bete.Carcasse > 0) { await Va(() => bete.Pos, allonge, 8); Lettre(Key.E, true); await Attend(() => M.Aventure.L.F.Repas > repas || Mort, 4); Lettre(Key.E, false); await Images(2); }
             }
             if (M.Aventure.L.F.Repas > repas) { Repere("premier repas sur la planète"); return true; }
         }
         return false;
+    }
+    /// <summary>Un ressaut sépare de la proie : elle est à quinze mètres, mais au pied ou en haut d'une marche. Personne ne court après celle-là quand il y en a une autre.</summary>
+    bool Coupee(Vector3 p)
+    {
+        if (_vol || M.Joueur.Aquatique) return false; float d = Plat(p, Moi), h = Moi.Y; if (d > 60) return false;
+        for (float s = 1.5f; s < d; s += 1.5f) { var x = Moi.Lerp(p, s / d); float n = M.Sol.HeightAt(x.X, x.Z); if (Mathf.Abs(n - h) > 1.8f) return true; h = n; } return false;
     }
     readonly HashSet<PointRessource> _boudes = new(); readonly HashSet<Animal> _boudees = new();   // une proie qu'on a manquée deux fois : on change de chasse
 
@@ -338,19 +344,22 @@ public partial class Testeur
         // D'abord ce qui marche, ensuite ce qui vole ; une bête qui s'échappe trop longtemps, on en cherche une autre.
         for (int n = 0; n < 4 && !gagne && !Mort; n++)
         {
+            // On ne part pas en chasse le ventre creux : une petite proie d'abord.
+            if (M.Survie.Faim < M.Survie.FaimMax * 0.5f) { await Mange(60); if (Mort) return; }
             var m = M; bool Prenable(Sauvage x) => !ecartes.Contains(x.E) && m.Sauvages.Lien(x.E) < 0.9f && x.E.Vie < m.Survie.VieMax * 1.4f && x.E.Degats < m.Survie.Degats * 1.8f;
             // À forces égales, on s'abstient : la bête doit tomber en moins de coups qu'il ne lui en faut pour nous abattre.
             var s = await Cherche(x => x.E.Stats.Aisance < 1f && Prenable(x) && x.E.Vie * x.E.Degats < m.Survie.Vie * m.Survie.Degats * 0.8f, 90); if (Mort) return; s ??= await Cherche(x => x.E.Stats.Aisance < 1f && Prenable(x), 90); if (s == null && !Mort) s = await Cherche(Prenable, 120); if (Mort) return; if (s == null) { if (n == 0) Controle("trouver une bête à combattre", false); break; }
             float vie = s.Vie, t1 = Seconde; Dit($"combat contre un {s.E.Nom} ({s.E.Humeur}, vie {s.E.Vie:0}, dégâts {s.E.Degats:0}) avec {M.Survie.Vie:0} de vie et {M.Survie.Degats:0} de dégâts");
-            while (s.Vivante && !Mort && Seconde - t1 < (_vol && s.Vie >= vie ? 50 : 90))   // ce qu'on n'a pas touché en une minute ne se laissera pas prendre
+            while (s.Vivante && !Mort && Seconde - t1 < (s.Vie >= vie ? _vol ? 50 : 40 : 90))   // ce qu'on n'a pas touché en une minute ne se laissera pas prendre
             {
-                if (M.Survie.Faim < M.Survie.FaimMax * 0.22f && s.Etat != Etat.Attaque) { await Mange(60); if (Mort) break; }
+                if (M.Survie.Faim < M.Survie.FaimMax * 0.35f && s.Etat != Etat.Attaque) { await Mange(60); if (Mort) break; }
                 // Une ailée qui tourne au-dessus finit par plonger : on l'attend de pied ferme.
                 if (s.EnVol && !M.Joueur.EnVol && Plat(s.Pos, Moi) < 25) { Relache(); await Attend(() => Mort || !s.Vivante || s.Pos.DistanceTo(Moi) - s.Rayon < M.Survie.Elan, 6); }
                 else if (_vol && !s.EnVol && M.Survie.Endurance > M.Survie.EnduranceMax * 0.45f) { if (await Piqué(s)) piques++; if (!vu && s.Vie < vie) { vu = true; Repere("premier coup porté"); } continue; }
-                else await Va(() => GodotObject.IsInstanceValid(s.C) && s.Vivante ? s.Pos : null, M.Survie.Elan * 0.8f + s.Rayon, 20, true, null, false);
+                else await Va(() => GodotObject.IsInstanceValid(s.C) && s.Vivante ? s.Pos : null, M.Survie.Elan * 0.8f + s.Rayon, 20, true, null, false); bool suit = !_vol && !M.Joueur.Nage && s.Etat == Etat.Fuit;
                 if (!s.Vivante || Mort) break; if (M.Joueur.Nage && !M.Joueur.Aquatique) { await Images(5); continue; }
-                Oriente(s.Pos, 0.7f); await Images(2); await Clic(); await Temps(0.45f); if (!vu && s.Vie < vie) { vu = true; Repere("premier coup porté"); await Regarde("combat"); } await Temps(0.4f); if (!M.Sauvages.Betes.Contains(s)) break;
+                if (suit) { Place(Key.W, true); Place(Key.Shift, M.Survie.Endurance > 15); }   // elle fuit : on mord dans la course, sans s'arrêter
+                Oriente(s.Pos, 0.7f); await Images(2); await Clic(); await Temps(0.45f); Place(Key.W, false); Place(Key.Shift, false); if (!vu && s.Vie < vie) { vu = true; Repere("premier coup porté"); await Regarde("combat"); } await Temps(0.4f); if (!M.Sauvages.Betes.Contains(s)) break;
             }
             bilan = $"vie de la bête {vie:0} puis {s.Vie:0}{(_vol ? $", {piques} coup(s) en piqué" : "")}"; gagne = M.Aventure.L.F.Victoires > v0; ecartes.Add(s.E);
         }
@@ -463,17 +472,18 @@ public partial class Testeur
 
     async Task RentreAuNid()
     {
-        if (!_vol && M.Aventure.Distance > 40 && Route(M.Aventure.Foyer.Dir) is { } c) await Suis(c, () => M.Aventure.Distance < Aventure.Pres);
-        for (int k = 0; k < 6 && M.Aventure.Distance >= Aventure.Pres && !Mort; k++) await Va(() => M.Sauvages.Place(M.Aventure.Foyer), Aventure.Pres * 0.6f, 120, true);
-        if (Mort) { Repere("première mort sur la planète"); Dit($"morte sur le chemin du nid, à {M.Aventure.Distance:0} m : {M.Survie.CauseMort}"); return; }
-        Controle("retrouver le nid", M.Aventure.Distance < Aventure.Pres, $"{M.Aventure.Distance:0} m");
+        // Le sien ou celui d'alliés : le plus proche que dit la touche N.
+        if (!_vol && M.Aventure.DistanceNid > 40 && Route(M.Aventure.Proche.Dir) is { } c) await Suis(c, () => M.Aventure.AuNid);
+        for (int k = 0; k < 6 && !M.Aventure.AuNid && !Mort; k++) { var n = M.Aventure.Proche; await Va(() => M.Sauvages.Place(n), Aventure.Pres * 0.6f, 120, true, () => M.Aventure.AuNid && !_vol); }
+        if (Mort) { Repere("première mort sur la planète"); Dit($"morte sur le chemin du nid, à {M.Aventure.DistanceNid:0} m : {M.Survie.CauseMort}"); return; }
+        Controle("retrouver le nid", M.Aventure.AuNid, $"{M.Aventure.DistanceNid:0} m{(M.Aventure.Proche != M.Aventure.Foyer ? $", chez les {M.Aventure.Proche.E.Nom}" : "")}");
     }
 
     async Task Évolue()
     {
-        await Tape(Key.N); await Temps(0.3f); if (M != null) { Controle("N loin du nid dit où il est", M.Aventure.Distance < Aventure.Pres || M.Hud.DerniereNote.Contains("nid"), M.Hud.DerniereNote); await RentreAuNid(); if (Mort) { await Renaît("en rentrant"); }
+        await Tape(Key.N); await Temps(0.3f); if (M != null) { Controle("N loin du nid dit où il est", M.Aventure.AuNid || M.Hud.DerniereNote.Contains("nid"), M.Hud.DerniereNote); await RentreAuNid(); if (Mort) { await Renaît("en rentrant"); }
             // Une volante passe au-dessus du nid et file : on se pose, on revient à pied s'il le faut.
-            for (int k = 0; k < 4 && _vol && !Mort; k++) { await Attend(() => Mort || !M.Joueur.EnVol && M.Joueur.VitesseSol < 0.5f, 8); if (M.Aventure.Distance < Aventure.Pres * 0.8f) break; await RentreAuNid(); } if (Mort) await Renaît("en rentrant");
+            for (int k = 0; k < 4 && _vol && !Mort; k++) { await Attend(() => Mort || !M.Joueur.EnVol && M.Joueur.VitesseSol < 0.5f, 8); if (M.Aventure.DistanceNid < Aventure.Pres * 0.8f) break; await RentreAuNid(); } if (Mort) await Renaît("en rentrant");
             await Temps(1); await Regarde("nid"); await Tape(Key.N); }
         Exige("N au nid ouvre l'atelier", await Attend(() => Atelier?.Creature != null, 20)); await AttendVrai(() => false, 1); await Temps(1); var b = Atelier; var l = Session.Lignee; await Regarde("atelier-nid");
         // Acheter : la pièce connue la plus chère que l'on puisse payer, sur la queue, puis la gonfler.

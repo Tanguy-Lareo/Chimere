@@ -44,8 +44,8 @@ public partial class Guide : Node
         if (f.Lieux.Count == 0) return "Suis un trait de lumière : quelque chose t’attend à son pied";
         if (f.Victoires == 0 && _m.Joueur.Aisance >= 1f && _m.Joueur.EnVol && _m.Sauvages.Betes.Any(b => b.Libre && !b.EnVol && !b.Marine && b.Pos.DistanceTo(_m.Joueur.GlobalPosition) < 30f)) return "Fonds sur elle   (Ctrl)   et frappe en tombant : la vitesse fait la force du coup";
         if (f.Victoires + f.Alliees.Count == 0) return _m.Joueur.Aquatique || _m.Joueur.Aisance >= 1f ? "Approche une bête : appelle-la   (C)   ou abats-la. Les deux t’apprennent son corps" : "Approche une bête à pas de loup   (Ctrl) : appelle-la   (C)   ou abats-la. Les deux t’apprennent son corps";
-        if (f.Generation < 2) return _a.Distance < Aventure.Pres ? "Tu es au nid : change de corps   (N)" : "Assez d’ADN pour changer : rentre au nid   (N dit où il est)";
-        if (_a.L.Reste(Session.Current) is var libre && libre >= Rythme.Reserve && libre > _libre + 50 && _a.L.F.Apprises.Count > 0 && _a.Distance < 400) return _a.Distance < Aventure.Pres ? "Ton ADN dort : change de corps   (N)" : "L’ADN que tu portes se perd avec toi : dépense-le au nid   (N)";
+        if (f.Generation < 2) return _a.AuNid ? "Tu es au nid : change de corps   (N)" : "Assez d’ADN pour changer : rentre au nid   (N dit où il est)";
+        if (_a.L.Reste(Session.Current) is var libre && libre >= Rythme.Reserve && libre > _libre + 50 && _a.L.F.Apprises.Count > 0 && _a.DistanceNid < 400) return _a.AuNid ? "Ton ADN dort : change de corps   (N)" : $"L’ADN que tu portes se perd avec toi : dépense-le {(_a.Proche == _a.Foyer ? "au nid" : "chez tes alliés")}   (N)";
         return "";
     }
 

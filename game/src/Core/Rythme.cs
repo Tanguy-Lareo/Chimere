@@ -62,6 +62,11 @@ public static class Rythme
     /// <summary>Courir creuse et assèche d'autant plus vite.</summary>
     public const float FaimEffort = 1.9f, SoifEffort = 1.7f;
 
+    // ---------- Changer de corps (World/Aventure.cs) ----------
+
+    /// <summary>Une espèce alliée (lien plein, nid encore habité) laisse la lignée changer de corps chez elle. Faux : seulement au nid d'origine. On renaît toujours au nid d'origine.</summary>
+    public static bool EvolueChezAllies = true;
+
     // ---------- Secours du monde (World/Pistes.cs) ----------
 
     /// <summary>Part de la jauge de soif sous laquelle les traces des bêtes qui vont boire, la nuée et les oiseaux se remarquent.</summary>
