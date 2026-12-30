@@ -910,3 +910,5 @@ Jeu exporté, dossier vierge, rendu par le processeur (pas de carte graphique ic
 - **Une heure de balade** (nouvel essai, `--balade=60`) : +24 Mo si l'on ouvre la carte toutes les 20 min, car le jeu tasse alors sa mémoire ; +100 Mo sans
   aucune pause, au-dessus des 60 tolérés. C'est de la réserve .NET, pas des données retenues. L'essai suit le premier scénario.
 - **Reste** : l'entrée dans la cellule fige environ 5 s ici.
+- **Contrôle complet** : bon, extrêmes 40/40, sauf la partie sur terre : perdue en trois vies au combat (coup d'une bête du même groupe, puis la soif).
+  Rejouée deux fois : une sans échec, une bloquée devant « La Voûte vivante ». Ce blocage est antérieur ; l'automate le contourne mal, correction en cours.
