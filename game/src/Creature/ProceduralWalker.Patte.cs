@@ -102,7 +102,7 @@ public partial class ProceduralWalker
             p = haut.Lerp(coude, u).Lerp(coude.Lerp(but, u), u);
         }
         p.Y = Mathf.Min(p.Y, Mathf.Max(0.12f * l, Plafond(p.Z, 0.09f * f.Leg.Scale + 0.04f)));
-        f.Pos = xf * p; f.To = Ground(xf * h, xf.Origin.Y); f.T = 0.5f; f.Stepping = true; f.Slope = 0;
+        f.Pos = xf * p; f.To = Ground(xf * h, xf.Origin.Y); f.T = 0.5f; f.Stepping = true; f.Lue = false;
         f.Under = Ground(f.Pos, xf.Origin.Y).Y; f.Pos.Y = Mathf.Max(f.Pos.Y, f.Under);
         if (t >= Impact && !_planteP) { _planteP = true; f.Stepping = _rue; if (!_rue) { f.T = 1f; PiedPose?.Invoke(f.Pos, false, 6f); } }
         return true;
