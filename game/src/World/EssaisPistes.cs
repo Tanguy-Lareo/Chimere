@@ -53,6 +53,21 @@ public static class EssaisPistes
         GD.Print($"[pousse] {vus} points, {pris} où elle reste sur place dans une direction au moins ; {j.Arrachees} fois elle a dû s'arracher ; corps {j.HauteurCorps:0.00} m de haut, {j.Longueur:0.00} de long");
     }
 
+    /// <summary>« --sonde=x,y,z » : la bête posée là erre une minute et demie en sautant. Dit chaque fois qu'elle passe de l'air libre sous la roche, à quel endroit et à combien d'une entrée : on n'entre dans une montagne que par ses portes.</summary>
+    static async Task Sonde(Monde m, Vector3 d, Action<string, bool, string> controle, Func<int, Task> images)
+    {
+        var g = m.Globe; var j = m.Joueur; m.Survie.Insensible = true; m.Sauvages.Actives = false; if (m.Sauvages.Maitre is { } grand) grand.Ecarte = true; g.Rejoint(d); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); await images(5);
+        bool Sous() { var q = j.GlobalPosition; return g.HeightAt(q.X, q.Z) > q.Y + 2.5f; } float Porte() => g.P.Massifs.SelectMany(x => x.Entrees).Select(e => e.Dir.DistanceTo(g.Ici(j.GlobalPosition)) * g.P.Rayon).DefaultIfEmpty(999).Min();
+        var r = new Random(5); bool sous = Sous(); int perces = 0, arr = 0; float cap = 0; GD.Print($"[sonde] départ {(sous ? "sous la roche" : "dehors")}, entrée la plus proche à {Porte():0} m");
+        for (int i = 0; i < 60 * 90; i++)
+        {
+            if (i % 180 == 0) cap = (float)r.NextDouble() * 6.28f; j.Voulu = Vector3.Forward.Rotated(Vector3.Up, cap); if (i % 60 == 30) j.SautDemande = true; var avant = j.GlobalPosition; await images(1);
+            if (j.Arrachees != arr) { arr = j.Arrachees; GD.Print($"[sonde] {i / 60f:0.0} s : arrachée n° {arr}, en {g.Ici(j.GlobalPosition)}, sol {g.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z) - j.GlobalPosition.Y:0.0} m au-dessus"); }
+            if (Sous() != sous) { sous = !sous; float porte = Porte(); if (sous && porte > 14f) perces++; GD.Print($"[sonde] {i / 60f:0.0} s : {(sous ? "passe sous la roche" : "ressort")}, entrée à {porte:0} m, y {avant.Y:0.0} puis {j.GlobalPosition.Y:0.0}, en {g.Ici(j.GlobalPosition)}"); }
+        }
+        j.Voulu = Vector3.Zero; controle("elle n'entre dans la montagne que par une entrée", perces == 0, $"{perces} passage(s) à travers la roche, {arr} arrachée(s)");
+    }
+
     /// <summary>« --pousse=reliefs » : la bête fonce sur chaque grand relief du voisinage, de douze côtés, en sautant, puis tente de repartir dans les huit directions. Rien ne doit la retenir.</summary>
     static async Task Reliefs(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
     {
@@ -81,6 +96,7 @@ public static class EssaisPistes
     public static async Task Lance(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
     {
         if (OS.GetCmdlineUserArgs().Contains("--pousse=reliefs")) { await Reliefs(m, controle, images); return; }
+        foreach (var o in OS.GetCmdlineUserArgs()) if (o.StartsWith("--sonde=")) { var c = o[8..].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); await Sonde(m, new Vector3(c[0], c[1], c[2]).Normalized(), controle, images); return; }
         foreach (var o in OS.GetCmdlineUserArgs()) if (o.StartsWith("--pousse=")) { var c = o[9..].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); await Pousse(m, new Vector3(c[0], c[1], c[2]).Normalized(), images); return; }
         foreach (var o in OS.GetCmdlineUserArgs()) if (o.StartsWith("--la=")) { var c = o[5..].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); GD.Print("[issue] " + Issue(m.Globe.P, new Vector3(c[0], c[1], c[2]).Normalized())); return; }
         var g = m.Globe; var p = g.P; var j = m.Joueur; var s = m.Survie; var pi = m.Pistes; int n = 0, bu = 0, sans = 0; var rates = new List<string>(); var longs = new List<float>(); var temps = new List<float>(); float pire = 0;

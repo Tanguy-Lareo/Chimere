@@ -154,7 +154,7 @@ public partial class Joueur : CharacterBody3D
     public void Place(Vector3 p, float cap, bool dedans = false)
     {
         p.Y = Mathf.Max(dedans ? _ile.HeightAt(p.X, p.Z, p.Y) : _ile.HeightAt(p.X, p.Z), -Flottaison) + 0.05f;
-        GlobalPosition = p; _posAvant = _posApres = _temoin = p; _surPlace = _degage = _clouee = 0; _issue = null; _libres.Clear(); _miettes.Clear(); _tPietine = 0;
+        GlobalPosition = p; _dehors = p.Y >= _ile.HeightAt(p.X, p.Z) - 0.35f; _posAvant = _posApres = _temoin = p; _surPlace = _degage = _clouee = 0; _issue = null; _libres.Clear(); _miettes.Clear(); _tPietine = 0;
         EnVol = Plonge = AuFond = false; _monte = _bond = 0; _roulis = _tangue = 0; _cap = _capAffiche = cap; Velocity = Vector3.Zero; _vitesse = 0;
         _visuel.GlobalTransform = new Transform3D(new Basis(Vector3.Up, cap), p); Bete?.Walker.Arrive();
     }
@@ -164,6 +164,7 @@ public partial class Joueur : CharacterBody3D
     // ni marche, ni saut, ni recul. Une bête qui pousse sans bouger du tout s'arrache alors vers le dernier endroit où elle allait librement.
     // De même si elle tourne en rond dans un piège d'un mètre, entre des cristaux, après avoir cherché l'issue de plusieurs côtés : elle revient sur ses pas.
 
+    bool _dehors;
     readonly List<Vector3> _libres = new(); float _clouee; Vector3? _issue; float _tIssue;
     /// <summary>Fois où elle a dû s'arracher (essais).</summary>
     public int Arrachees { get; private set; }
@@ -188,9 +189,9 @@ public partial class Joueur : CharacterBody3D
     {
         var essai = new PhysicsShapeQueryParameters3D { Shape = new CapsuleShape3D { Radius = _rayon * 0.9f, Height = Mathf.Max(_rayon * 1.8f + 0.02f, HauteurCorps + _rayon * 0.4f) }, CollisionMask = CollisionMask, Exclude = new Godot.Collections.Array<Rid> { GetRid() } }; var espace = GetWorld3D().DirectSpaceState;
         bool Tient(Vector3 q) { essai.Transform = new Transform3D(Basis.Identity, q + Vector3.Up * (0.25f + 0.5f * ((CapsuleShape3D)essai.Shape).Height)); return espace.IntersectShape(essai, 1).Count == 0; }
-        for (int i = pas.Count - 1; i >= 0; i--) { var q = g.VersScene(pas[i]); if (q.DistanceTo(pos) is var d && d > loin && d < 14f && Tient(q)) return pas[i]; }
+        for (int i = pas.Count - 1; i >= 0; i--) { var q = g.VersScene(pas[i]); if (q.DistanceTo(pos) is var d && d > loin && d < 14f && Tient(q) && !g.Separe(pos, q)) return pas[i]; }
         // Pas de souvenir : au large d'abord, là où il y a de la place autour du corps, sinon là où il tient tout juste.
-        var c = (CapsuleShape3D)essai.Shape; float r0 = c.Radius, h0 = c.Height; foreach (float ample in new[] { 1.8f, 1f }) { c.Height = h0 * Mathf.Max(1f, ample * 1.1f); c.Radius = r0 * ample; for (float l = loin; l < 12f; l += 0.6f) for (int k = 0; k < 12; k++) { var q = pos + new Vector3(Mathf.Sin(k * 0.5236f), 0, Mathf.Cos(k * 0.5236f)) * l; q.Y = Mathf.Max(g.HeightAt(q.X, q.Z, pos.Y + 1f), Nage ? pos.Y : -99f) + 0.05f; if (Mathf.Abs(q.Y - pos.Y) < l + 1f && Tient(q)) return g.VersPlanete(q); } }
+        var c = (CapsuleShape3D)essai.Shape; float r0 = c.Radius, h0 = c.Height; foreach (float ample in new[] { 1.8f, 1f }) { c.Height = h0 * Mathf.Max(1f, ample * 1.1f); c.Radius = r0 * ample; for (float l = loin; l < 12f; l += 0.6f) for (int k = 0; k < 12; k++) { var q = pos + new Vector3(Mathf.Sin(k * 0.5236f), 0, Mathf.Cos(k * 0.5236f)) * l; q.Y = Mathf.Max(g.HeightAt(q.X, q.Z, pos.Y + 1f), Nage ? pos.Y : -99f) + 0.05f; if (Mathf.Abs(q.Y - pos.Y) < l + 1f && Tient(q) && !g.Separe(pos, q)) return g.VersPlanete(q); } }
         return null;
     }
 
@@ -412,7 +413,10 @@ public partial class Joueur : CharacterBody3D
         if (!EnVol) _tBute = 0; else if ((_tBute += dt) > 0.9f) { if (GlobalPosition.DistanceTo(_bute) < 0.6f && _tVol > 0.9f && IsOnWall()) { EnVol = false; _enAir = 0.2f; _surPlace = 1.3f; } _tBute = 0; _bute = GlobalPosition; }
         // Garde-fou : jamais sous le terrain.
         var p = GlobalPosition;
-        float bas = _ile.HeightAt(p.X, p.Z, p.Y);
+        float bas = _ile.HeightAt(p.X, p.Z, p.Y), toit = _ile.HeightAt(p.X, p.Z);
+        // On n'entre dans une montagne que par ses portes : coincée contre un grand relief, une bête pouvait être poussée à travers la peau du
+        // terrain ; au-dessus d'une galerie, ce garde-fou la croyait alors chez elle, et elle y restait murée.
+        if (p.Y >= toit - 0.35f) _dehors = true; else if (_dehors && bas < toit - 0.35f) { if (_ile.Boyau(p, out var porte) && porte.Profond < 12f) _dehors = false; else bas = toit; }
         if (p.Y < bas - 0.35f) { p.Y = bas; GlobalPosition = p; Velocity = new Vector3(Velocity.X, 0, Velocity.Z); }
         _posApres = p;
         // La capsule ronde repose à côté du centre sur les pentes : on recale la créature sur le sol réel.

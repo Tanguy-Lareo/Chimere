@@ -73,6 +73,9 @@ public partial class Testeur
         Dit($"{(M.Joueur.Aquatique ? "marine" : _vol ? "volante" : "terrestre")}, mange {Regime(M.Joueur.Bete.Stats.Diet)}, vie {M.Survie.VieMax:0}, dégâts {M.Survie.Degats:0}, soif {M.Survie.SoifMax:0}, endurance {M.Survie.EnduranceMax:0}, course {M.Joueur.Course:0.0} m/s");
     }
 
+    /// <summary>L'atelier garde à la nouvelle pièce la carrure de l'ancienne : un peu plus grosse que prévu, laisse-t-elle encore voler ?</summary>
+    static bool Leve(CreatureBlueprint b, string slot) { var c = b.Clone(); c.Parts[slot].Scale *= 1.2f; return CreatureStats.Compute(c).Aisance >= 1.03f; }
+
     static readonly string[] Achetables = { Slots.Corps, Slots.Tete, Slots.Bouche, Slots.Cou, Slots.Avant, Slots.Arriere, Slots.PiedAvant, Slots.PiedArriere, Slots.Queue, Slots.Dos };
     /// <summary>La pièce connue qui rend la bête la plus forte sans lui ôter ni régime, ni vol, ni eau ; on garde « reserve » d'ADN. Les membres gardent leur genre : une patte reste une patte.</summary>
     static (CreatureBlueprint b, string slot, PartDef d, string quoi)? Meilleure(Lignee l, CreatureBlueprint b, bool vol, int reserve = 0)
@@ -86,7 +89,7 @@ public partial class Testeur
             {
                 if ((Slots.IsLeg(slot) || Slots.IsFoot(slot) || pale) && d.Category != d0.Category) continue; if (d0.Capabilities.Except(d.Capabilities).Any() && (pale || slot != Slots.Queue)) continue;
                 var c = b.Clone(); c.Parts[slot].Id = d.Id; c.Parts[slot].Scale = Mathf.Clamp(c.Parts[slot].Scale, d.MinScale, d.MaxScale); if (!c.IsPlayable || !l.Permet(c) || l.Reste(c) < reserve) continue;
-                var s = CreatureStats.Compute(c); if (vol != s.Aisance >= 1f || vol && s.Aisance < 1.05f || !s.Diet.IsSupersetOf(s0.Diet)) continue; float f = Force(s, c) / f0; if (f <= mieux) continue; mieux = f; r = (c, slot, d, $"{d.DisplayName} ({reste - l.Reste(c)} ADN, ×{f:0.00})");
+                var s = CreatureStats.Compute(c); if (vol != s.Aisance >= 1f || vol && !Leve(c, slot) || !s.Diet.IsSupersetOf(s0.Diet)) continue; float f = Force(s, c) / f0; if (f <= mieux) continue; mieux = f; r = (c, slot, d, $"{d.DisplayName} ({reste - l.Reste(c)} ADN, ×{f:0.00})");
             }
         }
         return r;
