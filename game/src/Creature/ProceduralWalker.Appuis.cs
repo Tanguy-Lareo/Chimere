@@ -47,6 +47,24 @@ public partial class ProceduralWalker
     /// <summary>Pente dans le sens de la marche, lissée (positive : elle monte).</summary>
     Spring _cote;
 
+    /// <summary>Pente dans le sens de la marche, telle que la bête la monte et que ses pieds la touchent : la plus douce des deux.</summary>
+    float _montee;
+    void LitLaMontee()
+    {
+        var v = new Vector3(Velocity.X, 0, Velocity.Z).Normalized(); float sous = _feet.Average(f => f.Pente.X * v.X + f.Pente.Y * v.Z);
+        _montee = sous * _cote.X <= 0f ? 0f : Mathf.Sign(sous) * Mathf.Min(Mathf.Abs(sous), Mathf.Abs(_cote.X));
+    }
+
+    /// <summary>
+    /// Hauteur du sol à l'aplomb de la place d'un pied. En côte, un pied levé vise loin devant, donc bien plus haut : lue telle quelle, sa hauteur
+    /// soulèverait le tronc en pleine course, et les pattes d'appui ne toucheraient plus. On en retire la pente parcourue. Un escalier n'est pas
+    /// une pente : ses marches sont plates sous les pieds, et le tronc doit au contraire monter avant de les prendre.
+    /// </summary>
+    float SousSaPlace(FootState f, Transform3D xf)
+    {
+        var p = f.Stepping ? f.To : f.Pos; return p.Y - _montee * (p - xf * f.Place).Dot(new Vector3(Velocity.X, 0, Velocity.Z).LimitLength(1f));
+    }
+
     /// <summary>
     /// Le pied posé épouse la pente, de long et de travers. Incliné, il emmène la cheville vers l'aval : sa place remonte d'autant, pour que la hanche
     /// reste au-dessus d'elle. Sans cela, en côte, la patte de derrière manquerait de longueur et décollerait.
