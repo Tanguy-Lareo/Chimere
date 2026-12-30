@@ -327,7 +327,7 @@ public static partial class CreatureAssembler
         float Ecarte(float r, float e, float t) { float chair = Mathf.Lerp(pied, col, Mathf.Clamp(t, 0f, 1f)); return e <= 1f || r <= chair || chair < 0.01f ? e : (chair * e + (r - chair) * Mathf.Pow(e, 0.25f)) / r; }
         // Vers une grosse tête, rien ne dépasse beaucoup du crâne posé : ni toupet derrière la nuque, ni goitre sous la mâchoire.
         var crane = BordDe(tete.Id, null) * taille; var haut = fin.Cross(Vector3.Right).Normalized(); if (haut.Y < 0) haut = -haut;
-        float cote = crane.Large, sur = Mathf.Max(crane.Haut, 0.6f * cote), sous = Mathf.Max(crane.Bas, 0.28f * cote);
+        float cote = crane.Large, sur = Mathf.Max(crane.Haut, 0.6f * cote), sous = Mathf.Max(crane.Bas, Mathf.Max(0.28f * cote, 0.42f * crane.Haut));
         Vector3 Pousse(Vector3 o, float e, float t)
         {
             float r = o.Length(); if (r < 1e-5f) return o; float long_ = r * Ecarte(r, e, t); if (e <= 1f || cote < 0.01f || pend) return o * (long_ / r);

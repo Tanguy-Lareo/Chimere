@@ -385,4 +385,6 @@ godot --path game res://scenes/Melanges.tscn -- --pres=queue "--liste=loup+queue
 - Têtes agrandies ou réduites : `CreatureAssembler.Effile` donne au bout du cou la largeur du crâne posé, `Enchasse` redescend un crâne à base plate. Les
   deux lisent la largeur du modèle à l'ancre `tete` et à la racine de la tête : garder ces deux coupes franches et sans mèche. À 100 %, l'animal d'origine n'est pas touché ;
   `Etapes.tscn -- --maillages` le prouve (empreinte de chaque peau soudée, à comparer avant et après) et donne le temps d'assemblage.
+  Sous une tête bien trop petite, le bout du tronc se resserre avec le cou (`Resserre`) ; vers une grosse, mèches et gorge restent dans l'enveloppe du crâne (`Pousse`).
+  Sur un corps sans cou, la tête se redresse si son museau tombe (`Redresse`, lu au bout du museau).
 - Réglage de la marche (`ProceduralWalker.SetupParPas`) : en étapes de quelques millisecondes, chacune suivie d'un `yield return`. Après toute retouche censée ne rien changer, comparer par `diff` les sorties de `Etapes.tscn -- --tirages=40 --graine=1 --champs` avant et après ; `--temps` donne la durée des étapes.
