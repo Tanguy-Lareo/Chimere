@@ -198,8 +198,8 @@ public partial class Joueur : CharacterBody3D
     /// <summary>Elle s'extrait, en un instant mais sans saut d'image. Rend vrai tant que cela dure.</summary>
     bool Arrache(float dt)
     {
-        if (_issue is not { } but || _ile is not Globe g) return false; var la = g.VersScene(but); _tIssue += dt; GlobalPosition = GlobalPosition.MoveToward(la, 5f * dt); Velocity = Vector3.Zero; _vitesse = VitesseSol = 0; _surPlace = _degage = 0; _enAir = 0; _posApres = _temoin = GlobalPosition;
-        if (GlobalPosition.DistanceTo(la) < 0.02f || _tIssue > 4f) _issue = null; return true;
+        if (_issue is not { } but || _ile is not Globe g) return false; var la = g.VersScene(but); _tIssue += dt; var va = GlobalPosition.MoveToward(la, 5f * dt); if (_dehors) va.Y = Mathf.Max(va.Y, _ile.HeightAt(va.X, va.Z)); GlobalPosition = va; Velocity = Vector3.Zero; _vitesse = VitesseSol = 0; _surPlace = _degage = 0; _enAir = 0; _posApres = _temoin = GlobalPosition;
+        if (new Vector2(va.X - la.X, va.Z - la.Z).Length() < 0.02f && Mathf.Abs(va.Y - la.Y) < 0.6f || _tIssue > 4f) _issue = null; return true;
     }
 
     /// <summary>Sol sous un point : rochers compris (lancer de rayon), sinon carte de hauteur.</summary>
