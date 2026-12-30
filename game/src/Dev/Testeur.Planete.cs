@@ -237,6 +237,8 @@ public partial class Testeur
     /// <summary>Suit les traces des bêtes qui vont boire, comme un joueur : le regard une dizaine de mètres devant.</summary>
     async Task Suis(List<Vector3> pts, Func<bool> fini)
     {
+        // Partie de l'intérieur d'un lieu vers ailleurs : on en ressort d'abord par où l'on y est entré.
+        if (_souple && M.Globe.P.Lieux.FirstOrDefault(l => !l.Marin && l.Fond == null && l.Merveille == null && l.Dir.DistanceTo(Ici) * M.Globe.P.Rayon < l.Emprise && l.Dir.DistanceTo(pts[^1]) * M.Globe.P.Rayon > l.Emprise) is { } dedans) await Ressort(dedans);
         var g = M.Globe; int k = 0, refaits = 0; float t0 = Seconde, long0 = Longueur(pts);
         while (!Mort && !fini() && k < pts.Count - 1 && Seconde - t0 < long0 / 1.5f + 30)
         {

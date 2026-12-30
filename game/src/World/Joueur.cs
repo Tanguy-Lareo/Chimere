@@ -154,7 +154,7 @@ public partial class Joueur : CharacterBody3D
     public void Place(Vector3 p, float cap, bool dedans = false)
     {
         p.Y = Mathf.Max(dedans ? _ile.HeightAt(p.X, p.Z, p.Y) : _ile.HeightAt(p.X, p.Z), -Flottaison) + 0.05f;
-        GlobalPosition = p; _posAvant = _posApres = _temoin = p; _surPlace = _degage = _clouee = 0; _issue = null; _libres.Clear();
+        GlobalPosition = p; _posAvant = _posApres = _temoin = p; _surPlace = _degage = _clouee = 0; _issue = null; _libres.Clear(); _miettes.Clear(); _tPietine = 0;
         EnVol = Plonge = AuFond = false; _monte = _bond = 0; _roulis = _tangue = 0; _cap = _capAffiche = cap; Velocity = Vector3.Zero; _vitesse = 0;
         _visuel.GlobalTransform = new Transform3D(new Basis(Vector3.Up, cap), p); Bete?.Walker.Arrive();
     }
@@ -162,26 +162,35 @@ public partial class Joueur : CharacterBody3D
     // ---------- Clouée ----------
     // Entre un versant et le bord d'un rocher, le corps se prend dans deux surfaces à la fois et le moteur physique ne sait plus l'en sortir :
     // ni marche, ni saut, ni recul. Une bête qui pousse sans bouger du tout s'arrache alors vers le dernier endroit où elle allait librement.
+    // De même si elle tourne en rond dans un piège d'un mètre, entre des cristaux, après avoir cherché l'issue de plusieurs côtés : elle revient sur ses pas.
 
     readonly List<Vector3> _libres = new(); float _clouee; Vector3? _issue; float _tIssue;
     /// <summary>Fois où elle a dû s'arracher (essais).</summary>
     public int Arrachees { get; private set; }
 
+    /// <summary>Un point tous les trois mètres de son chemin ; là où elle piétine, depuis quand, et de quels côtés elle a poussé (huit directions).</summary>
+    readonly List<Vector3> _miettes = new(); Vector3 _pietine; float _tPietine; int _cotes;
+
     void Temoigne(Vector3 pos, float force)
     {
-        if (_ile is not Globe g) return; float fait = pos.DistanceTo(_temoin);
-        if (fait > 0.5f && (IsOnFloor() || Nage)) { _libres.Add(g.VersPlanete(pos)); if (_libres.Count > 8) _libres.RemoveAt(0); }
+        if (_ile is not Globe g) return; float fait = pos.DistanceTo(_temoin); var ici = g.VersPlanete(pos);
+        if (_miettes.Count == 0 || _miettes[^1].DistanceTo(ici) > 3f) { _miettes.Add(ici); if (_miettes.Count > 8) _miettes.RemoveAt(0); }
+        if (_pietine.DistanceTo(ici.Normalized()) * g.P.Rayon > 1.3f || EnVol || EnGrimpe || Retenu || Coincee || _frappe >= 0 || Porte > 0) { _pietine = ici.Normalized(); _tPietine = 0; _cotes = 0; }
+        else if (force > 0.5f) { _tPietine += _tTemoin; _cotes |= 1 << Mathf.PosMod(Mathf.RoundToInt(Mathf.Atan2(Voulu.X, Voulu.Z) / (Mathf.Pi / 4)), 8); }
+        if (_tPietine > 5f && System.Numerics.BitOperations.PopCount((uint)_cotes) >= 3) { _tPietine = 0; _cotes = 0; _issue = Issue(g, pos, _miettes, 2f); _tIssue = 0; if (_issue != null) { Arrachees++; return; } }
+        if (fait > 0.5f && (IsOnFloor() || Nage)) { _libres.Add(ici); if (_libres.Count > 8) _libres.RemoveAt(0); }
         _clouee = force > 0.5f && fait < 0.03f && (!Nage || !Plonge && IsOnFloor()) && !EnVol && !EnGrimpe && !Retenu && !Coincee && _frappe < 0 && Porte <= 0 ? _clouee + _tTemoin : 0;
-        if (_clouee > 1.5f) { _clouee = 0; _issue = Issue(g, pos); _tIssue = 0; if (_issue != null) Arrachees++; }
+        if (_clouee > 1.5f) { _clouee = 0; _issue = Issue(g, pos, _libres, 0.8f); _tIssue = 0; if (_issue != null) Arrachees++; }
     }
 
     /// <summary>Un endroit proche où le corps tient sans rien toucher : sur ses pas si possible, sinon le plus près.</summary>
-    Vector3? Issue(Globe g, Vector3 pos)
+    Vector3? Issue(Globe g, Vector3 pos, List<Vector3> pas, float loin)
     {
         var essai = new PhysicsShapeQueryParameters3D { Shape = new CapsuleShape3D { Radius = _rayon * 0.9f, Height = Mathf.Max(_rayon * 1.8f + 0.02f, HauteurCorps + _rayon * 0.4f) }, CollisionMask = CollisionMask, Exclude = new Godot.Collections.Array<Rid> { GetRid() } }; var espace = GetWorld3D().DirectSpaceState;
         bool Tient(Vector3 q) { essai.Transform = new Transform3D(Basis.Identity, q + Vector3.Up * (0.25f + 0.5f * ((CapsuleShape3D)essai.Shape).Height)); return espace.IntersectShape(essai, 1).Count == 0; }
-        for (int i = _libres.Count - 1; i >= 0; i--) { var q = g.VersScene(_libres[i]); if (q.DistanceTo(pos) is > 0.8f and < 9f && Tient(q)) return _libres[i]; }
-        for (float l = 0.8f; l < 8f; l += 0.6f) for (int k = 0; k < 12; k++) { var q = pos + new Vector3(Mathf.Sin(k * 0.5236f), 0, Mathf.Cos(k * 0.5236f)) * l; q.Y = Mathf.Max(g.HeightAt(q.X, q.Z, pos.Y + 1f), Nage ? pos.Y : -99f) + 0.05f; if (Mathf.Abs(q.Y - pos.Y) < l + 1f && Tient(q)) return g.VersPlanete(q); }
+        for (int i = pas.Count - 1; i >= 0; i--) { var q = g.VersScene(pas[i]); if (q.DistanceTo(pos) is var d && d > loin && d < 14f && Tient(q)) return pas[i]; }
+        // Pas de souvenir : au large d'abord, là où il y a de la place autour du corps, sinon là où il tient tout juste.
+        var c = (CapsuleShape3D)essai.Shape; float r0 = c.Radius, h0 = c.Height; foreach (float ample in new[] { 1.8f, 1f }) { c.Height = h0 * Mathf.Max(1f, ample * 1.1f); c.Radius = r0 * ample; for (float l = loin; l < 12f; l += 0.6f) for (int k = 0; k < 12; k++) { var q = pos + new Vector3(Mathf.Sin(k * 0.5236f), 0, Mathf.Cos(k * 0.5236f)) * l; q.Y = Mathf.Max(g.HeightAt(q.X, q.Z, pos.Y + 1f), Nage ? pos.Y : -99f) + 0.05f; if (Mathf.Abs(q.Y - pos.Y) < l + 1f && Tient(q)) return g.VersPlanete(q); } }
         return null;
     }
 
@@ -189,7 +198,7 @@ public partial class Joueur : CharacterBody3D
     bool Arrache(float dt)
     {
         if (_issue is not { } but || _ile is not Globe g) return false; var la = g.VersScene(but); _tIssue += dt; GlobalPosition = GlobalPosition.MoveToward(la, 5f * dt); Velocity = Vector3.Zero; _vitesse = VitesseSol = 0; _surPlace = _degage = 0; _enAir = 0; _posApres = _temoin = GlobalPosition;
-        if (GlobalPosition.DistanceTo(la) < 0.02f || _tIssue > 2.5f) _issue = null; return true;
+        if (GlobalPosition.DistanceTo(la) < 0.02f || _tIssue > 4f) _issue = null; return true;
     }
 
     /// <summary>Sol sous un point : rochers compris (lancer de rayon), sinon carte de hauteur.</summary>

@@ -46,7 +46,7 @@ public static class EssaisPistes
             var d = pl.De(new Vector2(x, z) * 3f); string faits = ""; float mieux = 0; string contre = "";
             for (int k = 0; k < 8; k++)
             {
-                g.Rejoint(d); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); await images(6); var ici = g.Ici(j.GlobalPosition); j.Voulu = Vector3.Forward.Rotated(Vector3.Up, k * Mathf.Pi / 4); await images(240); float f = g.Ici(j.GlobalPosition).DistanceTo(ici) * p.Rayon; faits += $" {f:0.0}"; mieux = Mathf.Max(mieux, f); if (f < 0.4f && contre == "") contre = $"nage {j.Nage}, y {j.GlobalPosition.Y - p.Altitude(g.Ici(j.GlobalPosition)):0.00} au-dessus du sol, au sol {j.IsOnFloor()}, mur {j.IsOnWall()}, vitesse {j.Velocity} ; {Contre(m)}";
+                g.Rejoint(d); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); await images(6); var ici = g.Ici(j.GlobalPosition); j.Voulu = Vector3.Forward.Rotated(Vector3.Up, k * Mathf.Pi / 4); await images(150); j.Voulu = -j.Voulu; await images(150); j.Voulu = j.Voulu.Rotated(Vector3.Up, 1.6f); await images(200); float f = g.Ici(j.GlobalPosition).DistanceTo(ici) * p.Rayon; faits += $" {f:0.0}"; mieux = Mathf.Max(mieux, f); if (f < 0.4f && contre == "") contre = $"nage {j.Nage}, y {j.GlobalPosition.Y - p.Altitude(g.Ici(j.GlobalPosition)):0.00} au-dessus du sol, au sol {j.IsOnFloor()}, mur {j.IsOnWall()}, vitesse {j.Velocity} ; {Contre(m)}";
             }
             j.Voulu = Vector3.Zero; vus++; if (contre != "") { pris++; GD.Print($"[pousse] {x * 3},{z * 3} alt {p.Altitude(d):0.00} :{faits} ; {contre}"); }
         }

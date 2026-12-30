@@ -73,6 +73,7 @@ public partial class Pistes : Node
     void Lance(Vector3 ici)
     {
         _cherche = true; _dici = ici; var p = _g.P; bool vole = _j.Aisance >= 1f; int graine = _r.Next(); var durs = _g.Encombrement();
+        foreach (var l in p.Lieux) if (!l.Marin && l.Fond == null && l.Merveille == null && l.Dir.DistanceTo(ici) * p.Rayon < Rythme.PorteeEau + 40f) durs.Add((l.Dir * p.Rayon, l.Emprise * 0.85f));   // les bêtes ne vont pas boire à travers un lieu
         Task.Run(() =>
         {
             Chemin c = null; try { c = Trouve(p, ici, vole, graine, durs); } catch (Exception e) { GD.PushError("pistes : " + e); }
