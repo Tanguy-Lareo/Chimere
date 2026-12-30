@@ -113,7 +113,8 @@ public static partial class CreatureAssembler
         if (c.Living.ACalculer) { c.Living.Finit(); yield return "peau"; }
         c.Walker = new ProceduralWalker { Name = "Walker", Animated = animated };
         c.AddChild(c.Walker);
-        c.Walker.Setup(c); yield return "marche";
+        foreach (var pas in c.Walker.SetupParPas(c)) yield return pas;
+        yield return "marche";
         Measure(c); yield return "mesures";
     }
 

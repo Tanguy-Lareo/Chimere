@@ -42,6 +42,14 @@ Sons="*res://src/Son/Sons.cs"
 
 [shader_globals]
 
+soleil_dir={
+"type": "vec4",
+"value": Vector4(0.5884, 0.3403, -0.7337, 0)
+}
+nuit_ciel={
+"type": "vec4",
+"value": Vector4(0.5884, 0.3403, -0.7337, 0)
+}
 ciel_haut={
 "type": "vec3",
 "value": Vector3(0.1, 0.11, 0.12)

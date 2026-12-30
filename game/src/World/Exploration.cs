@@ -59,7 +59,7 @@ public partial class Exploration : Node
 /// <summary>Carte : la planète telle qu'on la connaît, qui tourne sous la souris. Les régions jamais vues restent grises.</summary>
 public partial class Carte : CanvasLayer
 {
-    Monde _m; Exploration _x; ApercuGlobe _globe; Camera3D _cam; SubViewport _vue; Calque _calque; Label _titre, _bilan, _survol;
+    Monde _m; Exploration _x; ApercuGlobe _globe; Camera3D _cam; SubViewport _vue; Calque _calque; Label _titre, _bilan, _survol; DirectionalLight3D _lampe;
     float _lacet, _tangage, _dist = 3.6f; bool _glisse; int _connues = -1; Vector2 _souris;
     public bool Ouverte => Visible;
     public ApercuGlobe Globe => _globe;
@@ -72,7 +72,7 @@ public partial class Carte : CanvasLayer
         var fond = new ColorRect { Color = new Color(0.012f, 0.015f, 0.02f, 0.94f) }; fond.SetAnchorsPreset(Control.LayoutPreset.FullRect); AddChild(fond);
         var cadre = new SubViewportContainer { Stretch = true, MouseFilter = Control.MouseFilterEnum.Ignore }; cadre.SetAnchorsPreset(Control.LayoutPreset.FullRect); AddChild(cadre);
         _vue = new SubViewport { OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled }; cadre.AddChild(_vue);
-        var s = new DirectionalLight3D { LightColor = new Color(1f, 0.94f, 0.84f), LightEnergy = 1.7f }; _vue.AddChild(s); s.LookAtFromPosition(new Vector3(0.45f, 0.5f, 0.9f), Vector3.Zero);
+        var s = _lampe = new DirectionalLight3D { LightColor = new Color(1f, 0.94f, 0.84f), LightEnergy = 1.7f }; _vue.AddChild(s); s.LookAtFromPosition(new Vector3(0.45f, 0.5f, 0.9f), Vector3.Zero);
         _vue.AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0, 0, 0, 0), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(0.5f, 0.56f, 0.66f), AmbientLightEnergy = 0.7f, TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapWhite = 2.2f } });
         _globe = new ApercuGlobe(); _vue.AddChild(_globe); _globe.AirVisible = false;
         _cam = new Camera3D { Fov = 36, Near = 0.02f, Far = 40 }; _vue.AddChild(_cam); _cam.MakeCurrent();
@@ -88,7 +88,7 @@ public partial class Carte : CanvasLayer
         Visible = oui; _vue.RenderTargetUpdateMode = oui ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled; _glisse = false; _survol.Text = "";
         if (!oui) return;
         var p = _m.Globe.P; var c = _x.Carnet; _titre.Text = p.Param.Nom.ToUpperInvariant();
-        _bilan.Text = $"{c.Regions.Count} {(c.Regions.Count > 1 ? "régions vues" : "région vue")} sur {p.Regions.Count}\n{c.Lieux.Count} {(c.Lieux.Count > 1 ? "lieux découverts" : "lieu découvert")} sur {p.Lieux.Count}{Seigneur.Bilan(c.F)}{Secrets.Bilan(c.F)}";
+        _bilan.Text = $"{c.Regions.Count} {(c.Regions.Count > 1 ? "régions vues" : "région vue")} sur {p.Regions.Count}\n{c.Lieux.Count} {(c.Lieux.Count > 1 ? "lieux découverts" : "lieu découvert")} sur {p.Lieux.Count}{Heures.Dit(_m.Ambiance)}{Seigneur.Bilan(c.F)}{Secrets.Bilan(c.F)}";
         var d = _m.Globe.Ici(_m.Joueur.GlobalPosition); _lacet = Mathf.Atan2(d.X, d.Z); _tangage = Mathf.Clamp(Mathf.Asin(d.Y) - 0.15f, -1.3f, 1.3f);
         if (_connues != c.Regions.Count) { _connues = c.Regions.Count; _globe.Connues = c.Regions.ToHashSet(); _ = _globe.Montre(p.Param.Copie(), 72); }
         Cadre();
@@ -98,6 +98,12 @@ public partial class Carte : CanvasLayer
     {
         _globe.Tourne.Basis = new Basis(Vector3.Right, _tangage) * new Basis(Vector3.Up, -_lacet);
         _cam.Position = new Vector3(0, 0, _dist);
+        // La carte est éclairée à l'heure du lieu qu'on y regarde.
+        if (_m.Ambiance.Heures is { Active: true } h)
+        {
+            var (vers, nuit) = h.Carte(_globe.Tourne.Basis.Inverse() * Vector3.Back); _lampe.LookAtFromPosition(vers * 3f, Vector3.Zero);
+            _lampe.LightEnergy = Mathf.Lerp(1.7f, 0.85f, nuit); _lampe.LightColor = new Color(1f, 0.94f, 0.84f).Lerp(new Color(0.60f, 0.74f, 1f), nuit);
+        }
     }
 
     public override void _Input(InputEvent e)

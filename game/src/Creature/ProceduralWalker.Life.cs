@@ -101,7 +101,7 @@ public partial class ProceduralWalker
         return true;
     }
 
-    void SetupLife()
+    IEnumerable<string> SetupLife()
     {
         var c = _c;
         _legLen = c.Legs.Count > 0 ? Mathf.Max(0.12f, c.Legs.Average(l => l.RestDrop)) : 0.4f;
@@ -129,6 +129,7 @@ public partial class ProceduralWalker
             _mouthLocal = new Vector3(0, Mathf.Lerp(tip.Min(p => p.Y), tip.Max(p => p.Y), 0.2f), zMax - 0.04f * (zMax - zMin));
             _mouthBind = head * _mouthLocal;
         }
+        yield return "marche, bouche";
         _ears.Clear();
         bool horns = false; var cornes = new HashSet<string>(); _estoc = 0f;
         foreach (var (key, node) in c.Parts)
@@ -141,9 +142,11 @@ public partial class ProceduralWalker
         // Une bête de proie cornue (dragon) mord d'abord ; ses cornes ne servent d'arme que sur une autre gueule.
         if (horns && c.Blueprint.Def(Slots.Bouche) is { } gueule && gueule.Diet.Contains("proie")) horns = cornes.Any(a => a != gueule.Animal);
         Attack = horns ? AttackKind.Cornes : c.Arms.Any(a => a.Front && !a.Souple && (!a.Replie || Direct(a))) ? AttackKind.Griffes : FrappeDuPied() ? AttackKind.Patte : AttackKind.Morsure;
+        yield return "marche, armes";
         foreach (var f in _feet) f.Toe = ToeLength(f.Leg);
-        PreparePinces();
-        MesureDessous();
+        yield return "marche, orteils";
+        PreparePinces(); yield return "marche, pinces";
+        MesureDessous(); yield return "marche, dessous";
     }
 
     float _estoc;   // 1 : ses cornes sont des lances couchées vers l'avant, comme la dent du narval

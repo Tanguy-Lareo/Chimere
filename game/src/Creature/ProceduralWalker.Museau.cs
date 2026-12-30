@@ -18,18 +18,19 @@ public partial class ProceduralWalker
     float _ailesDevant;        // 0 à 1 : les griffes des ailes ouvertes passent devant la gueule
     float _souffleTete = 1f;   // un très long cou amplifie le souffle : il lui faut moins d'angle
 
-    void PrepareMuseau()
+    IEnumerable<string> PrepareMuseau()
     {
-        _museauRepos = _crochet = 0f; _epaules = 9f; _ailesDevant = 0f; _souffleTete = 1f; if (_c.Head == null) return;
+        _museauRepos = _crochet = 0f; _epaules = 9f; _ailesDevant = 0f; _souffleTete = 1f; if (_c.Head == null) yield break;
         _c.BodyPivot.Transform = new Transform3D(new Basis(Vector3.Right, PosturePitch), new Vector3(0, RestHeight, _bodyZ));
-        PoseHead(PosturePitch, 0, 0, 0); _crochet = Crochu(); _museauRepos = Museau();
+        PoseHead(PosturePitch, 0, 0, 0); _crochet = Crochu(); _museauRepos = Museau(); yield return "marche, museau";
         var bouche = MouthPoint();
         _souffleTete = Mathf.Min(1f, 1.1f / Mathf.Max(0.1f, (bouche - PartValidator.RelativeTransform(_c.Neck ?? _c.Head, _c).Origin).Length()));
-        MesureEpaules(); PoseHead(PosturePitch, 0, 0, 0);
+        MesureEpaules(); PoseHead(PosturePitch, 0, 0, 0); yield return "marche, épaules";
         // Ailes ouvertes, telles que modelées : jusqu'où vont-elles vers l'avant, près de l'axe et plus haut que le sol ?
         float devant = float.MinValue, tete = Mathf.Max(0.05f, bouche.Z - PartValidator.RelativeTransform(_c.Head, _c).Origin.Z);
         foreach (var a in _c.Wings) foreach (var p in PointsDe(a.Node)) devant = Mathf.Max(devant, p.Z);
         if (_c.Wings.Count > 0) _ailesDevant = Mathf.SmoothStep(-0.5f, 0.3f, (devant - bouche.Z) / tete);
+        yield return "marche, ailes devant";
     }
 
     /// <summary>Direction de la bouche vue de l'articulation de la tête, dans le plan de la bête.</summary>

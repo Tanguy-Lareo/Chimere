@@ -120,11 +120,11 @@ void fragment() {
 		float fond = prof_vue(uvr, INV_PROJECTION_MATRIX);
 		if (fond > VERTEX.z) { uvr = SCREEN_UV; fond = prof_vue(uvr, INV_PROJECTION_MATRIX); }
 		float epais = max(VERTEX.z - fond, 0.0);
-		vec3 dessous = mix(teinte, textureLod(ecran, uvr, 0.0).rgb * mix(vec3(0.75), vec3(0.62, 0.95, 0.95), smoothstep(0.05, 0.25, teinte.g)), exp(-epais * absorption));
+		vec3 dessous = mix(teinte * mix(1.0, 0.32, nuit_ciel.w), textureLod(ecran, uvr, 0.0).rgb * mix(vec3(0.75), vec3(0.62, 0.95, 0.95), smoothstep(0.05, 0.25, teinte.g)), exp(-epais * absorption));
 		vec3 col = mix(dessous, reflet * 0.92, fres);
 		// Liseré d'écume grise, seulement côté mer.
 		float ecume = large * smoothstep(0.75, 0.0, epais) * smoothstep(0.5, 0.75, bruit2(sol * 1.7 + TIME * 0.35));
-		col += mix(brume_air, vec3(0.75), 0.3) * ecume;
+		col += mix(brume_air, vec3(0.75) * CLARTE, 0.3) * ecume;
 		// Bord fondu contre la rive.
 		ALBEDO = col;
 		ALPHA = smoothstep(0.0, 0.07, epais);
