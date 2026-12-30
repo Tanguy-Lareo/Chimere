@@ -52,6 +52,17 @@ public partial class Monde : Node3D
 
     public override async void _Ready()
     {
+        // Jamais un écran noir muet : un monde qui n'a pas pu s'ouvrir s'arrête net et rend la main à l'écran titre. Dans un essai, l'erreur reste brute.
+        try { await Ouvre(); }
+        catch (System.Exception x) when (!Reglages.Automate)
+        {
+            GD.PushError($"monde non ouvert : {x}"); Patience.Ferme(); Patience.Eteint(); if (!IsInsideTree() || Ouvert) return;
+            _pret = false; ProcessMode = ProcessModeEnum.Disabled; Traversee.Secours(GetTree());
+        }
+    }
+
+    async System.Threading.Tasks.Task Ouvre()
+    {
         ProcessPriority = -90;   // avant la bête, la caméra et la faune
         foreach (var a in OS.GetCmdlineUserArgs())
         {
@@ -75,7 +86,8 @@ public partial class Monde : Node3D
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInsideTree()) return;
-        Chrono.Debut(); Patience.Ouvre(Hud.Noir); try { Construit(); } finally { Patience.Ferme(); }
+        Chrono.Debut(); Patience.Ouvre(Hud.Noir);
+        try { Construit(); } finally { Patience.Ferme(); }
         // Tout ce que la génération a laissé se ramasse ici, sous le noir ; en jeu, les grandes passes travaillent sur leur propre fil.
         // La passe tasse aussi : la génération laisse des centaines de mégaoctets de trous, que rien d'autre ne rendrait au système.
         Menage.Tasse(); System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; Chrono.Marque("ramasse-miettes"); Chrono.Publie();
@@ -83,7 +95,7 @@ public partial class Monde : Node3D
         await Patience.Devoile(Cam); if (!IsInsideTree()) return;
         _pret = true;
         for (int i = 0; i < 3; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInsideTree()) return; }
-        Patience.Eteint(); Hud.LeveNoir(); Ouvert = true;
+        Pannes.Passe("monde-fin"); Patience.Eteint(); Hud.LeveNoir(); Ouvert = true;
         if (_dossierCaptures != null) { _ = new Captures(this, _dossierCaptures).Lance(); return; }
         if (Chrono.Actif) { _ = Chrono.Marche(this); return; }
         if (Dev.CoutQualites.Dossier != null) { Surveille(Dev.CoutQualites.Lance(this)); return; }

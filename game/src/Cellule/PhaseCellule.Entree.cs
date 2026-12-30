@@ -16,6 +16,7 @@ public partial class PhaseCellule
 {
     /// <summary>L'entrée est en cours : ni jeu, ni touches.</summary>
     bool _entre; const ulong Budget = 5000;
+    public Task Entree { get; private set; }
 
     async Task Entre(int graine)
     {
@@ -34,14 +35,16 @@ public partial class PhaseCellule
         }
         try
         {
-            var decor = Enumerable.Range(-Eau.Autour, 2 * Eau.Autour + 1).Select(i => (Task.Run(() => Eau.Taille(palier, i)), new Action<Mailles.Toile>(t => Eau.Pose(i, t)))).ToList();
+            var decor = Enumerable.Range(-Eau.Autour, 2 * Eau.Autour + 1).Select(i => (Task.Run(() => { if (i == 0) Pannes.Passe("cellule-calcul"); return Eau.Taille(palier, i); }), new Action<Mailles.Toile>(t => Eau.Pose(i, t)))).ToList();
             if (!await Fait(Apparence.Pieces().Select(p => (Task.Run(p.Taille), p.Range)).ToList(), 0, 0.3f)) return; Gels.Marque("cellule : maillages");
             Monte(graine); Ui.Retenue = true; Eau.Pose(palier); if (!await Image()) return; Gels.Marque("cellule : eau, interface, sons");
             if (!await Fait(decor, 0.3f, 0.4f)) return; Gels.Marque("cellule : décor");
             if (garde != null) Retrouve(garde); else Eco.Commence(PlanDe(Regime.Algues));
-            Eco.Presente(0); Cadre(1 / 60f); Gels.Marque("cellule : vie"); if (!await Traversee.Devoile(this, 0.4f)) return;
+            Eco.Presente(0); Cadre(1 / 60f); Gels.Marque("cellule : vie"); Pannes.Passe("cellule"); if (!await Traversee.Devoile(this, 0.4f)) return;
             if (garde == null) Ui.Debut(x => Lance(x)); Ui.Retenue = false;
         }
-        finally { if (IsInstanceValid(this)) _entre = false; Traversee.Leve(); }
+        // À moitié prête, elle ne doit rien écrire par-dessus la cellule gardée ; le passage dit l'erreur et ramène au titre.
+        catch { Fige = true; throw; }
+        finally { if (IsInstanceValid(this)) _entre = false; }
     }
 }

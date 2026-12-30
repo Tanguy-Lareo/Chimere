@@ -68,7 +68,7 @@ public partial class Sauvages : Node3D
         _matNid = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/solide.gdshader") };
         PoseNids(); PoseTanieres(); _g.Rejoints += Quitte; Chrono.Marque("espèces, nids");
         // Les peaux des voisines mûrissent sur les autres fils pendant que celui du jeu juge le grand prédateur.
-        Avance(Nids.OrderBy(n => n.Dir.DistanceTo(_g.Arrivee)).Select(n => n.E).Distinct()); Maitre = Seigneur.Cree(this, m); Chrono.Marque("seigneur : signes");
+        Avance(Nids.OrderBy(n => n.Dir.DistanceTo(_g.Arrivee)).Select(n => n.E).Distinct()); Pannes.Passe("monde"); Maitre = Seigneur.Cree(this, m); Chrono.Marque("seigneur : signes");
         if (Maitre?.E is { } grand) Avance(new[] { grand }); Recueille(); Voisinage();
     }
 
@@ -329,6 +329,7 @@ public partial class Sauvages : Node3D
 
     public override void _ExitTree()
     {
+        _enCours.AddRange(_pieces.Select(p => p.q)); _pieces.Clear();   // monde quitté en pleine construction, par une erreur : leurs calculs se finissent aussi
         foreach (var q in _enCours) { if (q.T.Status != System.Threading.Tasks.TaskStatus.Created) Attend(q.T); q.C?.QueueFree(); }
         _enCours.Clear(); _travail?.q.C?.QueueFree(); _travail = null; SkinWelder.Ferme();
         foreach (var t in _reserve.Values) foreach (var (c, _) in t) if (c.GetParent() == null) c.QueueFree(); LivingSkin.VidePeaux();

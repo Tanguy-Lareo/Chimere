@@ -31,7 +31,7 @@ public partial class PhaseCellule : Node3D, World.ISeDevoile
             if (a.StartsWith("--regime=")) regime = a[9..]; if (a.StartsWith("--palier=")) palier = Mathf.Clamp(int.Parse(a[9..]), 0, 4); if (a.StartsWith("--graine=")) graine = int.Parse(a[9..]);
         }
         if (essai || shot != null) Heritage.Chemin = "user://cellule-essai.json"; if (essai) { _ = new EssaisCellule(this).Lance(); Fige = true; return; }
-        if (World.Traversee.Ouvert) { _ = Entre(graine); return; }
+        if (World.Traversee.Ouvert) { Entree = Entre(graine); return; }
         Construit(graine);
         if (shot != null) { _ = new CapturesCellule(this, shot).Lance(); return; }
         var r = regime switch { "chair" => Regime.Chair, "deux" => Regime.Deux, _ => Regime.Algues };

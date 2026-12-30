@@ -12,7 +12,7 @@ namespace Chimere.World;
 /// Outil de génération de mondes : réglages, aperçu tournant, bilan des biomes, point d'arrivée au clic, planètes gardées.
 /// Options : --shot=dossier (captures puis sortie), --graine=n, --essai (vérifie l'écran de bout en bout).
 /// </summary>
-public partial class Generateur : Node3D
+public partial class Generateur : Node3D, ISeMonte
 {
     ParamPlanete _p = new();
     ApercuGlobe _globe; Camera3D _cam; Control _ui; Calque _calque;
@@ -23,6 +23,7 @@ public partial class Generateur : Node3D
     bool _glisse, _bouge, _silence, _versArrivee; Vector2 _clic;
     string _captures; bool _essai;
 
+    public bool Montee { get; private set; }
     public override async void _Ready()
     {
         foreach (var a in OS.GetCmdlineUserArgs())
@@ -32,7 +33,7 @@ public partial class Generateur : Node3D
         }
         if (Session.Planete != null) _p = Session.Planete.Copie();
         Input.MouseMode = Input.MouseModeEnum.Visible;
-        Decor(); Interface(); Affiche(); Garde();
+        Decor(); Interface(); Affiche(); Garde(); Montee = true;
         if (_captures != null) { await Captures(); return; }
         if (_essai) { await Essai(); return; }
         await Calcule(72, true);
