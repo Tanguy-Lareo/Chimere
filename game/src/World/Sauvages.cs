@@ -23,7 +23,7 @@ public partial class Sauvage
 {
     public Espece E; public Nid Nid; public Creature C; public AnimatableBody3D Corps;
     public Vector3 Pos, But; public float Cap, Vitesse, Vie, Faim, Souffle = 1f, Rayon;
-    public Etat Etat; public float T, Age, TAssomme, TCoup, TDevie, Devie, TRayon, TBlesse = 99f, Pense, Engourdi; public Vector3 Recul;
+    public Etat Etat; public float T, Age, TAssomme, TCoup, TDevie, Devie, TRayon, TBloque, TBlesse = 99f, Pense, Engourdi; public Vector3 Recul;
     /// <summary>Temps depuis le dernier coup du joueur : une bête qu'il a entamée reste sa victoire, même si une alliée l'achève.</summary>
     public float TJoueur = 99f;
     /// <summary>Ce qu'elle chasse ou fuit : une autre bête, une petite proie, ou le joueur.</summary>
@@ -414,10 +414,11 @@ public partial class Sauvages : Node3D
 
     // ---------- Terrain ----------
 
-    bool Passe(Sauvage s, Vector3 p)
+    /// <param name="gue">Part de sa hauteur que l'eau peut atteindre : 0,55 pour s'engager, davantage pour franchir une bande étroite.</param>
+    bool Passe(Sauvage s, Vector3 p, float gue = 0.55f)
     {
         if (s.Marine) return PasseMer(s, p);
-        float sol = _g.HeightAt(p.X, p.Z, s.Pos.Y + 0.5f), h = sol - _g.Eau(p.X, p.Z); if (h < -s.C.StandHeight * 0.55f) return false;
+        float sol = _g.HeightAt(p.X, p.Z, s.Pos.Y + 0.5f), h = sol - _g.Eau(p.X, p.Z); if (h < -s.C.StandHeight * gue) return false;
         // Dans une galerie : ni dans la paroi, ni sous une voûte trop basse, ni du haut d'un porche.
         if (_g.Boyau(new Vector3(p.X, s.Pos.Y + 0.5f, p.Z), out var b) && (b.Paroi < Mathf.Min(s.Rayon, b.Large * 0.7f) && b.Profond > 3f || b.Haut < s.C.StandHeight * 1.25f || s.Pos.Y - sol > 2.5f || s.Dessous && _g.Pied(new Vector3(p.X, s.Pos.Y + 0.5f, p.Z), Mathf.Min(s.Rayon, 0.45f)) && !_g.Pied(s.Pos + Vector3.Up * 0.5f, 0.1f))) return false;
         return sol - s.Pos.Y < 1.15f * Mathf.Max(0.6f, Plat(p, s.Pos)) + 0.1f;
@@ -640,7 +641,7 @@ public partial class Sauvages : Node3D
             var d = s.Pos - _j.GlobalPosition; float haut = Mathf.Abs(d.Y); d.Y = 0; float l = d.Length();
             if (haut < 1.5f && l > 0.01f && l < s.Rayon + _j.RayonCorps + 0.45f && d.Dot(_j.Voulu) > 0.5f * l * _j.Voulu.Length()) { voulu = d / l + _j.Voulu.Normalized() * 0.5f; allure = Mathf.Max(0.9f, s.Marche); va = true; }
         }
-        float cap = s.Cap;
+        float cap = s.Cap; bool trouve = false;
         if (va)
         {
             var dir = (voulu.Normalized() + ecart * 0.8f).Normalized(); cap = Mathf.Atan2(dir.X, dir.Z);
@@ -658,12 +659,17 @@ public partial class Sauvages : Node3D
             }
             if (s.TDevie > 0) cap += s.Sens * 1.15f;
             // Eau profonde, falaise : la meilleure direction voisine.
-            bool trouve = false;
-            for (int k = 0; k < 9; k++)
+            void Cherche(int voies, float loin)
             {
-                float c = cap + (k + 1) / 2 * (k % 2 == 0 ? 0.42f : -0.42f) * s.Sens; if (!Passe(s, s.Pos + new Vector3(Mathf.Sin(c), 0, Mathf.Cos(c)) * (0.9f + s.Vitesse * 0.25f))) continue;
-                cap = c; trouve = true; break;
+                for (int k = 0; k < voies && !trouve; k++)
+                {
+                    float c = cap + (k + 1) / 2 * (k % 2 == 0 ? 0.42f : -0.42f) * s.Sens; if (!Passe(s, s.Pos + new Vector3(Mathf.Sin(c), 0, Mathf.Cos(c)) * loin)) continue;
+                    cap = c; trouve = true;
+                }
             }
+            Cherche(9, 0.9f + s.Vitesse * 0.25f);
+            // Ralentie au milieu d'un gué, elle ne voit plus la rive : elle regarde plus loin, et tout autour.
+            if (!trouve && !Passe(s, s.Pos)) { Cherche(15, 1.8f); Cherche(15, 3.2f); }
             if (!trouve) { allure = 0; if (s.Etat is Etat.Erre or Etat.Rentre) s.T = 0; }
         }
         else if (regarde is { } r) cap = Mathf.Atan2(r.X - s.Pos.X, r.Z - s.Pos.Z);
@@ -675,7 +681,9 @@ public partial class Sauvages : Node3D
         if (!va && ecart.LengthSquared() > 0.01f) pas += ecart * Mathf.Min(1f, 1.2f * dt);
         // Le joueur ne se laisse pas traverser.
         var pj = s.Pos + pas - _j.GlobalPosition; pj.Y = 0; float dj = pj.Length(), mini = s.Rayon + _j.Largeur * 0.5f + 0.1f; if (dj < mini && dj > 0.01f && !_j.Nage) pas += pj / dj * Mathf.Min(mini - dj, 2.5f * dt);
-        var n = s.Pos + pas; if (Passe(s, n)) s.Pos = n; else s.Vitesse *= 0.6f;
+        var n = s.Pos + pas; if (Passe(s, n) || trouve && Passe(s, n, 1.1f)) s.Pos = n; else s.Vitesse *= 0.6f;   // la rive d'en face est bonne : elle franchit la bande d'eau qui l'en sépare
+        // Sa cible est de l'autre côté d'une eau sans gué : elle finit par renoncer.
+        if (s.Etat is Etat.Traque or Etat.Attaque && !s.Joueur && !s.E.Unique && va && s.Vitesse < 0.4f && !s.C.Walker.Striking && voulu.Length() > Portee(s) + 1f) { if ((s.TBloque += dt) > 3f) { s.TBloque = 0; s.Faim = Mathf.Min(s.Faim, 0.3f); Oublie(s); Passe(s, Etat.Rentre, 14f); } } else s.TBloque = 0;
         float y = Mathf.Max(_g.HeightAt(s.Pos.X, s.Pos.Z, s.Pos.Y + 0.5f), _g.Eau(s.Pos.X, s.Pos.Z) - s.C.StandHeight * 0.8f); s.Pos.Y = Mathf.Lerp(s.Pos.Y, y, 1f - Mathf.Exp(-14f * dt)); if (s.Pos.Y < y - 0.3f) s.Pos.Y = y - 0.3f;
         // Très loin : la bête glisse sans remuer, le brouillard la couvre.
         float vu = Plat(s.Pos, _j.GlobalPosition); s.C.Walker.Animated = vu < 95f; s.C.Walker.Every = vu < 24f || s.C.Walker.Striking ? 1 : vu < 48f ? 2 : 3;

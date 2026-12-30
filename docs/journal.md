@@ -989,3 +989,10 @@ contre 21,8 au contrôle précédent : l'automate cherche son combat loin du nid
   à 35° ; effraie à tête de rascasse qui sautille en montée ; faucon en travers à 35°, 5 %.
 
 ![](captures/103-appuis-et-melanges.jpg)
+
+Contrôle complet du §69 : parcours, monde, 66 mélanges, garde et fermetures bons ; créatures extrêmes 39 sur 40 ; partie à terre 27,6 min. Deux échecs :
+
+- **Chasse de la planète 12** : vrai défaut, rare et ancien. Un prédateur bas sur pattes restait figé au bord d'une bande d'eau étroite : la rive d'en face,
+  vue 90 cm plus loin, était bonne, mais chaque pas vers elle était refusé. Il franchit maintenant ces gués (`Sauvages.Passe`, `gue`), et renonce au bout de
+  trois secondes devant une eau sans passage. Quinze chasses sur quinze réussies, sans arrêt.
+- **Partie dans l'eau** : deux erreurs du rendu factice du moteur (`--headless`), déjà connues ; la partie elle-même n'a aucun échec.
