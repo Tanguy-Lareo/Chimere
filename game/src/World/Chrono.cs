@@ -14,13 +14,19 @@ public static class Chrono
     static readonly Dictionary<string, (double fil, double montre, double tous, int n)> _l = new(); static readonly List<string> _ordre = new();
     static ulong _fil, _montre; static double _tous; static double Tous() => System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime.TotalMilliseconds;
 
-    public static void Debut() { if (!Actif) return; _l.Clear(); _ordre.Clear(); _fil = Sauvages.Depart(); _montre = Time.GetTicksUsec(); _tous = Tous(); }
+    /// <summary>Mémoire que le moteur garde après chaque étape (Mo).</summary>
+    static readonly Dictionary<string, double> _mo = new(); static double _moteur; static readonly bool _carte = OS.GetCmdlineUserArgs().Contains("--carte");
+    /// <summary>« --carte » : les tampons de la carte graphique plutôt que la mémoire du moteur.</summary>
+    static double Moteur() => Performance.GetMonitor(_carte ? Performance.Monitor.RenderBufferMemUsed : Performance.Monitor.MemoryStatic) / 1048576;
+
+    public static void Debut() { if (!Actif) return; _mo.Clear(); _moteur = Moteur(); _l.Clear(); _ordre.Clear(); _fil = Sauvages.Depart(); _montre = Time.GetTicksUsec(); _tous = Tous(); }
 
     /// <summary>Range sous ce nom ce qui s'est passé depuis la marque précédente.</summary>
     public static void Marque(string nom)
     {
-        if (!Actif) return; ulong f = Sauvages.Depart(), m = Time.GetTicksUsec(); double c = Tous();
+        Patience.Etape(nom); if (!Actif) return; ulong f = Sauvages.Depart(), m = Time.GetTicksUsec(); double c = Tous();
         if (!_l.TryGetValue(nom, out var v)) _ordre.Add(nom);
+        double moteur = Moteur(); _mo[nom] = _mo.GetValueOrDefault(nom) + moteur - _moteur; _moteur = moteur;
         _l[nom] = (v.fil + (f - _fil) / 1000.0, v.montre + (m - _montre) / 1000.0, v.tous + c - _tous, v.n + 1); (_fil, _montre, _tous) = (f, m, c);
     }
 
@@ -40,7 +46,7 @@ public static class Chrono
     public static void Publie()
     {
         if (!Actif) return;
-        foreach (var n in _ordre) GD.Print($"[chrono] {n,-34} {_l[n].fil,7:0} ms de fil {_l[n].montre,7:0} ms à la montre {_l[n].tous,7:0} ms tous fils  ×{_l[n].n}");
+        foreach (var n in _ordre) GD.Print($"[chrono] {n,-34} {_l[n].fil,7:0} ms de fil {_l[n].montre,7:0} ms à la montre {_l[n].tous,7:0} ms tous fils  {_mo[n],6:+0.0;-0.0;0} Mo de moteur  ×{_l[n].n}");
         GD.Print($"[chrono] ramasse-miettes : {System.GC.GetTotalPauseDuration().TotalMilliseconds:0} ms d'arrêt depuis le lancement, {System.GC.CollectionCount(2)} passes complètes ; {System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime.TotalSeconds:0.0} s de calcul, tous fils réunis ; {Creatures.LivingSkin.Relues} peaux relues");
         GD.Print($"[chrono] {"ENTRÉE",-34} {_l.Values.Sum(v => v.fil),7:0} ms de fil {_l.Values.Sum(v => v.montre),7:0} ms à la montre");
     }

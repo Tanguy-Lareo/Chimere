@@ -59,6 +59,9 @@ public partial class InterfaceCellule : CanvasLayer
 
     static T Plein<T>(T c) where T : Control { c.SetAnchorsPreset(Control.LayoutPreset.FullRect); return c; }
     public void Jeu(bool visible) => _jeu.Visible = visible;
+    public bool Noire => _tNoir > 0;
+    /// <summary>La scène se prépare encore : le noir tient, le titre du palier attend.</summary>
+    public bool Retenue;
     public void SansNoir() { _tNoir = 0; _noir.Visible = false; }
     public void Annonce(string nom, string sous) { _titre.Text = nom.ToUpperInvariant(); _sous.Text = sous; _tTitre = 0; }
 
@@ -98,7 +101,7 @@ public partial class InterfaceCellule : CanvasLayer
     {
         _aide.Visible = Core.Reglages.Rappel;
         if (_m?.Eco == null) return; float dt = (float)delta; var e = _m.Eco; var j = e.Joueur;
-        _tNoir = Mathf.Max(0, _tNoir - dt * 0.9f); _noir.Visible = _tNoir > 0; _noir.Color = _noir.Color with { A = _tNoir };
+        if (Retenue) { _tNoir = 1; _tTitre = 0; } else _tNoir = Mathf.Max(0, _tNoir - dt * 0.9f); _noir.Visible = _tNoir > 0; _noir.Color = _noir.Color with { A = _tNoir };
         _croissance.Valeur = e.Croissance; _adn.Text = $"{Mathf.FloorToInt(e.Adn)}  ADN"; if (_aToxine != (e.Plan.Nombre(Organite.Toxine) > 0)) { _aToxine = !_aToxine; Aide(); } if (j != null) { _vie.Valeur = j.Vie / j.VieMax; _souffle.Valeur = j.Souffle / 100f; }
         _taille.Text = Paliers.Mesure(e.Palier, e.Croissance); _palier.Text = $"{e.P.Nom}  ·  {e.Palier + 1} / 5";
         _tTitre += dt; float a = Mathf.Min(Bruit.Lisse(0.3f, 1.6f, _tTitre), Bruit.Lisse(6.5f, 4.8f, _tTitre)); _titre.Modulate = _sous.Modulate = new Color(1, 1, 1, a);

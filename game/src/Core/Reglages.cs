@@ -13,7 +13,9 @@ public enum Qualite { Basse, Moyenne, Haute }
 /// </summary>
 public static class Reglages
 {
-    const string Fichier = "user://reglages.cfg";
+    static string Fichier => Parcours ? "user://parcours-essai/reglages.cfg" : "user://reglages.cfg";
+    /// <summary>L'essai du parcours joue comme un joueur : même chemin, mêmes attentes, mais ses propres fichiers (Dev.Parcours).</summary>
+    public static readonly bool Parcours = Array.Exists(OS.GetCmdlineArgs(), a => a.EndsWith("/Parcours.tscn"));
 
     /// <summary>Un réglage graphique a changé : ce qui est déjà affiché se met à jour.</summary>
     public static event Action Change;
@@ -66,7 +68,7 @@ public static class Reglages
 
     public static void Charge(SceneTree arbre)
     {
-        _arbre = arbre; var args = OS.GetCmdlineUserArgs(); Automate = args.Length > 0 || DisplayServer.GetName() == "headless";
+        _arbre = arbre; var args = OS.GetCmdlineUserArgs(); Automate = !Parcours && (args.Length > 0 || DisplayServer.GetName() == "headless");
         if (Automate)
         {
             // « --qualite=basse » : mesurer ou photographier une qualité.

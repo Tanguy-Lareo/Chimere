@@ -883,6 +883,48 @@ Attention : cette section et sa planche dévoilent les secrets.
   0 sur 10. En jeu, une seule fois à notre connaissance.
 - **Remède** : `tools/godotsharp` épingle ces adresses dans la bibliothèque livrée. `Chimere.csproj` le lance à chaque export ; si la bibliothèque n'a pas
   la forme attendue (autre version de Godot), l'export échoue au lieu de partir sans lui. Vérifié sur de vrais exports Linux et Windows ; macOS non essayé.
+  Quatre parties entières jouées avec la bibliothèque corrigée : 0 échec.
 - **Reste** : le jeu lancé depuis l'éditeur garde la bibliothèque d'origine. À signaler au projet Godot.
 - **Hasard des essais** : `chasses` a compté une fois 0 réussie sur 9 (planète 5), puis 4 sur 11 à la relance ; `creux`, un loup arrêté une fois par
   une bête dans un boyau, puis deux passages sans défaut. Seuils inchangés.
+
+## 65. Premier lancement et mémoire
+
+Jeu exporté, dossier vierge, rendu par le processeur (pas de carte graphique ici), un seul essai de chaque.
+
+| | avant | après |
+|---|---|---|
+| Menu affiché | 2,7 s | 2,2 s |
+| Plus long arrêt du fil du jeu | 701 ms | 110 ms |
+| Plus longue image figée au titre | 17,1 s | 7,9 s |
+| Décor du titre complet | 26,9 s | **46,3 s** |
+| « Nouvelle partie » jusqu'au premier pas | 32,3 s | **40,7 s** |
+| Mémoire sur une planète | 3 016 à 3 078 Mo | 2 520 Mo |
+
+- **Titre** : le menu passe avant la lecture des pièces ; la bête se calcule hors du fil (`Montage.cs`) ; les objets du décor entrent un par un.
+- **Entrée dans un monde** : la fenêtre répond pendant la construction et un trait avance (`Patience.cs`).
+- **Plus long ici** : le décor demande une centaine d'images de plus, chacune dessinée par le processeur. Une carte graphique devrait les passer en deux
+  secondes environ : **à vérifier sur un vrai PC**. Sans gain là-bas, retirer `_lucarne` et `Devoile`. Mesure : `CHIMERE_GELS=130:World:0`.
+- **Mémoire** : les lieux posés gardaient leurs triangles en C#. Sans affichage, environ 1 Go ; sur un vrai PC, estimation 1 Go plus 0,45 Go sur la carte.
+  Cinq planètes de suite : +0,5 Mo par monde.
+- **Une heure de balade** (nouvel essai, `--balade=60`) : +24 Mo si l'on ouvre la carte toutes les 20 min, car le jeu tasse alors sa mémoire ; +100 Mo sans
+  aucune pause, au-dessus des 60 tolérés. C'est de la réserve .NET, pas des données retenues. L'essai suit le premier scénario.
+- **Reste** : l'entrée dans la cellule fige environ 5 s ici.
+- **Contrôle complet** : bon, extrêmes 40/40, sauf la partie sur terre : perdue en trois vies au combat (coup d'une bête du même groupe, puis la soif).
+  Rejouée deux fois : une sans échec, une bloquée devant « La Voûte vivante ». Ce blocage est antérieur ; l'automate le contourne mal, correction en cours.
+
+## 66. Le parcours d'un joueur, du menu au monde
+
+- **Entrée dans la cellule** : maillages et décor calculés hors du fil du jeu. Ici, sans carte graphique, la plus longue image passe de 3,8 s à 1,0 s ;
+  l'attente totale, de 7,0 à 9,8 s (images en plus, à vérifier sur un vrai PC).
+- **Passages** (`Traversee.cs`) : cellule, choix du monde et atelier arrivent sous un noir avec un mot et un trait. Touches et clics y sont coupés.
+- **Jamais d'écran noir bloqué** : une erreur en route ouvre quand même la scène si seul le dévoilement a échoué, sinon ramène au titre avec un mot.
+  Preuve : 11 pannes provoquées par de vrais clics ; protection retirée, l'essai échoue bien.
+- **Essai `Parcours.tscn`** : joue comme un joueur, vrais événements souris et clavier sur un dossier vierge : titre, cellule, reprise, choix du monde, atelier,
+  monde, pause, reprise. 103 contrôles sans écran, 112 avec, 89 avec `-- --pannes`. La fin de la cellule est posée, non jouée. Les autres essais
+  sautaient ces écrans.
+- **Sans écran**, une erreur du rendu factice de Godot tombe au hasard (« unimplemented base type », 1 fois sur 7) : il range ses maillages sans verrou.
+  Le vrai rendu a ce verrou ; en cas de doute, c'est l'essai avec écran qui fait foi.
+- **Reste** : l'atelier prend un tiers de seconde d'un trait pour assembler la bête ; une image de 4 s ici quand le globe apparaît.
+
+![](captures/101-parcours-joueur.jpg)

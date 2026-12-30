@@ -9,12 +9,14 @@ namespace Chimere.Cellule;
 /// --shot=dossier [--seul=…] : captures ; --essai : contrôles sans affichage ; --pilote : partie jouée toute seule ;
 /// --regime=algues|chair|deux et --palier=0..4 : commence directement ; --graine=n.
 /// </summary>
-public partial class PhaseCellule : Node3D
+public partial class PhaseCellule : Node3D, World.ISeDevoile
 {
     public Eau Eau; public Camera3D Cam; public Ecosysteme Eco; public InterfaceCellule Ui;
     /// <summary>Caméra et simulation tenues par les captures.</summary>
     public bool Fige;
     public Pilote Pilote;
+    /// <summary>La cellule attend son joueur.</summary>
+    public bool Prete => !_entre && Eco?.Joueur != null && !Ui.Noire;
     Vector3 _cam; float _dist = 26, _secousse, _t, _gel; bool _pause = true, _organites, _clavier, _elanDemande; Vector2 _souris; float _capAvant;
     int _palierDecor;
 
@@ -29,6 +31,7 @@ public partial class PhaseCellule : Node3D
             if (a.StartsWith("--regime=")) regime = a[9..]; if (a.StartsWith("--palier=")) palier = Mathf.Clamp(int.Parse(a[9..]), 0, 4); if (a.StartsWith("--graine=")) graine = int.Parse(a[9..]);
         }
         if (essai || shot != null) Heritage.Chemin = "user://cellule-essai.json"; if (essai) { _ = new EssaisCellule(this).Lance(); Fige = true; return; }
+        if (World.Traversee.Ouvert) { Entree = Entre(graine); return; }
         Construit(graine);
         if (shot != null) { _ = new CapturesCellule(this, shot).Lance(); return; }
         var r = regime switch { "chair" => Regime.Chair, "deux" => Regime.Deux, _ => Regime.Algues };
@@ -39,7 +42,13 @@ public partial class PhaseCellule : Node3D
 
     public void Construit(int graine)
     {
-        Matieres.Prepare(); ulong t0 = Time.GetTicksMsec(); Apparence.Precharge(); GD.Print($"[cellule] maillages {Time.GetTicksMsec() - t0} ms"); Input.MouseMode = Input.MouseModeEnum.Visible;
+        ulong t0 = Time.GetTicksMsec(); foreach (var p in Apparence.Pieces()) p.Range(p.Taille()); GD.Print($"[cellule] maillages {Time.GetTicksMsec() - t0} ms"); Monte(graine);
+    }
+
+    /// <summary>L'eau, la vie et l'interface ; les maillages sont prêts.</summary>
+    void Monte(int graine)
+    {
+        Matieres.Prepare(); Input.MouseMode = Input.MouseModeEnum.Visible;
         AddChild(new WorldEnvironment
         {
             Environment = new Godot.Environment
@@ -76,7 +85,7 @@ public partial class PhaseCellule : Node3D
     void Conclut(Heritage h, string milieu)
     {
         h.Milieu = milieu; h.Enregistre();
-        Ui.Epilogue(milieu, h, () => { Core.Session.Heritage = h; Core.Session.Planete = null; Core.Session.Lignee = null; GetTree().ChangeSceneToFile("res://scenes/Generateur.tscn"); }, Recommence, VersTitre);
+        Ui.Epilogue(milieu, h, () => { Core.Session.Heritage = h; Core.Session.Planete = null; Core.Session.Lignee = null; World.Traversee.Va(GetTree(), "Generateur"); }, Recommence, VersTitre);
     }
 
     void VersTitre() { Garde(); GetTree().ChangeSceneToFile("res://scenes/Titre.tscn"); }
@@ -84,7 +93,7 @@ public partial class PhaseCellule : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (Eco == null || Fige) return;
+        if (Eco == null || Fige || _entre) return;
         if (e is InputEventMouseMotion m) { if (m.Relative.Length() > 1.5f) _clavier = false; _souris = m.Position; }
         if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } && !_pause) _elanDemande = true;
         if (e is not InputEventKey { Pressed: true, Echo: false } k) return;
@@ -126,7 +135,7 @@ public partial class PhaseCellule : Node3D
     public override void _Process(double delta)
     {
         if (Eco == null) return; float dt = Mathf.Min((float)delta, 1 / 20f); _t += dt;
-        if (Fige) return; Tic(dt); Cadre(dt);
+        if (Fige || _entre) return; Tic(dt); Cadre(dt);
     }
 
     public void Tic(float dt)
