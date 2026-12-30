@@ -92,7 +92,7 @@ public static class EssaisPistes
 
     public static async Task Captures(Monde m, Func<string, bool> voulue, Func<int, Task> dessine, Action<string> enregistre)
     {
-        var noms = new[] { "piste-traces", "piste-rive", "piste-loin", "piste-odeur", "piste-sang", "piste-fruit" }; if (!noms.Any(voulue) || m.Survie == null) return;
+        var noms = new[] { "piste-traces", "piste-rive", "piste-loin", "piste-odeur", "piste-sang", "piste-fruit", "suintement-feu", "suintement-soufre", "suintement-desert" }; if (!noms.Any(voulue) || m.Survie == null) return;
         async Task images(int n) { RenderingServer.RenderLoopEnabled = false; for (int i = 0; i < n; i++) await m.ToSignal(m.GetTree(), SceneTree.SignalName.ProcessFrame); }   // rien n'est dessiné tant qu'on attend
         var g = m.Globe; var p = g.P; var j = m.Joueur; var s = m.Survie; var pi = m.Pistes; Vector3 choisi = p.Depart; float mieux = 1e9f;
         foreach (var d in Endroits(p, p.Depart, 900f, 11, 30)) if (Pistes.Trouve(p, d, false, 3) is { } c && Mathf.Abs(c.Long - 190f) - 12f * c.Autres.Count is var e && e < mieux) { mieux = e; choisi = d; }
@@ -108,6 +108,12 @@ public static class EssaisPistes
         await Vue("piste-traces", Sur(90), Sur(60), 5f, 0.30f, 0.12f); await Vue("piste-rive", Sur(17), pi.Eau.But, 6f, 0.30f, -0.3f); await Vue("piste-loin", Sur(110), pi.Eau.But, 6f, -0.06f, 0.25f);
         await Vue("piste-odeur", Sur(70), Sur(45), 5.5f, 0.24f, 0.2f, () => Sent(0.3f, 1f));
         foreach (var (nom, r) in new[] { ("piste-sang", "proie"), ("piste-fruit", "fruit") }) if (voulue(nom) && s.Mangeables.Contains(r)) { var d = pi.Repas(g.Ici(j.GlobalPosition)) is { } q ? q.d : Sur(45); await Vue(nom, Sur(70), d, 5.5f, 0.24f, 0.2f, () => Sent(1f, 0.25f)); }
+        // L'eau des pays secs, vue de sa berge.
+        foreach (var (nom, z) in new[] { ("suintement-feu", Zone.Feu), ("suintement-soufre", Zone.Soufre), ("suintement-desert", Zone.Desert) })
+        {
+            if (!voulue(nom)) continue; var q = p.Suintements.Where(x => p.RegionAt(x.Dir).Zone == z).OrderBy(x => x.Dir.DistanceTo(p.Depart)).FirstOrDefault(); if (q.Bord <= 0) { GD.Print($"[capture] {nom} : aucun sur cette planète"); continue; }
+            var pl = new Plan(q.Dir, p.Rayon); await Vue(nom, pl.De(new Vector2(q.Eau + 7f, 0)), q.Dir, 7f, 0.26f, 0.35f);
+        }
         s.Insensible = true;
     }
 }
