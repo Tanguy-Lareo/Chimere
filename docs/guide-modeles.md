@@ -79,6 +79,9 @@ Piste, non essayée : aigle, `plume` par rangs, rémiges à la main.
 - Yeux de plus : pièces `yeux2`, `yeux3`, avec `siege` comme les cornes. Petit bras qui ne porte rien : catégorie « bras » et portance 0.
 - Bout fin (queue) : baisser l'épaisseur de fusion du dernier tronçon, sinon la peau s'ouvre et laisse des lames vides.
 - Une queue modelée enroulée se déroule d'elle-même en marche. Une langue se pose sur la tête, pas sur la mâchoire.
+- Une grosse queue de reptile greffée sur une bête haute retombe d'elle-même vers le sol (`LaissePendre`). La modeler droite ou enroulée, jamais déjà tombante.
+- Un marin à caudale plate peut être modelé dressé ou cambré : en pleine eau, tronc, cou et queue reviennent dans l'axe (`MesureAxe`).
+- Une tête agrandie remonte sur son attache tant que le bout du cou reste dans son crâne (`Hisse`) : garder un arrière de crâne plein, pas seulement une crinière.
 - Ailes : nœuds `Aile_L` et `Aile_R` dans la pièce de dos ; ils battent seuls.
 - Os d'un membre de longueurs voisines (cuisse ≥ 60 % de la jambe) : sinon la patte ne se replie pas et le pied s'enfonce.
 - Croupe et poitrail remontent au-delà des pattes : ce qui dépasse en porte-à-faux racle les bosses dans les mélanges.

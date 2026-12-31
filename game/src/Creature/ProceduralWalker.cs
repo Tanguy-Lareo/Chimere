@@ -272,6 +272,7 @@ public partial class ProceduralWalker : Node
         if (_c.QueueSouple) { _queueSol = _c.TailBase; CreatureAssembler.ApplyRotation(tail, _c.TailBase); return; }   // elle se pose seule (Ondule)
         // Tronc incliné : la queue pend et rattrape l'essentiel de la pente au lieu de pointer dans l'axe.
         CreatureAssembler.ApplyRotation(tail, new Quaternion(Vector3.Right, -PosturePitch * 0.8f) * _c.TailBase);
+        LaissePendre(tail);
         for (int pass = 0; pass < 3; pass++)
         {
             var origin = PartValidator.RelativeTransform(tail, _c).Origin;
@@ -402,11 +403,12 @@ public partial class ProceduralWalker : Node
         _cote.Step(moving ? Mathf.Clamp(Velocity.Y / Mathf.Max(0.5f, new Vector2(Velocity.X, Velocity.Z).Length()), -0.9f, 0.9f) : 0f, 6f, dt);
         bool deux = _feet.Count <= 2; float pente = Mathf.Clamp(_cote.X, -0.6f, 0.6f), cote = Mathf.Max(pente, (deux ? -1.1f : -0.4f) * pente);   // sur deux pattes, elle descend à petits pas
         half *= 1f - (deux ? 1f : 0.75f) * cote;
-        var engage = new Vector3(Velocity.X, 0, Velocity.Z).LimitLength(1f) * ((deux ? 0.40f * Mathf.Max(0f, pente) : 0.30f * Mathf.Max(0f, pente) + 0.60f * Mathf.Min(0f, pente + 0.30f)) * leg);
+        var engage = new Vector3(Velocity.X, 0, Velocity.Z).LimitLength(1f) * ((deux ? 0.40f * Mathf.Max(0f, pente) : (_inegal && _libre ? 0.75f : 0.30f) * Mathf.Max(0f, pente) + 0.60f * Mathf.Min(0f, pente + 0.30f)) * leg);
         if (_six) half = Mathf.Clamp(0.62f * _entraxe, Mathf.Lerp(0.65f, 0.85f, run) * half, half);     // les pattes d'un même flanc ne se marchent pas dessus
         float period = Mathf.Clamp(2f * half / (Mathf.Max(pace, 0.12f) * duty), 0.16f, 1.6f);
-        // Course d'un petit bipède en côte : la cadence plafonne, et le pied resterait planté plus loin que la patte n'atteint. Il se relève plus tôt.
-        if (deux && moving && _cote.X > 0.02f) duty = Mathf.Lerp(duty, Mathf.Clamp(2f * half / (pace * period), Mathf.Min(duty, 0.034f / period), duty), Mathf.SmoothStep(0.02f, 0.2f, _cote.X));
+        // Course d'un petit bipède en côte : la cadence plafonne, et le pied resterait planté plus loin que la patte n'atteint. Il se relève plus tôt, mais seulement à la course : au pas, un pied reste toujours au sol.
+        float penche = Mathf.Max(_cote.X, 1.5f * Mathf.Abs(_roll) - 0.06f);   // en travers, le pied d'aval manque de longueur de la même façon
+        if (deux && moving && penche > 0.02f) duty = Mathf.Lerp(duty, Mathf.Clamp(2f * half / (pace * period), Mathf.Min(duty, Mathf.Max(0.034f / period, 0.47f * (1f - run))), duty), Mathf.SmoothStep(0.02f, 0.2f, penche));
         float swing = 1f - duty, stance = duty * period;
         if (moving) _phase = Mathf.PosMod(_phase + dt / period, 1f);
 
@@ -424,7 +426,7 @@ public partial class ProceduralWalker : Node
                 float e = t * t * (3 - 2 * t);
                 var p = f.From.Lerp(f.To, e);
                 // Le pied monte vite puis redescend en s'allongeant ; plus haut quand l'allure s'anime.
-                p.Y += Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.Pow(t, 0.85f) * Mathf.Pi)), 1.4f) * Mathf.Clamp((0.09f + 0.08f * trot + 0.04f * run + LeverHaut(run)) * leg * (_elong > 1.6f ? 0.8f : 1f), 0.03f, 0.3f);
+                p.Y += Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.Pow(t, 0.85f) * Mathf.Pi)), 1.4f) * Mathf.Clamp((0.09f + 0.08f * trot + 0.04f * run + LeverHaut(run)) * (_inegal ? Mathf.Min(leg, Mathf.Min(f.Leg.RestDrop, f.Leg.Length)) : leg) * (_elong > 1.6f ? 0.8f : 1f), 0.03f, 0.3f);   // une patte courte ne lève pas le pied à hauteur des longues : son genou claquerait
                 f.Under = Ground(p, xf.Origin.Y).Y;
                 if (_six) f.Under = Mathf.Max(f.Under, Ground(p + f.HomeVel * 0.03f, xf.Origin.Y).Y);   // levers plus brefs : le pied voit venir la marche
                 p.Y = Mathf.Max(p.Y, f.Under);   // passe par-dessus une marche ou une bosse
@@ -592,7 +594,7 @@ public partial class ProceduralWalker : Node
         else if (Swimming)
         {
             targetY += Mathf.Sin(_time * 1.6f) * 0.03f;
-            pitch = PosturePitch * 0.4f - (_plate ? 0.05f + 0.05f * _ardeur : 0f) * _caudale * Mathf.Sin(_swimPhase * 0.9f + 0.6f);
+            pitch = PosturePitch * 0.4f + _axeTronc * _croise - (_plate ? 0.05f + 0.05f * _ardeur : 0f) * _caudale * Mathf.Sin(_swimPhase * 0.9f + 0.6f);
             roll = Mathf.Sin(_time * 1.1f) * 0.03f;
         }
         // Hauteur du tronc : inertie dans le monde, pas dans le repère de la créature, qui suit le sol par à-coups.
@@ -606,13 +608,14 @@ public partial class ProceduralWalker : Node
         _rise.Step(0f, _libre ? Reprise(_rise.X) : ras > 0f && _rise.X < 0f ? (_feet.Count > 2 ? 45f : 34f) : _feet.Count > 2 ? 12f : 9f, dt);
         _bodyY = targetY + _rise.X; _bodyV = _climbV.X + _rise.V;
         if (!leaned) { _pitchS.X = _pitch; _pitch = _pitchS.Step(pitch, 10f, dt); }
-        _rollS.X = _roll; _roll = _rollS.Step(roll, 10f, dt);
+        if (_libre) roll = Mathf.Clamp(roll, _roll - 0.2f, _roll + 0.2f);   // comme le tangage : un pied qui change de marche ne jette pas la tête de côté
+        _rollS.X = _roll; _roll = _rollS.Step(roll, 10f * Bascule(), dt);
         var basis = new Basis(Vector3.Up, _lifeYaw) * new Basis(Vector3.Back, _roll + _lifeRoll) * new Basis(Vector3.Right, _pitch + _lifePitch + bowed);
         // Le tronc bascule autour de ses hanches : elles restent au-dessus des pieds en pente.
         var pos = new Vector3(_lifeX, _bodyY + _lifeY - dip, _bodyZ + _lunge.X) + new Basis(Vector3.Right, PosturePitch) * _hips - basis * _hips;
         _c.BodyPivot.Transform = new Transform3D(basis, pos - new Vector3(0, _crouch, 0));
         // Le bassin descend quand une patte en appui serait trop courte.
-        float need = float.MinValue, low = 0f, fold = float.MaxValue;
+        float need = float.MinValue, low = 0f, fold = float.MaxValue, tire = float.MinValue;
         var inv = xf.AffineInverse();
         foreach (var f in _feet)
         {
@@ -623,6 +626,7 @@ public partial class ProceduralWalker : Node
             if (f.Stepping) continue;
             f.Stretch = Stretch(f.Leg, inv * f.Pos, f.Assise, f.Roll.X, f.Toe);
             need = Mathf.Max(need, f.Leg.Mediane ? Mathf.Min(f.Stretch + _crouch, 0.2f * _c.LegLength) : f.Stretch + _crouch);   // le milieu suit, il ne tire pas le tronc à terre
+            if (_libre && !f.Leg.Mediane) tire = Mathf.Max(tire, f.Stretch + _crouch - 0.45f * f.Leg.Length);   // de combien elle peut encore s'étirer
             // Et il remonte quand une patte serait écrasée (pied déjà sur la marche du dessus).
             float gap = f.RestGap + 0.4f * Mathf.Max(0f, f.Leg.Length - f.RestGap) + couchee;   // couchée, elle plie les pattes à fond
             low = Mathf.Max(low, -f.Stretch - gap - _crouch);
@@ -633,7 +637,7 @@ public partial class ProceduralWalker : Node
         if (low > 0f) _crouchHold = Mathf.Min(_crouchHold, Mathf.Max(need, 0f));
         need = low > 0f ? need : _crouchHold;
         // Ni plus bas que la patte la plus repliée : au-delà, c'est le pied qui passerait sous le sol.
-        need = Mathf.Min(need, Mathf.Max(fold, -0.3f * _c.LegLength));
+        need = Mathf.Min(need, Mathf.Max(fold, Mathf.Max(-0.3f * _c.LegLength, Mathf.Min(tire, 0f))));   // se hisser pour une patte trop pliée, mais sans arracher du sol la plus courte
         if (ras > 0f) need = Mathf.Min(need, 0f);   // jamais de flexion qui enfonce le ventre
         if (_libre && _belly.Count > 0) need = Mathf.Min(need, Mathf.Max(0f, _jeu));
         float before = _crouch;
