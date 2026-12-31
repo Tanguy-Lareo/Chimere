@@ -263,7 +263,7 @@ public class Captures
         await CapturesFonds.Lance(_m, Voulue, Images, Enregistre);
         await EssaisPistes.Captures(_m, Voulue, Images, Enregistre);
         await CapturesCreux.Lance(_m, Voulue, Images, Enregistre);
-        await CapturesCiel.Lance(_m, Voulue, Images, Enregistre); await CapturesSecrets.Lance(_m, Voulue, Images, Enregistre);
+        await CapturesCiel.Lance(_m, Voulue, Images, Enregistre); await CapturesSecrets.Lance(_m, Voulue, Images, Enregistre); await EssaisVestiges.Captures(_m, Voulue, Images, Enregistre);
         if (Voulue("carte"))
         {
             for (int i = 0; i < p.Regions.Count; i += 2) _m.Exploration.Carnet.Regions.Add(i); for (int i = 0; i < p.Lieux.Count; i += 5) _m.Exploration.Carnet.Lieux.Add(i);

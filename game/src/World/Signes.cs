@@ -35,6 +35,9 @@ public class Signes
         for (int i = 0; i < 4; i++) Pose(i switch { 0 or 2 => Genre.Empreintes, 1 => Genre.Carcasse, _ => Genre.Troncs }, g.Arrivee.Slerp(centre, 0.30f + 0.13f * i).Normalized(), centre);
     }
 
+    /// <summary>Sans maître ni ronde : pour sculpter un reste isolé (Vestiges.cs).</summary>
+    public Signes(Globe g, float taille) { _g = g; _taille = taille; }
+
     /// <summary>Il est mort : plus rien à deviner.</summary>
     public void Eteint() => _eteint = true;
 

@@ -220,7 +220,7 @@ public partial class Testeur
     }
     Vector3? Berge(Vector3? but, float porte)
     {
-        for (float r = 4; r < 500; r += r < 60 ? 4 : 12) for (int k = 0; k < 24; k++) { float a = Mathf.Tau * k / 24 + r; var p = Moi + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * r; float h = M.Sol.HeightAt(p.X, p.Z); if (h > M.Sol.Eau(p.X, p.Z) + 0.7f && h < 6 && r < porte && (but is not { } b || Plat(p, b) < Plat(Moi, b) - r * 0.5f)) return new Vector3(p.X, h, p.Z); }
+        for (float r = 4; r < 500; r += r < 60 ? 4 : 12) for (int k = 0; k < 24; k++) { float a = Mathf.Tau * k / 24 + r; var u = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)); var p = Moi + u * r; float h = M.Sol.HeightAt(p.X, p.Z); if (h > M.Sol.Eau(p.X, p.Z) + 0.7f && h < 6 && h - M.Sol.HeightAt(p.X - u.X * 1.5f, p.Z - u.Z * 1.5f) < 1.5f && r < porte && (but is not { } b || Plat(p, b) < Plat(Moi, b) - r * 0.5f)) return new Vector3(p.X, h, p.Z); }
         return null;
     }
 
@@ -489,7 +489,7 @@ public partial class Testeur
         Dit($"vers « {l.Nom} », à {dist:0} m ({g.P.Lieux.Count(x => x.Marin == eau)} lieux {(eau ? "en mer" : "à terre")}) ; conseil : « {a.Guide.Conseil} »{(!_vol ? route != null ? $" ; route de {Longueur(route):0} m" : " ; pas de route" : "")}"); if (route != null)
         {
             if (!eau && cap == null && M.Survie.Soif < Mathf.Min(M.Survie.SoifMax * 0.85f, Besoin(route) + _eauBut)) { Suit($"  il me faut {Besoin(route) + _eauBut:0} de soif pour y aller, j'en ai {M.Survie.Soif:0} : je bois d'abord"); _soin = true; await Boit(); _soin = false; if (Mort) return; if (Route(cap?.C.But ?? Acces.Buts(l)[0]) is { } r2) route = r2; }
-            _voyage = route; _iVoyage = 0; _arrets = 0; bool detourne() => cap != null && (a.Guide.Cap is { } x && x.Cle != cap.Cle || Demunie()); await Suis(route, () => a.Lieux.Count > n0 || _arrets > 1 || detourne()); _voyage = null; if (!Mort && a.Lieux.Count == n0 && detourne()) { Dit($"en chemin : « {a.Guide.Conseil} »"); return; }
+            _voyage = route; _iVoyage = 0; _arrets = 0; bool parti = false; bool detourne() => parti |= cap != null && (a.Guide.Cap is { } x && x.Cle != cap.Cle || Demunie()); await Suis(route, () => a.Lieux.Count > n0 || _arrets > 1 || detourne()); _voyage = null; if (!Mort && a.Lieux.Count == n0 && detourne()) { Dit($"en chemin : « {a.Guide.Conseil} »"); return; }
             if (_arrets > 1 && a.Lieux.Count == n0 && !Mort) { _introuvables.Add(l.Id); Dit($"« {l.Nom} » est trop loin pour ma gourde : j'y renonce après {Seconde - t0:0} s"); return; }
         }
         float patience = _souple ? Seconde - t0 + 150 : 300;   // en longue partie, deux minutes et demie sur place, pas davantage

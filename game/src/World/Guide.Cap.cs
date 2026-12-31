@@ -71,6 +71,9 @@ public partial class Guide
     bool Fait(Cap c) => c.Genre switch { Envie.Lieu => _a.Lieux.Contains(c.L.Id), Envie.Alliance => _a.L.F.Alliees.Contains(c.N.E.Id) || c.N.Effectif <= c.N.Morts, _ => (c.Encore >= 0 ? _a.L.F.Victoires > c.Encore : _a.L.F.Abattues.Contains(c.N.E.Id)) || c.N.Effectif <= c.N.Morts };
 
     float Ecart(Cap c, Vector3 ici, out int k) { float m = 9f; k = 0; for (int i = 0; i < c.C.Pts.Count; i++) if (c.C.Pts[i].DistanceTo(ici) is var d && d < m) { m = d; k = i; } return m * _m.Globe.P.Rayon; }
+    /// <summary>Le point du chemin conseillé, « l » mètres devant elle ; rien si elle ne le suit pas, ou s'il finit avant.</summary>
+    public Vector3? Devant(float l, out bool suivi) { suivi = false; if (Cap is not { } c) return null; float e = Ecart(c, _m.Globe.Ici(_m.Joueur.GlobalPosition), out int k); if (e > 30f) return null; suivi = true; float R = _m.Globe.P.Rayon; for (int i = k + 1; i < c.C.Pts.Count; i++) { float d = c.C.Pts[i].DistanceTo(c.C.Pts[i - 1]) * R; if (d >= l) return c.C.Pts[i - 1].Lerp(c.C.Pts[i], l / d).Normalized(); l -= d; } return null; }
+
     float Reste(Cap c, int k) { float l = 0; for (int i = k + 1; i < c.C.Pts.Count; i++) l += c.C.Pts[i].DistanceTo(c.C.Pts[i - 1]); return l * _m.Globe.P.Rayon; }
 
     /// <summary>Ce qui reste à faire tient-il dans ce qui lui reste ? Un tiers de plus que le compte exact : on ne marche jamais aussi droit.</summary>
@@ -144,10 +147,12 @@ public partial class Guide
     }
 
     /// <summary>Ce qui se contourne : les lieux déjà vus, les rochers d'ici, les murs des merveilles.</summary>
-    static Func<Vector2, bool> Gene(Planete p, Vector3 ici, HashSet<int> vus, List<(Vector3 p, float r)> durs)
+    public static Func<Vector2, bool> Gene(Planete p, Vector3 ici, HashSet<int> vus, List<(Vector3 p, float r)> durs)
     {
         float R = p.Rayon; var pl = new Plan(ici, R); var bati = p.Lieux.Where(x => x.Merveille == null && x.Fond == null && !x.Marin && vus.Contains(x.Id) && x.Dir.DistanceTo(ici) * R > x.Emprise).Select(x => (d: x.Dir, r: x.Emprise * 0.97f / R)).Concat(durs.Select(o => (d: o.p.Normalized(), r: (o.r + 1f) / R)).Where(o => o.d.DistanceTo(ici) > o.r)).Where(o => o.d.DistanceTo(ici) * R < 900f).ToList(); var murs = p.Merveilles?.Toutes.Where(m => !m.Barre(m.Local(ici))).ToList() ?? new();
-        return q => { var d = pl.De(q); foreach (var (o, r) in bati) if (o.DistanceTo(d) < r) return true; foreach (var m in murs) if (m.Dir.DistanceTo(d) * R < m.Rayon && m.Barre(m.Local(d))) return true; return false; };
+        // Rangés par cases de vingt mètres : un point ne se compare qu'à ses voisins.
+        const float C = 20f; var cases = new Dictionary<(int, int), List<(Vector3 d, float r)>>(); foreach (var o in bati) { var v = pl.Vers(o.d); int n = Mathf.CeilToInt(o.r * R * 1.25f / C), x = Mathf.FloorToInt(v.X / C), y = Mathf.FloorToInt(v.Y / C); for (int a = -n; a <= n; a++) for (int b = -n; b <= n; b++) { if (!cases.TryGetValue((x + a, y + b), out var l)) cases[(x + a, y + b)] = l = new(); l.Add(o); } }
+        return q => { var d = pl.De(q); if (cases.TryGetValue((Mathf.FloorToInt(q.X / C), Mathf.FloorToInt(q.Y / C)), out var pres)) foreach (var (o, r) in pres) if (o.DistanceTo(d) < r) return true; foreach (var m in murs) if (m.Dir.DistanceTo(d) * R < m.Rayon && m.Barre(m.Local(d))) return true; return false; };
     }
 
     static Pistes.Chemin Fil(Planete p, List<Vector3> pts) { if (pts is not { Count: > 1 }) return null; var c = new Pistes.Chemin { Pts = pts, But = pts[^1] }; for (int i = 1; i < pts.Count; i++) c.Long += pts[i].DistanceTo(pts[i - 1]) * p.Rayon; return c; }

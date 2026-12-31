@@ -1075,3 +1075,29 @@ Restent : l'extrême 2713 enfonce encore ses pieds avant de 9 à 14 cm à 35° ;
 robe ; ici chaque pièce garde la sienne, ce que l'atelier de peinture permet d'unifier.
 
 ![](captures/105-queues-mentons-nage.jpg)
+
+**Contrôle complet du §72** : tout bon, 40 extrêmes sur 40 (graines 4601 à 4640). La partie à terre porte des erreurs du rendu factice (`--headless`), dont une au libellé nouveau
+(« wrong RID ») ; rejouée sans écran puis avec le vrai rendu, elle n'en montre aucune en jeu. Avec le vrai rendu, en revanche, le jeu ne s'est pas fermé après « Quitter » : voir §73.
+
+## 73. Au bord du chemin, et l'âge VI mesuré
+
+- **Trouvailles** (`World/Vestiges.cs`) : après 65 s sans rien vivre, quelque chose attend plus loin au bord de la route. Onze sortes : ossements, traces, nid abandonné, dalle gravée,
+  source cachée, mue, crâne sur une perche, tertre, roche recousue, bête enlisée, corps à la dérive. Quatre phrases chacune, 2 ADN, aucun marqueur. Elles restent en place.
+- **Plus rare** : une forme sans tête regarde passer, puis tombe en poussière ; ou toutes les bêtes en vue fuient du même côté.
+- **Chemins** : les routes du conseil évitent les corniches et les sorties d'eau raides ; l'endroit enclavé de la planète 3 a son chemin vers l'eau, cinq mètres plus bas.
+- **Vide vécu** : temps entre deux découvertes, victoires, trouvailles, apparitions ou attaques subies. Repas, eau et ADN seuls ne comptent pas.
+
+| Partie | Âge IV (min) | Âge V (min) | Pire vide vécu (min) |
+| --- | --- | --- | --- |
+| Terre 3 | 11,2 et 15,1 | 13,3 et 11,4 | 2,5 |
+| Terre 7 | 11,1 et 12,2 | 10,7 et 11,3 | 2,3 |
+| Monde tapé 7, terre | 21,0 | 13,0 | 3,7 |
+| Eau 7 | 9,4 | 13,9 | 2,7 |
+| Air 3 | 11,6 | 14,1 | 2,3 |
+
+**Âge VI** : il ne finit pas ; « La lignée s'éveille » s'affiche dès son début. En 40 min : 25 ADN par minute, aucune mort, un quart des lieux connus (deux parties vieillies d'office).
+
+Restent : l'âge V à terre dure 11,9 min en moyenne, sous les 12 visées ; « Les Mille Aiguilles » (planète 7), où l'essai de marche reste coincé à 17 m du cœur.
+La fuite commune des bêtes n'a pas été vue en image.
+
+![](captures/106-au-bord-du-chemin.jpg)

@@ -190,22 +190,25 @@ public partial class Pistes : Node
         var c = Doux(p, ici, vole, graine, durs);
         // Prise entre des troncs serrés : elle y est entrée, elle en sortira ; on ne compte plus que ceux d'après.
         if (c == null && durs != null) { float R = p.Rayon; c = Doux(p, ici, vole, graine, durs.Where(o => o.r > 3f || o.p.Normalized().DistanceTo(ici) * R > 14f).ToList()) ?? Doux(p, ici, vole, graine, durs = durs.Where(o => o.p.Normalized().DistanceTo(ici) * R > 14f + o.r).ToList()); }
+        // Un pas en dévers ou contre une pierre, entre deux points tâtés : on le contourne aussi, et l'on recommence, si le détour reste court.
+        for (int k = 0; k < 3 && !vole && c != null && Juge(p, c, durs, out var faux) is var (a, b, d, _) && a + b + d > 0; k++) { var evite = new List<(Vector3 p, float r)>(durs ?? new()) { (faux * p.Rayon, 1.6f) }; if (Doux(p, ici, vole, graine, evite) is not { } autre || autre.Long > c.Long * 1.3f + 30f) break; c = autre; durs = evite; }
         if (vole || c is not { Long: > Rythme.PisteDetour }) return c;
         // Un si long détour en pente douce : une bête qui meurt de soif coupe plus raide, tant qu'elle ne glisse pas.
         var gene = new Gene(new Plan(ici, p.Rayon), durs); var l = Acces.Jusqu(p, ici, (d, h) => h < -0.10f && p.EauDouce(d), 5f, 30000, gene.En, Acces.BrasSur); if (l is not { Count: > 1 }) return c;
-        var r = new Chemin { But = l[^1], Pts = l }; for (int k = 1; k < l.Count; k++) r.Long += l[k].DistanceTo(l[k - 1]) * p.Rayon; if (r.Long > c.Long * 0.8f) return c; Empreint(p, r, new Random(graine)); return r;
+        var r = new Chemin { But = l[^1], Pts = l }; for (int k = 1; k < l.Count; k++) r.Long += l[k].DistanceTo(l[k - 1]) * p.Rayon; if (r.Long > c.Long * 0.8f || Juge(p, r, durs) is var (ra, de, ge, _) && ra + de + ge > 0) return c; Empreint(p, r, new Random(graine)); return r;
     }
 
     static Chemin Doux(Planete p, Vector3 ici, bool vole, int graine, List<(Vector3 p, float r)> durs)
     {
         // De près d'abord, au plus fin ; puis de plus loin ; perchée sur un plateau, la bête finit par en dévaler le bord.
         var pl = new Plan(ici, p.Rayon); var gene = new Gene(pl, durs); var l = Marche(p, pl, gene, Vector2.Zero, 7f, 300f, vole, true) ?? Marche(p, pl, gene, Vector2.Zero, 10f, 620f, vole, true) ?? Marche(p, pl, gene, Vector2.Zero, 18f, Rythme.PorteeEau, vole, true)
-            ?? Marche(p, pl, gene, Vector2.Zero, 10f, 620f, vole, true, true) ?? Marche(p, pl, gene, Vector2.Zero, 4f, 420f, vole, true, true);
+            ?? Marche(p, pl, gene, Vector2.Zero, 10f, 620f, vole, true, true) ?? Marche(p, pl, gene, Vector2.Zero, 4f, 420f, vole, true, true)
+            ?? Marche(p, pl, gene, Vector2.Zero, 2.3f, 170f, vole, true, true);   // une berge haute, où l'on ne descend qu'entre deux pierres
         if (l == null)
         {
             // Sur une île, rien ne mène à l'eau douce à pied : le chemin passe à la nage, par les bras d'eau les plus courts.
             bool Douce(Vector3 d, float h) => h < -0.10f && p.EauDouce(d);
-            if (vole || (Acces.Jusqu(p, ici, Douce, 6f, 40000, gene.En) ?? Acces.Jusqu(p, ici, Douce, 6f, 40000)) is not { Count: > 1 } gue) return null;
+            if (vole || (Acces.Jusqu(p, ici, Douce, 6f, 40000, gene.En) ?? Acces.Jusqu(p, ici, Douce, 3f, 40000, gene.En) ?? Acces.Jusqu(p, ici, Douce, 6f, 40000)) is not { Count: > 1 } gue) return null;
             var i = new Chemin { But = gue[^1], Pts = gue }; for (int k = 1; k < gue.Count; k++) i.Long += gue[k].DistanceTo(gue[k - 1]) * p.Rayon; if (i.Long > Rythme.PorteeEau) return null; Empreint(p, i, new Random(graine)); return i;
         }
         var but = l[0][^1]; if (l[0].Count > 1) { var a = l[0][^2]; for (int i = 1; i <= 24; i++) { var q = a.Lerp(l[0][^1], i / 24f); if (p.Altitude(pl.De(q)) < -0.02f) { but = q; break; } } l[0][^1] = but; }
@@ -217,15 +220,18 @@ public partial class Pistes : Node
     }
 
     /// <summary>Ce qui clocherait pour une bête qui suit ce chemin pas à pas : montées trop raides, dévers où l'on glisse, points dans un obstacle.</summary>
-    public static (int raides, int devers, int genes, string ou) Juge(Planete p, Chemin c, List<(Vector3 p, float r)> durs)
+    public static (int raides, int devers, int genes, string ou) Juge(Planete p, Chemin c, List<(Vector3 p, float r)> durs) => Juge(p, c, durs, out _);
+    /// <param name="faux">Le premier de ces points.</param>
+    static (int raides, int devers, int genes, string ou) Juge(Planete p, Chemin c, List<(Vector3 p, float r)> durs, out Vector3 faux)
     {
+        faux = c.But;
         var pl = new Plan(c.Pts[0], p.Rayon); var gene = new Gene(pl, durs); int a = 0, b = 0, d = 0; string ou = ""; var l = c.Pts.Select(pl.Vers).ToList(); float avant = p.Altitude(c.Pts[0]), reste = 1.5f; var q0 = l[0];
         for (int i = 0; i + 1 < l.Count; i++)
         {
             float L = l[i].DistanceTo(l[i + 1]); for (; reste <= L; reste += 1.5f)
             {
                 var q = l[i].Lerp(l[i + 1], reste / L); var u = pl.De(q); float h = p.Altitude(u), pente = (h - avant) / Mathf.Max(0.5f, q.DistanceTo(q0)); avant = h; q0 = q; if (h < 0.1f) continue;
-                bool raide = pente > 1f, devers = pente > -0.45f && p.Aplomb(u) < 0.69f, g = gene.En(q); if (raide) a++; if (devers) b++; if (g) d++; if ((raide || devers || g) && ou == "") ou = $"à {q.Length():0} m du départ : pente {pente:0.00}, aplomb {p.Aplomb(u):0.00}, obstacle {g}";
+                bool raide = pente > 1f, devers = pente > -0.45f && p.Aplomb(u) < 0.69f, g = gene.En(q); if (raide) a++; if (devers) b++; if (g) d++; if ((raide || devers || g) && ou == "") faux = u; if ((raide || devers || g) && ou == "") ou = $"à {q.Length():0} m du départ : pente {pente:0.00}, aplomb {p.Aplomb(u):0.00}, obstacle {g}";
             }
             reste -= L;
         }
@@ -241,6 +247,12 @@ public partial class Pistes : Node
             if (l == null) return; foreach (var (q, r0) in l) { var d = q.Normalized(); if (d.Dot(pl.Dir) < 0.5f) continue; var p = pl.Vers(d); float r = r0 + 0.9f; if (p.Length() < r + 1f && (r = p.Length() - 1f) < 0.3f) continue; int n = Mathf.CeilToInt(r / 12f); var (i, j) = K(p); for (int a = -n; a <= n; a++) for (int b = -n; b <= n; b++) { if (!_c.TryGetValue((i + a, j + b), out var c)) _c[(i + a, j + b)] = c = new(); c.Add((p, r)); } }
         }
         static (int, int) K(Vector2 p) => (Mathf.FloorToInt(p.X / 12f), Mathf.FloorToInt(p.Y / 12f));
+        /// <summary>D'un point à l'autre, touche-t-on quelque chose ? Au plus juste : un coin rogné entre deux points tâtés suffisait à mener la bête contre une pierre.</summary>
+        public bool Barre(Vector2 a, Vector2 b)
+        {
+            var (i0, j0) = K(new Vector2(Mathf.Min(a.X, b.X), Mathf.Min(a.Y, b.Y))); var (i1, j1) = K(new Vector2(Mathf.Max(a.X, b.X), Mathf.Max(a.Y, b.Y)));
+            for (int i = i0; i <= i1; i++) for (int j = j0; j <= j1; j++) if (_c.TryGetValue((i, j), out var l)) foreach (var (p, r) in l) if (Geometry2D.GetClosestPointToSegment(p, a, b).DistanceSquaredTo(p) < r * r) return true; return false;
+        }
         public bool En(Vector2 x) { if (_c.TryGetValue(K(x), out var l)) foreach (var (p, r) in l) if (p.DistanceSquaredTo(x) < r * r) return true; return false; }
     }
 
@@ -250,11 +262,10 @@ public partial class Pistes : Node
     /// </summary>
     static bool Passe(Planete p, Plan pl, Gene gene, Vector2 a, Vector2 b, float ha, float hb, bool vole, bool eau, bool retour, bool devale = false)
     {
-        int m = Mathf.Max(1, Mathf.CeilToInt(a.DistanceTo(b) / 2.2f)); float avant = ha, u = a.DistanceTo(b) / m;
+        if (gene.Barre(a, b)) return false; int m = Mathf.Max(1, Mathf.CeilToInt(a.DistanceTo(b) / 2.2f)); float avant = ha, u = a.DistanceTo(b) / m;
         for (int i = 1; i <= m; i++)
         {
             var q = a.Lerp(b, i / (float)m); float x = i == m ? hb : p.Altitude(pl.De(q)), monte = retour ? avant - x : x - avant; if (monte > 0.66f * u + 0.02f || -monte > (devale ? 1.5f : 0.66f) * u + 0.02f || eau && x < -0.8f && i < m) return false; avant = x;
-            for (int k = 1; k <= 3; k++) if (gene.En(a.Lerp(b, (i - 1 + k / 3f) / m))) return false;
             if (!vole && x > 0f && monte > -0.45f * u && p.Aplomb(pl.De(q)) < Tient) return false;
         }
         return true;

@@ -31,7 +31,7 @@ public partial class Monde : Node3D
     public Aventure Aventure;
     /// <summary>Lave, geysers, foudre : seulement sur une planète.</summary>
     public Dangers Dangers;
-    public Visiteurs Visiteurs; public Profondeurs Profondeurs; public Secrets Secrets; public Nocturne Nocturne;
+    public Visiteurs Visiteurs; public Profondeurs Profondeurs; public Secrets Secrets; public Vestiges Vestiges; public Nocturne Nocturne;
 
     string _dossierCaptures, _animal = "poney";
     bool _auto, _pret, _pause, _essai, _survie = true;
@@ -148,6 +148,7 @@ public partial class Monde : Node3D
         if (Globe != null && Globe.P.Massifs.Count > 0) { Profondeurs = new Profondeurs { Name = "Profondeurs" }; AddChild(Profondeurs); Profondeurs.Prepare(this); }
         if (Globe != null) { Exploration = new Exploration { Name = "Exploration" }; AddChild(Exploration); Exploration.Prepare(this); }
         if (Globe != null) { Secrets = new Secrets { Name = "Secrets" }; AddChild(Secrets); Secrets.Prepare(this); }
+        if (Globe != null) { Vestiges = new Vestiges { Name = "Vestiges" }; AddChild(Vestiges); Vestiges.Prepare(this); }
         if (Globe != null) { Nocturne = new Nocturne { Name = "Nocturne" }; AddChild(Nocturne); Nocturne.Prepare(this); Ambiance.Suit(Sol, Joueur.GlobalPosition, 0, true); }
         Hud.Monde(Globe?.P.Param.Nom);
         if (Joueur.Aisance >= 0.5f) Hud.AideVol(Joueur.Aisance >= 1f); else if (Joueur.Aquatique) Hud.AideNage();

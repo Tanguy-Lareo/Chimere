@@ -167,9 +167,10 @@ public partial class Hud : CanvasLayer
     /// <summary>Coup reçu : les bords rougissent.</summary>
     public void Coup(float force) => _coup = Mathf.Max(_coup, force);
     float _coup, _tNote = 99; ColorRect _sang; Label _note; Etiquette _etiquettes;
-    /// <summary>Message court, au-dessus de l'invite.</summary>
-    public void Note(string texte) { _note.Text = texte; _tNote = 0; }
     public string DerniereNote => _note.Text;
+    /// <summary>Message court, au-dessus de l'invite.</summary>
+    /// <param name="tient">Secondes de plus à l'écran, pour ce qui se lit.</param>
+    public void Note(string texte, float tient = 0) { _note.Text = texte; _tNote = -tient; }
 
     public void Etiquettes(Sauvages s, Camera3D cam, Joueur j) { _etiquettes.S = s; _etiquettes.Cam = cam; _etiquettes.J = j; if (s != null) _etiquettes.QueueRedraw(); }
 

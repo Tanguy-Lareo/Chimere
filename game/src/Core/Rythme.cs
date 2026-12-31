@@ -102,6 +102,13 @@ public static class Rythme
     /// <summary>Au-delà (s), la chasse proposée n'a pas abouti : le conseil passe à autre chose.</summary>
     public const float CapChasse = 150f;
 
+    // ---------- Au bord du chemin (World/Vestiges.cs) ----------
+
+    /// <summary>Sans rien vivre depuis ce temps (s), quelque chose attend plus loin sur la route ; distance (m) à laquelle on l'a trouvé.</summary>
+    public const float VestigeVide = 65f, VestigeVue = 9f;
+    /// <summary>Ce qu'une trouvaille apprend : presque rien. Part de la gourde qu'une source cachée rend.</summary>
+    public const int Vestige = 2; public const float VestigeGorgee = 0.15f;
+
     // ---------- Changer de corps (World/Aventure.cs) ----------
 
     /// <summary>Une espèce alliée (lien plein, nid encore habité) laisse la lignée changer de corps chez elle. Faux : seulement au nid d'origine. On renaît toujours au nid d'origine.</summary>

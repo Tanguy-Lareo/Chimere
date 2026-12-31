@@ -33,6 +33,8 @@ public class Carnet
         /// <summary>Secrets vécus (World.Secret) ; graine de la balafre recousue, zéro si la lignée est intacte.</summary>
         public List<int> Secrets { get; set; } = new();
         public int Couture { get; set; }
+        /// <summary>Trouvailles posées au bord du chemin (World.Vestiges) : direction, cap, sorte, graine, phrase, vue ou non.</summary>
+        public List<float[]> Vestiges { get; set; } = new();
         /// <summary>Où en est le soleil (part de tour) et l'âge du ciel (s) ; nul avant la première visite.</summary>
         public float? Heure { get; set; }
         public float AgeCiel { get; set; }
