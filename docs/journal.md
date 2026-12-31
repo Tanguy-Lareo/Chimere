@@ -1116,3 +1116,7 @@ ouvriers du moteur.
 
 **Contrôle complet des §73 et §74** : tout bon, 40 extrêmes sur 40 (graines 4641 à 4680), quatre parties sans échec, sauf un essai : choisir où poser une trouvaille pouvait prendre
 24,6 ms d'un coup, dix sur une machine au repos. Le choix essaie désormais une distance par image, et l'objet se sculpte sur un autre fil : moins de 5 ms.
+Deux parties sur l'âge IV confirment la pose en jeu : neuf trouvailles posées, cinq vues, jamais plus de 2,5 min sans rien vivre.
+
+**Paquets** (`tools/exporter.py`) : celui de Linux passe le parcours des écrans et la fermeture provoquée. Il écrit dans son journal une erreur que l'éditeur ne montre pas, trois fois
+sur le parcours (« nonexistent connection », `focus_entered`) : le moteur défait un lien déjà défait en changeant d'écran, sans effet sur le jeu. Windows et macOS n'ont jamais été lancés.
