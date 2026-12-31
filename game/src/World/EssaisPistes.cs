@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using Chimere.Core;
 
 namespace Chimere.World;
 
@@ -53,6 +54,21 @@ public static class EssaisPistes
         GD.Print($"[pousse] {vus} points, {pris} où elle reste sur place dans une direction au moins ; {j.Arrachees} fois elle a dû s'arracher ; corps {j.HauteurCorps:0.00} m de haut, {j.Longueur:0.00} de long");
     }
 
+    /// <summary>« --poche=x,y,z » : jusqu'où la bête posée là peut-elle s'éloigner entre les rochers, sans sauter ? Un plan de soixante mètres : « . » atteint, « # » roche, « ~ » eau profonde, « ^ » trop raide, « o » libre mais hors d'atteinte.</summary>
+    static async Task Poche(Monde m, Vector3 la, Func<int, Task> images)
+    {
+        var g = m.Globe; var p = g.P; var j = m.Joueur; m.Survie.Insensible = true; m.Sauvages.Actives = false; g.Rejoint(la); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); await images(120);
+        const int N = 40; var e = m.GetWorld3D().DirectSpaceState; float r = Mathf.Max(0.35f, j.Largeur * 0.5f); var o = j.GlobalPosition; var boule = new SphereShape3D { Radius = r }; var vu = new Dictionary<(int, int), char>(); var q = new Queue<(int, int)>(); q.Enqueue((0, 0)); vu[(0, 0)] = '.'; bool sort = false;
+        float H((int x, int z) c) => m.Sol.HeightAt(o.X + c.x, o.Z + c.z); bool Roche((int x, int z) c) { foreach (float a in new[] { r + 0.6f, r + 1.3f }) foreach (var h in e.IntersectShape(new PhysicsShapeQueryParameters3D { Shape = boule, CollisionMask = 1, Transform = new Transform3D(Basis.Identity, new Vector3(o.X + c.x, H(c) + a, o.Z + c.z)), Exclude = new Godot.Collections.Array<Rid> { j.GetRid() } }, 6)) if (((Node)h["collider"]).HasMeta("sol") == false) return true; return false; }
+        while (q.TryDequeue(out var c)) foreach (var (a, b) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+        {
+            var n = (c.Item1 + a, c.Item2 + b); if (vu.TryGetValue(n, out char deja) && deja != '^') continue; if (Mathf.Abs(n.Item1) > N || Mathf.Abs(n.Item2) > N) { sort = true; continue; }
+            if (Roche(n)) { vu[n] = '#'; continue; } if (H(n) - H(c) > 1.05f) { vu[n] = '^'; continue; } vu[n] = H(n) < m.Sol.Eau(o.X + n.Item1, o.Z + n.Item2) - 1f ? '~' : '.'; q.Enqueue(n);
+        }
+        GD.Print($"[poche] {(sort ? "elle sort" : "ENFERMÉE")}, {vu.Count(x => x.Value is '.' or '~')} m² atteints, corps de {r * 2:0.0} m ; reliefs : {string.Join(", ", g.Reliefs().Where(x => x.o.DistanceTo(la * p.Rayon) < 70f).Select(x => $"n° {x.id} rayon {x.r:0} à {x.o.DistanceTo(la * p.Rayon):0} m"))} ; obstacles à moins de 25 m : {g.Encombrement().Count(x => x.p.DistanceTo(la * p.Rayon) < 25f)} ; {string.Join(", ", p.Lieux.Where(l => l.Dir.DistanceTo(la) * p.Rayon < 200).Select(l => $"{l.Nom} à {l.Dir.DistanceTo(la) * p.Rayon:0} m"))}");
+        for (int z = -N; z <= N; z++) GD.Print("[poche] " + string.Concat(Enumerable.Range(-N, 2 * N + 1).Select(x => x == 0 && z == 0 ? '@' : vu.TryGetValue((x, z), out char c) ? c : Roche((x, z)) ? '#' : 'o')));
+    }
+
     /// <summary>« --sonde=x,y,z » : la bête posée là erre une minute et demie en sautant. Dit chaque fois qu'elle passe de l'air libre sous la roche, à quel endroit et à combien d'une entrée : on n'entre dans une montagne que par ses portes.</summary>
     static async Task Sonde(Monde m, Vector3 d, Action<string, bool, string> controle, Func<int, Task> images)
     {
@@ -96,14 +112,74 @@ public static class EssaisPistes
     /// <summary>« --plans » : les chemins de l'eau de cinquante endroits, jugés sur le relief sans les parcourir. Une piste que la bête ne peut pas suivre trahirait le joueur.</summary>
     static async Task Plans(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
     {
-        var g = m.Globe; var p = g.P; m.Pistes.Active = false; int n = 0, sans = 0, perdus = 0, mauvais = 0; float pire = 0, somme = 0, loin = 0; var dit = new List<string>();
-        foreach (var d in Endroits(p, p.Depart, 1500f, 5, 50))
+        var g = m.Globe; var p = g.P; m.Pistes.Active = false; int n = 0, sans = 0, perdus = 0, mauvais = 0; int tard = 0, secs = 0; float pire = 0, somme = 0, loin = 0, cher = 0; var dit = new List<string>();
+        // « --pays=Lagon » : cinquante endroits de ce pays, partout sur la planète.
+        string seul = OS.GetCmdlineUserArgs().FirstOrDefault(o => o.StartsWith("--pays="))?[7..];
+        // « --ici=x,y,z/x,y,z » : ces endroits-là, et le détail de chacun.
+        var ici = OS.GetCmdlineUserArgs().FirstOrDefault(o => o.StartsWith("--ici="))?[6..].Split('/').Select(t => t.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray()).Select(v => new Vector3(v[0], v[1], v[2]).Normalized()).ToList();
+        foreach (var d in ici != null ? ici : seul == null ? Endroits(p, p.Depart, 1500f, 5, 50) : Endroits(p, p.Depart, Mathf.Pi * p.Rayon, 5, 4000).Where(d => p.ZoneAt(d).ToString() == seul).Take(50))
         {
             g.Rejoint(d); m.Joueur.Place(Vector3.Zero, 0); await images(3); var durs = Pistes.Durs(g, d); var t0 = Time.GetTicksUsec(); var c = Pistes.Trouve(p, d, false, 3, durs); float ms = (Time.GetTicksUsec() - t0) / 1000f; pire = Mathf.Max(pire, ms); somme += ms; n++;
             if (c == null) { if (Pistes.Trouve(p, d, false, 3) is { } libre) { perdus++; dit.Add($"n° {n} : eau à {libre.Long:0} m, introuvable parmi les obstacles"); } else sans++; continue; }
-            loin = Mathf.Max(loin, c.Long); var (a, b, e, ou) = Pistes.Juge(p, c, durs); if (a + b + e > 0) { mauvais++; dit.Add($"n° {n}, {c.Long:0} m : {a} montée(s), {b} dévers, {e} obstacle(s), {ou}"); }
+            loin = Mathf.Max(loin, c.Long); float part = Pistes.CoutSoif(p, c, d, m.Joueur.Marche * 1.25f, m.Joueur.VitNage, m.Survie); if (ici != null) dit.Add($"n° {n}, {p.ZoneAt(d)} : eau à {c.Long:0} m, {part:P0} de la gourde, en {ms:0} ms"); if (part > Rythme.SoifAlerte) tard++; if (part > Rythme.SoifTraces) secs++; cher = Mathf.Max(cher, part); var (a, b, e, ou) = Pistes.Juge(p, c, durs); if (a + b + e > 0) { mauvais++; dit.Add($"n° {n}, {c.Long:0} m : {a} montée(s), {b} dévers, {e} obstacle(s), {ou}"); }
         }
-        controle("les chemins de l'eau se suivent", mauvais == 0 && perdus == 0, $"{n} endroits, {sans} sans eau, {perdus} que les obstacles cachent, {mauvais} chemin(s) impraticable(s), {loin:0} m au plus ; recherche {somme / Mathf.Max(1, n):0} ms en moyenne, {pire:0} au pire"); foreach (var x in dit) GD.Print("[plans]   " + x);
+        controle("les chemins de l'eau se suivent", mauvais == 0 && perdus == 0, $"{n} endroits, {sans} sans eau, {perdus} que les obstacles cachent, {mauvais} chemin(s) impraticable(s), {loin:0} m au plus ; recherche {somme / Mathf.Max(1, n):0} ms en moyenne, {pire:0} au pire"); GD.Print($"[plans] au pas, {cher:P0} de la gourde au plus ; {tard} endroit(s) où un avertissement à {Rythme.SoifAlerte:P0} viendrait trop tard, {secs} où même les traces viendraient trop tard"); foreach (var x in dit) GD.Print("[plans]   " + x);
+    }
+
+    /// <summary>« --faims --marche » : dans les pays où rien ne la nourrit, la bête attend l'avertissement du conseil, puis suit au pas ce que son flair lui montre. Elle doit manger avant de mourir.</summary>
+    static async Task Disette(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
+    {
+        var g = m.Globe; var p = g.P; var j = m.Joueur; var s = m.Survie; var pi = m.Pistes; var r = new Random(23); int n = 0, nourries = 0; float moins = 100f; var dit = new List<string>();
+        string seul = OS.GetCmdlineUserArgs().FirstOrDefault(o => o.StartsWith("--pays="))?[7..];
+        foreach (var z in Biomes.Terres)
+        {
+            int k = 0;
+            for (int i = 0; i < 6000 && k < 3; i++)
+            {
+                float y = 2f * (float)r.NextDouble() - 1f, a = (float)r.NextDouble() * Mathf.Tau, c = Mathf.Sqrt(1 - y * y); var d = new Vector3(c * Mathf.Cos(a), y, c * Mathf.Sin(a)); if (p.ZoneAt(d) != z || p.Altitude(d) < 0.6f || p.Aplomb(d) < 0.8f || p.Danger(d) < 4f || p.Massifs.Any(q => q.Plan.Dir.DistanceTo(d) * p.Rayon < q.A)) continue;
+                k++; s.Insensible = false; s.Faim = s.FaimMax; s.Soif = s.SoifMax; g.Rejoint(d); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); await images(60); if (pi.Pousse(g.Ici(j.GlobalPosition)) || pi.Repas(g.Ici(j.GlobalPosition)) != null) continue;
+                if (seul != null && z.ToString() != seul) continue;
+                n++; s.Faim = s.FaimMax * (Rythme.FaimCherche - 0.01f); await Attend(() => pi.Vivres != null, 400, images); if (pi.Vivres is not { } v) { dit.Add($"{z} : aucun pays nourricier"); continue; }
+                s.Faim = Mathf.Min(s.Faim, s.FaimMax * (pi.FaimSeuil - 0.005f)); float de = s.Faim, t = 0, biais = 0; await images(20); string conseil = m.Aventure?.Guide?.Conseil ?? ""; bool sent = await Attend(() => pi.Odeur != Pistes.Flair.Rien, 400, images); var l = v.Pts; int q0 = 0, cale = 0; bool mange = false;
+                for (; t < 400 && s.Faim > 0.5f && !mange; t += 1 / 60f)
+                {
+                    s.Soif = s.SoifMax; s.Vie = s.VieMax; if (pi.Vivres != null && pi.Vivres != v) { v = pi.Vivres; l = v.Pts; q0 = 0; } var ici = g.Ici(j.GlobalPosition); while (q0 < l.Count - 1 && l[q0].DistanceTo(ici) * p.Rayon < 5f) q0++;
+                    var u = g.VersScene(l[q0] * p.Rayon) - j.GlobalPosition; u.Y = 0; if (u.Length() < 5f) u = j.Avant; biais -= 1 / 60f; if (biais < -1f && j.VitesseSol < 0.4f && t > 2) { cale++; biais = 1.3f + 0.6f * (cale % 5); }
+                    j.ToucheSaut = biais > 0 && Mathf.PosMod(t, 0.8f) < 0.15f; j.Voulu = u.Normalized().Rotated(Vector3.Up, biais > 0 ? (cale % 2 == 0 ? 1.1f : -1.1f) : 0); await images(1); mange = pi.Pousse(g.Ici(j.GlobalPosition)) && s.Invite.StartsWith("E ") || s.Invite.StartsWith("E   manger") || s.Invite.StartsWith("E   filtrer") || pi.Vivres == null && pi.Repas(g.Ici(j.GlobalPosition)) != null;
+                }
+                j.Voulu = Vector3.Zero; j.ToucheSaut = false; if (mange && sent) { nourries++; moins = Mathf.Min(moins, s.Faim); } GD.Print($"[disette] {z} : pays à {v.Long:0} m, avertie à {de:0} de faim (« {conseil} »), flairé {sent}, {(mange ? "nourrie" : s.Faim <= 0.5f ? "MORTE" : "PERDUE")} en {t:0} s, reste {s.Faim:0}, calée {cale}"); if (!mange) GD.Print($"[disette]   arrêtée au point {q0} sur {l.Count}, à {l[q0].DistanceTo(g.Ici(j.GlobalPosition)) * p.Rayon:0.0} m de lui, altitude {p.Altitude(g.Ici(j.GlobalPosition)):0.0} puis {string.Join(" ", Enumerable.Range(q0, 6).Where(q => q < l.Count).Select(q => p.Altitude(l[q]).ToString("0.0")))}, corps à {j.GlobalPosition.Y - m.Sol.HeightAt(j.GlobalPosition.X, j.GlobalPosition.Z):0.0} du sol, juge {Pistes.Juge(p, v, Pistes.Durs(g, d))}, {Contre(m)}");
+            }
+        }
+        s.Insensible = true; controle("qui suit son flair mange avant de mourir", n > 0 && nourries == n, $"{string.Join("+", s.Mangeables)} : {nourries} sur {n}, {moins:0} de faim au moins à l'arrivée {string.Join(" ; ", dit)}");
+    }
+
+    /// <summary>« --faims » : posée affamée en cinq endroits de chaque pays, ce que son flair lui montre se rejoint-il, et avant de mourir ? Comparé à ce qui est le plus près à vol d'oiseau.</summary>
+    static async Task Faims(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
+    {
+        var g = m.Globe; var p = g.P; var j = m.Joueur; var s = m.Survie; var r = new Random(11); int n = 0, rien = 0, perdus = 0, detours = 0; float loin = 0, coute = 0, pire = 0; string regime = string.Join("+", s.Mangeables); GD.Print($"[faims] régime {regime}");
+        foreach (var z in Biomes.Terres)
+        {
+            int k = 0, muets = 0, durs = 0; var longs = new List<float>(); var dit = new List<string>();
+            for (int i = 0; i < 6000 && k < 8; i++)
+            {
+                float y = 2f * (float)r.NextDouble() - 1f, a = (float)r.NextDouble() * Mathf.Tau, c = Mathf.Sqrt(1 - y * y); var d = new Vector3(c * Mathf.Cos(a), y, c * Mathf.Sin(a)); if (p.ZoneAt(d) != z || p.Altitude(d) < 0.6f || p.Aplomb(d) < 0.8f || p.Danger(d) < 4f || g.P.Massifs.Any(q => q.Plan.Dir.DistanceTo(d) * p.Rayon < q.A)) continue;
+                k++; n++; s.Insensible = true; g.Rejoint(d); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); await images(90); var ici = g.Ici(j.GlobalPosition);
+                if (m.Pistes.Pousse(ici)) { longs.Add(0); continue; }
+                // Comme dans le jeu : ce qui se sent mais ne se rejoint pas à pied ne compte pas ; une volante y va tout droit.
+                var pres = m.Pistes.Repas(ici); var t1 = Time.GetTicksUsec(); var che = pres != null && j.Aisance < 1f ? m.Pistes.Montre(ici) : null; pire = Mathf.Max(pire, (Time.GetTicksUsec() - t1) / 1000f); if (che == null && j.Aisance < 1f) pres = null;
+                if (pres is not { } f)
+                {
+                    // Rien alentour : le pays nourricier, et la faim qu'il coûte d'y marcher.
+                    var t0 = Time.GetTicksUsec(); var pays = Pistes.Nourricier(p, ici, s.Mangeables.ToHashSet(), j.Aisance >= 1f, false, Pistes.Durs(g, ici)); pire = Mathf.Max(pire, (Time.GetTicksUsec() - t0) / 1000f); if (pays == null) { muets++; continue; }
+                    float faut = 100f * Pistes.Cout(p, pays, ici, j.Aisance >= 1f ? Mathf.Max(3.5f, j.Marche * 1.5f) : j.Marche * 1.25f, j.Aisance >= 1f ? Mathf.Max(3.5f, j.Marche * 1.5f) : j.VitNage); coute = Mathf.Max(coute, faut); loin = Mathf.Max(loin, pays.Long); dit.Add($"pays à {pays.Long:0} m, {faut:0} de faim"); if (faut > 100f * Rythme.FaimCherche) { durs++; dit[^1] += " : TROP LOIN"; } continue;
+                }
+                float vol = f.d.DistanceTo(ici) * p.Rayon; if (!Droit(ici, f.d)) detours++; longs.Add(che?.Long ?? vol); loin = Mathf.Max(loin, longs[^1]);
+            }
+            rien += muets; perdus += durs; GD.Print($"[faims] {z} : {k} endroits, {muets} sans odeur, {durs} hors d'atteinte, chemins {string.Join(" ", longs.Select(x => x.ToString("0")))} m {string.Join(" ; ", dit)}");
+        }
+        controle("ce que la faim fait flairer se rejoint", rien == 0 && perdus == 0, $"{regime} : {n} endroits, {rien} sans odeur, {perdus} hors d'atteinte, {detours} où la ligne droite buterait, {loin:0} m et {coute:0} de faim au plus ; recherche {pire:0} ms au pire");
+        // L'odeur vient en ligne droite : une paroi ou une eau profonde en travers égarerait.
+        bool Droit(Vector3 a, Vector3 b) { float L = a.DistanceTo(b) * p.Rayon, avant = p.Altitude(a); for (float x = 1.5f; x < L - 1f; x += 1.5f) { float h = p.Altitude(a.Slerp(b, x / L)); if (h - avant > 1.6f || h < -1.2f) return false; avant = h; } return true; }
     }
 
     public static async Task Lance(Monde m, Action<string, bool, string> controle, Func<int, Task> images)
@@ -111,7 +187,10 @@ public static class EssaisPistes
         if (OS.GetCmdlineUserArgs().Contains("--pousse=reliefs")) { await Reliefs(m, controle, images); return; }
         foreach (var o in OS.GetCmdlineUserArgs()) if (o.StartsWith("--sonde=")) { var c = o[8..].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); await Sonde(m, new Vector3(c[0], c[1], c[2]).Normalized(), controle, images); return; }
         foreach (var o in OS.GetCmdlineUserArgs()) if (o.StartsWith("--pousse=")) { var c = o[9..].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); await Pousse(m, new Vector3(c[0], c[1], c[2]).Normalized(), images); return; }
+        foreach (var o in OS.GetCmdlineUserArgs()) if (o.StartsWith("--poche=")) { var c = o[8..].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); await Poche(m, new Vector3(c[0], c[1], c[2]).Normalized(), images); return; }
         foreach (var o in OS.GetCmdlineUserArgs()) if (o.StartsWith("--la=")) { var c = o[5..].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); GD.Print("[issue] " + Issue(m.Globe.P, new Vector3(c[0], c[1], c[2]).Normalized())); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--faims") && OS.GetCmdlineUserArgs().Contains("--marche")) { await Disette(m, controle, images); return; }
+        if (OS.GetCmdlineUserArgs().Contains("--faims")) { await Faims(m, controle, images); return; }
         if (OS.GetCmdlineUserArgs().Contains("--plans")) { await Plans(m, controle, images); return; }
         var g = m.Globe; var p = g.P; var j = m.Joueur; var s = m.Survie; var pi = m.Pistes; int n = 0, bu = 0, sans = 0; var rates = new List<string>(); var longs = new List<float>(); var temps = new List<float>(); float pire = 0;
         foreach (var d in Endroits(p, p.Depart, 1500f, 5, 14))
@@ -146,7 +225,7 @@ public static class EssaisPistes
 
     public static async Task Captures(Monde m, Func<string, bool> voulue, Func<int, Task> dessine, Action<string> enregistre)
     {
-        var noms = new[] { "piste-traces", "piste-rive", "piste-loin", "piste-odeur", "piste-sang", "piste-fruit", "suintement-feu", "suintement-soufre", "suintement-desert" }; if (!noms.Any(voulue) || m.Survie == null) return;
+        var noms = new[] { "piste-traces", "piste-rive", "piste-loin", "piste-odeur", "piste-sang", "piste-fruit", "piste-herbe", "suintement-feu", "suintement-soufre", "suintement-desert" }; if (!noms.Any(voulue) || m.Survie == null) return;
         async Task images(int n) { RenderingServer.RenderLoopEnabled = false; for (int i = 0; i < n; i++) await m.ToSignal(m.GetTree(), SceneTree.SignalName.ProcessFrame); }   // rien n'est dessiné tant qu'on attend
         var g = m.Globe; var p = g.P; var j = m.Joueur; var s = m.Survie; var pi = m.Pistes; Vector3 choisi = p.Depart; float mieux = 1e9f;
         foreach (var d in Endroits(p, p.Depart, 900f, 11, 30)) if (Pistes.Trouve(p, d, false, 3) is { } c && Mathf.Abs(c.Long - 190f) - 12f * c.Autres.Count is var e && e < mieux) { mieux = e; choisi = d; }
@@ -162,6 +241,15 @@ public static class EssaisPistes
         await Vue("piste-traces", Sur(90), Sur(60), 5f, 0.30f, 0.12f); await Vue("piste-rive", Sur(17), pi.Eau.But, 6f, 0.30f, -0.3f); await Vue("piste-loin", Sur(110), pi.Eau.But, 6f, -0.06f, 0.25f);
         await Vue("piste-odeur", Sur(70), Sur(45), 5.5f, 0.24f, 0.2f, () => Sent(0.3f, 1f));
         foreach (var (nom, r) in new[] { ("piste-sang", "proie"), ("piste-fruit", "fruit") }) if (voulue(nom) && s.Mangeables.Contains(r)) { var d = pi.Repas(g.Ici(j.GlobalPosition)) is { } q ? q.d : Sur(45); await Vue(nom, Sur(70), d, 5.5f, 0.24f, 0.2f, () => Sent(1f, 0.25f)); }
+        // Au désert ou dans la neige, l'odeur de l'herbe lointaine, pour qui ne mange que cela.
+        if (voulue("piste-herbe") && !s.Mangeables.Contains("proie"))
+        {
+            var r = new Random(4); for (int i = 0; i < 4000; i++)
+            {
+                float y = 2f * (float)r.NextDouble() - 1f, a = (float)r.NextDouble() * Mathf.Tau, c = Mathf.Sqrt(1 - y * y); var d = new Vector3(c * Mathf.Cos(a), y, c * Mathf.Sin(a)); if (p.ZoneAt(d) != Zone.Desert || p.Altitude(d) < 1f || p.Aplomb(d) < 0.95f || Pistes.Nourricier(p, d, s.Mangeables.ToHashSet(), false, false, null) is not { Long: > 90f } h) continue;
+                await Vue("piste-herbe", d, h.Pts[Mathf.Min(h.Pts.Count - 1, 8)], 5.5f, 0.24f, 0.2f, () => Sent(1f, 0.3f)); GD.Print($"[capture] piste-herbe : {pi.Vivres?.Long:0} m, {m.Aventure?.Guide?.Conseil}"); break;
+            }
+        }
         // L'eau des pays secs, vue de sa berge.
         foreach (var (nom, z) in new[] { ("suintement-feu", Zone.Feu), ("suintement-soufre", Zone.Soufre), ("suintement-desert", Zone.Desert) })
         {

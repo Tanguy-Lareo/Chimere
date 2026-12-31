@@ -53,7 +53,7 @@ public partial class Testeur
             {
                 // Soif ou faim : on s'en occupe en chemin, avant le rouge.
                 _soin = true; if (M.Survie.Invite.Contains("boire") && M.Survie.Soif < M.Survie.SoifMax * 0.8f) { Place(Key.W, false); Place(Key.Shift, false); await Gorgee(); }   // l'eau est là : on n'attend pas d'avoir soif
-                if (Assoiffee) { if (_voyage != null) _arrets++; await Boit(); } if (!Mort && M.Survie.Faim < M.Survie.FaimMax * 0.3f) await Mange(60); _soin = false; if (Mort) break;
+                if (Assoiffee) { if (_voyage != null) _arrets++; await Boit(); } if (!Mort && Creuse(0.3f)) { if (_voyage != null) _arrets++; await Mange(60); } _soin = false; if (Mort) break;
             }
             if (respire && M.Survie.Souffle < M.Survie.SouffleMax * 0.4f && !j.Bete.Branchies && j.Plonge) { await Respire(); continue; }
             if (d < arret && (sousEau ? Mathf.Abs(dh) < Mathf.Max(1.5f, arret) : !_vol || !j.EnVol || Mathf.Abs(dh) < Mathf.Max(2.5f, arret))) { ok = true; break; }
@@ -70,8 +70,10 @@ public partial class Testeur
             if (_versRive && _i % 30 == 0) { var u = j.Avant; float S0(float x) => M.Sol.HeightAt(Moi.X + u.X * x, Moi.Z + u.Z * x); Suit($"    berge : d {d:0.0}, y {Moi.Y:0.00}, sol {S0(0):0.00} {S0(1):0.00} {S0(2):0.00} {S0(3):0.00} {S0(4):0.00}, eau {M.Sol.Eau(Moi.X, Moi.Z):0.00}, nage {j.Nage}, sol {j.IsOnFloor()}, mur {j.IsOnWall()}, v {j.VitesseSol:0.0}, vy {j.Velocity.Y:0.0}, écart {ecart:0.0}, endu {M.Survie.Endurance:0}"); }
             if (defend && M.Sauvages != null && _i % 10 == 0) await SeDefend(() => menaces++); tSaut += 1 / Ips; await Images(1);
         }
-        foreach (var t in new[] { Key.W, Key.Shift, Key.Space, Key.Ctrl }) Place(t, false); if (M != null && but() is { } z) Suit($"  trajet {(ok ? "fait" : "raté")} : reste {Plat(z, Moi):0.0} m ({z.Y - Moi.Y:0.0} de haut), vol {M.Joueur.EnVol}, nage {M.Joueur.Nage}, plonge {M.Joueur.Plonge}, vie {M.Survie.Vie:0}, endurance {M.Survie.Endurance:0}, calée {cale}, menaces {menaces}, « {M.Aventure.Guide.Conseil} »"); return ok;
+        _calee = cale; foreach (var t in new[] { Key.W, Key.Shift, Key.Space, Key.Ctrl }) Place(t, false); if (M != null && but() is { } z) Suit($"  trajet {(ok ? "fait" : "raté")} : reste {Plat(z, Moi):0.0} m ({z.Y - Moi.Y:0.0} de haut), vol {M.Joueur.EnVol}, nage {M.Joueur.Nage}, plonge {M.Joueur.Plonge}, vie {M.Survie.Vie:0}, endurance {M.Survie.Endurance:0}, calée {cale}, menaces {menaces}, « {M.Aventure.Guide.Conseil} »"); return ok;
     }
+    /// <summary>Fois où le dernier trajet l'a vue rester sur place.</summary>
+    int _calee;
     readonly Acces.Oeil _oeil = new();
     /// <summary>Un rocher, un tronc ou une marche en travers : on passe à côté, comme le ferait n'importe quel joueur.</summary>
     Vector3 Evite(Vector3 p) => M.Joueur.EnVol || M.Joueur.Nage || M.Joueur.Aquatique ? p : _oeil.Regarde(M, p, Seconde);
@@ -79,7 +81,7 @@ public partial class Testeur
     /// <summary>Terre, mer ou pente raide en travers de la route : on longe la côte du même côté jusqu'à ce que le passage s'ouvre, au lieu de s'échouer ou de nager.</summary>
     Vector3 Contourne(Vector3 p, float d)
     {
-        if (_vol || _versRive || d < 8) { _devie = 0; return p; }
+        if (_vol || _versRive || d < 8 || _guidee && d < 25) { _devie = 0; return p; }   // sur un chemin choisi, un bras d'eau se passe : le longer sans fin menait à la soif
         var v = p - Moi; float cap = Mathf.Atan2(v.X, v.Z); if (_i % 10 != 0) return _devie == 0 ? p : Moi + new Vector3(Mathf.Sin(cap + _devie), 0, Mathf.Cos(cap + _devie)) * 20;
         bool eau = M.Joueur.Aquatique; bool Libre(float a)
         {
@@ -99,7 +101,7 @@ public partial class Testeur
         for (int k = 1; k <= 8 && _devie == 0; k++) foreach (float c in cote != 0 ? new[] { cote } : new[] { 1f, -1f }) if (Libre(cap + c * k * 0.3f)) { _devie = c * k * 0.3f; break; }
         return _devie == 0 ? p : Moi + new Vector3(Mathf.Sin(cap + _devie), 0, Mathf.Cos(cap + _devie)) * 20;
     }
-    float _devie, _tDevie;
+    float _devie, _tDevie; bool _guidee;
     bool _doux => !_vol && !M.Joueur.Aquatique; bool _vol, _versRive, _soin;
 
     /// <summary>Une tortue ou une orque remonte prendre de l'air quand la jauge le dit.</summary>
@@ -149,7 +151,7 @@ public partial class Testeur
     /// <summary>Trouve à manger comme le ferait un joueur : fruit ou plante d'abord, sinon petite proie, sinon l'herbe.</summary>
     async Task<bool> Mange(float max = 150)
     {
-        float t0 = Seconde; int repas = M.Aventure.L.F.Repas, courses = 0;
+        float t0 = Seconde; int repas = M.Aventure.L.F.Repas, courses = 0, soifs = 0; bool loin = false;
         while (Seconde - t0 < max && !Mort)
         {
             // De l'herbe sous les pattes : on broute sur place, sans courir après un fruit.
@@ -158,6 +160,7 @@ public partial class Testeur
             var fixe = m.Sol.Ressources.Where(r => r.Present && Mangeable(r.Aliment) && (_vol || r.Position.Y - Mathf.Max(m.Sol.HeightAt(r.Position.X, r.Position.Z), m.Sol.Eau(r.Position.X, r.Position.Z)) < m.Joueur.Portee) && !_boudes.Contains(r)).OrderBy(r => Plat(r.Position, Moi)).FirstOrDefault();
             var bete = m.Faune.Betes.Where(a => a.Absent <= 0 && Mangeable(a.Aliment) && (_vol || m.Joueur.Aquatique || a.Pos.Y - Moi.Y < m.Joueur.Portee + 0.6f) && (m.Joueur.Aquatique || m.Sol.Eau(a.Pos.X, a.Pos.Z) - m.Sol.HeightAt(a.Pos.X, a.Pos.Z) < 0.5f)).OrderBy(a => Plat(a.Pos, Moi) + (_boudees.Contains(a) ? 60 : 0) + (Coupee(a.Pos) ? 40 : 0)).FirstOrDefault(); var carcasse = Mangeable("proie") ? m.Sauvages.Betes.Where(s => !s.Vivante && s.Viande > 0).OrderBy(s => Plat(s.Pos, Moi)).FirstOrDefault() : null;
             float df = fixe == null ? 1e9f : Plat(fixe.Position, Moi), db = bete == null || courses > 3 && fixe != null ? 1e9f : Plat(bete.Pos, Moi) * (1.3f + courses * 2), dc = carcasse == null ? 1e9f : Plat(carcasse.Pos, Moi) * 0.8f;
+            if (Mathf.Min(df, Mathf.Min(db, dc)) > 160 && M.Pistes?.Vivres is { } pays) { Dit($"rien à manger ici ; mon flair mène à {pays.Long:0} m"); loin = true; await Suis(pays.Pts, () => Alteree || M.Survie.Invite.Contains("brouter") || M.Pistes.Repas(Ici) != null); if (Mort) return false; if (Alteree && soifs++ < 2) { Suit("  la soif presse plus que la faim : je bois d'abord"); await Boit(); if (Mort) return false; } t0 = Seconde; if (Plat(M.Globe.VersScene(pays.But * M.Globe.P.Rayon), Moi) < 12) await Va(() => Moi + M.Joueur.Avant * 30, 1, 5, false, () => M.Survie.Invite.Contains("brouter")); continue; }
             if (Mathf.Min(df, Mathf.Min(db, dc)) > 400)
             {
                 if (!Mangeable("herbe")) { Dit("rien à manger en vue, je marche"); await Va(() => Moi + M.Joueur.Avant * 30, 1, 8, true); continue; }
@@ -178,7 +181,7 @@ public partial class Testeur
                 if (bete.Absent <= 0 && bete.Carcasse <= 0) { Oriente(bete.Pos, 0.8f); Place(Key.W, true); Place(Key.Shift, M.Survie.Endurance > 25); await Clic(); await Temps(0.5f); Place(Key.W, false); Place(Key.Shift, false); await Temps(0.3f); }   // on mord dans l'élan, sans s'arrêter
                 if (bete.Carcasse > 0) { await Va(() => bete.Pos, allonge, 8); Lettre(Key.E, true); await Attend(() => M.Aventure.L.F.Repas > repas || Mort, 4); Lettre(Key.E, false); await Images(2); }
             }
-            if (M.Aventure.L.F.Repas > repas) { Repere("premier repas sur la planète"); return true; }
+            if (M.Aventure.L.F.Repas > repas) { Repere("premier repas sur la planète"); if (!loin || M.Survie.Faim > M.Survie.FaimMax * 0.8f) return true; repas = M.Aventure.L.F.Repas; courses = 0; }   // venue de loin, on ne repart pas après une bouchée
         }
         return false;
     }
@@ -244,10 +247,23 @@ public partial class Testeur
         await Va(() => M.Globe.VersScene(bord), 0.8f, 20, false, () => !M.Joueur.Nage && M.Joueur.ProfondeurEau < 0.02f, false); _versRive = false;
     }
 
+    /// <summary>Il est temps de manger : à cette part de la jauge, ou plus tôt si le conseil avertit que rien ne pousse avant longtemps.</summary>
+    bool Creuse(float part) => M.Survie.Faim < M.Survie.FaimMax * Mathf.Max(part, M.Pistes?.Vivres != null ? M.Pistes.FaimSeuil : 0);
+
+    /// <summary>La faim presse plus que la soif, et le conseil le dit.</summary>
+    bool Affamee => M.Pistes is { } p && M.Survie.Faim / M.Survie.FaimMax is var f && f < p.FaimSeuil && p.FaimPresse(M.Survie.Soif / M.Survie.SoifMax, f);
+    /// <summary>L'inverse : en allant manger, c'est l'eau qui vient à manquer.</summary>
+    bool Alteree => !M.Joueur.Aquatique && M.Pistes is { Eau: not null } p && M.Survie.Soif / M.Survie.SoifMax is var s && s < p.SoifSeuil && !p.FaimPresse(s, M.Survie.Faim / M.Survie.FaimMax);
+
     async Task<bool> Gorgee()
     {
         if (M.Joueur.Aquatique) return true; if ((Eau() ?? (M.Pistes?.Eau is { } loin ? M.Globe.VersScene(loin.But * M.Globe.P.Rayon) : null)) is not { } p0) { Dit("pas d'eau douce à 260 m"); return false; }
-        if (!_vol && M.Pistes?.Eau is { } piste && M.Pistes.Traces > 0.5f) { await Suis(piste.Pts, () => M.Survie.Invite.Contains("boire")); if (Mort) return false; p0 = Eau(false, 60) ?? M.Globe.VersScene(piste.But * M.Globe.P.Rayon); }   // la scène a bougé sous elle : le point d'eau se relit
+        if (!_vol && M.Pistes?.Eau is { } piste && M.Pistes.Traces > 0.5f)
+        {
+            // L'eau est loin et le ventre se vide plus vite que la gourde : on mange d'abord, comme le dit le conseil.
+            for (int n = 0; n < 4; n++) { await Suis((M.Pistes.Eau ?? piste).Pts, () => M.Survie.Invite.Contains("boire") || Affamee); if (Mort) return false; if (!Affamee || M.Survie.Invite.Contains("boire")) break; Suit($"  la faim presse ({M.Survie.Faim:0}) plus que la soif ({M.Survie.Soif:0}) : je mange d'abord"); if (!await Mange(60)) break; }
+            if (Mort) return false; p0 = Eau(false, 60) ?? M.Globe.VersScene(piste.But * M.Globe.P.Rayon);   // la scène a bougé sous elle : le point d'eau se relit
+        }
         var dir = M.Globe.VersPlanete(p0); if (!M.Survie.Invite.Contains("boire")) await Va(() => M.Globe.VersScene(dir), 0.5f, 90, true, () => !M.Joueur.EnVol && M.Survie.Invite.Contains("boire")); await Temps(0.6f);
         float s0 = M.Survie.Soif; Lettre(Key.E, true); await Attend(() => M.Survie.Soif > M.Survie.SoifMax * 0.95f || Mort || !M.Survie.Invite.Contains("boire") && M.Survie.Soif > s0 + 3, 9); Lettre(Key.E, false); bool bu = M.Survie.Soif > s0; await AuSec(); return bu;
     }
@@ -256,7 +272,7 @@ public partial class Testeur
     async Task Suis(List<Vector3> pts, Func<bool> fini)
     {
         // Partie de l'intérieur d'un lieu vers ailleurs : on en ressort d'abord par où l'on y est entré.
-        if (_souple && M.Globe.P.Lieux.FirstOrDefault(l => !l.Marin && l.Fond == null && l.Merveille == null && l.Dir.DistanceTo(Ici) * M.Globe.P.Rayon < l.Emprise && l.Dir.DistanceTo(pts[^1]) * M.Globe.P.Rayon > l.Emprise) is { } dedans) await Ressort(dedans);
+        if (M.Globe.P.Lieux.FirstOrDefault(l => !l.Marin && l.Fond == null && l.Merveille == null && l.Dir.DistanceTo(Ici) * M.Globe.P.Rayon < l.Emprise && l.Dir.DistanceTo(pts[^1]) * M.Globe.P.Rayon > l.Emprise) is { } dedans) await Ressort(dedans);
         var g = M.Globe; int k = 0, refaits = 0; float t0 = Seconde, long0 = Longueur(pts);
         while (!Mort && !fini() && k < pts.Count - 1 && Seconde - t0 < long0 / 1.5f + 30)
         {
@@ -266,7 +282,11 @@ public partial class Testeur
             // De l'eau en travers : on y entre reposée et sans courir, sinon l'endurance manque avant l'autre rive.
             bool gue = !_vol && !M.Joueur.Aquatique && !M.Joueur.Nage && pts.Skip(k).TakeWhile(q => q.DistanceTo(Ici) * g.P.Rayon < 32f).Any(q => g.P.Altitude(q) < -0.4f);
             if (gue && M.Survie.Endurance < M.Survie.EnduranceMax * 0.85f) { await Attend(() => Mort || M.Joueur.VitesseSol < 0.3f || M.Joueur.Nage, 1); await Attend(() => Mort || M.Joueur.Nage || M.Survie.Endurance > M.Survie.EnduranceMax * 0.95f || fini(), 12); }
-            var but = pts[k] * g.P.Rayon; if (!await Va(() => g.VersScene(but), 3f, 12, !gue, fini) && !fini()) k = Mathf.Min(k + 3, pts.Count - 1);
+            var but = pts[k] * g.P.Rayon; bool avant = _guidee; _guidee = _souple; bool la = await Va(() => g.VersScene(but), 3f, 12, !gue, fini); _guidee = avant; if (!la && !fini())
+            {
+                // Arrêtée : un grand relief barre le passage, que la carte ne montrait pas de si loin. Vu de près, on en fait le tour.
+                if (_souple && !Mort && _calee > 2 && refaits < 5 && Route(pts[^1]) is { } tour) { refaits++; k = 0; if (_voyage == pts) _voyage = tour; pts = tour; Suit($"  barrée, autre chemin : {Longueur(tour):0} m"); } else k = Mathf.Min(k + 3, pts.Count - 1);
+            }
         }
         Suit($"  chemin de {long0:0} m suivi en {Seconde - t0:0} s, {(fini() ? "but atteint" : k >= pts.Count - 1 ? "jusqu'au bout" : "abandonné")}");
     }
@@ -280,7 +300,7 @@ public partial class Testeur
     /// <summary>Un chemin qu'un joueur verrait sur sa carte : au sec pour une bête à pattes (un bras d'eau peu profond ou étroit se passe), dans l'eau pour une bête de mer. Rien au-delà de mille cinq cents mètres.</summary>
     List<Vector3> Route(Vector3 but)
     {
-        var p = M.Globe.P; bool mer = M.Joueur.Aquatique; if (mer && _souple) return Nage().Chemin(but); if (!mer && _souple && new Plan(Ici, p.Rayon).Vers(but).Length() < 1000 && (Acces.Chemin(p, Ici, but, contourne: true) ?? Acces.Chemin(p, Ici, but)) is { Count: > 1 } sur) return sur; const float pas = 12f; var pl = new Plan(Ici, p.Rayon); var fin = pl.Vers(but); if (fin.Length() > 1000) return null;
+        var p = M.Globe.P; bool mer = M.Joueur.Aquatique; if (mer && _souple) return Nage().Chemin(but); if (!mer && _souple && new Plan(Ici, p.Rayon).Vers(but).Length() < 1000 && (Acces.Chemin(p, Ici, but, contourne: true, durs: M.Globe.Encombrement().Where(o => o.r > 2.5f).ToList()) ?? Acces.Chemin(p, Ici, but, contourne: true) ?? Acces.Chemin(p, Ici, but)) is { Count: > 1 } sur) return sur; const float pas = 12f; var pl = new Plan(Ici, p.Rayon); var fin = pl.Vers(but); if (fin.Length() > 1000) return null;
         var alt = new Dictionary<(int, int), float>(); var cout = new Dictionary<(int, int), float>(); var vient = new Dictionary<(int, int), (int, int)>(); var pris = new HashSet<(int, int)>(); var q = new PriorityQueue<(int, int), float>();
         Vector2 V((int x, int y) c) => new Vector2(c.x, c.y) * pas; float A((int, int) c) { if (!alt.TryGetValue(c, out float h)) alt[c] = h = p.Altitude(pl.De(V(c))); return h; }
         cout[(0, 0)] = 0; q.Enqueue((0, 0), 0);
@@ -306,7 +326,7 @@ public partial class Testeur
         while (Seconde - t0 < max && !Mort)
         {
             if (!_soin && !M.Joueur.Aquatique && Assoiffee) { _soin = true; await Boit(); _soin = false; if (Mort) break; }
-            if (M.Survie.Faim < M.Survie.FaimMax * 0.25f && !_soin) { _soin = true; await Mange(60); _soin = false; if (Mort) break; }
+            if (Creuse(0.25f) && !_soin) { _soin = true; await Mange(60); _soin = false; if (Mort) break; }
             var s = M.Sauvages.Betes.Where(x => x.Libre && x.Nid != M.Aventure.Foyer && f(x)).OrderBy(x => Plat(x.Pos, Moi)).FirstOrDefault(); if (s != null) return s;
             var n = M.Sauvages.Nids.Where(x => x != M.Aventure.Foyer && !vus.Contains(x) && f(new Sauvage { E = x.E }) && Atteignable(x.Dir)).OrderBy(x => M.Globe.Ici(Moi).AngleTo(x.Dir)).FirstOrDefault(); if (n == null) return null; vus.Add(n);
             await Va(() => M.Sauvages.Place(n), 12, Mathf.Min(60, max), true, () => M.Sauvages.Betes.Any(x => x.Libre && x.Nid != M.Aventure.Foyer && f(x))); if (M.Survie.Endurance < 30) await Temps(4);
@@ -327,10 +347,10 @@ public partial class Testeur
     /// <summary>Soif que coûte un chemin, au pas et par élans, selon les pays traversés.</summary>
     float Besoin(List<Vector3> pts, int de = 0)
     {
-        var p = M.Globe.P; float b = 0, sec = 100f / Rythme.SoifVide * (1 + Rythme.SoifEffort) / 2 / 4.2f; bool sobre = M.Joueur.Bete.Stats.Has("sobre"); for (int i = Mathf.Max(1, de); i < pts.Count; i++) b += pts[i].DistanceTo(pts[i - 1]) * p.Rayon * sec * (sobre ? 1f : Biomes.De(p.ZoneAt(pts[i]))?.Soif ?? 1f); return b;
+        var p = M.Globe.P; float b = 0, sec = 100f / Rythme.SoifVide * (1 + Rythme.SoifEffort) / 2 / 4.2f; bool sobre = M.Joueur.Bete.Stats.Has("sobre"); for (int i = Mathf.Max(1, de); i < pts.Count; i++) b += pts[i].DistanceTo(pts[i - 1]) * p.Rayon * sec * (_vol || p.Altitude(pts[i]) > -0.6f ? 1f : Mathf.Max(1f, 4.2f / M.Joueur.VitNage)) * (sobre ? 1f : Biomes.De(p.ZoneAt(pts[i]))?.Soif ?? 1f); return b;
     }
     /// <summary>Il est temps d'aller boire : plus tôt quand les traces viennent de loin.</summary>
-    bool Assoiffee => !M.Joueur.Aquatique && !(_voyage != null && M.Survie.Soif > M.Survie.SoifMax * 0.12f && M.Survie.Soif > Besoin(_voyage, _iVoyage) + _eauBut) && M.Survie.Soif < M.Survie.SoifMax * (M.Pistes?.Eau is { } e && M.Pistes.Traces > 0.5f ? Mathf.Clamp(0.36f + e.Long / 1300f, 0.4f, 0.63f) : 0.4f) && (M.Pistes?.Eau != null || Eau() != null);
+    bool Assoiffee => !M.Joueur.Aquatique && !(_voyage != null && !(Alteree && M.Pistes.Eau.Long < 150f) && M.Survie.Soif > M.Survie.SoifMax * 0.12f && M.Survie.Soif > Besoin(_voyage, _iVoyage) + _eauBut) && M.Survie.Soif < M.Survie.SoifMax * (M.Pistes?.Eau is { } e && M.Pistes.Traces > 0.5f ? Mathf.Max(M.Pistes.SoifSeuil, Mathf.Clamp(0.36f + e.Long / 1300f, 0.4f, 0.63f)) : 0.4f) && (M.Pistes?.Eau != null || Eau() != null);
 
     /// <summary>Le chemin à vol d'oiseau reste-t-il dans l'élément de la bête ?</summary>
     bool Atteignable(Vector3 dir)
@@ -340,28 +360,34 @@ public partial class Testeur
 
     async Task Combat()
     {
-        int v0 = M.Aventure.L.F.Victoires; float t0 = Seconde; int piques = 0; bool vu = false, gagne = false; var ecartes = new HashSet<Espece>(); string bilan = "";
+        int v0 = M.Aventure.L.F.Victoires; float t0 = Seconde; int piques = 0; bool vu = false, gagne = false, rentree = false; HashSet<Espece> ecartes = new(), manquees = new(); string bilan = "";
         // D'abord ce qui marche, ensuite ce qui vole ; une bête qui s'échappe trop longtemps, on en cherche une autre.
         for (int n = 0; n < 4 && !gagne && !Mort; n++)
         {
-            // On ne part pas en chasse le ventre creux : une petite proie d'abord.
+            // Le conseil dit de rentrer changer de corps : on ne court pas les bêtes à l'autre bout du pays, on se bat en chemin.
+            if (!_souple && !rentree && M.Aventure.Guide.Conseil.Contains("rentre au nid") && M.Aventure.DistanceNid > 300) { rentree = true; Dit($"le nid est à {M.Aventure.DistanceNid:0} m et le conseil m'y envoie : je rentre avant de me battre"); await RentreAuNid(); if (Mort) return; }
+            // On ne part pas en chasse la gorge sèche ni le ventre creux : la soif interrompait la poursuite, et la bête était perdue.
+            if (!M.Joueur.Aquatique && M.Survie.Soif < M.Survie.SoifMax * 0.65f && (M.Pistes?.Eau != null || Eau() != null)) { await Boit(); if (Mort) return; }
             if (M.Survie.Faim < M.Survie.FaimMax * 0.5f) { await Mange(60); if (Mort) return; }
             var m = M; bool Prenable(Sauvage x) => !ecartes.Contains(x.E) && m.Sauvages.Lien(x.E) < 0.9f && x.E.Vie < m.Survie.VieMax * 1.4f && x.E.Degats < m.Survie.Degats * 1.8f;
             // À forces égales, on s'abstient : la bête doit tomber en moins de coups qu'il ne lui en faut pour nous abattre.
             var s = await Cherche(x => x.E.Stats.Aisance < 1f && Prenable(x) && x.E.Vie * x.E.Degats < m.Survie.Vie * m.Survie.Degats * 0.8f, 90); if (Mort) return; s ??= await Cherche(x => x.E.Stats.Aisance < 1f && Prenable(x), 90); if (s == null && !Mort) s = await Cherche(Prenable, 120); if (Mort) return; if (s == null) { if (n == 0) Controle("trouver une bête à combattre", false); break; }
             float vie = s.Vie, t1 = Seconde; Dit($"combat contre un {s.E.Nom} ({s.E.Humeur}, vie {s.E.Vie:0}, dégâts {s.E.Degats:0}) avec {M.Survie.Vie:0} de vie et {M.Survie.Degats:0} de dégâts");
-            while (s.Vivante && !Mort && Seconde - t1 < (s.Vie >= vie ? _vol ? 50 : 40 : 90))   // ce qu'on n'a pas touché en une minute ne se laissera pas prendre
+            float pres = 0, vuA = Seconde;
+            while (s.Vivante && !Mort && Seconde - t1 < (s.Vie >= vie ? 100 : 200) && pres < (s.Vie >= vie ? _vol ? 50 : 40 : 90))   // ce qu'on n'a pas touché en quarante secondes passées près d'elle ne se laissera pas prendre ; l'approche ne compte pas
             {
-                if (M.Survie.Faim < M.Survie.FaimMax * 0.35f && s.Etat != Etat.Attaque) { await Mange(60); if (Mort) break; }
+                if (_vol || Plat(s.Pos, Moi) < 30) pres += Seconde - vuA; vuA = Seconde;
+                bool engagee = Plat(s.Pos, Moi) < 30; if (M.Survie.Faim < M.Survie.FaimMax * (engagee ? 0.15f : 0.35f) && s.Etat != Etat.Attaque) { await Mange(60); if (Mort) break; }
                 // Une ailée qui tourne au-dessus finit par plonger : on l'attend de pied ferme.
                 if (s.EnVol && !M.Joueur.EnVol && Plat(s.Pos, Moi) < 25) { Relache(); await Attend(() => Mort || !s.Vivante || s.Pos.DistanceTo(Moi) - s.Rayon < M.Survie.Elan, 6); }
                 else if (_vol && !s.EnVol && M.Survie.Endurance > M.Survie.EnduranceMax * 0.45f) { if (await Piqué(s)) piques++; if (!vu && s.Vie < vie) { vu = true; Repere("premier coup porté"); } continue; }
-                else await Va(() => GodotObject.IsInstanceValid(s.C) && s.Vivante ? s.Pos : null, M.Survie.Elan * 0.8f + s.Rayon, 20, true, null, false); bool suit = !_vol && !M.Joueur.Nage && s.Etat == Etat.Fuit;
+                else { _soin = engagee && M.Survie.Soif > M.Survie.SoifMax * 0.15f; await Va(() => GodotObject.IsInstanceValid(s.C) && s.Vivante ? s.Pos : null, M.Survie.Elan * 0.8f + s.Rayon, 20, true, null, false); _soin = false; }   // à trente mètres d'elle, on ne tourne pas les talons pour boire
+                bool suit = !_vol && !M.Joueur.Nage && s.Etat == Etat.Fuit;
                 if (!s.Vivante || Mort) break; if (M.Joueur.Nage && !M.Joueur.Aquatique) { await Images(5); continue; }
                 if (suit) { Place(Key.W, true); Place(Key.Shift, M.Survie.Endurance > 15); }   // elle fuit : on mord dans la course, sans s'arrêter
                 Oriente(s.Pos, 0.7f); await Images(2); await Clic(); await Temps(0.45f); Place(Key.W, false); Place(Key.Shift, false); if (!vu && s.Vie < vie) { vu = true; Repere("premier coup porté"); await Regarde("combat"); } await Temps(0.4f); if (!M.Sauvages.Betes.Contains(s)) break;
             }
-            bilan = $"vie de la bête {vie:0} puis {s.Vie:0}{(_vol ? $", {piques} coup(s) en piqué" : "")}"; gagne = M.Aventure.L.F.Victoires > v0; ecartes.Add(s.E);
+            bilan = $"vie de la bête {vie:0} puis {s.Vie:0}{(_vol ? $", {piques} coup(s) en piqué" : "")}"; gagne = M.Aventure.L.F.Victoires > v0; if (!manquees.Add(s.E)) ecartes.Add(s.E);   // manquée deux fois, on en cherche une d'une autre espèce
         }
         if (Mort && !gagne) return; Controle("un coup porte", vu, bilan); Controle("gagner un combat", gagne, $"{Seconde - t0:0} s, il me reste {M.Survie.Vie:0} de vie"); if (gagne) { Repere("première victoire"); await Regarde("victoire"); if (Mangeable("proie") && !Mort) await Mange(30); }   // la carcasse est là : on se nourrit
     }
@@ -396,7 +422,7 @@ public partial class Testeur
         for (int essai = 0; essai < 3 && !ok && !Mort; essai++)
         {
             // Qui nage ou marche ne rattrape pas ce qui plane, et une nageuse ne monte pas sur la rive.
-            bool mer = M.Joueur.Aquatique; var s = await Cherche(x => _vol || (mer ? x.Marine : x.E.Stats.Aisance < 1f), 100) ?? (Mort ? null : await Cherche(x => true, 50)); if (s == null) { if (!Mort) Controle("trouver une bête à menacer", false); return; }
+            bool mer = M.Joueur.Aquatique; var s = await Cherche(x => _vol || (mer ? x.C != null ? x.Marine : x.E.Pays == Zone.Mer : x.E.Stats.Aisance < 1f), 100) ?? (Mort ? null : await Cherche(x => true, 50)); if (s == null) { if (!Mort) Controle("trouver une bête à menacer", false); return; }
             // On souffle d'abord, on approche ensuite : l'inverse laissait à la bête vingt secondes pour s'éloigner. Et l'on ne crie pas de loin.
             await AuSec(); await Attend(() => Mort || M.Survie.Endurance > 45 && Seconde - _tMenace > 5, 20); await Va(() => s.Vivante ? s.Pos : null, 8 + s.Rayon, 40, false, null, false, true, true);
             if (Plat(s.Pos, Moi) > 10 + s.Rayon && passes++ < 4) { essai--; continue; } Oriente(s.Pos, 1); _tMenace = Seconde; var avant = M.Survie.DernierEffet;
@@ -446,7 +472,7 @@ public partial class Testeur
         float patience = _souple ? Seconde - t0 + 150 : 300;   // en longue partie, deux minutes et demie sur place, pas davantage
         while (Seconde - t0 < patience && !Mort && a.Lieux.Count == n0) { bool la = await Va(() => g.Coeur(l), 1.5f, 60, true, () => a.Lieux.Count > n0); if (la && a.Lieux.Count == n0) await Detour(_i % 2);   // dessus ou dessous, mais rien : on en fait le tour
             if (a.Lieux.Count == n0 && M.Survie.Endurance < 40) await Temps(3); }
-        bool ok = a.Lieux.Count > n0; if (Mort && !ok) return; if (!ok) _introuvables.Add(l.Id); Controle("découvrir un lieu", ok, $"{l.Nom}, {dist:0} m en {Seconde - t0:0} s{(ok ? "" : $" ; {g.P.Param.Nom}, lieu {l.Id}, région {l.Region}, reste {Plat(g.Coeur(l), Moi):0} m et {g.Coeur(l).Y - Moi.Y:0} m de haut, nage {M.Joueur.Nage}, obstacle : {Obstacle(g.Coeur(l))}")}"); if (ok) { Repere("premier lieu découvert"); await Temps(1.2f); await Regarde("decouverte"); await Veille(8); if (_souple && !Mort) await Ressort(l); }
+        bool ok = a.Lieux.Count > n0; if (Mort && !ok) return; if (!ok) _introuvables.Add(l.Id); Controle("découvrir un lieu", ok, $"{l.Nom}, {dist:0} m en {Seconde - t0:0} s{(ok ? "" : $" ; {g.P.Param.Nom}, lieu {l.Id}, région {l.Region}, reste {Plat(g.Coeur(l), Moi):0} m et {g.Coeur(l).Y - Moi.Y:0} m de haut, nage {M.Joueur.Nage}, obstacle : {Obstacle(g.Coeur(l))}")}"); if (ok) { Repere("premier lieu découvert"); await Temps(1.2f); if (!_vol) await AuSec(); await Regarde("decouverte"); await Veille(8); if (_souple && !Mort) await Ressort(l); }
     }
 
     // ---------------------------------------------------------------- la partie

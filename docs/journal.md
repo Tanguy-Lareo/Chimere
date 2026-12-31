@@ -996,3 +996,26 @@ Contrôle complet du §69 : parcours, monde, 66 mélanges, garde et fermetures b
   vue 90 cm plus loin, était bonne, mais chaque pas vers elle était refusé. Il franchit maintenant ces gués (`Sauvages.Passe`, `gue`), et renonce au bout de
   trois secondes devant une eau sans passage. Quinze chasses sur quinze réussies, sans arrêt.
 - **Partie dans l'eau** : deux erreurs du rendu factice du moteur (`--headless`), déjà connues ; la partie elle-même n'a aucun échec.
+
+## 70. Le flair ne ment plus, âges IV et V mesurés
+
+La partie à terre de 43,7 min (§68) avait deux morts de faim. Elles venaient de l'automate, qui partait boire à 300 m sans manger malgré le conseil. Mais la
+recherche a montré que le jeu trahissait d'autres bouches que la sienne :
+
+- **Pays sans nourriture** : un cerf en plein désert, dans la neige ou sur un lagon flairait dans le vide (34 endroits sur 70, planète 7). Il sent maintenant de loin
+  le pays qui le nourrit, par un chemin praticable (`Pistes.Vivres.cs`) : 0 sur 112, cerf et ara, planètes 3 et 7.
+- **Odeur en ligne droite** : elle butait sur une paroi dans 10 à 15 endroits sur 112. À pattes, elle suit un chemin que la bête peut prendre.
+- **Avertissements** : « tu as soif » venait à 30 % quelle que soit la distance. Le seuil dépend désormais du chemin qui reste, et le conseil nomme le manque le plus pressant.
+- **Îles** : la piste de l'eau passe par les bras d'eau les plus courts quand rien d'autre n'y mène.
+
+Partie à terre : 16,8 à 51,9 min sur douze exécutions identiques avant les corrections de l'automate, 18,4 à 22,8 sur huit après.
+
+| Milieu, planète | Parties | Âge IV | Âge V |
+| --- | --- | --- | --- |
+| Terre 7 | 6 | 16 à 22 min | 12 à 20 min |
+| Terre 3 | 4 | 12 à 17 min | 16 à 38 min |
+| Eau 7 | 2 | 10 min | 15 min |
+| Air 3 | 2 | 14 à 15 min | 15 à 17 min |
+
+Restent : noyades au pied de « La Grande Chute » (5 parties sur 6, planète 7) ; eau trop loin à 5 endroits du désert sur 50 ; lieux de neige presque hors de portée d'un herbivore
+à 400 m et plus ; âge V long, l'ADN s'y gagnant surtout en marchant ; quelques chemins d'eau qui frôlent un obstacle.
