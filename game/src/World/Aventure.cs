@@ -58,9 +58,12 @@ public partial class Aventure : Node
 
     Vie Vit => _m.Joueur.Aquatique ? Vie.Eau : _m.Joueur.Aisance >= 1f ? Vie.Air : Vie.Terre;
 
-    void Gagne(int adn, string quoi)
+    /// <summary>Une trouvaille au bord du chemin : presque rien, et une phrase.</summary>
+    public void Vestige(string phrase) => Gagne(Rythme.Vestige, phrase, 2.5f);
+
+    void Gagne(int adn, string quoi, float tient = 0)
     {
-        adn = Rythme.Gain(adn, L.Age, Vit); L.Gagne(adn); _m.Hud.Note(string.Join("   ·   ", new[] { adn > 0 ? $"+{adn} ADN" : "", quoi }.Where(x => x != ""))); _tSauve = Mathf.Max(_tSauve, 0.01f);
+        adn = Rythme.Gain(adn, L.Age, Vit); L.Gagne(adn); _m.Hud.Note(string.Join("   ·   ", new[] { adn > 0 ? $"+{adn} ADN" : "", quoi }.Where(x => x != "")), tient); _tSauve = Mathf.Max(_tSauve, 0.01f);
         if (L.Age > _age)
         {
             _age = L.Age; _m.Sauvages.MaxAllies = L.MaxAllies; Foyer.Effectif = 1 + Mathf.Min(L.Age, 2);

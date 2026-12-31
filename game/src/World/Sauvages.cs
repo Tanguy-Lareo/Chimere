@@ -26,6 +26,8 @@ public partial class Sauvage
     public Etat Etat; public float T, Age, TAssomme, TCoup, TDevie, Devie, TRayon, TBloque, TBlesse = 99f, Pense, Engourdi; public Vector3 Recul;
     /// <summary>Temps depuis le dernier coup du joueur : une bête qu'il a entamée reste sa victoire, même si une alliée l'achève.</summary>
     public float TJoueur = 99f;
+    /// <summary>Ce qu'elle fuit sans le voir : un point de la planète.</summary>
+    public Vector3? Effroi;
     /// <summary>Ce qu'elle chasse ou fuit : une autre bête, une petite proie, ou le joueur.</summary>
     public Sauvage Bete; public Animal Proie; public bool Joueur;
     public int Viande; public float Couche; public int Sens = 1;
@@ -381,6 +383,13 @@ public partial class Sauvages : Node3D
         foreach (var o in Betes) if (o != de && o.Vivante && !o.Allie && !o.Marine && Plat(o.Pos, de.Pos) < rayon) { o.Bete = de; o.Joueur = false; o.Proie = null; Passe(o, Etat.Fuit, R(6f, 9f)); }
     }
 
+    /// <summary>Toutes les bêtes tranquilles en vue s'enfuient du même côté, d'une chose qu'on ne voit pas : elle vient de la droite ou de la gauche de la bête. Rend leur nombre ; aucune ne bouge s'il y en a moins de deux.</summary>
+    public int Affole(Vector3 ici, bool droite)
+    {
+        var l = Betes.Where(o => o.Vivante && !o.Allie && !o.Marine && !o.EnVol && !o.Dessous && !o.E.Unique && o.Etat is Etat.Repos or Etat.Erre or Etat.Mange or Etat.Rentre && Plat(o.Pos, _j.GlobalPosition) is > 12f and < 85f && _m.Cam.IsPositionInFrustum(o.Pos + Vector3.Up)).ToList(); if (l.Count < 2) return 0;
+        var m = l.Aggregate(Vector3.Zero, (v, o) => v + o.Pos) / l.Count; var d = _g.Ici(m + _m.Cam.Plan().droite * (droite ? 60f : -60f)); foreach (var o in l) { o.Bete = null; o.Proie = null; o.Joueur = false; o.Effroi = d; Passe(o, Etat.Fuit, R(6f, 9f)); } return l.Count;
+    }
+
     void Retire(Sauvage s)
     {
         Betes.Remove(s); s.Nid.Membres.Remove(s); _coups.Remove(s.C.Walker);
@@ -571,7 +580,7 @@ public partial class Sauvages : Node3D
                 voulu = s.But - s.Pos; allure = s.Marche * (s.Piste != null ? 1.3f : s.Etat == Etat.Rentre ? 1.15f : 0.8f); voulu.Y = 0; if (voulu.Length() < 1.6f) { allure = 0; s.T = Mathf.Min(s.T, 0); }
                 break;
             case Etat.Fuit:
-                var de = s.Joueur ? _j.GlobalPosition : s.Bete?.Pos ?? s.Pos; voulu = s.Pos - de; voulu.Y = 0;
+                var de = s.Joueur ? _j.GlobalPosition : s.Bete?.Pos ?? (s.Effroi is { } peur ? _g.VersScene(peur * _g.P.Rayon) : s.Pos); voulu = s.Pos - de; voulu.Y = 0;
                 // On fuit loin du danger, mais plutôt vers les siens.
                 if (s.Dessous && !s.EnVol && (_g.Abri(s.Pos, de) - s.Pos) with { Y = 0 } is var ab && ab.LengthSquared() > 1f) voulu = ab.Normalized() * 4f;
                 voulu = voulu.Normalized() + (s.Dessous ? Vector3.Zero : (Place(s.Nid) - s.Pos).Normalized()) * 0.25f + new Vector3(Mathf.Sin(s.Age * 1.3f + s.Rayon * 9), 0, Mathf.Cos(s.Age * 1.1f)) * 0.3f; allure = s.Course * Mathf.Lerp(0.55f, 0.96f, s.Souffle) * Mathf.Lerp(0.55f, 1f, Mathf.Clamp(s.Vie / s.E.Vie * 1.25f, 0, 1));   // blessée, elle boite

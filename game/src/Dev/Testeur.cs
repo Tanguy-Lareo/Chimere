@@ -35,7 +35,7 @@ public partial class Testeur : Node
         foreach (var a in OS.GetCmdlineUserArgs())
         {
             if (a == "--trace") _trace = true; if (a.StartsWith("--vers=")) _vers = a[7..]; if (a.StartsWith("--out=")) _out = a[6..]; if (a.StartsWith("--milieu=")) _milieu = a[9..]; if (a.StartsWith("--bouche=")) _regime = a[9..]; if (a.StartsWith("--graine=")) _graine = int.Parse(a[9..]);
-            if (a.StartsWith("--vues=")) _vues = a[7..].Split(',').ToHashSet(); if (a == "--clavier=qwerty") azerty = false; if (a == "--reprise") _reprise = true; if (a == "--sans-cellule") _sansCellule = true; if (a.StartsWith("--ages=")) _ages = float.Parse(a[7..], System.Globalization.CultureInfo.InvariantCulture); if (a == "--quitte-cellule") _quitteCellule = true; if (a == "--un-age") _unAge = true; if (a.StartsWith("--depuis=")) _depuis = int.Parse(a[9..]);
+            if (a.StartsWith("--vues=")) _vues = a[7..].Split(',').ToHashSet(); if (a == "--clavier=qwerty") azerty = false; if (a == "--reprise") _reprise = true; if (a == "--sans-cellule") _sansCellule = true; if (a.StartsWith("--ages=")) _ages = float.Parse(a[7..], System.Globalization.CultureInfo.InvariantCulture); if (a == "--quitte-cellule") _quitteCellule = true; if (a == "--un-age") _unAge = true; if (a == "--sixieme") _sixieme = true; if (a.StartsWith("--depuis=")) _depuis = int.Parse(a[9..]);
         }
         Clavier.Impose(azerty); var dossier = ProjectSettings.GlobalizePath($"user://partie-essai/{_milieu}");
         if (!_reprise && Directory.Exists(dossier)) Directory.Delete(dossier, true); Directory.CreateDirectory(dossier);

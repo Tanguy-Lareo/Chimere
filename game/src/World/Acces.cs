@@ -113,9 +113,10 @@ public static class Acces
     {
         loin = 0; var alt = new Dictionary<(int, int), float>(); var cout = new Dictionary<(int, int), float>(); var vient = new Dictionary<(int, int), (int, int)>(); var nage = new Dictionary<(int, int), float>(); var pris = new HashSet<(int, int)>(); var q = new PriorityQueue<(int, int), float>();
         Vector2 V((int x, int y) c) => de + new Vector2(c.x, c.y) * pas; float Sol(Vector2 v) => p.Altitude(pl.De(v)); float A((int, int) c) { if (!alt.TryGetValue(c, out float h)) alt[c] = h = Sol(V(c)); return h; }
+        float tient = 1f;   // le flanc le plus raide tâté au dernier pas
         bool Passe(Vector2 a, Vector2 b, float ha, float hb)
         {
-            int m = Mathf.Max(1, Mathf.CeilToInt(a.DistanceTo(b) / 2f)); float u = a.DistanceTo(b) / m, avant = Mathf.Max(ha, 0); for (int i = 1; i <= m; i++) { float x = Mathf.Max(i == m ? hb : Sol(a.Lerp(b, i / (float)m)), 0); if ((envers ? avant - x : x - avant) > u * pente) return false; avant = x; if (x > 0.1f && p.Aplomb(pl.De(a.Lerp(b, i / (float)m))) < Tient) return false; if (gene != null && gene(a.Lerp(b, i / (float)m))) return false; }   // descendre est toujours permis : on ne regarde que la montée
+            tient = 1f; int m = Mathf.Max(1, Mathf.CeilToInt(a.DistanceTo(b) / 2f)); float u = a.DistanceTo(b) / m, avant = Mathf.Max(ha, 0); for (int i = 1; i <= m; i++) { float x = Mathf.Max(i == m ? hb : Sol(a.Lerp(b, i / (float)m)), 0); if ((envers ? avant - x : x - avant) > u * pente) return false; avant = x; if (x > 0.1f && (tient = Mathf.Min(tient, p.Aplomb(pl.De(a.Lerp(b, i / (float)m))))) < Tient) return false; if (gene != null) for (int k = 1; k <= 3; k++) if (gene(a.Lerp(b, (i - 1 + k / 3f) / m))) return false; }   // descendre est toujours permis : on ne regarde que la montée
             return true;
         }
         cout[(0, 0)] = 0; nage[(0, 0)] = 0; q.Enqueue((0, 0), 0);
@@ -127,6 +128,8 @@ public static class Acces
             {
                 if (a == 0 && b == 0) continue; var n = (c.Item1 + a, c.Item2 + b); if (pris.Contains(n)) continue; float L = pas * (a != 0 && b != 0 ? 1.414f : 1f), hn = A(n), bras = hn < -1f ? nage[c] + L : 0; if (bras > nageMax || p.Danger(pl.De(V(n))) < 1.5f) continue;
                 float raide = Mathf.Abs(Mathf.Max(hn, 0) - Mathf.Max(h, 0)) / L, e = cout[c] + L * (1f + 3f * raide * raide + (bras > 0 ? 2f : 0f)); if (e >= cout.GetValueOrDefault(n, 1e9f) || !Passe(V(c), V(n), h, hn)) continue;
+                // Une corniche passe, mais un faux pas y jette à l'eau, et la nageuse n'en remonte pas : mieux vaut un détour sur du plat et une grève douce.
+                e += L * (8f * Mathf.Max(0, 0.86f - tient) + (h < -0.3f && hn > 0 ? 6f * Mathf.Max(0, raide - 0.35f) : 0)); if (e >= cout.GetValueOrDefault(n, 1e9f)) continue;
                 cout[n] = e; vient[n] = c; nage[n] = bras; q.Enqueue(n, e + reste(V(n)));
             }
         }
@@ -158,10 +161,12 @@ public static class Acces
         var g = m.Globe; var p = g.P; var args = OS.GetCmdlineUserArgs(); string nom = args.FirstOrDefault(a => a.StartsWith("--lieu="))?[7..]; var lieux = p.Lieux.Where(l => !l.Marin && l.Fond == null && (nom == null || l.Nom.Contains(nom))).ToList(); var fermes = new List<string>();
         foreach (var l in lieux) if (!Ouvert(p, l, out float loin)) fermes.Add($"{l.Nom} ({l.Merveille?.Genre.ToString() ?? l.Genre.ToString()}) remonté sur {loin:0} m");
         controle("tout lieu à terre se rejoint à pied depuis son pays", fermes.Count == 0, $"{lieux.Count - fermes.Count} sur {lieux.Count} ; {string.Join(" | ", fermes.Take(12))}"); if (!args.Contains("--marche")) return;
+        // « --de=x,y,z » : depuis ce point, par la route que le conseil prendrait.
+        var de0 = args.FirstOrDefault(a => a.StartsWith("--de="))?[5..].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); var depart = de0 == null ? p.Depart : new Vector3(de0[0], de0[1], de0[2]).Normalized();
         // Et la bête, en vrai, depuis le lieu de naissance : elle suit le chemin trouvé, au pas, sans rien toucher à sa physique.
-        var j = m.Joueur; var s = m.Survie; foreach (var l in lieux.OrderBy(l => l.Dir.DistanceTo(p.Depart)).Take(nom == null ? 12 : 1).ToList())
+        var j = m.Joueur; var s = m.Survie; foreach (var l in lieux.OrderBy(l => l.Dir.DistanceTo(depart)).Take(nom == null ? 12 : 1).ToList())
         {
-            var but = p.Depart.DistanceTo(l.Dir) * p.Rayon; g.Rejoint(p.Depart); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); await images(60); var ici = g.Ici(j.GlobalPosition); List<Vector3> c = null; var cible = l.Dir; foreach (float raide in new[] { 0.5f, 0.67f, Pente }) foreach (var b in Buts(l).OrderBy(b => b.DistanceTo(ici))) if (c == null) { c = Chemin(p, ici, b, 8f, pente: raide); cible = b; }   // le plus doux d'abord, comme on le ferait if (c == null) { controle($"aller à pied à « {l.Nom} »", false, $"pas de chemin depuis la naissance, à {but:0} m"); continue; }
+            var but = depart.DistanceTo(l.Dir) * p.Rayon; g.Rejoint(depart); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, 0); await images(60); var ici = g.Ici(j.GlobalPosition); List<Vector3> c = null; var cible = l.Dir; if (de0 != null && Premiers(p, ici, Buts(l).ToList(), 8f, 1, 5f, 60000, Guide.Gene(p, ici, m.Exploration.Carnet.Lieux, Pistes.Durs(g, ici))) is { Count: > 0 } r0) { c = r0[0].pts; cible = Buts(l)[r0[0].but]; } foreach (float raide in new[] { 0.5f, 0.67f, Pente }) foreach (var b in Buts(l).OrderBy(b => b.DistanceTo(ici))) if (c == null) { c = Chemin(p, ici, b, 8f, pente: raide); cible = b; }   // le plus doux d'abord, comme on le ferait if (c == null) { controle($"aller à pied à « {l.Nom} »", false, $"pas de chemin depuis la naissance, à {but:0} m"); continue; }
             float total = 0, monte = 0, pire = 0; for (int i = 1; i < c.Count; i++) { float d = c[i].DistanceTo(c[i - 1]) * p.Rayon, h = Mathf.Max(p.Altitude(c[i]), 0) - Mathf.Max(p.Altitude(c[i - 1]), 0); total += d; monte += Mathf.Max(h, 0); pire = Mathf.Max(pire, h / d); }
             if (args.FirstOrDefault(a => a.StartsWith("--point=")) is { } pt) { int de = int.Parse(pt[8..]); GD.Print("[chemin] " + string.Join(" ; ", Enumerable.Range(de, 26).Where(i => i < c.Count).Select(i => $"{i} : {p.Altitude(c[i]):0.0} m, aplomb {p.Aplomb(c[i]):0.00}"))); c = c.Skip(de).ToList(); g.Rejoint(c[0]); j.Place(Vector3.Zero, 0); await images(60); }   // reprendre le chemin d'un point donné
             m.Aventure?.Lieux.Remove(l.Id); m.Exploration.Carnet.Lieux.Remove(l.Id); var autres = new HashSet<int>(p.Lieux.Where(x => x.Id != l.Id).Select(x => x.Id)); var oeil = new Oeil(); int k = 0, cale = 0; float t = 0, biais = 0, nage = 0; bool ok = false; int loinK = -1; float pasT = args.Any(a => a.StartsWith("--point=")) ? 0.5f : 5f; float tK = 0; if (s != null) s.Insensible = true;
