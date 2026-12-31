@@ -19,7 +19,7 @@ public static class Rythme
     /// En vol, un lieu n'est jamais loin : chacun apprend moins.</summary>
     public static readonly float[][] Elan =
     {
-        new[] { 1f, 1f, 0.85f, 1.2f, 1.4f, 1.4f },   // terre
+        new[] { 1f, 1f, 0.85f, 0.8f, 1.1f, 1.1f },   // terre
         new[] { 1f, 1f, 1.0f, 1.1f, 1.3f, 1.3f },   // eau
         new[] { 1f, 0.8f, 0.4f, 0.6f, 0.75f, 0.75f },   // air
     };
@@ -33,6 +33,15 @@ public static class Rythme
     public const int Alliance = 25, AllianceConnue = 6;
     /// <summary>Une bête abattue rapporte son propre prix (Espece.Adn, de 2 à 14) multiplié par ceci.</summary>
     public const float Victoire = 2f;
+    /// <summary>Alliances et victoires, multipliées encore par ceci selon le milieu et l'âge : à terre, où tout est loin, une rencontre vaut presque un lieu.</summary>
+    public static readonly float[][] Rencontres =
+    {
+        new[] { 1f, 1f, 1f, 1.3f, 1.3f, 1.3f },   // terre
+        new[] { 1f, 1f, 1f, 1f, 1f, 1f },   // eau
+        new[] { 1f, 1f, 1f, 1f, 1f, 1f },   // air
+    };
+    /// <summary>Première victoire sur une espèce, en plus du prix de la bête, et l'âge (0 pour le premier) à partir duquel elle compte.</summary>
+    public const int Premiere = 12, PremiereDes = 3;
     public const int Lieu = 20, LieuProfond = 45, LieuCarcasse = 15, LieuGouffre = 40, LieuOeufs = 20, LieuEnlises = 15;
     public const int Terre = 5;
     /// <summary>Un lieu loin du nid apprend davantage, car il faut y aller et en revenir : au-delà de LoinDe mètres, un ADN de plus tous les LoinPas mètres (terre, eau, air), LoinMax au plus.
@@ -44,6 +53,8 @@ public static class Rythme
 
     /// <summary>Lieux ajoutés à terre autour du premier nid : combien, de quelle distance à quelle distance (m), et l'écart qu'ils gardent entre eux et avec les autres.</summary>
     public const int LieuxProches = 9; public const float ProcheDe = 170f, ProcheA = 620f, ProcheEcart = 115f;
+    /// <summary>Et ceux des derniers âges, plus loin : combien, entre quelles distances (m), et leurs écarts, le plus grand d'abord : ils comblent les vides. Ils viennent en dernier dans la liste : une partie gardée retrouve ses lieux.</summary>
+    public const int LieuxSuivants = 14; public const float SuivantDe = 300f, SuivantA = 1050f; public static readonly float[] SuivantEcarts = { 300f, 230f, 160f };
     /// <summary>Dans un pays qui assoiffe (feu, soufre, désert, savane), jamais plus de cette distance entre deux eaux douces (m), si le terrain s'y prête.</summary>
     public const float EcartEau = 230f;
 
@@ -67,6 +78,30 @@ public static class Rythme
     /// <summary>Courir creuse et assèche d'autant plus vite.</summary>
     public const float FaimEffort = 1.9f, SoifEffort = 1.7f;
 
+    /// <summary>Tomber à l'eau à bout de souffle (World/Survie.Nage.cs) : répit le plus long (s), temps avant qu'un autre soit accordé (s), et distance jusqu'où une rive compte (m).</summary>
+    public const float RepitMax = 20f, RepitEcart = 60f, RiveVue = 60f;
+
+    // ---------- Où aller (World/Guide.Cap.cs) ----------
+
+    /// <summary>Distance jusqu'où le conseil cherche un lieu (m), et une rencontre.</summary>
+    public const float CapPortee = 900f, CapRencontreLoin = 330f;
+    /// <summary>Une rencontre passe devant un lieu si son chemin est plus court que celui du lieu multiplié par ceci : après un lieu, et après une rencontre. L'exploration reste au centre.</summary>
+    public const float CapRencontre = 1.1f, CapExplore = 0.45f;
+    /// <summary>Un lieu plus éloigné que cela (m) laisserait trois minutes vides : une rencontre à mi-chemin passe devant, même deux fois de suite.</summary>
+    public const float CapLongue = 300f;
+    /// <summary>En route vers un lieu, une rencontre dont le chemin ne dépasse pas cette longueur (m) vaut le détour ; on y regarde à cet intervalle (s).</summary>
+    public const float CapDetour = 120f, CapRegard = 20f;
+    /// <summary>Sans rien de neuf depuis ce temps (s), une espèce déjà abattue compte de nouveau parmi les rencontres du chemin.</summary>
+    public const float CapVide = 75f;
+    /// <summary>Part de gourde ou de faim, d'une eau ou d'un repas à l'autre, imprévus non compris, au-delà de laquelle un but est loin ; et celle qu'aucune bête ne tient.</summary>
+    public const float CapLoin = 0.65f, CapPerdu = 0.95f;
+    /// <summary>Ce que dure une poursuite (s) : la gourde doit y suffire en plus du chemin. Au désert, un prédateur a mené plus d'une bête mourir de soif.</summary>
+    public const float CapPoursuite = 45f;
+    /// <summary>Sans progrès pendant ce temps (s), le conseil propose autre chose, et ne revient pas à ce but avant ce délai (s).</summary>
+    public const float CapPatience = 100f, CapOubli = 300f;
+    /// <summary>Au-delà (s), la chasse proposée n'a pas abouti : le conseil passe à autre chose.</summary>
+    public const float CapChasse = 150f;
+
     // ---------- Changer de corps (World/Aventure.cs) ----------
 
     /// <summary>Une espèce alliée (lien plein, nid encore habité) laisse la lignée changer de corps chez elle. Faux : seulement au nid d'origine. On renaît toujours au nid d'origine.</summary>
@@ -76,6 +111,10 @@ public static class Rythme
 
     /// <summary>Part de la jauge de soif sous laquelle les traces des bêtes qui vont boire, la nuée et les oiseaux se remarquent.</summary>
     public const float SoifTraces = 0.65f;
+    /// <summary>La même chose, au plus, quand l'eau est loin : dans un pays qui assoiffe, on la cherche dès cette part.</summary>
+    public const float SoifSec = 0.97f;
+    /// <summary>Longueur (m) au-delà de laquelle une piste en pente douce cède la place à un raccourci plus raide, s'il y en a un.</summary>
+    public const float PisteDetour = 220f;
     /// <summary>Écart à la piste (m) au-delà duquel la bête en remarque une autre, partie d'où elle est.</summary>
     public const float PisteLoin = 45f;
     /// <summary>Parts de soif et de faim sous lesquelles une bête arrêtée flaire ce qui lui manque.</summary>

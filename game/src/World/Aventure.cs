@@ -87,16 +87,20 @@ public partial class Aventure : Node
 
     static string Suite(string a, List<PartDef> l) => l.Count == 0 ? a : $"{a}   ·   {Appris(l)}";
 
+    /// <summary>Alliances et victoires : le supplément de l'âge et du milieu.</summary>
+    int Rencontre(int adn) => Mathf.RoundToInt(adn * Rythme.Rencontres[(int)Vit][Mathf.Clamp(L.Age, 0, 5)]);
+
     void Tuee(Sauvage s, bool parJoueur)
     {
         if (!parJoueur || s.E == Foyer.E || s.E.Unique) return;   // le grand prédateur a sa propre récompense
-        L.F.Victoires++; Gagne(Mathf.RoundToInt(s.E.Adn * Rythme.Victoire), Suite("", L.Apprend(s.E.Plan, 1)).TrimStart(' ', '·'));
+        L.F.Victoires++; bool neuve = !L.F.Abattues.Contains(s.E.Id); if (neuve) L.F.Abattues.Add(s.E.Id);
+        Gagne(Rencontre(Mathf.RoundToInt(s.E.Adn * Rythme.Victoire) + (neuve && L.Age >= Rythme.PremiereDes ? Rythme.Premiere : 0)), Suite("", L.Apprend(s.E.Plan, 1)).TrimStart(' ', '·'));
     }
 
     void Alliance(Espece e)
     {
         if (e == Foyer.E) return; bool neuve = !L.F.Alliees.Contains(e.Id); if (neuve) L.F.Alliees.Add(e.Id);
-        Gagne(neuve ? Rythme.Alliance : Rythme.AllianceConnue, Suite($"les {e.Nom} sont tes alliés{(neuve && _m.Sauvages.Nids.Any(n => n.E == e && Accueille(n)) ? ", leur nid t’est ouvert" : "")}", L.Apprend(e.Plan, 1)));
+        Gagne(Rencontre(neuve ? Rythme.Alliance : Rythme.AllianceConnue), Suite($"les {e.Nom} sont tes alliés{(neuve && _m.Sauvages.Nids.Any(n => n.E == e && Accueille(n)) ? ", leur nid t’est ouvert" : "")}", L.Apprend(e.Plan, 1)));
     }
 
     void Lieu(Lieu l)
@@ -161,11 +165,15 @@ public partial class Aventure : Node
     /// <summary>« sur ta gauche, à 230 m » : où se trouve ce point de la planète, vu de la caméra.</summary>
     public string Ou(Vector3 dir)
     {
-        var v = _m.Globe.VersScene(dir * _m.Globe.P.Rayon) - _m.Joueur.GlobalPosition; float d = dir.AngleTo(_m.Globe.Ici(_m.Joueur.GlobalPosition)) * _m.Globe.P.Rayon;
-        // Loin sur la sphère, la direction se lit dans le plan tangent.
-        float a = Mathf.AngleDifference(_m.Cam.Lacet + Mathf.Pi, Mathf.Atan2(v.X, v.Z));
-        string ou = Mathf.Abs(a) < 0.5f ? "droit devant" : Mathf.Abs(a) > 2.6f ? "derrière toi" : a > 0 ? "sur ta gauche" : "sur ta droite";
-        return $"{ou}, à {(d < 1000 ? $"{Mathf.Round(d / 10) * 10:0} m" : $"{d / 1000:0.0} km")}";
+        float d = dir.AngleTo(_m.Globe.Ici(_m.Joueur.GlobalPosition)) * _m.Globe.P.Rayon;
+        return $"{Cote(_m.Globe.VersScene(dir * _m.Globe.P.Rayon))}, à {(d < 1000 ? $"{Mathf.Round(d / 10) * 10:0} m" : $"{d / 1000:0.0} km")}";
+    }
+
+    /// <summary>« sur ta gauche » : de quel côté de la caméra se trouve ce point de la scène. Loin sur la sphère, la direction se lit dans le plan tangent.</summary>
+    public string Cote(Vector3 p)
+    {
+        var v = p - _m.Joueur.GlobalPosition; float a = Mathf.AngleDifference(_m.Cam.Lacet + Mathf.Pi, Mathf.Atan2(v.X, v.Z));
+        return Mathf.Abs(a) < 0.5f ? "droit devant" : Mathf.Abs(a) > 2.6f ? "derrière toi" : a > 0 ? "sur ta gauche" : "sur ta droite";
     }
 
     void Evolue()

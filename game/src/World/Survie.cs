@@ -161,6 +161,7 @@ public partial class Survie : Node
         if (Souffle <= 0 && !Insensible) { Vie -= VieMax * 0.09f * dt; _tBlesse = 0; if (Vie <= 0) { Meurt(_j.Echouee ? "Échouée, séchée au soleil." : "Noyée."); return; } }
 
         // Endurance.
+        SuitNage(p, zone == Zone.Mer, dt);
         bool faible = Faim < FaimMax * 0.25f || Soif < SoifMax * 0.25f;
         float gain = (_j.VitesseSol < 0.3f ? 15f : 8f) * (1f + 0.05f * _endu) * (faible ? 0.4f : 1f) * (pays?.Repos ?? 1f);
         if (_j.EnGrimpe) gain = -9f;
@@ -168,6 +169,7 @@ public partial class Survie : Node
         else if (_j.Nage && _j.Flotte && !_j.Plonge) gain = effort ? -3f : _j.VitesseSol < 0.3f ? 8f : 3f;   // portée par l'eau, elle s'y repose
         else if (_j.Nage) gain = (_j.Aquatique ? effort ? -3f : 7f : _capNage ? -0.5f : (Guee ? -2f : -4.2f) / (1f + 0.22f * _nage)) * (effort ? 2f : 1f) * (zone == Zone.Mer ? 1.6f : 1f);
         else if (effort) gain = -8.5f;
+        if (_repit > 0 && Peine) gain = Mathf.Max(gain, 0);
         Endurance = Mathf.Clamp(Endurance + gain * dt, 0, EnduranceMax);
         if (Endurance <= 0.01f) _essouffle = true;
         else if (Endurance > EnduranceMax * 0.22f) _essouffle = false;

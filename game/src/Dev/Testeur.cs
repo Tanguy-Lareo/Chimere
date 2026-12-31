@@ -31,7 +31,7 @@ public partial class Testeur : Node
 
     public override async void _Ready()
     {
-        ProcessMode = ProcessModeEnum.Always; bool azerty = true;
+        ProcessMode = ProcessModeEnum.Always; Guide.Synchrone = true; bool azerty = true;
         foreach (var a in OS.GetCmdlineUserArgs())
         {
             if (a == "--trace") _trace = true; if (a.StartsWith("--vers=")) _vers = a[7..]; if (a.StartsWith("--out=")) _out = a[6..]; if (a.StartsWith("--milieu=")) _milieu = a[9..]; if (a.StartsWith("--bouche=")) _regime = a[9..]; if (a.StartsWith("--graine=")) _graine = int.Parse(a[9..]);

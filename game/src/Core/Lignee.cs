@@ -33,6 +33,8 @@ public class Lignee
         public List<string> Apprises { get; set; } = new();
         public List<int> Especes { get; set; } = new();
         public List<int> Alliees { get; set; } = new();
+        /// <summary>Espèces abattues au moins une fois.</summary>
+        public List<int> Abattues { get; set; } = new();
         public Dictionary<int, float> Liens { get; set; } = new();
         public DateTime Vue { get; set; }
         /// <summary>Réglages de la planète, pour retrouver la partie depuis l'écran titre.</summary>

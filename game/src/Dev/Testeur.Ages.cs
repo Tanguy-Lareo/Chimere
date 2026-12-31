@@ -27,36 +27,56 @@ public partial class Testeur
         var f = l.F; int[] c = { f.Lieux.Count, f.Regions.Count, f.Especes.Count, f.Apprises.Count, f.Alliees.Count, l.Age }; string[] nom = { "lieu", "terre", "bête goûtée", "pièce apprise", "alliance", "âge" };
         int adn = l.Adn - _adnVu; if (adn > 0) _gagne += adn; else _perdu -= adn; _adnVu = l.Adn;
         for (int i = 0; i < 6; i++) if (c[i] != _compte[i]) { if (c[i] > _compte[i]) Neuf(nom[i]); _compte[i] = c[i]; }
+        if (f.Victoires != _victoires) { _victoires = f.Victoires; Plein(); }
         if (M.Hud.Bandeau != _bandeau) { _bandeau = M.Hud.Bandeau; Neuf("événement"); }
         if (l.Age != _ageVu) { _duree.Add($"âge {_ageVu + 1} : {(Seconde - _tAge) / 60:0.0} min"); Dit($"ÂGE {l.Age + 1}, « {l.NomAge} », {l.Adn} ADN"); _ageVu = l.Age; _tAge = Seconde; }
     }
 
+    /// <summary>Le vide compté autrement : une victoire, même sur une espèce connue, le rompt aussi.</summary>
+    void Plein() { float d = Seconde - _tPlein; if (_tPlein > 0) { if (d > TempsMort) _vides++; _pireVide = Mathf.Max(_pireVide, d); } _tPlein = Seconde; }
+    float _tPlein, _pireVide; int _vides, _victoires;
+
     void Neuf(string quoi)
     {
+        Plein();
         float d = Seconde - _tNeuf; if (d > TempsMort) { _creux.Add($"{(int)(_tNeuf / 60)}:{(int)_tNeuf % 60:00} à {Horloge}, {d / 60:0.0} min (âge {_ageVu + 1}, occupé à : {_fait}), entre « {_neufAvant} » et « {quoi} »"); Dit("TEMPS MORT " + _creux[^1]); }
         _pireCreux = Mathf.Max(_pireCreux, d); _tNeuf = Seconde; _neufAvant = quoi; _neufs[quoi] = _neufs.GetValueOrDefault(quoi) + 1;
     }
 
     async Task Prospère()
     {
-        var F = M.Aventure.L.F; _compte[0] = F.Lieux.Count; _compte[1] = F.Regions.Count; _compte[2] = F.Especes.Count; _compte[3] = F.Apprises.Count; _compte[4] = F.Alliees.Count; _compte[5] = _ageVu = M.Aventure.L.Age; _bandeau = M.Hud.Bandeau; _tAge = _tNeuf = Seconde; _souple = true; _adnVu = M.Aventure.L.Adn; int ageDebut = _ageVu; float debut = Seconde;
+        var F = M.Aventure.L.F; _compte[0] = F.Lieux.Count; _compte[1] = F.Regions.Count; _compte[2] = F.Especes.Count; _compte[3] = F.Apprises.Count; _compte[4] = F.Alliees.Count; _compte[5] = _ageVu = M.Aventure.L.Age; _victoires = F.Victoires; _tPlein = Seconde; _bandeau = M.Hud.Bandeau; _tAge = _tNeuf = Seconde; _souple = true; _adnVu = M.Aventure.L.Adn; int ageDebut = _ageVu; float debut = Seconde;
         float fin = Seconde + _ages * 60; float sansEau = 0; int tour = 0, evolue = _ageVu, morts = F.Morts, renonce = F.Apprises.Count + 6; var parts = new Dictionary<string, float>(); Dit($"— la suite : {M.Aventure.L.Adn} ADN, âge {_ageVu + 1} —");
         async Task Fait(string quoi, Func<Task> f) { float t = Seconde; int adn = M.Aventure.L.Adn; _fait = quoi; await f(); parts[quoi] = parts.GetValueOrDefault(quoi) + Seconde - t; if (M != null) Suit($"  {quoi} : {Seconde - t:0} s, {M.Aventure.L.Adn - adn:+0;-0;0} ADN"); }
         while (Seconde < fin && M.Aventure.L.Age < Lignee.Seuils.Length - 1 && !(_unAge && M.Aventure.L.Age > ageDebut))
         {
             if (Mort) { Dit($"morte : {M.Survie.CauseMort}"); string de = M.Survie.CauseMort.Contains(" de ") ? M.Survie.CauseMort.TrimEnd('.') : "abattue ou autre"; _causes[de] = _causes.GetValueOrDefault(de) + 1; await Renaît("mort en chemin"); if (!Mort && M.Aventure.Distance < 20 && M.Aventure.L.Reste(Core.Session.Current) >= 40) { evolue = M.Aventure.L.Age; await Fait("évoluer", Évolue); } continue; }   // au nid, l'ADN qui dort se dépense : la mort n'en prend que ce qui reste
             var s = M.Survie; await Images(1);
-            if (Assoiffee && Seconde > sansEau) await Fait("boire", async () => { if (!await Boit()) sansEau = Seconde + 45; });
-            else if (s.Faim < s.FaimMax * 0.5f) await Fait("manger", async () => await Mange(120));
-            else if ((M.Aventure.L.Age > evolue || M.Aventure.L.F.Apprises.Count >= renonce) && M.Aventure.DistanceNid < 700 && (M.Aventure.DistanceNid < 150 || Meilleure(M.Aventure.L, Session.Current, _vol) != null)) { evolue = M.Aventure.L.Age; int libre = M.Aventure.L.Reste(Session.Current); await Fait("évoluer", Évolue); if (M != null) renonce = M.Aventure.L.F.Apprises.Count + 6; Suit($"  au nid : {libre} ADN libres, puis {M?.Aventure.L.Reste(Session.Current)}"); }   // de nouvelles formes apprises : on rentre les prendre, pas seulement au changement d'âge
+            if (Assoiffee && !Pourvue && Seconde > sansEau) await Fait("boire", async () => { if (!await Boit()) sansEau = Seconde + 45; });
+            else if (s.Faim < s.FaimMax * 0.5f && !Pourvue) await Fait("manger", async () => await Mange(120));
+            else if ((M.Aventure.L.Age > evolue || M.Aventure.L.F.Apprises.Count >= renonce) && M.Aventure.DistanceNid < 400 && (M.Aventure.DistanceNid < 150 || Meilleure(M.Aventure.L, Session.Current, _vol) != null)) { evolue = M.Aventure.L.Age; int libre = M.Aventure.L.Reste(Session.Current); await Fait("évoluer", Évolue); if (M != null) renonce = M.Aventure.L.F.Apprises.Count + 6; Suit($"  au nid : {libre} ADN libres, puis {M?.Aventure.L.Reste(Session.Current)}"); }   // de nouvelles formes apprises : on rentre les prendre, pas seulement au changement d'âge
+            else if (await Conseillee(Fait)) { }
             else switch (tour++ % 5) { case 0: case 2: case 4: await Fait("chercher un lieu", Découverte); break; case 1: await Fait("s'allier", Alliance); break; default: await Fait("combattre", Combat); break; }
         }
         Neuf("fin du relevé"); _tNeuf = -1; var l = M.Aventure.L; _duree.Add($"âge {_ageVu + 1} : {(Seconde - _tAge) / 60:0.0} min{(l.Age < Lignee.Seuils.Length - 1 ? " et plus" : "")}");
         GD.Print($"[rythme] {_milieu} : âge {l.Age + 1}, {l.Adn} ADN à {Horloge}, {l.F.Morts - morts} mort(s) depuis la première évolution"); GD.Print("[rythme] durées : " + string.Join(", ", _duree)); GD.Print("[rythme] nouveautés : " + string.Join(", ", _neufs.Select(k => $"{k.Value} {k.Key}")));
         GD.Print($"[rythme] ADN : +{_gagne} gagnés ({_gagne / Mathf.Max(1, (Seconde - debut) / 60):0.0} par minute), -{_perdu} perdus en {l.F.Morts - morts} mort(s){(_causes.Count > 0 ? " : " + string.Join(", ", _causes.Select(k => $"{k.Value} {k.Key}")) : "")}");
-        GD.Print("[rythme] temps passé : " + string.Join(", ", parts.OrderByDescending(k => k.Value).Select(k => $"{k.Key} {k.Value / 60:0.0} min"))); GD.Print($"[rythme] {_creux.Count} temps mort(s) de plus de 3 min, le pire {_pireCreux / 60:0.0} min"); foreach (var c in _creux) GD.Print("[rythme]   " + c); _souple = false;
+        GD.Print("[rythme] temps passé : " + string.Join(", ", parts.OrderByDescending(k => k.Value).Select(k => $"{k.Key} {k.Value / 60:0.0} min"))); GD.Print($"[rythme] {_creux.Count} temps mort(s) de plus de 3 min, le pire {_pireCreux / 60:0.0} min ; en comptant les victoires : {_vides}, le pire {_pireVide / 60:0.0} min"); foreach (var c in _creux) GD.Print("[rythme]   " + c); _souple = false;
     }
     bool _souple;
+
+    /// <summary>Le conseil l'envoie quelque part et ne lui dit ni de boire ni de manger d'abord : elle y va, comme un joueur qui s'y fie.</summary>
+    bool Pourvue => M.Aventure?.Guide is { Cap.Loin: false, Prete: true } && M.Survie.Soif > M.Survie.SoifMax * 0.3f && M.Survie.Faim > M.Survie.FaimMax * 0.3f && !Alteree && !Affamee;
+    int _caps; (Envie, int) _capAvant;
+    /// <summary>Un joueur qui suit le conseil : il va où il l'envoie, boit et mange avant de partir s'il le dit. Faux : le conseil ne propose rien, ou rien qui marche.</summary>
+    async Task<bool> Conseillee(Func<string, Func<Task>, Task> fait)
+    {
+        var guide = M.Aventure.Guide; await Attend(() => Mort || guide.Cap != null, 3); if (Mort) return true; if (guide.Cap is not { } c) return false;
+        if (c.Cle != _capAvant) { _capAvant = c.Cle; _caps = 0; Dit($"conseil ({guide.Duree:0} ms) : « {guide.Conseil} » ; {c.Genre} {c.L?.Nom ?? c.N.E.Nom}, {c.C.Long:0} m, gourde {c.Soif[0]:P0}, au pire {c.Soif.Max():P0}, puis {c.SoifApres:P0}, faim {c.Faim.Max():P0}{(c.Loin ? ", LOIN" : "")}"); } else if (_caps++ > 2) return false;
+        if (!guide.Prete || c.Loin) { if (guide.ABoire || c.Loin) await fait("boire", async () => await Boit()); if (!Mort && M.Survie.Faim < M.Survie.FaimMax * 0.85f && (guide.AManger || c.Loin)) await fait("manger", async () => await Mange(90)); if (Mort) return true; await Images(45); if (guide.Cap?.Cle != c.Cle) return true; c = guide.Cap; if (guide.Prete) _caps = 0; }
+        switch (c.Genre) { case Envie.Lieu: await fait("chercher un lieu", () => Découverte(c)); break; case Envie.Alliance: await fait("s'allier", () => Alliance(c)); break; default: await fait("combattre", () => Combat(c)); break; }
+        return true;
+    }
 
     /// <summary>Le passé d'une lignée qui aurait atteint cet âge : quatre lieux, une alliance et deux espèces goûtées par âge vécu, l'ADN dépensé.</summary>
     async Task Vieillit(int age)
