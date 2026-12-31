@@ -1050,3 +1050,6 @@ Restent : à terre, sept parties sur neuf ont encore un vide de plus de 3 min (3
 sur cinquante bute au départ de la planète 3, aucun avant.
 
 ![](captures/104-lieux-des-derniers-ages.jpg)
+
+**Contrôle complet du §71** : parcours, 28 essais du monde (dont les noyades), 66 mélanges, garde et 24 fermetures bons ; parties sans échec (terre 24,9 min, eau 33,0, air 24,5).
+La partie en vol porte trois erreurs du rendu factice du moteur (`--headless`), déjà connues. Créatures extrêmes : 39 sur 40, un défaut léger (4503).
