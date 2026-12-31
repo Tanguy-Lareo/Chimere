@@ -33,6 +33,8 @@ public partial class Pistes : Node
     /// <summary>Direction de l'odeur, sur la planète.</summary>
     public Vector3 Source { get; private set; }
     public bool Active = true;
+    /// <summary>Le conseil dit de boire avant un long trajet : les traces se montrent sans attendre la soif.</summary>
+    public bool Voulue;
 
     Monde _m; Globe _g; Joueur _j; volatile Chemin _trouve; volatile bool _cherche; bool _rien, _fini, _dit; Vector3 _dici; float _tCherche, _t, _arret, _repos, _tOdeur = 99f, _nuees, _vautours; Vector3? _charogne;
     MultiMeshInstance3D _pas; MeshInstance3D _nuee, _oiseaux, _charognards, _filets; ShaderMaterial _mPas, _mNuee, _mOiseaux, _mCharognards, _mFilets; readonly Vector4[] _foulees = new Vector4[14]; readonly Random _r = new(311);
@@ -57,12 +59,12 @@ public partial class Pistes : Node
     {
         if (_m?.Survie is not { } s) return; float dt = (float)delta; var p = _j.GlobalPosition; var ici = _g.Ici(p); bool dessous = _g.Dedans(p + Vector3.Up * 0.3f) > 0.3f, vit = Active && !s.Mort && !dessous;
         if (_trouve is { } c) { _trouve = null; Pose(c); }
-        float soif = _j.Aquatique ? 1f : s.Soif / s.SoifMax, faim = s.Faim / s.FaimMax; bool cherche = vit && !_j.Aquatique && soif < Rythme.SoifTraces;
-        if (cherche && !_cherche && (_tCherche -= dt) <= 0) { _tCherche = 1f; if ((!_rien || ici.DistanceTo(_dici) * _g.P.Rayon > 60f) && (Eau == null || Ecart(Eau, ici) > Rythme.PisteLoin)) Lance(ici); }
+        float soif = _j.Aquatique ? 1f : s.Soif / s.SoifMax, faim = s.Faim / s.FaimMax; bool sec = !s.Sobre && Biomes.De(_g.P.ZoneAt(ici))?.Soif > 1.1f, veut = vit && !_j.Aquatique, piste = veut && soif < (sec || Voulue ? Rythme.SoifSec : Rythme.SoifTraces), cherche = veut && soif < (Voulue ? Rythme.SoifSec : SoifVue);
+        if (piste && !_cherche && (_tCherche -= dt) <= 0) { _tCherche = 1f; if ((!_rien || ici.DistanceTo(_dici) * _g.P.Rayon > (Eau == null ? 60f : 20f)) && (Eau == null || Ecart(Eau, ici) > Rythme.PisteLoin || Traces < 0.02f && ici.DistanceTo(_dici) * _g.P.Rayon > 60f)) Lance(ici); }   // tant que les traces ne se montrent pas, l'eau la plus proche se relit en chemin
         // Bue, l'eau ne se remarque plus ; les traces s'effacent.
         Traces = Mathf.MoveToward(Traces, Eau != null && vit && (cherche || Traces > 0.02f && soif < 0.85f) ? 1f : 0f, dt * 0.4f); _pas.Visible = Traces > 0.01f; _mPas.SetShaderParameter("force", Traces);
         _nuees = Mathf.MoveToward(_nuees, Eau != null && vit && (cherche || soif < 0.85f) ? 1f : 0f, dt * 0.25f); _nuee.Visible = _oiseaux.Visible = _nuees > 0.01f; _mNuee.SetShaderParameter("force", _nuees); _mOiseaux.SetShaderParameter("force", _nuees);
-        if (Traces >= 1f && !_dit && Eau != null) { _dit = true; if (soif < Rythme.SoifTraces) _m.Hud.Note("Des traces fraîches. Toutes vont du même côté."); }
+        if (Traces >= 1f && !_dit && Eau != null) { _dit = true; if (cherche) _m.Hud.Note("Des traces fraîches. Toutes vont du même côté."); }
         if ((_t -= dt) <= 0) { _t = 0.25f; Couche(p); Charogne(p, vit && faim < 0.6f && s.Mangeables.Contains("proie")); }
         _vautours = Mathf.MoveToward(_vautours, _charogne != null ? 1f : 0f, dt * 0.4f); _charognards.Visible = _vautours > 0.01f; _mCharognards.SetShaderParameter("force", _vautours);
         Affame(ici, faim, vit, dt); Flaire(ici, soif, faim, vit, dt);
@@ -184,6 +186,17 @@ public partial class Pistes : Node
 
     /// <summary>L'eau douce la plus proche à pied, et les pistes qui y mènent de partout. Rien si l'on n'en trouve pas dans la portée.</summary>
     public static Chemin Trouve(Planete p, Vector3 ici, bool vole, int graine, List<(Vector3 p, float r)> durs = null)
+    {
+        var c = Doux(p, ici, vole, graine, durs);
+        // Prise entre des troncs serrés : elle y est entrée, elle en sortira ; on ne compte plus que ceux d'après.
+        if (c == null && durs != null) { float R = p.Rayon; c = Doux(p, ici, vole, graine, durs.Where(o => o.r > 3f || o.p.Normalized().DistanceTo(ici) * R > 14f).ToList()) ?? Doux(p, ici, vole, graine, durs = durs.Where(o => o.p.Normalized().DistanceTo(ici) * R > 14f + o.r).ToList()); }
+        if (vole || c is not { Long: > Rythme.PisteDetour }) return c;
+        // Un si long détour en pente douce : une bête qui meurt de soif coupe plus raide, tant qu'elle ne glisse pas.
+        var gene = new Gene(new Plan(ici, p.Rayon), durs); var l = Acces.Jusqu(p, ici, (d, h) => h < -0.10f && p.EauDouce(d), 5f, 30000, gene.En, Acces.BrasSur); if (l is not { Count: > 1 }) return c;
+        var r = new Chemin { But = l[^1], Pts = l }; for (int k = 1; k < l.Count; k++) r.Long += l[k].DistanceTo(l[k - 1]) * p.Rayon; if (r.Long > c.Long * 0.8f) return c; Empreint(p, r, new Random(graine)); return r;
+    }
+
+    static Chemin Doux(Planete p, Vector3 ici, bool vole, int graine, List<(Vector3 p, float r)> durs)
     {
         // De près d'abord, au plus fin ; puis de plus loin ; perchée sur un plateau, la bête finit par en dévaler le bord.
         var pl = new Plan(ici, p.Rayon); var gene = new Gene(pl, durs); var l = Marche(p, pl, gene, Vector2.Zero, 7f, 300f, vole, true) ?? Marche(p, pl, gene, Vector2.Zero, 10f, 620f, vole, true) ?? Marche(p, pl, gene, Vector2.Zero, 18f, Rythme.PorteeEau, vole, true)

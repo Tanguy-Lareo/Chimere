@@ -32,10 +32,23 @@ public static class Acces
     }
 
     /// <summary>Le chemin jusqu'au premier point qui convient, bras d'eau courts compris ; null s'il n'y en a pas. « gene » : ce qui se contourne, dans le plan tangent en « de ».</summary>
-    public static List<Vector3> Jusqu(Planete p, Vector3 de, Func<Vector3, float, bool> la, float pas, int max, Func<Vector2, bool> gene = null)
+    public static List<Vector3> Jusqu(Planete p, Vector3 de, Func<Vector3, float, bool> la, float pas, int max, Func<Vector2, bool> gene = null, float bras = Bras)
     {
         var pl = new Plan(de, p.Rayon); List<Vector2> A(float nage) => Avance(p, pl, Vector2.Zero, v => { var d = pl.De(v); return la(d, p.Altitude(d)); }, _ => 0f, pas, Pente, max, false, out _, gene, nage);
-        return (A(BrasSur) ?? A(Bras))?.Select(pl.De).ToList();   // sur une île, mieux vaut sentir l'autre rive que rien
+        return (A(BrasSur) ?? (bras > BrasSur ? A(bras) : null))?.Select(pl.De).ToList();   // sur une île, mieux vaut sentir l'autre rive que rien
+    }
+
+    /// <summary>Les chemins des « combien » premiers buts atteints à pied, du plus court au plus long, d'une seule recherche. Bras d'eau sûrs d'abord ; à la nage si rien ne se rejoint autrement.</summary>
+    public static List<(int but, List<Vector3> pts)> Premiers(Planete p, Vector3 de, List<Vector3> buts, float touche, int combien, float pas, int max, Func<Vector2, bool> gene = null, Func<int, int> groupe = null)
+    {
+        touche /= p.Rayon; groupe ??= i => i; var pl = new Plan(de, p.Rayon);
+        List<(int, List<Vector3>)> A(float nage)
+        {
+            var pris = new HashSet<int>(); var ordre = new List<int>(); var tous = new List<List<Vector2>>();
+            bool La(Vector2 v) { var d = pl.De(v); for (int i = 0; i < buts.Count; i++) if (buts[i].DistanceTo(d) < touche && pris.Add(groupe(i))) { ordre.Add(i); return true; } return false; }
+            Avance(p, pl, Vector2.Zero, La, _ => 0f, pas, Pente, max, false, out _, gene, nage, tous, combien); return tous.Select((l, k) => (ordre[k], l.Select(pl.De).ToList())).ToList();
+        }
+        var r = A(BrasSur); return r.Count > 0 ? r : A(Bras);
     }
 
     /// <summary>Ce que l'on contourne en chemin : les autres lieux, leurs os et leurs murs. Pas celui où l'on va, ni celui dont on part.</summary>
@@ -96,7 +109,7 @@ public static class Acces
         loin = 0; float r = l.Emprise * 0.5f; foreach (var b in Buts(l)) { bool ok = Avance(p, new Plan(b, p.Rayon), Vector2.Zero, v => v.Length() > r + Pays, v => -v.Length() * 0.5f, 4f, pente, 40000, true, out float x) != null; loin = Mathf.Max(loin, x); if (ok) return true; } return false;
     }
 
-    static List<Vector2> Avance(Planete p, Plan pl, Vector2 de, Func<Vector2, bool> la, Func<Vector2, float> reste, float pas, float pente, int max, bool envers, out float loin, Func<Vector2, bool> gene = null, float nageMax = Bras)
+    static List<Vector2> Avance(Planete p, Plan pl, Vector2 de, Func<Vector2, bool> la, Func<Vector2, float> reste, float pas, float pente, int max, bool envers, out float loin, Func<Vector2, bool> gene = null, float nageMax = Bras, List<List<Vector2>> tous = null, int combien = 1)
     {
         loin = 0; var alt = new Dictionary<(int, int), float>(); var cout = new Dictionary<(int, int), float>(); var vient = new Dictionary<(int, int), (int, int)>(); var nage = new Dictionary<(int, int), float>(); var pris = new HashSet<(int, int)>(); var q = new PriorityQueue<(int, int), float>();
         Vector2 V((int x, int y) c) => de + new Vector2(c.x, c.y) * pas; float Sol(Vector2 v) => p.Altitude(pl.De(v)); float A((int, int) c) { if (!alt.TryGetValue(c, out float h)) alt[c] = h = Sol(V(c)); return h; }
@@ -108,7 +121,7 @@ public static class Acces
         cout[(0, 0)] = 0; nage[(0, 0)] = 0; q.Enqueue((0, 0), 0);
         while (q.TryDequeue(out var c, out _))
         {
-            if (!pris.Add(c)) continue; loin = Mathf.Max(loin, V(c).DistanceTo(de)); if (la(V(c))) { var l = new List<Vector2>(); for (var k = c; ; k = vient[k]) { l.Add(V(k)); if (k == (0, 0)) break; } l.Reverse(); return l; }
+            if (!pris.Add(c)) continue; loin = Mathf.Max(loin, V(c).DistanceTo(de)); if (la(V(c))) { var l = new List<Vector2>(); for (var k = c; ; k = vient[k]) { l.Add(V(k)); if (k == (0, 0)) break; } l.Reverse(); if (tous == null) return l; tous.Add(l); if (tous.Count >= combien) return l; }
             if (pris.Count > max) return null; float h = A(c);
             for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++)
             {

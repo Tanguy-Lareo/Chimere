@@ -34,9 +34,11 @@ public partial class Pistes
         get
         {
             if (Eau == null) return Rythme.SoifAlerte; if (_sSeuilDe == Eau && _t0 - _tsSeuil < 1f) return _sSeuil; _sSeuilDe = Eau; _tsSeuil = _t0;
-            return _sSeuil = Mathf.Clamp(Rythme.SoifMarge + 1.25f * CoutSoif(_g.P, Eau, _g.Ici(_j.GlobalPosition), Allure, AllureEau, _m.Survie), Rythme.SoifAlerte, Rythme.SoifTraces);
+            return _sSeuil = Mathf.Clamp(Rythme.SoifMarge + 1.25f * CoutSoif(_g.P, Eau, _g.Ici(_j.GlobalPosition), Allure, AllureEau, _m.Survie), Rythme.SoifAlerte, Rythme.SoifSec);
         }
     }
+    /// <summary>Part de la gourde sous laquelle les traces se montrent : dès qu'elle ne suffirait plus largement au chemin. Au désert, l'eau la plus proche coûte parfois une gourde presque pleine.</summary>
+    public float SoifVue => Eau == null ? Rythme.SoifTraces : Mathf.Clamp(SoifSeuil + 0.15f, Rythme.SoifTraces, Rythme.SoifSec);
     Chemin _seuilDe, _sSeuilDe; float _seuil, _tSeuil, _sSeuil, _tsSeuil;
 
     /// <summary>De la faim et de la soif, laquelle est la plus entamée au regard du chemin qui reste à faire pour chacune ?</summary>
@@ -58,6 +60,28 @@ public partial class Pistes
     {
         int k = 0; float m = 9f; for (int i = 0; i < c.Pts.Count; i++) if (c.Pts[i].DistanceTo(ici) is var d && d < m) { m = d; k = i; } float F(Vector3 d) => use(d) / Mathf.Max(1f, p.Altitude(d) < -0.6f ? nage : allure); float l = m * F(ici);
         for (int i = k + 1; i < c.Pts.Count; i++) l += c.Pts[i].DistanceTo(c.Pts[i - 1]) * F(c.Pts[i]); return l * p.Rayon;
+    }
+
+    /// <summary>De chaque point d'un chemin, la part de gourde et de faim qu'il faut pour tenir jusqu'à la prochaine eau et au prochain repas de la route, ou de l'après. Une longue marche au bord d'une rivière n'assoiffe personne.</summary>
+    public static (float[] soif, float[] faim) Etapes(Planete p, Chemin c, float allure, float nage, Survie s, IReadOnlySet<string> bouche, float soifApres, float faimApres)
+    {
+        int n = c.Pts.Count; var so = new float[n]; var fa = new float[n]; so[n - 1] = soifApres; fa[n - 1] = faimApres; bool proie = bouche.Contains("proie"), boit = false, mange = proie; float vu = 1e9f;
+        for (int i = n - 2; i >= 0; i--)
+        {
+            var d = c.Pts[i + 1]; float l = c.Pts[i].DistanceTo(d) * p.Rayon, t = l / Mathf.Max(1f, p.Altitude(d) < -0.6f ? nage : allure); var b = Biomes.De(p.ZoneAt(d));
+            // Tous les vingt mètres, un regard alentour : une eau douce à portée, ou de quoi manger.
+            vu += l; if (vu > 20f && i < n - 2) { vu = 0; boit = Boisson(p, d); mange = proie || Nourrie(p, d, bouche); } else boit = mange = false;
+            so[i] = (boit ? 0 : so[i + 1]) + t * (s.Sobre ? 1f : b?.Soif ?? 1f) * 100f / Rythme.SoifVide / s.SoifMax; fa[i] = (mange ? 0 : fa[i + 1]) + t * (b?.Faim ?? 1f) / Rythme.FaimVide;
+        }
+        return (so, fa);
+    }
+
+    /// <summary>De l'eau douce à moins de vingt mètres d'ici, sans paroi à descendre ?</summary>
+    public static bool Boisson(Planete p, Vector3 d)
+    {
+        float h = p.Altitude(d); if (h < -0.1f) return p.EauDouce(d); if (h > 9f) return false; var b = Planete.Base(d);
+        foreach (float r in new[] { 9f, 18f }) for (int k = 0; k < 8; k++) { float a = k * Mathf.Tau / 8; var q = (d * p.Rayon + (b.X * Mathf.Cos(a) + b.Z * Mathf.Sin(a)) * r).Normalized(); if (p.Altitude(q) < -0.1f && h < r * 0.6f && p.EauDouce(q)) return true; }
+        return false;
     }
 
     /// <summary>Rien de ce qu'elle sentait ici ne se rejoint : elle n'y revient pas avant une demi-minute ou quarante mètres.</summary>
@@ -101,6 +125,9 @@ public partial class Pistes
 
     /// <summary>La bête a-t-elle sous les pattes de quoi brouter ?</summary>
     public bool Pousse(Vector3 ici) => _j.Aquatique ? _m.Survie.HerbeMarine && _m.Survie.Mangeables.Contains("herbe") : _m.Survie.Mangeables.Contains("herbe") && Nourrit(_g.P, ici, _g.P.Altitude(ici), "herbe", false);
+
+    /// <summary>Y a-t-il de quoi nourrir cette bouche en ce point : de quoi brouter, ou un pays à fruits ?</summary>
+    public static bool Nourrie(Planete p, Vector3 d, IReadOnlySet<string> bouche) { float h = p.Altitude(d); foreach (var a in bouche) if (a is "herbe" or "fruit" or "plante_coriace" && Nourrit(p, d, h, a, false)) return true; return false; }
 
     /// <summary>Cet aliment pousse-t-il, ou nage-t-il, en ce point de la planète ?</summary>
     static bool Nourrit(Planete p, Vector3 d, float h, string aliment, bool mer)

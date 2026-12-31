@@ -41,6 +41,7 @@ public class EssaisPlanete
             if (volet == "acces") await EssaisAcces.Lance(_m, Controle, Images);
             if (volet == "aplomb") await EssaisAplomb.Lance(_m, Controle, Images);
             if (volet == "berges") await EssaisAcces.Berges(_m, Controle, Images);
+            if (volet == "noyade") await EssaisNage.Lance(_m, Controle, Images);
             if (volet == "pistes") await EssaisPistes.Lance(_m, Controle, Images);
             if (volet == "chemins") await Acces.Lance(_m, Controle, Images);
             if (volet == "bilan") await Bilan.Lance(_m, Controle, Images);

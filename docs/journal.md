@@ -1023,3 +1023,30 @@ Restent : noyades au pied de « La Grande Chute » (5 parties sur 6, planète 7)
 **Contrôle complet du §70** : essais du monde, 66 mélanges, 40 extrêmes, quatre parties (terre 20,9 min, eau 36,8, air 21,9), garde et 24 fermetures bons. Un parcours sur quatre
 a manqué « Choisir un monde » au premier essai : le robot mesurait le bouton avant sa mise en page et cliquait à côté. Il attend maintenant que le bouton soit en place ; sept
 parcours de suite sans échec.
+
+## 71. Noyades, eau du désert, où aller aux âges IV et V
+
+- **Noyade** (`Survie.Nage.cs`) : une bête essoufflée qui tombe à l'eau a un répit de 20 s au plus, une fois par minute, calculé sur la rive la plus proche (60 m au plus).
+  Poney, planète 7 : 24 chutes sur 67 survivaient, 66 sur 66 maintenant ; « La Grande Chute », 3 sur 14 puis 14 sur 14. Au large, elle coule toujours (`--volet=noyade`).
+- **Désert** : les traces de l'eau se montrent d'autant plus tôt que l'eau est loin, et des points d'eau se cachent au pied des grandes dunes.
+  Endroits perdus d'avance : 5 puis 0 sur 50 (planète 7), 1 puis 0 (planète 3).
+- **Où aller** (`Guide.Cap.cs`) : passé les premiers pas, le conseil propose un but à la fois, d'abord un lieu dont la bête peut revenir (eau, faim et nage comptées),
+  sinon une rencontre toute proche. Les lieux lointains restent, annoncés comme tels.
+- **Quatorze lieux de plus** entre 300 et 1 050 m du nid, en fin de liste : les parties gardées retrouvent les leurs.
+- **ADN à terre** : multiplicateur général en baisse (âge IV 1,2 puis 0,8 ; V et VI 1,4 puis 1,1), rencontres × 1,3, prime à la première victoire sur une espèce.
+
+| Milieu, planète | Parties | Âge IV | Âge V |
+| --- | --- | --- | --- |
+| Terre 7 | 3 | 11 à 12 min | 12 à 20 min |
+| Terre 3 | 4 | 15 à 17 min | 11 à 19 min |
+| Mondes tapés, terre | 2 | 16 à 18 min | 10 à 13 min |
+| Air 3 | 1 | 13 min | 15 min |
+| Eau 7 | 1 | 10 min | 15 min |
+
+L'automate suit maintenant le conseil, ce qu'il ne faisait pas : une part du gain sur le §70 vient de lui. Aucune mort dans ces onze parties. Une chasse proposée sans fin a laissé
+8,9 min de vide ; elle est abandonnée au bout de 150 s, réglage qu'une seule partie à terre a joué.
+
+Restent : à terre, sept parties sur neuf ont encore un vide de plus de 3 min (3,3 à 5,1 min, trajets de 600 à 800 m) ; une anse aux bords raides (planète 7) ; un chemin d'eau
+sur cinquante bute au départ de la planète 3, aucun avant.
+
+![](captures/104-lieux-des-derniers-ages.jpg)
