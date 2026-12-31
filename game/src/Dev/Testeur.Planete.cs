@@ -599,6 +599,8 @@ public partial class Testeur
         }
         Exige("le jeu relancé propose de reprendre", await Attend(() => Trouve("Reprendre Morwen") != null, 10)); await Temps(2); await Clique("Reprendre Morwen"); await Arrive();
         Controle("la lignée est intacte", M.Aventure.L.F.Generation >= 2 && M.Joueur.Bete != null && Session.Current.Name == "Morwen" && Session.Current.Peinture.Couches.Count > 0, $"génération {M.Aventure.L.F.Generation}, {M.Aventure.L.Adn} ADN, {M.Aventure.L.F.Morts} mort(s)"); await Regarde("reprise");
+        // « --quitte-planete[=secondes] » : le jeu se ferme depuis la pause, planète ouverte, au lieu de repasser par le titre.
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--quitte-planete")) is { } q) { if (q.Contains('=')) await Temps(q.Split('=')[1].ToFloat()); _fin = async () => { await Tape(Key.Escape); await Temps(0.5f); await Clique("Quitter le jeu"); }; return; }
         _fin = async () => { await Tape(Key.Escape); await Temps(0.5f); await Clique("Écran titre"); await Attend(() => Trouve("Quitter") != null, 8); await Temps(2); await Clique("Quitter"); };
     }
 }
