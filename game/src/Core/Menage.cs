@@ -69,9 +69,24 @@ public partial class Menage : Node
             ThreadPool.GetMaxThreads(out int max, out _); ThreadPool.GetAvailableThreads(out int libres, out _);
             calme = ThreadPool.PendingWorkItemCount == 0 && libres == max; if (!calme) Thread.Sleep(5);
         }
+        ulong file = Ecoule();
         for (int i = 0; i < 2; i++) { GC.Collect(); GC.WaitForPendingFinalizers(); }
         bool ferme = false; try { ferme = GC.TryStartNoGCRegion(32L << 20); } catch (Exception e) when (e is InvalidOperationException or ArgumentOutOfRangeException) { }
-        if (OS.GetCmdlineUserArgs().AsSpan().Contains("--menage")) GD.Print($"[ménage] fermeture en {Time.GetTicksMsec() - t0} ms, travaux finis {calme}, ramasse-miettes arrêté {ferme}");
+        if (OS.GetCmdlineUserArgs().AsSpan().Contains("--menage")) GD.Print($"[ménage] fermeture en {Time.GetTicksMsec() - t0} ms, travaux finis {calme}, file du moteur vidée en {file} ms, ramasse-miettes arrêté {ferme}");
+    }
+
+    /// <summary>
+    /// Attend que la file des tâches secondaires du moteur soit vide : nuanceurs demandés à l'ouverture d'une planète, pour l'essentiel. S'il en reste
+    /// une quand il se démonte, Godot 4.5 réveille ses ouvriers trop tôt, les laisse se rendormir et attend pour toujours : la fenêtre ne se ferme
+    /// jamais. La file sert dans l'ordre : quand notre tâche, posée la dernière, est passée, plus rien n'attend. La tâche est une méthode du moteur,
+    /// pour ne pas ouvrir C# sur un ouvrier à cet instant. « --file=12 » pose douze tâches lentes et rejoue le défaut.
+    /// </summary>
+    static ulong Ecoule()
+    {
+        ulong t0 = Time.GetTicksMsec(); using var rien = new RefCounted();
+        foreach (string a in OS.GetCmdlineUserArgs()) if (a.StartsWith("--file=")) for (int i = 0; i < a["--file=".Length..].ToInt(); i++) WorkerThreadPool.AddTask(Callable.From(() => Thread.Sleep(200)), false);
+        WorkerThreadPool.WaitForTaskCompletion(WorkerThreadPool.AddTask(new Callable(rien, RefCounted.MethodName.GetReferenceCount), false));
+        return Time.GetTicksMsec() - t0;
     }
 
     /// <summary>Mémoire encore utile à la dernière passe complète.</summary>

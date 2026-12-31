@@ -1077,7 +1077,7 @@ robe ; ici chaque pièce garde la sienne, ce que l'atelier de peinture permet d'
 ![](captures/105-queues-mentons-nage.jpg)
 
 **Contrôle complet du §72** : tout bon, 40 extrêmes sur 40 (graines 4601 à 4640). La partie à terre porte des erreurs du rendu factice (`--headless`), dont une au libellé nouveau
-(« wrong RID ») ; rejouée sans écran puis avec le vrai rendu, elle n'en montre aucune en jeu. Avec le vrai rendu, en revanche, le jeu ne s'est pas fermé après « Quitter » : voir §73.
+(« wrong RID ») ; rejouée sans écran puis avec le vrai rendu, elle n'en montre aucune en jeu. Avec le vrai rendu, en revanche, le jeu ne s'est pas fermé après « Quitter » : voir §74.
 
 ## 73. Au bord du chemin, et l'âge VI mesuré
 
@@ -1101,3 +1101,14 @@ Restent : l'âge V à terre dure 11,9 min en moyenne, sous les 12 visées ; « L
 La fuite commune des bêtes n'a pas été vue en image.
 
 ![](captures/106-au-bord-du-chemin.jpg)
+
+## 74. Une fenêtre qui ne se fermait plus
+
+Une partie jouée avec le vrai rendu ne s'est jamais fermée après « Quitter ». Rejouée trois fois en entier, elle bloque deux fois : tous les fils dorment, le principal attend les
+ouvriers du moteur.
+
+- **Cause** : elle est dans Godot 4.5.1 (`WorkerThreadPool`). À la fermeture, chaque ouvrier est réveillé une seule fois et ne se déclare libre que si les files sont vides. S'il reste
+  une tâche secondaire en attente, comme un nuanceur en cours de compilation, il se rendort et plus rien ne le réveille. Un projet vide de dix lignes suffit à le montrer, à chaque fois.
+- **Quand** : surtout en quittant juste après l'ouverture d'une planète.
+- **Remède** (`Core/Menage.cs`, `Ecoule`) : avant de rendre la main, le jeu pose une dernière tâche dans cette file et attend qu'elle passe ; plus rien n'est alors en attente.
+- **Essai** : `--file=12` pose douze tâches lentes à la fermeture. Sans le remède, le jeu reste bloqué ; avec lui, il se ferme en 2,5 s, et en 0,1 s d'ordinaire.
