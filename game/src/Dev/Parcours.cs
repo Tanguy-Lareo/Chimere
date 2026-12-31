@@ -224,7 +224,9 @@ public partial class Parcours : Node
         async Task Clique(string texte)
         {
             for (ulong t = Time.GetTicksMsec(); Time.GetTicksMsec() - t < 10000 && Trouve(texte) is not { Disabled: false };) await Images(1); var b = Trouve(texte) ?? throw new Abandon($"bouton « {texte} » introuvable"); if (b.Disabled) throw new Abandon($"bouton « {texte} » éteint");
-            await Vers(b.GetGlobalRect().GetCenter()); await Images(1); var h = GetViewport().GuiGetHoveredControl(); Controle($"« {texte} » est sous la souris", h != null && (h == b || b.IsAncestorOf(h)), h == b ? "" : h?.GetPath().ToString() ?? "rien");
+            // Apparu à cette image, il n'est pas encore à sa place : on attend qu'il ne bouge plus.
+            var place = b.GetGlobalRect(); for (int i = 0, calme = 0; i < 60 && calme < 3; i++) { await Images(1); if (!IsInstanceValid(b)) throw new Abandon($"bouton « {texte} » disparu"); var r = b.GetGlobalRect(); calme = r == place ? calme + 1 : 0; place = r; }
+            await Vers(place.GetCenter()); await Images(1); var h = GetViewport().GuiGetHoveredControl(); Controle($"« {texte} » est sous la souris", h != null && (h == b || b.IsAncestorOf(h)), h == b ? "" : h?.GetPath().ToString() ?? "rien");
             Bouton(MouseButton.Left, true); await Images(2); Bouton(MouseButton.Left, false); await Images(1);
         }
     }

@@ -1019,3 +1019,7 @@ Partie à terre : 16,8 à 51,9 min sur douze exécutions identiques avant les co
 
 Restent : noyades au pied de « La Grande Chute » (5 parties sur 6, planète 7) ; eau trop loin à 5 endroits du désert sur 50 ; lieux de neige presque hors de portée d'un herbivore
 à 400 m et plus ; âge V long, l'ADN s'y gagnant surtout en marchant ; quelques chemins d'eau qui frôlent un obstacle.
+
+**Contrôle complet du §70** : essais du monde, 66 mélanges, 40 extrêmes, quatre parties (terre 20,9 min, eau 36,8, air 21,9), garde et 24 fermetures bons. Un parcours sur quatre
+a manqué « Choisir un monde » au premier essai : le robot mesurait le bouton avant sa mise en page et cliquait à côté. Il attend maintenant que le bouton soit en place ; sept
+parcours de suite sans échec.
