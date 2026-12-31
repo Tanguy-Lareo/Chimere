@@ -1053,3 +1053,25 @@ sur cinquante bute au départ de la planète 3, aucun avant.
 
 **Contrôle complet du §71** : parcours, 28 essais du monde (dont les noyades), 66 mélanges, garde et 24 fermetures bons ; parties sans échec (terre 24,9 min, eau 33,0, air 24,5).
 La partie en vol porte trois erreurs du rendu factice du moteur (`--headless`), déjà connues. Créatures extrêmes : 39 sur 40, un défaut léger (4503).
+
+## 72. Queues lourdes, mentons, nage des cétacés
+
+- **Queues de reptile** (`ProceduralWalker.Queue.cs`) : greffée sur une bête haute, une grosse queue retombe en courbe au lieu de rester tendue comme une bûche.
+  L'orientation choisie dans l'atelier s'ajoute à cette chute : la queue suit l'anneau sans sauter. En montée et en descente à 30°, sa pointe ne traverse pas le sol.
+- **Mentons** : une tête démesurée remonte sur son attache, à taille égale, tant que le bout du cou reste dans le crâne. Du jour dessous sur les douze têtes regardées.
+- **Nage** (`ProceduralWalker.Croisiere.cs`) : narval, orque et phoque s'étirent dans l'axe de leur route, et la queue bat autour de lui.
+- **Pattes inégales** : la courte ne lève plus le pied à la hauteur des longues. Au pas, un bipède garde toujours un pied au sol en côte.
+
+| Cas | Avant | Après |
+| --- | --- | --- |
+| Extrême 4503, virage serré : plus grand saut d'un os en une image | 45° | 35° |
+| Extrême 2713 à 35°, pieds décollés : course montée, course en biais, arrêt en biais, pas en biais | 64, 48, 50, 40 % | 24, 28, 0, 6 % |
+| Effraie à tête de rascasse, montée à 18°, temps en l'air | 20 % | 5 % |
+| Faucon, course en travers à 35°, pieds décollés | 5 % | 0 % |
+
+- **Couleurs au cou** : la collerette prend la teinte de l'encolure, et les facettes isolées de l'autre couleur s'estompent.
+
+Restent : l'extrême 2713 enfonce encore ses pieds avant de 9 à 14 cm à 35° ; l'extrême 2708 a le ventre 7 cm dans le sol sur des marches. Dans l'art 05, la bête entière partage une
+robe ; ici chaque pièce garde la sienne, ce que l'atelier de peinture permet d'unifier.
+
+![](captures/105-queues-mentons-nage.jpg)

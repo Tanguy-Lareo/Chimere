@@ -77,7 +77,7 @@ public static partial class CreatureAssembler
             MatchLimbs(c, bp);
             // Pattes trop courtes attachées plus bas : celle du milieu se règle de nouveau sur elles.
             if (ProceduralWalker.AttacheBas(c)) AccordeMilieu(c, bp, c.Legs.FirstOrDefault(l => l.Front), c.Legs.FirstOrDefault(l => l.Hind));
-            ProceduralWalker.SortLeCou(c);
+            ProceduralWalker.SortLeCou(c); Hisse(c, bp);
             AffineMilieu(c, bp);
             Raccorde(c, body);
             SortNageoires(c, bp, body);
@@ -402,6 +402,28 @@ public static partial class CreatureAssembler
         var cou = PartValidator.RelativeTransform(c.Neck, c.BodyPivot); var ligne = SCou.Ligne(c.Neck); var dir = (parent.Origin - cou * (ligne != null ? ligne[^2] : Vector3.Zero)).Normalized();
         float dresse = ligne != null ? 1f : Mathf.SmoothStep(0.75f, 0.97f, dir.Y), monte = Mathf.Max(0f, 0.5f * (crane.Haut - crane.Bas)) * (s - 1f), plein = Mathf.Min(1f, 1.5f * (s - 1f)), avance = dresse * 0.7f * Recul(def) * s * plein;
         tete.Position += parent.Basis.Inverse() * ((Vector3.Down * Mathf.Lerp(monte, 0.42f * (crane.Haut - crane.Bas) * s * plein + 0.25f * crane.Haut * (s - 1f), dresse) + Vector3.Back * avance) * ech);
+    }
+
+    /// <summary>
+    /// Tête démesurée sur des pattes courtes : son menton traînerait par terre. Elle remonte sur son attache, d'un tiers de sa hauteur au plus :
+    /// le cou la prend alors par le bas de l'arrière du crâne, ce que sa taille cache. Sa taille, voulue par le joueur, ne change pas.
+    /// </summary>
+    static void Hisse(Creature c, CreatureBlueprint bp)
+    {
+        if (c.Head == null || bp.ScaleOf(Slots.Tete) < 1.3f * Mathf.Min(1f, bp.ScaleOf(Slots.Corps)) || bp.Def(Slots.Tete) is not { } def || Pendant(def) > 0) return;
+        // Sans pattes, c'est le ventre qui touche terre.
+        float sol = c.Legs.Select(l => (PartValidator.RelativeTransform(l.Root, c.BodyPivot) * (l.Upper.Position + l.Knee + l.Ankle + l.TipOffset)).Y)
+            .DefaultIfEmpty(c.Legs.Count > 0 ? 0f : SeamFuser.OwnMeshes(c.Parts[Slots.Corps]).SelectMany(m => { var t = PartValidator.RelativeTransform(m, c.BodyPivot); return Surface.Flesh(m.Mesh).Select(v => (t * v).Y); }).DefaultIfEmpty(float.MinValue).Min()).Min(), bas = float.MaxValue, haut = float.MinValue;
+        foreach (var piece in new[] { c.Head, c.Parts.GetValueOrDefault(Slots.Bouche) }) if (piece != null) foreach (var m in SeamFuser.OwnMeshes(piece))
+        {
+            var t = PartValidator.RelativeTransform(m, c.BodyPivot);
+            foreach (var v in m.Mesh.GetFaces()) { float y = (t * v).Y; bas = Mathf.Min(bas, y); haut = Mathf.Max(haut, y); }
+        }
+        // Le bout du cou reste dans la chair du crâne, sous la crinière ou non : sinon la tête flotterait devant le corps dès que l'encolure plie.
+        var attache = PartValidator.RelativeTransform(c.Head.GetParent<Node3D>(), c.BodyPivot); float os = float.MaxValue, sommet = float.MinValue;
+        foreach (var m in SeamFuser.OwnMeshes(c.Head).Take(1)) { var t = PartValidator.RelativeTransform(m, c.BodyPivot); foreach (var v in Surface.Flesh(m.Mesh)) { float y = (t * v).Y; os = Mathf.Min(os, y); sommet = Mathf.Max(sommet, y); } }
+        float monte = Mathf.Min(sol + 0.18f * (haut - bas) - bas, Mathf.Min(0.33f * (haut - bas), attache.Origin.Y - Mathf.Lerp(os, sommet, 0.3f))); if (haut <= bas || !(monte > 0.005f)) return;
+        c.Head.Position += attache.Basis.Inverse() * (Vector3.Up * monte);
     }
 
     /// <summary>

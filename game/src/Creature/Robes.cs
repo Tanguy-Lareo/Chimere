@@ -30,9 +30,11 @@ public static class Robes
                 if (cou && (a.Cle, b.Cle) is (Core.Slots.Tete, not Core.Slots.Cou) or (not Core.Slots.Cou, Core.Slots.Tete)) portee = Mathf.Min(portee, 0.05f);
                 var chezA = Echantillon(pans, a.Cle, raccord, portee); var chezB = Echantillon(pans, b.Cle, raccord, portee); if (chezA.Count == 0 || chezB.Count == 0) continue;
                 float chezLuiA = Mathf.Min(Portee(a.Cle, portee), 0.42f * Etendue(pans, a.Cle, raccord)), chezLuiB = Mathf.Min(Portee(b.Cle, portee), 0.42f * Etendue(pans, b.Cle, raccord));
-                foreach (var p in pans) if (p.Cle == a.Cle) Teinte(p, raccord, chezLuiA, chezB); else if (p.Cle == b.Cle) Teinte(p, raccord, chezLuiB, chezA);
+                foreach (var p in pans) if (p.Cle == a.Cle) Teinte(p, raccord, Collerette(p) ? portee : chezLuiA, chezB); else if (p.Cle == b.Cle) Teinte(p, raccord, Collerette(p) ? portee : chezLuiB, chezA);
             }
     }
+
+    static bool Collerette(Pan p) => p.Poil && p.Cle == Core.Slots.Tete;
 
     static float Loin(Vector3 p, Vector3[] l) { float d = float.MaxValue; foreach (var q in l) d = Mathf.Min(d, p.DistanceSquaredTo(q)); return Mathf.Sqrt(d); }
 
@@ -54,8 +56,8 @@ public static class Robes
 
     static void Teinte(Pan pan, Vector3[] raccord, float portee, List<(Vector3 p, Color c)> voisins)
     {
-        // Un visage garde ses traits : le mélange s'arrête à la nuque et à la gorge.
-        if (pan.Cle == Core.Slots.Tete) portee *= 0.6f;
+        // Un visage garde ses traits : le mélange s'arrête à la nuque et à la gorge. La collerette, elle, prend la couleur de l'encolure qu'elle recouvre.
+        if (pan.Cle == Core.Slots.Tete) portee *= pan.Poil ? 1.2f : 0.6f;
         // Une mèche change de couleur d'un bloc ; la chair, facette par facette.
         var blocs = pan.Poil ? LivingSkin.Pieces(pan.P) : Enumerable.Range(0, pan.P.Length / 3).Select(t => new[] { t }).ToList();
         foreach (var b in blocs)
@@ -64,7 +66,7 @@ public static class Robes
             float d = Loin(m, raccord); if (d >= portee) continue;
             float w = 1f - d / portee; w = w * w * (3 - 2 * w); float sort = Hasard(m);
             // Au raccord même, moitié-moitié ; plus loin, quelques facettes seulement, et une teinte à peine glissée.
-            float part = sort < 0.5f * w ? 0.8f : 0.5f * w;
+            float part = sort < 0.5f * w ? Mathf.Clamp(1.15f * w, 0.5f * w, 0.8f) : 0.5f * w;   // loin du raccord, une facette glissée se devine : franche, elle ferait une tache
             // Teinte d'en face : moyenne des facettes les plus proches, pour ne pas ramasser une tache isolée.
             float sr = 0, sg = 0, sb = 0, sp = 0; foreach (var (q, c) in voisins) { float e = 1f / (0.0004f + q.DistanceSquaredTo(m)); e *= e * e; sr += c.R * e; sg += c.G * e; sb += c.B * e; sp += e; }
             var autre = new Color(sr / sp, sg / sp, sb / sp);

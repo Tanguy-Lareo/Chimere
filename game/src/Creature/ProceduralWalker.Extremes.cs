@@ -233,6 +233,14 @@ public partial class ProceduralWalker
     float Bascule() => !_libre || _c.Head == null ? 1f
         : Mathf.Clamp(Mathf.Sqrt(1.1f / Mathf.Max(0.1f, PartValidator.RelativeTransform(_c.Head, _c.BodyPivot).Origin.DistanceTo(_hips))), 0.6f, 1f);
 
+    /// <summary>Des bras perdus sous une tête énorme ne frappent rien : la gueule arrive bien avant eux, c'est elle l'arme.</summary>
+    bool PorteAssez(LegRig a)
+    {
+        if (!_libre || _c.Head == null) return true;
+        var o = PartValidator.RelativeTransform(a.Upper, _c.BodyPivot).Origin;
+        return PartValidator.RelativeTransform(a.Tip, _c.BodyPivot).Origin.DistanceTo(o) > 0.7f * (_mouthBind.Z - PartValidator.RelativeTransform(a.Upper, _c).Origin.Z);
+    }
+
     /// <summary>Longueur de l'élan quand elle attaque : celle des pattes, mais telles qu'elles se tiennent, ouvertes ou pliées.</summary>
     float Elan() => !_libre || _feet.Count == 0 ? Mathf.Max(_serpent ? 0.45f * _fileL : _legLen, 0.32f * _c.Living.BackLength)
         : Mathf.Max(0.28f, Mathf.Min(Mathf.Max(_legLen, 0.32f * _c.Living.BackLength), 0.95f * _feet.Average(f => RestHip(f.Leg))));
@@ -282,7 +290,7 @@ public partial class ProceduralWalker
         var q = pli.GetRotationQuaternion();
         if (_dt > 0 && leg.Pli is { } avant && avant.AngleTo(q) is var a)
         {
-            float max = 37f * _dt * Mathf.Clamp(Mathf.Sqrt(0.6f / Mathf.Max(0.05f, leg.Length)), 1f, 1.4f);
+            float max = 37f * _dt * Mathf.Clamp(Mathf.Sqrt(0.6f / Mathf.Max(0.05f, Mathf.Max(leg.Length, _legLen))), 1f, 1.4f);   // une patte naine sous une grande bête bat au rythme de la bête
             if (a > max) q = avant.Slerp(q, max / a);
         }
         leg.Pli = _dt > 0 ? q : null;
@@ -402,16 +410,17 @@ public partial class ProceduralWalker
     {
         _grosseTete = 0f; var b = _c.Blueprint;
         if (_c.Legs.Count == 0 || _c.Neck == null || _c.Head == null || b.ScaleOf(Slots.Tete) < 1.3f * Mathf.Min(1f, b.ScaleOf(Slots.Corps))) return;
-        var pts = SeamFuser.OwnMeshes(_c.Head).SelectMany(m => { var t = PartValidator.RelativeTransform(m, _c.Head); return m.Mesh.GetFaces().Distinct().Select(v => t * v); }).ToList();
+        var pts = SeamFuser.OwnMeshes(_c.Head).Concat(_c.Parts.TryGetValue(Slots.Bouche, out var gueule) ? SeamFuser.OwnMeshes(gueule) : System.Array.Empty<MeshInstance3D>()).SelectMany(m => { var t = PartValidator.RelativeTransform(m, _c.Head); return m.Mesh.GetFaces().Distinct().Select(v => t * v); }).ToList();
         if (pts.Count == 0) return;
         _c.BodyPivot.Transform = new Transform3D(new Basis(Vector3.Right, PosturePitch), new Vector3(0, RestHeight, _bodyZ));
+        float marge = Mathf.Clamp(0.14f * (pts.Max(p => p.Y) - pts.Min(p => p.Y)) * PartValidator.RelativeTransform(_c.Head, _c).Basis.Scale.Y, 0.05f, 0.16f);   // plus la tête est grosse, plus le menton doit passer haut pour qu'on voie du jour dessous
         float mieux = float.MinValue, garde = 0f;
         for (float a = 0f; a <= 0.81f; a += 0.1f)
         {
             _grosseTete = a; PoseHead(PosturePitch, 0, 0, 0);
             var t = PartValidator.RelativeTransform(_c.Head, _c); float bas = pts.Min(p => (t * p).Y);
             if (bas > mieux + 0.01f) { mieux = bas; garde = a; }
-            if (bas > 0.05f) break;
+            if (bas > marge) break;
         }
         _grosseTete = garde; PoseHead(PosturePitch, 0, 0, 0);
     }
