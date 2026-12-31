@@ -190,6 +190,8 @@ public partial class Pistes : Node
         var c = Doux(p, ici, vole, graine, durs);
         // Prise entre des troncs serrés : elle y est entrée, elle en sortira ; on ne compte plus que ceux d'après.
         if (c == null && durs != null) { float R = p.Rayon; c = Doux(p, ici, vole, graine, durs.Where(o => o.r > 3f || o.p.Normalized().DistanceTo(ici) * R > 14f).ToList()) ?? Doux(p, ici, vole, graine, durs = durs.Where(o => o.p.Normalized().DistanceTo(ici) * R > 14f + o.r).ToList()); }
+        // Un pas en dévers ou contre une pierre, entre deux points tâtés : on le contourne aussi, et l'on recommence, si le détour reste court.
+        for (int k = 0; k < 3 && !vole && c != null && Juge(p, c, durs, out var faux) is var (a, b, d, _) && a + b + d > 0; k++) { var evite = new List<(Vector3 p, float r)>(durs ?? new()) { (faux * p.Rayon, 1.6f) }; if (Doux(p, ici, vole, graine, evite) is not { } autre || autre.Long > c.Long * 1.3f + 30f) break; c = autre; durs = evite; }
         if (vole || c is not { Long: > Rythme.PisteDetour }) return c;
         // Un si long détour en pente douce : une bête qui meurt de soif coupe plus raide, tant qu'elle ne glisse pas.
         var gene = new Gene(new Plan(ici, p.Rayon), durs); var l = Acces.Jusqu(p, ici, (d, h) => h < -0.10f && p.EauDouce(d), 5f, 30000, gene.En, Acces.BrasSur); if (l is not { Count: > 1 }) return c;
@@ -218,15 +220,18 @@ public partial class Pistes : Node
     }
 
     /// <summary>Ce qui clocherait pour une bête qui suit ce chemin pas à pas : montées trop raides, dévers où l'on glisse, points dans un obstacle.</summary>
-    public static (int raides, int devers, int genes, string ou) Juge(Planete p, Chemin c, List<(Vector3 p, float r)> durs)
+    public static (int raides, int devers, int genes, string ou) Juge(Planete p, Chemin c, List<(Vector3 p, float r)> durs) => Juge(p, c, durs, out _);
+    /// <param name="faux">Le premier de ces points.</param>
+    static (int raides, int devers, int genes, string ou) Juge(Planete p, Chemin c, List<(Vector3 p, float r)> durs, out Vector3 faux)
     {
+        faux = c.But;
         var pl = new Plan(c.Pts[0], p.Rayon); var gene = new Gene(pl, durs); int a = 0, b = 0, d = 0; string ou = ""; var l = c.Pts.Select(pl.Vers).ToList(); float avant = p.Altitude(c.Pts[0]), reste = 1.5f; var q0 = l[0];
         for (int i = 0; i + 1 < l.Count; i++)
         {
             float L = l[i].DistanceTo(l[i + 1]); for (; reste <= L; reste += 1.5f)
             {
                 var q = l[i].Lerp(l[i + 1], reste / L); var u = pl.De(q); float h = p.Altitude(u), pente = (h - avant) / Mathf.Max(0.5f, q.DistanceTo(q0)); avant = h; q0 = q; if (h < 0.1f) continue;
-                bool raide = pente > 1f, devers = pente > -0.45f && p.Aplomb(u) < 0.69f, g = gene.En(q); if (raide) a++; if (devers) b++; if (g) d++; if ((raide || devers || g) && ou == "") ou = $"à {q.Length():0} m du départ : pente {pente:0.00}, aplomb {p.Aplomb(u):0.00}, obstacle {g}";
+                bool raide = pente > 1f, devers = pente > -0.45f && p.Aplomb(u) < 0.69f, g = gene.En(q); if (raide) a++; if (devers) b++; if (g) d++; if ((raide || devers || g) && ou == "") faux = u; if ((raide || devers || g) && ou == "") ou = $"à {q.Length():0} m du départ : pente {pente:0.00}, aplomb {p.Aplomb(u):0.00}, obstacle {g}";
             }
             reste -= L;
         }

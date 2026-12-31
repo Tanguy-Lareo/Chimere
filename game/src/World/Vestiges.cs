@@ -139,11 +139,13 @@ public partial class Vestiges : Node
     /// <summary>Une bête sans tête, debout, tournée vers elle, au bout du regard ; sur un sol qu'on voit d'ici.</summary>
     public bool Dresse()
     {
-        var (av, dr) = _m.Cam.Plan(); float oeil = _p.Altitude(_ici) + _j.Sommet + 1.5f;
+        var troncs = _g.Encombrement().Where(o => (_g.VersScene(o.p) - _j.GlobalPosition).Length() < 75f).ToList(); var (av, dr) = _m.Cam.Plan(); float oeil = _p.Altitude(_ici) + _j.Sommet + 1.5f;
         foreach (float a in new[] { 0.30f, -0.34f, 0.18f, -0.16f, 0.48f, -0.5f }) foreach (float l in new[] { 58f, 48f, 68f })
         {
             var d = _g.Ici(_j.GlobalPosition + (av * Mathf.Cos(a) + dr * Mathf.Sin(a)) * l); float h = _p.Altitude(d); if (h < 0.2f || _p.Aplomb(d) < 0.88f || _p.Danger(d) < 2f || _p.Lieux.Any(x => Loin2(x.Dir, d) < x.Emprise + 3f)) continue;
             bool cache = false; for (float k = 0.1f; k < 0.97f && !cache; k += 0.08f) cache = _p.Altitude(_ici.Lerp(d, k).Normalized()) > Mathf.Lerp(oeil, h + 1.2f, k); if (cache) continue;
+            // Ni tronc ni feuillage entre elle et le regard.
+            var fin = new Vector2(0, l); if (troncs.Any(o => { var v = g3(o.p); return Geometry2D.GetClosestPointToSegment(v, Vector2.Zero, fin).DistanceTo(v) < o.r + 2.6f; })) continue; Vector2 g3(Vector3 q) { var v = _g.VersScene(q) - _m.Cam.GlobalPosition; var u = av * Mathf.Cos(a) + dr * Mathf.Sin(a); return new Vector2(v.Dot(new Vector3(u.Z, 0, -u.X)), v.Dot(u)); }
             if (_forme == null)
             {
                 _matForme = SecretsFormes.Mat("apparition"); var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = SecretsFormes.Marcheur(9).Maillage(), InstanceCount = 1 }; mm.SetInstanceTransform(0, Transform3D.Identity); mm.SetInstanceCustomData(0, new Color(1, 0, 0.3f, 0)); _matForme.SetShaderParameter("marche", 0f);
