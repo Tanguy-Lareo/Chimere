@@ -18,14 +18,24 @@ public static class Acces
     public const float Tient = 0.71f;
     /// <summary>Le plus long bras d'eau traversé d'une traite (m).</summary>
     public const float Bras = 60f;
+    /// <summary>Le bras d'eau que passe d'une traite la moins bonne nageuse : vingt-quatre secondes d'endurance, à un mètre et demi par seconde, et une marge. Une odeur ne mène plus au large que s'il n'y a pas d'autre chemin.</summary>
+    public const float BrasSur = 25f;
     /// <summary>Largeur du pays d'où l'on doit pouvoir venir (m).</summary>
     public const float Pays = 150f;
 
-    /// <summary>Le chemin le moins raide de « de » à moins de « touche » mètres de « but », en directions de la planète ; null s'il n'y en a pas.</summary>
-    public static List<Vector3> Chemin(Planete p, Vector3 de, Vector3 but, float touche = 6f, float pas = 4f, float pente = Pente, int max = 60000, bool contourne = false)
+    /// <summary>Le chemin le moins raide de « de » à moins de « touche » mètres de « but », en directions de la planète ; null s'il n'y en a pas. « durs » : rochers et reliefs vus d'ici, à contourner.</summary>
+    public static List<Vector3> Chemin(Planete p, Vector3 de, Vector3 but, float touche = 6f, float pas = 4f, float pente = Pente, int max = 60000, bool contourne = false, List<(Vector3 p, float r)> durs = null)
     {
         var pl = new Plan(de, p.Rayon); var fin = pl.Vers(but); var bati = contourne ? Bati(p, de, but) : null; var murs = p.Merveilles?.Toutes.Where(m => (de.DistanceTo(m.Dir) < de.DistanceTo(but) + m.Rayon / p.Rayon) && !m.Barre(m.Local(de)) && !m.Barre(m.Local(but))).ToList() ?? new();
-        Func<Vector2, bool> gene = bati == null && murs.Count == 0 ? null : v => { var d = pl.De(v); if (bati?.Invoke(d) == true) return true; foreach (var m in murs) if (m.Dir.DistanceTo(d) * p.Rayon < m.Rayon && m.Barre(m.Local(d))) return true; return false; }; var l = Avance(p, pl, Vector2.Zero, v => v.DistanceTo(fin) < touche, v => v.DistanceTo(fin), pas, pente, max, false, out _, gene); return l?.Select(v => pl.De(v)).ToList();
+        var gros = durs?.Select(o => (d: o.p.Normalized(), r: (o.r + 1f) / p.Rayon)).Where(o => o.d.DistanceTo(de) > o.r && o.d.DistanceTo(but) > o.r).ToList() ?? new();
+        Func<Vector2, bool> gene = bati == null && murs.Count == 0 && gros.Count == 0 ? null : v => { var d = pl.De(v); foreach (var o in gros) if (o.d.DistanceTo(d) < o.r) return true; if (bati?.Invoke(d) == true) return true; foreach (var m in murs) if (m.Dir.DistanceTo(d) * p.Rayon < m.Rayon && m.Barre(m.Local(d))) return true; return false; }; var l = Avance(p, pl, Vector2.Zero, v => v.DistanceTo(fin) < touche, v => v.DistanceTo(fin), pas, pente, max, false, out _, gene); return l?.Select(v => pl.De(v)).ToList();
+    }
+
+    /// <summary>Le chemin jusqu'au premier point qui convient, bras d'eau courts compris ; null s'il n'y en a pas. « gene » : ce qui se contourne, dans le plan tangent en « de ».</summary>
+    public static List<Vector3> Jusqu(Planete p, Vector3 de, Func<Vector3, float, bool> la, float pas, int max, Func<Vector2, bool> gene = null)
+    {
+        var pl = new Plan(de, p.Rayon); List<Vector2> A(float nage) => Avance(p, pl, Vector2.Zero, v => { var d = pl.De(v); return la(d, p.Altitude(d)); }, _ => 0f, pas, Pente, max, false, out _, gene, nage);
+        return (A(BrasSur) ?? A(Bras))?.Select(pl.De).ToList();   // sur une île, mieux vaut sentir l'autre rive que rien
     }
 
     /// <summary>Ce que l'on contourne en chemin : les autres lieux, leurs os et leurs murs. Pas celui où l'on va, ni celui dont on part.</summary>
@@ -86,7 +96,7 @@ public static class Acces
         loin = 0; float r = l.Emprise * 0.5f; foreach (var b in Buts(l)) { bool ok = Avance(p, new Plan(b, p.Rayon), Vector2.Zero, v => v.Length() > r + Pays, v => -v.Length() * 0.5f, 4f, pente, 40000, true, out float x) != null; loin = Mathf.Max(loin, x); if (ok) return true; } return false;
     }
 
-    static List<Vector2> Avance(Planete p, Plan pl, Vector2 de, Func<Vector2, bool> la, Func<Vector2, float> reste, float pas, float pente, int max, bool envers, out float loin, Func<Vector2, bool> gene = null)
+    static List<Vector2> Avance(Planete p, Plan pl, Vector2 de, Func<Vector2, bool> la, Func<Vector2, float> reste, float pas, float pente, int max, bool envers, out float loin, Func<Vector2, bool> gene = null, float nageMax = Bras)
     {
         loin = 0; var alt = new Dictionary<(int, int), float>(); var cout = new Dictionary<(int, int), float>(); var vient = new Dictionary<(int, int), (int, int)>(); var nage = new Dictionary<(int, int), float>(); var pris = new HashSet<(int, int)>(); var q = new PriorityQueue<(int, int), float>();
         Vector2 V((int x, int y) c) => de + new Vector2(c.x, c.y) * pas; float Sol(Vector2 v) => p.Altitude(pl.De(v)); float A((int, int) c) { if (!alt.TryGetValue(c, out float h)) alt[c] = h = Sol(V(c)); return h; }
@@ -102,7 +112,7 @@ public static class Acces
             if (pris.Count > max) return null; float h = A(c);
             for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++)
             {
-                if (a == 0 && b == 0) continue; var n = (c.Item1 + a, c.Item2 + b); if (pris.Contains(n)) continue; float L = pas * (a != 0 && b != 0 ? 1.414f : 1f), hn = A(n), bras = hn < -1f ? nage[c] + L : 0; if (bras > Bras || p.Danger(pl.De(V(n))) < 1.5f) continue;
+                if (a == 0 && b == 0) continue; var n = (c.Item1 + a, c.Item2 + b); if (pris.Contains(n)) continue; float L = pas * (a != 0 && b != 0 ? 1.414f : 1f), hn = A(n), bras = hn < -1f ? nage[c] + L : 0; if (bras > nageMax || p.Danger(pl.De(V(n))) < 1.5f) continue;
                 float raide = Mathf.Abs(Mathf.Max(hn, 0) - Mathf.Max(h, 0)) / L, e = cout[c] + L * (1f + 3f * raide * raide + (bras > 0 ? 2f : 0f)); if (e >= cout.GetValueOrDefault(n, 1e9f) || !Passe(V(c), V(n), h, hn)) continue;
                 cout[n] = e; vient[n] = c; nage[n] = bras; q.Enqueue(n, e + reste(V(n)));
             }

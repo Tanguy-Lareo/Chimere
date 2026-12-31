@@ -74,6 +74,7 @@ public partial class Monde : Node3D
             if (a == "--recette") { GetTree().Quit(Recette.Lance() == 0 ? 0 : 1); return; }
             if (a == "--planete") Session.Planete ??= new ParamPlanete();
             if (a.StartsWith("--planete=")) Session.Planete = int.Parse(a[10..]) is var g && g == new ParamPlanete().Graine ? new ParamPlanete() : ParamPlanete.Hasard(g);
+            if (a.StartsWith("--monde=")) Session.Planete = new ParamPlanete { Graine = int.Parse(a[8..]) };   // comme une graine tapée dans le générateur, qui garde les autres réglages
             if (a == "--sans-survie") _survie = false;
             if (a == "--essai") _essai = true;
             if (a == "--secrets") PlacesSecrets.Tous = true;

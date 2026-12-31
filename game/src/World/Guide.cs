@@ -28,8 +28,14 @@ public partial class Guide : Node
         var s = _m.Survie; var j = _m.Joueur;
         if (s.Souffle < s.SouffleMax * 0.45f) return j.Echouee ? "Tu sèches : retourne à l’eau" : j.Plonge ? "Tu étouffes : remonte respirer   (Espace)" : "";
         if (j.Nage && !j.Aquatique && s.Endurance < s.EnduranceMax * 0.45f) return "Tu t’épuises : regagne la rive, vite";
-        if (s.Soif < s.SoifMax * 0.30f) return (s.Soif < s.SoifMax * 0.12f ? "Tu meurs de soif : " : "Tu as soif : ") + (_m.Pistes is { Traces: > 0.5f } ? "suis les traces, ou arrête-toi et flaire" : "cherche une eau douce");
-        if (s.Faim < s.FaimMax * 0.25f) return (s.Faim < s.FaimMax * 0.12f ? "Tu meurs de faim : " : "Tu as faim : ") + (s.Mangeables.Contains("herbe") && s.Invite.Contains("brouter") ? "broute   (E)" : "arrête-toi et flaire");
+        // Des deux manques, le plus pressant : à l'agonie de faim, ce n'est pas l'eau qu'il faut chercher.
+        float soif = s.Soif / s.SoifMax, faim = s.Faim / s.FaimMax, seuil = _m.Pistes?.FaimSeuil ?? Rythme.FaimAlerte; bool aSoif = soif < (_m.Pistes?.SoifSeuil ?? Rythme.SoifAlerte), aFaim = faim < seuil;
+        if (aFaim && (!aSoif || (_m.Pistes?.FaimPresse(soif, faim) ?? faim < soif)))
+        {
+            if (s.Mangeables.Contains("herbe") && s.Invite.Contains("brouter")) return (faim < 0.12f ? "Tu meurs de faim : " : "Tu as faim : ") + "broute   (E)";
+            return faim < 0.12f ? "Tu meurs de faim : arrête-toi et flaire" : _m.Pistes?.Vivres != null ? "Rien ne te nourrit par ici : arrête-toi et flaire" : "Tu as faim : arrête-toi et flaire";
+        }
+        if (aSoif) return (soif < 0.12f ? "Tu meurs de soif : " : soif < Rythme.SoifAlerte ? "Tu as soif : " : "L’eau est loin : ") + (_m.Pistes is { Eau: not null } ? "suis les traces, ou arrête-toi et flaire" : "cherche une eau douce");
         return "";
     }
 

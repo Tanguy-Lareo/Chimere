@@ -80,6 +80,10 @@ public static class Rythme
     public const float PisteLoin = 45f;
     /// <summary>Parts de soif et de faim sous lesquelles une bête arrêtée flaire ce qui lui manque.</summary>
     public const float SoifOdeur = 0.40f, FaimOdeur = 0.35f;
+    /// <summary>Part de faim sous laquelle le conseil avertit, et marge gardée quand le premier repas est loin. Une bête que rien ne nourrit dans le pays où elle est sent son pays nourricier dès la part « cherche », jusqu'à cette distance de marche (m).</summary>
+    public const float FaimAlerte = 0.25f, FaimMarge = 0.12f, FaimCherche = 0.70f, PorteeVivres = 1500f;
+    /// <summary>La même chose pour la soif : part de la gourde sous laquelle le conseil avertit, et marge gardée quand l'eau est loin.</summary>
+    public const float SoifAlerte = 0.30f, SoifMarge = 0.10f;
     /// <summary>Immobilité avant de flairer, durée de l'odeur visible, repos avant la suivante (s).</summary>
     public const float OdeurArret = 0.8f, OdeurDuree = 6f, OdeurRepos = 3f;
     /// <summary>Distance de marche jusqu'où l'on devine une eau douce (m), et jusqu'où porte l'odeur de la nourriture (m).</summary>

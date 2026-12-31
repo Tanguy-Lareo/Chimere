@@ -193,11 +193,14 @@ public partial class Builder
         }
     }
 
+    /// <summary>La première pièce peinte, et combien d'autres : deux noms ne tenaient pas dans la ligne.</summary>
+    static string Ou(System.Collections.Generic.List<string> l) => l.Count == 0 ? "" : Slots.Label(l[0]).ToLowerInvariant() + (l.Count > 1 ? $" + {l.Count - 1}" : "");
+
     string NomCouche(Couche c, int n)
     {
         string nom = c.Outil switch { Outil.Pot => "Pot", Outil.Gomme => "Gomme", Outil.Pinceau => c.Effet == Effet.Cicatrice ? "Cicatrice" : "Pinceau", _ => Motifs.De(c.Motif).Nom };
         if (n > 1) nom += $" × {n}";
-        string ou = c.Outil is Outil.Pinceau or Outil.Gomme ? string.Join(", ", c.Traits.Select(t => t.Piece).Distinct().Take(2).Select(p => Slots.Label(p).ToLowerInvariant())) : c.Pieces.Length > 0 ? string.Join(", ", c.Pieces.Select(p => Slots.Label(p).ToLowerInvariant())) : (c.Sur & Matieres.Robe) == 0 ? "corne" : "";
+        string ou = c.Outil is Outil.Pinceau or Outil.Gomme ? Ou(c.Traits.Select(t => t.Piece).Distinct().ToList()) : c.Pieces.Length > 0 ? string.Join(", ", c.Pieces.Select(p => Slots.Label(p).ToLowerInvariant())) : (c.Sur & Matieres.Robe) == 0 ? "corne" : "";
         return ou == "" ? nom : $"{nom} : {ou}";
     }
 

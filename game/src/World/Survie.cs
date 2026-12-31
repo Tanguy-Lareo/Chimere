@@ -44,6 +44,8 @@ public partial class Survie : Node
     /// <summary>Ce que cette bouche peut manger.</summary>
     public IReadOnlySet<string> Mangeables => _regime;
     float _resistance, _nage, _endu, _tCible;
+    /// <summary>Le pays ne l'assoiffe pas plus qu'un autre.</summary>
+    public bool Sobre => _sobre;
     bool _sobre, _capNage, _essouffle, _agitAvant, _aPris;
     readonly List<(PointRessource r, float retour)> _repousse = new();
 

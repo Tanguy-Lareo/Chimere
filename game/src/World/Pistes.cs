@@ -18,11 +18,11 @@ public partial class Pistes : Node
     /// <summary>Le chemin qu'une bête à pattes prendrait jusqu'à l'eau douce : points unitaires de la planète, du départ à la rive.</summary>
     public class Chemin
     {
-        public List<Vector3> Pts = new(); public readonly List<List<Vector3>> Autres = new(); public Vector3 But; public float Long;
+        public List<Vector3> Pts = new(); public readonly List<List<Vector3>> Autres = new(); public Vector3 But; public float Long; public Flair Quoi;
         public Transform3D[] Pas; public Color[] Sorte;
     }
 
-    public enum Flair { Rien, Eau, Sang, Fruit, Poisson }
+    public enum Flair { Rien, Eau, Sang, Fruit, Poisson, Herbe, Vase }
 
     /// <summary>L'eau que les traces indiquent, ou rien.</summary>
     public Chemin Eau { get; private set; }
@@ -58,20 +58,20 @@ public partial class Pistes : Node
         if (_m?.Survie is not { } s) return; float dt = (float)delta; var p = _j.GlobalPosition; var ici = _g.Ici(p); bool dessous = _g.Dedans(p + Vector3.Up * 0.3f) > 0.3f, vit = Active && !s.Mort && !dessous;
         if (_trouve is { } c) { _trouve = null; Pose(c); }
         float soif = _j.Aquatique ? 1f : s.Soif / s.SoifMax, faim = s.Faim / s.FaimMax; bool cherche = vit && !_j.Aquatique && soif < Rythme.SoifTraces;
-        if (cherche && !_cherche && (_tCherche -= dt) <= 0) { _tCherche = 1f; if (Eau == null ? !_rien || ici.DistanceTo(_dici) * _g.P.Rayon > 60f : Ecart(ici) > Rythme.PisteLoin) Lance(ici); }
+        if (cherche && !_cherche && (_tCherche -= dt) <= 0) { _tCherche = 1f; if ((!_rien || ici.DistanceTo(_dici) * _g.P.Rayon > 60f) && (Eau == null || Ecart(Eau, ici) > Rythme.PisteLoin)) Lance(ici); }
         // Bue, l'eau ne se remarque plus ; les traces s'effacent.
         Traces = Mathf.MoveToward(Traces, Eau != null && vit && (cherche || Traces > 0.02f && soif < 0.85f) ? 1f : 0f, dt * 0.4f); _pas.Visible = Traces > 0.01f; _mPas.SetShaderParameter("force", Traces);
         _nuees = Mathf.MoveToward(_nuees, Eau != null && vit && (cherche || soif < 0.85f) ? 1f : 0f, dt * 0.25f); _nuee.Visible = _oiseaux.Visible = _nuees > 0.01f; _mNuee.SetShaderParameter("force", _nuees); _mOiseaux.SetShaderParameter("force", _nuees);
         if (Traces >= 1f && !_dit && Eau != null) { _dit = true; if (soif < Rythme.SoifTraces) _m.Hud.Note("Des traces fraîches. Toutes vont du même côté."); }
         if ((_t -= dt) <= 0) { _t = 0.25f; Couche(p); Charogne(p, vit && faim < 0.6f && s.Mangeables.Contains("proie")); }
         _vautours = Mathf.MoveToward(_vautours, _charogne != null ? 1f : 0f, dt * 0.4f); _charognards.Visible = _vautours > 0.01f; _mCharognards.SetShaderParameter("force", _vautours);
-        Flaire(ici, soif, faim, vit, dt);
+        Affame(ici, faim, vit, dt); Flaire(ici, soif, faim, vit, dt);
     }
 
     /// <summary>Où en est la recherche, pour les essais.</summary>
-    public string Etat(Vector3 ici) => $"{(_cherche ? "cherche encore" : _rien ? "rien trouvé" : "trouvé")}, {(Eau == null ? "aucune piste" : $"piste à {Ecart(ici):0} m d'ici")}, visible à {Traces:0.0}";
+    public string Etat(Vector3 ici) => $"{(_cherche ? "cherche encore" : _rien ? "rien trouvé" : "trouvé")}, {(Eau == null ? "aucune piste" : $"piste à {Ecart(Eau, ici):0} m d'ici")}, visible à {Traces:0.0}";
 
-    float Ecart(Vector3 ici) { float m = 9f; foreach (var q in Eau.Pts) m = Mathf.Min(m, q.DistanceTo(ici)); return m * _g.P.Rayon; }
+    float Ecart(Chemin c, Vector3 ici) { float m = 9f; foreach (var q in c.Pts) m = Mathf.Min(m, q.DistanceTo(ici)); return m * _g.P.Rayon; }
 
     void Lance(Vector3 ici)
     {
@@ -121,37 +121,46 @@ public partial class Pistes : Node
         if (_tOdeur < Rythme.OdeurDuree) { float f = Mathf.Min(Bruit.Lisse(0f, 0.8f, _tOdeur), Bruit.Lisse(Rythme.OdeurDuree, Rythme.OdeurDuree - 1.6f, _tOdeur)); _mFilets.SetShaderParameter("force", f); _mFilets.SetShaderParameter("age", _tOdeur); return; }
         if (Odeur != Flair.Rien) { Odeur = Flair.Rien; _filets.Visible = false; }
         if (_arret < Rythme.OdeurArret || _repos > 0) return;
-        string offre = _m.Survie.Invite; bool aSoif = soif < Rythme.SoifOdeur && !offre.Contains("boire"), aFaim = faim < Rythme.FaimOdeur && !offre.StartsWith("E ");   // ce qu'elle a sous le nez, elle n'a pas à le chercher
+        string offre = _m.Survie.Invite; bool aSoif = soif < Mathf.Max(Rythme.SoifOdeur, SoifSeuil + 0.05f) && !offre.Contains("boire"), aFaim = faim < Mathf.Max(Rythme.FaimOdeur, FaimSeuil + 0.05f) && !offre.StartsWith("E ");   // ce qu'elle a sous le nez, elle n'a pas à le chercher
          if (!aSoif && !aFaim) return;
         List<Vector3> l = null; var quoi = Flair.Rien;
-        if (aSoif && (!aFaim || soif <= faim) && Eau != null) { quoi = Flair.Eau; l = Suite(ici); }
-        else if (aFaim && Repas(ici) is { } r) { quoi = r.quoi; int n = 24; float loin = Mathf.Min(34f, ici.DistanceTo(r.d) * _g.P.Rayon), u = loin / Mathf.Max(0.5f, ici.DistanceTo(r.d) * _g.P.Rayon); l = Enumerable.Range(0, n + 1).Select(i => ici.Slerp(r.d, u * i / n).Normalized()).ToList(); Source = r.d; }
-        else if (aSoif && Eau != null) { quoi = Flair.Eau; l = Suite(ici); }
+        if (aSoif && (!aFaim || !FaimPresse(soif, faim)) && Eau != null) { quoi = Flair.Eau; l = Suite(Eau, ici); }
+        else if (aFaim && !Vain(ici) && Repas(ici) is { } r)
+        {
+            // À pattes, l'odeur suit le chemin qu'elle peut prendre : droit devant, elle menait parfois au pied d'une paroi.
+            if (_j.Aisance < 1f && !_j.Aquatique) { if (_approche is not { } a || a.Pts[0].DistanceTo(ici) * _g.P.Rayon > 2f) { Approche(ici); return; } _approche = null; quoi = a.Quoi; l = Suite(a, ici); Source = a.But; }
+            else { quoi = r.quoi; int n = 24; float loin = Mathf.Min(34f, ici.DistanceTo(r.d) * _g.P.Rayon), u = loin / Mathf.Max(0.5f, ici.DistanceTo(r.d) * _g.P.Rayon); l = Enumerable.Range(0, n + 1).Select(i => ici.Slerp(r.d, u * i / n).Normalized()).ToList(); Source = r.d; }
+        }
+        else if (aFaim && Vivres != null) { quoi = Vivres.Quoi; l = Suite(Vivres, ici); Source = Vivres.But; }
+        else if (aSoif && Eau != null) { quoi = Flair.Eau; l = Suite(Eau, ici); }
         if (l == null || l.Count < 3) { _repos = 1f; return; }
         if (quoi == Flair.Eau) Source = Eau.But; Odeur = quoi; _tOdeur = 0; _repos = Rythme.OdeurDuree + Rythme.OdeurRepos; Tisse(l, quoi);
     }
 
-    /// <summary>De la bête au chemin de l'eau, puis trente mètres de ce chemin.</summary>
-    List<Vector3> Suite(Vector3 ici)
+    /// <summary>De la bête au chemin de l'eau ou de la nourriture, puis trente mètres de ce chemin.</summary>
+    List<Vector3> Suite(Chemin c, Vector3 ici)
     {
-        var p = Eau.Pts; float r = _g.P.Rayon; int k = 0; float m = 9f; for (int i = 0; i < p.Count; i++) if (p[i].DistanceTo(ici) is var d && d < m) { m = d; k = i; }
+        var p = c.Pts; float r = _g.P.Rayon; int k = 0; float m = 9f; for (int i = 0; i < p.Count; i++) if (p[i].DistanceTo(ici) is var d && d < m) { m = d; k = i; }
         var l = new List<Vector3> { ici }; float fait = 0; for (int i = Mathf.Min(k + 2, p.Count - 1); i < p.Count && fait < 34f; i++) { fait += p[i].DistanceTo(l[^1]) * r; if (p[i].DistanceTo(l[^1]) * r > 0.4f) l.Add(p[i]); }
         // Trois points au moins, à pas réguliers.
         var f = new List<Vector3>(); for (int i = 0; i + 1 < l.Count; i++) { int n = Mathf.Max(1, Mathf.CeilToInt(l[i].DistanceTo(l[i + 1]) * r / 1.4f)); for (int q = 0; q < n; q++) f.Add(l[i].Slerp(l[i + 1], q / (float)n).Normalized()); } if (l.Count > 1) f.Add(l[^1]); return f;
     }
 
     /// <summary>Ce que cette bouche peut manger de plus proche, et à quoi cela sent.</summary>
-    public (Vector3 d, Flair quoi)? Repas(Vector3 ici)
+    public (Vector3 d, Flair quoi)? Repas(Vector3 ici) { var l = Mets(); return l.Count > 0 ? (_g.Ici(l[0].x), l[0].quoi) : null; }
+
+    /// <summary>Tout ce que cette bouche peut manger à portée de flair, du plus tentant au moins tentant.</summary>
+    List<(Vector3 x, Flair quoi, float d)> Mets()
     {
-        var s = _m.Survie; var p = _j.GlobalPosition; float mieux = Rythme.PorteeOdeurFaim; Vector3? ou = null; var quoi = Flair.Rien; bool vole = _j.Aisance >= 1f;
-        void Vois(Vector3 x, Flair f, float poids) { float d = new Vector2(x.X - p.X, x.Z - p.Z).Length() * poids; if (d < mieux) { mieux = d; ou = x; quoi = f; } }
+        var s = _m.Survie; var p = _j.GlobalPosition; bool vole = _j.Aisance >= 1f; var l = new List<(Vector3 x, Flair quoi, float d)>();
+        void Vois(Vector3 x, Flair f, float poids) { float d = new Vector2(x.X - p.X, x.Z - p.Z).Length() * poids; if (d < Rythme.PorteeOdeurFaim) l.Add((x, f, d)); }
         foreach (var r in _g.Ressources) if (r.Present && s.Mangeables.Contains(r.Aliment)) { var x = r.Position; if (vole || x.Y - Mathf.Max(_g.HeightAt(x.X, x.Z), _g.Eau(x.X, x.Z)) < _j.Portee) Vois(x, Flair.Fruit, 1f); }
         if (_m.Faune != null) foreach (var a in _m.Faune.Betes) if (a.Absent <= 0 && !a.Dessous && s.Mangeables.Contains(a.Aliment)) Vois(a.Pos, a.Aliment == "poisson" ? Flair.Poisson : Flair.Sang, 1.3f);
         if (_m.Sauvages != null && s.Mangeables.Contains("proie")) foreach (var b in _m.Sauvages.Betes) if (!b.Vivante && b.Viande > 0 && b.Dessous == false) Vois(b.Pos, Flair.Sang, 0.5f);
-        return ou is { } o ? (_g.Ici(o), quoi) : null;
+        l.Sort((a, b) => a.d.CompareTo(b.d)); return l;
     }
 
-    static Color Teinte(Flair f) => f switch { Flair.Eau => new(0.46f, 0.72f, 0.76f), Flair.Sang => new(0.52f, 0.10f, 0.07f), Flair.Fruit => new(0.74f, 0.58f, 0.22f), _ => new(0.50f, 0.62f, 0.44f) };
+    static Color Teinte(Flair f) => f switch { Flair.Eau => new(0.46f, 0.72f, 0.76f), Flair.Sang => new(0.52f, 0.10f, 0.07f), Flair.Fruit => new(0.74f, 0.58f, 0.22f), Flair.Herbe => new(0.20f, 0.42f, 0.10f), Flair.Vase => new(0.44f, 0.38f, 0.28f), _ => new(0.50f, 0.62f, 0.44f) };
 
     void Tisse(List<Vector3> l, Flair quoi)
     {
@@ -178,7 +187,14 @@ public partial class Pistes : Node
     {
         // De près d'abord, au plus fin ; puis de plus loin ; perchée sur un plateau, la bête finit par en dévaler le bord.
         var pl = new Plan(ici, p.Rayon); var gene = new Gene(pl, durs); var l = Marche(p, pl, gene, Vector2.Zero, 7f, 300f, vole, true) ?? Marche(p, pl, gene, Vector2.Zero, 10f, 620f, vole, true) ?? Marche(p, pl, gene, Vector2.Zero, 18f, Rythme.PorteeEau, vole, true)
-            ?? Marche(p, pl, gene, Vector2.Zero, 10f, 620f, vole, true, true) ?? Marche(p, pl, gene, Vector2.Zero, 4f, 420f, vole, true, true); if (l == null) return null;
+            ?? Marche(p, pl, gene, Vector2.Zero, 10f, 620f, vole, true, true) ?? Marche(p, pl, gene, Vector2.Zero, 4f, 420f, vole, true, true);
+        if (l == null)
+        {
+            // Sur une île, rien ne mène à l'eau douce à pied : le chemin passe à la nage, par les bras d'eau les plus courts.
+            bool Douce(Vector3 d, float h) => h < -0.10f && p.EauDouce(d);
+            if (vole || (Acces.Jusqu(p, ici, Douce, 6f, 40000, gene.En) ?? Acces.Jusqu(p, ici, Douce, 6f, 40000)) is not { Count: > 1 } gue) return null;
+            var i = new Chemin { But = gue[^1], Pts = gue }; for (int k = 1; k < gue.Count; k++) i.Long += gue[k].DistanceTo(gue[k - 1]) * p.Rayon; if (i.Long > Rythme.PorteeEau) return null; Empreint(p, i, new Random(graine)); return i;
+        }
         var but = l[0][^1]; if (l[0].Count > 1) { var a = l[0][^2]; for (int i = 1; i <= 24; i++) { var q = a.Lerp(l[0][^1], i / 24f); if (p.Altitude(pl.De(q)) < -0.02f) { but = q; break; } } l[0][^1] = but; }
         var c = new Chemin { But = pl.De(but), Pts = Courbe(l[0], p, pl, gene, vole).Select(pl.De).ToList() }; for (int i = 1; i < c.Pts.Count; i++) c.Long += c.Pts[i].DistanceTo(c.Pts[i - 1]) * p.Rayon;
         // D'où viennent les autres : cinq pistes parties d'ailleurs, qui se fondent en approchant.
@@ -203,13 +219,13 @@ public partial class Pistes : Node
         return (a, b, d, ou);
     }
 
-    /// <summary>Ce qu'une bête à pattes contourne, rangé par cases de douze mètres. Ce qui touche déjà le départ ne compte pas.</summary>
+    /// <summary>Ce qu'une bête à pattes contourne, rangé par cases de douze mètres. Ce qui touche déjà le départ se resserre pour l'en laisser sortir.</summary>
     class Gene
     {
         readonly Dictionary<(int, int), List<(Vector2 p, float r)>> _c = new();
         public Gene(Plan pl, List<(Vector3 p, float r)> l)
         {
-            if (l == null) return; foreach (var (q, r0) in l) { var d = q.Normalized(); if (d.Dot(pl.Dir) < 0.5f) continue; var p = pl.Vers(d); float r = r0 + 0.9f; if (p.Length() < r + 1f) continue; int n = Mathf.CeilToInt(r / 12f); var (i, j) = K(p); for (int a = -n; a <= n; a++) for (int b = -n; b <= n; b++) { if (!_c.TryGetValue((i + a, j + b), out var c)) _c[(i + a, j + b)] = c = new(); c.Add((p, r)); } }
+            if (l == null) return; foreach (var (q, r0) in l) { var d = q.Normalized(); if (d.Dot(pl.Dir) < 0.5f) continue; var p = pl.Vers(d); float r = r0 + 0.9f; if (p.Length() < r + 1f && (r = p.Length() - 1f) < 0.3f) continue; int n = Mathf.CeilToInt(r / 12f); var (i, j) = K(p); for (int a = -n; a <= n; a++) for (int b = -n; b <= n; b++) { if (!_c.TryGetValue((i + a, j + b), out var c)) _c[(i + a, j + b)] = c = new(); c.Add((p, r)); } }
         }
         static (int, int) K(Vector2 p) => (Mathf.FloorToInt(p.X / 12f), Mathf.FloorToInt(p.Y / 12f));
         public bool En(Vector2 x) { if (_c.TryGetValue(K(x), out var l)) foreach (var (p, r) in l) if (p.DistanceSquaredTo(x) < r * r) return true; return false; }
@@ -235,10 +251,11 @@ public partial class Pistes : Node
 
     /// <summary>
     /// Avance de proche en proche depuis un point, comme une bête à pattes : ni mer, ni feu, ni paroi. Avec « eau », s'arrête à la première
-    /// eau douce et rend ce seul chemin ; sinon rend un chemin par bout de la zone atteinte.
+    /// eau douce (ou au premier point que « but » admet) et rend ce seul chemin ; « mer » : elle nage et ne quitte pas l'eau ; sinon rend un chemin par bout de la zone atteinte.
     /// </summary>
-    static List<List<Vector2>> Marche(Planete p, Plan pl, Gene gene, Vector2 de, float pas, float portee, bool vole, bool eau, bool devale = false)
+    static List<List<Vector2>> Marche(Planete p, Plan pl, Gene gene, Vector2 de, float pas, float portee, bool vole, bool eau, bool devale = false, Func<Vector3, float, bool> but = null, bool mer = false)
     {
+        bool libre = vole || mer;
         int n = Mathf.CeilToInt(portee / pas), w = 2 * n + 1; var alt = new float[w * w]; Array.Fill(alt, float.NaN); var cout = new float[w * w]; Array.Fill(cout, 1e9f); var vient = new int[w * w]; var pris = new bool[w * w];
         Vector2 V(int i) => de + new Vector2(i % w - n, i / w - n) * pas; float A(int i) => float.IsNaN(alt[i]) ? alt[i] = p.Altitude(pl.De(V(i))) : alt[i];
         List<Vector2> Remonte(int i) { var l = new List<Vector2>(); for (int k = i; ; k = vient[k]) { l.Add(V(k)); if (k == vient[k]) break; } l.Reverse(); return l; }
@@ -246,13 +263,13 @@ public partial class Pistes : Node
         while (q.TryDequeue(out int i, out float c))
         {
             if (pris[i]) continue; pris[i] = true; if (c > portee * 1.6f) break; float h = A(i); var d = pl.De(V(i));
-            if (eau && h < -0.10f && p.EauDouce(d)) return new() { Remonte(i) };
-            if (i != o && !vole && (h < -0.35f || p.Danger(d) < 1.5f)) continue;
+            if (eau && (but != null ? but(d, h) : h < -0.10f && p.EauDouce(d))) return new() { Remonte(i) };
+            if (i != o && !vole && (mer ? h > -1.5f : h < -0.35f || p.Danger(d) < 1.5f)) continue;
             int x = i % w, y = i / w; bool bord = false;
             for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++)
             {
                 if (a == 0 && b == 0) continue; int u = x + a, v = y + b; if (u < 0 || v < 0 || u >= w || v >= w) { bord = true; continue; } int k = v * w + u; if (pris[k]) continue; float L = pas * (a != 0 && b != 0 ? 1.414f : 1f), raide = Mathf.Abs(A(k) - h) / L; bool descend = devale && A(k) < h;
-                if (!vole && raide > (descend ? 1.4f : 0.62f)) continue; float e = c + L * (1f + (vole ? 0.1f : 2.5f) * raide * raide); if (e < cout[k] && (vole || Passe(p, pl, gene, V(i), V(k), h, A(k), false, eau, !eau, devale))) { cout[k] = e; vient[k] = i; q.Enqueue(k, e); }
+                if (!libre && raide > (descend ? 1.4f : 0.62f)) continue; float e = c + L * (1f + (libre ? 0.1f : 2.5f) * raide * raide); if (e < cout[k] && (libre || Passe(p, pl, gene, V(i), V(k), h, A(k), false, eau, !eau, devale))) { cout[k] = e; vient[k] = i; q.Enqueue(k, e); }
             }
             if (!eau && (bord || c > portee * 0.75f)) bouts.Add(Remonte(i));
         }
