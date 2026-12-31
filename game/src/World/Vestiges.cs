@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using Chimere.Core;
 
@@ -63,9 +64,9 @@ public partial class Vestiges : Node
 
     public override void _PhysicsProcess(double delta)
     {
-        if (_g == null) return; float dt = (float)delta; SuitForme(dt); if ((_t -= dt) > 0) return; _t = 0.25f; _ici = _g.Ici(_j.GlobalPosition); Pose prochaine = null; float mieux = 150f;
-        foreach (var q in Poses) { float d = Loin(q.Dir); if (q.N != null && d > 185f) { q.N.QueueFree(); q.N = null; } else if (q.N == null && d < mieux) { mieux = d; prochaine = q; } }
-        if (prochaine != null) Leve(prochaine); if (!Regarde) return;
+        if (_g == null) return; float dt = (float)delta; SuitForme(dt); SuitChantier(); if (_etape >= 0) Avance(); if ((_t -= dt) > 0) return; _t = 0.25f; _ici = _g.Ici(_j.GlobalPosition); Pose prochaine = null; float mieux = 150f;
+        foreach (var q in Poses) { float d = Loin(q.Dir); if (q.N != null && d > 185f) { q.N.QueueFree(); q.N = null; } else if (q.N == null && _chantier == null && d < mieux) { mieux = d; prochaine = q; } }
+        if (prochaine != null) Commence(prochaine); if (!Regarde) return;
         _pas.Enqueue(_ici); while (_pas.Count > 16) _pas.Dequeue(); Vide += 0.25f; _attente -= 0.25f; _tApparition -= 0.25f; _tPanique -= 0.25f;
         if (_m.Sauvages is { } s) foreach (var b in s.Betes) if (b.Joueur && b.Vivante && b.Etat == Etat.Attaque && b.Pos.DistanceTo(_j.GlobalPosition) < 14f) Vide = 0;
         foreach (var q in Poses)
@@ -74,7 +75,7 @@ public partial class Vestiges : Node
             if (d < 34f && !q.Dit) { q.Dit = true; Son.Sons.Moi?.Joue(Bruits[(int)q.G], q.N.GlobalPosition + Vector3.Up, -3f, 0.8f, 14f, 2); }
             if (d < Rythme.VestigeVue + _j.Longueur * 0.4f && (d < 4f || _m.Cam.IsPositionInFrustum(q.N.GlobalPosition + Vector3.Up * 0.7f))) { Trouve(q); break; }
         }
-        if (Vide > Rythme.VestigeVide && _attente <= 0) Cherche();
+        if (Vide > Rythme.VestigeVide && _attente <= 0 && _etape < 0) Cherche();
     }
 
     void Trouve(Pose q)
@@ -95,40 +96,75 @@ public partial class Vestiges : Node
         float tot = Vide > Rythme.VestigeVide * 1.8f ? 60f * 5f : 0;
         if (_tPanique <= tot && calme && _m.Sauvages?.Affole(_ici, R(0, 1) < 0.5f) is int n && n > 1) { _tPanique = 60f * R(7f, 11f); Vide = 0; Paniques++; _m.Hud.Note(_r.Next(2) == 0 ? "Elles fuient toutes du même côté. Pas à cause de toi." : "Un silence. Puis elles courent.", 2.5f); Son.Sons.Moi?.Joue("loin/plainte", _j.GlobalPosition + _m.Cam.Plan().avant * -45f + Vector3.Up * 4f, -2f, 0.5f, 50f, 4); Vecu?.Invoke("panique"); return; }
         if (_tApparition <= tot && calme && !_j.Nage && Dresse()) { _tApparition = 60f * R(9f, 14f); _attente = 16f; return; }
-        if (Place() is { } q) { _devant = q; _mieux = 999f; Poses.Add(q); Garde(); Leve(q); _attente = 0; }
+        _etape = 0;
+    }
+
+    /// <summary>Distances essayées, une par image : chacune sonde le sol en des dizaines de points.</summary>
+    static readonly float[] Distances = { 62f, 74f, 86f, 98f, 110f, 122f, 134f };
+    int _etape = -1; public float PireChoix, PirePose;
+
+    /// <summary>Une distance de plus. L'endroit trouvé, ce qui s'y trouve se sculpte ensuite sur un autre fil.</summary>
+    void Avance()
+    {
+        if (!Regarde) { _etape = -1; return; } _ici = _g.Ici(_j.GlobalPosition);
+        if (Place(Distances[_etape]) is { } q) { _etape = -1; _devant = q; _mieux = 999f; Poses.Add(q); Garde(); _attente = 0; } else if (++_etape >= Distances.Length) _etape = -1;
     }
 
     /// <summary>Une place au bord du chemin qu'elle suit : celui du conseil (rien au-delà du but : on y sera bientôt), sinon tout droit. Assez loin, ou derrière un relief, pour qu'on ne la voie pas paraître.</summary>
-    public Pose Place(Vestige? force = null)
+    public Pose Place(Vestige? force = null) { foreach (float l in Distances) if (Place(l, force) is { } q) return q; return null; }
+
+    Pose Place(float l, Vestige? force = null) { ulong t0 = Time.GetTicksUsec(); var q = Sonde(l, force); PireChoix = Mathf.Max(PireChoix, (Time.GetTicksUsec() - t0) / 1000f); return q; }
+
+    Pose Sonde(float l, Vestige? force)
     {
         Vector3? Route(float l) { bool suivi = false; if (_m.Aventure?.Guide?.Devant(l, out suivi) is { } c) return c; if (suivi) return null; var de = _pas.Count > 8 ? _pas.Peek() : _ici; var v = _ici - de; return v.Length() * _p.Rayon < 5f ? null : (_ici + v.Normalized() * (l / _p.Rayon)).Normalized(); }
+        if (Route(l) is not { } c || Route(l + 8f) is not { } c2) return null; var sens = c2 - c; if (sens.Length() < 1e-5f) return null; var cote = sens.Cross(c).Normalized();
         var durs = _g.Encombrement(); int vus = Poses.Count; float oeil = _p.Altitude(_ici) + _j.Sommet + 1.5f;
-        foreach (float l in new[] { 62f, 74f, 86f, 98f, 110f, 122f, 134f })
+        for (int e = 0; e < 4; e++)
         {
-            if (Route(l) is not { } c || Route(l + 8f) is not { } c2) continue; var sens = c2 - c; if (sens.Length() < 1e-5f) continue; var cote = sens.Cross(c).Normalized();
-            for (int e = 0; e < 4; e++)
-            {
-                float s = (e % 2 == 0 ? 1 : -1) * R(3.4f, 6.5f); var d = (c + cote * (s / _p.Rayon)).Normalized(); float h = _p.Altitude(d), loin = Loin(d); if (h > 40f && _p.AltitudeNue(d) < h - 3f) continue; bool eau = h < -0.15f, vase = h is > -1.3f and < 0.25f && _p.ZoneAt(d) is Zone.Marais or Zone.Jungle or Zone.Lagon;
-                if (_p.Danger(d) < 4f || !eau && _p.Aplomb(d) < 0.90f || h is > -0.15f and < 0.12f && !vase || _p.Merveilles?.Pres(d, 6f) == true || _p.Lieux.Any(x => x.Dir.DistanceTo(d) * _p.Rayon < x.Emprise + 9f) || _p.Suintements.Any(x => x.Dir.DistanceTo(d) * _p.Rayon < x.Bord) || Poses.Any(x => x.Dir.DistanceTo(d) * _p.Rayon < 45f) || durs.Any(x => x.p.Normalized().DistanceTo(d) * _p.Rayon < x.r + 1.6f)) continue;
-                bool cache = false; for (float k = 0.25f; k < 0.95f && !cache; k += 0.1f) cache = _p.Altitude(_ici.Lerp(d, k).Normalized()) > Mathf.Lerp(oeil, h + 2.2f, k); if (!cache && loin < 92f) continue;
-                float soif = Biomes.De(_p.ZoneAt(d))?.Soif ?? 1f; var genres = force is { } f ? new[] { f } : Enum.GetValues<Vestige>().Where(g => eau || vase ? g == Vestige.Derive ? h < -0.7f : g == Vestige.Enlisee ? vase && h > -1.3f : g == Vestige.Pieu && h > -1.0f : !Humide(g)).ToArray(); if (genres.Length == 0) continue;
-                // Ce qu'on a le moins vu d'abord ; une source, là où l'on a soif.
-                var g = genres.OrderBy(x => Poses.Count(q => q.G == x) + Poses.Skip(vus - 3).Count(q => q.G == x) * 2 + R(0, 1.4f) - (x == Vestige.Source && soif > 1.3f ? 1.5f : 0)).First(); var dites = Poses.Where(q => q.G == g).Select(q => q.Phrase).ToList(); int ph = Enumerable.Range(0, Phrases[(int)g].Length).OrderBy(i => dites.Count(x => x == i) + R(0, 0.9f)).First();
-                var b = Planete.Base(d); var vers = c - d; return new Pose { G = g, Dir = d, Cap = Mathf.Atan2(vers.Dot(b.X), vers.Dot(b.Z)) + R(-0.4f, 0.4f) + (g is Vestige.Traces ? Mathf.Pi / 2 : g is Vestige.Mue or Vestige.Derive or Vestige.Enlisee ? 1.1f : 0), Graine = _r.Next(1 << 20), Phrase = ph };
-            }
+            float s = (e % 2 == 0 ? 1 : -1) * R(3.4f, 6.5f); var d = (c + cote * (s / _p.Rayon)).Normalized(); float h = _p.Altitude(d), loin = Loin(d); if (h > 40f && _p.AltitudeNue(d) < h - 3f) continue; bool eau = h < -0.15f, vase = h is > -1.3f and < 0.25f && _p.ZoneAt(d) is Zone.Marais or Zone.Jungle or Zone.Lagon;
+            if (_p.Danger(d) < 4f || !eau && _p.Aplomb(d) < 0.90f || h is > -0.15f and < 0.12f && !vase || _p.Merveilles?.Pres(d, 6f) == true || _p.Lieux.Any(x => x.Dir.DistanceTo(d) * _p.Rayon < x.Emprise + 9f) || _p.Suintements.Any(x => x.Dir.DistanceTo(d) * _p.Rayon < x.Bord) || Poses.Any(x => x.Dir.DistanceTo(d) * _p.Rayon < 45f) || durs.Any(x => x.p.Normalized().DistanceTo(d) * _p.Rayon < x.r + 1.6f)) continue;
+            bool cache = false; for (float k = 0.25f; k < 0.95f && !cache; k += 0.1f) cache = _p.Altitude(_ici.Lerp(d, k).Normalized()) > Mathf.Lerp(oeil, h + 2.2f, k); if (!cache && loin < 92f) continue;
+            float soif = Biomes.De(_p.ZoneAt(d))?.Soif ?? 1f; var genres = force is { } f ? new[] { f } : Enum.GetValues<Vestige>().Where(g => eau || vase ? g == Vestige.Derive ? h < -0.7f : g == Vestige.Enlisee ? vase && h > -1.3f : g == Vestige.Pieu && h > -1.0f : !Humide(g)).ToArray(); if (genres.Length == 0) continue;
+            // Ce qu'on a le moins vu d'abord ; une source, là où l'on a soif.
+            var g = genres.OrderBy(x => Poses.Count(q => q.G == x) + Poses.Skip(vus - 3).Count(q => q.G == x) * 2 + R(0, 1.4f) - (x == Vestige.Source && soif > 1.3f ? 1.5f : 0)).First(); var dites = Poses.Where(q => q.G == g).Select(q => q.Phrase).ToList(); int ph = Enumerable.Range(0, Phrases[(int)g].Length).OrderBy(i => dites.Count(x => x == i) + R(0, 0.9f)).First();
+            var b = Planete.Base(d); var vers = c - d; return new Pose { G = g, Dir = d, Cap = Mathf.Atan2(vers.Dot(b.X), vers.Dot(b.Z)) + R(-0.4f, 0.4f) + (g is Vestige.Traces ? Mathf.Pi / 2 : g is Vestige.Mue or Vestige.Derive or Vestige.Enlisee ? 1.1f : 0), Graine = _r.Next(1 << 20), Phrase = ph };
         }
         return null;
     }
 
+    (Pose q, Task<(VestigesFormes.Corps c, Transform3D t)> t)? _chantier;
+
+    void Commence(Pose q) { if (q.G is Vestige.Ossements or Vestige.Traces) Leve(q); else _chantier = (q, Task.Run(() => Sculpte(q))); }
+
+    void SuitChantier()
+    {
+        if (_chantier is not { } c || !c.t.IsCompleted) return; _chantier = null;
+        if (c.t.IsCompletedSuccessfully) { if (c.q.N == null && Poses.Contains(c.q)) Dresse(c.q, c.t.Result); } else { GD.PushError($"[vestige] {c.q.G} : {c.t.Exception?.InnerException}"); Poses.Remove(c.q); }
+    }
+
+    /// <summary>Tout de suite, d'une traite (essais et prises de vue) ; les os et les traces sont assez légers pour l'être toujours.</summary>
     public void Leve(Pose q)
     {
-        if (q.G is Vestige.Ossements or Vestige.Traces) { var s = new Signes.Site { G = q.G == Vestige.Ossements ? Signes.Genre.Carcasse : Signes.Genre.Empreintes, Dir = q.Dir, Cap = q.Cap, Graine = q.Graine }; _signes.Leve(s); q.N = s.N; q.R = 1.2f; return; }
-        float a = _p.Altitude(q.Dir), y0 = Humide(q.G) ? Mathf.Max(a, 0f) : a; var t = new Transform3D(Planete.Base(q.Dir) * new Basis(Vector3.Up, q.Cap), q.Dir * (_p.Rayon + y0)); var inv = t.AffineInverse(); q.N = new Node3D { Name = "Vestige" + q.G, Transform = t };
+        ulong t0 = Time.GetTicksUsec();
+        if (q.G is Vestige.Ossements or Vestige.Traces) { var s = new Signes.Site { G = q.G == Vestige.Ossements ? Signes.Genre.Carcasse : Signes.Genre.Empreintes, Dir = q.Dir, Cap = q.Cap, Graine = q.Graine }; _signes.Leve(s); q.N = s.N; q.R = 1.2f; PirePose = Mathf.Max(PirePose, (Time.GetTicksUsec() - t0) / 1000f); return; }
+        Dresse(q, Sculpte(q));
+    }
+
+    /// <summary>Que du calcul : se fait hors du fil du jeu.</summary>
+    (VestigesFormes.Corps, Transform3D) Sculpte(Pose q)
+    {
+        float a = _p.Altitude(q.Dir), y0 = Humide(q.G) ? Mathf.Max(a, 0f) : a; var t = new Transform3D(Planete.Base(q.Dir) * new Basis(Vector3.Up, q.Cap), q.Dir * (_p.Rayon + y0)); var inv = t.AffineInverse();
         float Sol(float x, float z) { var d = (t * new Vector3(x, 0, z)).Normalized(); return (inv * (d * (_p.Rayon + _p.Altitude(d)))).Y; }
-        var zone = _p.ZoneAt(q.Dir); var c = VestigesFormes.Batit(q.G, q.Graine, q.Phrase, Sol, Biomes.Tous[(int)(zone == Zone.Mer ? Zone.Lagon : zone)].Roche); q.R = c.Rayon;
+        var zone = _p.ZoneAt(q.Dir); var c = VestigesFormes.Batit(q.G, q.Graine, q.Phrase, Sol, Biomes.Tous[(int)(zone == Zone.Mer ? Zone.Lagon : zone)].Roche); return (c, t);
+    }
+
+    void Dresse(Pose q, (VestigesFormes.Corps c, Transform3D t) fait)
+    {
+        ulong t0 = Time.GetTicksUsec(); var c = fait.c; q.N = new Node3D { Name = "Vestige" + q.G, Transform = fait.t }; q.R = c.Rayon;
         foreach (var (f, mat, ombre) in new[] { (c.Dur, _solide, true), (c.Mou, _solide, true), (c.Fil, _fil, false) }) if (f.V.Count > 0) q.N.AddChild(new MeshInstance3D { Mesh = f.Maillage(mat), VisibilityRangeEnd = 190f, CastShadow = ombre ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
         if (c.Dur.V.Count > 0) { var corps = new StaticBody3D { CollisionLayer = 1, CollisionMask = 0 }; corps.AddChild(new CollisionShape3D { Shape = new ConcavePolygonShape3D { Data = c.Dur.V.ToArray(), BackfaceCollision = true } }); q.N.AddChild(corps); }
-        _g.AddChild(q.N);
+        _g.AddChild(q.N); PirePose = Mathf.Max(PirePose, (Time.GetTicksUsec() - t0) / 1000f);
     }
 
     // ---------- La forme qui regarde passer ----------

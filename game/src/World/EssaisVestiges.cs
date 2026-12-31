@@ -14,7 +14,7 @@ static class EssaisVestiges
     {
         var g = m.Globe; var p = g.P; var j = m.Joueur; var x = m.Vestiges; if (m.Sauvages != null) m.Sauvages.Actives = false; m.Survie.Insensible = true; if (m.Sauvages?.Maitre is { } grand) grand.Ecarte = true; int adn = Session.Lignee?.F.Adn ?? 0;
         // Dans chaque pays, à trois endroits, elle marche droit quelques secondes. Trouve-t-on où poser quelque chose devant elle ? Assez loin pour qu'on ne le voie pas paraître ? Et le remarque-t-elle en passant ?
-        var vus = new List<string>(); x.Vecu += q => vus.Add(q); float cher = 0, leve = 0; int pays = 0, places = 0, sites = 0, vue = 0; float pres = 999; var dit = new List<string>(); m.Cam.Suit = true;
+        var vus = new List<string>(); x.Vecu += q => vus.Add(q); int pays = 0, places = 0, sites = 0, vue = 0; float pres = 999; var dit = new List<string>(); m.Cam.Suit = true;
         void Va(Vector3 vers) { var v = vers - j.GlobalPosition; v.Y = 0; v = v.Normalized(); j.Voulu = v; m.Cam.Lacet = Mathf.Atan2(v.X, v.Z) + Mathf.Pi; }
         foreach (var z in Biomes.Terres)
         {
@@ -22,8 +22,8 @@ static class EssaisVestiges
             for (int e = 0; e < 3; e++)
             {
                 g.Rejoint(EssaisSecrets.Zone_(p, z, e, 0.9f)); j.Voulu = Vector3.Zero; j.Place(Vector3.Zero, Mathf.Pi); m.Cam.Cadre(j, g); await images(40); sites++; Vestiges.Pose q = null; float cap = e * 2.1f;
-                for (int i = 0; i < 6 && q == null; i++, cap += 1.05f) { var v = new Vector3(Mathf.Sin(cap), 0, Mathf.Cos(cap)); for (int k = 0; k < 270; k++) { Va(j.GlobalPosition + v * 9f); x.Vide = 0; await images(1); } ulong t0 = Time.GetTicksUsec(); q = x.Place(); cher = Mathf.Max(cher, (Time.GetTicksUsec() - t0) / 1000f); }
-                if (q == null) continue; ici++; places++; pres = Mathf.Min(pres, q.Dir.DistanceTo(g.Ici(j.GlobalPosition)) * p.Rayon); ulong t1 = Time.GetTicksUsec(); x.Leve(q); leve = Mathf.Max(leve, (Time.GetTicksUsec() - t1) / 1000f); x.Poses.Add(q); genres += " " + q.G;
+                for (int i = 0; i < 6 && q == null; i++, cap += 1.05f) { var v = new Vector3(Mathf.Sin(cap), 0, Mathf.Cos(cap)); for (int k = 0; k < 270; k++) { Va(j.GlobalPosition + v * 9f); x.Vide = 0; await images(1); } q = x.Place(); }
+                if (q == null) continue; ici++; places++; pres = Mathf.Min(pres, q.Dir.DistanceTo(g.Ici(j.GlobalPosition)) * p.Rayon); x.Leve(q); x.Poses.Add(q); genres += " " + q.G;
                 // Le reste du chemin est affaire de jambes : la voilà quinze mètres avant, qui passe à quatre mètres sur le côté.
                 var pl = new Plan(q.Dir, p.Rayon); float a = 0, mieux = 1e9f; for (int k = 0; k < 16; k++) { float b = k * Mathf.Tau / 16, h = 0; for (float r = 4; r <= 16; r += 3) h = Mathf.Max(h, Mathf.Abs(p.Altitude(pl.De(new Vector2(Mathf.Cos(b), Mathf.Sin(b)) * r)) - p.Altitude(q.Dir))); if (h < mieux) { mieux = h; a = b; } }
                 var u = new Vector2(Mathf.Cos(a), Mathf.Sin(a)); var but = pl.De(u.Orthogonal() * 4f - u * 6f); g.Rejoint(pl.De(u * 15f + u.Orthogonal() * 2f), q.Dir); j.Place(Vector3.Zero, Mathf.Pi); m.Cam.Cadre(j, g); int avant = x.Vestiges_;
@@ -32,7 +32,7 @@ static class EssaisVestiges
             dit.Add($"{z} {ici}/{la}{genres}");
         }
         j.Voulu = Vector3.Zero; controle("il y a où poser quelque chose", places >= sites * 0.75f, $"{places} endroits sur {sites}, {pays} pays ; posés / vus : {string.Join(", ", dit)}"); controle("elle le remarque en passant", vue >= places * 0.85f, $"{vue} sur {places}"); controle("rien ne paraît sous les yeux", pres > 55f, $"posé à {pres:0} m au plus près");
-        controle("choisir et lever ne se sentent pas", cher < 12f && leve < 12f, $"au pire {cher:0.0} ms pour choisir, {leve:0.0} ms pour lever");
+        controle("choisir et lever ne se sentent pas", x.PireChoix < 12f && x.PirePose < 12f, $"au pire {x.PireChoix:0.0} ms par distance essayée, {x.PirePose:0.0} ms pour poser");
         int gagne = (Session.Lignee?.F.Adn ?? 0) - adn; controle("une trouvaille apprend peu", m.Aventure == null || gagne > 0 && gagne <= x.Vestiges_ * (Rythme.Vestige + 1), $"{gagne} ADN pour {x.Vestiges_}");
         var relu = new Carnet(p.Param); controle("le carnet s'en souvient", relu.F.Vestiges.Count(f => f[7] > 0) == x.Poses.Count(q => q.Vu), $"{relu.F.Vestiges.Count} notés");
         // La forme se dresse, se montre et se défait, qu'on la laisse ou qu'on s'approche.

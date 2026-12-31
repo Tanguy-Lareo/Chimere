@@ -1112,3 +1112,7 @@ ouvriers du moteur.
 - **Quand** : surtout en quittant juste après l'ouverture d'une planète.
 - **Remède** (`Core/Menage.cs`, `Ecoule`) : avant de rendre la main, le jeu pose une dernière tâche dans cette file et attend qu'elle passe ; plus rien n'est alors en attente.
 - **Essai** : `--file=12` pose douze tâches lentes à la fermeture. Sans le remède, le jeu reste bloqué ; avec lui, il se ferme en 2,5 s, et en 0,1 s d'ordinaire.
+- **Rejouées** avec le vrai rendu, les trois parties entières se ferment ; la file gardait chaque fois 0,2 à 0,7 s de travail.
+
+**Contrôle complet des §73 et §74** : tout bon, 40 extrêmes sur 40 (graines 4641 à 4680), quatre parties sans échec, sauf un essai : choisir où poser une trouvaille pouvait prendre
+24,6 ms d'un coup, dix sur une machine au repos. Le choix essaie désormais une distance par image, et l'objet se sculpte sur un autre fil : moins de 5 ms.
